@@ -29,6 +29,7 @@
 //! Long jobs that report progress take a `host::ipc::Channel`; make one with [`stream`] and read the other
 //! end in a GPUI task, updating the view at most once per frame.
 
+use glint_core::cancel::Cancellable;
 use glint_core::host::{self, AppHandle, Manager as _};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Global, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -351,12 +352,41 @@ pub fn run<T: Send + 'static>(
 }
 
 /// A core call under way: its answer, or why it failed.
-pub type Call<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Call<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// Runs a core call with [`run`]. A call that panicked fails as one that returned an error does.
-pub fn call<T: Send + 'static>(future: impl Future<Output = Result<T, String>> + Send + 'static) -> Call<T> {
+pub fn call<T: Send + 'static, E: From<String> + Send + 'static>(
+    future: impl Future<Output = Result<T, E>> + Send + 'static,
+) -> Call<T, E> {
     let joined = run(future);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
+    Box::pin(async move { joined.await.map_err(E::from).and_then(|inner| inner) })
+}
+
+/// Why a call into glint-core failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CallError {
+    /// The work was stopped, newer work replaced it, or Windows' prompt was declined. Nothing is shown.
+    Cancelled,
+    /// It failed, and this says why.
+    Failed(String),
+}
+
+impl CallError {
+    /// One of core's errors.
+    pub fn new(error: impl Cancellable) -> Self {
+        if error.is_cancelled() {
+            Self::Cancelled
+        } else {
+            Self::Failed(error.to_string())
+        }
+    }
+}
+
+/// A call that couldn't be made, or that panicked.
+impl From<String> for CallError {
+    fn from(message: String) -> Self {
+        Self::Failed(message)
+    }
 }
 
 /// A decoded picture's size in pixels.
@@ -552,5 +582,48 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert_eq!(*seen.borrow(), vec!["C:\\".to_string(), "0 jobs".to_string()]);
+    }
+
+    #[test]
+    fn a_core_error_that_means_cancelled_is_cancelled() {
+        use glint_core::{archive, fsx, sizes};
+        assert_eq!(CallError::new(fsx::Error::Cancelled), CallError::Cancelled);
+        assert_eq!(
+            CallError::new(sizes::Error::Archive(archive::Failure::Cancelled)),
+            CallError::Cancelled
+        );
+        assert_eq!(
+            CallError::new(archive::Error::Fsx(fsx::Error::Cancelled)),
+            CallError::Cancelled
+        );
+    }
+
+    #[test]
+    fn a_core_failure_keeps_its_text() {
+        use glint_core::{archive, fsx, sizes};
+        assert_eq!(
+            CallError::new(sizes::Error::NotIndexed),
+            CallError::Failed(sizes::Error::NotIndexed.to_string())
+        );
+        assert_eq!(
+            CallError::new(archive::Error::Empty),
+            CallError::Failed(archive::Error::Empty.to_string())
+        );
+        assert_eq!(
+            CallError::new(fsx::Error::NoFolder),
+            CallError::Failed(fsx::Error::NoFolder.to_string())
+        );
+    }
+
+    #[test]
+    fn a_text_is_always_a_failure() {
+        assert_eq!(
+            CallError::from("it broke".to_string()),
+            CallError::Failed("it broke".into())
+        );
+        assert_eq!(
+            CallError::from("cancelled".to_string()),
+            CallError::Failed("cancelled".into())
+        );
     }
 }

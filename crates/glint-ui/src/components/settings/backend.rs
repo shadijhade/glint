@@ -8,7 +8,7 @@
 //! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, the index's
 //! volumes). Those cross here as JSON and become the plain types below.
 
-use crate::core_bridge;
+use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
 use glint_core::{openers, verbs};
@@ -16,7 +16,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 /// A question to the PC, answered later.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// A picker's answer as a [`Fut`] (the pickers' futures are `Send` already: they hold only a channel).
 pub(crate) fn from_picker(picked: pickers::Fut<Result<Option<String>, String>>) -> Fut<Option<String>> {
@@ -162,7 +162,7 @@ pub trait Backend: Send + Sync + 'static {
     fn index_disable(&self) -> Fut<IndexInfo>;
     // Tools.
     fn tools_status(&self) -> Fut<Vec<ToolInfo>>;
-    fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<()>;
+    fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError>;
     fn tool_remove(&self, id: String) -> Fut<()>;
     /// Stops the install of the tool `id`.
     fn cancel_install(&self, id: String);
@@ -244,14 +244,14 @@ impl Backend for CoreBackend {
         })
     }
 
-    fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<()> {
+    fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError> {
         let app = self.app.clone();
         core_bridge::call(async move {
             let installs = app.state::<glint_core::tools::Installs>();
             glint_core::tools::tool_install(id, fetch_channel(progress), installs)
                 .await
                 .map(drop)
-                .map_err(|e| e.to_string())
+                .map_err(CallError::new)
         })
     }
 

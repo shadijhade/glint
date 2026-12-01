@@ -3,6 +3,7 @@
 
 use super::backend::{Backend, Fut, IndexInfo, IndexState, ToolInfo, Volume};
 use super::*;
+use crate::core_bridge::CallError;
 use crate::testing;
 use glint_core::{openers, verbs};
 use glint_model::store::{Backdrop, Theme};
@@ -124,7 +125,7 @@ impl Backend for Fake {
         ready(Ok(lock(&self.tools).clone()))
     }
 
-    fn tool_install(&self, id: String, progress: async_channel::Sender<backend::Fetch>) -> Fut<()> {
+    fn tool_install(&self, id: String, progress: async_channel::Sender<backend::Fetch>) -> Fut<(), CallError> {
         self.said(format!("tool_install {id}"));
         let _ = progress.try_send(backend::Fetch {
             stage: "Downloading".into(),
@@ -135,7 +136,7 @@ impl Backend for Fake {
             tool.origin = Some("downloaded".into());
             tool.removable = true;
         }
-        ready(Ok(()))
+        Box::pin(async { Ok(()) })
     }
 
     fn tool_remove(&self, id: String) -> Fut<()> {

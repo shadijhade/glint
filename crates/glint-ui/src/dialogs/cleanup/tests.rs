@@ -8,6 +8,7 @@ use super::rules::{
 };
 use super::{DAY, Item};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
+use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, folder};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
@@ -64,7 +65,7 @@ fn junk_scan() -> Scan {
 enum Answer {
     Found(Scan),
     Fail(String),
-    /// Never answers until the scan is stopped (then `"cancelled"`).
+    /// Never answers until the scan is stopped (then `Err(CallError::Cancelled)`).
     Hold,
 }
 
@@ -81,7 +82,7 @@ fn kind_of_mode(mode: Mode) -> Kind {
 struct Fake {
     answers: Mutex<HashMap<Kind, Answer>>,
     scans: Mutex<Vec<(String, Mode, String)>>,
-    held: Mutex<Option<async_channel::Sender<Result<Scan, String>>>>,
+    held: Mutex<Option<async_channel::Sender<Result<Scan, CallError>>>>,
     cancels: AtomicUsize,
     gone: Mutex<Vec<String>>,
 }
@@ -108,18 +109,24 @@ fn source(fake: &Arc<Fake>) -> Source {
             let answer = lock(&scan.answers).get(&kind_of_mode(mode)).cloned();
             match answer.unwrap_or(Answer::Found(Scan::default())) {
                 Answer::Found(found) => Box::pin(async move { Ok(found) }),
-                Answer::Fail(reason) => Box::pin(async move { Err(reason) }),
+                Answer::Fail(reason) => Box::pin(async move { Err(CallError::Failed(reason)) }),
                 Answer::Hold => {
                     let (sender, receiver) = async_channel::bounded(1);
                     *lock(&scan.held) = Some(sender);
-                    Box::pin(async move { receiver.recv().await.map_err(|e| e.to_string()).and_then(|r| r) })
+                    Box::pin(async move {
+                        receiver
+                            .recv()
+                            .await
+                            .map_err(|e| CallError::Failed(e.to_string()))
+                            .and_then(|r| r)
+                    })
                 }
             }
         }),
         cancel: Arc::new(move |_| {
             cancel.cancels.fetch_add(1, Ordering::SeqCst);
             if let Some(held) = lock(&cancel.held).take() {
-                let _ = held.try_send(Err("cancelled".into()));
+                let _ = held.try_send(Err(CallError::Cancelled));
             }
         }),
         missing: Arc::new(move |paths| {
@@ -871,9 +878,9 @@ struct Recorder {
 }
 
 impl thumbnail::ThumbSource for Recorder {
-    fn thumbnail(&self, ask: thumbnail::Ask) -> thumbnail::Fut<Result<thumbnail::Thumbnail, String>> {
+    fn thumbnail(&self, ask: thumbnail::Ask) -> thumbnail::Fut<Result<thumbnail::Thumbnail, CallError>> {
         self.asked.borrow_mut().push(ask);
-        Box::pin(async { Err("no picture".to_string()) })
+        Box::pin(async { Err(CallError::Failed("no picture".to_string())) })
     }
 
     fn cancel(&self, _: &str, _: Option<Vec<String>>, _: u32) {}

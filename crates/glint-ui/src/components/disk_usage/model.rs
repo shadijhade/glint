@@ -14,7 +14,7 @@
 //! core's runtime behind a [`Source`]; turning its buffer into a map and its items into entries happens on a
 //! background thread; the answer comes back to the model, which tells the views.
 
-use crate::core_bridge;
+use crate::core_bridge::{self, CallError};
 use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::state;
 use glint_model::entries::FileEntry;
@@ -61,8 +61,9 @@ pub struct Ask {
 
 /// Where maps come from: glint-core in the app, a fake in tests.
 pub trait Source {
-    /// Maps a folder. The answer is `Err("cancelled")` when a newer map in the lane, or [`Source::cancel`], ended it.
-    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, String>>;
+    /// Maps a folder. The answer is `Err(CallError::Cancelled)` when a newer map in the lane, or [`Source::cancel`],
+    /// ended it.
+    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>>;
     /// Stops the lane's pdu run.
     fn cancel(&self, lane: &str);
     /// Which of these paths no longer exist, for items deleted or moved away.
@@ -70,7 +71,7 @@ pub trait Source {
 }
 
 /// What core measured, as the map the view draws.
-fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, String> {
+fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, CallError> {
     use glint_core::usage::{NEW, WRITTEN};
     use glint_model::entries::attr;
     let items = measured
@@ -84,7 +85,7 @@ fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, String> {
             attrs: node.attrs | if node.dir { attr::DIRECTORY } else { 0 },
         })
         .collect();
-    let map = UsageMap::of_items(measured.path, items).map_err(|error| error.to_string())?;
+    let map = UsageMap::of_items(measured.path, items).map_err(|error| CallError::Failed(error.to_string()))?;
     Ok(UsageMap {
         engine: measured.engine,
         elapsed: measured.elapsed,
@@ -121,20 +122,20 @@ impl CoreUsage {
 }
 
 impl Source for CoreUsage {
-    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, String>> {
+    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
         let running = core_bridge::run(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
-                .ok_or_else(|| "Glint's measuring isn't ready yet".to_string())?;
+                .ok_or_else(|| CallError::Failed("Glint's measuring isn't ready yet".to_string()))?;
             let measured = glint_core::usage::disk_usage(state, ask.path, ask.depth, ask.items, ask.lane, ask.since)
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(CallError::new)?;
             map_of(measured)
         });
         // Two layers: the core task may panic (outer Err), the map may not come (inner Err).
-        Box::pin(async move { running.await.and_then(|answer| answer) })
+        Box::pin(async move { running.await.map_err(CallError::from).and_then(|answer| answer) })
     }
 
     fn cancel(&self, lane: &str) {
@@ -168,8 +169,8 @@ impl Source for CoreUsage {
 pub struct NoCore;
 
 impl Source for NoCore {
-    fn measure(&self, _: Ask) -> Fut<Result<UsageMap, String>> {
-        Box::pin(async { Err("Glint's measuring isn't available here".to_string()) })
+    fn measure(&self, _: Ask) -> Fut<Result<UsageMap, CallError>> {
+        Box::pin(async { Err(CallError::Failed("Glint's measuring isn't available here".to_string())) })
     }
 
     fn cancel(&self, _: &str) {}
@@ -526,7 +527,7 @@ impl Usage {
     }
 
     /// The map (or why not) for request `id` came back.
-    fn arrived(&mut self, tab: TabId, id: u64, built: Result<Shown, String>, cx: &mut Context<Self>) {
+    fn arrived(&mut self, tab: TabId, id: u64, built: Result<Shown, CallError>, cx: &mut Context<Self>) {
         if !self.runs.get(&tab).is_some_and(|run| run.id == id) {
             return;
         }
@@ -549,7 +550,10 @@ impl Usage {
                 if let Some(run) = self.runs.get_mut(&tab) {
                     run.running = false;
                     // Stop is not a failure.
-                    run.error = if reason == "cancelled" { String::new() } else { reason };
+                    run.error = match reason {
+                        CallError::Cancelled => String::new(),
+                        CallError::Failed(reason) => reason,
+                    };
                 }
             }
         }

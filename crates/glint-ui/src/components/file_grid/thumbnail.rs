@@ -36,6 +36,7 @@
 //! **Pictures.** The answer is the picture's straight-alpha BGRA pixels, what GPUI draws: they become a
 //! `RenderImage` as they are (nothing to decode), shared by every tile that shows it.
 
+use crate::core_bridge::CallError;
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::theme;
@@ -89,9 +90,9 @@ pub struct Ask {
 
 /// Where thumbnails come from: glint-core in the app, a fake in tests.
 pub trait ThumbSource {
-    /// One item's thumbnail as core answers it, or the reason it failed. `Err("cancelled")` once
+    /// One item's thumbnail as core answers it, or the reason it failed. `Err(CallError::Cancelled)` once
     /// [`ThumbSource::cancel`] dropped it.
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, String>>;
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>>;
 
     /// Drops `lane`'s requests up to number `up_to`, for `paths` or (None) all of them. Never
     /// waits.
@@ -113,7 +114,7 @@ impl CoreThumbs {
 }
 
 impl ThumbSource for CoreThumbs {
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, String>> {
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
         let running = crate::core_bridge::run(async move {
@@ -145,7 +146,12 @@ impl ThumbSource for CoreThumbs {
             }
         });
         // Two layers: the core task may panic (outer Err), the thumbnail may not come (inner Err).
-        Box::pin(async move { running.await.and_then(|answer| answer.map_err(|e| e.to_string())) })
+        Box::pin(async move {
+            running
+                .await
+                .map_err(CallError::from)
+                .and_then(|answer| answer.map_err(CallError::new))
+        })
     }
 
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
@@ -174,8 +180,8 @@ impl ThumbSource for CoreThumbs {
 pub struct NoThumbs;
 
 impl ThumbSource for NoThumbs {
-    fn thumbnail(&self, _ask: Ask) -> Fut<Result<Thumbnail, String>> {
-        Box::pin(async { Err("no thumbnails here".to_string()) })
+    fn thumbnail(&self, _ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
+        Box::pin(async { Err(CallError::Failed("no thumbnails here".to_string())) })
     }
 
     fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {}
@@ -874,7 +880,7 @@ impl Thumbnails {
                 .background_executor()
                 .spawn(async move {
                     let thumb = answer?;
-                    Ok::<_, String>((Header::of(&thumb), thumb.pixels.as_deref().and_then(picture)))
+                    Ok::<_, CallError>((Header::of(&thumb), thumb.pixels.as_deref().and_then(picture)))
                 })
                 .await;
             this.update(cx, |this, cx| this.answered(key, seq, css_box, decoded, cx))
@@ -912,7 +918,7 @@ impl Thumbnails {
         key: Key,
         seq: u32,
         css_box: f32,
-        answer: Result<(Header, Option<Arc<RenderImage>>), String>,
+        answer: Result<(Header, Option<Arc<RenderImage>>), CallError>,
         cx: &mut Context<Self>,
     ) {
         let current = self.wanted.get(&key).map(|request| request.seq);
@@ -935,7 +941,7 @@ impl Thumbnails {
                 if let Some(request) = &request {
                     self.count(request, None);
                 }
-                if error == "cancelled" {
+                if error == CallError::Cancelled {
                     // Dropped with the tab that asked (it closed or moved on) while a view in another pane
                     // waits: asked again, in that view's tab.
                     if let Some(request) = request.filter(|request| request.retries < MAX_RETRIES) {
@@ -1305,14 +1311,14 @@ pub(super) mod tests {
     }
 
     impl ThumbSource for Rc<Fake> {
-        fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, String>> {
+        fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
             self.asked.borrow_mut().push(ask.clone());
             let answer = self.answers.borrow().get(&ask.path).cloned();
             let held = self.held_back.borrow().contains(&ask.path) || (ask.ahead && self.ignores_ahead.get());
             let cancelled = self.cancels_all.get();
             Box::pin(async move {
                 if cancelled {
-                    return Err("cancelled".to_string());
+                    return Err(CallError::Cancelled);
                 }
                 if held {
                     // Never answers (until the test is over).

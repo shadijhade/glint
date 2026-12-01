@@ -1508,7 +1508,7 @@ struct Pictures {
 }
 
 impl ThumbSource for Rc<Pictures> {
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, String>> {
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, crate::core_bridge::CallError>> {
         self.asked.borrow_mut().push(ask);
         let pixels = glint_core::thumbs::Pixels {
             width: 4,

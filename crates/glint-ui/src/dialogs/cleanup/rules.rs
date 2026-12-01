@@ -1,6 +1,7 @@
 //! What is looked for and how: the kinds of look, their options and requests, the sources, and the grouped results.
 
 use super::{DAY, Item};
+use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_core::cleanup::{Mode, Report};
@@ -17,7 +18,7 @@ use std::sync::Arc;
 // ---- Where the work is done ----------------------------------------------------------------------------
 
 /// A question to the PC, answered later.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// What a scan found (glint-core's `Report`, which isn't `Clone`).
 #[derive(Clone, Debug, Default)]
@@ -52,8 +53,8 @@ impl From<Report> for Scan {
 /// Where the answers come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
-    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `"cancelled"`).
-    pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan> + Send + Sync>,
+    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `Err(CallError::Cancelled)`).
+    pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan, CallError> + Send + Sync>,
     /// Stops the scan running in a lane. Never waits.
     pub cancel: Arc<dyn Fn(String) + Send + Sync>,
     /// Which of these paths are gone now.
@@ -68,7 +69,7 @@ pub fn core_source() -> Source {
                 glint_core::cleanup::cleanup_scan(root, mode, lane)
                     .await
                     .map(Scan::from)
-                    .map_err(|e| e.to_string())
+                    .map_err(CallError::new)
             })
         }),
         cancel: Arc::new(glint_core::cleanup::cancel_cleanup),

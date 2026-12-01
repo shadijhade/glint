@@ -12,6 +12,7 @@
 //! path.
 
 use super::action_run::{Fut, Tooling};
+use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use std::sync::Arc;
@@ -24,7 +25,7 @@ const AUTOMATIC_BELOW: u64 = 512 * 1024 * 1024;
 /// The calls into glint-core for the playable copy. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
     /// A copy of the video that plays, made once and kept: its path. `progress` gets how far along it is, 0 to 1.
-    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String>;
+    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError>;
     /// Stops the run under way.
     fn cancel(&self);
     /// What the install cards ask about tools (none: every tool counts as there).
@@ -44,9 +45,9 @@ impl CoreBackend {
 }
 
 impl Backend for CoreBackend {
-    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String> {
+    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
         let making = glint_core::media_tools::media_playable(path.into(), progress);
-        core_bridge::call(async move { making.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { making.await.map_err(CallError::new) })
     }
 
     fn cancel(&self) {
@@ -64,8 +65,8 @@ impl Backend for CoreBackend {
 struct Unavailable;
 
 impl Backend for Unavailable {
-    fn playable(&self, _: String, _: glint_core::host::ipc::Channel<f32>) -> Fut<String> {
-        Box::pin(async { Err("Glint's core isn't running".to_string()) })
+    fn playable(&self, _: String, _: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
+        Box::pin(async { Err(CallError::Failed("Glint's core isn't running".to_string())) })
     }
     fn cancel(&self) {}
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {
@@ -186,8 +187,8 @@ impl CantPlay {
                 this.part = None;
                 match result {
                     Ok(copy) => cx.emit(CantPlayEvent::Ready(copy)),
-                    Err(reason) if reason != "cancelled" => this.error = Some(reason.into()),
-                    Err(_) => {}
+                    Err(CallError::Failed(reason)) => this.error = Some(reason.into()),
+                    Err(CallError::Cancelled) => {}
                 }
                 cx.notify();
             });
@@ -321,7 +322,7 @@ mod tests {
 
     /// A backend with canned answers; a run waits for `release` when it has one.
     struct Fake {
-        copies: Mutex<Vec<Result<String, String>>>,
+        copies: Mutex<Vec<Result<String, CallError>>>,
         release: Option<async_channel::Receiver<()>>,
         made: Mutex<usize>,
         cancelled: Mutex<usize>,
@@ -347,7 +348,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn playable(&self, _: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String> {
+        fn playable(&self, _: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
             if let Ok(mut n) = self.made.lock() {
                 *n += 1;
             }
@@ -357,7 +358,10 @@ mod tests {
                 if copies.len() > 1 {
                     copies.remove(0)
                 } else {
-                    copies.first().cloned().unwrap_or_else(|| Err("none".into()))
+                    copies
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| Err(CallError::Failed("none".into())))
                 }
             };
             let release = self.release.clone();
@@ -489,7 +493,10 @@ mod tests {
         let _guard = testing::lock();
         let fake = Arc::new(Fake::new());
         if let Ok(mut copies) = fake.copies.lock() {
-            *copies = vec![Err("Not enough room".to_string()), Ok("C:\\tmp\\copy.mp4".to_string())];
+            *copies = vec![
+                Err(CallError::Failed("Not enough room".to_string())),
+                Ok("C:\\tmp\\copy.mp4".to_string()),
+            ];
         }
         let (mut visual, card) = card(cx, &fake, 600 * 1024 * 1024);
         let ready = ready_events(&mut visual, &card);
@@ -511,7 +518,7 @@ mod tests {
         let _guard = testing::lock();
         let fake = Arc::new(Fake::new());
         if let Ok(mut copies) = fake.copies.lock() {
-            *copies = vec![Err("cancelled".to_string())];
+            *copies = vec![Err(CallError::Cancelled)];
         }
         let (mut visual, card) = card(cx, &fake, 1024);
         let ready = ready_events(&mut visual, &card);

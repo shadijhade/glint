@@ -8,6 +8,7 @@
 
 use super::backend::{Backend, Fetch, ToolInfo};
 use super::widgets::{self, bad, good};
+use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::format_size;
@@ -208,8 +209,10 @@ impl Tools {
                         this.refresh(cx);
                         good(window, cx, t!("{name} is installed", name = name), None);
                     }
-                    Err(reason) if reason == "cancelled" => {}
-                    Err(reason) => bad(window, cx, t!("Couldn't install {name}", name = name), reason),
+                    Err(CallError::Cancelled) => {}
+                    Err(CallError::Failed(reason)) => {
+                        bad(window, cx, t!("Couldn't install {name}", name = name), reason)
+                    }
                 }
                 cx.notify();
             })

@@ -2,7 +2,7 @@
 
 use super::rules::{Helper, Kind, Line, Options, Ready, Scan, Source, request_for};
 use super::{Item, LANE};
-use crate::core_bridge;
+use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -148,15 +148,18 @@ impl Cleanup {
         cx.notify();
         let asked = (self.source.scan)(self.root.clone(), request_for(kind, &options), LANE.to_string());
         cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(asked).await.and_then(|inner| inner);
+            let answer = core_bridge::run(asked)
+                .await
+                .map_err(CallError::from)
+                .and_then(|inner| inner);
             let _ = this.update(cx, |this, cx| {
                 if run != this.run {
                     return;
                 }
                 let outcome = match answer {
                     Ok(scan) => Outcome::Ready(Rc::new(Ready::new(kind, scan))),
-                    Err(reason) if reason == "cancelled" => Outcome::Stopped,
-                    Err(reason) => Outcome::Failed(reason.into()),
+                    Err(CallError::Cancelled) => Outcome::Stopped,
+                    Err(CallError::Failed(reason)) => Outcome::Failed(reason.into()),
                 };
                 this.outcomes.insert(kind, outcome);
                 cx.notify();

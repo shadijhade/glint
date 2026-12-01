@@ -426,7 +426,7 @@ fn a_breakdown_segment_takes_the_keyboard_and_enter_filters_to_its_kind(cx: &mut
 struct Pictures;
 
 impl ThumbSource for Pictures {
-    fn thumbnail(&self, _ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, String>> {
+    fn thumbnail(&self, _ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, crate::core_bridge::CallError>> {
         // Found, from memory, not lasting, and no time spent by the shell.
         let answer = glint_core::thumbs::Thumbnail {
             pixels: Some(std::sync::Arc::new(glint_core::thumbs::Pixels {

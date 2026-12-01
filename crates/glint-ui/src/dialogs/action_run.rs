@@ -18,7 +18,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// The main window core's calls take as their owner, or why there is none.
 pub fn main_window(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, String> {

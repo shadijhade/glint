@@ -6,6 +6,7 @@
 use super::colors::{ColorMode, DAY_MS};
 use super::model::{self, Ask, Fut, Source};
 use super::*;
+use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, ExplorerEvent, Notice};
 use crate::platform::dragdrop::DropEffect;
@@ -172,7 +173,7 @@ impl Fake {
 }
 
 impl Source for Fake {
-    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, String>> {
+    fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         let mut state = self.inner.lock().unwrap();
         state.asked.push(ask.clone());
         let wanted = key(&ask.path);
@@ -180,16 +181,16 @@ impl Source for Fake {
         let (sender, receiver) = async_channel::unbounded::<bool>();
         state.gates.insert(ask.lane.clone(), (wanted.clone(), sender));
         let answer = match state.errors.get(&wanted) {
-            Some(reason) => Err(reason.clone()),
+            Some(reason) => Err(CallError::Failed(reason.clone())),
             None => state
                 .maps
                 .get(&wanted)
                 .cloned()
-                .ok_or_else(|| format!("no map for {}", ask.path)),
+                .ok_or_else(|| CallError::Failed(format!("no map for {}", ask.path))),
         };
         Box::pin(async move {
             if held && !matches!(receiver.recv().await, Ok(true)) {
-                return Err("cancelled".to_string());
+                return Err(CallError::Cancelled);
             }
             answer
         })

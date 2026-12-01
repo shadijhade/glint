@@ -20,6 +20,7 @@
 use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
 use crate::components::settings::{Backend as _, CoreBackend, Fetch, Fut as SettingsFut};
+use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
@@ -847,7 +848,7 @@ fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
 
 /// How a tool is installed: glint-core's in the app (Settings → Tools' own call), a fake in tests. It gets the
 /// tool's id and where to tell how far it has come.
-type ToolInstaller = Arc<dyn Fn(String, async_channel::Sender<Fetch>) -> SettingsFut<()> + Send + Sync>;
+type ToolInstaller = Arc<dyn Fn(String, async_channel::Sender<Fetch>) -> SettingsFut<(), CallError> + Send + Sync>;
 
 /// A [`ToolInstaller`] of the tests' own.
 #[cfg(test)]
@@ -935,8 +936,8 @@ fn install_seven_zip(
                             explorer.update(cx, |e, cx| e.navigate(path, options, cx));
                         }
                     }
-                    Err(reason) if reason == "cancelled" => {}
-                    Err(reason) => window.push_notification(
+                    Err(CallError::Cancelled) => {}
+                    Err(CallError::Failed(reason)) => window.push_notification(
                         Notification::error(reason).title(t!("Couldn't install {name}", name = t!("7-Zip"))),
                         cx,
                     ),
@@ -1296,7 +1297,7 @@ mod tests {
         }
 
         /// Installs end with `answer`, and are recorded.
-        fn install_with(&mut self, answer: Result<(), String>) {
+        fn install_with(&mut self, answer: Result<(), CallError>) {
             let seen = self.installs.clone();
             let installer: ToolInstaller = Arc::new(move |id, progress| {
                 if let Ok(mut seen) = seen.lock() {
@@ -1402,7 +1403,7 @@ mod tests {
         // Failing says why and leaves the folder where it was.
         w.go("C:\\");
         w.say(offer());
-        w.install_with(Err("No network".into()));
+        w.install_with(Err(CallError::Failed("No network".into())));
         w.press("Install 7-Zip");
         assert_eq!(w.installed(), ["7zip", "7zip"]);
         assert_eq!(w.path(), "C:\\");
@@ -1411,7 +1412,7 @@ mod tests {
         // Stopping it says nothing.
         let before = w.notifications();
         w.say(offer());
-        w.install_with(Err("cancelled".into()));
+        w.install_with(Err(CallError::Cancelled));
         w.press("Install 7-Zip");
         assert_eq!(w.path(), "C:\\");
         assert_eq!(w.notifications(), before);
