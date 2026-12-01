@@ -80,7 +80,7 @@ What Glint finds out about what you point at, and what it does with it. All of i
 
 ## Grid view
 
-<img src="../screenshots/grid-view.png" alt="A folder of 36 photos as a grid of thumbnails, shown in 7.4 ms" width="100%">
+<img src="../screenshots/grid-view.png" alt="A folder of 36 photos as a grid of thumbnails" width="100%">
 
 The **List** and **Grid** buttons in the command bar (or `Ctrl+Shift+6` and `Ctrl+Shift+2`, as in Explorer, or `Ctrl+K`) switch the tab you're in; each tab keeps its own view, and new tabs start in the view of the tab they came from. The grid works like the list: click, `Ctrl` and `Shift` to select, arrow keys in all four directions, `Enter` to open, `Space` for Quick Look, `F2` to rename, drag and drop (into the other pane too), the right-click menu and folder sizes under each folder. Sort it from the bar above it.
 
@@ -213,7 +213,7 @@ These work on files on disk, not inside archives.
 
 <table>
 <tr>
-<td width="50%"><img src="../screenshots/file-xray.png" alt="The File X-Ray of a downloaded program: who signed it, what it really is, and its SHA-256 matching the checksum pasted in"></td>
+<td width="50%"><img src="../screenshots/file-xray.png" alt="The File X-Ray of a downloaded program: its SHA-256 matches the checksum pasted in"></td>
 <td width="50%"><img src="../screenshots/batch-rename.png" alt="Batch rename of ten photos to a name, the date each was taken and a number, with each new name previewed"></td>
 </tr>
 <tr>

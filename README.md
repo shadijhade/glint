@@ -213,7 +213,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <table>
 <tr>
 <td width="50%"><img src="screenshots/dual-pane.png" alt="Two panes side by side, each with its own list of tabs in the rail: a project folder as a list, and its photos as a grid"></td>
-<td width="50%"><img src="screenshots/grid-view.png" alt="A folder of 36 photos as a grid of thumbnails, shown in 7.4 ms"></td>
+<td width="50%"><img src="screenshots/grid-view.png" alt="A folder of 36 photos as a grid of thumbnails"></td>
 </tr>
 <tr>
 <td align="center"><b>Ctrl+Shift+D</b>: two panes, each with its tabs</td>
@@ -243,7 +243,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <table>
 <tr>
 <td width="50%"><img src="screenshots/quick-look.png" alt="Quick Look showing a photo of the northern lights full size, with when, with which camera and where it was taken, and its label, tags and comment to set"></td>
-<td width="50%"><img src="screenshots/command-palette.png" alt="The command palette with photo typed: the Photos folder, then the commands that match"></td>
+<td width="50%"><img src="screenshots/command-palette.png" alt="The command palette with folder typed, and the commands that match"></td>
 </tr>
 <tr>
 <td align="center"><b>Space</b>: Quick Look</td>
@@ -270,7 +270,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 <table>
 <tr>
-<td width="50%"><img src="screenshots/file-xray.png" alt="The File X-Ray of a downloaded program: who signed it, what it really is, and its SHA-256 matching the checksum pasted in"></td>
+<td width="50%"><img src="screenshots/file-xray.png" alt="The File X-Ray of a downloaded program: its SHA-256 matches the checksum pasted in"></td>
 <td width="50%"><img src="screenshots/batch-rename.png" alt="Batch rename of ten photos to a name, the date each was taken and a number, with each new name previewed"></td>
 </tr>
 <tr>
@@ -286,8 +286,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 [More about the tools →](docs/features.md#tools)
 
 ### Files in other places
-
-<p align="center"><img src="screenshots/time-machine.png" alt="Time Machine on a Git repository: a timeline with a tick for every stop, and the files the chosen commit changed, each with Compare and Restore" width="76%"></p>
 
 -   **Windows shares.** A NAS's or another PC's share, signed in to by Glint with Windows' own SMB client: no drive letter, the password in Credential Manager.
 -   **Share.** Files through Windows' own Share.
