@@ -9,7 +9,12 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
-## Not released yet: folders named in Chinese on a share (#12), and "Show in folder" from other apps (#13) (2026-11-29)
+## In 0.19.0: a smaller, simpler Glint (released 2026-12-02)
+
+The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.19.0) list everything that was removed, fixed
+and made safer. `Glint.exe` is about 66 MB now. It was 88 MB in 0.18.2.
+
+## In 0.19.0: folders named in Chinese on a share (#12), and "Show in folder" from other apps (#13) (released 2026-12-02)
 
 ### #12: a share's folders named in Chinese wouldn't open
 

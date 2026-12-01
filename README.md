@@ -64,20 +64,20 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.18.2** (November 28, 2026) opens a Windows share that asks for a user name and password without mapping a drive, and when Windows won't open one, says why and offers a way in: sign in right there, open it read-only, or wake a sleeping NAS ([#10](https://github.com/shadijhade/glint/issues/10)). It's also quicker in a dozen places where it waited or did the same work twice.
+**0.19.0** (coming soon) is a smaller, simpler Glint. Many extra tools are gone, so the main features are easier to keep fast and reliable. The app itself is about a quarter smaller.
 
-**0.18.1** (November 26, 2026) shows what has a tag or a label when you press it in the sidebar, where 0.18.0 said how many it found but kept showing This PC ([#11](https://github.com/shadijhade/glint/issues/11)), and puts a network share you pin below the Recycle Bin, under a name of your own if you like ([#10](https://github.com/shadijhade/glint/issues/10)).
+-   **Before you update:** if you use Back up, live portals or cloud storage in Glint, please [read this first](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
+-   **Folder names in any language.** Some folders with names in Chinese and other languages showed an error. They open now ([#12](https://github.com/shadijhade/glint/issues/12)).
+-   **Show in folder.** If folders open in Glint on your PC, using this in another app now selects the file too ([#13](https://github.com/shadijhade/glint/issues/13)).
+-   **Cancel really stops.** Some tar.zst and 7z jobs kept running forever after you cancelled them.
+-   **Safer RAR files.** They open in a separate, locked-down process, so a harmful one can't crash Glint or change your files.
+-   **What's gone:** the built-in terminal, Git features, file converters, Find duplicates, backups, cloud connections and more. [See the full list](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
 
-**0.18.0** (November 25, 2026) speaks **Chinese, German and Arabic**, whichever your Windows does, and is quicker in a dozen places where it used to wait ([#9](https://github.com/shadijhade/glint/issues/9)).
+**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
--   **Your language.** Glint shows its whole interface in the first of Windows' display languages it has: Chinese (Simplified), translated by Helius; German; or Arabic. Anything not translated yet shows in English, and dates and numbers follow Windows, as before.
--   **Arabic, right to left.** The window mirrors itself: the sidebar moves to the right, the columns and the path run from the right, and counts read the way Arabic says them ("ملفان", "5 ملفات", "17 عنصرًا").
--   **Translate it.** Each language is a gettext file in `locales/` that Poedit opens, and `GLINT_LANGUAGE` set to your file shows your latest work in Glint as installed, without building it. [How to translate Glint](docs/translating.md).
--   **Quicker where it waited.** Start reads your last folders while the window is still being made. A folder of thousands of files written at once makes their dates once a minute, not once a file. Instant search no longer holds your searches while it saves its index. Build output inside a Git repository no longer makes Glint recount the repository's status. A held arrow key in Quick Look steps along without decoding every picture it passes.
-
-Release notes: [0.18.0](https://github.com/shadijhade/glint/releases/tag/v0.18.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.19.0](https://github.com/shadijhade/glint/releases/tag/v0.19.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
