@@ -1,0 +1,698 @@
+//! Tests of the engine module.
+
+use super::marks::save_marks;
+use super::queries::split_drive;
+use super::*;
+use crate::proto::{self, FRAME_HITS, GrowthSummary, Message, NEW, SearchRequest, UsageRequest, WRITTEN};
+
+#[test]
+fn splits_drive_paths() {
+    assert_eq!(split_drive(r"c:\Users\me"), Some(('C', r"\Users\me")));
+    assert_eq!(split_drive(r"D:\"), Some(('D', r"\")));
+    assert_eq!(split_drive("E:"), Some(('E', "")));
+    assert_eq!(split_drive(r"\\?\C:\Windows"), Some(('C', r"\Windows")));
+    assert_eq!(split_drive("C:docs"), None);
+    assert_eq!(split_drive(r"\\server\share"), None);
+    assert_eq!(split_drive("1:"), None);
+}
+
+#[test]
+fn maps_what_grew_since_a_mark() {
+    use crate::tree::{RecordState, make_ref};
+    let dir = |parent: u32, name: &str| RecordState {
+        seq: 1,
+        dir: true,
+        names: vec![(make_ref(parent, if parent == ROOT { 5 } else { 1 }), name.into())],
+        ..Default::default()
+    };
+    let file = |size: u64, modified_ms: i64, parent: u32, name: &str| RecordState {
+        seq: 1,
+        size,
+        modified: modified_ms * 10_000 + 116_444_736_000_000_000,
+        names: vec![(make_ref(parent, 1), name.into())],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            ..Default::default()
+        },
+    );
+    tree.set_record(20, &dir(ROOT, "Users"));
+    tree.set_record(21, &file(1000, 10, 20, "old.bin"));
+    tree.set_record(22, &file(500, 10, 20, "grows.log"));
+    tree.growth.mark(1_000, 1500);
+    // Since the mark: grows.log is written to, a new folder gets a file, and old.bin stays.
+    tree.set_record(22, &file(800, 2_000, 20, "grows.log"));
+    tree.set_record(30, &dir(20, "New"));
+    tree.set_record(31, &file(4000, 2_000, 30, "big.iso"));
+    tree.growth.mark(5_000, 5800);
+    let engine = Engine::with_tree('T', tree);
+
+    let ask = |since| {
+        engine
+            .map(&UsageRequest {
+                path: r"T:\Users".into(),
+                depth: 3,
+                max_items: 100,
+                since,
+            })
+            .unwrap()
+    };
+    let (payload, earlier, summary) = ask(Some(0));
+    let nodes = proto::decode_usage(&payload).unwrap();
+    let earlier = proto::decode_growth(&earlier.unwrap()).unwrap();
+    let grew: Vec<_> = nodes
+        .iter()
+        .zip(&earlier)
+        .map(|(n, &e)| (n.name.as_str(), n.size, e))
+        .collect();
+    assert_eq!(
+        grew,
+        [
+            ("Users", 5800, 1500),
+            ("New", 4000, NEW),
+            ("old.bin", 1000, 1000),
+            ("grows.log", 800, WRITTEN),
+            ("big.iso", 4000, WRITTEN)
+        ]
+    );
+    assert_eq!(
+        summary.growth,
+        Some(GrowthSummary {
+            since: 1_000,
+            oldest: 1_000,
+            drive_then: 1500,
+            drive_now: 5800
+        })
+    );
+    // The mark closest to what's asked: the second, where everything was as it is.
+    let (_, earlier, summary) = ask(Some(4_000));
+    assert_eq!(proto::decode_growth(&earlier.unwrap()).unwrap()[..2], [5800, 4000]);
+    assert_eq!(summary.growth.map(|g| g.since), Some(5_000));
+    // Not asked: nothing about growth.
+    let (_, earlier, summary) = ask(None);
+    assert!(earlier.is_none() && summary.growth.is_none());
+}
+
+fn marks_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("glint-marks-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn sample_marks() -> (HashMap<u32, Marked>, HashSet<u32>) {
+    let mut marks = HashMap::new();
+    marks.insert(
+        40,
+        Marked {
+            label: "مهم".into(),
+            tags: "a\nb".into(),
+            comment: "سطر أول\nسطر ثان\nthird".into(),
+        },
+    );
+    marks.insert(
+        41,
+        Marked {
+            tags: "only".into(),
+            ..Default::default()
+        },
+    );
+    (marks, HashSet::from([41, 77]))
+}
+
+#[test]
+fn marks_saved_beside_a_snapshot_come_back_the_same_the_far_ones_too() {
+    let dir = marks_dir("roundtrip");
+    let (marks, far) = sample_marks();
+    let file = dir.join("C.marks");
+    save_marks(&file, &marks, &far).unwrap();
+    assert_eq!(load_marks(&file), (marks, far));
+    assert!(!dir.join("C.marks.tmp").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_tags_file_as_0_16_wrote_it_is_read_when_there_is_no_marks_file_and_goes_once_marks_are_saved() {
+    let dir = marks_dir("old");
+    let mut old = Vec::new();
+    old.extend_from_slice(b"GLINTTAG");
+    old.extend_from_slice(&1u64.to_le_bytes());
+    old.extend_from_slice(&7u32.to_le_bytes());
+    old.extend_from_slice(&3u32.to_le_bytes());
+    old.extend_from_slice(b"a\nb");
+    fs::write(dir.join("C.tags"), old).unwrap();
+    // What a snapshot's load does: the marks if there are any, else the old tags.
+    let old = load_tags(&dir.join("C.tags"));
+    assert_eq!(old.get(&7).map(|t| &**t), Some("a\nb"));
+    assert!(!dir.join("C.marks").exists());
+    let marks: HashMap<u32, Marked> = old
+        .into_iter()
+        .map(|(n, tags)| {
+            (
+                n,
+                Marked {
+                    tags,
+                    ..Default::default()
+                },
+            )
+        })
+        .collect();
+    assert_eq!(
+        marks[&7],
+        Marked {
+            tags: "a\nb".into(),
+            ..Default::default()
+        }
+    );
+    save_marks(&dir.join("C.marks"), &marks, &HashSet::new()).unwrap();
+    assert!(!dir.join("C.tags").exists());
+    assert_eq!(load_marks(&dir.join("C.marks")).0, marks);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_damaged_marks_file_is_no_marks_and_no_panic() {
+    let dir = marks_dir("damaged");
+    let (marks, far) = sample_marks();
+    let file = dir.join("C.marks");
+    save_marks(&file, &marks, &far).unwrap();
+    let good = fs::read(&file).unwrap();
+    for cut in 0..good.len() {
+        assert!(read_marks(&good[..cut]).is_none(), "cut at {cut}");
+    }
+    assert!(read_marks(&good).is_some());
+    let mut bad = good.clone();
+    bad[..8].copy_from_slice(b"GLINTXXX");
+    assert!(read_marks(&bad).is_none());
+    let mut bad = good.clone();
+    bad[8..12].copy_from_slice(&2u32.to_le_bytes());
+    assert!(read_marks(&bad).is_none());
+    let mut bad = good.clone();
+    bad[12..20].copy_from_slice(&u64::MAX.to_le_bytes());
+    assert!(read_marks(&bad).is_none());
+    // The first record's label length (after its number).
+    let mut bad = good.clone();
+    bad[24..28].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(read_marks(&bad).is_none());
+    fs::write(&file, &bad).unwrap();
+    assert_eq!(load_marks(&file), Default::default());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn stop_wakes_sleepers() {
+    let stop = Arc::new(Stop::default());
+    let sleeper = stop.clone();
+    let started = Instant::now();
+    let handle = thread::spawn(move || sleeper.sleep(Duration::from_secs(30)));
+    thread::sleep(Duration::from_millis(20));
+    stop.set();
+    assert!(handle.join().unwrap());
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(stop.sleep(Duration::from_secs(30)));
+}
+
+/// A journal that lives in memory: `append` adds a record, and a wait ends once there's one at or past
+/// where it started, as the real journal's blocking read does.
+#[derive(Default)]
+struct FakeJournal {
+    state: Mutex<(i64, bool, bool)>,
+    cv: Condvar,
+    waits: std::sync::atomic::AtomicUsize,
+}
+
+impl FakeJournal {
+    fn append(&self) {
+        self.state.lock().unwrap().0 += 1;
+        self.cv.notify_all();
+    }
+}
+
+struct Fake(Arc<FakeJournal>);
+
+impl JournalWait for Fake {
+    fn wait(&self, start: i64, _id: u64) -> io::Result<()> {
+        self.0.waits.fetch_add(1, Ordering::SeqCst);
+        let mut state = self.0.state.lock().unwrap();
+        loop {
+            if state.2 {
+                state.2 = false;
+                return Err(io::Error::other("cancelled"));
+            }
+            if state.1 {
+                return Err(io::Error::other("journal gone"));
+            }
+            if state.0 > start {
+                return Ok(());
+            }
+            state = self.0.cv.wait(state).unwrap();
+        }
+    }
+
+    fn cancel(&self) {
+        self.0.state.lock().unwrap().2 = true;
+        self.0.cv.notify_all();
+    }
+}
+
+fn watched(journal: &Arc<FakeJournal>, stop: &Stop) -> Watch {
+    Watch::start(Box::new(Fake(journal.clone())), stop.shared(), 'C').unwrap()
+}
+
+#[test]
+fn an_idle_journal_wakes_nobody_and_a_change_shows_at_once() {
+    let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
+    let mut watch = watched(&journal, &stop);
+    // Idle: the wait returns only when its time is up, with one blocking read behind it and no polling.
+    let started = Instant::now();
+    assert_eq!(watch.wait(0, 1, Duration::from_millis(1000)), Idle::TimedOut);
+    assert!(started.elapsed() >= Duration::from_millis(990));
+    assert_eq!(
+        journal.waits.load(Ordering::SeqCst),
+        1,
+        "one blocking read for the whole idle second (was 4)"
+    );
+    // A change from another thread: the wait ends within a few milliseconds of it.
+    let mut worst = Duration::ZERO;
+    for cursor in 0..20 {
+        let writer = journal.clone();
+        let appended = Arc::new(Mutex::new(None));
+        let at = appended.clone();
+        let handle = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(30));
+            *at.lock().unwrap() = Some(Instant::now());
+            writer.append();
+        });
+        assert_eq!(watch.wait(cursor, 1, Duration::from_secs(10)), Idle::Changed);
+        let seen = Instant::now();
+        handle.join().unwrap();
+        let latency = seen.duration_since(appended.lock().unwrap().unwrap());
+        worst = worst.max(latency);
+    }
+    println!(
+        "journal change to the index's thread awake: worst of 20 = {worst:?} (the poll made it up to 250 ms, 125 ms on average)"
+    );
+    assert!(worst < Duration::from_millis(50), "{worst:?}");
+}
+
+#[test]
+fn a_watch_ends_when_stopped_and_when_dropped_mid_wait() {
+    let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
+    let mut watch = watched(&journal, &stop);
+    let shared = stop.shared();
+    let stopper = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(30));
+        shared.set();
+    });
+    assert_eq!(watch.wait(0, 1, Duration::from_secs(30)), Idle::Stopped);
+    stopper.join().unwrap();
+    // Dropped while its thread sits in the blocking read: the read is cancelled and the thread gone.
+    let started = Instant::now();
+    drop(watch);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    // Dropped before its thread has begun to wait, and one never armed.
+    let (fresh, journal) = (Stop::default(), Arc::new(FakeJournal::default()));
+    drop(watched(&journal, &fresh));
+    let journal = Arc::new(FakeJournal::default());
+    let mut armed = watched(&journal, &fresh);
+    assert_eq!(armed.wait(0, 1, Duration::from_millis(20)), Idle::TimedOut);
+    drop(armed);
+}
+
+#[test]
+fn a_failing_wait_is_told_so_the_index_polls_instead() {
+    let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
+    let mut watch = watched(&journal, &stop);
+    journal.state.lock().unwrap().1 = true;
+    journal.cv.notify_all();
+    assert_eq!(watch.wait(0, 1, Duration::from_secs(10)), Idle::Failed);
+}
+
+#[test]
+fn another_drives_poke_does_not_end_a_wait() {
+    let stop = Stop::default();
+    let shared = stop.shared();
+    let poker = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(20));
+        shared.poke(poke_bit('D'));
+        thread::sleep(Duration::from_millis(20));
+        shared.poke(poke_bit('c'));
+    });
+    let started = Instant::now();
+    assert_eq!(stop.wait_poke(poke_bit('C'), Duration::from_secs(10)), Woken::Poked);
+    assert!(started.elapsed() >= Duration::from_millis(35), "D's poke didn't count");
+    assert_eq!(
+        stop.wait_poke(poke_bit('C'), Duration::from_millis(10)),
+        Woken::TimedOut,
+        "taken once"
+    );
+    poker.join().unwrap();
+    assert_eq!(poke_bit('1'), 0);
+}
+
+use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG, Hit, MarkedChild};
+use crate::tree::{RecordState, make_ref};
+
+/// T:\{docs\{lacp.txt, rates.txt (comment), plan.yaml (tags, label), note.txt}, src\net.cfg (tag), loose.txt}.
+fn marked_engine() -> Arc<Engine> {
+    let parent = |n: u32| make_ref(n, if n == ROOT { 5 } else { 1 });
+    let entry = |dir: bool, p: u32, name: &str| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        names: vec![(parent(p), name.into())],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    tree.set_record(20, &entry(true, ROOT, "docs"));
+    tree.set_record(21, &entry(false, 20, "lacp.txt"));
+    tree.set_record(
+        22,
+        &RecordState {
+            comment: Some("LACP rate fast".into()),
+            ..entry(false, 20, "rates.txt")
+        },
+    );
+    let plan = RecordState {
+        label: Some("Red".into()),
+        tags: Some("netplan\nWork".into()),
+        ..entry(false, 20, "plan.yaml")
+    };
+    tree.set_record(23, &plan);
+    tree.set_record(24, &entry(false, 20, "note.txt"));
+    tree.set_record(25, &entry(true, ROOT, "src"));
+    tree.set_record(
+        26,
+        &RecordState {
+            tags: Some("Netplan".into()),
+            ..entry(false, 25, "net.cfg")
+        },
+    );
+    tree.set_record(
+        27,
+        &RecordState {
+            tags: Some("work".into()),
+            comment: Some("x".into()),
+            ..entry(false, ROOT, "loose.txt")
+        },
+    );
+    Engine::with_tree('T', tree)
+}
+
+/// Runs a search: its hits in the order sent, and what Done said.
+fn ask(engine: &Engine, request: &SearchRequest) -> (Vec<Hit>, (u64, bool, bool)) {
+    let mut wire = Vec::new();
+    engine.search_until(request, &mut wire, &|| false).unwrap();
+    let (mut hits, mut done) = (Vec::new(), (u64::MAX, false, false));
+    let mut reader = wire.as_slice();
+    while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+        if kind == FRAME_HITS {
+            hits.extend(proto::decode_hits(&payload).unwrap());
+        } else if let Ok(Message::Done {
+            count, limited, fuzzy, ..
+        }) = serde_json::from_slice(&payload)
+        {
+            done = (count, limited, fuzzy);
+        }
+    }
+    (hits, done)
+}
+
+fn search(query: &str, marks: bool) -> SearchRequest {
+    SearchRequest {
+        query: query.into(),
+        roots: vec![r"T:\".into()],
+        hidden: true,
+        exclude: vec![],
+        max_results: None,
+        fuzzy: false,
+        rank: false,
+        marks,
+        count_only: false,
+    }
+}
+
+fn by(hits: &[Hit]) -> Vec<(String, u8)> {
+    hits.iter()
+        .map(|h| (h.path.rsplit('\\').next().unwrap_or("").to_string(), h.by))
+        .collect()
+}
+
+#[test]
+fn marks_merge_cases_show_the_first_spelling_and_count_comments() {
+    let counts = marked_engine().marks();
+    let low: Vec<(String, u64)> = counts.tags.iter().map(|(t, c)| (t.to_lowercase(), *c)).collect();
+    assert_eq!(low, [("netplan".to_string(), 2), ("work".to_string(), 2)]);
+    assert_eq!(counts.labels, [("Red".to_string(), 1)]);
+    assert_eq!(counts.comments, 2);
+}
+
+#[test]
+fn marks_in_lists_the_marked_children_with_no_comment_text() {
+    let engine = marked_engine();
+    let mut docs = engine.marks_in(r"T:\docs").unwrap();
+    docs.sort_by(|a, b| a.name.cmp(&b.name));
+    let child = |name: &str, label: &str, tags: &[&str], comment| MarkedChild {
+        name: name.into(),
+        label: label.into(),
+        tags: tags.iter().map(|t| t.to_string()).collect(),
+        comment,
+    };
+    assert_eq!(
+        docs,
+        [
+            child("plan.yaml", "Red", &["netplan", "Work"], false),
+            child("rates.txt", "", &[], true)
+        ]
+    );
+    assert_eq!(
+        engine.marks_in(r"T:\src").unwrap(),
+        [child("net.cfg", "", &["Netplan"], false)]
+    );
+    assert!(!format!("{docs:?}").contains("LACP"));
+    assert_eq!(
+        engine.marks_in(r"T:\").unwrap().len(),
+        1,
+        "only loose.txt: folders aren't marked"
+    );
+    assert_eq!(
+        engine.marks_in(r"T:\docs\nope").unwrap_err(),
+        engine.sizes(r"T:\docs\nope", false).unwrap_err()
+    );
+    assert_eq!(
+        engine.marks_in(r"Q:\docs").unwrap_err(),
+        engine.sizes(r"Q:\docs", false).unwrap_err()
+    );
+}
+
+#[test]
+fn marks_in_a_folder_with_an_item_still_to_be_read_far_is_no_answer() {
+    let engine = marked_engine();
+    engine.slots.read().unwrap()[0].tree.write().unwrap().far.insert(24);
+    assert!(
+        engine.marks_in(r"T:\docs").is_err(),
+        "note.txt's marks aren't known yet"
+    );
+    assert_eq!(engine.marks_in(r"T:\src").unwrap().len(), 1, "another folder answers");
+}
+
+#[test]
+fn a_search_with_marks_sends_what_is_named_and_what_is_marked_each_once() {
+    let engine = marked_engine();
+    let (hits, done) = ask(&engine, &search("lacp", true));
+    assert_eq!(
+        by(&hits),
+        [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]
+    );
+    assert_eq!(done, (2, false, false));
+    let (hits, done) = ask(&engine, &search("lacp", false));
+    assert_eq!(
+        (by(&hits), done),
+        (vec![("lacp.txt".to_string(), 0)], (1, false, false))
+    );
+    let mut ranked = search("lacp", true);
+    ranked.rank = true;
+    let (hits, done) = ask(&engine, &ranked);
+    assert_eq!(
+        by(&hits),
+        [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]
+    );
+    assert_eq!(done.0, 2);
+    // A tag finds by tag, and a name and a mark together need every word.
+    assert!(
+        ask(&engine, &search("netplan yaml", true)).0.is_empty(),
+        "every word must be in the marks"
+    );
+    let (hits, _) = ask(&engine, &search("plan", true));
+    assert_eq!(
+        by(&hits),
+        [("plan.yaml".to_string(), 0), ("net.cfg".to_string(), HIT_BY_TAG)]
+    );
+}
+
+#[test]
+fn wildcards_and_paths_look_at_names_only_and_max_results_limits_marks_too() {
+    let engine = marked_engine();
+    assert_eq!(by(&ask(&engine, &search("net*", true)).0), [("net.cfg".to_string(), 0)]);
+    assert_eq!(
+        by(&ask(&engine, &search(r"src\net", true)).0),
+        [("net.cfg".to_string(), 0)]
+    );
+    assert!(ask(&engine, &search("netpl*", true)).0.is_empty());
+    let mut one = search("lacp", true);
+    one.max_results = Some(1);
+    let (hits, done) = ask(&engine, &one);
+    assert_eq!((hits.len(), done), (1, (1, true, false)));
+    one.rank = true;
+    let (hits, done) = ask(&engine, &one);
+    assert_eq!((hits.len(), done), (1, (1, true, false)));
+}
+
+#[test]
+fn a_count_only_search_says_how_many_and_sends_no_hit() {
+    let engine = marked_engine();
+    for (query, marks) in [
+        ("lacp", true),
+        ("lacp", false),
+        ("file:", false),
+        ("tag:netplan", false),
+        ("nothing-here", true),
+    ] {
+        let mut request = search(query, marks);
+        let (hits, done) = ask(&engine, &request);
+        request.count_only = true;
+        let (none, counted) = ask(&engine, &request);
+        assert!(none.is_empty(), "{query}: no hit is sent");
+        assert_eq!(
+            (counted, counted.0),
+            (done, hits.len() as u64),
+            "{query}: the same count as the hits'"
+        );
+        // Ranked or not, a count is the same, and its limit is said the same way.
+        request.rank = true;
+        assert_eq!(ask(&engine, &request), (Vec::new(), done), "{query}");
+    }
+    let mut one = search("lacp", true);
+    (one.max_results, one.count_only) = (Some(1), true);
+    assert_eq!(ask(&engine, &one), (Vec::new(), (1, true, false)));
+}
+
+/// A measurement, not a check (`--release -- --ignored --nocapture`): a search of 100,000 hits with its hits
+/// and as a count, the service's side of it.
+#[test]
+#[ignore]
+fn measure_a_count_of_100_000_with_and_without_its_hits() {
+    let entry = |dir: bool, parent: u64, name: String| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        names: vec![(parent, name)],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    tree.set_record(20, &entry(true, make_ref(ROOT, 5), "photos".into()));
+    for n in 0..100_000u32 {
+        tree.set_record(100 + n, &entry(false, make_ref(20, 1), format!("holiday-{n:06}.jpg")));
+    }
+    let engine = Engine::with_tree('T', tree);
+    let mut request = search("holiday", false);
+    request.max_results = Some(100_000);
+    for count_only in [false, true] {
+        request.count_only = count_only;
+        let mut wire = Vec::new();
+        let started = Instant::now();
+        for _ in 0..10 {
+            wire.clear();
+            engine.search_until(&request, &mut wire, &|| false).unwrap();
+        }
+        eprintln!(
+            "count_only={count_only}: {:?} a search, {} bytes to send",
+            started.elapsed() / 10,
+            wire.len()
+        );
+    }
+}
+
+#[test]
+fn a_tag_typed_wrong_finds_the_nearest_tag_only_when_fuzzy_and_says_so() {
+    let engine = marked_engine();
+    let mut request = search("tag:netpaln", false);
+    let (hits, done) = ask(&engine, &request);
+    assert_eq!((hits.len(), done), (0, (0, false, false)));
+    request.fuzzy = true;
+    let (hits, done) = ask(&engine, &request);
+    assert_eq!((by(&hits).len(), done), (2, (2, false, true)));
+    request.query = "tag:netplan".into();
+    let (hits, done) = ask(&engine, &request);
+    assert_eq!((hits.len(), done), (2, (2, false, false)));
+}
+
+#[test]
+fn after_a_panic_the_snapshot_is_tried_and_then_the_whole_drive() {
+    let engine = marked_engine();
+    let slot = engine.slots.read().unwrap()[0].clone();
+    let mut seen = Vec::new();
+    engine.keep_following(&slot, Duration::ZERO, |rescan| {
+        // Nothing after the second call may panic here, or this would never return.
+        let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
+        let error = slot.status.lock().unwrap_or_else(|e| e.into_inner()).error.clone();
+        seen.push((rescan, slot.ready.load(Ordering::SeqCst), tree.stats().files, error));
+        if seen.len() <= 2 {
+            tree.recs.clear();
+            panic!("on purpose, with the index half changed");
+        }
+        Ok(())
+    });
+    let error = Some("the index panicked (see service.log)".to_string());
+    assert_eq!(
+        seen,
+        [
+            (false, true, 6, None),
+            (false, false, 0, error.clone()),
+            (true, false, 0, error)
+        ]
+    );
+    // Other work that panics is caught too.
+    assert_eq!(engine.log.catch("a test", || 5), Some(5));
+    assert_eq!(engine.log.catch("a test", || -> u32 { panic!("on purpose") }), None);
+}
+
+#[test]
+fn a_far_round_over_a_tree_with_nothing_far_takes_nothing_and_the_thread_ends_when_stopped() {
+    let engine = marked_engine();
+    let before = engine.marks();
+    assert_eq!(engine.far_round(), 0);
+    assert_eq!(engine.marks(), before);
+    let dir = marks_dir("far-thread");
+    let started = Engine::start(dir.clone(), Some(vec![]), false);
+    thread::sleep(Duration::from_millis(50));
+    let at = Instant::now();
+    started.stop();
+    assert!(at.elapsed() < Duration::from_secs(5));
+    let _ = fs::remove_dir_all(&dir);
+}
