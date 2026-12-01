@@ -139,7 +139,7 @@ impl Sources {
         Sources {
             terminal: Rc::new(|folder| {
                 Box::pin(async move {
-                    glint_core::shell::open_terminal(folder)
+                    glint_core::shell::open_terminal(folder.into())
                         .await
                         .map_err(|e| e.to_string())
                 })

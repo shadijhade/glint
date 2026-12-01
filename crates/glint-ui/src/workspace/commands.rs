@@ -795,9 +795,12 @@ impl Workspace {
         cx.spawn_in(window, async move |_, cx| {
             let shared = match owner {
                 // glint-core runs the flyout on the UI thread's message pump, not in a GPUI callback.
-                Some(owner) => core_bridge::run(glint_core::shell::windows_share(owner, paths))
-                    .await
-                    .and_then(|r| r.map_err(|e| e.to_string())),
+                Some(owner) => core_bridge::run(glint_core::shell::windows_share(
+                    owner,
+                    paths.into_iter().map(std::path::PathBuf::from).collect(),
+                ))
+                .await
+                .and_then(|r| r.map_err(|e| e.to_string())),
                 None => Err(t!("Windows didn't answer").to_string()),
             };
             if let Err(reason) = shared {

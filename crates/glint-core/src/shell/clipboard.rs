@@ -3,6 +3,7 @@
 use super::{Error, Window, imp, on_main, owner};
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
+use std::path::PathBuf;
 
 pub struct ClipboardFiles {
     pub paths: Vec<String>,
@@ -89,7 +90,7 @@ pub fn clipboard_paths() -> Vec<String> {
 }
 
 /// Puts files on the clipboard the way Explorer does, so they can be pasted there too.
-pub async fn clipboard_set_files(window: Window, paths: Vec<String>, cut: bool) -> Result<(), Error> {
+pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, cut: bool) -> Result<(), Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, cut)).await
 }

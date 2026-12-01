@@ -1018,19 +1018,19 @@ impl MenuHost {
             }
             Task::WindowsMenu { paths } => self.show_windows_menu(paths, at, window, cx),
             Task::OpenTerminal(path) => {
-                let work = glint_core::shell::open_terminal(path);
+                let work = glint_core::shell::open_terminal(path.into());
                 Self::report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => match main_window(cx) {
                 Some(main) => {
-                    let work = glint_core::shell::open_with(main, path);
+                    let work = glint_core::shell::open_with(main, path.into());
                     Self::report(t!("Couldn't open the app picker"), work, window, cx);
                 }
                 None => Self::unanswered(t!("Couldn't open the app picker"), window, cx),
             },
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
-                    let work = glint_core::shell::run_as_admin(main, path);
+                    let work = glint_core::shell::run_as_admin(main, path.into());
                     Self::report(t!("Couldn't run it as administrator"), work, window, cx);
                 }
                 None => Self::unanswered(t!("Couldn't run it as administrator"), window, cx),

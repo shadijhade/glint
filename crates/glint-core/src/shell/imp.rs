@@ -4,10 +4,9 @@ use super::{Clip, ClipboardFiles, Done, Error, FileOp, Performed};
 use glint_model::cut::after_prefix;
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -207,7 +206,7 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let inside = if moved {
             inside
         } else {
-            let roots: Vec<&str> = pairs.iter().map(|(from, _)| from.as_str()).collect();
+            let roots: Vec<&Path> = pairs.iter().map(|(from, _)| Path::new(from)).collect();
             super::inner::read_inside(&roots, &crate::marks::carry::taken)
         };
         super::inner::give_inside(
@@ -543,7 +542,7 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     }
 }
 
-pub fn set_clipboard_files(owner: isize, paths: &[String], cut: bool) -> Result<(), Error> {
+pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
     // CF_HDROP is a DROPFILES header followed by double-NUL-terminated UTF-16 paths.
     let header = DROPFILES {
         pFiles: size_of::<DROPFILES>() as u32,
@@ -557,7 +556,7 @@ pub fn set_clipboard_files(owner: isize, paths: &[String], cut: bool) -> Result<
         unsafe { std::slice::from_raw_parts(&header as *const DROPFILES as *const u8, size_of::<DROPFILES>()) }
             .to_vec();
     for path in paths {
-        for unit in OsStr::new(path).encode_wide().chain(Some(0)) {
+        for unit in path.as_os_str().encode_wide().chain(Some(0)) {
             data.extend(unit.to_le_bytes());
         }
     }
@@ -752,7 +751,7 @@ pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
     }
 }
 
-pub fn open_with(owner: isize, path: String) -> Result<(), Error> {
+pub fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
     // SAFETY: `pick_app`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
     // caller's window or zero.
     in_sta(move || unsafe { pick_app(owner, &path) })?
@@ -763,10 +762,10 @@ pub fn open_with(owner: isize, path: String) -> Result<(), Error> {
 /// # Safety
 /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
 /// handle.
-unsafe fn pick_app(owner: isize, path: &str) -> Result<(), Error> {
+unsafe fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
     // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
     unsafe {
-        let file = HSTRING::from(path);
+        let file = HSTRING::from(path.as_os_str());
         let info = OPENASINFO {
             pcszFile: PCWSTR(file.as_ptr()),
             pcszClass: PCWSTR::null(),
@@ -779,17 +778,17 @@ unsafe fn pick_app(owner: isize, path: &str) -> Result<(), Error> {
     }
 }
 
-pub fn open_item(owner: isize, path: String) -> Result<Option<String>, Error> {
+pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
     // SAFETY: this is `in_sta`'s thread, a single-threaded apartment, as `shortcut_folder`, the shell's verbs and
     // `pick_app` need. `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives both
     // calls it is given to.
     in_sta(move || unsafe {
-        if path.to_ascii_lowercase().ends_with(".lnk")
+        if path.to_string_lossy().to_ascii_lowercase().ends_with(".lnk")
             && let Some(folder) = shortcut_folder(&path)
         {
             return Ok(Some(folder));
         }
-        let file = HSTRING::from(path.as_str());
+        let file = HSTRING::from(path.as_os_str());
         let mut info = SHELLEXECUTEINFOW {
             cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
             // The item's default action, as File Explorer runs it; what goes wrong comes back here.
@@ -803,7 +802,7 @@ pub fn open_item(owner: isize, path: String) -> Result<Option<String>, Error> {
             Ok(()) => {
                 // In Windows' recent items, as File Explorer puts what it opens (Windows leaves it out
                 // when it's set not to keep them); not a copy Glint extracted or downloaded to open.
-                if !crate::archive::extract::is_ours(Path::new(&path)) {
+                if !crate::archive::extract::is_ours(&path) {
                     SHAddToRecentDocs(SHARD_PATHW.0 as u32, Some(file.as_ptr() as *const _));
                 }
                 Ok(None)
@@ -822,12 +821,12 @@ pub fn open_item(owner: isize, path: String) -> Result<Option<String>, Error> {
     })?
 }
 
-pub fn run_as_admin(owner: isize, path: String) -> Result<(), Error> {
+pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
     // SAFETY: this is `in_sta`'s thread. `info` has its size set and points to a NUL-terminated literal and to
     // `file` and `folder`, NUL-terminated `HSTRING`s that outlive the call.
     in_sta(move || unsafe {
-        let file = HSTRING::from(path.as_str());
-        let folder = HSTRING::from(Path::new(&path).parent().map(|p| p.as_os_str()).unwrap_or_default());
+        let file = HSTRING::from(path.as_os_str());
+        let folder = HSTRING::from(path.parent().map(|p| p.as_os_str()).unwrap_or_default());
         let mut info = SHELLEXECUTEINFOW {
             cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
             fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
@@ -850,14 +849,14 @@ pub fn run_as_admin(owner: isize, path: String) -> Result<(), Error> {
 ///
 /// # Safety
 /// Must be called on a thread where COM is initialized.
-unsafe fn shortcut_folder(path: &str) -> Option<String> {
+unsafe fn shortcut_folder(path: &Path) -> Option<String> {
     // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
     // given its length.
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         link.cast::<IPersistFile>()
             .ok()?
-            .Load(&HSTRING::from(path), STGM_READ)
+            .Load(&HSTRING::from(path.as_os_str()), STGM_READ)
             .ok()?;
         let mut target = vec![0u16; 32_768];
         link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
@@ -867,7 +866,7 @@ unsafe fn shortcut_folder(path: &str) -> Option<String> {
 }
 
 /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
-pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<String, Error> {
+pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
     // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` and the drag loop need. Each
     // ID list comes from `ILCreateFromPathW` and is freed once below, after the data object made from them (which
     // keeps its own copies) is done with; none that is null is used.
@@ -884,7 +883,7 @@ pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<Str
         }
         let pidls: Vec<*mut ITEMIDLIST> = paths
             .iter()
-            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
+            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_os_str())))
             .collect();
         let dragged = (|| {
             if pidls.iter().any(|p| p.is_null()) {
@@ -925,7 +924,7 @@ pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<Str
 ///
 /// # Safety
 /// Must be called on the thread `data` was made on, with COM initialized there.
-unsafe fn attach_drag_image(data: &IDataObject, paths: &[String]) {
+unsafe fn attach_drag_image(data: &IDataObject, paths: &[PathBuf]) {
     // SAFETY: COM calls on a live data object and a helper made here; the bitmap is the helper's once it takes it,
     // and deleted here when it doesn't.
     unsafe {
@@ -1020,11 +1019,11 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
 /// # Safety
 /// Must be called on a thread where COM is initialized. The bitmap in what it returns is the caller's, to hand to a
 /// drag helper or to delete.
-unsafe fn make_drag_bitmap(first: &str, count: usize) -> Option<SHDRAGIMAGE> {
+unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
     // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
     unsafe {
         let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(&HSTRING::from(first), None::<&IBindCtx>).ok()?;
+            SHCreateItemFromParsingName(&HSTRING::from(first.as_os_str()), None::<&IBindCtx>).ok()?;
         let ask = SIZE { cx: 56, cy: 56 };
         let hbmp = factory
             .GetImage(ask, SIIGBF_INCACHEONLY)
@@ -1210,21 +1209,22 @@ fn digit_glyph(ch: char) -> [u8; 7] {
     }
 }
 
-pub fn open_terminal(path: &str) -> Result<(), Error> {
+pub fn open_terminal(path: &Path) -> Result<(), Error> {
     const CREATE_NEW_CONSOLE: u32 = 0x10;
+    let text: &str = &path.to_string_lossy();
     // WSL2 path (`\\wsl.localhost\Ubuntu\...`): launch the Linux distribution directly at that folder.
-    if let Some(rest) = after_prefix(path, r"\\wsl.localhost\").or_else(|| after_prefix(path, r"\\wsl$\")) {
+    if let Some(rest) = after_prefix(text, r"\\wsl.localhost\").or_else(|| after_prefix(text, r"\\wsl$\")) {
         let distro = rest.split('\\').next().unwrap_or_default();
         if !distro.is_empty() {
             if Command::new("wt.exe")
-                .args(["-d", path, "wsl.exe", "-d", distro])
+                .args(["-d", text, "wsl.exe", "-d", distro])
                 .spawn()
                 .is_ok()
             {
                 return Ok(());
             }
             if Command::new("wsl.exe")
-                .args(["-d", distro, "--cd", path])
+                .args(["-d", distro, "--cd", text])
                 .creation_flags(CREATE_NEW_CONSOLE)
                 .spawn()
                 .is_ok()
@@ -1251,7 +1251,7 @@ pub fn open_terminal(path: &str) -> Result<(), Error> {
 /// # Safety
 /// Must be called on a thread where COM is initialized, in a single-threaded apartment when the verb shows a
 /// window; `owner` must be zero or a window handle.
-unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wait: bool) -> Result<(), Error> {
+unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, wait: bool) -> Result<(), Error> {
     // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
     // `verb` is NUL-terminated.
     unsafe {
@@ -1261,7 +1261,7 @@ unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wa
 
         let pidls: Vec<*mut ITEMIDLIST> = paths
             .iter()
-            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
+            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_os_str())))
             .collect();
         let result = (|| -> Result<(), Error> {
             if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
@@ -1294,7 +1294,7 @@ unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wa
     }
 }
 
-pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), Error> {
+pub fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
     // SAFETY: `context_verb`'s contract is the caller's here: Share is asked for from the UI thread, where COM is
     // initialized; `owner` is its window or zero.
     unsafe { context_verb(owner, paths, c"Windows.ModernShare", false) }
@@ -1303,9 +1303,10 @@ pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), Error> {
 /// Ejects a drive as its right-click menu's Eject does: a USB drive is made safe to remove, a
 /// disc image unmounted, a disc drive opened. Windows tells why it can't (a file on it is still
 /// open) in a message of its own; this waits for the drive, or its disc, to go.
-pub fn eject_drive(owner: isize, path: &str) -> Result<(), Error> {
+pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
     use windows::Win32::Storage::FileSystem::{GetLogicalDrives, GetVolumeInformationW};
 
+    let path = path.to_string_lossy();
     let letter = path
         .as_bytes()
         .first()
@@ -1313,7 +1314,7 @@ pub fn eject_drive(owner: isize, path: &str) -> Result<(), Error> {
         .filter(|l| l.is_ascii_alphabetic() && path.as_bytes().get(1) == Some(&b':'));
     let letter = letter.ok_or(Error::NotADrive)?.to_ascii_uppercase();
     let root = format!("{}:\\", letter as char);
-    let item = root.clone();
+    let item = PathBuf::from(root.clone());
     // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
     // caller's window or zero.
     in_sta(move || unsafe { context_verb(owner, &[item], c"eject", true) })??;
@@ -1334,11 +1335,11 @@ pub fn eject_drive(owner: isize, path: &str) -> Result<(), Error> {
 
 /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
 /// another app the user chose for it (7-Zip, a disc burner…).
-pub fn mounts_by_default(path: &str) -> bool {
+pub fn mounts_by_default(path: &Path) -> bool {
     use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW};
     use windows::core::PWSTR;
 
-    let Some(ext) = Path::new(path).extension() else {
+    let Some(ext) = path.extension() else {
         return false;
     };
     let ext = HSTRING::from(format!(".{}", ext.to_string_lossy()));
@@ -1369,19 +1370,19 @@ pub fn mounts_by_default(path: &str) -> bool {
 /// Mounts a disc or disk image and returns its drive (`"F:\"`), if one shows up. A disc image is
 /// attached read-only the way File Explorer's Mount does it (no administrator needed), without the
 /// File Explorer window Mount opens; a VHD goes through Windows' own Mount, which asks for one.
-pub fn mount_disk_image(owner: isize, path: &str) -> Result<Option<String>, Error> {
+pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Error> {
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
     // SAFETY: the call takes nothing and returns a bit mask.
     let before = unsafe { GetLogicalDrives() };
-    let ext = Path::new(path)
+    let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     if ext == "iso" || ext == "img" {
         attach_disc_image(path)?;
     } else {
-        let item = path.to_string();
+        let item = path.to_path_buf();
         // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is
         // the caller's window or zero.
         in_sta(move || unsafe { context_verb(owner, &[item], c"mount", true) })??;
@@ -1398,7 +1399,7 @@ pub fn mount_disk_image(owner: isize, path: &str) -> Result<Option<String>, Erro
 }
 
 /// Attaches an ISO (or a CD .img) read-only, for good: it stays mounted until it's ejected.
-fn attach_disc_image(path: &str) -> Result<(), Error> {
+fn attach_disc_image(path: &Path) -> Result<(), Error> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Storage::Vhd::{
         ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY,
@@ -1417,7 +1418,7 @@ fn attach_disc_image(path: &str) -> Result<(), Error> {
     unsafe {
         OpenVirtualDisk(
             &storage,
-            &HSTRING::from(path),
+            &HSTRING::from(path.as_os_str()),
             VIRTUAL_DISK_ACCESS_READ,
             OPEN_VIRTUAL_DISK_FLAG_NONE,
             None,
@@ -1439,7 +1440,7 @@ fn attach_disc_image(path: &str) -> Result<(), Error> {
     Ok(attached?)
 }
 
-pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), Error> {
+pub fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
     use windows::Win32::Storage::FileSystem::{
         FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
     };
@@ -1452,16 +1453,16 @@ pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), Error> {
         _ => (0, FILE_ATTRIBUTE_PINNED | FILE_ATTRIBUTE_UNPINNED),
     };
     for path in paths {
-        let wide = crate::fsx::wide(Path::new(path));
+        let wide = crate::fsx::wide(path);
         // SAFETY: `wide` is NUL-terminated (`fsx::wide`) and outlives both calls.
         unsafe {
             let cur = GetFileAttributesW(PCWSTR(wide.as_ptr()));
             if cur == INVALID_FILE_ATTRIBUTES {
-                return Err(Error::CloudFileNotFound(path.clone()));
+                return Err(Error::CloudFileNotFound(path.to_string_lossy().into_owned()));
             }
             SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES((cur | set) & !clear)).map_err(
                 |e| Error::CloudPin {
-                    path: path.clone(),
+                    path: path.to_string_lossy().into_owned(),
                     error: e.into(),
                 },
             )?;
@@ -1470,11 +1471,11 @@ pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn set_desktop_wallpaper(path: &str) -> Result<(), Error> {
+pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
     use windows::Win32::UI::WindowsAndMessaging::{
         SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
     };
-    let wide: Vec<u16> = OsStr::new(path).encode_wide().chain(Some(0)).collect();
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: `wide` ends in a NUL and outlives the call, which only reads it for this action (the `*mut` is the
     // parameter's type).
     unsafe {
@@ -1491,7 +1492,7 @@ pub fn set_desktop_wallpaper(path: &str) -> Result<(), Error> {
 /// Turns a picture a quarter in place. A JPEG turns by its EXIF orientation, which Windows,
 /// browsers and photo apps follow, so its pixels aren't encoded again (each time loses quality);
 /// the others (PNG, BMP, TIFF) are lossless, and their pixels turn.
-pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), Error> {
+pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     use windows::Foundation::{PropertyType, PropertyValue};
     use windows::Graphics::Imaging::{
         BitmapDecoder, BitmapEncoder, BitmapPropertySet, BitmapRotation, BitmapTypedValue,
@@ -1500,7 +1501,6 @@ pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), Error> {
     use windows::Storage::{FileAccessMode, StorageFile};
     use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
-    let path_str = path.to_string();
     let bytes = std::thread::scope(|scope| {
         scope
             .spawn(|| -> Result<Vec<u8>, Error> {
@@ -1509,13 +1509,13 @@ pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), Error> {
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                 }
-                let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path_str.as_str()))?.join()?;
+                let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
                 let in_stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
                 let decoder = BitmapDecoder::CreateAsync(&in_stream)?.join()?;
                 let out_stream = InMemoryRandomAccessStream::new()?;
                 let encoder = BitmapEncoder::CreateForTranscodingAsync(&out_stream, &decoder)?.join()?;
                 if decoder.DecoderInformation()?.CodecId()? == BitmapDecoder::JpegDecoderId()? {
-                    let next = turn(orientation(&path_str), clockwise);
+                    let next = turn(orientation(path), clockwise);
                     let turned = BitmapPropertySet::new()?;
                     turned.Insert(
                         &HSTRING::from("System.Photo.Orientation"),
@@ -1542,11 +1542,11 @@ pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), Error> {
             .join()
             .map_err(|_| Error::RotationPanicked)
     })??;
-    Ok(crate::replace_contents(Path::new(path), &bytes)?)
+    Ok(crate::replace_contents(path, &bytes)?)
 }
 
 /// A photo's EXIF orientation, as Windows' property system reads it: 1 (as taken) when it has none.
-fn orientation(path: &str) -> u16 {
+fn orientation(path: &Path) -> u16 {
     use windows::Win32::Foundation::PROPERTYKEY;
     use windows::Win32::UI::Shell::PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName};
     const PKEY_PHOTO_ORIENTATION: PROPERTYKEY = PROPERTYKEY {
@@ -1556,7 +1556,11 @@ fn orientation(path: &str) -> u16 {
     // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; this runs on
     // `rotate_image`'s thread, where COM is initialized (elsewhere the call fails).
     unsafe {
-        SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(&HSTRING::from(path), None::<&IBindCtx>, GPS_DEFAULT)
+        SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(
+            &HSTRING::from(path.as_os_str()),
+            None::<&IBindCtx>,
+            GPS_DEFAULT,
+        )
     }
     // SAFETY: `store` is the live interface just made, on this thread, and the key is a constant.
     .and_then(|store| unsafe { store.GetValue(&PKEY_PHOTO_ORIENTATION) })

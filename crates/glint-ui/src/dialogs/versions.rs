@@ -75,7 +75,7 @@ pub fn core_source(cx: &App) -> Source {
         open_item: Arc::new(move |path| {
             let window = h2();
             Box::pin(async move {
-                glint_core::shell::open_item(window?, path)
+                glint_core::shell::open_item(window?, path.into())
                     .await
                     .map(drop)
                     .map_err(|e| e.to_string())

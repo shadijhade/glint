@@ -506,7 +506,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         ),
         Run::Terminal(folder) => report(
             t!("Couldn't open a terminal"),
-            glint_core::shell::open_terminal(folder),
+            glint_core::shell::open_terminal(folder.into()),
             window,
             cx,
         ),

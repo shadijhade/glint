@@ -186,7 +186,7 @@ impl Source for CoreSource {
         let Some(window) = self.app.window(super::window::LABEL) else {
             return Box::pin(async { Err("Quick Search has no window to open it from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::open_item(window, path));
+        let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

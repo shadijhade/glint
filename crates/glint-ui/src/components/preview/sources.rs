@@ -236,11 +236,11 @@ impl Sources {
                 })
             }),
             rotate: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::rotate_image(path.to_string(), true));
+                let running = core_bridge::run(glint_core::shell::rotate_image(path.into(), true));
                 Box::pin(async move { flat(running.await) })
             }),
             wallpaper: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_string()));
+                let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.into()));
                 Box::pin(async move { flat(running.await) })
             }),
             ocr: Rc::new(|path| {

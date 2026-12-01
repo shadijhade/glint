@@ -338,7 +338,7 @@ impl Source for CoreSource {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to open it from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::open_item(window, path.to_string()));
+        let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
@@ -406,7 +406,11 @@ impl Source for CoreSource {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_set_files(window, paths, cut));
+        let running = core_bridge::run(glint_core::shell::clipboard_set_files(
+            window,
+            paths.into_iter().map(PathBuf::from).collect(),
+            cut,
+        ));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
@@ -475,7 +479,7 @@ impl Source for CoreSource {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to eject from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::eject_drive(window, path.to_string()));
+        let running = core_bridge::run(glint_core::shell::eject_drive(window, path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
@@ -543,12 +547,12 @@ impl Source for CoreSource {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to mount from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.to_string()));
+        let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn mounts_by_default(&self, path: &str) -> Fut<bool> {
-        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.to_string()));
+        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.into()));
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
@@ -588,7 +592,7 @@ impl Source for CoreSource {
                 let Some(window) = self.window() else {
                     return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
                 };
-                let running = core_bridge::run(glint_core::shell::open_with(window, path));
+                let running = core_bridge::run(glint_core::shell::open_with(window, path.into()));
                 Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
             }
             // The program starts on a blocking thread; it isn't waited for.
@@ -778,17 +782,20 @@ impl Source for CoreSource {
     }
 
     fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_string()));
+        let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::rotate_image(path.to_string(), clockwise));
+        let running = core_bridge::run(glint_core::shell::rotate_image(path.into(), clockwise));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
+        let running = core_bridge::run(glint_core::shell::set_cloud_pin(
+            paths.into_iter().map(PathBuf::from).collect(),
+            state.as_str().to_string(),
+        ));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

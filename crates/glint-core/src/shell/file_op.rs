@@ -218,11 +218,11 @@ pub(super) mod inner {
     }
 
     /// The marks of the folders inside each of `roots` that is a folder (the roots' own are carried elsewhere).
-    pub fn read_inside(roots: &[&str], read: &dyn Fn(&str) -> Marks) -> Inside {
+    pub fn read_inside(roots: &[&Path], read: &dyn Fn(&str) -> Marks) -> Inside {
         roots
             .iter()
-            .filter(|r| Path::new(r).is_dir())
-            .map(|r| (r.to_string(), walk(Path::new(r), read)))
+            .filter(|r| r.is_dir())
+            .map(|r| (r.to_string_lossy().into_owned(), walk(r, read)))
             .filter(|(_, folders)| !folders.is_empty())
             .collect()
     }
@@ -234,10 +234,10 @@ pub(super) mod inner {
         same_volume: &dyn Fn(&str, &str) -> bool,
         read: &dyn Fn(&str) -> Marks,
     ) -> Inside {
-        let far: Vec<&str> = moves
+        let far: Vec<&Path> = moves
             .iter()
             .filter(|(from, to)| !same_volume(from, to))
-            .map(|(from, _)| *from)
+            .map(|(from, _)| Path::new(*from))
             .collect();
         read_inside(&far, read)
     }
@@ -364,7 +364,7 @@ pub(super) mod inner {
             let (from, to) = (src.join("a"), dst.join("a"));
             std::fs::create_dir_all(to.join("b").join("c")).unwrap();
             fake.put(&to.join("b").join("c"), marked("Theirs"));
-            let inside = read_inside(&[&from.to_string_lossy()], &|p| fake.read(p));
+            let inside = read_inside(&[from.as_path()], &|p| fake.read(p));
             give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
             assert_eq!(fake.read(&to.join("b").to_string_lossy()), marked("Red"));
             assert_eq!(fake.read(&to.join("b").join("c").to_string_lossy()), marked("Theirs"));
