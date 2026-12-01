@@ -5,7 +5,7 @@ members = ["crates/glint-model", "crates/glint-core", "crates/glint-ui", "crates
 exclude = ["vendor", "crates/shadui-index/fuzz"]
 
 [workspace.package]
-version = "0.18.2"
+version = "0.19.0"
 edition = "2024"
 # The oldest Rust that builds the workspace. The msrv job in .github/workflows/ci.yml checks it on every push.
 rust-version = "1.95"
