@@ -1,0 +1,355 @@
+//! Paths of records, listing a folder, counting below it, and the disk usage of a folder.
+
+use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
+use crate::growth::RecordHasher;
+use crate::query::fold;
+use rayon::prelude::*;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
+use std::hash::BuildHasherDefault;
+
+impl Tree {
+    /// Path of folder `dir` below the root ("" for the root), if it hangs off the root.
+    pub fn dir_path<'c, S: std::hash::BuildHasher>(
+        &self,
+        dir: u32,
+        cache: &'c mut HashMap<u32, String, S>,
+    ) -> Option<&'c str> {
+        if !cache.contains_key(&dir) {
+            let mut chain = Vec::new();
+            let mut at = dir;
+            let mut path = loop {
+                if let Some(path) = cache.get(&at) {
+                    break path.clone();
+                }
+                if at == ROOT {
+                    break String::new();
+                }
+                let rec = self.recs.get(at as usize)?;
+                if !rec.used() || rec.first_link == NONE || chain.len() >= MAX_DEPTH {
+                    return None;
+                }
+                chain.push(rec.first_link);
+                at = self.links[rec.first_link as usize].parent;
+            };
+            for &id in chain.iter().rev() {
+                if !path.is_empty() {
+                    path.push('\\');
+                }
+                path.push_str(self.name(id));
+                cache.insert(self.links[id as usize].rec, path.clone());
+            }
+            cache.entry(dir).or_insert(path);
+        }
+        cache.get(&dir).map(String::as_str)
+    }
+
+    /// Path of a name below the root, e.g. `Users\me\notes.txt`.
+    pub fn path<S: std::hash::BuildHasher>(&self, id: u32, cache: &mut HashMap<u32, String, S>) -> Option<String> {
+        let link = self.links[id as usize];
+        let dir = self.dir_path(link.parent, cache)?;
+        let mut path = String::with_capacity(dir.len() + 1 + link.len as usize);
+        path.push_str(dir);
+        if !path.is_empty() {
+            path.push('\\');
+        }
+        path.push_str(self.name(id));
+        Some(path)
+    }
+
+    /// Writes `drive` + the path of `id` into `buf` (reusing its allocation). Returns `false` if unreachable.
+    pub fn write_path_into<S: std::hash::BuildHasher>(
+        &self,
+        id: u32,
+        drive: &str,
+        cache: &mut HashMap<u32, String, S>,
+        buf: &mut String,
+    ) -> bool {
+        let link = self.links[id as usize];
+        let Some(dir) = self.dir_path(link.parent, cache) else {
+            return false;
+        };
+        buf.clear();
+        buf.reserve(drive.len() + dir.len() + 1 + link.len as usize);
+        buf.push_str(drive);
+        buf.push_str(dir);
+        if !dir.is_empty() {
+            buf.push('\\');
+        }
+        buf.push_str(self.name(id));
+        true
+    }
+
+    fn name_is(&self, id: u32, lower: &str) -> bool {
+        match self.folded(id) {
+            Some(folded) => folded == lower.as_bytes(),
+            None => self.name_bytes(id).eq_ignore_ascii_case(lower.as_bytes()),
+        }
+    }
+
+    /// The folder at `relative` (below the root, any case, `\` or `/`), if the index has it.
+    pub fn resolve(&self, relative: &str) -> Option<u32> {
+        let mut dir = ROOT;
+        for part in relative.split(['\\', '/']).filter(|p| !p.is_empty()) {
+            let lower = fold(part);
+            dir = self.links[*self.kids.of(dir).iter().find(|&&id| self.name_is(id, &lower))? as usize].rec;
+        }
+        Some(dir)
+    }
+
+    /// The folders right inside `dir`, with the total size of each.
+    pub fn child_dirs(&self, dir: u32) -> Vec<(String, u64)> {
+        self.kids
+            .of(dir)
+            .iter()
+            .map(|&id| {
+                (
+                    self.name(id).to_string(),
+                    self.recs[self.links[id as usize].rec as usize].size(),
+                )
+            })
+            .collect()
+    }
+
+    /// Number of direct user-file links inside `dir`, computed in O(child folders) from `desc_counts`.
+    fn direct_file_count(&self, dir: u32) -> u64 {
+        let total = self.count_below(dir).0;
+        if total == 0 {
+            return 0;
+        }
+        let in_kids: u64 = self
+            .kids
+            .of(dir)
+            .iter()
+            .map(|&id| self.count_below(self.links[id as usize].rec).0)
+            .sum();
+        total.saturating_sub(in_kids)
+    }
+
+    /// Every name right inside folder `dir`, files and folders, empty ones too, as a listing of the
+    /// folder shows them (NTFS's own records left out): for a folder Windows keeps a user out of.
+    pub fn list(&self, dir: u32) -> Vec<u32> {
+        let folders = self.kids.of(dir);
+        // The counts only size the list: like the totals they can be off until the next recount (a
+        // record the batch reuses), so they never decide whether to look for files.
+        let mut out: Vec<u32> = Vec::with_capacity(folders.len() + self.direct_file_count(dir) as usize);
+        out.extend(
+            folders
+                .iter()
+                .copied()
+                .filter(|&id| self.links[id as usize].rec >= FIRST_USER_RECORD),
+        );
+        // Files aren't listed per folder to keep the index compact: one parallel pass finds them.
+        const CHUNK: usize = 1 << 14;
+        let files: Vec<Vec<u32>> = self
+            .links
+            .par_chunks(CHUNK)
+            .enumerate()
+            .map(|(chunk, links)| {
+                let inside = |link: &Link| {
+                    link.flags & LINK_USED != 0
+                        && link.parent == dir
+                        && link.rec >= FIRST_USER_RECORD
+                        && !self.recs[link.rec as usize].dir()
+                };
+                links
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, link)| inside(link))
+                    .map(|(i, _)| (chunk * CHUNK + i) as u32)
+                    .collect()
+            })
+            .collect();
+        for batch in files {
+            out.extend(batch);
+        }
+        out
+    }
+
+    /// How many files and folders are below folder `dir`, all the way down, as a walk of it counts them: a
+    /// file with names in more than one place below it once for each, and NTFS's own records left out.
+    /// Maintained incrementally in `desc_counts`, so this is an O(1) lookup.
+    pub fn count_below(&self, dir: u32) -> (u64, u64) {
+        self.desc_counts
+            .get(&dir)
+            .map_or((0, 0), |&(files, folders)| (files as u64, folders as u64))
+    }
+
+    /// A disk-usage map of folder `dir`: the files and folders in it and in its folders, down to
+    /// `depth` levels, without empty ones. Only the `max` biggest are kept, with the folders they're
+    /// in; the rest still count in their folders' sizes, and the second value says whether any were
+    /// left out. The first item is `dir` itself; then each folder's items follow together, biggest
+    /// first, and every folder comes before what's in it.
+    pub fn usage(&self, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
+        let Some(top) = self.rec(dir).filter(|r| r.used() && r.dir()) else {
+            return (Vec::new(), false);
+        };
+        let mut items = vec![UsageItem {
+            link: NONE,
+            parent: NONE,
+            size: top.size(),
+            dir: true,
+        }];
+        if max == 0 {
+            return (items, top.size() != 0);
+        }
+        // Folders biggest first, from the folder lists. Once `max` items are known, anything smaller
+        // than the smallest of the biggest `max` so far (`floor`) can't make the map, and neither can
+        // anything inside it: neither is looked at, so deep maps cost little more than shallow ones.
+        // `open` maps every folder whose files are wanted to its place in `items`.
+        let mut biggest: BinaryHeap<Reverse<u64>> = BinaryHeap::with_capacity(max + 1);
+        let mut floor = 0;
+        let mut left_out = false;
+        let mut open: HashMap<u32, u32, BuildHasherDefault<RecordHasher>> = HashMap::default();
+        let mut frontier = BinaryHeap::from([(top.size(), dir, 0u32, 0u32)]);
+        while let Some((size, folder, at, level)) = frontier.pop() {
+            if size < floor {
+                left_out = true;
+                continue;
+            }
+            // A folder seen twice is a cycle, which only corruption makes.
+            if open.insert(folder, at).is_some() {
+                continue;
+            }
+            for &id in self.kids.of(folder) {
+                let rec = self.links[id as usize].rec;
+                let size = self.recs[rec as usize].size();
+                if size == 0 {
+                    continue;
+                }
+                if size < floor {
+                    left_out = true;
+                    continue;
+                }
+                items.push(UsageItem {
+                    link: id,
+                    parent: at,
+                    size,
+                    dir: true,
+                });
+                biggest.push(Reverse(size));
+                if biggest.len() > max {
+                    biggest.pop();
+                }
+                if biggest.len() == max {
+                    floor = biggest.peek().map_or(0, |s| s.0);
+                }
+                if level + 1 < depth {
+                    frontier.push((size, rec, (items.len() - 1) as u32, level + 1));
+                }
+            }
+        }
+        // Files aren't listed by folder: one pass over every name finds those in the open folders (never
+        // skipped on the counts, which can be off until the next recount).
+        let mut wanted = vec![0u64; self.recs.len().div_ceil(64)];
+        for &folder in open.keys() {
+            wanted[folder as usize / 64] |= 1 << (folder % 64);
+        }
+        const CHUNK: usize = 1 << 14;
+        let files: Vec<(Vec<u32>, bool)> = self
+            .links
+            .par_chunks(CHUNK)
+            .enumerate()
+            .map(|(chunk, links)| {
+                let (mut found, mut smaller) = (Vec::new(), false);
+                for (i, link) in links.iter().enumerate() {
+                    let parent = link.parent as usize;
+                    if link.flags & LINK_USED == 0
+                        || parent >= self.recs.len()
+                        || wanted[parent / 64] & (1 << (parent % 64)) == 0
+                    {
+                        continue;
+                    }
+                    let rec = &self.recs[link.rec as usize];
+                    if link.rec < FIRST_USER_RECORD || rec.dir() || rec.size() == 0 {
+                        continue;
+                    }
+                    if rec.size() < floor {
+                        smaller = true;
+                    } else {
+                        found.push((chunk * CHUNK + i) as u32);
+                    }
+                }
+                (found, smaller)
+            })
+            .collect();
+        for (found, smaller) in files {
+            left_out |= smaller;
+            for id in found {
+                let link = &self.links[id as usize];
+                items.push(UsageItem {
+                    link: id,
+                    parent: open[&link.parent],
+                    size: self.recs[link.rec as usize].size(),
+                    dir: false,
+                });
+            }
+        }
+
+        // The biggest `max`, and the folders they're in (a folder is never smaller than its items,
+        // but sizes can tie).
+        let mut keep = vec![true; items.len()];
+        let limited = left_out || items.len() - 1 > max;
+        if items.len() - 1 > max {
+            let mut order: Vec<u32> = (1..items.len() as u32).collect();
+            order.select_nth_unstable_by(max, |&a, &b| {
+                items[b as usize].size.cmp(&items[a as usize].size).then(a.cmp(&b))
+            });
+            keep.fill(false);
+            keep[0] = true;
+            for &i in &order[..max] {
+                keep[i as usize] = true;
+            }
+            for &i in &order[..max] {
+                let mut up = items[i as usize].parent;
+                while up != NONE && !keep[up as usize] {
+                    keep[up as usize] = true;
+                    up = items[up as usize].parent;
+                }
+            }
+        }
+
+        // Each folder's items together, biggest first (then by name), breadth first.
+        let mut start = vec![0u32; items.len() + 1];
+        for (i, item) in items.iter().enumerate().skip(1) {
+            if keep[i] {
+                start[item.parent as usize + 1] += 1;
+            }
+        }
+        for i in 0..items.len() {
+            start[i + 1] += start[i];
+        }
+        let mut fill = start.clone();
+        let mut inside = vec![0u32; start[items.len()] as usize];
+        for (i, item) in items.iter().enumerate().skip(1) {
+            if keep[i] {
+                let slot = &mut fill[item.parent as usize];
+                inside[*slot as usize] = i as u32;
+                *slot += 1;
+            }
+        }
+        let mut map = Vec::with_capacity(inside.len() + 1);
+        map.push(items[0]);
+        let mut queue = vec![0u32];
+        let mut at = 0;
+        while at < queue.len() {
+            let folder = queue[at] as usize;
+            let range = &mut inside[start[folder] as usize..start[folder + 1] as usize];
+            range.sort_unstable_by(|&a, &b| {
+                let (a, b) = (&items[a as usize], &items[b as usize]);
+                b.size
+                    .cmp(&a.size)
+                    .then_with(|| self.name_bytes(a.link).cmp(self.name_bytes(b.link)))
+            });
+            for &i in range.iter() {
+                map.push(UsageItem {
+                    parent: at as u32,
+                    ..items[i as usize]
+                });
+                queue.push(i);
+            }
+            at += 1;
+        }
+        (map, limited)
+    }
+}

@@ -1,0 +1,777 @@
+//! The index of one NTFS volume: every file record (size, last write time, attributes) by MFT record
+//! number, every name (hard links included) as a link from a record to its parent folder, and the
+//! total size below every folder, kept current as changes come in.
+
+use crate::growth::{ABSENT, Growth, RecordHasher};
+use crate::query::{Excludes, Filters, NameMatcher};
+use std::collections::{HashMap, HashSet};
+use std::hash::BuildHasherDefault;
+
+mod arena;
+mod builder;
+mod marks;
+mod search;
+#[cfg(test)]
+mod tests;
+mod usage;
+
+use arena::{Kids, make_room};
+pub use builder::{Builder, parents_first};
+
+/// No record or link.
+pub const NONE: u32 = u32::MAX;
+
+/// How many folders' `reachable` answers a search chunk keeps before it starts over.
+const REACHED_KEPT: usize = 4096;
+
+/// The root folder's MFT record.
+pub const ROOT: u32 = 5;
+
+/// Records below this are NTFS's own metadata ($MFT, $LogFile, $Extend…), except the root.
+pub const FIRST_USER_RECORD: u32 = 16;
+
+/// Deeper chains than this can only come from corruption (a cycle); NTFS paths stop far sooner.
+const MAX_DEPTH: usize = 4096;
+
+pub const REC_USED: u16 = 1;
+
+pub const REC_DIR: u16 = 2;
+
+/// The biggest size a record holds, 256 TiB: a file or a folder's total beyond it stays there.
+pub const MAX_SIZE: u64 = (1 << 48) - 1;
+
+/// The FILE_ATTRIBUTE_* bits a record keeps: the two above them (which Windows doesn't use) are its
+/// flags.
+const ATTRS: u32 = (1 << 30) - 1;
+
+pub const LINK_USED: u16 = 1;
+
+/// The name isn't ASCII: its lowercase form follows it in the arena, after a u16 length.
+pub const LINK_FOLDED: u16 = 2;
+
+pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+
+/// A file record. There's one for every record in the MFT, used or not (millions on a system drive),
+/// so it's packed into 24 bytes: the sequence number shares a word with the size, and the flags take
+/// the attributes' top bits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rec {
+    /// The size in the low 48 bits, the sequence number in the high 16.
+    size_seq: u64,
+    /// Last write time as a FILETIME (100 ns ticks since 1601).
+    pub modified: i64,
+    /// FILE_ATTRIBUTE_* bits, and the flags in the top two.
+    attrs_flags: u32,
+    /// The record's first name, NONE when it has none.
+    pub first_link: u32,
+}
+
+impl Default for Rec {
+    fn default() -> Self {
+        Rec {
+            size_seq: 0,
+            modified: 0,
+            attrs_flags: 0,
+            first_link: NONE,
+        }
+    }
+}
+
+impl Rec {
+    pub fn new(size: u64, modified: i64, attrs: u32, first_link: u32, seq: u16, flags: u16) -> Rec {
+        let mut rec = Rec {
+            modified,
+            first_link,
+            ..Rec::default()
+        };
+        rec.set_size(size);
+        rec.set_seq(seq);
+        rec.set_attrs(attrs);
+        rec.set_flags(flags);
+        rec
+    }
+    pub fn used(&self) -> bool {
+        self.flags() & REC_USED != 0
+    }
+    pub fn dir(&self) -> bool {
+        self.flags() & REC_DIR != 0
+    }
+    /// Files: bytes in the unnamed data stream. Folders: everything below them, every hard link counted
+    /// where it is (as Explorer and pdu count them).
+    pub fn size(&self) -> u64 {
+        self.size_seq & MAX_SIZE
+    }
+    pub fn set_size(&mut self, size: u64) {
+        self.size_seq = self.size_seq & !MAX_SIZE | size.min(MAX_SIZE);
+    }
+    /// Bumped by NTFS whenever the record is reused for another file.
+    pub fn seq(&self) -> u16 {
+        (self.size_seq >> 48) as u16
+    }
+    pub fn set_seq(&mut self, seq: u16) {
+        self.size_seq = self.size_seq & MAX_SIZE | (seq as u64) << 48;
+    }
+    /// FILE_ATTRIBUTE_* bits; folders always carry FILE_ATTRIBUTE_DIRECTORY.
+    pub fn attrs(&self) -> u32 {
+        self.attrs_flags & ATTRS
+    }
+    pub fn set_attrs(&mut self, attrs: u32) {
+        self.attrs_flags = self.attrs_flags & !ATTRS | attrs & ATTRS;
+    }
+    /// REC_USED and REC_DIR.
+    pub fn flags(&self) -> u16 {
+        (self.attrs_flags >> 30) as u16
+    }
+    pub fn set_flags(&mut self, flags: u16) {
+        self.attrs_flags = self.attrs_flags & ATTRS | (flags as u32 & 3) << 30;
+    }
+}
+
+/// One name of a record: a hard link from it to the folder it's in. Few records have more than one
+/// name, so the name after each that isn't its record's last is kept aside (`Tree::next_name`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Link {
+    pub rec: u32,
+    pub parent: u32,
+    /// Where the name starts in the arena.
+    pub name: u32,
+    /// Its length in bytes (UTF-8).
+    pub len: u16,
+    pub flags: u16,
+}
+
+/// From one record number or link id to another: they spread well enough for a hash of one multiply.
+pub(crate) type IdMap = HashMap<u32, u32, BuildHasherDefault<RecordHasher>>;
+
+/// What a file record says: read from the MFT, or again after the journal reported a change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RecordState {
+    pub seq: u16,
+    pub dir: bool,
+    pub attrs: u32,
+    pub modified: i64,
+    /// The unnamed data stream's size; ignored for folders, whose size is what's below them.
+    pub size: u64,
+    /// Every name as (parent's file reference, name): one per hard link, DOS 8.3 aliases left out.
+    pub names: Vec<(u64, String)>,
+    /// Glint's tags (one per line), from the file's `glint.tags` stream.
+    pub tags: Option<String>,
+    /// Its label, from the file's `glint.label` stream.
+    pub label: Option<String>,
+    /// Its comment, from the file's `glint.comment` stream.
+    pub comment: Option<String>,
+    /// Some mark stream isn't in the record itself: what it says is read through the file system.
+    pub far: bool,
+}
+
+/// Splits a 64-bit file reference into the record number and its sequence number.
+pub fn split_ref(reference: u64) -> (u64, u16) {
+    (reference & 0xFFFF_FFFF_FFFF, (reference >> 48) as u16)
+}
+
+pub fn make_ref(number: u32, seq: u16) -> u64 {
+    number as u64 | (seq as u64) << 48
+}
+
+#[derive(Default)]
+pub struct Tree {
+    pub(crate) recs: Vec<Rec>,
+    pub(crate) links: Vec<Link>,
+    pub(crate) names: Vec<u8>,
+    free: Vec<u32>,
+    /// The record's next name after a link, for the links that aren't their record's last.
+    pub(crate) next_names: IdMap,
+    /// Each folder's child folders (as links), for resolving paths and listing folder sizes.
+    kids: Kids,
+    /// Incremental `(descendant_files, descendant_folders)` below each folder (matching `count_below`
+    /// semantics: user records only, hard links counted per link), making `count_below()` O(1)
+    /// while adding zero per-file memory overhead.
+    desc_counts: HashMap<u32, (u32, u32), BuildHasherDefault<RecordHasher>>,
+    /// Arena bytes no live link uses any more.
+    garbage: usize,
+    /// Live named file and folder counts (`rec.used() && rec.first_link != NONE`), kept current on mutations
+    /// so `Tree::stats()` is O(1) instead of scanning all MFT records every few seconds.
+    files: u64,
+    folders: u64,
+    /// Folders' sizes at daily marks, noted as they change.
+    pub growth: Growth,
+    /// What the marked records are marked with: only they take room.
+    pub marks: HashMap<u32, Marked>,
+    /// Records whose marks the record itself doesn't show (a stream that left it, an attribute list that did):
+    /// to be read through the file system (far.rs).
+    pub far: HashSet<u32>,
+}
+
+/// What a record is marked with, as its `glint.*` streams say: each field empty when it has
+/// none. Only marked records have one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Marked {
+    /// The label's name.
+    pub label: Box<str>,
+    /// One tag per line, as the stream has them.
+    pub tags: Box<str>,
+    /// The comment's first 4 KB.
+    pub comment: Box<str>,
+}
+
+/// A name search over one volume.
+/// A match's place in a ranked search (`Tree::rank`): lower is better.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Rank {
+    /// How the name matches what was typed, and where it is.
+    pub score: u32,
+    /// The path's length: shorter first, among names as good.
+    pub len: u32,
+    pub id: u32,
+}
+
+pub struct Search<'a> {
+    pub matcher: &'a NameMatcher,
+    /// ext:, size:, dm:, file: and folder:, with `now` (a FILETIME) the time ages count from.
+    pub filters: &'a Filters,
+    pub now: i64,
+    /// The folder to search below; ROOT for the whole volume.
+    pub scope: u32,
+    /// Include hidden files and folders (and everything inside hidden folders).
+    pub hidden: bool,
+    pub excludes: &'a Excludes,
+}
+
+/// One item of a disk-usage map (see `Tree::usage`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UsageItem {
+    /// The item's name; NONE for the folder the map is of.
+    pub link: u32,
+    /// Where the folder it's in is in the map; NONE for the folder the map is of.
+    pub parent: u32,
+    /// Files: their size. Folders: everything below them.
+    pub size: u64,
+    pub dir: bool,
+}
+
+#[derive(Debug, Default, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TreeStats {
+    pub files: u64,
+    pub folders: u64,
+    pub names: u64,
+    pub memory: u64,
+}
+
+impl Tree {
+    /// Rebuilds the lookups from saved arrays (see `snapshot`).
+    pub(crate) fn from_parts(recs: Vec<Rec>, links: Vec<Link>, names: Vec<u8>, next_names: IdMap) -> Tree {
+        let mut tree = Tree {
+            recs,
+            links,
+            names,
+            next_names,
+            ..Default::default()
+        };
+        // Links share names (see `compact`): each name counts once, by where it starts.
+        let mut counted = vec![0u64; tree.names.len() / 64 + 1];
+        let mut live = 0;
+        let mut folders = Vec::new();
+        for (id, link) in tree.links.iter().enumerate() {
+            if link.flags & LINK_USED == 0 {
+                tree.free.push(id as u32);
+                continue;
+            }
+            let (word, bit) = (link.name as usize / 64, 1u64 << (link.name % 64));
+            if counted[word] & bit == 0 {
+                counted[word] |= bit;
+                live += Tree::stored_len(&tree.names, link);
+            }
+            if tree.recs[link.rec as usize].dir() && link.parent != NONE {
+                folders.push((link.parent, id as u32));
+            }
+        }
+        tree.garbage = tree.names.len().saturating_sub(live);
+        tree.kids = Kids::from_pairs(folders);
+        for rec in tree.recs.iter().filter(|r| r.used() && r.first_link != NONE) {
+            if rec.dir() {
+                tree.folders += 1;
+            } else {
+                tree.files += 1;
+            }
+        }
+        tree.recompute_desc_counts();
+        tree
+    }
+
+    #[inline]
+    fn adjust_count(&mut self, before: Rec, after: Rec) {
+        if before.used() && before.first_link != NONE {
+            if before.dir() {
+                self.folders -= 1;
+            } else {
+                self.files -= 1;
+            }
+        }
+        if after.used() && after.first_link != NONE {
+            if after.dir() {
+                self.folders += 1;
+            } else {
+                self.files += 1;
+            }
+        }
+    }
+
+    pub fn rec(&self, n: u32) -> Option<&Rec> {
+        self.recs.get(n as usize)
+    }
+
+    pub fn link(&self, id: u32) -> &Link {
+        &self.links[id as usize]
+    }
+
+    pub fn record_count(&self) -> usize {
+        self.recs.len()
+    }
+
+    /// The record's names, as links.
+    pub fn links_of(&self, n: u32) -> impl Iterator<Item = u32> + '_ {
+        let mut next = self.recs.get(n as usize).map_or(NONE, |r| r.first_link);
+        std::iter::from_fn(move || {
+            let id = next;
+            (id != NONE).then(|| {
+                next = self.next_name(id);
+                id
+            })
+        })
+    }
+
+    /// The record's name after link `id`, NONE after its last.
+    pub fn next_name(&self, id: u32) -> u32 {
+        self.next_names.get(&id).copied().unwrap_or(NONE)
+    }
+
+    fn set_next_name(&mut self, id: u32, next: u32) {
+        if next == NONE {
+            self.next_names.remove(&id);
+        } else {
+            self.next_names.insert(id, next);
+        }
+    }
+
+    /// A folder's parent folder (NONE for the root or a record with no name).
+    pub fn parent(&self, n: u32) -> u32 {
+        match self.recs.get(n as usize) {
+            Some(r) if n != ROOT && r.first_link != NONE => self.links[r.first_link as usize].parent,
+            _ => NONE,
+        }
+    }
+
+    fn ensure(&mut self, n: u32) {
+        if self.recs.len() <= n as usize {
+            let missing = n as usize + 1 - self.recs.len();
+            make_room(&mut self.recs, missing);
+            self.recs.resize(n as usize + 1, Rec::default());
+        }
+    }
+
+    /// The parent record a name points at, or NONE when that record now holds another file.
+    fn parent_number(&self, parent: u64) -> u32 {
+        let (number, seq) = split_ref(parent);
+        if number >= NONE as u64 {
+            return NONE;
+        }
+        match self.recs.get(number as usize) {
+            Some(r) if r.used() && seq != 0 && r.seq() != seq => NONE,
+            _ => number as u32,
+        }
+    }
+
+    fn add_link(&mut self, rec: u32, parent: u32, name: &str) {
+        let (at, len, flags) = self.push_name(name);
+        let link = Link {
+            rec,
+            parent,
+            name: at,
+            len,
+            flags,
+        };
+        let id = match self.free.pop() {
+            Some(id) => {
+                self.links[id as usize] = link;
+                id
+            }
+            None => {
+                make_room(&mut self.links, 1);
+                self.links.push(link);
+                (self.links.len() - 1) as u32
+            }
+        };
+        // The new name goes first.
+        let r = self.recs[rec as usize];
+        self.set_next_name(id, r.first_link);
+        self.recs[rec as usize].first_link = id;
+        self.adjust_count(r, self.recs[rec as usize]);
+        if parent != NONE {
+            if r.dir() {
+                self.kids.add(parent, id);
+                let (sub_f, sub_d) = self.desc_counts.get(&rec).copied().unwrap_or((0, 0));
+                let self_d = i64::from(rec >= FIRST_USER_RECORD);
+                self.add_counts_up(parent, sub_f as i64, sub_d as i64 + self_d);
+            } else if rec >= FIRST_USER_RECORD {
+                self.add_counts_up(parent, 1, 0);
+            }
+        }
+        if r.size() != 0 {
+            self.add_up(parent, r.size() as i64);
+        }
+    }
+
+    fn remove_link(&mut self, id: u32) {
+        let link = self.links[id as usize];
+        let r = self.recs[link.rec as usize];
+        let after = self.next_name(id);
+        self.next_names.remove(&id);
+        if r.first_link == id {
+            self.recs[link.rec as usize].first_link = after;
+            self.adjust_count(r, self.recs[link.rec as usize]);
+        } else {
+            let mut at = r.first_link;
+            while at != NONE {
+                let next = self.next_name(at);
+                if next == id {
+                    self.set_next_name(at, after);
+                    break;
+                }
+                at = next;
+            }
+        }
+        if link.parent != NONE {
+            if r.dir() {
+                self.kids.remove(link.parent, id);
+                let (sub_f, sub_d) = self.desc_counts.get(&link.rec).copied().unwrap_or((0, 0));
+                let self_d = i64::from(link.rec >= FIRST_USER_RECORD);
+                self.add_counts_up(link.parent, -(sub_f as i64), -(sub_d as i64 + self_d));
+            } else if link.rec >= FIRST_USER_RECORD {
+                self.add_counts_up(link.parent, -1, 0);
+            }
+        }
+        if r.size() != 0 {
+            self.add_up(link.parent, -(r.size() as i64));
+        }
+        // Counted as gone even when other links share the name: compacting finds out.
+        self.garbage += Tree::stored_len(&self.names, &link);
+        self.links[id as usize] = Link {
+            rec: NONE,
+            parent: NONE,
+            name: 0,
+            len: 0,
+            flags: 0,
+        };
+        self.free.push(id);
+    }
+
+    /// Adds `(d_files, d_folders)` to `dir` and every folder above it.
+    fn add_counts_up(&mut self, mut dir: u32, d_files: i64, d_folders: i64) {
+        if d_files == 0 && d_folders == 0 {
+            return;
+        }
+        for _ in 0..MAX_DEPTH {
+            if dir == NONE {
+                return;
+            }
+            let rec = self.recs.get(dir as usize).copied();
+            // A record not in use yet may be a folder still to come; it keeps what's below it.
+            if let Some(r) = rec
+                && r.used()
+                && !r.dir()
+            {
+                return;
+            }
+            let (f, d) = self.desc_counts.get(&dir).copied().unwrap_or((0, 0));
+            let nf = (f as i64 + d_files).clamp(0, u32::MAX as i64) as u32;
+            let nd = (d as i64 + d_folders).clamp(0, u32::MAX as i64) as u32;
+            if nf == 0 && nd == 0 {
+                self.desc_counts.remove(&dir);
+            } else {
+                self.desc_counts.insert(dir, (nf, nd));
+            }
+            let Some(r) = rec else {
+                return;
+            };
+            if dir == ROOT || r.first_link == NONE {
+                return;
+            }
+            dir = self.links[r.first_link as usize].parent;
+        }
+    }
+
+    /// Adds `delta` bytes to `dir` and every folder above it.
+    fn add_up(&mut self, mut dir: u32, delta: i64) {
+        for _ in 0..MAX_DEPTH {
+            let Some(rec) = self.recs.get_mut(dir as usize) else {
+                return;
+            };
+            // A record not in use yet may be a folder still to come; it keeps what's below it.
+            if rec.used() && !rec.dir() {
+                return;
+            }
+            if rec.used() {
+                self.growth.note(dir, rec.seq(), rec.size());
+            }
+            rec.set_size(rec.size().saturating_add_signed(delta));
+            if dir == ROOT || rec.first_link == NONE {
+                return;
+            }
+            dir = self.links[rec.first_link as usize].parent;
+        }
+    }
+
+    /// Makes record `n` what `state` says, keeping folder totals right: the change for a new file,
+    /// a deleted or renamed name, a move, or a size change.
+    pub fn set_record(&mut self, n: u32, state: &RecordState) {
+        if n < FIRST_USER_RECORD && n != ROOT {
+            return;
+        }
+        self.ensure(n);
+        let old = self.recs[n as usize];
+        if old.used() && (old.seq() != state.seq || old.dir() != state.dir) {
+            self.remove_record(n);
+        }
+        let used = self.recs[n as usize].used();
+        // The size first: names kept get the difference, names added below the new size.
+        if !state.dir {
+            self.desc_counts.remove(&n);
+            // What a record keeps of a size stops at MAX_SIZE, so that is what its folders gain or lose: a damaged
+            // record can claim any size at all, and the difference of two kept sizes always fits.
+            let size = state.size.min(MAX_SIZE);
+            let delta = size as i64 - if used { self.recs[n as usize].size() as i64 } else { 0 };
+            self.recs[n as usize].set_size(size);
+            if used && delta != 0 {
+                let parents: Vec<u32> = self.links_of(n).map(|id| self.links[id as usize].parent).collect();
+                for parent in parents {
+                    self.add_up(parent, delta);
+                }
+            }
+        }
+        // (A folder new to the index starts with whatever its contents added up to already.)
+        if state.far {
+            // What the record doesn't show was read through the file system, and will be again: it stays.
+            let mut marked = self.marks.get(&n).cloned().unwrap_or_default();
+            if let Some(label) = &state.label {
+                marked.label = label.as_str().into();
+            }
+            if let Some(tags) = &state.tags {
+                marked.tags = tags.as_str().into();
+            }
+            if let Some(comment) = &state.comment {
+                marked.comment = comment.as_str().into();
+            }
+            self.store_marks(n, marked);
+            self.far.insert(n);
+        } else {
+            let marked = Marked {
+                label: state.label.as_deref().unwrap_or("").into(),
+                tags: state.tags.as_deref().unwrap_or("").into(),
+                comment: state.comment.as_deref().unwrap_or("").into(),
+            };
+            self.store_marks(n, marked);
+            self.far.remove(&n);
+        }
+        let before_flags = self.recs[n as usize];
+        let rec = &mut self.recs[n as usize];
+        rec.set_seq(state.seq);
+        rec.modified = state.modified;
+        rec.set_attrs(state.attrs | if state.dir { FILE_ATTRIBUTE_DIRECTORY } else { 0 });
+        rec.set_flags(REC_USED | if state.dir { REC_DIR } else { 0 });
+        let after_flags = *rec;
+        self.adjust_count(before_flags, after_flags);
+        if n == ROOT {
+            return;
+        }
+        // A folder that's new wasn't there at the last mark.
+        if state.dir && !used {
+            self.growth.note(n, state.seq, ABSENT);
+        }
+        let mut wanted: Vec<(u32, &str)> = state
+            .names
+            .iter()
+            .map(|(parent, name)| (self.parent_number(*parent), name.as_str()))
+            .filter(|&(p, _)| p != n)
+            .collect();
+        let current: Vec<u32> = self.links_of(n).collect();
+        for id in current {
+            let link = self.links[id as usize];
+            match wanted
+                .iter()
+                .position(|&(p, name)| p == link.parent && name.as_bytes() == self.name_bytes(id))
+            {
+                Some(i) => {
+                    wanted.swap_remove(i);
+                }
+                None => self.remove_link(id),
+            }
+        }
+        for (parent, name) in wanted {
+            self.add_link(n, parent, name);
+        }
+    }
+
+    /// Drops a deleted file or folder.
+    pub fn remove_record(&mut self, n: u32) {
+        if !self.recs.get(n as usize).is_some_and(Rec::used) {
+            return;
+        }
+        let links: Vec<u32> = self.links_of(n).collect();
+        for id in links {
+            self.remove_link(id);
+        }
+        let before = self.recs[n as usize];
+        self.recs[n as usize] = Rec::default();
+        self.adjust_count(before, Rec::default());
+        self.desc_counts.remove(&n);
+        self.marks.remove(&n);
+        self.far.remove(&n);
+    }
+
+    /// Recounts every folder's total (and descendant counts) from scratch: after a full scan,
+    /// and now and then to undo any drift from changes the journal described incompletely.
+    pub fn recompute_totals(&mut self) {
+        for rec in &mut self.recs {
+            if rec.dir() || !rec.used() {
+                rec.set_size(0);
+            }
+        }
+        self.desc_counts.clear();
+        // Each folder first gets the files right in it…
+        for i in 0..self.links.len() {
+            let link = self.links[i];
+            if link.flags & LINK_USED == 0 || link.parent == NONE {
+                continue;
+            }
+            let rec = self.recs[link.rec as usize];
+            if rec.dir() {
+                continue;
+            }
+            if let Some(parent) = self.recs.get_mut(link.parent as usize)
+                && parent.dir()
+            {
+                if rec.size() != 0 {
+                    parent.set_size(parent.size() + rec.size());
+                }
+                if link.rec >= FIRST_USER_RECORD {
+                    self.desc_counts.entry(link.parent).or_default().0 += 1;
+                }
+            }
+        }
+        // …then hands its total and counts to its parent, deepest folders first.
+        let depths = self.depths();
+        let mut order: Vec<u32> = (0..self.recs.len() as u32)
+            .filter(|&n| depths[n as usize] != u32::MAX && n != ROOT)
+            .collect();
+        order.sort_unstable_by_key(|&n| std::cmp::Reverse(depths[n as usize]));
+        for n in order {
+            let parent = self.parent(n);
+            if parent == NONE {
+                continue;
+            }
+            let size = self.recs[n as usize].size();
+            if size != 0 {
+                let up = &mut self.recs[parent as usize];
+                up.set_size(up.size() + size);
+            }
+            let (sub_files, sub_folders) = self.desc_counts.get(&n).copied().unwrap_or((0, 0));
+            let add_folders = sub_folders + u32::from(n >= FIRST_USER_RECORD);
+            if sub_files != 0 || add_folders != 0 {
+                let entry = self.desc_counts.entry(parent).or_default();
+                entry.0 += sub_files;
+                entry.1 += add_folders;
+            }
+        }
+    }
+
+    /// Rebuilds per-folder descendant `(files, folders)` counts without touching saved folder sizes.
+    fn recompute_desc_counts(&mut self) {
+        self.desc_counts.clear();
+        for i in 0..self.links.len() {
+            let link = self.links[i];
+            if link.flags & LINK_USED == 0 || link.parent == NONE || link.rec < FIRST_USER_RECORD {
+                continue;
+            }
+            let rec = self.recs[link.rec as usize];
+            if rec.dir() {
+                continue;
+            }
+            if self.recs.get(link.parent as usize).is_some_and(Rec::dir) {
+                self.desc_counts.entry(link.parent).or_default().0 += 1;
+            }
+        }
+        let depths = self.depths();
+        let mut order: Vec<u32> = (0..self.recs.len() as u32)
+            .filter(|&n| depths[n as usize] != u32::MAX && n != ROOT)
+            .collect();
+        order.sort_unstable_by_key(|&n| std::cmp::Reverse(depths[n as usize]));
+        for n in order {
+            let parent = self.parent(n);
+            if parent == NONE {
+                continue;
+            }
+            let (sub_files, sub_folders) = self.desc_counts.get(&n).copied().unwrap_or((0, 0));
+            let add_folders = sub_folders + u32::from(n >= FIRST_USER_RECORD);
+            if sub_files != 0 || add_folders != 0 {
+                let entry = self.desc_counts.entry(parent).or_default();
+                entry.0 += sub_files;
+                entry.1 += add_folders;
+            }
+        }
+    }
+
+    /// Depth below the root of every folder that's reachable from it (u32::MAX for the rest).
+    fn depths(&self) -> Vec<u32> {
+        const UNKNOWN: u32 = u32::MAX - 1;
+        let mut depths = vec![u32::MAX; self.recs.len()];
+        for (n, rec) in self.recs.iter().enumerate() {
+            if rec.dir() {
+                depths[n] = UNKNOWN;
+            }
+        }
+        if let Some(root) = depths.get_mut(ROOT as usize) {
+            *root = 0;
+        }
+        let mut chain = Vec::new();
+        for n in 0..self.recs.len() as u32 {
+            if depths[n as usize] != UNKNOWN {
+                continue;
+            }
+            chain.clear();
+            let mut at = n;
+            // Climb until a folder whose depth is known; anything else leaves the chain unreachable.
+            let base = loop {
+                match depths.get(at as usize) {
+                    Some(&UNKNOWN) if chain.len() < MAX_DEPTH => {
+                        chain.push(at);
+                        depths[at as usize] = u32::MAX; // visited: a cycle ends here
+                        at = self.parent(at);
+                    }
+                    Some(&d) if d != u32::MAX && d != UNKNOWN => break Some(d),
+                    _ => break None,
+                }
+            };
+            for (i, &dir) in chain.iter().rev().enumerate() {
+                depths[dir as usize] = base.map_or(u32::MAX, |d| d + 1 + i as u32);
+            }
+        }
+        depths
+    }
+
+    pub fn stats(&self) -> TreeStats {
+        TreeStats {
+            files: self.files,
+            folders: self.folders,
+            names: (self.links.len() - self.free.len()) as u64,
+            memory: (self.recs.capacity() * size_of::<Rec>()
+                + self.links.capacity() * size_of::<Link>()
+                + self.names.capacity()
+                + self.free.capacity() * 4
+                + self.next_names.capacity() * 10
+                + self.kids.memory()
+                + self.desc_counts.capacity() * 13) as u64
+                + self.growth.memory(),
+        }
+    }
+}
