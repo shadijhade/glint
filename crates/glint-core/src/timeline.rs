@@ -10,7 +10,7 @@ use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::format::now_ms;
 use std::collections::{HashMap, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
@@ -125,20 +125,20 @@ pub fn cancel_timeline() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
-pub async fn scan_timeline(root: String, window_ms: i64) -> Result<TimelineReport, Error> {
+pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
     spawn_blocking(move || build_timeline(&root, window_ms, &CANCEL)).await?
 }
 
-pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
+pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
     let start = Instant::now();
-    if !Path::new(root).exists() {
+    if !root.exists() {
         return Err(Error::NotFound);
     }
 
     let now = now_ms();
     let cutoff = now.saturating_sub(window_ms.max(60_000));
-    let clean_root = root.trim_end_matches(['\\', '/']).to_string();
+    let clean_root = root.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
     let root_lower = clean_root.to_lowercase();
 
     let mut queue = VecDeque::new();
@@ -244,7 +244,7 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
     }
 
     Ok(TimelineReport {
-        root: root.to_string(),
+        root: root.to_string_lossy().into_owned(),
         window_ms,
         entries,
         hot_folders,
@@ -269,13 +269,13 @@ mod tests {
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::write(sub.join("app.log"), vec![b'x'; 4096]).unwrap();
 
-        let report = build_timeline(&dir.to_string_lossy(), 3_600_000, &AtomicBool::new(false)).unwrap();
+        let report = build_timeline(&dir, 3_600_000, &AtomicBool::new(false)).unwrap();
         assert_eq!(report.total_files_changed, 1);
         assert_eq!(report.total_bytes_changed, 4096);
         assert_eq!(report.entries[0].name, "app.log");
         assert_eq!(report.hot_folders.len(), 1);
 
-        let stopped = build_timeline(&dir.to_string_lossy(), 3_600_000, &AtomicBool::new(true));
+        let stopped = build_timeline(&dir, 3_600_000, &AtomicBool::new(true));
         assert!(matches!(stopped, Err(Error::Cancelled)));
 
         let _ = std::fs::remove_dir_all(&dir);

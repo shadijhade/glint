@@ -65,7 +65,7 @@ impl Source {
         Self {
             scan: Arc::new(|root, window_ms| {
                 Box::pin(async move {
-                    glint_core::timeline::scan_timeline(root, window_ms)
+                    glint_core::timeline::scan_timeline(root.into(), window_ms)
                         .await
                         .map_err(|e| e.to_string())
                 })
