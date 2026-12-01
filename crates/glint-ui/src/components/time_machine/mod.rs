@@ -92,7 +92,7 @@ impl Source {
             }),
             inspect: Arc::new(|folder, moment| {
                 Box::pin(async move {
-                    core_bridge::run(glint_core::time_machine::inspect_moment(folder, moment))
+                    core_bridge::run(glint_core::time_machine::inspect_moment(folder.into(), moment))
                         .await
                         .and_then(|r| r.map_err(|e| e.to_string()))
                 })

@@ -177,13 +177,14 @@ fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
 }
 
 /// Inspects `folder` at `moment`, returning entries diffed against the live folder today.
-pub async fn inspect_moment(folder: String, moment: Moment) -> Result<Vec<TimeEntry>, Error> {
+pub async fn inspect_moment(folder: PathBuf, moment: Moment) -> Result<Vec<TimeEntry>, Error> {
     spawn_blocking(move || inspect_moment_sync(&folder, &moment)).await?
 }
 
-pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
-    let now_raw = fsx::read_dir(Path::new(folder)).unwrap_or_default();
-    let now_entries = to_model_entries(folder, now_raw);
+pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
+    let text = folder.to_string_lossy();
+    let now_raw = fsx::read_dir(folder).unwrap_or_default();
+    let now_entries = to_model_entries(&text, now_raw);
 
     match moment.source {
         MomentSource::VssShadow => {
@@ -194,7 +195,7 @@ pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<T
                 RestoreSource::ShadowPath(entry.path.clone())
             }))
         }
-        MomentSource::UsnActivity => inspect_usn_moment(folder, moment, &now_entries),
+        MomentSource::UsnActivity => inspect_usn_moment(&text, moment, &now_entries),
     }
 }
 
@@ -334,7 +335,7 @@ mod tests {
             source: MomentSource::VssShadow,
             shadow_path: Some(then.clone()),
         };
-        let diff = inspect_moment_sync(&now.to_string_lossy(), &moment).unwrap();
+        let diff = inspect_moment_sync(&now, &moment).unwrap();
         let of = |name: &str| diff.iter().find(|e| e.name == name).unwrap();
         assert_eq!(diff.len(), 2);
         assert_eq!(of("deleted_later.txt").delta, EntryDelta::Deleted);
@@ -349,7 +350,7 @@ mod tests {
             shadow_path: None,
             ..moment
         };
-        let lost = inspect_moment_sync(&now.to_string_lossy(), &lost);
+        let lost = inspect_moment_sync(&now, &lost);
         assert!(matches!(lost, Err(Error::NoShadowPath)), "{lost:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
