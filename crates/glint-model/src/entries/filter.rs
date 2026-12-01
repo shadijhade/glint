@@ -3,8 +3,8 @@
 use super::sort::{FactsOf, MarksOf};
 use super::{FileEntry, MediaFacts};
 use crate::format::now_ms;
-use crate::js::{is_js_space, is_line_break, js_round, js_trim};
 use crate::marks::{Marks, Wanted};
+use crate::text::{is_line_break, is_space, trim};
 use chrono::{Datelike, Days, Local, Months, NaiveDate, TimeZone};
 use regex::Regex;
 
@@ -16,7 +16,7 @@ pub fn terms(query: &str) -> Vec<String> {
     for c in query.chars() {
         if c == '"' {
             quoted = !quoted;
-        } else if !quoted && is_js_space(c) {
+        } else if !quoted && is_space(c) {
             if !current.is_empty() {
                 found.push(std::mem::take(&mut current));
             }
@@ -163,7 +163,7 @@ fn seconds(text: &str) -> Option<f64> {
         "h" | "hr" => 3600.0,
         _ => return None,
     };
-    Some(js_round(number.parse::<f64>().ok()? * scale))
+    Some((number.parse::<f64>().ok()? * scale).round())
 }
 
 /// JavaScript's `new Date(year, ...)` reads years 0 to 99 as 1900 to 1999.
@@ -315,7 +315,7 @@ pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
             }))
         }
         "camera" | "artist" | "album" => {
-            let wanted = js_trim(value).to_lowercase();
+            let wanted = trim(value).to_lowercase();
             let field = key.to_string();
             Some(Box::new(move |f| {
                 let text = match field.as_str() {
@@ -357,7 +357,7 @@ fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64)
     if key == "ext" {
         let exts: Vec<String> = value
             .split([';', ','])
-            .map(|x| js_trim(x).trim_start_matches('.').to_string())
+            .map(|x| trim(x).trim_start_matches('.').to_string())
             .filter(|x| !x.is_empty())
             .collect();
         return Some(Box::new(move |e| {

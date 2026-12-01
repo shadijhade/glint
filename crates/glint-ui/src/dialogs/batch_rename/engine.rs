@@ -4,10 +4,9 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::entries::FileEntry;
-use glint_model::js::{is_js_space, js_trim};
 use glint_model::paths::{base_name, join_path, parent_path};
 use glint_model::store::SearchOptions;
-use glint_model::text::{escape_regex, replace_text};
+use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
 
 // ---- The rules ------------------------------------------------------------------------------------------
@@ -280,7 +279,7 @@ pub(super) fn words(text: &str) -> Vec<String> {
         previous = Some(c);
     }
     spaced
-        .split(|c: char| is_js_space(c) || matches!(c, '_' | '-' | '.'))
+        .split(|c: char| is_space(c) || matches!(c, '_' | '-' | '.'))
         .filter(|word| !word.is_empty())
         .map(str::to_string)
         .collect()
@@ -401,7 +400,7 @@ fn safe(text: Option<&str>) -> String {
         .chars()
         .map(|c| if is_invalid_name_char(c) { '_' } else { c })
         .collect();
-    js_trim(&replaced).to_string()
+    trim(&replaced).to_string()
 }
 
 /// `String(n).padStart(width, "0")`: a sign is padded like any other character ("-5" is "0-5").

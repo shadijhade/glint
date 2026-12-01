@@ -17,7 +17,6 @@ use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::i18n::{Language, translate};
-use crate::js::{js_round, number_to_string, to_fixed};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
@@ -39,8 +38,8 @@ pub fn format_size(bytes: u64) -> String {
 }
 
 // The cells of every visible row and tile ask for this on every frame, so it costs one allocation (the text) and no
-// call into Windows: the rounding (JavaScript's `toFixed` and `Math.round`) is worked out on integers, and the digits
-// are grouped from the locale's style, read once.
+// call into Windows: the rounding is worked out on integers, and the digits are grouped from the locale's style, read
+// once.
 fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     if bytes < 1024 {
         return format!("{bytes} B");
@@ -56,11 +55,11 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     let half = 1u128 << (shift - 1);
     let mut text = String::with_capacity(16);
     if whole < 10 << shift {
-        // toFixed(1): the tenths closest to the exact value, the larger of two as close.
+        // The tenths closest to the exact value, the larger of two as close.
         let tenths = u64::try_from((whole * 10 + half) >> shift).unwrap_or(u64::MAX);
         let _ = write!(text, "{}.{}", tenths / 10, tenths % 10);
     } else {
-        // Math.round for positive values: halves go up.
+        // Halves go up.
         let rounded = u64::try_from((whole + half) >> shift).unwrap_or(u64::MAX);
         let mut digits = [0u8; 20];
         push_grouped(&mut text, ascii_digits(rounded, &mut digits), locale);
@@ -126,11 +125,37 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
 pub fn format_duration(ms: f64) -> String {
     if ms < 10.0 {
-        format!("{} ms", to_fixed(ms, 1))
+        format!("{} ms", fixed(ms, 1))
     } else if ms < 1000.0 {
-        format!("{} ms", number_to_string(js_round(ms)))
+        format!("{} ms", ms.round())
     } else {
-        format!("{} s", to_fixed(ms / 1000.0, 2))
+        format!("{} s", fixed(ms / 1000.0, 2))
+    }
+}
+
+/// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
+/// alone rounds it to the even digit.
+pub fn fixed(x: f64, digits: usize) -> String {
+    // Only the odd multiples of this are exactly halfway between two answers.
+    let half = 0.5f64.powi(digits as i32 + 1);
+    let x = if (x / half) % 2.0 == 1.0 { x.next_up() } else { x };
+    format!("{x:.digits$}")
+}
+
+/// The shortest digits that read back as `x`, as JavaScript writes them: with an exponent from 1e21 up ("1e+21")
+/// and below 1e-6 ("5e-7"), and -0 as "0".
+pub(crate) fn number_text(x: f64) -> String {
+    let size = x.abs();
+    if x == 0.0 {
+        "0".to_string()
+    } else if x.is_infinite() {
+        if x > 0.0 { "Infinity" } else { "-Infinity" }.to_string()
+    } else if size < 1e-6 {
+        format!("{x:e}")
+    } else if size < 1e21 {
+        x.to_string()
+    } else {
+        format!("{x:e}").replace('e', "e+")
     }
 }
 
@@ -719,7 +744,7 @@ mod tests {
 
     #[test]
     fn sizes_round_to_whole_units_from_ten_up() {
-        // 1280 bytes is 1.25 KB exactly. JavaScript's toFixed rounds that tie up, to "1.3".
+        // 1280 bytes is 1.25 KB exactly. That tie rounds up, to "1.3".
         assert_eq!(format_size_in(1280, Some("en-US")), "1.3 KB");
         assert_eq!(format_size_in(1023, Some("en-US")), "1023 B");
         assert_eq!(format_size_in(12_345_678, Some("en-US")), "12 MB");
@@ -733,8 +758,34 @@ mod tests {
         assert_eq!(format_duration(0.42), "0.4 ms");
         assert_eq!(format_duration(1234.0), "1.23 s");
         assert_eq!(format_duration(12.3), "12 ms");
-        // A tie at 12.5 ms rounds up, as Math.round does.
+        // Ties round up.
         assert_eq!(format_duration(12.5), "13 ms");
+        assert_eq!(format_duration(0.25), "0.3 ms");
+        assert_eq!(format_duration(1125.0), "1.13 s");
+    }
+
+    #[test]
+    fn decimals_are_decided_on_the_exact_value() {
+        assert_eq!(fixed(0.15, 1), "0.1", "stored a little below 0.15");
+        assert_eq!(fixed(1.25, 1), "1.3");
+        assert_eq!(fixed(2.5, 0), "3");
+        assert_eq!(fixed(1.005, 2), "1.00");
+        assert_eq!(fixed(9.995, 2), "9.99");
+        assert_eq!(fixed(0.125, 2), "0.13");
+        assert_eq!(fixed(99.95, 1), "100.0");
+        assert_eq!(fixed(12.0, 0), "12");
+        assert_eq!(fixed(0.0, 2), "0.00");
+    }
+
+    #[test]
+    fn numbers_have_an_exponent_only_when_they_are_huge_or_tiny() {
+        assert_eq!(number_text(1.5), "1.5");
+        assert_eq!(number_text(-0.0), "0");
+        assert_eq!(number_text(1e21), "1e+21");
+        assert_eq!(number_text(123456789012345680000.0), "123456789012345680000");
+        assert_eq!(number_text(5e-7), "5e-7");
+        assert_eq!(number_text(0.000001), "0.000001");
+        assert_eq!(number_text(f64::NAN), "NaN");
     }
 
     #[test]
@@ -756,7 +807,7 @@ mod tests {
     #[test]
     fn sizes_decide_on_the_exact_value_not_a_false_tie() {
         // This many bytes is a hair under 2.05 PB. Its value times ten lands on exactly 20.5 in floating point, so
-        // rounding by "times ten, add a half, floor" gave "2.1 PB"; JavaScript's toFixed gives "2.0".
+        // rounding by "times ten, add a half, floor" gave "2.1 PB"; the exact value gives "2.0".
         assert_eq!(format_size_in(2_308_094_809_027_379, Some("en-US")), "2.0 PB");
         assert_eq!(format_size_in(2_871_044_762_448_691, Some("en-US")), "2.5 PB");
         // The same goes for durations: 0.15 is stored below 0.15, so it prints "0.1 ms".
@@ -940,8 +991,8 @@ mod tests {
     }
 
     /// What a size costs to write, as every visible row and tile asks for one on every frame, against the way it
-    /// was written before (toFixed's exact expansion, and the locale read and the digits grouped by Windows on
-    /// every call). Run with --ignored --nocapture, in release.
+    /// was written before (rounded as text, and the locale read and the digits grouped by Windows on every call).
+    /// Run with --ignored --nocapture, in release.
     #[test]
     #[ignore]
     fn sizes_cost_little() {
@@ -959,9 +1010,9 @@ mod tests {
                 unit += 1;
             }
             let number = if value < 10.0 {
-                to_fixed(value, 1)
+                fixed(value, 1)
             } else {
-                windows_grouped(&format!("{}", js_round(value)), None)
+                windows_grouped(&format!("{}", value.round()), None)
             };
             format!("{number} {}", UNITS[unit])
         };
@@ -1109,7 +1160,7 @@ mod tests {
 
     #[test]
     fn sizes_round_exactly_at_the_edges() {
-        // Just under ten units rounds up to "10.0", as toFixed did; ten units exactly is whole.
+        // Just under ten units rounds up to "10.0"; ten units exactly is whole.
         assert_eq!(format_size_in(10_239, Some("en-US")), "10.0 KB");
         assert_eq!(format_size_in(10_240, Some("en-US")), "10 KB");
         assert_eq!(format_size_in(1_048_575, Some("en-US")), "1,024 KB");

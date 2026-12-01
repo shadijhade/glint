@@ -6,8 +6,8 @@
 
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
-use glint_model::js::is_js_space;
 use glint_model::rank::{edits_allowed, typo_distance};
+use glint_model::text::trim;
 
 /// How many suggestions the list shows.
 pub(super) const SHOWN: usize = 10;
@@ -32,7 +32,7 @@ pub(super) fn split_typed(text: &str) -> Typed {
 
 /// [`split_typed`], with the environment (and so the profile folder, `USERPROFILE`) given.
 fn split_expanded(text: &str, env: &dyn Fn(&str) -> Option<String>) -> Typed {
-    let raw = text.trim_matches(is_js_space);
+    let raw = trim(text);
     if raw.is_empty() || raw.eq_ignore_ascii_case("this pc") {
         return Typed::default();
     }

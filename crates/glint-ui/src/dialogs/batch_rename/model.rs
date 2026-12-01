@@ -10,8 +10,7 @@ use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
-use glint_model::format::plural;
-use glint_model::js::to_fixed;
+use glint_model::format::{fixed, plural};
 use glint_model::paths::{base_name, join_path, parent_path};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
@@ -100,7 +99,7 @@ impl Applied {
         t!(
             "Renamed {what} in {ms} ms",
             what = self.what(),
-            ms = to_fixed(self.elapsed_ms, 1)
+            ms = fixed(self.elapsed_ms, 1)
         )
     }
 

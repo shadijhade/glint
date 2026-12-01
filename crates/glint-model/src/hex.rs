@@ -3,7 +3,7 @@
 //! Offsets are `u64` byte positions. A file offset is never negative, and parse_offset returns one only when
 //! the text reads as a whole number that fits.
 
-use crate::js::is_js_space;
+use crate::text::is_space;
 
 /// hexyl's classes of bytes, which the hex view colors: zero, ASCII text, whitespace, other ASCII, and the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,8 +64,7 @@ pub fn hex(n: u64, width: usize) -> String {
 /// when the number does not fit in a u64.
 // A number above u64::MAX gives None, which the UI treats as "not an offset".
 pub fn parse_offset(text: &str) -> Option<u64> {
-    // JavaScript's \s and trim() both skip the same white space, so one filter covers the trim too.
-    let value: String = text.chars().filter(|&c| !is_js_space(c) && c != '_').collect();
+    let value: String = text.chars().filter(|&c| !is_space(c) && c != '_').collect();
     let prefixed = strip_0x(&value)
         .filter(|digits| is_hex_digits(digits))
         .or_else(|| value.strip_suffix(['h', 'H']).filter(|digits| is_hex_digits(digits)));

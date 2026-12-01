@@ -2,7 +2,7 @@
 //! what to do with typed text.
 
 use glint_model::entries::terms;
-use glint_model::js::is_js_space;
+use glint_model::text::is_space;
 
 /// A filter the box offers when it is empty: what choosing one types, an example, and what it means.
 pub(super) type Offer = (&'static str, &'static str, &'static str);
@@ -98,13 +98,7 @@ pub(super) fn ready_query(trimmed: &str) -> String {
     terms(trimmed)
         .into_iter()
         .filter(|t| !is_incomplete_filter(t))
-        .map(|t| {
-            if t.chars().any(is_js_space) {
-                format!("\"{t}\"")
-            } else {
-                t
-            }
-        })
+        .map(|t| if t.chars().any(is_space) { format!("\"{t}\"") } else { t })
         .collect::<Vec<_>>()
         .join(" ")
 }

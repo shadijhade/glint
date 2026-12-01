@@ -2,7 +2,7 @@
 //! are written out by hand, with JavaScript's meaning of `\s`, `.` and `trim` where Rust's differ. No function here
 //! returns an index: everything takes and returns whole strings.
 
-use crate::js::js_trim;
+use crate::text::trim;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -52,7 +52,7 @@ fn has_drive_letter(s: &str) -> bool {
 /// Links a Markdown preview may follow: anchors within the file, web and e-mail addresses, and paths.
 /// Returns the link trimmed, or `None` when it goes nowhere (a script, data or file URL, or nothing at all).
 pub fn safe_href(href: &str) -> Option<&str> {
-    let value = js_trim(href);
+    let value = trim(href);
     if value.is_empty() {
         return None;
     }
@@ -84,7 +84,7 @@ fn plain(line: &str) -> String {
     let s = EMPHASIS.replace_all(&s, "");
     let s = CLOSING_HASHES.replace(&s, "");
     let s: String = s.replace("&nbsp;", " ");
-    js_trim(&s).to_string()
+    trim(&s).to_string()
 }
 
 /// An ATX heading of level one, `# Title`, with up to three spaces before the mark (`^ {0,3}#\s+(.*)$`).

@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::js::number_to_string;
+use crate::format::number_text;
 
 /// How deep the parser follows arrays and objects before giving up with an error (not a crash).
 pub const MAX_DEPTH: usize = 512;
@@ -348,7 +348,7 @@ impl<'a> Parser<'a> {
             return self.fail("bad number");
         };
         // A JavaScript number only stands in if printing it gives the source back.
-        if number_to_string(n) == source {
+        if number_text(n) == source {
             Ok(JsonValue::Number(n))
         } else {
             Ok(JsonValue::Big(JsonNumber::new(source)))
@@ -589,7 +589,7 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
     match value {
         JsonValue::Null => "null".to_string(),
         JsonValue::Bool(b) => b.to_string(),
-        JsonValue::Number(n) => number_to_string(*n),
+        JsonValue::Number(n) => number_text(*n),
         JsonValue::Big(n) => n.text.clone(),
         JsonValue::String(s) => {
             if utf16_len(s) > room {
@@ -759,12 +759,12 @@ mod tests {
 
     #[test]
     fn javascript_number_text() {
-        assert_eq!(number_to_string(3.0), "3");
-        assert_eq!(number_to_string(1.5), "1.5");
-        assert_eq!(number_to_string(1e21), "1e+21");
-        assert_eq!(number_to_string(1e-7), "1e-7");
-        assert_eq!(number_to_string(0.000001), "0.000001");
-        assert_eq!(number_to_string(123456789012345680000.0), "123456789012345680000");
+        assert_eq!(number_text(3.0), "3");
+        assert_eq!(number_text(1.5), "1.5");
+        assert_eq!(number_text(1e21), "1e+21");
+        assert_eq!(number_text(1e-7), "1e-7");
+        assert_eq!(number_text(0.000001), "0.000001");
+        assert_eq!(number_text(123456789012345680000.0), "123456789012345680000");
         assert_eq!(big_text(parse_json("1e400").ok().as_ref()), Some("1e400"));
         assert_eq!(big_text(parse_json("-0").ok().as_ref()), Some("-0"));
     }

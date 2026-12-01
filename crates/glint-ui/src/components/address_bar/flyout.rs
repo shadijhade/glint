@@ -330,7 +330,7 @@ impl AddressBar {
             .filter
             .read(cx)
             .value()
-            .trim_matches(glint_model::js::is_js_space)
+            .trim_matches(glint_model::text::is_space)
             .to_lowercase();
         flyout.shown = flyout
             .items

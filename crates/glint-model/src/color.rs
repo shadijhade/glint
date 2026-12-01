@@ -3,7 +3,7 @@
 //! A color is "#rrggbb", and its channels are read by position. The positions are UTF-16 code units, so a name with
 //! odd characters cannot make the slices panic. Malformed input gives NaN channels rather than a panic.
 
-use crate::js::is_js_space;
+use crate::text::is_space;
 
 /// White or near-black text on #rrggbb, whichever reads better (WCAG contrast), as a color token.
 pub fn text_on(hex: &str) -> &'static str {
@@ -36,7 +36,7 @@ fn channel(units: &[u16], start: usize) -> f64 {
 /// JavaScript's parseInt(text, 16): leading white space and a sign are skipped, an optional 0x prefix is
 /// dropped, and digits are read until the first one that is not hex. No digits at all gives NaN.
 fn parse_int_hex(text: &str) -> f64 {
-    let text = text.trim_start_matches(is_js_space);
+    let text = text.trim_start_matches(is_space);
     let (sign, text) = match text.strip_prefix('-') {
         Some(rest) => (-1.0, rest),
         None => (1.0, text.strip_prefix('+').unwrap_or(text)),

@@ -9,9 +9,9 @@
 use crate::t;
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::format::{format_count, format_duration};
-use glint_model::js::is_js_space;
 use glint_model::paths::base_name;
 use glint_model::rank::{Visit, frecency, typo_distance};
+use glint_model::text::is_space;
 use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -57,7 +57,7 @@ pub fn is_system(path: &str) -> bool {
 pub fn words_of(query: &str) -> Vec<String> {
     query
         .to_lowercase()
-        .split(is_js_space)
+        .split(is_space)
         .filter(|w| !w.is_empty() && (!w.contains(':') || is_drive_path(w) || w.starts_with("path:")))
         .filter_map(|w| {
             let word = w.strip_prefix("path:").unwrap_or(w);
@@ -85,7 +85,7 @@ fn word_starts_with(lower: &str, first: &str) -> bool {
         lower
             .get(..at)
             .and_then(|before| before.chars().next_back())
-            .is_none_or(|c| is_js_space(c) || matches!(c, '.' | '_' | '-'))
+            .is_none_or(|c| is_space(c) || matches!(c, '.' | '_' | '-'))
     })
 }
 

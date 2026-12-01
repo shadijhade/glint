@@ -20,11 +20,6 @@ pub fn count(n: u64) -> usize {
     usize::try_from(n).unwrap_or(usize::MAX)
 }
 
-/// JavaScript's `Math.round` for the non-negative numbers used here (halves round up).
-fn js_round(x: f64) -> f64 {
-    (x + 0.5).floor()
-}
-
 /// `STATES[job.state]`: the state in words.
 pub fn state_text(state: &str) -> SharedString {
     match state {
@@ -49,14 +44,14 @@ pub fn left(job: &JobView) -> String {
     }
     let seconds = (job.bytes - job.bytes_done) as f64 / job.speed;
     if seconds < 60.0 {
-        t!("{n} s left", n = js_round(seconds).max(1.0) as u64).to_string()
+        t!("{n} s left", n = seconds.round().max(1.0) as u64).to_string()
     } else if seconds < 3600.0 {
-        t!("{n} min left", n = js_round(seconds / 60.0) as u64).to_string()
+        t!("{n} min left", n = (seconds / 60.0).round() as u64).to_string()
     } else {
         t!(
             "{h} h {m} min left",
             h = (seconds / 3600.0).floor() as u64,
-            m = js_round((seconds % 3600.0) / 60.0) as u64
+            m = ((seconds % 3600.0) / 60.0).round() as u64
         )
         .to_string()
     }
@@ -69,9 +64,9 @@ pub fn took(job: &JobView) -> String {
     };
     let seconds = (finished - started) as f64 / 1000.0;
     if seconds < 60.0 {
-        t!("{n} s", n = js_round(seconds).max(1.0) as u64).to_string()
+        t!("{n} s", n = seconds.round().max(1.0) as u64).to_string()
     } else {
-        t!("{n} min", n = js_round(seconds / 60.0) as u64).to_string()
+        t!("{n} min", n = (seconds / 60.0).round() as u64).to_string()
     }
 }
 

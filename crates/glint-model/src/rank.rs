@@ -4,7 +4,7 @@
 //! Strings are walked as `char`s, never by UTF-16 indices. The highlight positions `fuzzy_indices`
 //! returns are UTF-8 byte offsets into the text, ready for GPUI text runs.
 
-use crate::js::is_js_space;
+use crate::text::is_space;
 
 /// How often and how recently a folder was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
@@ -54,7 +54,7 @@ pub fn frecency(visit: &Visit, now: i64) -> f64 {
 
 /// The query as it is matched: lowercase, with every space removed.
 fn clean_query(query: &str) -> Vec<char> {
-    query.to_lowercase().chars().filter(|c| !is_js_space(*c)).collect()
+    query.to_lowercase().chars().filter(|c| !is_space(*c)).collect()
 }
 
 /// A text prepared for matching: its characters, the lowercase form to search in, and where each
@@ -119,7 +119,7 @@ impl Folded {
             return false;
         };
         matches!(prev, '\\' | '/' | '.' | '_' | '-' | '(' | ')' | '[' | ']')
-            || is_js_space(prev)
+            || is_space(prev)
             || (!is_same_lower(c) && is_same_lower(prev))
     }
 }
@@ -284,7 +284,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         return Some(-1.0 - edits as f64);
     };
     // Among equal matches, the shorter text wins.
-    Some(best - 0.01 * crate::js::utf16_len(text) as f64)
+    Some(best - 0.01 * text.encode_utf16().count() as f64)
 }
 
 /// Character positions in `text` that match `query`'s letters in order (preferring word boundaries
@@ -441,7 +441,7 @@ pub fn typo_distance(query: &str, name: &str) -> Option<usize> {
     let flat = name.to_lowercase();
     let starts = word_starts(&chars);
     let mut total = 0;
-    for term in query.to_lowercase().split(is_js_space).filter(|t| !t.is_empty()) {
+    for term in query.to_lowercase().split(is_space).filter(|t| !t.is_empty()) {
         let k = edits_allowed(term);
         if k == 0 {
             if !flat.contains(term) {

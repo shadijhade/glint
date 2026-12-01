@@ -7,8 +7,6 @@
 
 /// Text compared in the user's language (Windows' CompareStringEx).
 pub mod collate;
-/// JavaScript semantics the modules share (white space, rounding, number text).
-pub mod js;
 
 pub mod archives;
 /// What Glint knows about what a menu or the dock is for, and what it would do next.

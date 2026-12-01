@@ -5,7 +5,8 @@
 //! Nothing here depends on today's date: ages come out as relative filters (`dm:7d`), so no `now` is needed. The rest
 //! of Glint parses the output strings, so their exact text matters.
 
-use crate::js::{is_js_space, js_round, number_to_string};
+use crate::format::number_text;
+use crate::text::{is_space, trim};
 
 /// What the box would search for, and what each part means, in words.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,7 +268,7 @@ pub fn plain_query(text: &str) -> Option<Plain> {
 
 /// `plain_query`, knowing this PC's labels by name.
 pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
-    if text.trim_matches(is_js_space).is_empty() || text.contains([':', '"', '*', '?']) {
+    if trim(text).is_empty() || text.contains([':', '"', '*', '?']) {
         return None;
     }
     let src = Words::new(text, labels);
@@ -314,7 +315,7 @@ struct Words<'a> {
 
 impl<'a> Words<'a> {
     fn new(text: &'a str, labels: &[&'a str]) -> Self {
-        let words: Vec<&str> = text.split(is_js_space).filter(|w| !w.is_empty()).collect();
+        let words: Vec<&str> = text.split(is_space).filter(|w| !w.is_empty()).collect();
         let lower: Vec<String> = words
             .iter()
             .map(|w| {
@@ -332,7 +333,7 @@ impl<'a> Words<'a> {
             .map(|l| {
                 (
                     l.to_lowercase()
-                        .split(is_js_space)
+                        .split(is_space)
                         .filter(|w| !w.is_empty())
                         .map(String::from)
                         .collect(),
@@ -364,7 +365,7 @@ impl<'a> Words<'a> {
 
 fn label_filter(name: &str) -> String {
     let n = name.to_lowercase();
-    if n.contains(is_js_space) {
+    if n.contains(is_space) {
         format!("label:\"{n}\"")
     } else {
         format!("label:{n}")
@@ -481,9 +482,9 @@ impl<'a> State<'a> {
         if matches!(w, "last" | "past")
             && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
         {
-            let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
+            let n = (num.parse::<f64>().unwrap_or(0.0) * times).round();
             self.found.add(
-                &format!("dm:{}{unit}", number_to_string(n)),
+                &format!("dm:{}{unit}", number_text(n)),
                 &format!("changed in the last {num} {span}"),
             );
             return Some(2);
@@ -496,9 +497,9 @@ impl<'a> State<'a> {
                 _ => src.at(i + 3),
             };
             if let (Some((num, stuck)), Some((unit, times, span))) = (n, unit_word.and_then(age_unit)) {
-                let v = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
+                let v = (num.parse::<f64>().unwrap_or(0.0) * times).round();
                 self.found.add(
-                    &format!("dm:>{}{unit}", number_to_string(v)),
+                    &format!("dm:>{}{unit}", number_text(v)),
                     &format!("older than {num} {span}"),
                 );
                 return Some(if stuck.is_empty() { 3 } else { 2 });
@@ -569,7 +570,7 @@ impl<'a> State<'a> {
                             }
                         }
                         self.found.add(
-                            &format!("size:{op}{}{unit}", number_to_string(js_round(value))),
+                            &format!("size:{op}{}{unit}", number_text(value.round())),
                             &format!("{said} {num} {name}"),
                         );
                         return Some(used);
@@ -789,8 +790,7 @@ mod tests {
     }
 
     #[test]
-    fn huge_sizes_are_written_the_way_javascript_writes_them() {
-        // String(1e23) is "1e+23" in JavaScript, so the filter carries that text.
+    fn huge_sizes_are_written_with_an_exponent() {
         assert_eq!(
             plain("over 100000000000000000000000 b").as_deref(),
             Some("size:>1e+23b")
@@ -800,7 +800,7 @@ mod tests {
 
     #[test]
     fn whole_numbers_at_the_top_of_the_safe_range_are_not_rounded_up() {
-        // Math.round(9007199254740991) is 9007199254740991 in JavaScript; the +0.5 trick alone would give ...992.
+        // Adding a half and rounding down would give ...992.
         assert_eq!(
             plain("over 9007199254740991 b").as_deref(),
             Some("size:>9007199254740991b")
@@ -815,7 +815,7 @@ mod tests {
     fn fractional_sizes_still_round_half_up() {
         // 2.5 kb is 2560 bytes, a whole number, so it passes through unchanged.
         assert_eq!(plain("over 2.5 kb").as_deref(), Some("size:>2560b"));
-        // 1.5 b is not whole, so it rounds half up like Math.round: 2.
+        // 1.5 b is not whole, so it rounds half up: 2.
         assert_eq!(plain("over 1.5 b").as_deref(), Some("size:>2b"));
     }
 

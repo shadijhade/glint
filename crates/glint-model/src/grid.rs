@@ -4,8 +4,6 @@
 //! Pixel values are `f32`; counts and indices are `usize`. Where `-1` means "none" (a cursor, a
 //! focused tile) the argument is an `i64`.
 
-use crate::js::js_round_f32;
-
 /// One of the grid's tile sizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -108,8 +106,8 @@ pub struct GridTile {
 pub fn tile_layout(rem: f32, size: &str) -> GridTile {
     let thumb = rem * TILE_SIZES[tile_index(size)].rem;
     GridTile {
-        width: js_round_f32(thumb + rem * 1.5),
-        height: js_round_f32(thumb + rem * 4.25),
+        width: (thumb + rem * 1.5).round(),
+        height: (thumb + rem * 4.25).round(),
         thumb,
         pad: rem * 0.5,
     }

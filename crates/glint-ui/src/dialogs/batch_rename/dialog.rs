@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::chardiff::{self, CharDiff, Edit};
 use glint_model::format::{format_count, plural};
-use glint_model::js::js_trim;
+use glint_model::text::trim;
 use gpui_kit::UniformListScrollHandle;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -885,7 +885,7 @@ fn replace_placeholder(regex: bool) -> SharedString {
 /// A whole number as typed (`Number(text) || fallback`): nothing, or nothing readable, is `fallback`; a
 /// fraction loses its fraction.
 pub(super) fn whole_number(text: &str, fallback: i64) -> i64 {
-    let text = js_trim(text);
+    let text = trim(text);
     if let Ok(n) = text.parse::<i64>() {
         return n;
     }

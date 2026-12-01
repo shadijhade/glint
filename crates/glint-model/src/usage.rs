@@ -10,7 +10,6 @@ use std::fmt;
 use std::ops::Range;
 
 use crate::entries::{FileEntry, RawEntry, attr, with_details};
-use crate::js::{js_max, js_min};
 use crate::paths::join_path;
 
 /// The folder mapped has no parent.
@@ -333,9 +332,9 @@ pub fn squarify(
         while j < values.len() {
             let area = values[j] * scale;
             let s = sum + area;
-            let lo = js_min(min, area);
-            let hi = js_max(max, area);
-            let ratio = js_max((side * side * hi) / (s * s), (s * s) / (side * side * lo));
+            let lo = area.min(min);
+            let hi = area.max(max);
+            let ratio = ((side * side * hi) / (s * s)).max((s * s) / (side * side * lo));
             if j > i && ratio > worst {
                 break;
             }
@@ -347,7 +346,7 @@ pub fn squarify(
         let thick = if j == values.len() {
             room
         } else {
-            js_min(sum / side, room)
+            (sum / side).min(room)
         };
         let mut at = 0.0;
         for (k, &value) in values.iter().enumerate().take(j).skip(i) {
@@ -421,7 +420,7 @@ impl Placer<'_> {
                 values.push(rest);
                 rest_at = Some(values.len() - 1);
             }
-            values.push(js_max(size_at(map, c), 0.0));
+            values.push(size_at(map, c).max(0.0));
         }
         if rest_at.is_none() && rest > 0.0 {
             values.push(rest);

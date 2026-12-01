@@ -10,8 +10,8 @@ use super::ops_types::*;
 use super::tab::Selection;
 use super::types::*;
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
-use glint_model::js::js_trim;
 use glint_model::paths::{join_path, parent_path};
+use glint_model::text::trim;
 use gpui_kit::{Context, Task};
 
 /// The characters no Windows file name can contain.
@@ -21,7 +21,7 @@ pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '
 /// spaces itself, so they go here too (`name.trim().replace(/[. ]+$/, "")`). `Err(())` for a name with a
 /// character no Windows name can hold.
 pub fn clean_name(name: &str) -> Option<Result<&str, ()>> {
-    let trimmed = js_trim(name).trim_end_matches(['.', ' ']);
+    let trimmed = trim(name).trim_end_matches(['.', ' ']);
     if trimmed.is_empty() {
         return None;
     }

@@ -4,7 +4,7 @@
 //! The patterns are written out by hand, with their details exact: a digit is ASCII only, case is
 //! folded for ASCII only, and "any character" does not match a line break.
 
-use crate::js::is_line_break;
+use crate::text::is_line_break;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 

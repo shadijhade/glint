@@ -4,10 +4,10 @@
 //! tells it with [`AddressBarEvent`]s.
 
 use super::*;
-use glint_model::js::is_js_space;
 use glint_model::paths::is_folder_path;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
+use glint_model::text::trim;
 use search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
 
 /// How many of the last searches the empty box offers.
@@ -109,7 +109,7 @@ impl AddressBar {
         self.plain = self.read_plain(&value, cx);
         self.explorer
             .update(cx, |explorer, cx| explorer.set_filter(&value, None, cx));
-        let trimmed = value.trim_matches(is_js_space);
+        let trimmed = trim(&value);
         if trimmed.is_empty() {
             if self.seen.has_find {
                 cx.emit(AddressBarEvent::LeaveFind);

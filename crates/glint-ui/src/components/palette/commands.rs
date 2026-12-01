@@ -19,6 +19,7 @@ use glint_model::paths::{
 };
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, SavedSearch, Theme};
+use glint_model::text::trim;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
@@ -1537,7 +1538,7 @@ pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 /// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`.
 pub fn looks_like_path(text: &str) -> bool {
-    let text = text.trim_matches(glint_model::js::is_js_space);
+    let text = trim(text);
     let mut chars = text.chars();
     let Some(first) = chars.next() else { return false };
     let second = chars.next();
@@ -1560,7 +1561,7 @@ pub fn looks_like_path(text: &str) -> bool {
 /// one only in a folder's path, where the letters typed must be close together (in a long path they'd turn up
 /// anywhere).
 pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
-    let q = query.trim_matches(glint_model::js::is_js_space);
+    let q = trim(query);
     if q.is_empty() {
         let mut folders: Vec<&Command> = commands.iter().filter(|c| c.kind == Kind::Folder).collect();
         folders.sort_by(|a, b| b.weight.total_cmp(&a.weight));
@@ -1603,7 +1604,7 @@ pub fn go_row(text: &str) -> Command {
 
 /// What the list shows for `query`: [`rank`]'s matches, with "Go to" first when the text looks like a path.
 pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
-    let q = query.trim_matches(glint_model::js::is_js_space);
+    let q = trim(query);
     let found = rank(commands, q);
     if !looks_like_path(q) {
         return found;
@@ -1614,7 +1615,7 @@ pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
 /// The byte ranges of `text` that `query` matched, merged where letters touch: what to highlight. Empty when
 /// nothing is typed or nothing matches. `tight` is for a folder's path.
 pub fn highlight_ranges(text: &str, query: &str, tight: bool) -> Vec<Range<usize>> {
-    let q = query.trim_matches(glint_model::js::is_js_space);
+    let q = trim(query);
     if q.is_empty() {
         return Vec::new();
     }

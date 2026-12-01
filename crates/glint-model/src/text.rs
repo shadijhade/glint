@@ -8,8 +8,23 @@
 use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
-use crate::js::is_js_space;
 use crate::store::SearchOptions;
+
+/// Whether `c` is white space, as [`char::is_whitespace`] says, except that the byte order mark (U+FEFF) is and the
+/// next line character (U+0085) isn't.
+pub fn is_space(c: char) -> bool {
+    c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace())
+}
+
+/// `text` without the white space at its ends ([`is_space`]).
+pub fn trim(text: &str) -> &str {
+    text.trim_matches(is_space)
+}
+
+/// Whether `c` ends a line.
+pub fn is_line_break(c: char) -> bool {
+    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
 
 // RgMatch has only the fields segments() reads. Offsets are usize: whoever builds it from rg's JSON must convert the
 // numbers without `as` truncation, and reject values that do not fit.
@@ -351,12 +366,12 @@ pub fn segments(m: &RgMatch) -> Vec<Segment> {
     }
     let tail = decode_piece(sub(&bytes, pos, bytes.len()));
     parts.push(Segment {
-        text: tail.trim_end_matches(is_js_space).to_string(),
+        text: tail.trim_end_matches(is_space).to_string(),
         hit: false,
     });
 
     // Drop the indentation, and keep the first hit visible on a long line.
-    let lead = parts[0].text.trim_start_matches(is_js_space).to_string();
+    let lead = parts[0].text.trim_start_matches(is_space).to_string();
     parts[0].text = if parts.len() > 1 && js_len(&lead) > LONG_LEAD {
         format!("…{}", js_slice_back(&lead, TAIL_KEEP))
     } else {
@@ -368,6 +383,13 @@ pub fn segments(m: &RgMatch) -> Vec<Segment> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn white_space_has_the_byte_order_mark_and_not_the_next_line_character() {
+        assert!(is_space('\u{a0}') && is_space('\u{3000}') && is_space('\u{feff}'));
+        assert!(!is_space('\u{85}') && !is_space('\u{200b}') && !is_space('x'));
+        assert_eq!(trim("\u{a0} hi \u{2028}"), "hi");
+    }
 
     fn opts() -> SearchOptions {
         SearchOptions::default()

@@ -5,7 +5,6 @@
 
 use crate::entries::{FileEntry, Sort, SortKey};
 use crate::file_types::{TYPE_GROUPS, type_group};
-use crate::js::{js_round, number_to_string};
 use crate::store::{Column, ViewMode};
 
 /// The list's columns besides the name (and, in a list of items from many folders, where each is).
@@ -552,22 +551,13 @@ pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
 }
 
 /// A song's or a video's length: "3:05", "1:02:03".
-///
-/// Takes seconds as `f64`: rounding is half up and `%` keeps the sign, so odd inputs (negative, NaN) still have an
-/// answer.
 pub fn clock_time(seconds: f64) -> String {
-    let s = js_round(seconds);
-    let (h, m, rest) = ((s / 3600.0).floor(), ((s % 3600.0) / 60.0).floor(), s % 60.0);
-    let two = |n: f64| {
-        let text = number_to_string(n);
-        let missing = 2usize.saturating_sub(text.chars().count());
-        format!("{}{}", "0".repeat(missing), text)
-    };
-    // JavaScript's `h ?` is false for 0 and NaN.
-    if h != 0.0 && !h.is_nan() {
-        format!("{}:{}:{}", number_to_string(h), two(m), two(rest))
+    let seconds = seconds.round() as u64;
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
     } else {
-        format!("{}:{}", number_to_string(m), two(rest))
+        format!("{m}:{s:02}")
     }
 }
 
@@ -698,6 +688,7 @@ mod tests {
     fn clock_time_shows_minutes_or_hours() {
         assert_eq!(clock_time(185.0), "3:05");
         assert_eq!(clock_time(3723.0), "1:02:03");
+        assert_eq!(clock_time(59.5), "1:00", "half a second rounds up");
     }
 
     #[test]
