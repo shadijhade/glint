@@ -879,6 +879,22 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_items_marks_wait_on_this_pc_and_make_no_file_where_streams_work() {
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let l = ledger_in(&dir);
+        let w = world(&l, &caps::has_streams);
+        let gone = dir.join("gone.txt").to_string_lossy().into_owned();
+        let out = set(&[&gone], label("Red"), &w);
+        assert_eq!(out[0].after, Ok((marked("Red"), Home::Ledger)));
+        assert!(!Path::new(&gone).exists());
+        assert_eq!(read_all(std::slice::from_ref(&gone), &w), vec![marked("Red")]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_mark_is_in_one_place_and_the_stream_wins_over_a_line_that_says_otherwise() {
         let dir = folder();
         if !caps::has_streams(&dir) {

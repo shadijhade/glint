@@ -100,6 +100,12 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     if jobs.is_empty() {
         return Ok(());
     }
+    // Creating a stream of an item that isn't there would make an empty file with its name.
+    if let Err(e) = std::fs::metadata(path)
+        && e.kind() == std::io::ErrorKind::NotFound
+    {
+        return Err(e.into());
+    }
     // The file's dates are taken once before the first stream is written and put back once after the last.
     let restore = crate::tags::keep_times(path);
     let mut result = Ok(());
@@ -362,6 +368,18 @@ mod tests {
         let path = make(&s, "a.txt");
         assert_eq!(read(Path::new(&path)), None);
         assert_eq!(read(&s.0.join("nope.txt")), None);
+    }
+
+    #[test]
+    fn marks_for_an_item_that_is_not_there_make_no_file() {
+        let Some(s) = scratch() else { return };
+        let path = s.0.join("gone.txt");
+        let error = write(&path, &all()).unwrap_err();
+        assert!(
+            matches!(&error, Error::Io(e) if e.kind() == std::io::ErrorKind::NotFound),
+            "{error}"
+        );
+        assert!(!path.exists());
     }
 
     #[test]
