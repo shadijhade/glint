@@ -1084,11 +1084,7 @@ impl Render for TimeMachineView {
                 .border_b_1()
                 .border_color(t.stroke)
                 .child(Spinner::new().color(t.primary))
-                .child(
-                    div()
-                        .text_size(theme::size::XS)
-                        .child(t!("Scanning snapshots…")),
-                )
+                .child(div().text_size(theme::size::XS).child(t!("Scanning snapshots…")))
                 .into_any_element()
         } else if state.moments.is_empty() {
             // Nothing found: the body says so once, in its own words.
