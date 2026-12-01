@@ -818,7 +818,7 @@ fn open(
     if unsafe { IsUserAnAdmin().as_bool() } {
         return Err(t!("Windows' previewers don't run while Glint runs as administrator.").to_string());
     }
-    if glint_core::xray::zone_of(path).is_some_and(|zone| zone >= 3) {
+    if glint_core::xray::zone_of(std::path::Path::new(path)).is_some_and(|zone| zone >= 3) {
         return Err(t!(
             "Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."
         )

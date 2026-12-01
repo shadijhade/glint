@@ -6,7 +6,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -67,12 +67,12 @@ pub fn cancel_xray() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
-pub async fn inspect_file_xray(path: String, full: Option<bool>) -> Result<FileXRayReport, Error> {
+pub async fn inspect_file_xray(path: PathBuf, full: Option<bool>) -> Result<FileXRayReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
     spawn_blocking(move || analyze_file(&path, full.unwrap_or(false), &CANCEL)).await?
 }
 
-pub async fn remove_ntfs_stream(path: String, stream_name: String) -> Result<(), Error> {
+pub async fn remove_ntfs_stream(path: PathBuf, stream_name: String) -> Result<(), Error> {
     spawn_blocking(move || delete_ads(&path, &stream_name)).await?
 }
 
@@ -82,9 +82,17 @@ fn clean_stream_name(name: &str) -> &str {
         .trim_end_matches(":$data")
 }
 
+/// The path of the stream `name` of the file at `path`.
+fn stream_path(path: &Path, name: &str) -> PathBuf {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":");
+    stream.push(name);
+    stream.into()
+}
+
 /// Deletes one named stream, and only one the file really has: a name that NTFS would read as the
 /// file's own data (`::$DATA`, `:$DATA`…) can never get here and delete the file instead.
-fn delete_ads(path: &str, stream_name: &str) -> Result<(), Error> {
+fn delete_ads(path: &Path, stream_name: &str) -> Result<(), Error> {
     let clean = clean_stream_name(stream_name);
     if clean.is_empty() || clean.contains([':', '\\', '/']) || clean.eq_ignore_ascii_case("$DATA") {
         return Err(Error::BadName);
@@ -95,8 +103,7 @@ fn delete_ads(path: &str, stream_name: &str) -> Result<(), Error> {
     {
         return Err(Error::NoStream(clean.into()));
     }
-    let full_stream_path = format!("{path}:{clean}");
-    fs::remove_file(&full_stream_path).map_err(|error| Error::Remove {
+    fs::remove_file(stream_path(path, clean)).map_err(|error| Error::Remove {
         name: clean.into(),
         error,
     })
@@ -106,17 +113,14 @@ fn delete_ads(path: &str, stream_name: &str) -> Result<(), Error> {
 // Alternate Data Streams
 // ---------------------------------------------------------------------------
 
-pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
+pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::{
         FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA,
     };
     use windows::core::PCWSTR;
 
-    let wide: Vec<u16> = std::ffi::OsStr::new(path)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     let mut streams = Vec::new();
     let mut stream_data = WIN32_FIND_STREAM_DATA::default();
     // SAFETY: `wide` ends in a NUL and outlives the call; `stream_data` is a `WIN32_FIND_STREAM_DATA`, the structure
@@ -141,7 +145,7 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
                 let clean_name = clean_stream_name(&name).to_string();
                 let size = stream_data.StreamSize.max(0) as u64;
                 let preview = if size > 0 && size <= 4096 && !clean_name.is_empty() {
-                    fs::read_to_string(format!("{path}:{clean_name}"))
+                    fs::read_to_string(stream_path(path, &clean_name))
                         .ok()
                         .map(|s| s.trim().to_string())
                 } else {
@@ -169,15 +173,15 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
 
 /// The zone Windows marked a downloaded file with (3: the internet, 4: restricted sites), if it was;
 /// a mark that can't be read counts as the internet.
-pub fn zone_of(path: &str) -> Option<u32> {
-    let bytes = fs::read(format!("{path}:Zone.Identifier")).ok()?;
+pub fn zone_of(path: &Path) -> Option<u32> {
+    let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
     Some(parse_zone_identifier(&String::from_utf8_lossy(&bytes)).map_or(3, |z| z.zone_id))
 }
 
 /// What Windows marked a downloaded file with: its zone and where it came from. None for a file with no mark
 /// (one made on this PC), or one that can't be read.
-pub fn zone_info(path: &str) -> Option<ZoneIdentifier> {
-    let bytes = fs::read(format!("{path}:Zone.Identifier")).ok()?;
+pub fn zone_info(path: &Path) -> Option<ZoneIdentifier> {
+    let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
     parse_zone_identifier(&String::from_utf8_lossy(&bytes))
 }
 
@@ -213,7 +217,7 @@ fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
     })
 }
 
-pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, Error> {
+pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, Error> {
     let started = Instant::now();
     let meta = fs::metadata(path)?;
     let logical_size = meta.len();
@@ -224,7 +228,7 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
     let mut bytes_hashed = 0u64;
     if !meta.is_dir()
         && logical_size > 0
-        && let Ok(mut file) = File::open(Path::new(path))
+        && let Ok(mut file) = File::open(path)
     {
         let mut buf = vec![0u8; 64 * 1024];
         while bytes_hashed < limit {
@@ -244,7 +248,7 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
         }
     }
     Ok(FileXRayReport {
-        path: path.to_string(),
+        path: path.to_string_lossy().into_owned(),
         sha256: hex(&sha256.finalize()),
         blake3: blake3.finalize().to_hex().to_string(),
         crc32: format!("{:08x}", crc32.finalize()),
@@ -265,7 +269,7 @@ mod tests {
         // NIST's "abc", and the IEEE 802.3 check value of "123456789".
         let abc = dir.join("abc.txt");
         fs::write(&abc, b"abc").unwrap();
-        let report = analyze_file(&abc.to_string_lossy(), false, &AtomicBool::new(false)).unwrap();
+        let report = analyze_file(&abc, false, &AtomicBool::new(false)).unwrap();
         assert_eq!(
             report.sha256,
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
@@ -276,14 +280,12 @@ mod tests {
             "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
         );
         assert!(report.hashes_complete);
-        let stopped = analyze_file(&abc.to_string_lossy(), false, &AtomicBool::new(true));
+        let stopped = analyze_file(&abc, false, &AtomicBool::new(true));
         assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
         let digits = dir.join("digits.txt");
         fs::write(&digits, b"123456789").unwrap();
         assert_eq!(
-            analyze_file(&digits.to_string_lossy(), false, &AtomicBool::new(false))
-                .unwrap()
-                .crc32,
+            analyze_file(&digits, false, &AtomicBool::new(false)).unwrap().crc32,
             "cbf43926"
         );
         let _ = fs::remove_dir_all(&dir);
@@ -296,12 +298,11 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("keep.txt");
         fs::write(&file, b"still here").unwrap();
-        let path = file.to_string_lossy();
         for name in ["::$DATA", ":$DATA", "$DATA", "", ":", "x:y"] {
-            let refused = delete_ads(&path, name);
+            let refused = delete_ads(&file, name);
             assert!(matches!(refused, Err(Error::BadName)), "{name:?}: {refused:?}");
         }
-        let missing = delete_ads(&path, "Zone.Identifier");
+        let missing = delete_ads(&file, "Zone.Identifier");
         assert!(
             matches!(&missing, Err(Error::NoStream(name)) if name == "Zone.Identifier"),
             "{missing:?}"
@@ -315,13 +316,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint_xray_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let file_path = dir.join("sample.bin");
-        fs::write(&file_path, b"Hello from Glint X-Ray!").unwrap();
-        let path = file_path.to_string_lossy();
+        let path = dir.join("sample.bin");
+        fs::write(&path, b"Hello from Glint X-Ray!").unwrap();
         assert!(zone_info(&path).is_none(), "made here: no mark");
         // The mark Windows writes on a download.
         let marked = fs::write(
-            format!("{path}:Zone.Identifier"),
+            stream_path(&path, "Zone.Identifier"),
             "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/file.zip\r\n",
         )
         .is_ok();

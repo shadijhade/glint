@@ -32,7 +32,7 @@ pub fn any_locked(paths: &[String]) -> Option<bool> {
 
 /// Where the file came from, from its Mark of the Web. `None` when it has no mark.
 pub fn origin(path: &str) -> Option<Origin> {
-    let zone = crate::xray::zone_info(path)?;
+    let zone = crate::xray::zone_info(Path::new(path))?;
     let host = zone
         .host_url
         .as_deref()

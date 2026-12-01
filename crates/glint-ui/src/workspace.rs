@@ -1384,7 +1384,7 @@ impl Workspace {
         cx.spawn_in(window, async move |_, cx| {
             let mut failed = None;
             for path in &paths {
-                let work = glint_core::xray::remove_ntfs_stream(path.clone(), "Zone.Identifier".to_string());
+                let work = glint_core::xray::remove_ntfs_stream(path.into(), "Zone.Identifier".to_string());
                 if let Err(reason) = core_bridge::run(work)
                     .await
                     .and_then(|inner| inner.map_err(|e| e.to_string()))
