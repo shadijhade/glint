@@ -10,7 +10,7 @@ use crate::host::ipc::Channel;
 use crate::proc::{self, Slot};
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
-use shadui_index::query::{Filters, Kind, NameMatcher, QueryError, parse, without_marks, without_props};
+use shadui_index::query::{Filters, Kind, NameMatcher, Prop, QueryError, parse, without_marks, without_props};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
@@ -600,6 +600,202 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
     Ok(options.max_results.is_some_and(|max| max > 0 && found >= max))
 }
 
+/// Narrows the query to the files that can say what the properties ask, and parses it again.
+fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(String, Filters), Error> {
+    if props.is_empty() {
+        return Ok((query, filters));
+    }
+    let exts = crate::media::exts_for(props);
+    if exts.is_empty() {
+        return Err(Error::NoSuchFiles);
+    }
+    let mut narrowed = without_props(&query);
+    if filters.exts.is_empty() {
+        narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
+    }
+    let filters = parse(&narrowed)?.1;
+    Ok((narrowed, filters))
+}
+
+/// What the threads that read properties and marks share while a search runs.
+struct Checker<'a> {
+    checks: &'a Mutex<mpsc::Receiver<(Entry, bool)>>,
+    held: &'a AtomicUsize,
+    props: &'a [Prop],
+    marked: &'a Option<MarkedBy>,
+    seen: &'a Mutex<HashSet<String>>,
+    stop: &'a AtomicBool,
+    slot: &'a Slot,
+    index_cancel: &'a IndexCancel,
+    wanted: Option<usize>,
+    marks_only: bool,
+}
+
+impl Checker<'_> {
+    /// Reads what the index and fd found, until they are done or the search stops.
+    fn run(&self, channel: Channel<FindEvent>) {
+        let mut out = Out::new(&channel, None);
+        out.started = true;
+        let next = || self.checks.lock().unwrap_or_else(|e| e.into_inner()).recv();
+        while let Ok((entry, marks_too)) = next() {
+            // Stopped: what's left is passed over, so what finds it never waits.
+            if self.stop.load(Ordering::SeqCst) {
+                continue;
+            }
+            let path = entry.path.as_deref();
+            if !self.props.is_empty()
+                && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
+            {
+                continue;
+            }
+            if let Some(marked) = self.marked {
+                if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
+                    continue;
+                }
+                if self.marks_only
+                    && let Some(path) = path
+                {
+                    self.seen
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(path_key(path));
+                }
+            }
+            if self
+                .wanted
+                .is_some_and(|w| self.held.fetch_add(1, Ordering::SeqCst) >= w)
+            {
+                // The limit: the index and fd stop too.
+                self.stop.store(true, Ordering::SeqCst);
+                self.index_cancel.cancel();
+                self.slot.kill();
+                continue;
+            }
+            if self.wanted.is_none() {
+                self.held.fetch_add(1, Ordering::SeqCst);
+            }
+            out.push(entry);
+        }
+        out.flush();
+    }
+}
+
+/// What one search looks through and sends its results to.
+struct Pass<'a> {
+    roots: &'a [String],
+    query: &'a str,
+    terms: &'a [String],
+    props: &'a [Prop],
+    wanted: Option<usize>,
+    run: &'a Run,
+    on_event: &'a Channel<FindEvent>,
+}
+
+impl Pass<'_> {
+    /// Searches a folder in an archive. Whether it hit the limit; None when `root` isn't in an archive.
+    fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out) -> Option<bool> {
+        let on_event = self.on_event;
+        let searched = crate::archive::search(
+            root,
+            self.query,
+            options.hidden,
+            &options.exclude,
+            options.max_results,
+            &self.run.stop,
+            &mut |entry| {
+                if !checking {
+                    out.push(entry)
+                }
+            },
+        )?;
+        let mut limited = false;
+        match searched {
+            Ok(_) if checking => tell(
+                on_event,
+                FindEvent::Error {
+                    message: "Photo, video and music filters don't look inside archives: they read files on disk."
+                        .into(),
+                },
+            ),
+            Ok((engine, hit_limit)) => {
+                out.started(engine);
+                limited = hit_limit;
+            }
+            Err(e) => {
+                out.flush();
+                tell(on_event, FindEvent::Error { message: e.to_string() });
+            }
+        }
+        out.flush();
+        Some(limited)
+    }
+
+    /// Asks the index, then fd for what it left. Whether it hit the limit, and whether the index looked again
+    /// with typos allowed.
+    fn index_then_fd(&self, options: FindOptions, index_reads: bool, marks: bool, out: &mut Out) -> (bool, bool) {
+        let (stop, slot) = (&self.run.stop, &self.run.fd);
+        let mut fd_roots = self.roots.to_vec();
+        let (mut limited, mut fuzzy) = (false, false);
+        // .gitignore rules are fd's alone; anything else goes to the index first.
+        if !options.respect_ignore
+            && index_reads
+            && let Some(answered) = search_index(self.roots, self.query, &options, stop, &self.run.index, out)
+        {
+            (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
+        }
+        let left = options
+            .max_results
+            .filter(|&m| m > 0)
+            .map(|m| m.saturating_sub(out.count));
+        if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
+            out.started("fd");
+            // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
+            let (fd_query, _) = fd_side(self.query);
+            out.marks = marks;
+            let options = FindOptions {
+                max_results: left,
+                ..options
+            };
+            match search_fd(slot, &fd_roots, &fd_query, &options, out) {
+                Ok(hit_limit) => limited |= hit_limit,
+                Err(e) => {
+                    out.flush();
+                    tell(self.on_event, FindEvent::Error { message: e.to_string() });
+                }
+            }
+        } else if !fd_roots.is_empty() {
+            limited = true;
+        }
+        (limited, fuzzy)
+    }
+
+    /// Adds what the ledger knows of to the count; the count and whether the limit was hit, after it.
+    fn join_ledger(
+        &self,
+        marked: &MarkedBy,
+        seen: Mutex<HashSet<String>>,
+        mut count: usize,
+        mut limited: bool,
+    ) -> (usize, bool) {
+        let seen = seen.into_inner().unwrap_or_else(|e| e.into_inner());
+        let mut more: Vec<Entry> = marked.ledger_adds(self.roots, self.terms, &seen);
+        more.retain(|e| {
+            self.props.is_empty()
+                || e.path
+                    .as_deref()
+                    .is_some_and(|p| crate::media::matches(p, e.size, e.modified, self.props))
+        });
+        let room = self.wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
+        limited |= more.len() > room;
+        more.truncate(room);
+        count += more.len();
+        if !more.is_empty() {
+            tell(self.on_event, FindEvent::Found(more));
+        }
+        (count, limited)
+    }
+}
+
 /// Searches `roots` by name for the tab `lane`, stopping that tab's previous search (another tab's
 /// keeps going).
 pub async fn find_files(
@@ -624,20 +820,7 @@ pub async fn find_files(
         props: Vec::new(),
         ..filters.clone()
     } == Filters::default();
-    let (query, filters) = if props.is_empty() {
-        (query, filters)
-    } else {
-        let exts = crate::media::exts_for(&props);
-        if exts.is_empty() {
-            return Err(Error::NoSuchFiles);
-        }
-        let mut narrowed = without_props(&query);
-        if filters.exts.is_empty() {
-            narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
-        }
-        let filters = parse(&narrowed)?.1;
-        (narrowed, filters)
-    };
+    let (query, filters) = narrow_to_props(query, filters, &props)?;
     // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index
     // reads them itself, fd is given the query without them.
     let (_, wanted_marks) = fd_side(&query);
@@ -668,113 +851,41 @@ pub async fn find_files(
         let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
         let checks = Mutex::new(checks);
         let held = AtomicUsize::new(0);
+        let pass = Pass {
+            roots: &roots,
+            query: &query,
+            terms: &terms,
+            props: &props,
+            wanted,
+            run: &run,
+            on_event: &on_event,
+        };
         let (count, limited, fuzzy) = thread::scope(|scope| {
             let index_cancel = &run.index;
             for _ in 0..if threaded { 4 } else { 0 } {
                 let channel = on_event.clone();
-                let (checks, held, props, marked, seen) = (&checks, &held, &props, &marked, &seen);
-                scope.spawn(move || {
-                    let mut out = Out::new(&channel, None);
-                    out.started = true;
-                    let next = || checks.lock().unwrap_or_else(|e| e.into_inner()).recv();
-                    while let Ok((entry, marks_too)) = next() {
-                        // Stopped: what's left is passed over, so what finds it never waits.
-                        if stop.load(Ordering::SeqCst) {
-                            continue;
-                        }
-                        let path = entry.path.as_deref();
-                        if !props.is_empty()
-                            && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, props))
-                        {
-                            continue;
-                        }
-                        if let Some(marked) = marked {
-                            if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
-                                continue;
-                            }
-                            if marks_only && let Some(path) = path {
-                                seen.lock().unwrap_or_else(|e| e.into_inner()).insert(path_key(path));
-                            }
-                        }
-                        if wanted.is_some_and(|w| held.fetch_add(1, Ordering::SeqCst) >= w) {
-                            // The limit: the index and fd stop too.
-                            stop.store(true, Ordering::SeqCst);
-                            index_cancel.cancel();
-                            slot.kill();
-                            continue;
-                        }
-                        if wanted.is_none() {
-                            held.fetch_add(1, Ordering::SeqCst);
-                        }
-                        out.push(entry);
-                    }
-                    out.flush();
-                });
+                let checker = Checker {
+                    checks: &checks,
+                    held: &held,
+                    props: &props,
+                    marked: &marked,
+                    seen: &seen,
+                    stop,
+                    slot,
+                    index_cancel,
+                    wanted,
+                    marks_only,
+                };
+                scope.spawn(move || checker.run(channel));
             }
             let mut out = Out::new(&on_event, threaded.then_some(to_check));
-            let mut fd_roots = roots.clone();
-            let (mut limited, mut fuzzy) = (false, false);
             // A folder in an archive: searched in the archive's own list of entries.
-            if let [root] = roots.as_slice() {
-                let searched = crate::archive::search(
-                    root,
-                    &query,
-                    options.hidden,
-                    &options.exclude,
-                    options.max_results,
-                    stop,
-                    &mut |entry| {
-                        if !checking {
-                            out.push(entry)
-                        }
-                    },
-                );
-                if let Some(searched) = searched {
-                    match searched {
-                        Ok(_) if checking => tell(&on_event, FindEvent::Error { message: "Photo, video and music filters don't look inside archives: they read files on disk.".into() }),
-                        Ok((engine, hit_limit)) => {
-                            out.started(engine);
-                            limited = hit_limit;
-                        }
-                        Err(e) => {
-                            out.flush();
-                            tell(&on_event, FindEvent::Error { message: e.to_string() });
-                        }
-                    }
-                    out.flush();
-                    return (out.count, limited, false);
-                }
-            }
-            // .gitignore rules are fd's alone; anything else goes to the index first.
-            if !options.respect_ignore
-                && index_reads
-                && let Some(answered) = search_index(&roots, &query, &options, stop, &run.index, &mut out)
+            if let [root] = roots.as_slice()
+                && let Some(limited) = pass.archive(root, &options, checking, &mut out)
             {
-                (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
+                return (out.count, limited, false);
             }
-            let left = options
-                .max_results
-                .filter(|&m| m > 0)
-                .map(|m| m.saturating_sub(out.count));
-            if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
-                out.started("fd");
-                // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
-                let (fd_query, _) = fd_side(&query);
-                out.marks = marked.is_some();
-                let options = FindOptions {
-                    max_results: left,
-                    ..options
-                };
-                match search_fd(slot, &fd_roots, &fd_query, &options, &mut out) {
-                    Ok(hit_limit) => limited |= hit_limit,
-                    Err(e) => {
-                        out.flush();
-                        tell(&on_event, FindEvent::Error { message: e.to_string() });
-                    }
-                }
-            } else if !fd_roots.is_empty() {
-                limited = true;
-            }
+            let (limited, fuzzy) = pass.index_then_fd(options, index_reads, marked.is_some(), &mut out);
             out.flush();
             (out.count, limited, fuzzy)
         });
@@ -790,21 +901,7 @@ pub async fn find_files(
             .as_ref()
             .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
         {
-            let seen = seen.into_inner().unwrap_or_else(|e| e.into_inner());
-            let mut more: Vec<Entry> = marked.ledger_adds(&roots, &terms, &seen);
-            more.retain(|e| {
-                props.is_empty()
-                    || e.path
-                        .as_deref()
-                        .is_some_and(|p| crate::media::matches(p, e.size, e.modified, &props))
-            });
-            let room = wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
-            limited |= more.len() > room;
-            more.truncate(room);
-            count += more.len();
-            if !more.is_empty() {
-                tell(&on_event, FindEvent::Found(more));
-            }
+            (count, limited) = pass.join_ledger(marked, seen, count, limited);
         }
         tell(
             &on_event,
