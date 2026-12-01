@@ -155,17 +155,18 @@ pub async fn restore_version(
 
 /// A file from a shadow copy, copied to a temp folder (read-only) for its app to open: apps can't open
 /// it where it is.
-pub async fn version_copy(path: String) -> Result<String, Error> {
+pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
     spawn_blocking(move || {
-        if !is_shadow(&path) {
+        let text = path.to_string_lossy();
+        if !is_shadow(&text) {
             return Err(Error::NotAVersion);
         }
-        let source = Path::new(&path);
+        let source = &path;
         let name = source.file_name().ok_or(Error::NoName)?;
         let copy = std::env::temp_dir()
             .join("Glint")
             .join("Previous versions")
-            .join(stamp(&path))
+            .join(stamp(&text))
             .join(name);
         if let Some(dir) = copy.parent() {
             std::fs::create_dir_all(dir)?;
@@ -195,22 +196,22 @@ fn stamp(path: &str) -> String {
 
 /// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
 /// name when the name's taken.
-pub fn copy_out(sources: &[String], dest: &str) -> Result<shell::Performed, shell::Error> {
+pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, shell::Error> {
     let mut items = Vec::new();
     for source in sources {
-        let name = Path::new(source)
+        let name = source
             .file_name()
-            .ok_or_else(|| shell::Error::NoName(source.clone()))?;
-        let mut target = Path::new(dest).join(name);
+            .ok_or_else(|| shell::Error::NoName(source.to_string_lossy().into_owned()))?;
+        let mut target = dest.join(name);
         if std::fs::symlink_metadata(&target).is_ok() {
             target = crate::queue::free_name(&target);
         }
-        copy_tree(Path::new(source), &target).map_err(|error| shell::Error::CopyOut {
+        copy_tree(source, &target).map_err(|error| shell::Error::CopyOut {
             name: name.to_string_lossy().into_owned(),
             error,
         })?;
         items.push(shell::Done {
-            from: source.clone(),
+            from: source.to_string_lossy().into_owned(),
             to: Some(target.to_string_lossy().into_owned()),
         });
     }
@@ -309,7 +310,7 @@ mod tests {
 
         // Neither item can be copied, so the folder isn't made.
         let dir = std::env::temp_dir().join(format!("glint-versions-none-{}", std::process::id()));
-        let copy = |source: &str| copy_out(&[source.to_string()], &dir.to_string_lossy()).unwrap_err();
+        let copy = |source: &str| copy_out(&[PathBuf::from(source)], &dir).unwrap_err();
         assert!(matches!(&copy(no_name), shell::Error::NoName(name) if name == no_name));
         let missing = copy(&dir.join("missing.txt").to_string_lossy());
         assert!(

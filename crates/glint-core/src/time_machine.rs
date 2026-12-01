@@ -303,7 +303,7 @@ pub async fn stage_item(item: TimeEntry) -> Result<String, Error> {
         return Err(Error::NotAFile);
     }
     match item.restore {
-        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path).await?),
+        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path.into()).await?),
         RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| Path::new(p).is_file()).ok_or(Error::NotOnDisk),
     }
 }

@@ -553,7 +553,7 @@ impl Source for CoreSource {
     }
 
     fn version_copy(&self, path: &str) -> Fut<Result<String, String>> {
-        let running = core_bridge::run(glint_core::versions::version_copy(path.to_string()));
+        let running = core_bridge::run(glint_core::versions::version_copy(path.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

@@ -4,6 +4,7 @@ use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
 use crate::{archive, fsx};
 use serde::Serialize;
+use std::path::{Path, PathBuf};
 
 pub enum FileOp {
     Copy {
@@ -114,7 +115,8 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
         if let FileOp::Copy { sources, dest } = &op
             && sources.iter().any(|s| shadow(s))
         {
-            return crate::versions::copy_out(sources, dest);
+            let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+            return crate::versions::copy_out(&sources, Path::new(dest));
         }
         if let FileOp::CopyInto { items } = &op
             && items.iter().any(|b| shadow(&b.path))

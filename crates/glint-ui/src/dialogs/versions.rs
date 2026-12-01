@@ -67,7 +67,7 @@ pub fn core_source(cx: &App) -> Source {
         }),
         version_copy: Arc::new(|path| {
             Box::pin(async {
-                glint_core::versions::version_copy(path)
+                glint_core::versions::version_copy(path.into())
                     .await
                     .map_err(|e| e.to_string())
             })
