@@ -48,7 +48,7 @@ pub mod wave;
 
 pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 pub use scrub::Scrub;
-pub use sources::{PlayerSources, init_with, player_sources};
+pub use sources::{PlayerSources, player_sources};
 
 use super::picture::{release_retired, retire};
 use super::states::{Waiting, centered};

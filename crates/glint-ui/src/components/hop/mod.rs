@@ -34,7 +34,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use hints::{ALPHABET, Typed, generate as generate_hints, type_into};
+pub use hints::{Typed, generate as generate_hints, type_into};
 
 /// Whether hop mode is collecting or showing: the one thing a view reads to decide whether to mark anything.
 static ON: AtomicBool = AtomicBool::new(false);

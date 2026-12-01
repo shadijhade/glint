@@ -66,6 +66,7 @@ impl PathSet {
     }
 
     /// The last path added.
+    #[cfg(test)]
     pub fn last(&self) -> Option<&str> {
         self.order.last().map(|p| &**p)
     }

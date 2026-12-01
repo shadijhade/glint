@@ -3,6 +3,7 @@
 //! a search says, when it says it.
 
 use super::fake::*;
+use super::find_types::FindOptions;
 use super::*;
 use crate::testing;
 use glint_model::store::SavedSearch;

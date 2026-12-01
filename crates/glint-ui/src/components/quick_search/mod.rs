@@ -51,8 +51,8 @@ mod window;
 #[cfg(test)]
 mod tests;
 
-pub use source::{CoreSource, Found, Fut, Options, Source};
-pub use window::{LABEL, QuickSearchHub, close, hide, init, is_quick_window, is_shown, prepare, summon, toggle, warm};
+pub use source::{CoreSource, Found, Options, Source};
+pub use window::{close, init, is_quick_window, is_shown, toggle, warm};
 
 /// How long after the last key a search starts when files have to be walked for it: a walk is worth starting only once
 /// the typing rests.

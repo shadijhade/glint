@@ -6,7 +6,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 
 ## Rules every view keeps to
 
-- **Use the kit, not gpui-component directly.** Views build from `glint_ui::kit` (Button, Input, Menu, Dialog, Table…), which wraps gpui-component so one module absorbs its API changes. If the kit lacks something, add it to the kit; a view doesn't import `gpui_component`.
+- **Use the kit, not gpui-component directly.** Views build from `glint_ui::kit` (Button, Input, Select, Table…), which wraps gpui-component so one module absorbs its API changes. If the kit lacks something, add it to the kit; a view doesn't import `gpui_component`.
 - **Theme tokens only.** No hard-coded colors or sizes: they come from `glint_ui::theme` (light and dark, Windows' accent color).
 - **Accessibility is required:**
   - Every interactive element has an accessibility role and a name: `.role(...)`, plus labels on inputs and icon-only buttons.

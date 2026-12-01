@@ -5,7 +5,7 @@
 
 use super::choose::{Body, View};
 use super::frame::{EntryView, chosen};
-use super::pane::{PreviewPane, Shown};
+use super::pane::{PreviewPane, Shown, resolve};
 use super::picture::{Backdrop, PictureView};
 use super::probe::{Probed, TextProbe};
 use super::quick_look;
@@ -1434,15 +1434,12 @@ fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
         file(r"C:\x", "c.txt", 50, 10),
         file(r"C:\x", "d.txt", 1, 0),
     ]));
-    assert_eq!(super::resolve(&rows, &Selection::default()), Shown::Nothing);
-    let one = super::resolve(&rows, &Selection::of([r"C:\x\b.txt"]));
+    assert_eq!(resolve(&rows, &Selection::default()), Shown::Nothing);
+    let one = resolve(&rows, &Selection::of([r"C:\x\b.txt"]));
     assert!(matches!(one, Shown::One(ref e) if e.name == "b.txt"));
     // A path the rows don't have (a filter hides it) is nothing.
-    assert_eq!(
-        super::resolve(&rows, &Selection::of([r"C:\x\gone.txt"])),
-        Shown::Nothing
-    );
-    let Shown::Many(many) = super::resolve(
+    assert_eq!(resolve(&rows, &Selection::of([r"C:\x\gone.txt"])), Shown::Nothing);
+    let Shown::Many(many) = resolve(
         &rows,
         &Selection::of([r"C:\x\a", r"C:\x\b.txt", r"C:\x\c.txt", r"C:\x\d.txt"]),
     ) else {
@@ -1454,7 +1451,7 @@ fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
     assert_eq!(many.deck.len(), 3);
     assert_eq!(many.paths.len(), 4);
     // Two selected but one of them hidden: the one left.
-    let left = super::resolve(&rows, &Selection::of([r"C:\x\b.txt", r"C:\x\gone.txt"]));
+    let left = resolve(&rows, &Selection::of([r"C:\x\b.txt", r"C:\x\gone.txt"]));
     assert!(matches!(left, Shown::One(ref e) if e.name == "b.txt"));
 }
 

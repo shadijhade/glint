@@ -5,7 +5,7 @@
 //! # How it works
 //!
 //! [`Comparison`] is the answer for one pane: the status of every item by lowercase name, the counts of each status,
-//! and the paths that differ and that a sync would copy (only here and newer). [`compare_listings`] is the pure
+//! and the paths that differ and that a sync would copy (only here and newer). [`compare_listings_deep`] is the pure
 //! function that makes it from two listings. The explorer keeps one per pane ([`Explorer::comparison_of`]) and
 //! refreshes them from its `changed` hook, so nothing has to ask: a folder opened in either pane, a listing that
 //! changed on disk, Show hidden items, Folder sizes arriving, a pane switching tabs, or the flags turned on all make
@@ -19,7 +19,7 @@
 //! **When there is no comparison**: not in two panes; the flag off; the pane shows a search, or something that is not a
 //! folder, or the other pane has no listing; both panes show the same folder.
 //!
-//! **Diff only** is a filter of the rows ([`RowDiffs`] in the [`RowSpec`](super::RowSpec)): the pane's rows leave
+//! **Diff only** is a filter of the rows ([`RowDiffs`] in the [`RowSpec`](super::rows::RowSpec)): the pane's rows leave
 //! out the items that are the same, after the hidden items (so the hidden count is the same) and before the box's
 //! text. When it leaves nothing, `Tab::rows` is empty and the views say "No differences in this pane".
 //!
@@ -87,9 +87,8 @@ impl Comparison {
     }
 }
 
-/// Compares the items of `own` with the namesakes in `other` (`comparison`): `own_sizes` and `other_sizes` are the
-/// folders' sizes "Folder sizes" measured, by name, which decide whether two folders of the same name differ.
-/// Hidden items are left out of both unless `show_hidden`.
+/// [`compare_listings_deep`] without a deeper comparison.
+#[cfg(test)]
 pub fn compare_listings(
     own: &[FileEntry],
     other: &[FileEntry],
@@ -100,8 +99,10 @@ pub fn compare_listings(
     compare_listings_deep(own, other, show_hidden, own_sizes, other_sizes, None)
 }
 
-/// [`compare_listings`] with the deeper comparison's statuses for this pane (by lowercase name): an item they know is
-/// as they say; any other is compared by name, kind, date and size as usual.
+/// Compares the items of `own` with the namesakes in `other` (`comparison`): `own_sizes` and `other_sizes` are the
+/// folders' sizes "Folder sizes" measured, by name, which decide whether two folders of the same name differ.
+/// Hidden items are left out of both unless `show_hidden`. `deep` has the deeper comparison's statuses for this pane
+/// (by lowercase name): an item they know is as they say; any other is compared by name, kind, date and size.
 pub fn compare_listings_deep(
     own: &[FileEntry],
     other: &[FileEntry],
@@ -157,7 +158,7 @@ pub fn compare_listings_deep(
     out
 }
 
-/// The comparison a [`RowSpec`](super::RowSpec) filters by when "diff only" is on. Equal when it is the same
+/// The comparison a [`RowSpec`](super::rows::RowSpec) filters by when "diff only" is on. Equal when it is the same
 /// answer (`version`), so a spec compare never walks the map.
 #[derive(Clone, Debug)]
 pub struct RowDiffs {

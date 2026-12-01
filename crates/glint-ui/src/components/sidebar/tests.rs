@@ -1,6 +1,7 @@
 //! Headless tests of the sidebar: on a fake disk and fake sources, what is drawn (labels, roles), that clicks and keys
 //! change the explorer, an Arabic folder name, and the mirrored layout.
 
+use super::tree::{Subfolder, key_of};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, init_with};

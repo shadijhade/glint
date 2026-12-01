@@ -70,11 +70,9 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-pub use choose::{Body, Fallback, View, choose, effective_view, views};
-pub use frame::{Chosen, EntryEvent, EntryView, Place, chosen};
-pub use pane::{Many, PreviewPane, Shown, Summary, resolve, should_show, toggle as toggle_pane};
+pub use frame::{EntryEvent, EntryView, Place};
+pub use pane::{PreviewPane, should_show, toggle as toggle_pane};
 pub use shell::{cover, uncover};
-pub use sources::{Native, Sources, init_with, sources};
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
 /// previewer showing that file scrolls to the line and selects it, once.

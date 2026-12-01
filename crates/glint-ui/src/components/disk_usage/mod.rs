@@ -87,7 +87,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub use model::{Source, init, init_with, shared, try_shared};
+pub use model::{init, shared, try_shared};
 
 // ---- Toggling a tab's map: plain functions for the workspace ----------------------------------------------
 

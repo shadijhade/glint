@@ -17,9 +17,6 @@ use gpui_kit::{Context, Task};
 /// The characters no Windows file name can contain.
 pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
-/// What the person is told about them (`INVALID_NAME_HINT`).
-pub const INVALID_NAME_HINT: &str = "A name can't contain any of these characters: \\ / : * ? \" < > |";
-
 /// What a typed name comes to, or `None` when there is nothing to rename to: Windows drops trailing dots and
 /// spaces itself, so they go here too (`name.trim().replace(/[. ]+$/, "")`). `Err(())` for a name with a
 /// character no Windows name can hold.
@@ -354,12 +351,5 @@ mod tests {
         }
         // Arabic names and spaces are fine.
         assert_eq!(clean_name("تقرير 2024.pdf"), Some(Ok("تقرير 2024.pdf")));
-    }
-
-    #[test]
-    fn the_hint_lists_the_same_characters_as_the_check() {
-        for c in INVALID_NAME_CHARS {
-            assert!(INVALID_NAME_HINT.contains(c), "{c}");
-        }
     }
 }

@@ -1,7 +1,7 @@
 //! The kit: the one place views get their controls and layout helpers from.
 //!
 //! **Views import `glint_ui::kit::prelude::*` and nothing from gpui-component.** The kit re-exports the
-//! gpui-component pieces Glint uses (Button, Input, Dialog, menus, tables…) under Glint's names, and adds
+//! gpui-component pieces Glint uses (Button, Input, Select, tables…) under Glint's names, and adds
 //! Glint's own helpers below. When gpui-component's API changes (it does), only this file changes.
 //! If a view needs a control the kit lacks, add it here, don't reach around it.
 //!
@@ -29,15 +29,15 @@ use gpui_kit::component::{h_flex, v_flex};
 /// Everything a view imports.
 pub mod prelude {
     pub use super::{
-        Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, Dialog, DialogFooter, Disableable,
-        Icon, IconName, Input, InputEvent, InputState, Kbd, Notification, PopupMenu, PopupMenuItem, ScrollableElement,
-        Scrollbar, Selectable, Sizable, Spinner, Switch, TableDelegate, TableState, TitleBar, WindowExt,
+        Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
+        IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Scrollbar, Selectable, Sizable,
+        Spinner, Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{
-        Logical, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP, align_row, back_icon, capacity_bar, col, drive_icon,
-        forward_icon, free_of, icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start,
-        space, tooltip, tooltip_under,
+        Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon, forward_icon, free_of,
+        icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start, space, tooltip,
+        tooltip_under,
     };
     pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
@@ -45,6 +45,7 @@ pub mod prelude {
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's
     // `#[test]` in every module that imports this prelude (and make `#[gpui_kit::test]` expand into itself
     // until the compiler gives up). An explicit re-export wins over the glob and keeps `#[test]` Rust's.
+    #[cfg(test)]
     pub use core::prelude::v1::test;
 }
 
@@ -245,12 +246,13 @@ pub use gpui_kit::base::actions::Confirm;
 pub use gpui_kit::component::IndexPath;
 pub use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 pub use gpui_kit::component::checkbox::Checkbox;
-pub use gpui_kit::component::dialog::{Dialog, DialogFooter};
+pub use gpui_kit::component::dialog::DialogFooter;
 /// A read-only (or editable) code view with syntax highlighting (syntect's grammars), virtualized: the text
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
 pub use gpui_kit::component::input::{Input, InputEvent, InputState};
 pub use gpui_kit::component::kbd::Kbd;
+#[cfg(test)]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::notification::Notification;
 pub use gpui_kit::component::scroll::ScrollableElement;

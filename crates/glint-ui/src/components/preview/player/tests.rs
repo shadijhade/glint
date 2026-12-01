@@ -3,6 +3,7 @@
 
 use super::fake::{self, Answers, Opening};
 use super::scrub::{Scrub, frames_of};
+use super::sources::init_with;
 use super::*;
 use crate::explorer::fake::file;
 use crate::testing;

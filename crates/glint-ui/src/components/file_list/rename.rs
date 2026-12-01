@@ -47,7 +47,7 @@ pub fn ensure_bound(cx: &mut App) {
     ]);
 }
 
-/// The characters no Windows file name can contain (`INVALID_NAME_HINT` lists them).
+/// The characters no Windows file name can contain.
 pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
 /// Where the selection ends in a name being renamed: before the extension of a file ("report" in "report.pdf", "backup"

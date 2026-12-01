@@ -33,7 +33,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-pub use job::{finished, job_from, job_title, left, state_text, status_line, taskbar, took};
+pub use job::{finished, job_from, job_title, status_line, taskbar};
 
 /// What the panel asks of the queue: core's `queue_*` functions, one for each button.
 #[derive(Clone, Debug, PartialEq, Eq)]

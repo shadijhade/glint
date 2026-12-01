@@ -1,6 +1,7 @@
 //! Tests of the head as data, and of a marks file's own row.
 
 use super::head::{Extras, folder_head, folder_head_with, head_of};
+use super::spec::{Badge, HeadPicture};
 use super::tests::{ctx, english, find, labels, text};
 use super::tests_keys::keys;
 use super::*;

@@ -2,6 +2,7 @@
 //! The window plumbing (showing, placing, hiding the Win32 window) is checked in the real app.
 
 use super::search::Collector;
+use super::source::Fut;
 use super::*;
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};

@@ -2,6 +2,7 @@
 //! and the test saying what core's content search says (`Explorer::inside_heard`), when it says it.
 
 use super::fake::*;
+use super::inside::InsideEngine;
 use super::*;
 use crate::testing;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};

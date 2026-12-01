@@ -51,7 +51,9 @@ mod tests_labels;
 #[cfg(test)]
 mod tests_services;
 
-pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo, IndexState, Known, ToolInfo, Volume};
+#[cfg(test)]
+pub use backend::IndexState;
+pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
 
 use crate::kit::prelude::*;

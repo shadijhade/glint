@@ -59,7 +59,7 @@
 //! | `types.rs` | ids, [`LoadState`], [`Drive`], [`ExplorerEvent`], [`Notice`], [`NavOptions`] |
 //! | `source.rs` | [`Source`] (what the model reads from) and [`CoreSource`] (glint-core) |
 //! | `tab.rs` | [`Tab`] and [`Selection`] |
-//! | `rows.rs` | [`Rows`], [`RowSpec`] and [`build_rows`]: sorting, hidden items, filter, groups |
+//! | `rows.rs` | [`Rows`], [`RowSpec`](rows::RowSpec) and [`build_rows`](rows::build_rows): sorting, hidden items, filter, groups |
 //! | `memory.rs` | [`Memory`]: last folder, session, visits, folders' own views |
 //! | `model.rs` | the [`Explorer`] struct, getters, settings and rows plumbing |
 //! | `nav.rs` | navigate, reload, prefetch, drives |
@@ -81,7 +81,7 @@
 //! | `rename.rs` | rename (F2) |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
-//! | `find_types.rs` | searching's types: [`FindOptions`], [`Found`], [`Wider`], [`SearchIndex`], [`FindNotice`] |
+//! | `find_types.rs` | searching's types: [`FindOptions`](find_types::FindOptions), [`Found`](find_types::Found), [`Wider`], [`SearchIndex`](find_types::SearchIndex), [`FindNotice`] |
 //! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
 //! | `inside.rs` | searching inside files as part of the same search: the engines, core's events, the files and their matching lines |
 //! | `actions_types.rs` | the menu actions' types: [`SizeRun`], [`ActionNotice`], [`Request`]… |
@@ -157,11 +157,12 @@ mod tests;
 
 pub use actions_types::*;
 pub use archive_types::*;
-pub use compare::{Comparison, RowDiffs, compare_listings};
-pub use find_types::{FindNotice, FindOptions, Found, SearchIndex, Wider};
+pub use compare::Comparison;
+pub use find_types::{FindNotice, Wider};
+#[cfg(test)]
+pub use find_types::{Found, SearchIndex};
 pub use freeze::FrozenInfo;
-pub use history::{SearchVisit, Visit};
-pub use inside::{InsideEngine, InsideRequest, can_search_inside, inside_filters, inside_unasked, inside_words};
+pub use history::Visit;
 pub use memory::Memory;
 pub use model::Explorer;
 pub(crate) use model::let_go;
@@ -169,10 +170,11 @@ pub use nav::Refresh;
 pub use open::is_disk_image;
 pub use ops_types::*;
 pub use recycle::purge_what;
-pub use rename::{INVALID_NAME_CHARS, INVALID_NAME_HINT, clean_name};
-pub use rows::{GroupLayout, HitLine, Line, RowFileMarks, RowInside, RowSizes, RowSpec, Rows, build_rows};
-pub use source::{Access, CompressRequest, CoreSource, Effect, Fut, Resolved, Source};
-pub use tab::{PathSet, Selection, Tab};
+pub use rows::{HitLine, Line, Rows};
+#[cfg(test)]
+pub use rows::{RowSpec, build_rows};
+pub use source::{CoreSource, Fut, Source};
+pub use tab::{Selection, Tab};
 pub use types::*;
 
 use crate::core_bridge::Core;

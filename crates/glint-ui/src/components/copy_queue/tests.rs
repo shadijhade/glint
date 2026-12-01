@@ -1,6 +1,7 @@
 //! Tests of the copy queue: the words of a job (plain functions), and the panel in a headless window with a
 //! fake queue service, so nothing touches this PC's real queue.
 
+use super::job::{left, state_text, took};
 use super::*;
 use crate::platform::window_state::ProgressState;
 use crate::testing;

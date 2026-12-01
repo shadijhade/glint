@@ -51,8 +51,7 @@ mod tests;
 mod thumbs;
 mod typeahead;
 
-pub use cells::{ROW_HEIGHT, drop_path, lock_reason, size_of};
-pub use layout::relative_to;
+pub use cells::{ROW_HEIGHT, drop_path};
 pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, selection_end,

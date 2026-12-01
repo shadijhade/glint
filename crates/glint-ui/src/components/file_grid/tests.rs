@@ -1258,7 +1258,8 @@ fn every_icon_the_grid_draws_is_in_the_embedded_assets() {
 
 mod scrubbing {
     use super::*;
-    use crate::components::preview::player::{PlayerSources, init_with};
+    use crate::components::preview::player::PlayerSources;
+    use crate::components::preview::player::sources::init_with;
     use std::cell::Cell;
 
     /// Player sources that open nothing and answer every frame request with nothing, counting the requests.

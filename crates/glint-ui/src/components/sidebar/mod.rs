@@ -65,7 +65,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use theme::{KindTone, Tokens};
 
-pub use tree::{Kids, Subfolder, SubfolderSource, Tree, core_subfolders, key_of, reveal_chain};
+pub use tree::{SubfolderSource, Tree, core_subfolders, reveal_chain};
 
 /// Rows the list draws beyond the visible ones, so scrolling doesn't show blanks.
 const OVERDRAW: Pixels = px(300.);

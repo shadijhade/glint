@@ -82,10 +82,10 @@ mod view;
 
 pub use data::{MenuData, Sources};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
-pub use folder::{Connection, FolderCtx, FolderView, folder_menu, undo_label};
-pub use item::{ItemCtx, item_menu, open_in_menu, shell_menu_fits};
+pub use folder::{Connection, FolderCtx, FolderView, folder_menu};
+pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
-pub use spec::{Badge, Command, Entry, Head, HeadPicture, Node, Run, Task, Tone, key_text, visible_items};
+pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
 use crate::core_bridge::{self, main_window};
