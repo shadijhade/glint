@@ -2,6 +2,7 @@
 //! dates and attributes all come with it), natural folders-first sorting, drives and previews.
 
 use crate::archive;
+use crate::cancel::Cancellable;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::remote::smb::Refusal;
 #[cfg(test)]
@@ -76,7 +77,8 @@ pub fn ms_since(start: Instant) -> f64 {
 }
 
 /// Why a folder couldn't be listed. "denied": Windows doesn't let this user open it (the UI says so
-/// in the tab, with Get access unless it's on another computer); anything else is said in words.
+/// in the tab, with Get access unless it's on another computer); "cancelled": reading the archive it's
+/// in was stopped; anything else is said in words.
 #[derive(Debug)]
 pub struct ListError {
     pub kind: &'static str,
@@ -94,6 +96,14 @@ impl ListError {
             message,
             path: path.to_string(),
             remote: false,
+        }
+    }
+
+    /// For an error that can mean the reading of an archive was stopped.
+    fn of(path: &str, error: &impl Cancellable) -> ListError {
+        ListError {
+            kind: if error.is_cancelled() { "cancelled" } else { "other" },
+            ..ListError::other(path, error.to_string())
         }
     }
 }
@@ -163,9 +173,9 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     if crate::gallery::is_place(path.trim()) {
         return Ok(crate::gallery::listing(started));
     }
-    let path = normalize(&path).map_err(|e| ListError::other(&path, e.to_string()))?;
+    let path = normalize(&path).map_err(|e| ListError::of(&path, &e))?;
     if let Some(listing) = crate::archive::list(&path, started) {
-        return listing.map_err(|e| ListError::other(&path, e.to_string()));
+        return listing.map_err(|e| ListError::of(&path, &e));
     }
     // A server noted before that doesn't answer now is said to be asleep at once, not after Windows' half-minute try.
     if let Some(refusal) = crate::remote::smb::asleep(&path) {
@@ -228,7 +238,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
             .then(|| crate::archive::list(&path, started))
             .flatten()
         {
-            Some(listing) => return listing.map_err(|e| ListError::other(&path, e.to_string())),
+            Some(listing) => return listing.map_err(|e| ListError::of(&path, &e)),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).
             None => return Err(refused_share(&path, &e).unwrap_or_else(|| ListError::other(&path, describe(&e)))),

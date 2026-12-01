@@ -9,6 +9,7 @@ pub mod archive;
 pub mod aware;
 pub mod batch_rename;
 pub mod bench;
+pub mod cancel;
 pub mod checksums;
 pub mod cleanup;
 pub mod compare;
