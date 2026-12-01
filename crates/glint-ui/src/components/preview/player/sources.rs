@@ -73,7 +73,7 @@ impl PlayerSources {
             extract,
             frames: Rc::new(|path, width| {
                 let running = core_bridge::run(glint_core::scrub::video_frames(
-                    path.to_string(),
+                    path.into(),
                     super::scrub::COUNT as u32,
                     width,
                 ));

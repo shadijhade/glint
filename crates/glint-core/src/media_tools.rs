@@ -11,7 +11,7 @@ use crate::tools;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -260,9 +260,9 @@ fn h264_args(encoder: &str) -> Vec<OsString> {
 /// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
 /// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
 /// is.
-pub async fn media_playable(path: String, on_progress: Channel<f32>) -> Result<String, Error> {
+pub async fn media_playable(path: PathBuf, on_progress: Channel<f32>) -> Result<String, Error> {
     STOP.store(false, Ordering::SeqCst);
-    spawn_blocking(move || playable(Path::new(&path), &|p| drop(on_progress.send(p)))).await?
+    spawn_blocking(move || playable(&path, &|p| drop(on_progress.send(p)))).await?
 }
 
 fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {

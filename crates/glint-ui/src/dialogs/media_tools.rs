@@ -45,7 +45,7 @@ impl CoreBackend {
 
 impl Backend for CoreBackend {
     fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String> {
-        let making = glint_core::media_tools::media_playable(path, progress);
+        let making = glint_core::media_tools::media_playable(path.into(), progress);
         core_bridge::call(async move { making.await.map_err(|e| e.to_string()) })
     }
 

@@ -28,6 +28,7 @@ use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
 use gpui_kit::{ClipboardItem, ScrollHandle, Task, UniformListScrollHandle};
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -324,8 +325,13 @@ fn converter(cx: &App) -> Convert {
                 Ok(window) => {
                     // The progress is not shown; the receiver goes, and core ignores a send that fails.
                     let (progress, _) = core_bridge::stream();
-                    let converting =
-                        glint_core::textenc::text_to_utf8(window, files, encoding, Output::Replace, progress);
+                    let converting = glint_core::textenc::text_to_utf8(
+                        window,
+                        files.into_iter().map(PathBuf::from).collect(),
+                        encoding,
+                        Output::Replace,
+                        progress,
+                    );
                     core_bridge::call(async move { converting.await.map_err(|e| e.to_string()) })
                 }
                 Err(reason) => Box::pin(async move { Err(reason) }),

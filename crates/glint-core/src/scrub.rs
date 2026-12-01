@@ -4,6 +4,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
+use std::path::{Path, PathBuf};
 
 /// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
 pub struct VideoFrames {
@@ -30,11 +31,12 @@ pub enum Error {
 }
 
 /// `count` frames of the video at `path`, evenly spaced, each `width` pixels wide.
-pub async fn video_frames(path: String, count: u32, width: u32) -> Result<VideoFrames, Error> {
+pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<VideoFrames, Error> {
     spawn_blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await?
 }
 
-fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, Error> {
+fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
+    use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Media::MediaFoundation::*;
     use windows::core::{GUID, PCWSTR};
     // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
@@ -59,7 +61,7 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, Error> {
             attributes
                 .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
                 .map_err(failed("Media Foundation"))?;
-            let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+            let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
             let reader = MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), &attributes)
                 .map_err(failed("Windows can't read this video"))?;
             let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;

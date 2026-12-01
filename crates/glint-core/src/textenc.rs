@@ -8,7 +8,7 @@ use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use encoding_rs::Encoding;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Text, and what it was read as.
@@ -168,7 +168,7 @@ static STOP: AtomicBool = AtomicBool::new(false);
 /// with a byte order mark for CSV and TSV files (Excel reads UTF-8 by it). Line endings and the date stay.
 pub async fn text_to_utf8(
     window: crate::host::Window,
-    files: Vec<String>,
+    files: Vec<PathBuf>,
     encoding: Option<String>,
     output: Output,
     on_progress: Channel<Progress>,
@@ -176,7 +176,7 @@ pub async fn text_to_utf8(
     STOP.store(false, Ordering::SeqCst);
     let owner = crate::shell::owner(&window);
     spawn_blocking(move || {
-        let jobs: Vec<Job> = files.iter().map(Job::one).collect();
+        let jobs: Vec<Job> = files.into_iter().map(Job::one).collect();
         let report = actions::run(
             owner,
             "utf8",
