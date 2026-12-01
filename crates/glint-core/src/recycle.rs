@@ -5,6 +5,8 @@
 //! deleting for good are file operations on each item's `$R` path (shell/file_op.rs).
 
 use crate::fsx::{self, Entry};
+use crate::host::async_runtime::spawn_blocking;
+use crate::shell;
 use std::path::Path;
 use std::time::Instant;
 
@@ -68,7 +70,7 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
 
 /// The Recycle Bin as a listing: each item at its own path, with its name and the folder it was deleted from,
 /// sorted as a folder's listing is.
-pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
+pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let mut items: Vec<(Entry, String)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
     items.sort_by_cached_key(|(e, _)| (!e.dir, fsx::natural_key(&e.name.to_lowercase()), e.name.clone()));
     let (entries, origins): (Vec<Entry>, Vec<String>) = items.into_iter().unzip();
@@ -82,12 +84,13 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
 
 /// Empties the Recycle Bin, every drive's, as File Explorer does: Windows asks first, then shows its
 /// progress. Whether it's empty now (false when the person said no).
-pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, String> {
-    let owner = crate::shell::owner(&window);
-    fsx::blocking(move || imp::empty(owner)).await
+pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::Error> {
+    let owner = shell::owner(&window);
+    spawn_blocking(move || imp::empty(owner)).await?
 }
 
 mod imp {
+    use crate::shell::{Error, in_sta};
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
     use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
     use windows::Win32::UI::Shell::{
@@ -101,21 +104,18 @@ mod imp {
 
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.
-    pub fn recycled() -> Result<Vec<String>, String> {
+    pub fn recycled() -> Result<Vec<String>, Error> {
         // SAFETY: this runs on `in_sta`'s thread, where COM is initialized. `batch` goes as a slice, so `Next` fills no
         // more than it holds; each name is a NUL-terminated string Windows allocated, copied and then freed once with
         // `CoTaskMemFree`.
-        crate::shell::in_sta(|| unsafe {
-            let bin: IShellItem =
-                SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None).map_err(|e| e.message())?;
-            let items: IEnumShellItems = bin
-                .BindToHandler(None::<&IBindCtx>, &BHID_EnumItems)
-                .map_err(|e| e.message())?;
+        in_sta(|| unsafe {
+            let bin: IShellItem = SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None)?;
+            let items: IEnumShellItems = bin.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems)?;
             let mut paths = Vec::new();
             loop {
                 let mut batch: [Option<IShellItem>; 32] = Default::default();
                 let mut fetched = 0u32;
-                items.Next(&mut batch, Some(&mut fetched)).map_err(|e| e.message())?;
+                items.Next(&mut batch, Some(&mut fetched))?;
                 if fetched == 0 {
                     break;
                 }
@@ -127,8 +127,7 @@ mod imp {
                 }
             }
             Ok(paths)
-        })
-        .map_err(|e| e.to_string())?
+        })?
     }
 
     /// How many items the Recycle Bin holds, every drive's.
@@ -147,10 +146,10 @@ mod imp {
         }
     }
 
-    pub fn empty(owner: isize) -> Result<bool, String> {
+    pub fn empty(owner: isize) -> Result<bool, Error> {
         // SAFETY: this runs on `in_sta`'s thread; the owner window goes by value (one that is gone only leaves the
         // dialog without a parent), and a null root means every drive.
-        crate::shell::in_sta(move || unsafe {
+        in_sta(move || unsafe {
             let emptied = SHEmptyRecycleBinW(Some(HWND(owner as *mut _)), PCWSTR::null(), 0);
             // An empty bin answers with an error of its own: what's left says how it went.
             let left = count();
@@ -160,10 +159,9 @@ mod imp {
                 Err(e) if [ERROR_CANCELLED.to_hresult(), E_ABORT, COPYENGINE_E_USER_CANCELLED].contains(&e.code()) => {
                     Ok(false)
                 }
-                Err(e) => Err(e.message()),
+                Err(e) => Err(e.into()),
             }
-        })
-        .map_err(|e| e.to_string())?
+        })?
     }
 }
 
@@ -186,6 +184,14 @@ mod tests {
         }
         bytes.extend(wide.iter().flat_map(|u| u.to_le_bytes()));
         bytes
+    }
+
+    #[test]
+    fn an_error_from_windows_shows_its_message() {
+        let error = windows::core::Error::from_hresult(windows::Win32::Foundation::E_ACCESSDENIED);
+        assert!(!error.message().is_empty());
+        let message = error.message();
+        assert_eq!(shell::Error::from(error).to_string(), message);
     }
 
     #[test]

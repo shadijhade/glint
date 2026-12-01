@@ -155,7 +155,7 @@ where
 fn read_listing(path: String) -> Result<Listing, ListError> {
     let started = Instant::now();
     if crate::recycle::is_place(path.trim()) {
-        return crate::recycle::listing(started).map_err(|e| ListError::other(crate::recycle::PLACE, e));
+        return crate::recycle::listing(started).map_err(|e| ListError::other(crate::recycle::PLACE, e.to_string()));
     }
     if crate::recent::is_place(path.trim()) {
         return crate::recent::listing(started).map_err(|e| ListError::other(crate::recent::PLACE, e.to_string()));

@@ -449,7 +449,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
         };
         let running = core_bridge::run(glint_core::recycle::recycle_empty(window));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>> {
