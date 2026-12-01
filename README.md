@@ -64,7 +64,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.19.0** (coming soon) is a smaller, simpler Glint. Many extra tools are gone, so the main features are easier to keep fast and reliable. The app itself is about a quarter smaller.
+**0.19.0** (December 2, 2026) is a smaller, simpler Glint. Many extra tools are gone, so the main features are easier to keep fast and reliable. The app itself is about a quarter smaller.
 
 -   **Before you update:** if you use Back up, live portals or cloud storage in Glint, please [read this first](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
 -   **Folder names in any language.** Some folders with names in Chinese and other languages showed an error. They open now ([#12](https://github.com/shadijhade/glint/issues/12)).
