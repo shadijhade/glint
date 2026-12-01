@@ -18,6 +18,7 @@
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
 
 /// Where a thumbnail came from: Glint's memory of it, Windows' cache, or made from the file just now.
@@ -539,7 +540,7 @@ fn work(shared: &Shared, makes: bool) {
         };
         // A bug here mustn't take the thread down with its job left running (its tiles would wait for good).
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            win::outcome(&task.path, task.size, task.phase == Phase::Lookup)
+            win::outcome(Path::new(&task.path), task.size, task.phase == Phase::Lookup)
         }))
         .unwrap_or(Outcome::Nothing { lasting: false });
         let answer = shared.lock().finish(&task.key, outcome);
@@ -781,11 +782,11 @@ pub(crate) mod win {
     pub fn warm_up() {
         let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
         for file in [r"explorer.exe", r"Web\Wallpaper\Windows\img0.jpg"] {
-            let _ = from_shell(&format!(r"{windows}\{file}"), 32, true);
+            let _ = from_shell(Path::new(&format!(r"{windows}\{file}")), 32, true);
         }
     }
 
-    pub fn outcome(path: &str, size: u32, lookup: bool) -> Outcome {
+    pub fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
         let started = Instant::now();
         // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
         // look up, so it's made with the rest, on the threads that make.
@@ -826,11 +827,12 @@ pub(crate) mod win {
     /// that's all the cache has), otherwise made by the file type's thumbnail handler where Windows runs
     /// it (an isolated process, usually, which makes about 50 a second however many ask), and cached.
     /// Never an icon: the UI has its own for those.
-    pub fn from_shell(path: &str, size: u32, cached_only: bool) -> windows::core::Result<Pixels> {
+    pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> windows::core::Result<Pixels> {
         // SAFETY: COM is initialized on the threads that call this (`init_thread`). The path is a NUL-terminated
         // `HSTRING` that lives until the item is made; the bitmap `GetImage` returns is ours: read, then deleted once.
         unsafe {
-            let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)?;
+            let factory: IShellItemImageFactory =
+                SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None::<&IBindCtx>)?;
             let flags = if cached_only {
                 SIIGBF_THUMBNAILONLY | SIIGBF_INCACHEONLY
             } else {
@@ -847,7 +849,7 @@ pub(crate) mod win {
     /// A photo's thumbnail made on this thread by Windows' own photo provider (WTS_EXTRACTINPROC), and
     /// cached by Windows as if Explorer had made it. One thread makes as many a second as the
     /// isolated process does; each thread more adds as many again.
-    pub fn made_here(path: &str, size: u32) -> windows::core::Result<Pixels> {
+    pub fn made_here(path: &Path, size: u32) -> windows::core::Result<Pixels> {
         thread_local! {
             static CACHE: std::cell::OnceCell<Option<IThumbnailCache>> = const { std::cell::OnceCell::new() };
         }
@@ -861,7 +863,7 @@ pub(crate) mod win {
             }) else {
                 return from_shell(path, size, false);
             };
-            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)?;
+            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None::<&IBindCtx>)?;
             let mut shared: Option<ISharedBitmap> = None;
             cache.GetThumbnail(
                 &item,
@@ -883,9 +885,9 @@ pub(crate) mod win {
     /// codec pack's) runs where Windows puts it. Asked once per extension: by the extension's
     /// associations, and by the app the person chose to open it with, which could bring a handler of
     /// its own.
-    pub fn photo_provider(path: &str) -> bool {
+    pub fn photo_provider(path: &Path) -> bool {
         static KNOWN: [OnceLock<bool>; BUILT_IN.len()] = [const { OnceLock::new() }; BUILT_IN.len()];
-        let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) else {
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
             return false;
         };
         let Some(idx) = BUILT_IN
@@ -909,9 +911,9 @@ pub(crate) mod win {
     /// Whether files like `path` get their thumbnail from Glint: a type in `OWN` with no thumbnail
     /// handler, for its extension or for the app chosen to open it (Acrobat's, say, wins). Asked once
     /// per extension.
-    pub fn own_thumbnail(path: &str) -> bool {
+    pub fn own_thumbnail(path: &Path) -> bool {
         static KNOWN: [OnceLock<bool>; OWN.len()] = [const { OnceLock::new() }; OWN.len()];
-        let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) else {
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
             return false;
         };
         let Some(idx) = OWN
@@ -933,14 +935,14 @@ pub(crate) mod win {
     /// A PDF's first page, `size` pixels on its long side: drawn by Windows' own PDF renderer (Windows.Data.Pdf,
     /// Edge's) and read back to pixels by its own decoder, on a thread of the multithreaded apartment, where their
     /// async calls are waited for. A PDF that needs a password to open has none.
-    pub fn pdf_page(path: &str, size: u32) -> windows::core::Result<Pixels> {
+    pub fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
         use std::sync::atomic::Ordering;
         use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
         use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat};
         use windows::Storage::StorageFile;
         use windows::Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream};
         use windows::Win32::System::Com::COINIT_MULTITHREADED;
-        let path = HSTRING::from(path);
+        let path = HSTRING::from(path.as_os_str());
         std::thread::scope(|scope| {
             scope
                 .spawn(|| -> windows::core::Result<Pixels> {
@@ -1542,8 +1544,8 @@ mod tests {
     fn reads_windows_thumbnails() {
         win::init_thread(false);
         let wallpaper = r"C:\Windows\Web\Wallpaper\Windows\img0.jpg";
-        if std::path::Path::new(wallpaper).exists() {
-            let made = win::outcome(wallpaper, 96, false);
+        if Path::new(wallpaper).exists() {
+            let made = win::outcome(Path::new(wallpaper), 96, false);
             let Outcome::Found { pixels, .. } = made else {
                 panic!("no thumbnail of {wallpaper}: {made:?}")
             };
@@ -1551,18 +1553,21 @@ mod tests {
             assert!(width == 96 && (40..=96).contains(&height), "{width}x{height}");
             assert_eq!(pixels.bgra.len(), (width * height * 4) as usize);
             assert!(
-                matches!(win::outcome(wallpaper, 96, true), Outcome::Found { .. }),
+                matches!(win::outcome(Path::new(wallpaper), 96, true), Outcome::Found { .. }),
                 "cached now"
             );
         }
         assert!(matches!(
-            win::outcome(r"C:\Windows\win.ini", 96, false),
+            win::outcome(Path::new(r"C:\Windows\win.ini"), 96, false),
             Outcome::Nothing { lasting: true }
         ));
         // Only photo types are made in this process; text files have no handler, nameless ones no type.
-        assert!(!win::photo_provider(r"C:\Windows\win.ini") && !win::photo_provider(r"C:\Windows\no-extension"));
+        assert!(
+            !win::photo_provider(Path::new(r"C:\Windows\win.ini"))
+                && !win::photo_provider(Path::new(r"C:\Windows\no-extension"))
+        );
         assert!(matches!(
-            win::outcome(r"C:\no\such\file.jpg", 96, true),
+            win::outcome(Path::new(r"C:\no\such\file.jpg"), 96, true),
             Outcome::Nothing { lasting: true }
         ));
     }
@@ -1596,8 +1601,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("page.pdf");
         std::fs::write(&path, pdf).unwrap();
-        let page = win::pdf_page(path.to_str().unwrap(), 96);
-        let missing = win::pdf_page(dir.join("nope.pdf").to_str().unwrap(), 96);
+        let page = win::pdf_page(&path, 96);
+        let missing = win::pdf_page(&dir.join("nope.pdf"), 96);
         let _ = std::fs::remove_dir_all(&dir);
         let page = page.unwrap();
         // The long side at the size asked, the shape kept, whatever the display's scale (it drew 134 by 67 at 140%
