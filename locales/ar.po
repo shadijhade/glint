@@ -3195,6 +3195,11 @@ msgstr "تراجع عن {step}"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "More"
+msgstr "المزيد"
+
+#: crates/glint-ui/src/components/menus/folder.rs
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Unpin from sidebar"
 msgstr "إلغاء التثبيت من الشريط الجانبي"
 
@@ -3280,11 +3285,6 @@ msgstr "التغييرات الأخيرة"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "تنظيف…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More"
-msgstr "المزيد"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs

@@ -3204,6 +3204,11 @@ msgstr "{step} rückgängig machen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "More"
+msgstr "Mehr"
+
+#: crates/glint-ui/src/components/menus/folder.rs
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Unpin from sidebar"
 msgstr "Von der Seitenleiste lösen"
 
@@ -3289,11 +3294,6 @@ msgstr "Letzte Änderungen"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "Aufräumen…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More"
-msgstr "Mehr"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs

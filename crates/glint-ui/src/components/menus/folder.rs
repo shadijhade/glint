@@ -97,10 +97,58 @@ pub fn undo_label(data: &MenuData) -> SharedString {
     }
 }
 
+/// What the parts of a folder's menu share: the folder and what was worked out about where it is.
+struct Facts<'a> {
+    folder: &'a str,
+    current: bool,
+    c: &'a FolderCtx,
+    view: Option<&'a FolderView>,
+    pinned: bool,
+    find: bool,
+    archive: Option<InArchive>,
+    shut: bool,
+    unlisted: bool,
+    can_get: bool,
+    in_archive: bool,
+    folder_path: bool,
+    reads: bool,
+}
+
+impl<'a> Facts<'a> {
+    /// Works out what the menu's parts share about the folder, given the folder's view if it is the open one.
+    fn new(folder: &'a str, current: bool, c: &'a FolderCtx, view: Option<&'a FolderView>) -> Self {
+        let pinned = c.pinned.iter().any(|p| p == folder);
+        let find = view.is_some_and(|v| v.find);
+        let archive = view.and_then(|v| v.archive.clone());
+        let no_access = view.and_then(|v| v.no_access);
+        let shut = no_access.is_some();
+        let unlisted = shut && !view.is_some_and(|v| v.from_index);
+        let can_get = no_access.is_some_and(|n| !n.remote && !n.refused);
+        // A pinned folder can be inside an archive too.
+        let in_archive = archive.is_some() || in_archive_path(folder);
+        let folder_path = is_folder_path(folder);
+        let reads = !in_archive && !shut;
+        Facts {
+            folder,
+            current,
+            c,
+            view,
+            pinned,
+            find,
+            archive,
+            shut,
+            unlisted,
+            can_get,
+            in_archive,
+            folder_path,
+            reads,
+        }
+    }
+}
+
 /// The menu of `folder`. `current` is the folder open in a pane (right-click on empty space) rather than a
 /// place or a tile.
 pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
-    let owned = folder.to_string();
     let view = c.view.as_ref().filter(|_| current);
     if is_this_pc(folder) {
         return vec![
@@ -112,163 +160,16 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
         .flatten()
         .collect();
     }
-    let pinned = c.pinned.iter().any(|p| p == folder);
-    let pin = || {
-        Entry::task(
-            if pinned {
-                t!("Unpin from sidebar")
-            } else {
-                t!("Pin to sidebar")
-            },
-            if pinned { IconName::PinOff } else { IconName::Pin },
-            Task::TogglePin(owned.clone()),
-        )
-        .active(pinned)
-    };
-    // A pinned place's own name in the sidebar: from the place's menu (in the rail, or a tile), not the folder's.
-    let name_pin = || {
-        when(pinned && !current, || {
-            Node::Item(Entry::task(
-                t!("Rename in sidebar…"),
-                IconName::PenLine,
-                Task::NamePin(owned.clone()),
-            ))
-        })
-    };
-    let copy_path = || {
-        Entry::task(
-            t!("Copy path"),
-            IconName::ClipboardCopy,
-            Task::CopyText {
-                text: owned.clone(),
-                paths: 1,
-            },
-        )
-    };
-    let refresh = || Entry::command(t!("Refresh"), IconName::RotateCw, Command::Refresh);
-    let select_all = |disabled: bool| {
-        Entry::command(t!("Select all"), IconName::ListChecks, Command::SelectAll)
-            .disabled_because(disabled, &why_not(false, true, false))
-    };
-    let undo = || {
-        Entry::command(undo_label(&c.data), IconName::Undo2, Command::Undo)
-            .disabled_because(c.data.undo.is_none(), &Some(t!("Nothing to undo")))
-    };
-
     // The Recycle Bin: its items go back, or for good.
     if is_recycle_bin(folder) {
-        let m: Vec<Option<Node>> = vec![
-            when(!current, || Node::Item(open_entry(&owned))),
-            when(!current, || Node::Item(open_in_new_tab_entry(&owned))),
-            view.and_then(|v| v.restore_shown.as_ref()).and_then(|(label, paths)| {
-                Entry::ask(
-                    label.clone(),
-                    IconName::RotateCcw,
-                    MenuEvent::Restore { paths: paths.clone() },
-                )
-                .node()
-            }),
-            when(current && view.is_some(), || Node::Item(select_all(false))),
-            when(current, || Node::Item(undo())),
-            when(current, || Node::Item(refresh())),
-            separator(),
-            Entry::ask(t!("Empty the Recycle Bin"), IconName::Trash, MenuEvent::EmptyRecycleBin)
-                .danger(true)
-                .node(),
-        ];
-        return visible_items(m.into_iter().flatten().collect());
+        return recycle_bin_menu(folder, current, c, view);
     }
 
-    let find = view.is_some_and(|v| v.find);
-    let archive = view.and_then(|v| v.archive.clone());
-    let no_access = view.and_then(|v| v.no_access);
-    let shut = no_access.is_some();
-    let unlisted = shut && !view.is_some_and(|v| v.from_index);
-    let can_get = no_access.is_some_and(|n| !n.remote && !n.refused);
-    // A pinned folder can be inside an archive too.
-    let in_archive = archive.is_some() || in_archive_path(folder);
-    let folder_path = is_folder_path(folder);
-    let reads = !in_archive && !shut;
+    let f = Facts::new(folder, current, c, view);
 
-    let mut strip: Vec<Entry> = Vec::new();
-    strip.push(
-        if current {
-            Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-        } else {
-            Entry::ask(
-                t!("Paste into folder"),
-                IconName::ClipboardPaste,
-                MenuEvent::PasteInto { folder: owned.clone() },
-            )
-        }
-        .disabled_because(
-            (current && find) || in_archive || shut,
-            &why_not(in_archive, shut, current && find),
-        ),
-    );
-    if current {
-        strip.push(undo());
-    }
-    strip.push(copy_path());
-    // A Windows share's connection is in the sidebar already: its top has no pin.
-    if c.remote.is_none() {
-        strip.push(pin());
-    }
-    if current {
-        strip.push(refresh());
-    }
-    // A Windows share's connection (at its own path, read and write): edited and removed from its top's menu.
-    let connection = |label: SharedString, icon: IconName, event: fn(String) -> MenuEvent| {
-        c.remote
-            .as_ref()
-            .and_then(|r| Entry::ask(label, icon, event(r.id.clone())).node())
-    };
-
-    let new_menu = when(current, || Node::Menu {
-        label: t!("New"),
-        icon: Some(IconName::FilePlus),
-        disabled: find || archive.is_some() || shut,
-        items: new_items(&c.data),
-    });
+    let strip = f.strip_entries();
+    let mut m: Vec<Option<Node>> = f.top_rows(strip);
     let look = view.map(|v| v.look.clone());
-
-    let mut m: Vec<Option<Node>> = vec![
-        Some(Node::Strip(strip)),
-        when(can_get, || {
-            Node::Item(Entry::task(
-                t!("Get access"),
-                IconName::ShieldCheck,
-                Task::GetAccess(view.and_then(|v| v.tab)),
-            ))
-        }),
-        when(can_get, || Node::Separator),
-        when(!current, || Node::Item(open_entry(&owned))),
-        when(!current, || Node::Item(open_in_new_tab_entry(&owned))),
-        name_pin(),
-        connection(t!("Edit the connection…"), IconName::PlugZap, |id| {
-            MenuEvent::EditConnection { id }
-        }),
-        connection(t!("Remove the connection…"), IconName::Trash, |id| {
-            MenuEvent::RemoveConnection { id }
-        }),
-        when(current, || {
-            Node::Item(
-                Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder).disabled_because(
-                    find || archive.is_some() || shut,
-                    &why_not(archive.is_some(), shut, find),
-                ),
-            )
-        }),
-        new_menu,
-        when(current && c.files_on_clipboard, || {
-            Node::Item(
-                Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-                    .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
-            )
-        }),
-        when(current && view.is_some(), || Node::Item(select_all(unlisted))),
-        separator(),
-    ];
     // How the folder is shown, sorted and grouped: the dock's and the header's choices, by the same actions.
     if let Some(look) = &look {
         m.push(Some(view_menu(look)));
@@ -276,145 +177,396 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
         m.push(Some(group_menu(look.group)));
         m.push(separator());
     }
-    m.push(when(reads, || {
-        Node::Item(Entry::task(
-            t!("Open in Terminal"),
-            IconName::SquareTerminal,
-            Task::OpenTerminal(owned.clone()),
-        ))
-    }));
-    m.push(when(reads, || {
-        Node::Item(Entry::ask(
-            t!("Search here"),
-            IconName::Search,
-            MenuEvent::SearchText { folder: owned.clone() },
-        ))
-    }));
-    m.push(when(current, || {
-        Node::Item(
-            Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
-                .disabled_because(find || unlisted, &why_not(false, unlisted, find)),
-        )
-    }));
-    m.push(separator());
+    f.place_rows(&mut m);
 
-    let mut more: Vec<Option<Node>> = vec![
-        match &archive {
-            Some(archive) => Entry::ask(
-                t!("Show the archive in File Explorer"),
-                IconName::FolderSearch,
-                MenuEvent::RevealArchive {
-                    archive: archive.outer.clone(),
-                },
-            ),
-            None => Entry::task(
-                t!("Open in File Explorer"),
-                IconName::FolderSearch,
-                Task::OpenInFileExplorer(owned.clone()),
-            ),
-        }
-        .node(),
+    let more = f.more_rows();
+    m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
+    m.push(separator());
+    f.end_rows(&mut m);
+    visible_items(m.into_iter().flatten().collect())
+}
+
+/// Pin to sidebar, or Unpin when it is pinned.
+fn pin_entry(pinned: bool, folder: &str) -> Entry {
+    Entry::task(
+        if pinned {
+            t!("Unpin from sidebar")
+        } else {
+            t!("Pin to sidebar")
+        },
+        if pinned { IconName::PinOff } else { IconName::Pin },
+        Task::TogglePin(folder.to_string()),
+    )
+    .active(pinned)
+}
+
+/// A pinned place's own name in the sidebar: from the place's menu (in the rail, or a tile), not the folder's.
+fn name_pin_row(pinned: bool, current: bool, folder: &str) -> Option<Node> {
+    when(pinned && !current, || {
+        Node::Item(Entry::task(
+            t!("Rename in sidebar…"),
+            IconName::PenLine,
+            Task::NamePin(folder.to_string()),
+        ))
+    })
+}
+
+fn copy_path_entry(folder: &str) -> Entry {
+    Entry::task(
+        t!("Copy path"),
+        IconName::ClipboardCopy,
+        Task::CopyText {
+            text: folder.to_string(),
+            paths: 1,
+        },
+    )
+}
+
+fn refresh_entry() -> Entry {
+    Entry::command(t!("Refresh"), IconName::RotateCw, Command::Refresh)
+}
+
+fn select_all_entry(disabled: bool) -> Entry {
+    Entry::command(t!("Select all"), IconName::ListChecks, Command::SelectAll)
+        .disabled_because(disabled, &why_not(false, true, false))
+}
+
+fn undo_entry(c: &FolderCtx) -> Entry {
+    Entry::command(undo_label(&c.data), IconName::Undo2, Command::Undo)
+        .disabled_because(c.data.undo.is_none(), &Some(t!("Nothing to undo")))
+}
+
+/// A Windows share's connection (at its own path, read and write): edited and removed from its top's menu.
+fn connection_row(c: &FolderCtx, label: SharedString, icon: IconName, event: fn(String) -> MenuEvent) -> Option<Node> {
+    c.remote
+        .as_ref()
+        .and_then(|r| Entry::ask(label, icon, event(r.id.clone())).node())
+}
+
+/// The Recycle Bin's menu: its items go back, or for good.
+fn recycle_bin_menu(folder: &str, current: bool, c: &FolderCtx, view: Option<&FolderView>) -> Vec<Node> {
+    let m: Vec<Option<Node>> = vec![
+        when(!current, || Node::Item(open_entry(folder))),
+        when(!current, || Node::Item(open_in_new_tab_entry(folder))),
+        view.and_then(|v| v.restore_shown.as_ref()).and_then(|(label, paths)| {
+            Entry::ask(
+                label.clone(),
+                IconName::RotateCcw,
+                MenuEvent::Restore { paths: paths.clone() },
+            )
+            .node()
+        }),
+        when(current && view.is_some(), || Node::Item(select_all_entry(false))),
+        when(current, || Node::Item(undo_entry(c))),
+        when(current, || Node::Item(refresh_entry())),
         separator(),
+        Entry::ask(t!("Empty the Recycle Bin"), IconName::Trash, MenuEvent::EmptyRecycleBin)
+            .danger(true)
+            .node(),
     ];
-    more.push(when(reads && !c.data.openers.is_empty(), || {
-        open_in_menu(folder, &c.data)
-    }));
-    more.push(separator());
-    more.push(when(current, || {
-        Node::Item(
-            Entry::ask(
-                t!("Paste with the copy queue"),
-                IconName::ClipboardPaste,
-                MenuEvent::PasteQueued { folder: owned.clone() },
-            )
-            .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
-        )
-    }));
-    more.push(when(c.files_on_clipboard, || {
-        Node::Item(
-            Entry::ask(
-                t!("Paste as link"),
-                IconName::Link,
-                MenuEvent::PasteAsLink { folder: owned.clone() },
-            )
+    visible_items(m.into_iter().flatten().collect())
+}
+
+impl Facts<'_> {
+    /// The strip: Paste, Undo, Copy path, Pin and Refresh.
+    fn strip_entries(&self) -> Vec<Entry> {
+        let Facts {
+            folder,
+            current,
+            c,
+            pinned,
+            find,
+            shut,
+            in_archive,
+            ..
+        } = *self;
+        let mut strip: Vec<Entry> = Vec::new();
+        strip.push(
+            if current {
+                Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
+            } else {
+                Entry::ask(
+                    t!("Paste into folder"),
+                    IconName::ClipboardPaste,
+                    MenuEvent::PasteInto {
+                        folder: folder.to_string(),
+                    },
+                )
+            }
             .disabled_because(
                 (current && find) || in_archive || shut,
                 &why_not(in_archive, shut, current && find),
             ),
-        )
-    }));
-    more.push(separator());
-    more.push(when(reads && folder_path, || {
-        Node::Item(Entry::ask(
-            t!("Time Machine scrubber"),
-            IconName::RotateCcwClock,
-            MenuEvent::OpenTimeMachine { folder: owned.clone() },
-        ))
-    }));
-    more.push(when(reads, || {
-        Node::Item(Entry::ask(
-            t!("Moved and deleted here"),
-            IconName::ClockArrowLeft,
-            MenuEvent::History { folder: owned.clone() },
-        ))
-    }));
-    more.push(when(reads && on_a_drive(folder), || {
-        Node::Item(Entry::ask(
-            t!("Previous versions of this folder"),
-            IconName::ArchiveRestore,
-            MenuEvent::PreviousVersions { path: owned.clone() },
-        ))
-    }));
-    more.push(separator());
-    more.push(Some(Node::menu(
-        t!("Inspect & check"),
-        IconName::ScanSearch,
-        vec![when(reads, || {
-            Node::Item(Entry::ask(
-                t!("Recent changes"),
-                IconName::FileClock,
-                MenuEvent::Timeline { folder: owned.clone() },
-            ))
-        })],
-    )));
-    more.push(when(reads, || {
-        Node::Item(Entry::ask(
-            t!("Clean up…"),
-            IconName::BrushCleaning,
-            MenuEvent::Cleanup { folder: owned.clone() },
-        ))
-    }));
-    m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
-    m.push(separator());
-    m.push(
-        match &archive {
-            Some(archive) => Entry::task(
-                t!("Archive properties"),
-                IconName::Info,
-                Task::ShowProperties(archive.outer.clone()),
-            ),
-            None => {
-                let entry = Entry::task(t!("Properties"), IconName::Info, Task::ShowProperties(owned.clone()));
-                if current {
-                    entry.hint_of(Command::Properties)
-                } else {
-                    entry
-                }
-            }
+        );
+        if current {
+            strip.push(undo_entry(c));
         }
-        .node(),
-    );
-    let from_index = view.is_some_and(|v| v.from_index);
-    if archive.is_some() || from_index {
+        strip.push(copy_path_entry(folder));
+        // A Windows share's connection is in the sidebar already: its top has no pin.
+        if c.remote.is_none() {
+            strip.push(pin_entry(pinned, folder));
+        }
+        if current {
+            strip.push(refresh_entry());
+        }
+        strip
+    }
+
+    /// The rows before the first line: the strip, access, Open, the connection, New, Paste and Select all.
+    fn top_rows(&self, strip: Vec<Entry>) -> Vec<Option<Node>> {
+        let Facts {
+            folder,
+            current,
+            c,
+            view,
+            pinned,
+            find,
+            ref archive,
+            shut,
+            unlisted,
+            can_get,
+            in_archive,
+            ..
+        } = *self;
+        let new_menu = when(current, || Node::Menu {
+            label: t!("New"),
+            icon: Some(IconName::FilePlus),
+            disabled: find || archive.is_some() || shut,
+            items: new_items(&c.data),
+        });
+        vec![
+            Some(Node::Strip(strip)),
+            when(can_get, || {
+                Node::Item(Entry::task(
+                    t!("Get access"),
+                    IconName::ShieldCheck,
+                    Task::GetAccess(view.and_then(|v| v.tab)),
+                ))
+            }),
+            when(can_get, || Node::Separator),
+            when(!current, || Node::Item(open_entry(folder))),
+            when(!current, || Node::Item(open_in_new_tab_entry(folder))),
+            name_pin_row(pinned, current, folder),
+            connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
+                MenuEvent::EditConnection { id }
+            }),
+            connection_row(c, t!("Remove the connection…"), IconName::Trash, |id| {
+                MenuEvent::RemoveConnection { id }
+            }),
+            when(current, || {
+                Node::Item(
+                    Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder).disabled_because(
+                        find || archive.is_some() || shut,
+                        &why_not(archive.is_some(), shut, find),
+                    ),
+                )
+            }),
+            new_menu,
+            when(current && c.files_on_clipboard, || {
+                Node::Item(
+                    Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
+                        .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
+                )
+            }),
+            when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
+            separator(),
+        ]
+    }
+
+    /// The rows after the view menus: Terminal, Search here, Folder sizes.
+    fn place_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            folder,
+            current,
+            find,
+            unlisted,
+            reads,
+            ..
+        } = *self;
+        m.push(when(reads, || {
+            Node::Item(Entry::task(
+                t!("Open in Terminal"),
+                IconName::SquareTerminal,
+                Task::OpenTerminal(folder.to_string()),
+            ))
+        }));
+        m.push(when(reads, || {
+            Node::Item(Entry::ask(
+                t!("Search here"),
+                IconName::Search,
+                MenuEvent::SearchText {
+                    folder: folder.to_string(),
+                },
+            ))
+        }));
+        m.push(when(current, || {
+            Node::Item(
+                Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
+                    .disabled_because(find || unlisted, &why_not(false, unlisted, find)),
+            )
+        }));
         m.push(separator());
     }
-    if archive.is_some() {
-        m.push(read_only_note());
+
+    /// What the More submenu holds.
+    fn more_rows(&self) -> Vec<Option<Node>> {
+        let Facts {
+            folder,
+            current,
+            c,
+            find,
+            ref archive,
+            shut,
+            in_archive,
+            folder_path,
+            reads,
+            ..
+        } = *self;
+        let mut more: Vec<Option<Node>> = vec![
+            match &archive {
+                Some(archive) => Entry::ask(
+                    t!("Show the archive in File Explorer"),
+                    IconName::FolderSearch,
+                    MenuEvent::RevealArchive {
+                        archive: archive.outer.clone(),
+                    },
+                ),
+                None => Entry::task(
+                    t!("Open in File Explorer"),
+                    IconName::FolderSearch,
+                    Task::OpenInFileExplorer(folder.to_string()),
+                ),
+            }
+            .node(),
+            separator(),
+        ];
+        more.push(when(reads && !c.data.openers.is_empty(), || {
+            open_in_menu(folder, &c.data)
+        }));
+        more.push(separator());
+        more.push(when(current, || {
+            Node::Item(
+                Entry::ask(
+                    t!("Paste with the copy queue"),
+                    IconName::ClipboardPaste,
+                    MenuEvent::PasteQueued {
+                        folder: folder.to_string(),
+                    },
+                )
+                .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
+            )
+        }));
+        more.push(when(c.files_on_clipboard, || {
+            Node::Item(
+                Entry::ask(
+                    t!("Paste as link"),
+                    IconName::Link,
+                    MenuEvent::PasteAsLink {
+                        folder: folder.to_string(),
+                    },
+                )
+                .disabled_because(
+                    (current && find) || in_archive || shut,
+                    &why_not(in_archive, shut, current && find),
+                ),
+            )
+        }));
+        more.push(separator());
+        more.push(when(reads && folder_path, || {
+            Node::Item(Entry::ask(
+                t!("Time Machine scrubber"),
+                IconName::RotateCcwClock,
+                MenuEvent::OpenTimeMachine {
+                    folder: folder.to_string(),
+                },
+            ))
+        }));
+        more.push(when(reads, || {
+            Node::Item(Entry::ask(
+                t!("Moved and deleted here"),
+                IconName::ClockArrowLeft,
+                MenuEvent::History {
+                    folder: folder.to_string(),
+                },
+            ))
+        }));
+        more.push(when(reads && on_a_drive(folder), || {
+            Node::Item(Entry::ask(
+                t!("Previous versions of this folder"),
+                IconName::ArchiveRestore,
+                MenuEvent::PreviousVersions {
+                    path: folder.to_string(),
+                },
+            ))
+        }));
+        more.push(separator());
+        more.push(Some(Node::menu(
+            t!("Inspect & check"),
+            IconName::ScanSearch,
+            vec![when(reads, || {
+                Node::Item(Entry::ask(
+                    t!("Recent changes"),
+                    IconName::FileClock,
+                    MenuEvent::Timeline {
+                        folder: folder.to_string(),
+                    },
+                ))
+            })],
+        )));
+        more.push(when(reads, || {
+            Node::Item(Entry::ask(
+                t!("Clean up…"),
+                IconName::BrushCleaning,
+                MenuEvent::Cleanup {
+                    folder: folder.to_string(),
+                },
+            ))
+        }));
+        more
     }
-    if from_index {
-        m.push(closed_note());
+
+    /// The end of the menu: Properties and the notes on why things are greyed out.
+    fn end_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            folder,
+            current,
+            view,
+            ref archive,
+            ..
+        } = *self;
+        m.push(
+            match &archive {
+                Some(archive) => Entry::task(
+                    t!("Archive properties"),
+                    IconName::Info,
+                    Task::ShowProperties(archive.outer.clone()),
+                ),
+                None => {
+                    let entry = Entry::task(
+                        t!("Properties"),
+                        IconName::Info,
+                        Task::ShowProperties(folder.to_string()),
+                    );
+                    if current {
+                        entry.hint_of(Command::Properties)
+                    } else {
+                        entry
+                    }
+                }
+            }
+            .node(),
+        );
+        let from_index = view.is_some_and(|v| v.from_index);
+        if archive.is_some() || from_index {
+            m.push(separator());
+        }
+        if archive.is_some() {
+            m.push(read_only_note());
+        }
+        if from_index {
+            m.push(closed_note());
+        }
     }
-    visible_items(m.into_iter().flatten().collect())
 }
 
 /// View: how the folder is shown, and what is shown of it. The dock's choices, by the same commands.

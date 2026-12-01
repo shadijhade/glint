@@ -3074,6 +3074,11 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "More"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/folder.rs
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Unpin from sidebar"
 msgstr ""
 
@@ -3158,11 +3163,6 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs

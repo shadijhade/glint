@@ -3082,6 +3082,11 @@ msgstr "撤销 {step}"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "More"
+msgstr "更多"
+
+#: crates/glint-ui/src/components/menus/folder.rs
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Unpin from sidebar"
 msgstr "从侧边栏取消固定"
 
@@ -3167,11 +3172,6 @@ msgstr "最近更改"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "清理…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More"
-msgstr "更多"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
