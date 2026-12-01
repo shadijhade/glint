@@ -29,7 +29,7 @@ pub fn read(path: &Path) -> Option<Marks> {
         return None;
     }
     let found = listing(path)?;
-    let tags = if found[0] { crate::tags::read(&text) } else { Vec::new() };
+    let tags = if found[0] { crate::tags::read(path) } else { Vec::new() };
     let label = if found[1] {
         read_stream(path, STREAM_LABEL, LABEL_CAP).and_then(|b| label_of(&b))
     } else {
@@ -445,7 +445,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(crate::tags::read(&path), ["a", "b"]);
+        assert_eq!(crate::tags::read(Path::new(&path)), ["a", "b"]);
         fs::write(format!("{path}:glint.tags"), "x\ny\n").unwrap();
         assert_eq!(read(Path::new(&path)).unwrap().tags, ["x", "y"]);
     }

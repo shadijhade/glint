@@ -940,11 +940,11 @@ mod tests {
         .unwrap();
         assert!(failed.is_empty());
         // A color tag is a label from 0.17: it leaves `glint.tags` for `glint.label`.
-        assert_eq!(crate::tags::read(&a), ["Work"]);
+        assert_eq!(crate::tags::read(Path::new(&a)), ["Work"]);
         assert_eq!(read(&a).label.as_deref(), Some("Red"));
         crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec![], vec!["work".into()]))
             .unwrap();
-        assert!(crate::tags::read(&a).is_empty());
+        assert!(crate::tags::read(Path::new(&a)).is_empty());
         let b = file(&dir, "b.txt");
         std::fs::write(format!("{b}:glint.tags"), "Hand\nMade\n").unwrap();
         let read = crate::host::async_runtime::block_on(crate::tags::tags_read(vec![a, b])).unwrap();
@@ -1112,7 +1112,7 @@ mod tests {
             v[v.len() / 2]
         }
         let marks_now = |paths: &[String]| drop(read_many(paths));
-        let tags_016 = |paths: &[String]| paths.iter().for_each(|p| drop(crate::tags::read(p)));
+        let tags_016 = |paths: &[String]| paths.iter().for_each(|p| drop(crate::tags::read(Path::new(p))));
         let once = |f: &dyn Fn(&[String]), paths: &[String]| {
             let t = std::time::Instant::now();
             f(paths);

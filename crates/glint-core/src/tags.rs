@@ -8,6 +8,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client;
 use std::fs;
 use std::io::Read;
+use std::path::{Path, PathBuf};
 
 /// The stream's name, after the file's: `C:\notes.txt:glint.tags`.
 const STREAM: &str = "glint.tags";
@@ -23,12 +24,15 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-fn stream_of(path: &str) -> String {
-    format!("{}:{STREAM}", path.trim_end_matches(['\\', '/']))
+fn stream_of(path: &Path) -> PathBuf {
+    PathBuf::from(format!(
+        "{}:{STREAM}",
+        path.to_string_lossy().trim_end_matches(['\\', '/'])
+    ))
 }
 
 /// A file's tags (none when it has no tags stream, or it can't be read).
-pub fn read(path: &str) -> Vec<String> {
+pub fn read(path: &Path) -> Vec<String> {
     let Ok(file) = fs::File::open(stream_of(path)) else {
         return Vec::new();
     };
@@ -51,9 +55,9 @@ fn parse(text: &str) -> Vec<String> {
 
 /// Writes `tags` as `path`'s (none: the stream goes), with the file's dates kept as they were.
 #[cfg(test)]
-fn write(path: &str, tags: &[String]) -> std::io::Result<()> {
+fn write(path: &Path, tags: &[String]) -> std::io::Result<()> {
     use std::io::Write;
-    let times = keep_times(std::path::Path::new(path));
+    let times = keep_times(path);
     let result = if tags.is_empty() {
         match fs::remove_file(stream_of(path)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
@@ -70,7 +74,7 @@ fn write(path: &str, tags: &[String]) -> std::io::Result<()> {
 
 /// The file's dates now, and a way to put them back (writing a stream moves "Date modified"). The marks'
 /// streams are written under it too (`marks::streams`).
-pub(crate) fn keep_times(path: &std::path::Path) -> Option<impl FnOnce()> {
+pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{FILETIME, HANDLE};
@@ -145,11 +149,10 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("report.pdf");
         fs::write(&file, b"%PDF").unwrap();
-        let path = file.to_string_lossy().into_owned();
         let before = fs::metadata(&file).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        write(&path, &["Work".into(), "Red".into()]).unwrap();
-        assert_eq!(read(&path), ["Work", "Red"]);
+        write(&file, &["Work".into(), "Red".into()]).unwrap();
+        assert_eq!(read(&file), ["Work", "Red"]);
         assert_eq!(
             fs::metadata(&file).unwrap().modified().unwrap(),
             before,
@@ -157,11 +160,10 @@ mod tests {
         );
         // The contents are untouched, and a folder takes tags too.
         assert_eq!(fs::read(&file).unwrap(), b"%PDF");
-        let folder = dir.to_string_lossy().into_owned();
-        write(&folder, &["Projects".into()]).unwrap();
-        assert_eq!(read(&folder), ["Projects"]);
-        write(&path, &[]).unwrap();
-        assert!(read(&path).is_empty());
+        write(&dir, &["Projects".into()]).unwrap();
+        assert_eq!(read(&dir), ["Projects"]);
+        write(&file, &[]).unwrap();
+        assert!(read(&file).is_empty());
         assert_eq!(parse("a\n\nA\n b \n"), ["a", "b"]);
         let _ = fs::remove_dir_all(&dir);
     }
