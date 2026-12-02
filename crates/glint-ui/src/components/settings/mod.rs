@@ -132,6 +132,61 @@ pub struct SettingsView {
 }
 
 impl SettingsView {
+    /// The editors of the folders and patterns that searches and text skip.
+    fn pattern_editors(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<pattern::PatternEditor>, Entity<pattern::PatternEditor>) {
+        let find_exclusions = cx.new(|cx| {
+            pattern::PatternEditor::new(
+                pattern::Which::FindExclusions,
+                t!("Add a folder or pattern, e.g. node_modules or *.tmp"),
+                window,
+                cx,
+            )
+        });
+        let exclusions = cx.new(|cx| {
+            pattern::PatternEditor::new(
+                pattern::Which::TextExclusions,
+                t!("Add a pattern: folder, *.log, or file name"),
+                window,
+                cx,
+            )
+        });
+        (find_exclusions, exclusions)
+    }
+
+    /// The settings' parts that are views of their own: instant search, the tools, File Explorer's rows and About.
+    fn panels(
+        backend: &Arc<dyn Backend>,
+        store: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (
+        Entity<instant::InstantSearch>,
+        Entity<tools::Tools>,
+        Entity<integration::FileExplorerRows>,
+        Entity<about::About>,
+    ) {
+        let instant = {
+            let backend = backend.clone();
+            cx.new(|cx| instant::InstantSearch::new(backend, store, window, cx))
+        };
+        let tools = {
+            let backend = backend.clone();
+            cx.new(|cx| tools::Tools::new(backend, cx))
+        };
+        let integration = {
+            let backend = backend.clone();
+            cx.new(|cx| integration::FileExplorerRows::new(backend, window, cx))
+        };
+        let about = {
+            let backend = backend.clone();
+            cx.new(|cx| about::About::new(backend, store, cx))
+        };
+        (instant, tools, integration, about)
+    }
+
     /// Settings over `backend`, on the page with `section` ("settings-about") or the Overview. `store` is whether this
     /// is the Microsoft Store's copy.
     pub fn new(
@@ -153,38 +208,8 @@ impl SettingsView {
         let shortcut_box = input(window, cx, "", t!("Another shortcut, e.g. Ctrl+Alt+K"));
         let search = input(window, cx, "", t!("Search settings"));
 
-        let find_exclusions = cx.new(|cx| {
-            pattern::PatternEditor::new(
-                pattern::Which::FindExclusions,
-                t!("Add a folder or pattern, e.g. node_modules or *.tmp"),
-                window,
-                cx,
-            )
-        });
-        let exclusions = cx.new(|cx| {
-            pattern::PatternEditor::new(
-                pattern::Which::TextExclusions,
-                t!("Add a pattern: folder, *.log, or file name"),
-                window,
-                cx,
-            )
-        });
-        let instant = {
-            let backend = backend.clone();
-            cx.new(|cx| instant::InstantSearch::new(backend, store, window, cx))
-        };
-        let tools = {
-            let backend = backend.clone();
-            cx.new(|cx| tools::Tools::new(backend, cx))
-        };
-        let integration = {
-            let backend = backend.clone();
-            cx.new(|cx| integration::FileExplorerRows::new(backend, window, cx))
-        };
-        let about = {
-            let backend = backend.clone();
-            cx.new(|cx| about::About::new(backend, store, cx))
-        };
+        let (find_exclusions, exclusions) = Self::pattern_editors(window, cx);
+        let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
 
         let mut subscriptions = vec![
             // What is typed goes to the settings as it is typed; a change from elsewhere (Reset, an import)

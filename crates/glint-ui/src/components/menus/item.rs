@@ -63,25 +63,29 @@ struct Facts<'a> {
     one: Option<&'a FileEntry>,
     paths: Vec<String>,
     folders: Vec<&'a FileEntry>,
-    other: bool,
     archived: Option<InArchive>,
     closed: bool,
     fixed: bool,
     why_fixed: Option<SharedString>,
     why_no_other: Option<SharedString>,
-    browses: bool,
     rotatable: Vec<&'a FileEntry>,
-    cloud: bool,
-    kept: bool,
-    freed: bool,
+    /// Set when every item is a cloud-synced file on this device.
+    cloud: Option<Cloud>,
     pair: Option<(&'a FileEntry, &'a FileEntry)>,
     other_chosen: Option<&'a FileEntry>,
     namesake: Option<&'a FileEntry>,
-    pinned: bool,
     n: usize,
-    blocked: bool,
     archive_file: Option<&'a FileEntry>,
     folder_one: Option<&'a FileEntry>,
+}
+
+/// What a cloud-synced selection is, as far as its menu goes.
+#[derive(Clone, Copy)]
+struct Cloud {
+    /// Always kept on this device.
+    kept: bool,
+    /// Online only already.
+    freed: bool,
 }
 
 impl<'a> Facts<'a> {
@@ -94,7 +98,6 @@ impl<'a> Facts<'a> {
         let paths: Vec<String> = targets.iter().map(|e| e.path.clone()).collect();
         // Archives open like folders: in a new tab too.
         let folders: Vec<&FileEntry> = targets.iter().filter(|e| e.dir || is_archive_file(e)).collect();
-        let other = c.other_folder.is_some();
         // Inside an archive nothing changes: what would is greyed out, and opening a file extracts it.
         let archived = targets.iter().any(is_archived).then(|| c.archive.clone()).flatten();
         // Listed from the index (Windows keeps their folder closed): nothing changes, and only folders open.
@@ -109,19 +112,18 @@ impl<'a> Facts<'a> {
             None
         };
         let why_no_other = Some(t!("The other pane shows nothing that can take items"));
-        let browses = one.is_some_and(|e| e.dir || is_archive_file(e));
         let rotatable: Vec<&FileEntry> = if fixed {
             Vec::new()
         } else {
             targets.iter().filter(|e| can_rotate(e)).collect()
         };
         // OneDrive and other cloud-synced items: always kept on this device (or not), or freed up.
-        let cloud = !fixed && targets.iter().all(|e| on_disk(e) && is_cloud_file(e));
-        let kept = cloud && targets.iter().all(|e| e.attrs & attr::PINNED != 0);
-        let freed = cloud
-            && targets
+        let cloud = (!fixed && targets.iter().all(|e| on_disk(e) && is_cloud_file(e))).then(|| Cloud {
+            kept: targets.iter().all(|e| e.attrs & attr::PINNED != 0),
+            freed: targets
                 .iter()
-                .all(|e| !e.dir && cloud_state(e) == Some(CloudState::Online));
+                .all(|e| !e.dir && cloud_state(e) == Some(CloudState::Online)),
+        });
         // Two files side by side: the two chosen in this pane, the one chosen here against the one chosen in the
         // other pane, or its namesake in the other pane.
         let pair = match targets {
@@ -141,13 +143,7 @@ impl<'a> Facts<'a> {
         });
         let namesake = namesake_entry.filter(|n| !other_chosen.is_some_and(|chosen| same_path(&chosen.path, &n.path)));
 
-        let pinned = one.is_some_and(|e| c.pinned.iter().any(|p| p == &e.path));
         let n = targets.len();
-        let blocked = c
-            .probed
-            .as_ref()
-            .and_then(|p| p.origin.as_ref())
-            .is_some_and(|o| o.blocked);
         let archive_file = one.filter(|e| is_archive_file(e));
         let folder_one = one.filter(|e| e.dir);
         Facts {
@@ -156,26 +152,44 @@ impl<'a> Facts<'a> {
             one,
             paths,
             folders,
-            other,
             archived,
             closed,
             fixed,
             why_fixed,
             why_no_other,
-            browses,
             rotatable,
             cloud,
-            kept,
-            freed,
             pair,
             other_chosen,
             namesake,
-            pinned,
             n,
-            blocked,
             archive_file,
             folder_one,
         }
+    }
+
+    /// The other pane shows a folder that can take items.
+    fn other(&self) -> bool {
+        self.c.other_folder.is_some()
+    }
+
+    /// The one item is a folder or an archive, which open in place.
+    fn browses(&self) -> bool {
+        self.one.is_some_and(|e| e.dir || is_archive_file(e))
+    }
+
+    /// The one item is pinned to the sidebar.
+    fn pinned(&self) -> bool {
+        self.one.is_some_and(|e| self.c.pinned.iter().any(|p| p == &e.path))
+    }
+
+    /// Windows marked the one item as downloaded from the internet.
+    fn blocked(&self) -> bool {
+        self.c
+            .probed
+            .as_ref()
+            .and_then(|p| p.origin.as_ref())
+            .is_some_and(|o| o.blocked)
     }
 }
 
@@ -233,9 +247,9 @@ impl Facts<'_> {
             n,
             fixed,
             ref why_fixed,
-            pinned,
             ..
         } = *self;
+        let pinned = self.pinned();
         let mut strip: Vec<Entry> = vec![
             Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed.as_ref()),
             Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
@@ -300,14 +314,10 @@ impl Facts<'_> {
             one,
             ref paths,
             n,
-            fixed,
-            closed,
-            ref archived,
-            archive_file,
-            browses,
             ref folders,
             ..
         } = *self;
+        let browses = self.browses();
         m.push(
             Entry::command(
                 if browses || n == 1 {
@@ -349,6 +359,35 @@ impl Facts<'_> {
                 .node(),
             );
         }
+        self.archive_rows(m);
+        // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
+        if one.is_none() && !folders.is_empty() {
+            m.push(
+                Entry::task(
+                    if folders.len() > 1 {
+                        t!("Open {n} folders in new tabs", n = folders.len())
+                    } else {
+                        t!("Open in new tab")
+                    },
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(folders.iter().map(|f| f.path.clone()).collect()),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            );
+        }
+    }
+
+    /// What an archive file offers: its extracted folder, extracting it here, and opening it with its app.
+    fn archive_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            fixed,
+            closed,
+            ref archived,
+            archive_file,
+            ..
+        } = *self;
         // An archive that was extracted before: its folder is a click away, ahead of extracting it again.
         if let Some(folder) = archive_file
             .filter(|_| !fixed)
@@ -384,22 +423,6 @@ impl Facts<'_> {
                         extract_first: archived.is_some(),
                     },
                 )
-                .node(),
-            );
-        }
-        // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
-        if one.is_none() && !folders.is_empty() {
-            m.push(
-                Entry::task(
-                    if folders.len() > 1 {
-                        t!("Open {n} folders in new tabs", n = folders.len())
-                    } else {
-                        t!("Open in new tab")
-                    },
-                    IconName::SquarePlus,
-                    Task::OpenInNewTabs(folders.iter().map(|f| f.path.clone()).collect()),
-                )
-                .hint_of(Command::OpenInNewTab)
                 .node(),
             );
         }
@@ -563,12 +586,10 @@ impl Facts<'_> {
             fixed,
             closed,
             ref archived,
-            blocked,
             cloud,
-            kept,
-            freed,
             ..
         } = *self;
+        let blocked = self.blocked();
         // Programs, scripts and installers: Windows asks for administrator approval.
         let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
         let program_rows: Vec<Option<Node>> = vec![
@@ -601,7 +622,7 @@ impl Facts<'_> {
             sections.push(Some(Node::Heading(t!("Disk image"))));
             sections.push(Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node());
         }
-        if cloud {
+        if let Some(Cloud { kept, freed }) = cloud {
             sections.push(Some(Node::Heading(t!("Cloud file"))));
             sections.push(
                 Entry::ask(
@@ -635,12 +656,12 @@ impl Facts<'_> {
         let Facts {
             c,
             ref paths,
-            other,
             fixed,
             ref why_fixed,
             ref why_no_other,
             ..
         } = *self;
+        let other = self.other();
         // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
         if !fixed {
             m.push(Some(send_to::menu(paths)));

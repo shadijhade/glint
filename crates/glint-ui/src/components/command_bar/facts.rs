@@ -24,6 +24,50 @@ pub struct Pair {
     pub right_name: String,
 }
 
+/// What a tab shows instead of its folder's plain listing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shows {
+    /// A search's results.
+    pub find: bool,
+    /// The flat view: every file below the folder as one list.
+    pub flat: bool,
+    /// The disk usage map.
+    pub mapped: bool,
+}
+
+/// What a tab's folder is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FolderFacts {
+    /// A folder on a drive, a share or in an archive.
+    pub in_folder: bool,
+    /// It can be shown flat.
+    pub can_flat: bool,
+    /// It holds at least one subfolder (Folder sizes has something to measure).
+    pub has_folders: bool,
+}
+
+/// Whether a tab's items can be changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Access {
+    /// Nothing in it can be changed: an archive, a remote, the Recycle Bin, a folder Windows keeps closed.
+    pub read_only: bool,
+    /// Windows keeps the folder closed to this account.
+    pub closed: bool,
+    /// The Recycle Bin itself (not a search in it).
+    pub bin: bool,
+}
+
+/// The panes showing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Panes {
+    /// Two panes are showing.
+    pub dual: bool,
+    /// Differences between the panes are highlighted (only while two panes show).
+    pub compare: bool,
+    /// The other pane shows a folder that can take items.
+    pub other: bool,
+}
+
 /// Everything the bar's buttons and menus depend on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Facts {
@@ -31,38 +75,22 @@ pub struct Facts {
     pub tab: Option<TabId>,
     /// Its folder (`""` is This PC).
     pub path: String,
-    /// It shows a search's results.
-    pub find: bool,
-    /// It shows the flat view: every file below the folder as one list.
-    pub flat: bool,
-    /// Its folder can be shown flat.
-    pub can_flat: bool,
+    /// What it shows.
+    pub shows: Shows,
+    /// What its folder is.
+    pub folder: FolderFacts,
     /// List, grid or columns.
     pub view: ViewMode,
-    /// Nothing in it can be changed: an archive, a remote, the Recycle Bin, a folder Windows keeps closed.
-    pub read_only: bool,
-    /// Windows keeps the folder closed to this account.
-    pub closed: bool,
-    /// The Recycle Bin itself (not a search in it).
-    pub bin: bool,
-    /// A folder on a drive, a share or in an archive.
-    pub in_folder: bool,
+    /// Whether it can be changed.
+    pub access: Access,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
     pub whole_archive: Option<String>,
-    /// The folder shown holds at least one subfolder (Folder sizes has something to measure).
-    pub has_folders: bool,
     /// How many items are selected.
     pub selected: usize,
     /// The two files Ctrl+M would compare.
     pub pair: Option<Pair>,
-    /// Two panes are showing.
-    pub dual: bool,
-    /// Differences between the panes are highlighted (only while two panes show).
-    pub compare_panes: bool,
-    /// The other pane shows a folder that can take items.
-    pub other: bool,
-    /// The tab shows its disk usage map.
-    pub mapped: bool,
+    /// The panes.
+    pub panes: Panes,
     /// Show hidden items.
     pub show_hidden: bool,
     /// The preview pane is on.
@@ -77,22 +105,14 @@ impl Facts {
         Facts {
             tab: None,
             path: String::new(),
-            find: false,
-            flat: false,
-            can_flat: false,
+            shows: Shows::default(),
+            folder: FolderFacts::default(),
             view: ViewMode::List,
-            read_only: false,
-            closed: false,
-            bin: false,
-            in_folder: false,
+            access: Access::default(),
             whole_archive: None,
-            has_folders: false,
             selected: 0,
             pair: None,
-            dual: false,
-            compare_panes: false,
-            other: false,
-            mapped: false,
+            panes: Panes::default(),
             show_hidden: false,
             show_preview: true,
             tile_size: TileSize::Medium,
@@ -111,27 +131,35 @@ impl Facts {
         Facts {
             tab: Some(tab.id),
             path: tab.path.clone(),
-            find: tab.find.is_some(),
-            flat: explorer.is_flat(tab.id),
-            can_flat: explorer.can_flatten(tab.id),
+            shows: Shows {
+                find: tab.find.is_some(),
+                flat: explorer.is_flat(tab.id),
+                mapped,
+            },
+            folder: FolderFacts {
+                in_folder: is_folder_path(&tab.path),
+                can_flat: explorer.can_flatten(tab.id),
+                has_folders: has_folders(tab),
+            },
             view: tab.view,
-            read_only: archive.is_some() || closed || bin,
-            closed,
-            bin,
-            in_folder: is_folder_path(&tab.path),
+            access: Access {
+                read_only: archive.is_some() || closed || bin,
+                closed,
+                bin,
+            },
             // At the top of an archive on disk (not one inside another): it can be extracted whole.
             whole_archive: archive
                 .filter(|a| same_path(&tab.path, &a.path) && same_path(&a.path, &a.outer))
                 .map(|a| a.outer.clone()),
-            has_folders: has_folders(tab),
             selected: tab.selection.len(),
             pair: compare_pair(explorer),
-            dual: explorer.is_dual(),
-            compare_panes: explorer.is_dual() && explorer.compare_panes,
-            // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes into
-            // either.
-            other: explorer.other_pane_folder().is_some(),
-            mapped,
+            panes: Panes {
+                dual: explorer.is_dual(),
+                compare: explorer.is_dual() && explorer.compare_panes,
+                // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes
+                // into either.
+                other: explorer.other_pane_folder().is_some(),
+            },
             show_hidden: settings.show_hidden,
             show_preview: settings.show_preview_pane,
             tile_size: settings.tile_size,
@@ -140,28 +168,28 @@ impl Facts {
 
     /// A folder you may read and change: not a read-only place, not a search's results.
     fn writable_folder(&self) -> bool {
-        self.in_folder && !self.read_only && !self.find
+        self.folder.in_folder && !self.access.read_only && !self.shows.find
     }
 
     /// Something can be made or pasted here (a folder, not This PC and not a search's results): New and Paste are
     /// in the island. A read-only place keeps them, greyed.
     pub fn can_make(&self) -> bool {
-        self.in_folder && !self.find
+        self.folder.in_folder && !self.shows.find
     }
 
     /// Disk usage's map and Folder sizes are for a folder on disk you may read.
     pub fn can_map(&self) -> bool {
-        self.writable_folder() || (self.mapped && self.in_folder)
+        self.writable_folder() || (self.shows.mapped && self.folder.in_folder)
     }
 
     /// Folder sizes: a folder with folders in it (or sizes being measured, so they can be stopped).
     pub fn can_size(&self, sizing: bool) -> bool {
-        self.writable_folder() && (self.has_folders || sizing)
+        self.writable_folder() && (self.folder.has_folders || sizing)
     }
 
     /// The views can be chosen here.
     pub fn can_view(&self) -> bool {
-        self.in_folder || self.find || self.bin
+        self.folder.in_folder || self.shows.find || self.access.bin
     }
 }
 

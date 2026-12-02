@@ -861,25 +861,12 @@ fn sevenz_method_name(id: &[u8]) -> String {
     }
 }
 
-fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
-    let mut reader = BufReader::new(File::open(path)?);
-    let encrypted_list = check_7z_header(&mut reader, password.is_some())?;
-    reader.seek(SeekFrom::Start(0))?;
-    let archive = SevenZ::read(&mut reader, &password.map_or_else(Password::empty, Password::from)).map_err(|e| {
-        // A wrong password unpacks the list of entries to noise, which fails however it fails.
-        if encrypted_list {
-            Failure::WrongPassword(String::new())
-        } else {
-            sevenz_failure(e)
-        }
-    })?;
-    if archive.files.len() > MAX_ENTRIES {
-        return Err(Failure::TooManyEntries(archive.files.len()));
-    }
+/// What each block of a 7z archive holds, and whether Glint can decode it.
+fn block_infos(archive: &SevenZ) -> Vec<BlockInfo> {
     let offsets = archive.stream_map.pack_stream_offsets();
     let firsts = archive.stream_map.block_first_pack_stream_index();
     let packed_total: u64 = archive.pack_sizes().iter().sum();
-    let blocks: Vec<BlockInfo> = archive
+    archive
         .blocks
         .iter()
         .enumerate()
@@ -913,7 +900,25 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
                 here,
             }
         })
-        .collect();
+        .collect()
+}
+
+fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let encrypted_list = check_7z_header(&mut reader, password.is_some())?;
+    reader.seek(SeekFrom::Start(0))?;
+    let archive = SevenZ::read(&mut reader, &password.map_or_else(Password::empty, Password::from)).map_err(|e| {
+        // A wrong password unpacks the list of entries to noise, which fails however it fails.
+        if encrypted_list {
+            Failure::WrongPassword(String::new())
+        } else {
+            sevenz_failure(e)
+        }
+    })?;
+    if archive.files.len() > MAX_ENTRIES {
+        return Err(Failure::TooManyEntries(archive.files.len()));
+    }
+    let blocks = block_infos(&archive);
     // Where each entry sits in its block: everything before it there is decompressed to reach it.
     let mut place = vec![None; archive.files.len()];
     for (b, &first) in archive.stream_map.block_first_file_index.iter().enumerate() {

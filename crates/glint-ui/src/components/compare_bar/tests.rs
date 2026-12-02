@@ -310,12 +310,15 @@ fn each_bar_counts_what_differs_in_its_own_pane(cx: &mut TestAppContext) {
     let Bar::Compare(info) = rig.bar(0) else {
         panic!("the compare bar")
     };
-    assert_eq!((info.sync_count, info.deep_sync, info.other_writable), (2, false, true));
+    assert_eq!(
+        (info.sync.count, info.sync.deep, info.sync.other_writable),
+        (2, false, true)
+    );
     assert_eq!(info.comparison.as_ref().map(|c| c.diff_paths.len()), Some(2));
     let Bar::Compare(info) = rig.bar(1) else {
         panic!("the compare bar")
     };
-    assert_eq!(info.sync_count, 1, "only extra.txt goes left");
+    assert_eq!(info.sync.count, 1, "only extra.txt goes left");
 }
 
 #[gpui_kit::test]

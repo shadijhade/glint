@@ -133,53 +133,8 @@ pub(crate) fn start(cx: &mut App) {
 
 /// One step of the `fly` script (see [`start`]).
 fn fly_step(step: &str, cx: &mut App) {
-    use glint_model::store::ViewMode;
-
-    // A name as settings write it (`label`, `tags`…) read as the sort key or the grouping it names.
-    fn named<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
-        serde_json::from_value(serde_json::Value::String(name.to_string())).ok()
-    }
-
     if let Some((what @ ("point" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
-        let Some(main) = startup::main_window(cx) else {
-            return;
-        };
-        thread_local! {
-            /// Where the made-up pointer is: the real one may cross the window meanwhile.
-            static POINTER: std::cell::Cell<Point<Pixels>> = const { std::cell::Cell::new(Point { x: px(0.), y: px(0.) }) };
-        }
-        let _ = main.update(cx, |_, window, cx| {
-            let event = match what {
-                "point" => {
-                    let (x, y) = by.split_once(';').unwrap_or((by, "0"));
-                    let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
-                    POINTER.set(at);
-                    PlatformInput::MouseMove(MouseMoveEvent {
-                        position: at,
-                        pressed_button: None,
-                        modifiers: Modifiers::default(),
-                    })
-                }
-                "wheel" => PlatformInput::Scroll(ScrollEvent {
-                    position: POINTER.get(),
-                    delta: ScrollDelta::Lines(point(0., by.parse().unwrap_or(0.))),
-                    modifiers: Modifiers::control(),
-                    ..Default::default()
-                }),
-                // The wheel without Ctrl: what's under the pointer scrolls (a negative number goes down).
-                "scroll" => PlatformInput::Scroll(ScrollEvent {
-                    position: POINTER.get(),
-                    delta: ScrollDelta::Lines(point(0., by.parse().unwrap_or(0.))),
-                    ..Default::default()
-                }),
-                _ => PlatformInput::Pinch(PinchEvent {
-                    position: POINTER.get(),
-                    delta: by.parse().unwrap_or(0.),
-                    ..Default::default()
-                }),
-            };
-            window.dispatch_event(event, cx);
-        });
+        fly_pointer_step(what, by, cx);
         return;
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
@@ -187,54 +142,120 @@ fn fly_step(step: &str, cx: &mut App) {
     // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
-        let Some(main) = startup::main_window(cx) else {
-            return;
-        };
-        let folder = explorer::explorer(cx).read(cx).current_path().to_string();
-        let files: Vec<String> = explorer::explorer(cx)
-            .read(cx)
-            .active_tab()
-            .map(|tab| tab.rows.iter().filter(|e| !e.dir).map(|e| e.path.clone()).collect())
-            .unwrap_or_default();
-        let _ = main.update(cx, |_, window, cx| match head {
-            ("rename", pattern) => {
-                use crate::dialogs::batch_rename::{BatchRename, BatchRenameDialog, core_source, gather};
-                let (items, existing) = gather(&files, cx);
-                let model = cx.new(|_| BatchRename::new(items, existing, core_source()));
-                let pattern = pattern.to_string();
-                model.update(cx, |m, cx| m.update_rules(|r| r.pattern = pattern, cx));
-                let view = cx.new(|cx| BatchRenameDialog::new(model, window, cx));
-                crate::dialogs::show(window, cx, "Rename".into(), px(896.), view);
-            }
-            ("import", file) => crate::dialogs::marks_import::open(window, cx, Some(file.to_string())),
-            ("export", _) => crate::dialogs::marks_export::open(window, cx, folder),
-            ("settings", section) => {
-                // The page keeps the name: a debug tour's few words may live as long as the app.
-                let section: &'static str = Box::leak(section.to_string().into_boxed_str());
-                crate::components::settings::open_at(window, cx, Some(section));
-            }
-            (_, key) => {
-                let key: &'static str = Box::leak(key.to_string().into_boxed_str());
-                if let Ok(keystroke) = gpui_kit::gpui::Keystroke::parse(key) {
-                    window.dispatch_keystroke(keystroke, cx);
-                }
-            }
-        });
+        fly_dialog_step(head, cx);
         return;
     }
     if matches!(step, "bump" | "palette" | "look" | "menu" | "tags" | "comment") {
-        if let (Some(main), Some(workspace)) = (startup::main_window(cx), startup::main_workspace(cx)) {
-            let _ = main.update(cx, |_, window, cx| match step {
-                "bump" => workspace.update(cx, |workspace, cx| workspace.nudge(0, true, window, cx)),
-                "look" => crate::components::preview::quick_look::toggle(window, cx),
-                "menu" => window.dispatch_action(Box::new(actions::ShowItemMenu), cx),
-                "tags" => window.dispatch_action(Box::new(actions::EditTags), cx),
-                "comment" => window.dispatch_action(Box::new(actions::EditComment), cx),
-                _ => window.dispatch_action(Box::new(actions::CommandPalette), cx),
-            });
-        }
+        fly_command_step(step, cx);
         return;
     }
+    fly_explorer_step(step, cx);
+}
+
+/// A made-up pointer event: `point:x;y` moves it, `wheel:n` and `scroll:n` turn the wheel with and without Ctrl,
+/// `pinch:n` pinches.
+fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    thread_local! {
+        /// Where the made-up pointer is: the real one may cross the window meanwhile.
+        static POINTER: std::cell::Cell<Point<Pixels>> = const { std::cell::Cell::new(Point { x: px(0.), y: px(0.) }) };
+    }
+    let _ = main.update(cx, |_, window, cx| {
+        let event = match what {
+            "point" => {
+                let (x, y) = by.split_once(';').unwrap_or((by, "0"));
+                let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
+                POINTER.set(at);
+                PlatformInput::MouseMove(MouseMoveEvent {
+                    position: at,
+                    pressed_button: None,
+                    modifiers: Modifiers::default(),
+                })
+            }
+            "wheel" => PlatformInput::Scroll(ScrollEvent {
+                position: POINTER.get(),
+                delta: ScrollDelta::Lines(point(0., by.parse().unwrap_or(0.))),
+                modifiers: Modifiers::control(),
+                ..Default::default()
+            }),
+            // The wheel without Ctrl: what's under the pointer scrolls (a negative number goes down).
+            "scroll" => PlatformInput::Scroll(ScrollEvent {
+                position: POINTER.get(),
+                delta: ScrollDelta::Lines(point(0., by.parse().unwrap_or(0.))),
+                ..Default::default()
+            }),
+            _ => PlatformInput::Pinch(PinchEvent {
+                position: POINTER.get(),
+                delta: by.parse().unwrap_or(0.),
+                ..Default::default()
+            }),
+        };
+        window.dispatch_event(event, cx);
+    });
+}
+
+/// A step that opens a dialog or presses a key: `head` is its name and what follows the colon.
+fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    let folder = explorer::explorer(cx).read(cx).current_path().to_string();
+    let files: Vec<String> = explorer::explorer(cx)
+        .read(cx)
+        .active_tab()
+        .map(|tab| tab.rows.iter().filter(|e| !e.dir).map(|e| e.path.clone()).collect())
+        .unwrap_or_default();
+    let _ = main.update(cx, |_, window, cx| match head {
+        ("rename", pattern) => {
+            use crate::dialogs::batch_rename::{BatchRename, BatchRenameDialog, core_source, gather};
+            let (items, existing) = gather(&files, cx);
+            let model = cx.new(|_| BatchRename::new(items, existing, core_source()));
+            let pattern = pattern.to_string();
+            model.update(cx, |m, cx| m.update_rules(|r| r.pattern = pattern, cx));
+            let view = cx.new(|cx| BatchRenameDialog::new(model, window, cx));
+            crate::dialogs::show(window, cx, "Rename".into(), px(896.), view);
+        }
+        ("import", file) => crate::dialogs::marks_import::open(window, cx, Some(file.to_string())),
+        ("export", _) => crate::dialogs::marks_export::open(window, cx, folder),
+        ("settings", section) => {
+            // The page keeps the name: a debug tour's few words may live as long as the app.
+            let section: &'static str = Box::leak(section.to_string().into_boxed_str());
+            crate::components::settings::open_at(window, cx, Some(section));
+        }
+        (_, key) => {
+            let key: &'static str = Box::leak(key.to_string().into_boxed_str());
+            if let Ok(keystroke) = gpui_kit::gpui::Keystroke::parse(key) {
+                window.dispatch_keystroke(keystroke, cx);
+            }
+        }
+    });
+}
+
+/// A step that runs one of the window's own commands.
+fn fly_command_step(step: &str, cx: &mut App) {
+    if let (Some(main), Some(workspace)) = (startup::main_window(cx), startup::main_workspace(cx)) {
+        let _ = main.update(cx, |_, window, cx| match step {
+            "bump" => workspace.update(cx, |workspace, cx| workspace.nudge(0, true, window, cx)),
+            "look" => crate::components::preview::quick_look::toggle(window, cx),
+            "menu" => window.dispatch_action(Box::new(actions::ShowItemMenu), cx),
+            "tags" => window.dispatch_action(Box::new(actions::EditTags), cx),
+            "comment" => window.dispatch_action(Box::new(actions::EditComment), cx),
+            _ => window.dispatch_action(Box::new(actions::CommandPalette), cx),
+        });
+    }
+}
+
+/// A step that acts on the explorer: filter, sort, group, select, go somewhere or change the view.
+fn fly_explorer_step(step: &str, cx: &mut App) {
+    use glint_model::store::ViewMode;
+
+    // A name as settings write it (`label`, `tags`…) read as the sort key or the grouping it names.
+    fn named<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
+        serde_json::from_value(serde_json::Value::String(name.to_string())).ok()
+    }
+
     explorer::explorer(cx).update(cx, |e, cx| match step.split_once(':') {
         Some(("filter", text)) => e.set_filter(text, None, cx),
         Some(("sort", key)) => {
@@ -312,19 +333,32 @@ fn dispatch(cx: &mut AsyncApp, action: Box<dyn Action>) {
     });
 }
 
+/// Logs how a step went, with the folder's file names as evidence. Returns whether it went well.
+fn check(log: &mut Vec<String>, step: &str, ok: bool, folder: &Path) -> bool {
+    log.push(format!(
+        "{} {step}: {:?}",
+        if ok { "OK  " } else { "FAIL" },
+        names(folder)
+    ));
+    ok
+}
+
 async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
     let mut log = Vec::new();
-    let dir = folder.to_string_lossy().into_owned();
-    let check = |log: &mut Vec<String>, step: &str, ok: bool, folder: &Path| {
-        log.push(format!(
-            "{} {step}: {:?}",
-            if ok { "OK  " } else { "FAIL" },
-            names(folder)
-        ));
-        ok
-    };
+    if !ops_open(folder, cx, &mut log).await {
+        return log;
+    }
+    ops_copy_paste(folder, cx, &mut log).await;
+    if !ops_rename(folder, cx, &mut log).await {
+        return log;
+    }
+    ops_search(folder, cx, &mut log).await;
+    log
+}
 
-    // 1. The folder is open in the active tab.
+/// Step 1: the folder is open in the active tab.
+async fn ops_open(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> bool {
+    let dir = folder.to_string_lossy().into_owned();
     let target = dir.clone();
     cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx)));
     let opened = wait_for(cx, Duration::from_secs(10), |cx| {
@@ -335,11 +369,11 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
         })
     })
     .await;
-    if !check(&mut log, "open the folder", opened, folder) {
-        return log;
-    }
+    check(log, "open the folder", opened, folder)
+}
 
-    // 2. Everything selected, copied (Ctrl+C), pasted (Ctrl+V): Windows names the copies.
+/// Step 2: everything selected, copied (Ctrl+C), pasted (Ctrl+V): Windows names the copies.
+async fn ops_copy_paste(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) {
     cx.update(|cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             if let Some(rows) = e.active_tab().map(|t| t.rows.clone()) {
@@ -352,12 +386,15 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
         glint_core::shell::clipboard_paths().len() >= 2
     })
     .await;
-    check(&mut log, "copy to the clipboard", copied, folder);
+    check(log, "copy to the clipboard", copied, folder);
     dispatch(cx, Box::new(actions::Paste));
     let pasted = wait_for(cx, Duration::from_secs(15), |_| names(folder).len() >= 4).await;
-    check(&mut log, "paste", pasted, folder);
+    check(log, "paste", pasted, folder);
+}
 
-    // 3. a.txt renamed (F2, then the rename box's Enter), then the rename undone (Ctrl+Z).
+/// Step 3: a.txt renamed (F2, then the rename box's Enter), then the rename undone (Ctrl+Z). Returns false when the
+/// rename can't be undone, which ends the run.
+async fn ops_rename(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> bool {
     let a = folder.join("a.txt").to_string_lossy().into_owned();
     cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&a), cx)));
     dispatch(cx, Box::new(actions::Rename));
@@ -370,7 +407,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
         })
     })
     .await;
-    check(&mut log, "rename box opens", renaming, folder);
+    check(log, "rename box opens", renaming, folder);
     cx.update(|cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             let tab = e.active_tab_id();
@@ -378,7 +415,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
         });
     });
     let renamed = wait_for(cx, Duration::from_secs(10), |_| folder.join("renamed.txt").exists()).await;
-    check(&mut log, "rename", renamed, folder);
+    check(log, "rename", renamed, folder);
     // Windows renames before the operation returns and the explorer records its undo step: wait for the step,
     // or Ctrl+Z would take back the paste instead (a person can't press it that fast).
     let recorded = wait_for(cx, Duration::from_secs(5), |cx| {
@@ -390,17 +427,20 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
         })
     })
     .await;
-    if !check(&mut log, "the rename can be undone", recorded, folder) {
-        return log;
+    if !check(log, "the rename can be undone", recorded, folder) {
+        return false;
     }
     dispatch(cx, Box::new(actions::Undo));
     let undone = wait_for(cx, Duration::from_secs(10), |_| {
         folder.join("a.txt").exists() && !folder.join("renamed.txt").exists()
     })
     .await;
-    check(&mut log, "undo the rename", undone, folder);
+    check(log, "undo the rename", undone, folder);
+    true
+}
 
-    // 4. A search below the folder (as the address bar's Enter runs it) finds the two copies.
+/// Step 4: a search below the folder (as the address bar's Enter runs it) finds the two copies.
+async fn ops_search(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) {
     cx.update(|cx| {
         explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", &explorer::Wider::default(), cx).detach());
     });
@@ -422,6 +462,5 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
             .map(|find| format!("{} found by {} ({})", find.entries.len(), find.engine, find.error))
             .unwrap_or_default()
     });
-    check(&mut log, &format!("search: {how}"), found, folder);
-    log
+    check(log, &format!("search: {how}"), found, folder);
 }

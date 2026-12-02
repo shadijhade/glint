@@ -426,6 +426,115 @@ impl VersionsDialog {
             .accessibility_label(tip)
     }
 
+    /// The four actions of a row: Open, Compare, Restore a copy and Restore.
+    fn version_actions(&self, ix: usize, v: &Version, now: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let open = self.open_button(ix, v, cx);
+        let compare = (!v.gone).then(|| self.compare_button(ix, v, now));
+        let copy = Self::copy_button(ix, v, cx);
+        let restore = (!v.dir).then(|| Self::restore_button(ix, v, cx));
+        row()
+            .flex_none()
+            .gap(space(1.))
+            .child(open)
+            .children(compare)
+            .child(copy)
+            .children(restore)
+    }
+
+    /// Opens the folder in a new tab, or a read-only copy of the file.
+    fn open_button(&self, ix: usize, v: &Version, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (path, request, dir) = (v.path.clone(), self.on_request.clone(), v.dir);
+        Self::action(
+            ("versions-open", ix),
+            if v.dir {
+                IconName::FolderOpen
+            } else {
+                IconName::ExternalLink
+            },
+            t!("Open"),
+            if v.dir {
+                t!("Open the folder as it was, in a new tab")
+            } else {
+                t!("Open a read-only copy of it")
+            },
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if dir {
+                request(Request::OpenFolderInNewTab(path.clone()), window, cx);
+            } else {
+                this.versions.update(cx, |m, cx| m.open_file(path.clone(), cx));
+            }
+        }))
+    }
+
+    /// Compares the version with what is there now.
+    fn compare_button(&self, ix: usize, v: &Version, now: &str) -> impl IntoElement + use<> {
+        let (path, now, request, dir) = (v.path.clone(), now.to_string(), self.on_request.clone(), v.dir);
+        Self::action(
+            ("versions-compare", ix),
+            IconName::Columns2,
+            t!("Compare"),
+            if dir {
+                t!("This folder now beside how it was, compared")
+            } else {
+                t!("What changed in it since")
+            },
+        )
+        .on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            request(
+                if dir {
+                    Request::CompareFolders {
+                        now: now.clone(),
+                        then: path.clone(),
+                    }
+                } else {
+                    Request::CompareFiles {
+                        then: path.clone(),
+                        now: now.clone(),
+                    }
+                },
+                window,
+                cx,
+            );
+        })
+    }
+
+    /// Copies the version out beside what is there now.
+    fn copy_button(ix: usize, v: &Version, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let v = v.clone();
+        Self::action(
+            ("versions-copy", ix),
+            IconName::Copy,
+            t!("Restore a copy"),
+            t!("Copy it out beside what's there now, under a new name"),
+        )
+        .on_click(cx.listener(move |this, _, _, cx| this.versions.update(cx, |m, cx| m.restore(&v, false, cx))))
+    }
+
+    /// Puts the version back where it was, after asking when something is there now.
+    fn restore_button(ix: usize, v: &Version, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let v = v.clone();
+        Self::action(
+            ("versions-restore", ix),
+            IconName::ArchiveRestore,
+            t!("Restore"),
+            if v.gone {
+                t!("Put it back where it was")
+            } else {
+                t!("Put it back in place of what's there now")
+            },
+        )
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if v.gone {
+                this.versions.update(cx, |m, cx| m.restore(&v, true, cx));
+            } else {
+                this.replacing = Some(v.path.clone());
+                cx.notify();
+            }
+        }))
+    }
+
     fn version_row(
         &self,
         ix: usize,
@@ -445,9 +554,8 @@ impl VersionsDialog {
             )
         };
         let replacing = self.replacing.as_deref() == Some(v.path.as_str());
-        let (path, now) = (v.path.clone(), now.to_string());
 
-        let actions: AnyElement = if replacing {
+        let actions = if replacing {
             let v = v.clone();
             Self::replace_question(
                 ix,
@@ -457,101 +565,7 @@ impl VersionsDialog {
             )
             .into_any_element()
         } else {
-            let request = self.on_request.clone();
-            let open = {
-                let (path, request, dir) = (path.clone(), request.clone(), v.dir);
-                Self::action(
-                    ("versions-open", ix),
-                    if v.dir {
-                        IconName::FolderOpen
-                    } else {
-                        IconName::ExternalLink
-                    },
-                    t!("Open"),
-                    if v.dir {
-                        t!("Open the folder as it was, in a new tab")
-                    } else {
-                        t!("Open a read-only copy of it")
-                    },
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if dir {
-                        request(Request::OpenFolderInNewTab(path.clone()), window, cx);
-                    } else {
-                        this.versions.update(cx, |m, cx| m.open_file(path.clone(), cx));
-                    }
-                }))
-            };
-            let compare = (!v.gone).then(|| {
-                let (path, now, request, dir) = (path.clone(), now.clone(), request.clone(), v.dir);
-                Self::action(
-                    ("versions-compare", ix),
-                    IconName::Columns2,
-                    t!("Compare"),
-                    if dir {
-                        t!("This folder now beside how it was, compared")
-                    } else {
-                        t!("What changed in it since")
-                    },
-                )
-                .on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    request(
-                        if dir {
-                            Request::CompareFolders {
-                                now: now.clone(),
-                                then: path.clone(),
-                            }
-                        } else {
-                            Request::CompareFiles {
-                                then: path.clone(),
-                                now: now.clone(),
-                            }
-                        },
-                        window,
-                        cx,
-                    );
-                })
-            });
-            let copy = {
-                let v = v.clone();
-                Self::action(
-                    ("versions-copy", ix),
-                    IconName::Copy,
-                    t!("Restore a copy"),
-                    t!("Copy it out beside what's there now, under a new name"),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.versions.update(cx, |m, cx| m.restore(&v, false, cx))))
-            };
-            let restore = (!v.dir).then(|| {
-                let v = v.clone();
-                Self::action(
-                    ("versions-restore", ix),
-                    IconName::ArchiveRestore,
-                    t!("Restore"),
-                    if v.gone {
-                        t!("Put it back where it was")
-                    } else {
-                        t!("Put it back in place of what's there now")
-                    },
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if v.gone {
-                        this.versions.update(cx, |m, cx| m.restore(&v, true, cx));
-                    } else {
-                        this.replacing = Some(v.path.clone());
-                        cx.notify();
-                    }
-                }))
-            });
-            row()
-                .flex_none()
-                .gap(space(1.))
-                .child(open)
-                .children(compare)
-                .child(copy)
-                .children(restore)
-                .into_any_element()
+            self.version_actions(ix, v, now, cx).into_any_element()
         };
 
         row_start()
@@ -592,36 +606,18 @@ impl VersionsDialog {
             )
             .child(actions)
     }
-}
 
-impl Render for VersionsDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let model = self.versions.read(cx);
-        let path = model.path().to_string();
-        let versions = model.versions().to_vec();
-        let state = model.state().clone();
-        let name = Self::name_of(&path);
-        let near = versions.iter().any(|v| !v.exact);
-
-        let intro = div()
-            .text_size(theme::size::XS)
-            .text_color(t.muted_foreground)
-            .child(t!(
-                "As Windows' shadow copies kept it: restore points and backups. They're read-only; restoring copies out of them."
-            ));
-        let refresh = Button::new("versions-refresh")
-            .ghost()
-            .xsmall()
-            .icon(IconName::RefreshCw)
-            .loading(state == State::Loading && !versions.is_empty())
-            .tooltip(t!("Refresh (F5)"))
-            .accessibility_label(t!("Refresh"))
-            .on_click(cx.listener(|this, _, _, cx| this.versions.update(cx, Versions::load)));
-
-        let nothing = state == State::Ready && versions.is_empty();
-        let status: Option<AnyElement> = match &state {
-            State::Loading if versions.is_empty() => Some(
+    /// What stands in for the list: the spinner, the failure or the note that nothing is kept.
+    fn status(
+        state: &State,
+        no_versions: bool,
+        name: &str,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let nothing = *state == State::Ready && no_versions;
+        match state {
+            State::Loading if no_versions => Some(
                 col()
                     .id("versions-loading")
                     .role(Role::Status)
@@ -636,13 +632,13 @@ impl Render for VersionsDialog {
                 div()
                     .id("versions-error")
                     .role(Role::Alert)
-                    .aria_label(reason.clone())
+                    .aria_label(reason.to_string())
                     .test_support()
                     .py(space(12.))
                     .px(space(6.))
                     .text_center()
                     .text_color(t.destructive)
-                    .child(reason.clone())
+                    .child(reason.to_string())
                     .into_any_element(),
             ),
             _ if nothing => {
@@ -676,7 +672,36 @@ impl Render for VersionsDialog {
                 )
             }
             _ => None,
-        };
+        }
+    }
+}
+
+impl Render for VersionsDialog {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let model = self.versions.read(cx);
+        let path = model.path().to_string();
+        let versions = model.versions().to_vec();
+        let state = model.state().clone();
+        let name = Self::name_of(&path);
+        let near = versions.iter().any(|v| !v.exact);
+
+        let intro = div()
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(t!(
+                "As Windows' shadow copies kept it: restore points and backups. They're read-only; restoring copies out of them."
+            ));
+        let refresh = Button::new("versions-refresh")
+            .ghost()
+            .xsmall()
+            .icon(IconName::RefreshCw)
+            .loading(state == State::Loading && !versions.is_empty())
+            .tooltip(t!("Refresh (F5)"))
+            .accessibility_label(t!("Refresh"))
+            .on_click(cx.listener(|this, _, _, cx| this.versions.update(cx, Versions::load)));
+
+        let status = Self::status(&state, versions.is_empty(), &name, &t, cx);
 
         let list = (!versions.is_empty()).then(|| {
             col()

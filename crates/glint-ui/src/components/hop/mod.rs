@@ -556,60 +556,7 @@ impl Render for HopOverlay {
                 .collect();
             (typed, badges)
         };
-        let usage = t!("Type the letters on a badge to go there. Backspace takes one back. Escape cancels.");
-        let keys_row = || {
-            row_start()
-                .gap(space(1.))
-                .items_center()
-                .children(gpui_kit::Keystroke::parse("backspace").ok().map(Kbd::new))
-                .children(gpui_kit::Keystroke::parse("escape").ok().map(Kbd::new))
-        };
-        let banner = row_start()
-            .id("hop-usage")
-            .test_support()
-            .role(Role::Status)
-            .aria_label(usage.clone())
-            .absolute()
-            .bottom(crate::components::status_bar::HEIGHT + px(20.))
-            .left_0()
-            .right_0()
-            .justify_center()
-            .child(
-                row_start()
-                    .gap(space(2.))
-                    .px(space(3.))
-                    .py(space(1.5))
-                    .rounded(theme::size::RADIUS_LG)
-                    .bg(t.popover)
-                    .border_1()
-                    .border_color(t.stroke)
-                    .shadow(theme::elevation::floating(cx))
-                    .text_color(t.popover_foreground)
-                    .text_size(theme::size::SM)
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Hop")))
-                    .when(typed.is_empty(), |row| {
-                        row.child(div().text_color(t.muted_foreground).child(usage))
-                            .child(keys_row())
-                    })
-                    .when(!typed.is_empty(), |row| {
-                        row.child(row_start().gap(space(1.)).children(typed.chars().map(|ch| {
-                            div()
-                                .px(px(6.))
-                                .h(rems(1.25))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(theme::size::RADIUS_SM)
-                                .bg(t.primary)
-                                .text_color(t.primary_foreground)
-                                .font_family(theme::mono_font(cx))
-                                .text_size(theme::size::XS)
-                                .font_weight(FontWeight::BOLD)
-                                .child(SharedString::from(ch.to_ascii_uppercase().to_string()))
-                        })))
-                        .child(keys_row())
-                    }),
-            );
+        let banner = banner(&typed, &t, cx);
         let scrim = hsla(240. / 360., 0.2, 0.02, if t.dark { 0.16 } else { 0.06 });
         deferred(
             base.size_full()
@@ -642,6 +589,64 @@ impl Render for HopOverlay {
         .with_priority(crate::kit::Z_HOP)
         .into_any_element()
     }
+}
+
+/// The strip at the bottom: what to type, or what has been typed so far.
+fn banner(typed: &str, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
+    let usage = t!("Type the letters on a badge to go there. Backspace takes one back. Escape cancels.");
+    let keys_row = || {
+        row_start()
+            .gap(space(1.))
+            .items_center()
+            .children(gpui_kit::Keystroke::parse("backspace").ok().map(Kbd::new))
+            .children(gpui_kit::Keystroke::parse("escape").ok().map(Kbd::new))
+    };
+    row_start()
+        .id("hop-usage")
+        .test_support()
+        .role(Role::Status)
+        .aria_label(usage.clone())
+        .absolute()
+        .bottom(crate::components::status_bar::HEIGHT + px(20.))
+        .left_0()
+        .right_0()
+        .justify_center()
+        .child(
+            row_start()
+                .gap(space(2.))
+                .px(space(3.))
+                .py(space(1.5))
+                .rounded(theme::size::RADIUS_LG)
+                .bg(t.popover)
+                .border_1()
+                .border_color(t.stroke)
+                .shadow(theme::elevation::floating(cx))
+                .text_color(t.popover_foreground)
+                .text_size(theme::size::SM)
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Hop")))
+                .when(typed.is_empty(), |row| {
+                    row.child(div().text_color(t.muted_foreground).child(usage))
+                        .child(keys_row())
+                })
+                .when(!typed.is_empty(), |row| {
+                    row.child(row_start().gap(space(1.)).children(typed.chars().map(|ch| {
+                        div()
+                            .px(px(6.))
+                            .h(rems(1.25))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(theme::size::RADIUS_SM)
+                            .bg(t.primary)
+                            .text_color(t.primary_foreground)
+                            .font_family(theme::mono_font(cx))
+                            .text_size(theme::size::XS)
+                            .font_weight(FontWeight::BOLD)
+                            .child(SharedString::from(ch.to_ascii_uppercase().to_string()))
+                    })))
+                    .child(keys_row())
+                }),
+        )
 }
 
 /// How the layer describes itself to a screen reader.

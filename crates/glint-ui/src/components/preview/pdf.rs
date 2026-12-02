@@ -1488,55 +1488,9 @@ impl Render for PdfView {
         };
 
         let scroll = self.scroll.get();
-        let (vw, vh) = self.scroll.viewport();
-        let content_w = layout.width(vw);
-        let on_screen = layout.visible(scroll.y, scroll.y + vh);
-        let pages: Vec<AnyElement> = on_screen
-            .map(|i| {
-                let (w, h) = layout.extent(i);
-                let x = (content_w - w) / 2. - scroll.x;
-                let y = layout.top(i) - scroll.y;
-                let picture = self.drawn.get(&i).map(|d| d.image.clone());
-                div()
-                    .id(("pdf-page", i))
-                    .role(Role::Image)
-                    .aria_label(t!("Page {n}", n = i + 1))
-                    .test_support()
-                    .absolute()
-                    .left(px(x))
-                    .top(px(y))
-                    .w(px(w))
-                    .h(px(h))
-                    .bg(gpui_kit::rgb(PAGE_WHITE))
-                    .border_1()
-                    .border_color(t.border)
-                    .shadow_sm()
-                    .overflow_hidden()
-                    .map(|page| match picture {
-                        Some(image) => page.child(img(image).object_fit(ObjectFit::Fill).size_full()),
-                        None => page.child(centered_number(i + 1)),
-                    })
-                    .into_any_element()
-            })
-            .collect();
-
-        let area = self.scroll.clone();
-        let id = cx.entity_id();
-        let measuring = canvas(
-            move |bounds, window, _| {
-                if area.get().viewport != bounds {
-                    let resized = area.get().viewport.size != bounds.size;
-                    area.edit(|s| s.viewport = bounds);
-                    if resized {
-                        // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it counts.
-                        window.on_next_frame(move |_, cx| cx.notify(id));
-                    }
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
+        let (vw, _) = self.scroll.viewport();
+        let pages = self.page_views(layout, &t);
+        let measuring = self.measuring(cx);
 
         let overflows = scroll.content.0 > vw + 0.5;
         let area = div()
@@ -1568,6 +1522,65 @@ impl Render for PdfView {
 
         let find = self.finding.then(|| self.find_row(&t, cx));
         root.children(find).child(area).child(self.toolbar(&t, cx))
+    }
+}
+
+impl PdfView {
+    /// The pages in view, each at its place in the column and with its picture or, until that is drawn, its number.
+    fn page_views(&self, layout: &Layout, t: &theme::Tokens) -> Vec<AnyElement> {
+        let scroll = self.scroll.get();
+        let (viewport_width, viewport_height) = self.scroll.viewport();
+        let content_width = layout.width(viewport_width);
+        layout
+            .visible(scroll.y, scroll.y + viewport_height)
+            .map(|index| {
+                let (width, height) = layout.extent(index);
+                let x = (content_width - width) / 2. - scroll.x;
+                let y = layout.top(index) - scroll.y;
+                let picture = self.drawn.get(&index).map(|d| d.image.clone());
+                div()
+                    .id(("pdf-page", index))
+                    .role(Role::Image)
+                    .aria_label(t!("Page {n}", n = index + 1))
+                    .test_support()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(width))
+                    .h(px(height))
+                    .bg(gpui_kit::rgb(PAGE_WHITE))
+                    .border_1()
+                    .border_color(t.border)
+                    .shadow_sm()
+                    .overflow_hidden()
+                    .map(|page| match picture {
+                        Some(image) => page.child(img(image).object_fit(ObjectFit::Fill).size_full()),
+                        None => page.child(centered_number(index + 1)),
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    /// The canvas over the pages that measures their box, and asks for a frame when its size changes.
+    fn measuring(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let area = self.scroll.clone();
+        let id = cx.entity_id();
+        canvas(
+            move |bounds, window, _| {
+                if area.get().viewport != bounds {
+                    let resized = area.get().viewport.size != bounds.size;
+                    area.edit(|state| state.viewport = bounds);
+                    if resized {
+                        // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it counts.
+                        window.on_next_frame(move |_, cx| cx.notify(id));
+                    }
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_full()
     }
 }
 
@@ -1709,15 +1722,7 @@ impl PdfView {
         let current = self.current_page().unwrap_or(1);
         let zoom = self.zoom();
         let percent = format!("{}%", (zoom * 100.).round());
-        let small = |id: &'static str, glyph: IconName, label: SharedString, hint: SharedString| {
-            Button::new(id)
-                .ghost()
-                .small()
-                .icon(glyph)
-                .accessibility_label(label)
-                .tooltip(hint)
-        };
-        let previous = small(
+        let previous = tool_button(
             "pdf-previous",
             IconName::ChevronUp,
             t!("Previous page"),
@@ -1728,7 +1733,7 @@ impl PdfView {
             let n = this.current_page().unwrap_or(1);
             this.go_to_page(n.saturating_sub(1).max(1), cx);
         }));
-        let next = small(
+        let next = tool_button(
             "pdf-next",
             IconName::ChevronDown,
             t!("Next page"),
@@ -1740,11 +1745,11 @@ impl PdfView {
             this.go_to_page(n + 1, cx);
         }));
         let status: SharedString = t!("Page {n} of {count}", n = current, count = count);
-        let zoom_out = small("pdf-zoom-out", IconName::ZoomOut, t!("Zoom out"), t!("Zoom out (-)"))
+        let zoom_out = tool_button("pdf-zoom-out", IconName::ZoomOut, t!("Zoom out"), t!("Zoom out (-)"))
             .on_click(cx.listener(|this, _, _, cx| this.zoom_out(cx)));
-        let zoom_in = small("pdf-zoom-in", IconName::ZoomIn, t!("Zoom in"), t!("Zoom in (+)"))
+        let zoom_in = tool_button("pdf-zoom-in", IconName::ZoomIn, t!("Zoom in"), t!("Zoom in (+)"))
             .on_click(cx.listener(|this, _, _, cx| this.zoom_in(cx)));
-        let fit = small(
+        let fit = tool_button(
             "pdf-fit",
             IconName::MoveHorizontal,
             t!("Fit width"),
@@ -1752,7 +1757,7 @@ impl PdfView {
         )
         .selected(self.is_fit())
         .on_click(cx.listener(|this, _, _, cx| this.fit_width(cx)));
-        let find = small(
+        let find = tool_button(
             "pdf-find-toggle",
             IconName::Search,
             t!("Find"),
@@ -1760,7 +1765,7 @@ impl PdfView {
         )
         .selected(self.finding)
         .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx)));
-        let copy = small(
+        let copy = tool_button(
             "pdf-copy-text",
             if matches!(self.texts, Texts::Reading) && self.then == Some(Then::Copy) {
                 IconName::LoaderCircle
@@ -1794,33 +1799,49 @@ impl PdfView {
                     .flex_none()
                     .child(Input::new(&self.go_to).small().aria_label(t!("Go to page"))),
             )
-            .child(
-                div()
-                    .id("pdf-page-status")
-                    .role(Role::Status)
-                    .aria_label(status.clone())
-                    .test_support()
-                    .flex_none()
-                    .child(status),
-            )
+            .child(page_status(status))
             .child(next)
             .child(zoom_out)
-            .child(
-                div()
-                    .id("pdf-zoom-level")
-                    .role(Role::Status)
-                    .aria_label(t!("Zoom: {percent}", percent = percent.clone()))
-                    .test_support()
-                    .flex_none()
-                    .min_w(space(9.))
-                    .text_center()
-                    .child(percent),
-            )
+            .child(zoom_level(percent))
             .child(zoom_in)
             .child(fit)
             .child(find)
             .child(copy)
     }
+}
+
+/// One of the toolbar's icon buttons.
+fn tool_button(id: &'static str, glyph: IconName, label: SharedString, hint: SharedString) -> Button {
+    Button::new(id)
+        .ghost()
+        .small()
+        .icon(glyph)
+        .accessibility_label(label)
+        .tooltip(hint)
+}
+
+/// Which page is in view, as the toolbar says it.
+fn page_status(status: SharedString) -> impl IntoElement {
+    div()
+        .id("pdf-page-status")
+        .role(Role::Status)
+        .aria_label(status.clone())
+        .test_support()
+        .flex_none()
+        .child(status)
+}
+
+/// The zoom, as the toolbar says it.
+fn zoom_level(percent: String) -> impl IntoElement {
+    div()
+        .id("pdf-zoom-level")
+        .role(Role::Status)
+        .aria_label(t!("Zoom: {percent}", percent = percent.clone()))
+        .test_support()
+        .flex_none()
+        .min_w(space(9.))
+        .text_center()
+        .child(percent)
 }
 
 #[cfg(test)]

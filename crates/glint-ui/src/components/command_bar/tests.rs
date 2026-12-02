@@ -292,7 +292,7 @@ fn a_folder_with_nothing_selected_offers_new_and_paste_but_not_cut_copy_rename_o
     rig.go("C:\\Work");
     assert_eq!(rig.fold(), 0, "everything fits at 1400 px");
     let f = rig.facts();
-    assert!(f.in_folder && !f.read_only && !f.bin && !f.find && f.selected == 0);
+    assert!(f.folder.in_folder && !f.access.read_only && !f.access.bin && !f.shows.find && f.selected == 0);
 
     assert!(rig.enabled("New folder"));
     assert!(rig.enabled("Paste (Ctrl+V)"));
@@ -379,7 +379,7 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
     let mut rig = open(cx, false, 1000.);
     rig.go("C:\\Work\\pack.zip");
     let f = rig.facts();
-    assert!(f.read_only && !f.closed && !f.bin);
+    assert!(f.access.read_only && !f.access.closed && !f.access.bin);
     assert_eq!(f.whole_archive.as_deref(), Some("C:\\Work\\pack.zip"));
     assert!(rig.present("Read-only archive"));
     assert!(rig.present("Extract all"));
@@ -430,7 +430,7 @@ fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx
     });
     rig.cx.run_until_parked();
     rig.go(glint_model::paths::RECYCLE_BIN);
-    assert!(rig.facts().bin && rig.facts().read_only);
+    assert!(rig.facts().access.bin && rig.facts().access.read_only);
     assert!(!rig.present("New folder") && !rig.present("Cut (Ctrl+X)") && !rig.present("Tools"));
     assert!(rig.present("Restore") && rig.present("Empty the Recycle Bin"));
     // Nothing chosen: nothing to restore or delete.
@@ -459,7 +459,7 @@ fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tool
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1000.);
     // This PC is not a folder: nothing is made or pasted there, no map, no folder sizes.
-    assert!(!rig.facts().in_folder);
+    assert!(!rig.facts().folder.in_folder);
     for gone in [
         "New folder",
         "Paste (Ctrl+V)",
@@ -480,7 +480,7 @@ fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tool
         rig.cx.run_until_parked();
     }
     let f = rig.facts();
-    assert!(f.find, "a search is showing");
+    assert!(f.shows.find, "a search is showing");
     for gone in ["New folder", "Paste (Ctrl+V)", "Disk usage", "Folder sizes"] {
         assert!(!rig.present(gone), "{gone} can't act on a search's results");
     }
@@ -558,7 +558,7 @@ fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &m
     let tab = rig.cx.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     rig.cx.update(|_, cx| disk_usage::set(cx, tab, true));
     rig.settle();
-    assert!(rig.facts().mapped);
+    assert!(rig.facts().shows.mapped);
     let pressed = |rig: &mut Rig, label: &str| rig.find(label).and_then(|(_, _, on)| on);
     assert_eq!(pressed(&mut rig, "Disk usage"), Some(true));
     assert_eq!(
@@ -567,7 +567,7 @@ fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &m
         "neither view is pressed"
     );
     rig.click("view-list");
-    assert!(!rig.facts().mapped, "back to the files");
+    assert!(!rig.facts().shows.mapped, "back to the files");
     assert_eq!(pressed(&mut rig, "Disk usage"), Some(false));
     testing::set_rtl(false);
 }
@@ -581,7 +581,7 @@ fn in_two_panes_items_go_to_the_other_pane_and_compare_panes_flips(cx: &mut Test
     rig.go("C:\\Other");
     rig.act(Explorer::switch_pane);
     let f = rig.facts();
-    assert!(f.dual && f.other, "the other pane shows a folder");
+    assert!(f.panes.dual && f.panes.other, "the other pane shows a folder");
     assert!(
         !rig.present("Copy to the other pane"),
         "nothing is selected: nothing to send"
@@ -729,9 +729,9 @@ fn folder_facts() -> Facts {
     let mut f = Facts::none();
     f.tab = Some(TabId(1));
     f.path = "C:\\Work".into();
-    f.in_folder = true;
-    f.can_flat = true;
-    f.has_folders = true;
+    f.folder.in_folder = true;
+    f.folder.can_flat = true;
+    f.folder.has_folders = true;
     f
 }
 
@@ -768,7 +768,7 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
 
     // A running measure says Stop; the map says how to get back.
     let mut mapped = f.clone();
-    mapped.mapped = true;
+    mapped.shows.mapped = true;
     let nodes = menus::tools_menu(&mapped, &[], 4, true);
     assert_eq!(
         &labels(&nodes)[..2],
@@ -808,7 +808,7 @@ fn the_tools_are_greyed_in_a_read_only_place_and_a_remote_has_no_clean_up() {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut f = folder_facts();
-    f.read_only = true;
+    f.access.read_only = true;
     let nodes = menus::tools_menu(&f, &[], 0, false);
     let words = labels(&nodes);
     assert!(
@@ -826,7 +826,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     testing::set_rtl(false);
     let mut f = folder_facts();
     f.show_hidden = true;
-    f.dual = true;
+    f.panes.dual = true;
     let narrow = menus::view_menu(&f, 3);
     assert_eq!(
         labels(&narrow),
@@ -836,7 +836,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     assert_eq!(entry(&narrow, FLAT).hint.as_deref(), Some("Ctrl+B"));
     assert!(!entry(&narrow, FLAT).disabled && entry(&narrow, FLAT).check == Some(false));
     let mut shown = f.clone();
-    shown.flat = true;
+    shown.shows.flat = true;
     assert_eq!(entry(&menus::view_menu(&shown, 3), FLAT).check, Some(true));
     assert!(
         !labels(&menus::view_menu(&Facts::none(), 3))
@@ -868,7 +868,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     // Where views can't be chosen (This PC) they are not offered; a map unchecks them.
     let pc = Facts::none();
     assert!(!labels(&menus::view_menu(&pc, 5)).iter().any(|row| row == "List"));
-    f.mapped = true;
+    f.shows.mapped = true;
     assert_eq!(entry(&menus::view_menu(&f, 5), "List").check, Some(false));
 }
 
@@ -891,8 +891,8 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     assert!(entry(&nodes, "Delete").danger);
 
     f.selected = 3;
-    f.dual = true;
-    f.other = true;
+    f.panes.dual = true;
+    f.panes.other = true;
     f.pair = Some(Pair {
         left: "C:\\a\\x.txt".into(),
         left_name: "x.txt".into(),
@@ -916,7 +916,7 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     );
     assert!(!entry(&nodes, "Copy to the other pane").disabled);
     // Read-only: only Copy (extracted) stays.
-    f.read_only = true;
+    f.access.read_only = true;
     let nodes = menus::edits_menu(&f);
     assert!(entry(&nodes, "Cut").disabled && entry(&nodes, "Paste").disabled);
     assert!(entry(&nodes, "Delete").disabled && entry(&nodes, "Rename 3 items").disabled);
@@ -1449,7 +1449,10 @@ fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &m
 fn the_baskets_menu_offers_the_four_jobs_lists_what_is_in_it_and_can_be_emptied() {
     let _guard = testing::lock();
     let here = Facts {
-        in_folder: true,
+        folder: facts::FolderFacts {
+            in_folder: true,
+            ..facts::FolderFacts::default()
+        },
         ..Facts::none()
     };
     let items: Vec<String> = (0..15).map(|n| format!("C:\\Work\\file{n}.txt")).collect();
@@ -1744,7 +1747,7 @@ fn a_plain_folder_shows_what_acts_here_and_a_folder_of_only_files_has_no_folder_
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");
-    assert!(rig.facts().has_folders);
+    assert!(rig.facts().folder.has_folders);
     let all = [
         "new-folder",
         "paste",
@@ -1758,7 +1761,7 @@ fn a_plain_folder_shows_what_acts_here_and_a_folder_of_only_files_has_no_folder_
     assert_eq!(shown(&mut rig, &all), all);
     // No folder inside: nothing for Folder sizes to measure; the map still has files to show.
     rig.go("C:\\Other");
-    assert!(!rig.facts().has_folders);
+    assert!(!rig.facts().folder.has_folders);
     let here = shown(&mut rig, &all);
     assert!(
         !here.contains(&"folder-sizes") && here.contains(&"disk-usage"),

@@ -286,6 +286,217 @@ fn last_name(path: &str) -> &str {
 }
 
 impl CopyQueue {
+    /// The job's title and its status line, with the whole route in a tooltip.
+    fn job_words(
+        key: usize,
+        title: &SharedString,
+        status: &SharedString,
+        from_to: &SharedString,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + use<> {
+        col()
+            .id(("copy-queue-words", key))
+            .flex_1()
+            .min_w_0()
+            .align_start()
+            .tooltip({
+                let from_to = from_to.clone();
+                move |window, cx| tooltip(from_to.clone(), window, cx)
+            })
+            .child(
+                div()
+                    .max_w_full()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(isolate(title.clone())),
+            )
+            .child(
+                div()
+                    .max_w_full()
+                    .truncate()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(isolate(status.clone())),
+            )
+    }
+
+    /// Pause or resume, and cancel: for a job that has not ended.
+    fn job_buttons(job: &JobView, key: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let id = job.id;
+        let paused = job.state == "paused";
+        let asking = job.state == "asking";
+        let toggle = if paused {
+            Button::new(("copy-queue-resume", key))
+                .ghost()
+                .small()
+                .icon(IconName::Play)
+                .accessibility_label(t!("Resume"))
+                .tooltip(t!("Resume"))
+                .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Resume(id), cx)))
+        } else {
+            Button::new(("copy-queue-pause", key))
+                .ghost()
+                .small()
+                .icon(IconName::Pause)
+                .accessibility_label(t!("Pause"))
+                .tooltip(t!("Pause: a file half-copied waits where it is"))
+                .disabled(asking)
+                .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Pause(id), cx)))
+        };
+        let cancel = Button::new(("copy-queue-cancel", key))
+            .ghost()
+            .small()
+            .icon(IconName::X)
+            .accessibility_label(t!("Cancel"))
+            .tooltip(t!("Cancel: what's copied stays, a file half-copied goes"))
+            .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Cancel(id), cx)));
+        row_start().flex_none().gap(space(0.5)).child(toggle).child(cancel)
+    }
+
+    /// The progress bar of a job that has not ended, sliding from where it was to where it is.
+    fn job_bar(
+        job: &JobView,
+        key: usize,
+        title: &SharedString,
+        share: f64,
+        (slide_from, slide_to, version): (f32, f32, u32),
+        reduce: bool,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + use<> {
+        let fill = if job.state == "paused" { t.warning } else { t.primary };
+        row_start()
+            .id(("copy-queue-progress", key))
+            .role(Role::ProgressIndicator)
+            .aria_label(t!(
+                "{title}: {n}%",
+                title = title.clone(),
+                n = saturating_u64(share.round())
+            ))
+            .test_support()
+            .h(space(1.5))
+            .w_full()
+            .overflow_hidden()
+            .rounded_full()
+            .bg(t.muted)
+            .child(
+                div()
+                    .id(("copy-queue-fill", key))
+                    .h_full()
+                    .w(relative(slide_to))
+                    .rounded_full()
+                    .bg(fill)
+                    // Slides from where the bar was to where it is, once for each news of core's.
+                    .with_animation(
+                        ("copy-queue-slide", key * 65_536 + version as usize),
+                        Animation::new(SLIDE),
+                        move |fill, delta| {
+                            let delta = if reduce { 1.0 } else { delta };
+                            fill.w(relative(slide_from + (slide_to - slide_from) * delta))
+                        },
+                    ),
+            )
+    }
+
+    /// The pill that stands for the closed panel: the share done, or that the queue asks.
+    fn pill(running: &[&JobView], asking: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let bytes: u64 = running.iter().map(|j| j.bytes).sum();
+        let done: u64 = running.iter().map(|j| j.bytes_done).sum();
+        let label = if asking {
+            t!("The copy queue asks you")
+        } else {
+            let percent = if bytes > 0 {
+                saturating_u64((done as f64 / bytes as f64 * 100.0).round())
+            } else {
+                0
+            };
+            t!("Copy queue · {n}%", n = percent)
+        };
+        frame()
+            .child(
+                Button::new("copy-queue-pill")
+                    .outline()
+                    .small()
+                    .rounded_full()
+                    .icon(IconName::Copy)
+                    .label(label.clone())
+                    .accessibility_label(label)
+                    // "7%" to "100%" must not move the pill's start edge.
+                    .min_w(space(38.))
+                    .when(asking, |b| b.border_color(t.warning))
+                    .on_click(cx.listener(|this, _, _, cx| this.show(cx))),
+            )
+            .into_any_element()
+    }
+
+    /// The panel's title, how many jobs run and the button that clears the finished ones.
+    fn header(
+        &self,
+        running: &[&JobView],
+        asking: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let any_finished = self.jobs.iter().any(finished);
+
+        let subtitle = if running.is_empty() {
+            t!("All done")
+        } else if asking {
+            t!("Waiting for your answer")
+        } else {
+            t!("{n} running", n = format_count(running.len()))
+        };
+        let mut tools: Vec<AnyElement> = Vec::new();
+        if any_finished {
+            tools.push(
+                tool_button(
+                    "copy-queue-clear",
+                    IconName::BrushCleaning,
+                    t!("Clear finished"),
+                    t!("Clear finished: take the ended jobs off the list"),
+                    cx.listener(|this, _, _, cx| this.send(Command::Clear, cx)),
+                )
+                .into_any_element(),
+            );
+        }
+        header_row(
+            Header {
+                close_id: "copy-queue-hide".into(),
+                glyph: IconName::ShieldCheck,
+                title: t!("Copy queue"),
+                subtitle: Some(subtitle),
+                tools,
+                close_name: Some(t!("Hide the copy queue")),
+            },
+            cx.listener(|this, _, _, cx| this.hide(cx)),
+            t,
+        )
+        .px(space(3.))
+        .py(space(2.))
+        .border_b_1()
+        .border_color(t.border)
+    }
+
+    /// One card for each job.
+    fn job_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let last = self.jobs.len().saturating_sub(1);
+        let cards: Vec<AnyElement> = self
+            .jobs
+            .iter()
+            .enumerate()
+            .map(|(i, job)| self.job_card(job, i == last, cx).into_any_element())
+            .collect();
+
+        col()
+            .id("copy-queue-jobs")
+            .role(Role::List)
+            .aria_label(t!("Jobs"))
+            .test_support()
+            .flex_1()
+            .min_h_0()
+            .children(cards)
+            .overflow_y_scrollbar()
+    }
+
     /// One job: title, status, its buttons, the bar, the file it's on, the question, the errors.
     fn job_card(&self, job: &JobView, last: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -313,61 +524,9 @@ impl CopyQueue {
         .flex_none()
         .text_color(t.primary);
 
-        let words = col()
-            .id(("copy-queue-words", key))
-            .flex_1()
-            .min_w_0()
-            .align_start()
-            .tooltip({
-                let from_to = from_to.clone();
-                move |window, cx| tooltip(from_to.clone(), window, cx)
-            })
-            .child(
-                div()
-                    .max_w_full()
-                    .truncate()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(isolate(title.clone())),
-            )
-            .child(
-                div()
-                    .max_w_full()
-                    .truncate()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(isolate(status.clone())),
-            );
+        let words = Self::job_words(key, &title, &status, &from_to, &t);
 
-        let buttons = (!over).then(|| {
-            let paused = job.state == "paused";
-            let asking = job.state == "asking";
-            let toggle = if paused {
-                Button::new(("copy-queue-resume", key))
-                    .ghost()
-                    .small()
-                    .icon(IconName::Play)
-                    .accessibility_label(t!("Resume"))
-                    .tooltip(t!("Resume"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Resume(id), cx)))
-            } else {
-                Button::new(("copy-queue-pause", key))
-                    .ghost()
-                    .small()
-                    .icon(IconName::Pause)
-                    .accessibility_label(t!("Pause"))
-                    .tooltip(t!("Pause: a file half-copied waits where it is"))
-                    .disabled(asking)
-                    .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Pause(id), cx)))
-            };
-            let cancel = Button::new(("copy-queue-cancel", key))
-                .ghost()
-                .small()
-                .icon(IconName::X)
-                .accessibility_label(t!("Cancel"))
-                .tooltip(t!("Cancel: what's copied stays, a file half-copied goes"))
-                .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Cancel(id), cx)));
-            row_start().flex_none().gap(space(0.5)).child(toggle).child(cancel)
-        });
+        let buttons = (!over).then(|| Self::job_buttons(job, key, cx));
 
         let done_mark = (over && job.state == "done" && job.errors.is_empty()).then(|| {
             icon(IconName::CircleCheck)
@@ -384,40 +543,7 @@ impl CopyQueue {
             .children(buttons)
             .children(done_mark);
 
-        let bar = (!over).then(|| {
-            let fill = if job.state == "paused" { t.warning } else { t.primary };
-            row_start()
-                .id(("copy-queue-progress", key))
-                .role(Role::ProgressIndicator)
-                .aria_label(t!(
-                    "{title}: {n}%",
-                    title = title.clone(),
-                    n = saturating_u64(share.round())
-                ))
-                .test_support()
-                .h(space(1.5))
-                .w_full()
-                .overflow_hidden()
-                .rounded_full()
-                .bg(t.muted)
-                .child(
-                    div()
-                        .id(("copy-queue-fill", key))
-                        .h_full()
-                        .w(relative(slide_to))
-                        .rounded_full()
-                        .bg(fill)
-                        // Slides from where the bar was to where it is, once for each news of core's.
-                        .with_animation(
-                            ("copy-queue-slide", key * 65_536 + version as usize),
-                            Animation::new(SLIDE),
-                            move |fill, delta| {
-                                let delta = if reduce { 1.0 } else { delta };
-                                fill.w(relative(slide_from + (slide_to - slide_from) * delta))
-                            },
-                        ),
-                )
-        });
+        let bar = (!over).then(|| Self::job_bar(job, key, &title, share, (slide_from, slide_to, version), reduce, &t));
 
         let current = job.current.clone().filter(|c| !over && !c.is_empty()).map(|current| {
             div()
@@ -598,6 +724,18 @@ impl CopyQueue {
     }
 }
 
+/// The row over the bottom end corner of the window, above the status bar (`fixed end-4 bottom-10`).
+fn frame() -> Div {
+    row_start()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom(space(10.))
+        .px(space(4.))
+        .justify_end()
+        .items_end()
+}
+
 impl Render for CopyQueue {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.jobs.is_empty() {
@@ -607,109 +745,18 @@ impl Render for CopyQueue {
         let running: Vec<&JobView> = self.jobs.iter().filter(|j| !finished(j)).collect();
         let asking = running.iter().any(|j| j.state == "asking");
 
-        // Over the bottom end corner of the window, above the status bar (`fixed end-4 bottom-10`).
-        let frame = || {
-            row_start()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom(space(10.))
-                .px(space(4.))
-                .justify_end()
-                .items_end()
-        };
-
         if !self.open {
             if running.is_empty() {
                 return div().into_any_element();
             }
-            let bytes: u64 = running.iter().map(|j| j.bytes).sum();
-            let done: u64 = running.iter().map(|j| j.bytes_done).sum();
-            let label = if asking {
-                t!("The copy queue asks you")
-            } else {
-                let percent = if bytes > 0 {
-                    saturating_u64((done as f64 / bytes as f64 * 100.0).round())
-                } else {
-                    0
-                };
-                t!("Copy queue · {n}%", n = percent)
-            };
-            return frame()
-                .child(
-                    Button::new("copy-queue-pill")
-                        .outline()
-                        .small()
-                        .rounded_full()
-                        .icon(IconName::Copy)
-                        .label(label.clone())
-                        .accessibility_label(label)
-                        // "7%" to "100%" must not move the pill's start edge.
-                        .min_w(space(38.))
-                        .when(asking, |b| b.border_color(t.warning))
-                        .on_click(cx.listener(|this, _, _, cx| this.show(cx))),
-                )
-                .into_any_element();
+            return Self::pill(&running, asking, &t, cx);
         }
 
         let viewport = window.viewport_size();
         let margin = window.rem_size() * 2.;
-        let any_finished = self.jobs.iter().any(finished);
-        let last = self.jobs.len().saturating_sub(1);
+        let header = self.header(&running, asking, &t, cx);
 
-        let subtitle = if running.is_empty() {
-            t!("All done")
-        } else if asking {
-            t!("Waiting for your answer")
-        } else {
-            t!("{n} running", n = format_count(running.len()))
-        };
-        let mut tools: Vec<AnyElement> = Vec::new();
-        if any_finished {
-            tools.push(
-                tool_button(
-                    "copy-queue-clear",
-                    IconName::BrushCleaning,
-                    t!("Clear finished"),
-                    t!("Clear finished: take the ended jobs off the list"),
-                    cx.listener(|this, _, _, cx| this.send(Command::Clear, cx)),
-                )
-                .into_any_element(),
-            );
-        }
-        let header = header_row(
-            Header {
-                close_id: "copy-queue-hide".into(),
-                glyph: IconName::ShieldCheck,
-                title: t!("Copy queue"),
-                subtitle: Some(subtitle),
-                tools,
-                close_name: Some(t!("Hide the copy queue")),
-            },
-            cx.listener(|this, _, _, cx| this.hide(cx)),
-            &t,
-        )
-        .px(space(3.))
-        .py(space(2.))
-        .border_b_1()
-        .border_color(t.border);
-
-        let cards: Vec<AnyElement> = self
-            .jobs
-            .iter()
-            .enumerate()
-            .map(|(i, job)| self.job_card(job, i == last, cx).into_any_element())
-            .collect();
-
-        let list = col()
-            .id("copy-queue-jobs")
-            .role(Role::List)
-            .aria_label(t!("Jobs"))
-            .test_support()
-            .flex_1()
-            .min_h_0()
-            .children(cards)
-            .overflow_y_scrollbar();
+        let jobs = self.job_list(cx);
 
         frame()
             .child(
@@ -747,7 +794,7 @@ impl Render for CopyQueue {
                     .text_start()
                     .shadow_lg()
                     .child(header)
-                    .child(list),
+                    .child(jobs),
             )
             .into_any_element()
     }

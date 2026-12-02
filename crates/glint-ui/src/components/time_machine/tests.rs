@@ -237,7 +237,7 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
 
     // The fast source's stops are on the rail and the newest is read, with the other still pending.
     let state = tab_state(&mut visual, tab);
-    assert!(state.moments_loading, "a source has not answered yet");
+    assert!(state.loading.moments, "a source has not answered yet");
     assert_eq!(state.moments.len(), 2);
     assert_eq!(state.selected_moment().map(|m| m.id.as_str()), Some("vss-b"));
     assert_eq!(
@@ -255,7 +255,7 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
     open_gate.send_blocking(()).unwrap();
     visual.run_until_parked();
     let state = tab_state(&mut visual, tab);
-    assert!(!state.moments_loading);
+    assert!(!state.loading.moments);
     let ids: Vec<_> = state.moments.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, ["usn-old", "vss-a", "vss-b", "usn-new"], "merged, oldest first");
     assert_eq!(
@@ -293,7 +293,7 @@ fn stepping_back_and_forth_shows_kept_stops_at_once_and_reads_each_stop_once(cx:
     let cached_step = start.elapsed();
     let state = tab_state(&mut visual, tab);
     assert_eq!(
-        (state.selected, state.entries_loading, state.entries.len()),
+        (state.selected, state.loading.entries, state.entries.len()),
         (4, false, 2)
     );
     assert_eq!(reads.load(Ordering::SeqCst), 2, "a kept stop is not read again");
@@ -303,7 +303,7 @@ fn stepping_back_and_forth_shows_kept_stops_at_once_and_reads_each_stop_once(cx:
     // Back and forth over kept stops reads nothing more.
     for delta in [-1, 1, 1, -1] {
         visual.update(|_, cx| model.update(cx, |m, cx| m.step_moment(tab, delta, None, cx)));
-        assert!(!tab_state(&mut visual, tab).entries_loading);
+        assert!(!tab_state(&mut visual, tab).loading.entries);
         visual.run_until_parked();
     }
     assert!(
@@ -314,10 +314,10 @@ fn stepping_back_and_forth_shows_kept_stops_at_once_and_reads_each_stop_once(cx:
     // A jump to a stop nobody read ahead has to be read: it shows "Reading…" until the read lands.
     let start = Instant::now();
     visual.update(|_, cx| model.update(cx, |m, cx| m.jump_moment(tab, true, cx)));
-    assert!(tab_state(&mut visual, tab).entries_loading);
+    assert!(tab_state(&mut visual, tab).loading.entries);
     visual.run_until_parked();
     let uncached_step = start.elapsed();
-    assert!(!tab_state(&mut visual, tab).entries_loading);
+    assert!(!tab_state(&mut visual, tab).loading.entries);
     println!("time machine step: kept stop {cached_step:?} (shown in the same update), unread stop {uncached_step:?}");
 }
 
@@ -386,7 +386,7 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
         moment("m0", base, MomentSource::VssShadow),
     ]);
     let reads = fake.reads.clone();
-    let (view, mut visual, tab, _) = open(cx, fake.source());
+    let (_view, mut visual, tab, _) = open(cx, fake.source());
     visual.update(TestWindowExt::render_frame);
     assert_eq!(tab_state(&mut visual, tab).selected, 4);
 
@@ -409,9 +409,8 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
         at(&mut visual, 1),
         at(&mut visual, 0),
     );
-    let detents =
-        |view: &Entity<TimeMachineView>, visual: &mut VisualTestContext| view.read_with(visual, |v, _| v.detents);
-    let before = detents(&view, &mut visual);
+    let detents = || DETENTS.with(std::cell::Cell::get);
+    let before = detents();
 
     // Press on the newest stop (nothing changes), drag across 3, 1 and onto the oldest.
     visual.update(|window, cx| {
@@ -425,17 +424,13 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
         0,
         "the playhead is on the stop the pointer is nearest"
     );
-    assert_eq!(
-        detents(&view, &mut visual) - before,
-        3,
-        "one detent for each stop it landed on"
-    );
+    assert_eq!(detents() - before, 3, "one detent for each stop it landed on");
     // The sweep read nothing but where it rests: the stops crossed were not read one by one.
     let reads_during = reads.load(Ordering::SeqCst);
     visual.update(|window, cx| window.pointer_up(p0, MouseButton::Left, cx));
     visual.run_until_parked();
     let state = tab_state(&mut visual, tab);
-    assert!(!state.entries_loading && !state.deferred);
+    assert!(!state.loading.entries && !state.deferred);
     assert_eq!(state.entries.len(), 2);
     assert!(
         reads.load(Ordering::SeqCst) - reads_during <= 2,

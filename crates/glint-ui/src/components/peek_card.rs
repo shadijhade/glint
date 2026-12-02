@@ -346,6 +346,86 @@ impl PeekHost {
     }
 }
 
+/// The folder's picture: a known folder's own, or a plain one.
+fn folder_art(known: Option<KnownId>, cx: &App) -> Div {
+    if let Some(id) = known {
+        crate::art::known_folder(id, px(20.), cx)
+    } else {
+        use glint_model::entries::{RawEntry, with_details};
+        use glint_model::file_types::kind_of;
+        let entry = with_details(
+            RawEntry {
+                dir: true,
+                ..Default::default()
+            },
+            "",
+        );
+        let color = theme::kind_tone(kind_of(&entry), cx).color;
+        crate::art::folder(px(20.), color, None, cx)
+    }
+}
+
+/// The folder's make-up as a band of its kinds' colors over the words that count them.
+fn facts_block(facts: &Facts, arrival: u64, reduce: bool, t: &theme::Tokens) -> AnyElement {
+    let band = row_start()
+        .id("peek-card-band")
+        .w_full()
+        .h(px(4.))
+        .gap(px(1.))
+        .children(facts.band.iter().map(|(color, share)| {
+            div()
+                .h_full()
+                .flex_shrink(1.)
+                .w(relative(*share))
+                .rounded_full()
+                .bg(*color)
+        }));
+    let words = div()
+        .id("peek-card-words")
+        .max_w_full()
+        .truncate()
+        .text_size(theme::size::XS)
+        .text_color(t.muted_foreground)
+        .child(crate::kit::rtl_line(facts.words.clone()));
+    let inner = col().w_full().gap(space(1.)).child(band).child(words);
+    if reduce || arrival <= 1 {
+        inner.into_any_element()
+    } else {
+        inner
+            .with_animation(
+                ("peek-card-facts-in", arrival),
+                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
+                |el, delta| el.opacity(0.35 + 0.65 * delta),
+            )
+            .into_any_element()
+    }
+}
+
+/// The line that says what a click does, under a rule.
+fn hint_row(hint: SharedString, rtl: bool, t: &theme::Tokens) -> Stateful<Div> {
+    row_start()
+        .id("peek-card-hint")
+        .w_full()
+        .pt(space(1.))
+        .mt(space(0.5))
+        .border_t_1()
+        .border_color(t.stroke)
+        .items_center()
+        .gap(space(1.))
+        .text_size(theme::size::XS)
+        .text_color(t.muted_foreground)
+        .child(
+            icon(if rtl {
+                IconName::ChevronLeft
+            } else {
+                IconName::ChevronRight
+            })
+            .size_3()
+            .flex_none(),
+        )
+        .child(div().flex_1().min_w_0().truncate().child(hint))
+}
+
 impl Render for PeekHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // GPUI says nothing when an element stops being drawn (a tab closed or shown, the crumbs of a folder left), so
@@ -374,55 +454,11 @@ impl Render for PeekHost {
         let label = Self::describe(shown);
         let reduce = cx.reduce_motion();
         let facts_arrival = shown.facts_arrival;
-        let folder_art = if let Some(id) = shown.known {
-            crate::art::known_folder(id, px(20.), cx)
-        } else {
-            use glint_model::entries::{RawEntry, with_details};
-            use glint_model::file_types::kind_of;
-            let entry = with_details(
-                RawEntry {
-                    dir: true,
-                    ..Default::default()
-                },
-                "",
-            );
-            let color = theme::kind_tone(kind_of(&entry), cx).color;
-            crate::art::folder(px(20.), color, None, cx)
-        };
-        let facts_block = shown.facts.as_ref().map(|facts| {
-            let band = row_start()
-                .id("peek-card-band")
-                .w_full()
-                .h(px(4.))
-                .gap(px(1.))
-                .children(facts.band.iter().map(|(color, share)| {
-                    div()
-                        .h_full()
-                        .flex_shrink(1.)
-                        .w(relative(*share))
-                        .rounded_full()
-                        .bg(*color)
-                }));
-            let words = div()
-                .id("peek-card-words")
-                .max_w_full()
-                .truncate()
-                .text_size(theme::size::XS)
-                .text_color(t.muted_foreground)
-                .child(crate::kit::rtl_line(facts.words.clone()));
-            let inner = col().w_full().gap(space(1.)).child(band).child(words);
-            if reduce || facts_arrival <= 1 {
-                inner.into_any_element()
-            } else {
-                inner
-                    .with_animation(
-                        ("peek-card-facts-in", facts_arrival),
-                        Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                        |el, delta| el.opacity(0.35 + 0.65 * delta),
-                    )
-                    .into_any_element()
-            }
-        });
+        let folder_art = folder_art(shown.known, cx);
+        let facts_block = shown
+            .facts
+            .as_ref()
+            .map(|facts| facts_block(facts, facts_arrival, reduce, &t));
         let arrival = shown.arrival;
         let display_path = elide_middle(&shown.target.path, 48);
         let card = col()
@@ -469,29 +505,7 @@ impl Render for PeekHost {
                     .child(crate::kit::isolate(display_path)),
             )
             .children(facts_block)
-            .children(shown.target.hint.clone().map(|hint| {
-                row_start()
-                    .id("peek-card-hint")
-                    .w_full()
-                    .pt(space(1.))
-                    .mt(space(0.5))
-                    .border_t_1()
-                    .border_color(t.stroke)
-                    .items_center()
-                    .gap(space(1.))
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(
-                        icon(if rtl {
-                            IconName::ChevronLeft
-                        } else {
-                            IconName::ChevronRight
-                        })
-                        .size_3()
-                        .flex_none(),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(hint))
-            }));
+            .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, &t)));
         let card = if reduce {
             card.into_any_element()
         } else {

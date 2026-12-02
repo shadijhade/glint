@@ -432,22 +432,22 @@ impl PictureView {
         let rel_x = (at.x - rect.origin.x) / rect.size.width;
         let rel_y = (at.y - rect.origin.y) / rect.size.height;
         let bytes = ready.image.as_bytes(0)?;
-        let (w, h) = (i64::from(ready.width), i64::from(ready.height));
-        if w == 0 || h == 0 {
+        let (width, height) = (i64::from(ready.width), i64::from(ready.height));
+        if width == 0 || height == 0 {
             return None;
         }
-        let px_x = glint_model::num::saturating_i64((rel_x * ready.width as f32).floor()).clamp(0, w - 1);
-        let px_y = glint_model::num::saturating_i64((rel_y * ready.height as f32).floor()).clamp(0, h - 1);
+        let px_x = glint_model::num::saturating_i64((rel_x * ready.width as f32).floor()).clamp(0, width - 1);
+        let px_y = glint_model::num::saturating_i64((rel_y * ready.height as f32).floor()).clamp(0, height - 1);
         let at_pixel = |x: i64, y: i64| -> u32 {
-            if x < 0 || y < 0 || x >= w || y >= h {
+            if x < 0 || y < 0 || x >= width || y >= height {
                 return 0;
             }
-            let Ok(i) = usize::try_from((y * w + x) * 4) else {
+            let Ok(start) = usize::try_from((y * width + x) * 4) else {
                 return 0;
             };
             // GPUI keeps pictures as BGRA.
-            match bytes.get(i..i + 3) {
-                Some([b, g, r]) => u32::from(*r) << 16 | u32::from(*g) << 8 | u32::from(*b),
+            match bytes.get(start..start + 3) {
+                Some([blue, green, red]) => u32::from(*red) << 16 | u32::from(*green) << 8 | u32::from(*blue),
                 _ => 0,
             }
         };
@@ -677,32 +677,12 @@ pub fn fit(natural: (f32, f32), area: (f32, f32)) -> (f32, f32) {
 
 // ---- Drawing --------------------------------------------------------------------------------------------
 
-impl Render for PictureView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        release_retired(window);
-        let t = theme::tokens(cx).clone();
-        let ready = match &self.load {
-            Load::Loading => return self.waiting.clone().into_any_element(),
-            Load::Failed(note) => return big_icon(&self.entry, Some(note.clone()), None, cx).into_any_element(),
-            Load::Ready(ready) => ready.clone(),
-        };
-        let area = self.area.get();
-        let (fw, fh) = fit(
-            (ready.width as f32, ready.height as f32),
-            (f32::from(area.width), f32::from(area.height)),
-        );
-        let (frame_w, frame_h) = (px(fw), px(fh));
-        let zoom = self.zoom;
-        let (img_w, img_h) = (frame_w * zoom, frame_h * zoom);
-        let (left, top) = ((frame_w - img_w) / 2. + self.pan.x, (frame_h - img_h) / 2. + self.pan.y);
-        let view = cx.entity();
+impl PictureView {
+    /// The canvas over the picture's area that measures it, and asks for a frame when its size changes.
+    fn measuring(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let area_cell = self.area.clone();
-        let frame_cell = self.frame.clone();
-        let id = view.entity_id();
-        let backdrop = self.backdrop;
-        let checks = t.muted;
-        let cursor_crosshair = self.loupe_on;
-        let measuring = canvas(
+        let id = cx.entity_id();
+        canvas(
             move |bounds, window, _| {
                 if area_cell.get() != bounds.size {
                     area_cell.set(bounds.size);
@@ -713,46 +693,25 @@ impl Render for PictureView {
             |_, (), _, _| {},
         )
         .absolute()
-        .size_full();
-        let backdrop_layer = canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| match backdrop {
-                Backdrop::Dark => window.paint_quad(fill(bounds, gpui_kit::rgb(DARK_BACKDROP))),
-                Backdrop::Light => window.paint_quad(fill(bounds, gpui_kit::rgb(LIGHT_BACKDROP))),
-                Backdrop::Checks => {
-                    let tile_img = checker_tile(checks);
-                    let tile_px = px(256.);
-                    let cols = glint_model::num::saturating_i32((f32::from(bounds.size.width) / 256.).ceil());
-                    let rows = glint_model::num::saturating_i32((f32::from(bounds.size.height) / 256.).ceil());
-                    for row in 0..rows {
-                        for col in 0..cols {
-                            let tile_bounds = Bounds {
-                                origin: point(
-                                    bounds.origin.x + tile_px * col as f32,
-                                    bounds.origin.y + tile_px * row as f32,
-                                ),
-                                size: size(tile_px, tile_px),
-                            };
-                            let clipped = tile_bounds.intersect(&bounds);
-                            let _ = window.paint_image(
-                                clipped,
-                                tile_bounds,
-                                gpui_kit::Corners::default(),
-                                tile_img.clone(),
-                                0,
-                                false,
-                            );
-                        }
-                    }
-                }
-            },
-        )
-        .absolute()
-        .size_full();
+        .size_full()
+    }
+
+    /// The picture at its zoom and pan, over its backdrop, in a frame that takes the mouse.
+    fn frame(&self, ready: &Ready, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let area = self.area.get();
+        let (fit_width, fit_height) = fit(
+            (ready.width as f32, ready.height as f32),
+            (f32::from(area.width), f32::from(area.height)),
+        );
+        let (frame_w, frame_h) = (px(fit_width), px(fit_height));
+        let zoom = self.zoom;
+        let (img_w, img_h) = (frame_w * zoom, frame_h * zoom);
+        let (left, top) = ((frame_w - img_w) / 2. + self.pan.x, (frame_h - img_h) / 2. + self.pan.y);
+        let frame_cell = self.frame.clone();
+        let cursor_crosshair = self.loupe_on;
         let frame_measure = canvas(move |bounds, _, _| frame_cell.set(bounds), |_, (), _, _| {})
             .absolute()
             .size_full();
-
         let picture = img(ready.image.clone())
             .object_fit(ObjectFit::Fill)
             .absolute()
@@ -760,7 +719,7 @@ impl Render for PictureView {
             .top(top)
             .w(img_w)
             .h(img_h);
-        let frame = div()
+        div()
             .id("preview-picture")
             .role(Role::Image)
             .aria_label(t!("Picture: {name}", name = self.entry.name.clone()))
@@ -795,9 +754,62 @@ impl Render for PictureView {
                     }
                 }
             }))
-            .child(backdrop_layer)
+            .child(backdrop_layer(self.backdrop, t.muted))
             .child(picture)
-            .child(frame_measure);
+            .child(frame_measure)
+    }
+}
+
+/// What is painted behind the picture: a flat color, or the checkerboard that shows through transparency.
+fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement + use<> {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| match backdrop {
+            Backdrop::Dark => window.paint_quad(fill(bounds, gpui_kit::rgb(DARK_BACKDROP))),
+            Backdrop::Light => window.paint_quad(fill(bounds, gpui_kit::rgb(LIGHT_BACKDROP))),
+            Backdrop::Checks => {
+                let tile_img = checker_tile(checks);
+                let tile_px = px(256.);
+                let cols = glint_model::num::saturating_i32((f32::from(bounds.size.width) / 256.).ceil());
+                let rows = glint_model::num::saturating_i32((f32::from(bounds.size.height) / 256.).ceil());
+                for row in 0..rows {
+                    for col in 0..cols {
+                        let tile_bounds = Bounds {
+                            origin: point(
+                                bounds.origin.x + tile_px * col as f32,
+                                bounds.origin.y + tile_px * row as f32,
+                            ),
+                            size: size(tile_px, tile_px),
+                        };
+                        let clipped = tile_bounds.intersect(&bounds);
+                        let _ = window.paint_image(
+                            clipped,
+                            tile_bounds,
+                            gpui_kit::Corners::default(),
+                            tile_img.clone(),
+                            0,
+                            false,
+                        );
+                    }
+                }
+            }
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+impl Render for PictureView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        release_retired(window);
+        let t = theme::tokens(cx).clone();
+        let ready = match &self.load {
+            Load::Loading => return self.waiting.clone().into_any_element(),
+            Load::Failed(note) => return big_icon(&self.entry, Some(note.clone()), None, cx).into_any_element(),
+            Load::Ready(ready) => ready.clone(),
+        };
+        let measuring = self.measuring(cx);
+        let frame = self.frame(&ready, &t, cx);
 
         let loupe = self
             .loupe

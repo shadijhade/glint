@@ -442,18 +442,17 @@ impl EntryView {
     }
 }
 
-impl Render for EntryView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Pictures, frames and drawings of views that are gone leave the GPU atlas.
-        release_retired(window);
-        let t = theme::tokens(cx).clone();
-        let prefix = self.place.prefix();
-        let entry = self.entry.clone();
-        let recycled = is_recycled(&entry);
+impl EntryView {
+    /// The switch between the views of the entry (text, hex, …), when there is more than one.
+    fn views_switch(
+        &self,
+        prefix: &'static str,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
         let current = self.key.map(|k| k.view).unwrap_or_default();
-
-        let choices = views(&entry);
-        let show = (choices.len() > 1).then(|| {
+        let choices = views(&self.entry);
+        (choices.len() > 1).then(|| {
             row_start()
                 .id(format!("{prefix}-views"))
                 .role(Role::Group)
@@ -499,18 +498,17 @@ impl Render for EntryView {
                             });
                         }))
                 }))
-        });
+        })
+    }
 
-        let action = |id: &'static str, glyph: IconName, label: SharedString, hint: SharedString| {
-            Button::new(format!("{prefix}-{id}"))
-                .ghost()
-                .icon(glyph)
-                .accessibility_label(label)
-                .tooltip(hint)
-        };
+    /// The header's buttons: compare, restore, open, the "…" menu, maximize and close, as far as each applies.
+    fn header_buttons(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let entry = &self.entry;
+        let recycled = is_recycled(entry);
         // Compare reads the file itself: not a folder, nothing in an archive or a closed folder or the bin.
         let compare = self.pair.clone().filter(|_| self.reads()).map(|pair| {
-            action(
+            header_action(
+                prefix,
                 "compare",
                 IconName::GitCompareArrows,
                 // The command bar's own button is named with the shortcut; this one must not be the same name.
@@ -536,7 +534,7 @@ impl Render for EntryView {
                     .clone()
                     .unwrap_or_else(|| t!("the folder it was deleted from").to_string())
             );
-            action("restore", IconName::RotateCcw, t!("Restore"), hint).on_click({
+            header_action(prefix, "restore", IconName::RotateCcw, t!("Restore"), hint).on_click({
                 let entry = entry.clone();
                 move |_, _, cx| {
                     let entry = entry.clone();
@@ -547,7 +545,8 @@ impl Render for EntryView {
         // Show in File Explorer and File X-Ray are rare: they live in the "…" menu, which is there only when
         // one of them applies.
         let more = (!self.rare_actions().is_empty()).then(|| {
-            action(
+            header_action(
+                prefix,
                 "more",
                 IconName::Ellipsis,
                 t!("More actions"),
@@ -559,7 +558,7 @@ impl Render for EntryView {
             )
         });
         let open = (!recycled).then(|| {
-            action("open", IconName::ExternalLink, t!("Open"), t!("Open (Enter)"))
+            header_action(prefix, "open", IconName::ExternalLink, t!("Open"), t!("Open (Enter)"))
                 .on_click(cx.listener(|this, _, _, cx| this.open(cx)))
         });
         let maximize = (self.place == Place::QuickLook).then(|| {
@@ -568,7 +567,8 @@ impl Render for EntryView {
             } else {
                 t!("Maximize preview")
             };
-            action(
+            header_action(
+                prefix,
                 "maximize",
                 if self.maximized {
                     IconName::Minimize2
@@ -581,18 +581,31 @@ impl Render for EntryView {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(EntryEvent::ToggleMaximize)))
         });
         let close = (self.place == Place::QuickLook).then(|| {
-            action("close", IconName::X, t!("Close"), t!("Close (Space or Esc)"))
+            header_action(prefix, "close", IconName::X, t!("Close"), t!("Close (Space or Esc)"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(EntryEvent::Close)))
         });
+        row_start()
+            .flex_none()
+            .gap(space(0.5))
+            .children(compare)
+            .children(restore)
+            .children(open)
+            .children(more)
+            .children(maximize)
+            .children(close)
+    }
 
-        let name = entry.name.clone();
-        let path: SharedString = entry.path.clone().into();
+    /// The header: the name, the views and the buttons.
+    fn header(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let show = self.views_switch(prefix, t, cx);
+        let name = self.entry.name.clone();
+        let path: SharedString = self.entry.path.clone().into();
         // In the pane at the side there is rarely room for the name, the views and the buttons in one line (the
         // name was the one to give way, down to nothing): the views get a line of their own under the name.
         // Quick Look is wide: one line.
         let stacked = self.place != Place::QuickLook && show.is_some();
         let (beside, below) = if stacked { (None, show) } else { (show, None) };
-        let header = col()
+        col()
             .id(format!("{prefix}-header"))
             .flex_none()
             .border_b_1()
@@ -623,20 +636,28 @@ impl Render for EntryView {
                     )
                     .child(div().flex_1())
                     .children(beside)
-                    .child(
-                        row_start()
-                            .flex_none()
-                            .gap(space(0.5))
-                            .children(compare)
-                            .children(restore)
-                            .children(open)
-                            .children(more)
-                            .children(maximize)
-                            .children(close),
-                    ),
+                    .child(self.header_buttons(prefix, t, cx)),
             )
-            .children(below.map(|views| row_start().pe(3.).ps(1.).pb(space(2.)).child(views)));
+            .children(below.map(|views| row_start().pe(3.).ps(1.).pb(space(2.)).child(views)))
+    }
+}
 
+/// One of the header's icon buttons.
+fn header_action(prefix: &str, id: &str, glyph: IconName, label: SharedString, hint: SharedString) -> Button {
+    Button::new(format!("{prefix}-{id}"))
+        .ghost()
+        .icon(glyph)
+        .accessibility_label(label)
+        .tooltip(hint)
+}
+
+impl Render for EntryView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Pictures, frames and drawings of views that are gone leave the GPU atlas.
+        release_retired(window);
+        let t = theme::tokens(cx).clone();
+        let prefix = self.place.prefix();
+        let header = self.header(prefix, &t, cx);
         let menu = self.more.as_ref().map(more::element);
         let body = self.body.clone().map_or_else(
             || div().into_any_element(),
@@ -646,7 +667,7 @@ impl Render for EntryView {
         col()
             .id(format!("{prefix}-entry"))
             .role(Role::Group)
-            .aria_label(t!("Preview of {name}", name = entry.name.clone()))
+            .aria_label(t!("Preview of {name}", name = self.entry.name.clone()))
             .test_support()
             .size_full()
             .min_h_0()

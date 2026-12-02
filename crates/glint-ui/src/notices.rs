@@ -45,18 +45,31 @@ fn items(count: usize) -> String {
     plural(count, "item")
 }
 
+/// The notification that offers Undo for the step `undo`.
+fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
+    Notification::success(message)
+        .id1::<UndoToast>(usize_from_u64(undo.0))
+        .action(move |_, _, _| {
+            Button::new("undo").label(t!("Undo")).on_click(move |_, window, cx| {
+                explorer::explorer(cx).update(cx, |e, cx| e.undo(Some(undo), cx).detach());
+                window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
+            })
+        })
+}
+
+/// Why nothing can be copied into the other pane.
+fn other_pane(why: &OtherPane) -> SharedString {
+    match why {
+        OtherPane::ReadOnly => t!("Archives are read-only: open a folder in the other pane to copy into"),
+        OtherPane::Closed => {
+            t!("Windows keeps the other pane's folder closed: open another one there to copy into")
+        }
+        OtherPane::NoFolder => t!("Open a folder in the other pane first"),
+    }
+}
+
 /// Shows what an operation says. Call with the main window.
 pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
-    let undo_offer = |message: SharedString, undo: UndoId| {
-        Notification::success(message)
-            .id1::<UndoToast>(usize_from_u64(undo.0))
-            .action(move |_, _, _| {
-                Button::new("undo").label(t!("Undo")).on_click(move |_, window, cx| {
-                    explorer::explorer(cx).update(cx, |e, cx| e.undo(Some(undo), cx).detach());
-                    window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
-                })
-            })
-    };
     let note = match notice {
         OpNotice::DismissUndo => {
             window.remove_notification::<UndoToast>(cx);
@@ -143,13 +156,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         OpNotice::InvalidName => {
             Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
         }
-        OpNotice::OtherPane(why) => Notification::info(match why {
-            OtherPane::ReadOnly => t!("Archives are read-only: open a folder in the other pane to copy into"),
-            OtherPane::Closed => {
-                t!("Windows keeps the other pane's folder closed: open another one there to copy into")
-            }
-            OtherPane::NoFolder => t!("Open a folder in the other pane first"),
-        }),
+        OpNotice::OtherPane(why) => Notification::info(other_pane(why)),
         OpNotice::QueueErrors { kind, count, detail } => {
             let title = match kind {
                 QueueKind::Move => t!("{what} didn't move", what = items(*count)),
@@ -569,33 +576,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             more,
             reason,
             verb,
-        } => {
-            let files = plural(*count, "file");
-            let title = match verb {
-                SkippedVerb::Added => t!("{files} couldn't be added", files = files),
-                SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
-            };
-            let mut listed = names
-                .iter()
-                .map(|name| format!("“{name}”"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            if *more > 0 {
-                listed.push_str(&t!(" and {n} more", n = *more));
-            }
-            let note = Notification::warning(format!("{listed}: {reason}"))
-                .title(title)
-                .id::<SkippedToast>()
-                .autohide(false);
-            window.push_notification(note, cx);
-            // A 10 s warning.
-            let handle = window.window_handle();
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(Duration::from_secs(10)).await;
-                let _ = handle.update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx));
-            })
-            .detach();
-        }
+        } => skipped(*count, names, *more, reason, verb, window, cx),
         ArchiveNotice::Failed { what, message } => {
             let title = match what {
                 ArchiveFailure::Compress(what) => t!("Couldn't compress {what}", what = subject(what)),
@@ -613,32 +594,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             )),
             cx,
         ),
-        ArchiveNotice::Extracted { archive, folder, file } => {
-            let message = if *file {
-                t!(
-                    "Extracted “{archive}” as “{folder}”",
-                    archive = name_of(archive),
-                    folder = name_of(folder)
-                )
-            } else {
-                t!(
-                    "Extracted “{archive}” into “{folder}”",
-                    archive = name_of(archive),
-                    folder = name_of(folder)
-                )
-            };
-            let (folder, file) = (folder.clone(), *file);
-            let note = Notification::success(message).action(move |_, _, _| {
-                let folder = folder.clone();
-                Button::new("show-extracted")
-                    .label(if file { t!("Show") } else { t!("Open") })
-                    .on_click(move |_, _, cx| {
-                        let folder = folder.clone();
-                        explorer::explorer(cx).update(cx, |e, cx| e.show_extracted(&folder, file, cx).detach());
-                    })
-            });
-            window.push_notification(note, cx);
-        }
+        ArchiveNotice::Extracted { archive, folder, file } => extracted(archive, folder, *file, window, cx),
         ArchiveNotice::ReadyToDrag => window.push_notification(
             Notification::info(t!("They took a moment to extract: drag them again."))
                 .title(t!("Ready to drag"))
@@ -657,6 +613,71 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             cx,
         ),
     }
+}
+
+/// What an archive step skipped: a warning that lists the names and stays for 10 s.
+fn skipped(
+    count: usize,
+    names: &[String],
+    more: usize,
+    reason: &str,
+    verb: &SkippedVerb,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let files = plural(count, "file");
+    let title = match verb {
+        SkippedVerb::Added => t!("{files} couldn't be added", files = files),
+        SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
+    };
+    let mut listed = names
+        .iter()
+        .map(|name| format!("“{name}”"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    if more > 0 {
+        listed.push_str(&t!(" and {n} more", n = more));
+    }
+    let note = Notification::warning(format!("{listed}: {reason}"))
+        .title(title)
+        .id::<SkippedToast>()
+        .autohide(false);
+    window.push_notification(note, cx);
+    // A 10 s warning.
+    let handle = window.window_handle();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_secs(10)).await;
+        let _ = handle.update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx));
+    })
+    .detach();
+}
+
+/// What an extraction made: "Extracted “a.zip” into “a”", with a button that shows or opens the result.
+fn extracted(archive: &str, folder: &str, file: bool, window: &mut Window, cx: &mut App) {
+    let message = if file {
+        t!(
+            "Extracted “{archive}” as “{folder}”",
+            archive = name_of(archive),
+            folder = name_of(folder)
+        )
+    } else {
+        t!(
+            "Extracted “{archive}” into “{folder}”",
+            archive = name_of(archive),
+            folder = name_of(folder)
+        )
+    };
+    let folder = folder.to_string();
+    let note = Notification::success(message).action(move |_, _, _| {
+        let folder = folder.clone();
+        Button::new("show-extracted")
+            .label(if file { t!("Show") } else { t!("Open") })
+            .on_click(move |_, _, cx| {
+                let folder = folder.clone();
+                explorer::explorer(cx).update(cx, |e, cx| e.show_extracted(&folder, file, cx).detach());
+            })
+    });
+    window.push_notification(note, cx);
 }
 
 /// "“name”" for one path, else "3 items".

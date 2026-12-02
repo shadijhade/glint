@@ -782,33 +782,13 @@ impl ImportDialog {
     /// Where the items are, by outcome: only the outcomes that have items.
     fn where_rows(&self, plan: &ImportPlan, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let digest = &self.digest;
-        let line = |id: &'static str, n: usize, words: SharedString, more: Option<String>| {
-            row_start()
-                .id(id)
-                .role(Role::ListItem)
-                .aria_label(format!("{} {}", count(n), words))
-                .test_support()
-                .gap(space(2.))
-                .child(
-                    div()
-                        .w(rems(4.))
-                        .flex_none()
-                        .text_end()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(count(n)),
-                )
-                .child(div().flex_1().min_w_0().child(words))
-                .when_some(more, |this, more| {
-                    this.child(div().text_color(t.muted_foreground).child(isolate(more)))
-                })
-                .into_any_element()
-        };
         let mut lines: Vec<AnyElement> = Vec::new();
         if digest.here > 0 {
-            lines.push(line("marks-import-here", digest.here, t!("Here"), None));
+            lines.push(Self::where_line(t, "marks-import-here", digest.here, t!("Here"), None));
         }
         if digest.moved > 0 {
-            lines.push(line(
+            lines.push(Self::where_line(
+                t,
                 "marks-import-moved",
                 digest.moved,
                 t!("Moved since: found where they are now"),
@@ -816,7 +796,8 @@ impl ImportDialog {
             ));
         }
         if digest.away > 0 {
-            lines.push(line(
+            lines.push(Self::where_line(
+                t,
                 "marks-import-away",
                 digest.away,
                 t!("On a drive that is not connected: they wait"),
@@ -824,7 +805,8 @@ impl ImportDialog {
             ));
         }
         if digest.missing > 0 {
-            lines.push(line(
+            lines.push(Self::where_line(
+                t,
                 "marks-import-missing",
                 digest.missing,
                 t!("Not found: they wait"),
@@ -832,62 +814,16 @@ impl ImportDialog {
             ));
         }
         if digest.marked > 0 {
-            lines.push(line(
+            lines.push(Self::where_line(
+                t,
                 "marks-import-marked",
                 digest.marked,
                 t!("Already marked in Glint"),
                 None,
             ));
         }
-        let choices = (digest.marked > 0).then(|| {
-            let radio = |id: &'static str, how: Meet, words: SharedString, cx: &mut Context<Self>| {
-                Button::new(id)
-                    .ghost()
-                    .small()
-                    .role(Role::RadioButton)
-                    .toggled(self.options.meet == how)
-                    .accessibility_label(words.clone())
-                    .label(words)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_meet(how, cx)))
-            };
-            row_start()
-                .id("marks-import-meet")
-                .role(Role::RadioGroup)
-                .aria_label(t!("Already marked in Glint"))
-                .test_support()
-                .flex_wrap()
-                .gap(space(1.))
-                .ps(4.)
-                .child(radio("marks-import-fill", Meet::Fill, t!("Fill what is empty"), cx))
-                .child(radio(
-                    "marks-import-replace",
-                    Meet::Replace,
-                    t!("The file's marks replace Glint's"),
-                    cx,
-                ))
-        });
-        let needs_base = plan.needs_base.then(|| {
-            row_start()
-                .items_center()
-                .gap(space(2.))
-                .child(
-                    div()
-                        .id("marks-import-needs-base")
-                        .role(Role::Status)
-                        .aria_label(t!("Glint couldn't tell where XYplorer is"))
-                        .test_support()
-                        .flex_1()
-                        .min_w_0()
-                        .child(t!("Glint couldn't tell where XYplorer is")),
-                )
-                .child(
-                    Button::new("marks-import-base")
-                        .ghost()
-                        .small()
-                        .label(t!("Choose its folder…"))
-                        .on_click(cx.listener(|this, _, window, cx| this.choose_base(window, cx))),
-                )
-        });
+        let choices = (digest.marked > 0).then(|| self.meet_choices(cx));
+        let needs_base = plan.needs_base.then(|| Self::needs_base_row(cx));
         col()
             .id("marks-import-where")
             .role(Role::List)
@@ -898,6 +834,88 @@ impl ImportDialog {
             .children(lines)
             .children(choices)
             .children(needs_base)
+    }
+
+    /// One line of "Where the items are": how many, in which words, and what else there is to say.
+    fn where_line(
+        t: &theme::Tokens,
+        id: &'static str,
+        n: usize,
+        words: SharedString,
+        more: Option<String>,
+    ) -> AnyElement {
+        row_start()
+            .id(id)
+            .role(Role::ListItem)
+            .aria_label(format!("{} {}", count(n), words))
+            .test_support()
+            .gap(space(2.))
+            .child(
+                div()
+                    .w(rems(4.))
+                    .flex_none()
+                    .text_end()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(count(n)),
+            )
+            .child(div().flex_1().min_w_0().child(words))
+            .when_some(more, |this, more| {
+                this.child(div().text_color(t.muted_foreground).child(isolate(more)))
+            })
+            .into_any_element()
+    }
+
+    /// How the marks of the file meet the ones Glint already has.
+    fn meet_choices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let radio = |id: &'static str, how: Meet, words: SharedString, cx: &mut Context<Self>| {
+            Button::new(id)
+                .ghost()
+                .small()
+                .role(Role::RadioButton)
+                .toggled(self.options.meet == how)
+                .accessibility_label(words.clone())
+                .label(words)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_meet(how, cx)))
+        };
+        row_start()
+            .id("marks-import-meet")
+            .role(Role::RadioGroup)
+            .aria_label(t!("Already marked in Glint"))
+            .test_support()
+            .flex_wrap()
+            .gap(space(1.))
+            .ps(4.)
+            .child(radio("marks-import-fill", Meet::Fill, t!("Fill what is empty"), cx))
+            .child(radio(
+                "marks-import-replace",
+                Meet::Replace,
+                t!("The file's marks replace Glint's"),
+                cx,
+            ))
+    }
+
+    /// The row that asks where XYplorer's folder is, when the paths cannot be placed without it.
+    fn needs_base_row(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        row_start()
+            .items_center()
+            .gap(space(2.))
+            .child(
+                div()
+                    .id("marks-import-needs-base")
+                    .role(Role::Status)
+                    .aria_label(t!("Glint couldn't tell where XYplorer is"))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .child(t!("Glint couldn't tell where XYplorer is")),
+            )
+            .child(
+                Button::new("marks-import-base")
+                    .ghost()
+                    .small()
+                    .label(t!("Choose its folder…"))
+                    .on_click(cx.listener(|this, _, window, cx| this.choose_base(window, cx))),
+            )
     }
 
     /// The preview: everything the plan says.

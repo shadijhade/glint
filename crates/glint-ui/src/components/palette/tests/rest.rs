@@ -2,7 +2,7 @@
 //! folder sizes, New window, the panes and tabs, Invert selection, Extract all, Archive properties, and the Sending /
 //! Shared rows. Each is listed exactly when it applies and yields what its menu item or button does.
 
-use super::super::commands::{ArchiveTop, Change, Command, Inputs, Run, actions};
+use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, Selection, actions};
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::TabId;
@@ -56,13 +56,13 @@ fn change(inputs: &Inputs, id: &str) -> Change {
 fn get_access_is_offered_for_a_closed_folder_windows_can_open() {
     let mut inputs = in_folder();
     assert!(!listed(&inputs, "get-access"));
-    inputs.shut = true;
-    inputs.can_get_access = true;
+    inputs.closed.shut = true;
+    inputs.closed.can_get_access = true;
     assert!(matches!(change(&inputs, "get-access"), Change::GetAccess(TabId(7))));
     assert_eq!(actions(&inputs).iter().filter(|c| c.id == "get-access").count(), 1);
     assert!(!listed(&inputs, "never"));
     // On another computer, or refused: nothing Glint can do.
-    inputs.can_get_access = false;
+    inputs.closed.can_get_access = false;
     assert!(!listed(&inputs, "get-access"));
 }
 
@@ -80,9 +80,9 @@ fn new_text_document_and_each_kind_are_offered_in_a_writable_folder() {
         Some("New Microsoft Word Document")
     );
     let places: [(&str, Adjust); 4] = [
-        ("a search", |i| i.finding = true),
-        ("a closed folder", |i| i.shut = true),
-        ("an archive", |i| i.in_archive = true),
+        ("a search", |i| i.listing.finding = true),
+        ("a closed folder", |i| i.closed.shut = true),
+        ("an archive", |i| i.listing.in_archive = true),
         ("This PC", |i| i.path.clear()),
     ];
     for (name, adjust) in places {
@@ -104,7 +104,7 @@ fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
         !listed(&inputs, "restore") && !listed(&inputs, "purge"),
         "nothing chosen"
     );
-    inputs.chosen = true;
+    inputs.selection.chosen = true;
     inputs.selected = vec!["C:\\$Recycle.Bin\\a".into(), "C:\\$Recycle.Bin\\b".into()];
     assert_eq!(
         menu_event(&inputs, "restore"),
@@ -118,7 +118,10 @@ fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
     assert_eq!(make().name(), keys::DeletePermanently.name());
     // A folder, even with a selection, has neither.
     let folder = Inputs {
-        chosen: true,
+        selection: Selection {
+            chosen: true,
+            ..Selection::default()
+        },
         ..in_folder()
     };
     assert!(!listed(&folder, "restore") && !listed(&folder, "purge"));
@@ -128,10 +131,10 @@ fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
 fn folder_sizes_need_a_listed_folder_that_is_not_a_search() {
     let mut inputs = in_folder();
     assert!(matches!(menu_event(&inputs, "sizes"), MenuEvent::FolderSizes));
-    inputs.finding = true;
+    inputs.listing.finding = true;
     assert!(!listed(&inputs, "sizes"));
-    inputs.finding = false;
-    inputs.unlisted = true;
+    inputs.listing.finding = false;
+    inputs.closed.unlisted = true;
     assert!(!listed(&inputs, "sizes"));
     assert!(!listed(&Inputs::default(), "sizes"), "This PC has no folder to measure");
 }
@@ -150,14 +153,14 @@ fn moving_a_tab_and_evening_out_panes_need_two_panes() {
     let mut inputs = in_folder();
     inputs.tabs = 2;
     assert!(!listed(&inputs, "move-tab"), "one pane");
-    inputs.dual = true;
+    inputs.panes.dual = true;
     assert!(matches!(change(&inputs, "move-tab"), Change::MoveTab(TabId(7))));
     inputs.tabs = 1;
     assert!(!listed(&inputs, "move-tab"), "a pane's only tab stays");
     assert!(!listed(&inputs, "even-panes"), "they are even");
-    inputs.uneven = true;
+    inputs.panes.uneven = true;
     assert!(matches!(change(&inputs, "even-panes"), Change::EvenPanes));
-    inputs.dual = false;
+    inputs.panes.dual = false;
     assert!(!listed(&inputs, "even-panes"), "one pane has nothing to even out");
 }
 
@@ -169,7 +172,10 @@ fn invert_selection_is_for_folders_and_searches() {
     ));
     let search = Inputs {
         path: String::new(),
-        finding: true,
+        listing: Listing {
+            finding: true,
+            ..Listing::default()
+        },
         ..in_folder()
     };
     assert!(listed(&search, "invert-selection"));
@@ -183,7 +189,10 @@ fn invert_selection_is_for_folders_and_searches() {
 fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     let mut inputs = Inputs {
         path: "C:\\a\\pack.zip".into(),
-        in_archive: true,
+        listing: Listing {
+            in_archive: true,
+            ..Listing::default()
+        },
         ..in_folder()
     };
     assert!(!listed(&inputs, "extract-all") && !listed(&inputs, "archive-properties"));

@@ -232,10 +232,17 @@ pub struct MenuView {
     closing: Option<gpui_kit::Task<()>>,
     /// Where the pointer last was on the row that opened the flyout (the apex of the safe triangle).
     trail: Option<Point<Pixels>>,
-    /// Whether the menu has been told it is open (tooltips under it are dismissed once).
-    announced: bool,
-    /// Whether it has said it was dismissed (a press outside is noticed by every column).
-    dismissed: bool,
+    /// What the menu has said and been told, each once.
+    told: Told,
+}
+
+/// How far the menu has come: it is told it is open (tooltips under it are dismissed once), and says it was
+/// dismissed (a press outside is noticed by every column).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Told {
+    Fresh,
+    Open,
+    Dismissed,
 }
 
 impl MenuView {
@@ -264,8 +271,7 @@ impl MenuView {
             opening: None,
             closing: None,
             trail: None,
-            announced: false,
-            dismissed: false,
+            told: Told::Fresh,
         }
     }
 
@@ -613,8 +619,8 @@ impl MenuView {
 
     /// Tells the host the menu was dismissed (once).
     fn say_dismissed(&mut self, cx: &mut Context<Self>) {
-        if !self.dismissed {
-            self.dismissed = true;
+        if self.told != Told::Dismissed {
+            self.told = Told::Dismissed;
             cx.emit(MenuViewEvent::Dismissed);
         }
     }
@@ -818,6 +824,33 @@ impl MenuView {
         }
     }
 
+    /// The words of a row: its label, after the submenus it is in when it was found by the filter.
+    fn row_body(entry: &Entry, path: Option<&SharedString>, t: &theme::Tokens) -> AnyElement {
+        let label = div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_start()
+            .child(isolate(entry.label.clone()));
+        match path {
+            Some(path) => row_start()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w_1_2()
+                        .truncate()
+                        .text_start()
+                        .text_color(t.muted_foreground)
+                        .child(isolate(format!("{path} › "))),
+                )
+                .child(label)
+                .into_any_element(),
+            _ => label.into_any_element(),
+        }
+    }
+
     /// A row of the menu, or (`Spot::Found`) one the filter found: `path` is the submenus it is in.
     fn render_row(
         &self,
@@ -898,29 +931,7 @@ impl MenuView {
                 }));
         }
         let mark = Self::icon_of(entry, Some(tint));
-        let label = div()
-            .flex_1()
-            .min_w_0()
-            .truncate()
-            .text_start()
-            .child(isolate(entry.label.clone()));
-        let body = match path {
-            Some(path) => row_start()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .flex_none()
-                        .max_w_1_2()
-                        .truncate()
-                        .text_start()
-                        .text_color(t.muted_foreground)
-                        .child(isolate(format!("{path} › "))),
-                )
-                .child(label)
-                .into_any_element(),
-            _ => label.into_any_element(),
-        };
+        let body = Self::row_body(entry, path, t);
         row.children(mark)
             .child(body)
             .children(entry.hint.clone().map(|hint| {
@@ -1455,6 +1466,107 @@ impl MenuView {
             .into_any_element()
     }
 
+    /// The strips and the labels' dots that stay put above column `lv`'s rows (the first `first` nodes).
+    fn render_strips(&self, lv: usize, first: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let nodes = &self.levels[lv].nodes;
+        nodes[..first]
+            .iter()
+            .enumerate()
+            .filter_map(|(i, node)| {
+                // A strip with the dots under it has no line of its own: the dots' row has it.
+                let last = i + 1 == nodes.len();
+                match node {
+                    Node::Strip(entries) => {
+                        let dotted = matches!(nodes.get(i + 1), Some(Node::Swatches(_)));
+                        Some(self.render_strip(lv, i, entries, last || dotted, false, t, cx))
+                    }
+                    Node::Swatches(entries) => Some(self.render_strip(lv, i, entries, last, true, t, cx)),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    /// What typing shows of the rows that match: each with the submenus it is in, or that nothing matches.
+    fn render_found(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.found.is_empty() {
+            let none = t!("Nothing in this menu matches");
+            vec![
+                div()
+                    .id("menu-nothing")
+                    .role(Role::Label)
+                    .aria_label(none.clone())
+                    .test_support()
+                    .px(space(2.))
+                    .py(space(2.))
+                    .text_size(theme::size::SM)
+                    .text_color(t.muted_foreground)
+                    .text_start()
+                    .child(none)
+                    .into_any_element(),
+            ]
+        } else {
+            self.found
+                .iter()
+                .enumerate()
+                .map(|(i, found)| self.render_row(Spot::Found(i), &found.entry, found.path.as_ref(), t, cx))
+                .collect()
+        }
+    }
+
+    /// A layer that notes where column `lv` was drawn (for its flyout to be placed by) and, at rest, how tall the
+    /// menu is.
+    fn frame_note(&self, lv: usize, typing: bool) -> impl IntoElement + use<> {
+        let noted = self.rest_height.clone();
+        let geometry = self.geometry.clone();
+        canvas(
+            move |bounds: Bounds<Pixels>, _, _| {
+                let mut geometry = geometry.borrow_mut();
+                if geometry.frames.len() <= lv {
+                    geometry.frames.resize(lv + 1, Bounds::default());
+                }
+                geometry.frames[lv] = bounds;
+                if lv == 0 && !typing {
+                    // The layer is inside the menu's hairline: a pixel at the top and one at the bottom.
+                    noted.set(f32::from(bounds.size.height) + 2.);
+                }
+            },
+            |_, (), _, _| (),
+        )
+        .absolute()
+        .inset_0()
+    }
+
+    /// How much of column `lv`'s height is not its rows: the frame, the strips that stay put, and the head or the
+    /// line typed.
+    fn reserved_room(&self, lv: usize, typing: bool, has_head: bool) -> f32 {
+        let nodes = &self.levels[lv].nodes;
+        let first = self.levels[lv].first_scrolled();
+        let pinned_room = if lv == 0 && typing {
+            0.
+        } else {
+            nodes[..first]
+                .iter()
+                .map(|node| {
+                    if matches!(node, Node::Swatches(_)) {
+                        SWATCH_ROOM
+                    } else {
+                        STRIP_ROOM
+                    }
+                })
+                .sum::<f32>()
+        };
+        FRAME_ROOM
+            + pinned_room
+            + if lv == 0 && typing {
+                FILTER_ROOM
+            } else if has_head {
+                HEAD_ROOM + if self.badge_line { BADGE_LINE_ROOM } else { 0. }
+            } else {
+                0.
+            }
+    }
+
     /// Column `lv`'s frame: its head and strips, its rows, and the notes of where it is.
     #[expect(
         clippy::too_many_arguments,
@@ -1482,76 +1594,16 @@ impl MenuView {
                 })
             })
             .flatten();
-        let strips: Vec<AnyElement> = if lv == 0 && typing {
+        let strips = if lv == 0 && typing {
             Vec::new()
         } else {
-            nodes[..first]
-                .iter()
-                .enumerate()
-                .filter_map(|(i, node)| {
-                    // A strip with the dots under it has no line of its own: the dots' row has it.
-                    let last = i + 1 == nodes.len();
-                    match node {
-                        Node::Strip(entries) => {
-                            let dotted = matches!(nodes.get(i + 1), Some(Node::Swatches(_)));
-                            Some(self.render_strip(lv, i, entries, last || dotted, false, t, cx))
-                        }
-                        Node::Swatches(entries) => Some(self.render_strip(lv, i, entries, last, true, t, cx)),
-                        _ => None,
-                    }
-                })
-                .collect()
+            self.render_strips(lv, first, t, cx)
         };
-        let pinned_room = if lv == 0 && typing {
-            0.
-        } else {
-            nodes[..first]
-                .iter()
-                .map(|node| {
-                    if matches!(node, Node::Swatches(_)) {
-                        SWATCH_ROOM
-                    } else {
-                        STRIP_ROOM
-                    }
-                })
-                .sum::<f32>()
-        };
-        let reserved = FRAME_ROOM
-            + pinned_room
-            + if lv == 0 && typing {
-                FILTER_ROOM
-            } else if head.is_some() {
-                HEAD_ROOM + if self.badge_line { BADGE_LINE_ROOM } else { 0. }
-            } else {
-                0.
-            };
+        let reserved = self.reserved_room(lv, typing, head.is_some());
         let rows_height = (cap - px(reserved)).max(px(80.));
         let (filter, rows): (Option<AnyElement>, Vec<AnyElement>) = if lv == 0 && typing {
             // What typing shows in place of the rows: a line saying what is typed, and what matches it.
-            let found = if self.found.is_empty() {
-                let none = t!("Nothing in this menu matches");
-                vec![
-                    div()
-                        .id("menu-nothing")
-                        .role(Role::Label)
-                        .aria_label(none.clone())
-                        .test_support()
-                        .px(space(2.))
-                        .py(space(2.))
-                        .text_size(theme::size::SM)
-                        .text_color(t.muted_foreground)
-                        .text_start()
-                        .child(none)
-                        .into_any_element(),
-                ]
-            } else {
-                self.found
-                    .iter()
-                    .enumerate()
-                    .map(|(i, found)| self.render_row(Spot::Found(i), &found.entry, found.path.as_ref(), t, cx))
-                    .collect()
-            };
-            (Some(self.render_filter(t)), found)
+            (Some(self.render_filter(t)), self.render_found(t, cx))
         } else {
             (None, self.render_rows(lv, t, cx))
         };
@@ -1561,24 +1613,7 @@ impl MenuView {
         let kept_height = (lv == 0 && typing)
             .then(|| self.rest_height.get())
             .filter(|height| *height > 0.);
-        let noted = self.rest_height.clone();
-        let geometry = self.geometry.clone();
-        let note = canvas(
-            move |bounds: Bounds<Pixels>, _, _| {
-                let mut geometry = geometry.borrow_mut();
-                if geometry.frames.len() <= lv {
-                    geometry.frames.resize(lv + 1, Bounds::default());
-                }
-                geometry.frames[lv] = bounds;
-                if lv == 0 && !typing {
-                    // The layer is inside the menu's hairline: a pixel at the top and one at the bottom.
-                    noted.set(f32::from(bounds.size.height) + 2.);
-                }
-            },
-            |_, (), _, _| (),
-        )
-        .absolute()
-        .inset_0();
+        let note = self.frame_note(lv, typing);
 
         // A menu with a head is wider, so the head has room for its badges (and the width doesn't change as
         // a flyout opens and closes).
@@ -1710,10 +1745,10 @@ impl Focusable for MenuView {
 impl Render for MenuView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        if !self.announced {
+        if self.told == Told::Fresh {
             // The pointer is where the menu opened: the tooltip of what it opened over (up already, or about to
             // come after its delay) must not cover it.
-            self.announced = true;
+            self.told = Told::Open;
             window.dismiss_tooltips();
             window.defer(cx, gpui_kit::component::tooltip::dismiss_all);
         }

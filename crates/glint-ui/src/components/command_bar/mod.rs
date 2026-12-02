@@ -361,7 +361,7 @@ impl CommandBar {
         }
         self.clip = clip;
         self.basket = self.explorer.read(cx).basket().len();
-        let here = facts.in_folder && !facts.find && !facts.read_only;
+        let here = facts.folder.in_folder && !facts.shows.find && !facts.access.read_only;
         self.drawer.update(cx, |drawer, cx| drawer.set_here(here, cx));
         self.facts = facts;
     }
@@ -372,13 +372,13 @@ impl CommandBar {
         let f = &self.facts;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (
-            f.dual,
+            f.panes.dual,
             f.pair.is_some(),
             // Cut, Copy, Rename and Delete are there only while something is selected.
             f.selected > 0,
-            f.read_only,
-            f.closed,
-            f.bin,
+            f.access.read_only,
+            f.access.closed,
+            f.access.bin,
             f.whole_archive.is_some(),
             self.sizing,
             i18n::is_rtl(),
@@ -387,13 +387,13 @@ impl CommandBar {
             .hash(&mut hasher);
         // What else comes and goes with the place.
         (
-            f.in_folder,
-            f.find,
-            f.has_folders,
-            f.can_flat || f.flat,
-            f.view == ViewMode::Grid && !f.mapped,
-            f.mapped,
-            f.dual && f.other,
+            f.folder.in_folder,
+            f.shows.find,
+            f.folder.has_folders,
+            f.folder.can_flat || f.shows.flat,
+            f.view == ViewMode::Grid && !f.shows.mapped,
+            f.shows.mapped,
+            f.panes.dual && f.panes.other,
             f.can_view(),
         )
             .hash(&mut hasher);
@@ -918,6 +918,44 @@ enum Width {
 }
 
 impl CommandBar {
+    /// The open menu, outside the island: it must not be cut at its edge.
+    fn menu_popup(&self) -> Option<impl IntoElement + use<>> {
+        self.menu.as_ref().map(|open| {
+            let anchor = if i18n::is_rtl() {
+                Anchor::BottomRight
+            } else {
+                Anchor::BottomLeft
+            };
+            deferred(
+                anchored()
+                    .position(open.at)
+                    .anchor(anchor)
+                    .snap_to_window_with_margin(px(4.))
+                    .child(open.view.clone()),
+            )
+            .with_priority(gpui_kit::base::POPUP_PRIORITY)
+        })
+    }
+
+    /// The basket's drawer, when open: it opens upward from its pill, at the pill's start edge.
+    fn drawer_popup(&self, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
+        self.drawer.read(cx).is_open().then(|| {
+            let rtl = i18n::is_rtl();
+            let at = match self.anchors.borrow().get("basket").copied() {
+                Some(bounds) => point(if rtl { bounds.right() } else { bounds.left() }, bounds.top() - px(6.)),
+                None => point(px(8.), window.viewport_size().height - px(56.)),
+            };
+            deferred(
+                anchored()
+                    .position(at)
+                    .anchor(if rtl { Anchor::BottomRight } else { Anchor::BottomLeft })
+                    .snap_to_window_with_margin(px(4.))
+                    .child(self.drawer.clone()),
+            )
+            .with_priority(gpui_kit::base::POPUP_PRIORITY)
+        })
+    }
+
     /// A button that opens a menu, with the probe that tells the menu where it is.
     fn anchored(&self, name: &'static str, button: impl IntoElement) -> Div {
         div()
@@ -927,61 +965,65 @@ impl CommandBar {
             .child(anchor_probe(&self.anchors, name))
     }
 
-    /// The group at the start edge: New, the edits, the tools. Each cluster is there only when something in it
-    /// can act here; the dividers go between the clusters that are.
-    fn left_group(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// The start group in the Recycle Bin: Restore, Delete for good and Empty.
+    fn bin_group(
+        &self,
+        group: Stateful<Div>,
+        fold: usize,
+        labels: bool,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let f = &self.facts;
-        let labels = fold < 1;
-        let group = row_start()
-            .id("command-bar-start")
-            .relative()
-            .flex_none()
-            .gap(space(0.5));
-        if f.bin {
-            return group
-                .child(
-                    word(
-                        cx,
-                        t,
-                        "restore",
-                        IconName::RotateCcw,
-                        t!("Restore"),
-                        labels,
-                        t!("Restore: the selection back into the folder each was deleted from"),
-                        None,
-                    )
-                    .disabled(f.selected == 0)
-                    .on_click(cx.listener(|this, _, _, cx| this.restore(cx))),
+        group
+            .child(
+                word(
+                    cx,
+                    t,
+                    "restore",
+                    IconName::RotateCcw,
+                    t!("Restore"),
+                    labels,
+                    t!("Restore: the selection back into the folder each was deleted from"),
+                    None,
                 )
-                .child(
-                    tool(
-                        cx,
-                        t,
-                        "delete-for-good",
-                        IconName::Trash,
-                        keyed("Delete for good ({0})", &[&actions::Delete]),
-                        None,
-                    )
-                    .disabled(f.selected == 0)
-                    .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx))),
+                .disabled(f.selected == 0)
+                .on_click(cx.listener(|this, _, _, cx| this.restore(cx))),
+            )
+            .child(
+                tool(
+                    cx,
+                    t,
+                    "delete-for-good",
+                    IconName::Trash,
+                    keyed("Delete for good ({0})", &[&actions::Delete]),
+                    None,
                 )
-                .child(divider(t))
-                .child(
-                    word(
-                        cx,
-                        t,
-                        "empty-bin",
-                        IconName::Trash,
-                        t!("Empty the Recycle Bin"),
-                        labels,
-                        t!("Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)"),
-                        None,
-                    )
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(CommandBarEvent::Menu(MenuEvent::EmptyRecycleBin)))),
+                .disabled(f.selected == 0)
+                .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx))),
+            )
+            .child(divider(t))
+            .child(
+                word(
+                    cx,
+                    t,
+                    "empty-bin",
+                    IconName::Trash,
+                    t!("Empty the Recycle Bin"),
+                    labels,
+                    t!(
+                        "Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)"
+                    ),
+                    None,
                 )
-                .child(width_probe(&self.measured, Width::Left, fold, 0, cx.entity_id()));
-        }
-        let mut clusters: Vec<Vec<AnyElement>> = Vec::new();
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(CommandBarEvent::Menu(MenuEvent::EmptyRecycleBin)))),
+            )
+            .child(width_probe(&self.measured, Width::Left, fold, 0, cx.entity_id()))
+    }
+
+    /// New folder and the New menu, where something can be made.
+    fn new_buttons(&self, labels: bool, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
         // New: only where something can be made (not This PC, not a search's results); a read-only place keeps
         // it greyed, and the island's note says why.
         let mut new = Vec::new();
@@ -997,7 +1039,7 @@ impl CommandBar {
                     keyed("New folder ({0})", &[&actions::NewFolder]),
                     None,
                 )
-                .disabled(f.read_only)
+                .disabled(f.access.read_only)
                 .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::NewFolder), window, cx)))
                 .into_any_element(),
             );
@@ -1012,7 +1054,7 @@ impl CommandBar {
                             "New: a folder, a text document, or a kind of file your apps make (a Word document, a zip…)"
                         ),
                     )
-                    .disabled(f.read_only)
+                    .disabled(f.access.read_only)
                     // Tucked against New folder.
                     .ms(-1.)
                     .on_click(cx.listener(|this, _, window, cx| this.show_new(window, cx))),
@@ -1020,30 +1062,16 @@ impl CommandBar {
                 .into_any_element(),
             );
         }
-        clusters.push(new);
-        if fold < MOST {
-            clusters.push(self.edit_buttons(fold, t, cx));
-        } else if !menus::edits_menu(f).is_empty() {
-            clusters.push(vec![
-                self.anchored(
-                    "edits",
-                    tool(
-                        cx,
-                        t,
-                        "edits",
-                        IconName::Ellipsis,
-                        t!("Cut, copy, paste, rename, delete"),
-                        None,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.show_edits(window, cx))),
-                )
-                .into_any_element(),
-            ]);
-        }
+        new
+    }
+
+    /// The tools menu; where the tools would be, why the rest is greyed out, and Extract all for an archive.
+    fn tools_buttons(&self, labels: bool, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
         let mut tools = Vec::new();
         // In an archive, or a folder Windows keeps closed, where the tools would be (they're for folders on disk
         // you may read): why the rest is greyed out.
-        if f.read_only {
+        if f.access.read_only {
             tools.push(self.read_only_note(labels, t, cx).into_any_element());
             if let Some(archive) = f.whole_archive.clone() {
                 tools.push(
@@ -1082,6 +1110,45 @@ impl CommandBar {
                 .into_any_element(),
             );
         }
+        tools
+    }
+
+    /// The group at the start edge: New, the edits, the tools. Each cluster is there only when something in it
+    /// can act here; the dividers go between the clusters that are.
+    fn left_group(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+        let f = &self.facts;
+        let labels = fold < 1;
+        let group = row_start()
+            .id("command-bar-start")
+            .relative()
+            .flex_none()
+            .gap(space(0.5));
+        if f.access.bin {
+            return self.bin_group(group, fold, labels, t, cx);
+        }
+        let mut clusters: Vec<Vec<AnyElement>> = Vec::new();
+        let new = self.new_buttons(labels, t, cx);
+        clusters.push(new);
+        if fold < MOST {
+            clusters.push(self.edit_buttons(fold, t, cx));
+        } else if !menus::edits_menu(f).is_empty() {
+            clusters.push(vec![
+                self.anchored(
+                    "edits",
+                    tool(
+                        cx,
+                        t,
+                        "edits",
+                        IconName::Ellipsis,
+                        t!("Cut, copy, paste, rename, delete"),
+                        None,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| this.show_edits(window, cx))),
+                )
+                .into_any_element(),
+            ]);
+        }
+        let tools = self.tools_buttons(labels, t, cx);
         clusters.push(tools);
         let mut group = group;
         let mut first = true;
@@ -1095,18 +1162,10 @@ impl CommandBar {
         group.child(width_probe(&self.measured, Width::Left, fold, 0, cx.entity_id()))
     }
 
-    /// Cut, Copy, Paste, the other pane's two, Compare, Rename and Delete. What acts on a selection is there
-    /// while there is one: with nothing selected the island holds Paste alone of these (and not even that where
-    /// nothing can be pasted), so nothing greyed out stands between New and the tools. What arrives with a
-    /// selection fades in.
-    fn edit_buttons(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// Cut and Copy.
+    fn cut_copy_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.facts;
-        let paste = f.can_make().then(|| self.paste_button(fold, t, cx));
-        let basket = self.basket_button(fold, t, cx);
-        if f.selected == 0 {
-            return paste.into_iter().chain(basket).collect();
-        }
-        let mut parts: Vec<AnyElement> = vec![
+        vec![
             tool(
                 cx,
                 t,
@@ -1115,7 +1174,7 @@ impl CommandBar {
                 keyed("Cut ({0})", &[&actions::Cut]),
                 None,
             )
-            .disabled(f.read_only)
+            .disabled(f.access.read_only)
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Cut), window, cx)))
             .into_any_element(),
             tool(
@@ -1123,7 +1182,7 @@ impl CommandBar {
                 t,
                 "copy",
                 IconName::Copy,
-                if f.read_only && !f.closed {
+                if f.access.read_only && !f.access.closed {
                     keyed("Copy ({0}): extracted, to paste anywhere", &[&actions::Copy])
                 } else {
                     keyed("Copy ({0})", &[&actions::Copy])
@@ -1132,11 +1191,14 @@ impl CommandBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Copy), window, cx)))
             .into_any_element(),
-        ];
-        parts.extend(paste);
-        parts.extend(basket);
-        // The other pane's two: only where the other pane can take them.
-        if f.dual && f.other {
+        ]
+    }
+
+    /// The other pane's two, Copy and Move: only where the other pane can take them.
+    fn other_pane_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
+        let mut parts = Vec::new();
+        if f.panes.dual && f.panes.other {
             parts.push(
                 tool(
                     cx,
@@ -1158,29 +1220,18 @@ impl CommandBar {
                     t!("Move to the other pane"),
                     None,
                 )
-                .disabled(f.read_only)
+                .disabled(f.access.read_only)
                 .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::MoveToOther, window, cx)))
                 .into_any_element(),
             );
         }
-        // Compare: only while there is a pair to compare.
-        if let Some(pair) = f.pair.clone() {
-            let tip = keyed_with(
-                "Compare “{a}” and “{b}” ({0})",
-                &[&actions::CompareFiles],
-                &[("a", pair.left_name.as_str()), ("b", pair.right_name.as_str())],
-            );
-            parts.push(
-                tool(cx, t, "compare", IconName::GitCompareArrows, tip, None)
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(CommandBarEvent::Menu(MenuEvent::Compare {
-                            left: pair.left.clone(),
-                            right: pair.right.clone(),
-                        }));
-                    }))
-                    .into_any_element(),
-            );
-        }
+        parts
+    }
+
+    /// Rename and Delete.
+    fn rename_delete_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
+        let mut parts = Vec::new();
         parts.push(
             tool(
                 cx,
@@ -1201,7 +1252,7 @@ impl CommandBar {
                 },
                 None,
             )
-            .disabled(f.read_only)
+            .disabled(f.access.read_only)
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Rename), window, cx)))
             .into_any_element(),
         );
@@ -1217,10 +1268,47 @@ impl CommandBar {
                 ),
                 None,
             )
-            .disabled(f.read_only)
+            .disabled(f.access.read_only)
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx)))
             .into_any_element(),
         );
+        parts
+    }
+
+    /// Cut, Copy, Paste, the other pane's two, Compare, Rename and Delete. What acts on a selection is there
+    /// while there is one: with nothing selected the island holds Paste alone of these (and not even that where
+    /// nothing can be pasted), so nothing greyed out stands between New and the tools. What arrives with a
+    /// selection fades in.
+    fn edit_buttons(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
+        let paste = f.can_make().then(|| self.paste_button(fold, t, cx));
+        let basket = self.basket_button(fold, t, cx);
+        if f.selected == 0 {
+            return paste.into_iter().chain(basket).collect();
+        }
+        let mut parts = self.cut_copy_buttons(t, cx);
+        parts.extend(paste);
+        parts.extend(basket);
+        parts.extend(self.other_pane_buttons(t, cx));
+        // Compare: only while there is a pair to compare.
+        if let Some(pair) = f.pair.clone() {
+            let tip = keyed_with(
+                "Compare “{a}” and “{b}” ({0})",
+                &[&actions::CompareFiles],
+                &[("a", pair.left_name.as_str()), ("b", pair.right_name.as_str())],
+            );
+            parts.push(
+                tool(cx, t, "compare", IconName::GitCompareArrows, tip, None)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(CommandBarEvent::Menu(MenuEvent::Compare {
+                            left: pair.left.clone(),
+                            right: pair.right.clone(),
+                        }));
+                    }))
+                    .into_any_element(),
+            );
+        }
+        parts.extend(self.rename_delete_buttons(t, cx));
         let cluster = vec![fade(
             "selection-in",
             0,
@@ -1276,7 +1364,7 @@ impl CommandBar {
     /// the end-to-end checks press it by that name.
     fn paste_button(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let f = &self.facts;
-        let off = !f.in_folder || f.find || f.read_only;
+        let off = !f.folder.in_folder || f.shows.find || f.access.read_only;
         let name = keyed("Paste ({0})", &[&actions::Paste]);
         let on_click = cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Paste), window, cx));
         match paste::paste_words(&self.clip) {
@@ -1315,7 +1403,7 @@ impl CommandBar {
 
     /// "Read-only archive" or "No access": why the rest is greyed out.
     fn read_only_note(&self, labels: bool, t: &Tokens, _cx: &mut Context<Self>) -> impl IntoElement {
-        let closed = self.facts.closed;
+        let closed = self.facts.access.closed;
         let (icon_name, words, tip) = if closed {
             (
                 IconName::FolderLock,
@@ -1359,7 +1447,7 @@ impl CommandBar {
     fn view_switch(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.facts;
         // While the tab shows its disk usage map, neither is pressed and each goes back to the files.
-        let mapped = f.mapped && !f.find;
+        let mapped = f.shows.mapped && !f.shows.find;
         let size_name = glint_model::grid::TILE_SIZES
             .iter()
             .find(|spec| spec.size == f.tile_size)
@@ -1416,17 +1504,13 @@ impl CommandBar {
             }))
     }
 
-    /// The group at the end edge: the views, the map, sizes and text search, the palette and the toggles.
-    fn right_group(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// The disk usage map and folder sizes, where they apply and the bar has the room.
+    fn disk_buttons(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.facts;
         let labels = fold < 1;
-        let mut group = row_start().id("command-bar-end").relative().flex_none().gap(space(0.5));
-        if fold < 5 && f.can_view() {
-            group = group.child(self.view_switch(t, cx));
-        }
+        let mut group = Vec::new();
         if fold < 4 && f.can_map() {
-            group = group
-                .child(fade(
+            group.push(fade(
                     "map-in",
                     0,
                     div().flex_none().child(
@@ -1437,21 +1521,20 @@ impl CommandBar {
                         IconName::LayoutDashboard,
                         t!("Disk usage"),
                         labels,
-                        if f.mapped {
+                        if f.shows.mapped {
                             t!("Back to the file list")
                         } else {
                             t!("Disk usage: a map of what fills this folder, from the instant search index when it has it, otherwise measured with pdu")
                         },
-                        Some(f.mapped),
+                        Some(f.shows.mapped),
                     )
                     .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::DiskUsage), window, cx))),
                     ),
                     cx,
-                ));
+                ).into_any_element());
         }
         if fold < 4 && f.can_size(self.sizing) {
-            group = group
-                .child(fade(
+            group.push(fade(
                     "sizes-in",
                     0,
                     div().flex_none().child(
@@ -1472,8 +1555,122 @@ impl CommandBar {
                     .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx))),
                     ),
                     cx,
-                ));
+                ).into_any_element());
         }
+        group
+    }
+
+    /// Hidden items, the flat view, the preview pane, dual pane and compare panes, as toggles.
+    fn toggle_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.facts;
+        let mut toggles = vec![
+            tool(
+                cx,
+                t,
+                "hidden",
+                if f.show_hidden { IconName::Eye } else { IconName::EyeOff },
+                keyed("Show hidden items ({0})", &[&actions::ToggleHidden]),
+                Some(f.show_hidden),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Hidden, window, cx)))
+            .into_any_element(),
+        ];
+        if f.shows.flat || f.folder.can_flat {
+            toggles.push(
+                fade(
+                    "flat-in",
+                    0,
+                    div().flex_none().child(
+                        tool(
+                            cx,
+                            t,
+                            "flat",
+                            IconName::Layers,
+                            keyed(
+                                "Flat view: every file in this folder and its subfolders as one list ({0})",
+                                &[&actions::FlatView],
+                            ),
+                            Some(f.shows.flat),
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Flat, window, cx))),
+                    ),
+                    cx,
+                )
+                .into_any_element(),
+            );
+        }
+        toggles.push(
+            tool(
+                cx,
+                t,
+                "preview",
+                IconName::PanelRight,
+                keyed("Preview pane ({0})", &[&actions::TogglePreview]),
+                Some(f.show_preview),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Preview, window, cx)))
+            .into_any_element(),
+        );
+        toggles.push(
+            tool(
+                cx,
+                t,
+                "dual",
+                IconName::Columns2,
+                keyed("Dual pane: two folders side by side ({0})", &[&actions::DualPane]),
+                Some(f.panes.dual),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Dual, window, cx)))
+            .into_any_element(),
+        );
+        toggles.push(
+            tool(
+                cx,
+                t,
+                "compare-panes",
+                IconName::GitCompareArrows,
+                keyed(
+                    "Compare panes: highlight differences between both panes ({0})",
+                    &[&actions::ComparePanes],
+                ),
+                Some(f.panes.compare),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::ComparePanes, window, cx)))
+            .into_any_element(),
+        );
+        toggles
+    }
+
+    /// The View menu button, which holds the toggles when the bar has no room for them.
+    fn view_menu(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let name = if fold >= 5 {
+            t!("View: list or grid, hidden items, preview pane, dual pane, compare panes")
+        } else {
+            t!("View: hidden items, preview pane, dual pane, compare panes")
+        };
+        self.anchored(
+            "view",
+            menu_word(
+                cx,
+                t,
+                "view-menu",
+                IconName::SlidersHorizontal,
+                name.clone(),
+                false,
+                name,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.show_view(window, cx))),
+        )
+    }
+
+    /// The group at the end edge: the views, the map, sizes and text search, the palette and the toggles.
+    fn right_group(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+        let f = &self.facts;
+        let mut group = row_start().id("command-bar-end").relative().flex_none().gap(space(0.5));
+        if fold < 5 && f.can_view() {
+            group = group.child(self.view_switch(t, cx));
+        }
+        group = group.children(self.disk_buttons(fold, t, cx));
         if fold < 5 {
             group = group
                 .child(
@@ -1492,98 +1689,9 @@ impl CommandBar {
                 .child(divider(t));
         }
         if fold < 3 {
-            group = group
-                .child(
-                    tool(
-                        cx,
-                        t,
-                        "hidden",
-                        if f.show_hidden { IconName::Eye } else { IconName::EyeOff },
-                        keyed("Show hidden items ({0})", &[&actions::ToggleHidden]),
-                        Some(f.show_hidden),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Hidden, window, cx))),
-                )
-                .children((f.flat || f.can_flat).then(|| {
-                    fade(
-                        "flat-in",
-                        0,
-                        div().flex_none().child(
-                            tool(
-                                cx,
-                                t,
-                                "flat",
-                                IconName::Layers,
-                                keyed(
-                                    "Flat view: every file in this folder and its subfolders as one list ({0})",
-                                    &[&actions::FlatView],
-                                ),
-                                Some(f.flat),
-                            )
-                            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Flat, window, cx))),
-                        ),
-                        cx,
-                    )
-                }))
-                .child(
-                    tool(
-                        cx,
-                        t,
-                        "preview",
-                        IconName::PanelRight,
-                        keyed("Preview pane ({0})", &[&actions::TogglePreview]),
-                        Some(f.show_preview),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Preview, window, cx))),
-                )
-                .child(
-                    tool(
-                        cx,
-                        t,
-                        "dual",
-                        IconName::Columns2,
-                        keyed("Dual pane: two folders side by side ({0})", &[&actions::DualPane]),
-                        Some(f.dual),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Dual, window, cx))),
-                )
-                .child(
-                    tool(
-                        cx,
-                        t,
-                        "compare-panes",
-                        IconName::GitCompareArrows,
-                        keyed(
-                            "Compare panes: highlight differences between both panes ({0})",
-                            &[&actions::ComparePanes],
-                        ),
-                        Some(f.compare_panes),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::ComparePanes, window, cx))),
-                );
+            group = group.children(self.toggle_buttons(t, cx));
         } else {
-            group = group.child(
-                self.anchored(
-                    "view",
-                    {
-                        let name = if fold >= 5 {
-                            t!("View: list or grid, hidden items, preview pane, dual pane, compare panes")
-                        } else {
-                            t!("View: hidden items, preview pane, dual pane, compare panes")
-                        };
-                        menu_word(
-                            cx,
-                            t,
-                            "view-menu",
-                            IconName::SlidersHorizontal,
-                            name.clone(),
-                            false,
-                            name,
-                        )
-                    }
-                    .on_click(cx.listener(|this, _, window, cx| this.show_view(window, cx))),
-                ),
-            );
+            group = group.child(self.view_menu(fold, t, cx));
         }
         group.child(width_probe(&self.measured, Width::Right, fold, 0, cx.entity_id()))
     }
@@ -1627,38 +1735,8 @@ impl Render for CommandBar {
         let left = self.left_group(fold, &t, cx);
         let right = self.right_group(fold, &t, cx);
         let id = cx.entity_id();
-        // The menu is outside the island: it must not be cut at its edge.
-        let menu = self.menu.as_ref().map(|open| {
-            let anchor = if i18n::is_rtl() {
-                Anchor::BottomRight
-            } else {
-                Anchor::BottomLeft
-            };
-            deferred(
-                anchored()
-                    .position(open.at)
-                    .anchor(anchor)
-                    .snap_to_window_with_margin(px(4.))
-                    .child(open.view.clone()),
-            )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
-        });
-        // The basket's drawer opens upward from its pill, at the pill's start edge.
-        let drawer = self.drawer.read(cx).is_open().then(|| {
-            let rtl = i18n::is_rtl();
-            let at = match self.anchors.borrow().get("basket").copied() {
-                Some(bounds) => point(if rtl { bounds.right() } else { bounds.left() }, bounds.top() - px(6.)),
-                None => point(px(8.), window.viewport_size().height - px(56.)),
-            };
-            deferred(
-                anchored()
-                    .position(at)
-                    .anchor(if rtl { Anchor::BottomRight } else { Anchor::BottomLeft })
-                    .snap_to_window_with_margin(px(4.))
-                    .child(self.drawer.clone()),
-            )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
-        });
+        let menu = self.menu_popup();
+        let drawer = self.drawer_popup(window, cx);
         // The island: a raised pill holding the two groups, as wide as they are.
         let island = row_start()
             .id("command-bar")

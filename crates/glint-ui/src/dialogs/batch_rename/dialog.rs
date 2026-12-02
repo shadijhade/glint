@@ -1,10 +1,10 @@
 //! The dialog view and the functions that open it.
 
-use super::engine::{CaseMode, Item, Row, Rules, Simulation, TOKENS, token_help};
+use super::engine::{CaseMode, Conflict, Item, Row, Rules, Simulation, TOKENS, token_help};
 use super::model::{
     Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, undo_batch,
 };
-use crate::explorer::try_explorer;
+use crate::explorer::{UndoId, try_explorer};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::chardiff::{self, CharDiff, Edit};
@@ -15,6 +15,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 // ---- The dialog -----------------------------------------------------------------------------------------
 
@@ -532,33 +533,8 @@ impl BatchRenameDialog {
         if let Some(conflict) = row.conflict {
             label = format!("{label}: {}", conflict.message());
         }
-        let old_text = match diff {
-            Some(diff) => edit_text(&diff.old, |edit| match edit {
-                Edit::Deleted => Some(HighlightStyle {
-                    color: Some(t.destructive),
-                    strikethrough: Some(StrikethroughStyle {
-                        thickness: px(1.),
-                        color: Some(t.destructive),
-                    }),
-                    ..Default::default()
-                }),
-                _ => None,
-            })
-            .into_any_element(),
-            None => isolate(row.name.clone()).into_any_element(),
-        };
-        let new_text = match diff {
-            Some(diff) if row.conflict.is_none() => edit_text(&diff.new, |edit| match edit {
-                Edit::Inserted => Some(HighlightStyle {
-                    color: Some(t.success),
-                    font_weight: Some(FontWeight::SEMIBOLD),
-                    ..Default::default()
-                }),
-                _ => None,
-            })
-            .into_any_element(),
-            _ => isolate(row.new_name.clone()).into_any_element(),
-        };
+        let old_text = Self::old_name_text(row, diff, t);
+        let new_text = Self::new_name_text(row, diff, t);
         row_start()
             .id(("batch-rename-row", ix))
             .role(Role::ListItem)
@@ -618,41 +594,117 @@ impl BatchRenameDialog {
                             .text_color(new_color)
                             .child(new_text),
                     )
-                    .children(row.conflict.map(|conflict| {
-                        align_row(1.)
-                            .flex_none()
-                            .ms(2.)
-                            .px(space(1.5))
-                            .py(space(0.5))
-                            .rounded(theme::size::RADIUS_SM)
-                            .bg(t.destructive.opacity(0.15))
-                            .text_size(theme::size::XXS)
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.destructive)
-                            .child(icon(IconName::TriangleAlert).size_3())
-                            .child(conflict.message())
-                    }))
-                    .children(open.then(|| {
-                        let label = t!("Edit this row to disambiguate");
-                        align_row(1.)
-                            .id(("batch-rename-doubt", ix))
-                            .role(Role::Button)
-                            .aria_label(label.clone())
-                            .test_support()
-                            .flex_none()
-                            .ms(2.)
-                            .px(space(1.5))
-                            .py(space(0.5))
-                            .rounded(theme::size::RADIUS_SM)
-                            .bg(t.warning.opacity(0.15))
-                            .text_size(theme::size::XXS)
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.warning)
-                            .cursor_pointer()
-                            .child(icon(IconName::TriangleAlert).size_3())
-                            .child(label)
-                            .on_click(cx.listener(move |this, _, window, cx| this.edit_row(ix, window, cx)))
-                    })),
+                    .children(row.conflict.map(|conflict| Self::conflict_badge(conflict, t)))
+                    .children(open.then(|| Self::doubt_badge(ix, t, cx))),
+            )
+    }
+
+    /// The old name of a preview row, with the characters the rename deletes struck through when `diff` is given.
+    fn old_name_text(row: &Row, diff: Option<&CharDiff>, t: &theme::Tokens) -> AnyElement {
+        match diff {
+            Some(diff) => edit_text(&diff.old, |edit| match edit {
+                Edit::Deleted => Some(HighlightStyle {
+                    color: Some(t.destructive),
+                    strikethrough: Some(StrikethroughStyle {
+                        thickness: px(1.),
+                        color: Some(t.destructive),
+                    }),
+                    ..Default::default()
+                }),
+                _ => None,
+            })
+            .into_any_element(),
+            None => isolate(row.name.clone()).into_any_element(),
+        }
+    }
+
+    /// The new name of a preview row, with the characters the rename inserts in the success color when `diff` is
+    /// given and the row has no conflict.
+    fn new_name_text(row: &Row, diff: Option<&CharDiff>, t: &theme::Tokens) -> AnyElement {
+        match diff {
+            Some(diff) if row.conflict.is_none() => edit_text(&diff.new, |edit| match edit {
+                Edit::Inserted => Some(HighlightStyle {
+                    color: Some(t.success),
+                    font_weight: Some(FontWeight::SEMIBOLD),
+                    ..Default::default()
+                }),
+                _ => None,
+            })
+            .into_any_element(),
+            _ => isolate(row.new_name.clone()).into_any_element(),
+        }
+    }
+
+    /// The badge that names why a row cannot be renamed.
+    fn conflict_badge(conflict: Conflict, t: &theme::Tokens) -> impl IntoElement {
+        align_row(1.)
+            .flex_none()
+            .ms(2.)
+            .px(space(1.5))
+            .py(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .bg(t.destructive.opacity(0.15))
+            .text_size(theme::size::XXS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(t.destructive)
+            .child(icon(IconName::TriangleAlert).size_3())
+            .child(conflict.message())
+    }
+
+    /// The badge on a row the examples leave open: clicking it edits that row.
+    fn doubt_badge(ix: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let label = t!("Edit this row to disambiguate");
+        align_row(1.)
+            .id(("batch-rename-doubt", ix))
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .test_support()
+            .flex_none()
+            .ms(2.)
+            .px(space(1.5))
+            .py(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .bg(t.warning.opacity(0.15))
+            .text_size(theme::size::XXS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(t.warning)
+            .cursor_pointer()
+            .child(icon(IconName::TriangleAlert).size_3())
+            .child(label)
+            .on_click(cx.listener(move |this, _, window, cx| this.edit_row(ix, window, cx)))
+    }
+
+    /// One example line of the card: the old name of a row and the input for the new one.
+    fn example_row(
+        label: &str,
+        from: &str,
+        input: &Entity<InputState>,
+        input_label: SharedString,
+        t: &theme::Tokens,
+        mono: &SharedString,
+    ) -> impl IntoElement {
+        row_start()
+            .items_center()
+            .gap(space(2.))
+            .child(
+                div()
+                    .w(gpui_kit::relative(0.42))
+                    .flex_none()
+                    .truncate()
+                    .font_family(mono.clone())
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(format!("{label}: "))
+                    .child(isolate(from.to_string())),
+            )
+            .child(icon(forward_icon()).size_3p5().flex_none().text_color(t.primary))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .font_family(mono.clone())
+                    .text_size(theme::size::XS)
+                    .child(Input::new(input).small().aria_label(input_label)),
             )
     }
 
@@ -671,32 +723,6 @@ impl BatchRenameDialog {
         let has_edit = examples
             .iter()
             .any(|(&idx, to)| items.get(idx).is_some_and(|it| !to.is_empty() && *to != it.name));
-
-        let example_row = |label: SharedString, from: &str, input: &Entity<InputState>, input_label: SharedString| {
-            row_start()
-                .items_center()
-                .gap(space(2.))
-                .child(
-                    div()
-                        .w(gpui_kit::relative(0.42))
-                        .flex_none()
-                        .truncate()
-                        .font_family(mono.clone())
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(format!("{label}: "))
-                        .child(isolate(from.to_string())),
-                )
-                .child(icon(forward_icon()).size_3p5().flex_none().text_color(t.primary))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .font_family(mono.clone())
-                        .text_size(theme::size::XS)
-                        .child(Input::new(input).small().aria_label(input_label)),
-                )
-        };
 
         let title = t!("Rename by example (FlashFill)");
         card(t)
@@ -729,18 +755,22 @@ impl BatchRenameDialog {
                         )
                     }),
             )
-            .child(example_row(
-                t!("Example 1"),
+            .child(Self::example_row(
+                &t!("Example 1"),
                 first_from,
                 &self.example_0,
                 t!("Example 1 new name"),
+                t,
+                mono,
             ))
             .when(items.len() >= 2 && self.show_second_example, |col| {
-                col.child(example_row(
-                    t!("Example 2"),
+                col.child(Self::example_row(
+                    &t!("Example 2"),
                     second_from,
                     &self.example_1,
                     t!("Example 2 new name"),
+                    t,
+                    mono,
                 ))
             })
             .child(
@@ -775,6 +805,162 @@ impl BatchRenameDialog {
                                 .child(t!("No shared pattern yet — adjust or add a 2nd example")),
                         )
                     }),
+            )
+    }
+
+    /// The mode switch.
+    fn mode_switch(mode: RenameMode, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        row_start()
+            .id("batch-rename-mode")
+            .role(Role::RadioGroup)
+            .aria_label(t!("Rename mode"))
+            .test_support()
+            .gap(space(1.))
+            .p(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .bg(t.muted.opacity(0.5))
+            .child(
+                Button::new("batch-rename-mode-rules")
+                    .ghost()
+                    .xsmall()
+                    .selected(mode == RenameMode::Rules)
+                    .toggled(mode == RenameMode::Rules)
+                    .label(t!("Rules"))
+                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::Rules, window, cx))),
+            )
+            .child(
+                Button::new("batch-rename-mode-example")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Sparkles)
+                    .selected(mode == RenameMode::ByExample)
+                    .toggled(mode == RenameMode::ByExample)
+                    .label(t!("By example"))
+                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::ByExample, window, cx))),
+            )
+    }
+
+    /// The mode switch, the last batch's Undo and Reset.
+    fn header(
+        mode: RenameMode,
+        last: Option<(Applied, UndoId)>,
+        running: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let mode_switch = Self::mode_switch(mode, t, cx);
+        row_start()
+            .gap(space(3.))
+            .items_center()
+            .child(mode_switch)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(t!("Every item is renamed, or none is, and Undo puts the names back")),
+            )
+            .children(last.map(|(applied, step)| {
+                let what = applied.what();
+                Button::new("batch-rename-undo-last")
+                    .outline()
+                    .small()
+                    .icon(IconName::RotateCcw)
+                    .label(t!("Undo last batch"))
+                    .tooltip(t!("Undo the {label}", label = applied.label()))
+                    .accessibility_label(t!("Undo last batch: {what}", what = what))
+                    .disabled(running)
+                    .on_click(move |_, window, cx| {
+                        window.close_dialog(cx);
+                        undo_batch(step, cx);
+                    })
+            }))
+            .child(
+                Button::new("batch-rename-reset")
+                    .ghost()
+                    .small()
+                    .label(t!("Reset"))
+                    .disabled(running)
+                    .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx))),
+            )
+    }
+
+    /// The list of previewed rows.
+    fn preview_list(
+        &self,
+        sim: &Simulation,
+        by_example: bool,
+        doubt: &Arc<[bool]>,
+        t: &theme::Tokens,
+        mono: &SharedString,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let sim = sim.clone();
+        let mono = mono.clone();
+        let colors = t.clone();
+        let doubt = doubt.clone();
+        let diffs = self.diffs.clone();
+        uniform_list(
+            "batch-rename-list",
+            sim.rows.len(),
+            cx.processor(move |_, range: Range<usize>, _, cx| {
+                range
+                    .filter_map(|ix| {
+                        let row = sim.rows.get(ix)?;
+                        // By example: what the rename deletes and inserts, and whether the examples leave
+                        // the row open.
+                        let diff = (by_example && row.changed && row.name != row.new_name)
+                            .then(|| diffs.borrow_mut().get(&row.name, &row.new_name));
+                        let open = by_example && doubt.get(ix).copied().unwrap_or(false);
+                        Some(Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx).into_any_element())
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.scroll)
+        .size_full()
+    }
+
+    /// The status line, Cancel and the Rename button.
+    fn footer(
+        mode: RenameMode,
+        sim: &Simulation,
+        count: usize,
+        running: bool,
+        can_apply: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        row_start()
+            .gap(space(3.))
+            .items_center()
+            .justify_between()
+            .pt(space(2.5))
+            .border_t_1()
+            .border_color(t.border)
+            .text_size(theme::size::XS)
+            .child(div().flex_1().min_w_0().child(Self::status_line(mode, sim, count, t)))
+            .child(
+                align_row(2.)
+                    .child(
+                        Button::new("batch-rename-cancel")
+                            .outline()
+                            .small()
+                            .label(t!("Cancel"))
+                            .disabled(running)
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .child(
+                        Button::new("batch-rename-apply")
+                            .primary()
+                            .small()
+                            .icon(IconName::Sparkles)
+                            .label(t!("Rename {what}", what = plural(sim.changed_count, "item")))
+                            .loading(running)
+                            .disabled(!can_apply)
+                            .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
+                    ),
             )
     }
 
@@ -927,72 +1113,8 @@ impl Render for BatchRenameDialog {
                     .is_some_and(|explorer| explorer.read(cx).has_undo(step))
                     .then_some((applied, step))
             });
-        let changed = sim.changed_count;
 
-        let mode_switch = row_start()
-            .id("batch-rename-mode")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Rename mode"))
-            .test_support()
-            .gap(space(1.))
-            .p(space(0.5))
-            .rounded(theme::size::RADIUS_SM)
-            .bg(t.muted.opacity(0.5))
-            .child(
-                Button::new("batch-rename-mode-rules")
-                    .ghost()
-                    .xsmall()
-                    .selected(mode == RenameMode::Rules)
-                    .toggled(mode == RenameMode::Rules)
-                    .label(t!("Rules"))
-                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::Rules, window, cx))),
-            )
-            .child(
-                Button::new("batch-rename-mode-example")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Sparkles)
-                    .selected(mode == RenameMode::ByExample)
-                    .toggled(mode == RenameMode::ByExample)
-                    .label(t!("By example"))
-                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::ByExample, window, cx))),
-            );
-
-        let header = row_start()
-            .gap(space(3.))
-            .items_center()
-            .child(mode_switch)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("Every item is renamed, or none is, and Undo puts the names back")),
-            )
-            .children(last.map(|(applied, step)| {
-                let what = applied.what();
-                Button::new("batch-rename-undo-last")
-                    .outline()
-                    .small()
-                    .icon(IconName::RotateCcw)
-                    .label(t!("Undo last batch"))
-                    .tooltip(t!("Undo the {label}", label = applied.label()))
-                    .accessibility_label(t!("Undo last batch: {what}", what = what))
-                    .disabled(running)
-                    .on_click(move |_, window, cx| {
-                        window.close_dialog(cx);
-                        undo_batch(step, cx);
-                    })
-            }))
-            .child(
-                Button::new("batch-rename-reset")
-                    .ghost()
-                    .small()
-                    .label(t!("Reset"))
-                    .disabled(running)
-                    .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx))),
-            );
+        let header = Self::header(mode, last, running, &t, cx);
 
         let rules_row = match mode {
             RenameMode::Rules => row_start()
@@ -1017,67 +1139,9 @@ impl Render for BatchRenameDialog {
             }
         };
 
-        let preview = {
-            let sim = sim.clone();
-            let mono = mono.clone();
-            let colors = t.clone();
-            let by_example = mode == RenameMode::ByExample;
-            let doubt = doubt.clone();
-            let diffs = self.diffs.clone();
-            uniform_list(
-                "batch-rename-list",
-                sim.rows.len(),
-                cx.processor(move |_, range: Range<usize>, _, cx| {
-                    range
-                        .filter_map(|ix| {
-                            let row = sim.rows.get(ix)?;
-                            // By example: what the rename deletes and inserts, and whether the examples leave
-                            // the row open.
-                            let diff = (by_example && row.changed && row.name != row.new_name)
-                                .then(|| diffs.borrow_mut().get(&row.name, &row.new_name));
-                            let open = by_example && doubt.get(ix).copied().unwrap_or(false);
-                            Some(
-                                Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx)
-                                    .into_any_element(),
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                }),
-            )
-            .track_scroll(&self.scroll)
-            .size_full()
-        };
+        let preview = self.preview_list(&sim, mode == RenameMode::ByExample, &doubt, &t, &mono, cx);
 
-        let footer = row_start()
-            .gap(space(3.))
-            .items_center()
-            .justify_between()
-            .pt(space(2.5))
-            .border_t_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .child(div().flex_1().min_w_0().child(Self::status_line(mode, &sim, count, &t)))
-            .child(
-                align_row(2.)
-                    .child(
-                        Button::new("batch-rename-cancel")
-                            .outline()
-                            .small()
-                            .label(t!("Cancel"))
-                            .disabled(running)
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("batch-rename-apply")
-                            .primary()
-                            .small()
-                            .icon(IconName::Sparkles)
-                            .label(t!("Rename {what}", what = plural(changed, "item")))
-                            .loading(running)
-                            .disabled(!can_apply)
-                            .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
-                    ),
-            );
+        let footer = Self::footer(mode, &sim, count, running, can_apply, &t, cx);
 
         col()
             .id("batch-rename")

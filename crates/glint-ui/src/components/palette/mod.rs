@@ -28,10 +28,11 @@ mod keys;
 #[cfg(test)]
 mod tests;
 
-use self::commands::{Command, Inputs, Kind, Run};
+use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Run, Selection, View};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::components::command_bar::Facts;
 use crate::explorer::{Explorer, NavOptions, explorer};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state, t, theme};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
@@ -103,7 +104,7 @@ pub struct Palette {
     /// The highlighted result.
     active: usize,
     scroll: UniformListScrollHandle,
-    _tools_task: Option<Task<()>>,
+    tools_task: Keep<Task<()>>,
     _subscription: Subscription,
 }
 
@@ -131,11 +132,12 @@ impl Palette {
             rows: Vec::new(),
             active: 0,
             scroll: UniformListScrollHandle::new(),
-            _tools_task: None,
+            tools_task: Keep::default(),
             _subscription: subscription,
         };
         palette.remake_results();
-        palette._tools_task = Some(palette.ask_tools(cx));
+        let tools = palette.ask_tools(cx);
+        palette.tools_task.hold(tools);
         // The dialog layer takes the focus when it opens; the box takes it from there.
         window.defer(cx, move |window, cx| {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -627,20 +629,36 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
     let settings = state::settings(cx);
     Inputs {
         path: tab.map(|t| t.path.clone()).unwrap_or_default(),
-        finding: tab.is_some_and(|t| t.find.is_some()),
-        flat: tab.is_some_and(|t| e.is_flat(t.id)),
-        can_flat: tab.is_some_and(|t| e.can_flatten(t.id)),
-        in_archive: tab.is_some_and(|t| t.archive().is_some()),
-        shut: tab.is_some_and(|t| t.no_access().is_some()),
-        grid: tab.is_some_and(|t| t.view == glint_model::store::ViewMode::Grid),
+        listing: Listing {
+            finding: tab.is_some_and(|t| t.find.is_some()),
+            in_archive: tab.is_some_and(|t| t.archive().is_some()),
+            flat: tab.is_some_and(|t| e.is_flat(t.id)),
+        },
+        view: View {
+            can_flat: tab.is_some_and(|t| e.can_flatten(t.id)),
+            grid: tab.is_some_and(|t| t.view == glint_model::store::ViewMode::Grid),
+            mapped: tab.is_some_and(|t| crate::components::disk_usage::shows(cx, t.id)),
+        },
+        closed: Closed {
+            shut: tab.is_some_and(|t| t.no_access().is_some()),
+            unlisted: tab.is_some_and(|t| t.no_access().is_some() && t.shared_entries().is_none()),
+            can_get_access: tab.is_some_and(|t| t.no_access().is_some_and(|n| !n.remote && !n.refused)),
+        },
         tab: tab.map(|t| t.id),
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
-        dual: e.is_dual(),
-        can_reopen: e.can_reopen_tab(),
-        can_back: tab.is_some_and(|t| !t.back.is_empty()),
-        can_forward: tab.is_some_and(|t| !t.forward.is_empty()),
-        chosen: tab.is_some_and(|t| !t.selection.is_empty()),
-        focused: tab.is_some_and(|t| t.selection.focus().is_some()),
+        panes: Panes {
+            dual: e.is_dual(),
+            uneven: settings.dual_split.is_some(),
+        },
+        history: History {
+            can_reopen: e.can_reopen_tab(),
+            can_back: tab.is_some_and(|t| !t.back.is_empty()),
+            can_forward: tab.is_some_and(|t| !t.forward.is_empty()),
+        },
+        selection: Selection {
+            chosen: tab.is_some_and(|t| !t.selection.is_empty()),
+            focused: tab.is_some_and(|t| t.selection.focus().is_some()),
+        },
         pinned: app.map(|a| a.pinned.clone()).unwrap_or_default(),
         known: e.known_folders().iter().map(|k| (k.id, k.path.clone())).collect(),
         drives: e.drives().to_vec(),
@@ -653,14 +671,15 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
                     .collect()
             })
             .unwrap_or_default(),
-        show_hidden: settings.show_hidden,
-        show_preview: settings.show_preview_pane,
+        look: Look {
+            show_hidden: settings.show_hidden,
+            show_preview: settings.show_preview_pane,
+            dark: theme::tokens(cx).dark,
+        },
         tile_size: Some(settings.tile_size),
-        dark: theme::tokens(cx).dark,
         now: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
-        mapped: tab.is_some_and(|t| crate::components::disk_usage::shows(cx, t.id)),
         chosen_entries: tab
             .filter(|t| !t.selection.is_empty())
             .map(|t| t.rows.chosen(&t.selection).into_iter().cloned().collect())
@@ -681,9 +700,6 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .map(|w| (w.id, w.name, w.current))
             .collect(),
         openers: Vec::new(),
-        unlisted: tab.is_some_and(|t| t.no_access().is_some() && t.shared_entries().is_none()),
-        can_get_access: tab.is_some_and(|t| t.no_access().is_some_and(|n| !n.remote && !n.refused)),
-        uneven: settings.dual_split.is_some(),
         archive_top: tab.and_then(|t| {
             let archive = t.archive()?;
             let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();

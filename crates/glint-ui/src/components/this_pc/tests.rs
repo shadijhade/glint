@@ -501,10 +501,15 @@ fn a_cd_drive_and_the_folder_the_files_are_in_refuse_a_drop(cx: &mut TestAppCont
     ];
     let (mut visual, view, _explorer, disk) = setup(cx, drives, false);
     // The drives follow the two folders: the disc is at index 3.
-    let disc = tile_middle(&mut visual, &view, 3);
+    let cd_tile = tile_middle(&mut visual, &view, 3);
     assert!(
         matches!(
-            drop_at(&mut visual, &["C:\\Users\\me\\Desktop\\a.txt"], disc, DropEffect::Copy),
+            drop_at(
+                &mut visual,
+                &["C:\\Users\\me\\Desktop\\a.txt"],
+                cd_tile,
+                DropEffect::Copy
+            ),
             Answer::Refuse
         ),
         "a disc is read-only"

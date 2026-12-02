@@ -580,6 +580,90 @@ impl Workspace {
         Self::menu_command(event, window, cx);
     }
 
+    /// Opens the Time Machine on `folder` in the active tab.
+    fn open_time_machine(target: String, cx: &mut Context<Self>) {
+        let current_tab = explorer::explorer(cx)
+            .read(cx)
+            .active_tab()
+            .map(|t| (t.id, same_path(&t.path, &target)));
+        if let Some((tab, here)) = current_tab {
+            disk_usage::set(cx, tab, false);
+            if !here {
+                Self::explorer(cx, |e, cx| e.navigate(target, explorer::NavOptions::default(), cx));
+            }
+            time_machine::set(cx, tab, true);
+        }
+    }
+
+    /// Restores the items at `paths` from the Recycle Bin shown in the active tab.
+    fn restore_paths(e: &mut Explorer, paths: &[String], cx: &mut Context<Explorer>) {
+        let entries: Vec<_> = e
+            .active_tab()
+            .map(|tab| {
+                // A set: restoring or purging thousands of a big bin's items compared every row with each.
+                let wanted: HashSet<&str> = paths.iter().map(String::as_str).collect();
+                tab.rows
+                    .iter()
+                    .filter(|entry| wanted.contains(entry.path.as_str()))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        Explorer::restore_recycled(&entries, cx).detach();
+    }
+
+    /// Zips the basket's items.
+    fn zip_basket(window: &mut Window, cx: &mut Context<Self>) {
+        // What was moved or deleted since is dropped first, then what is left is zipped.
+        let pruning = explorer::explorer(cx).update(cx, Explorer::prune_basket);
+        cx.spawn_in(window, async move |this, cx| {
+            pruning.await;
+            this.update_in(cx, |_, window, cx| {
+                let paths = explorer::explorer(cx).read(cx).basket().to_vec();
+                if !paths.is_empty() {
+                    Self::compress(paths, explorer::CompressFormat::Zip, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks before the Recycle Bin is emptied for good.
+    fn confirm_empty_recycle_bin(window: &mut Window, cx: &mut Context<Self>) {
+        dialogs::confirm(
+            window,
+            cx,
+            t!("Empty the Recycle Bin"),
+            t!("Delete everything in the Recycle Bin for good? It can't be restored afterwards."),
+            t!("Empty"),
+            true,
+            |_, cx| Self::explorer(cx, |e, cx| e.empty_recycle_bin(cx).detach()),
+        );
+    }
+
+    /// Opens `path`, a file on disk, the way `how` says.
+    fn open_on_disk(path: &str, how: explorer::OpenHow, cx: &mut Context<Self>) {
+        Self::explorer(cx, |e, cx| {
+            e.open_on_disk(path, &how, cx).detach();
+        });
+    }
+
+    /// Opens `path` with the app the person picks, extracting it first from an archive.
+    fn open_with_picker(path: &str, cx: &mut Context<Self>) {
+        if Self::in_an_archive(cx) {
+            Self::open_archived(path, explorer::OpenHow::Picker, cx);
+        } else {
+            Self::open_on_disk(path, explorer::OpenHow::Picker, cx);
+        }
+    }
+
+    /// Puts `paths` in the basket, with a snap under the finger.
+    fn add_to_basket(paths: &[String], cx: &mut Context<Self>) {
+        haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
+        Self::explorer(cx, |e, cx| e.add_to_basket(paths.to_vec(), cx));
+    }
+
     /// Runs one of the menus' commands as if it were chosen from a menu: the menus, and the Ctrl+K palette through
     /// [`run_menu_command`](super::run_menu_command).
     pub fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -588,53 +672,15 @@ impl Workspace {
             MenuEvent::Shown => preview::cover(cx),
             MenuEvent::Closed => preview::uncover(cx),
             MenuEvent::Timeline { folder } => dialogs::timeline::open(window, cx, folder.clone()),
-            MenuEvent::OpenTimeMachine { folder } => {
-                let target = folder.clone();
-                let current_tab = explorer::explorer(cx)
-                    .read(cx)
-                    .active_tab()
-                    .map(|t| (t.id, same_path(&t.path, &target)));
-                if let Some((tab, here)) = current_tab {
-                    disk_usage::set(cx, tab, false);
-                    if !here {
-                        Self::explorer(cx, |e, cx| e.navigate(target, explorer::NavOptions::default(), cx));
-                    }
-                    time_machine::set(cx, tab, true);
-                }
-            }
+            MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder.clone(), cx),
             MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
             MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
-            MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| {
-                let entries: Vec<_> = e
-                    .active_tab()
-                    .map(|tab| {
-                        // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                        let wanted: HashSet<&str> = paths.iter().map(String::as_str).collect();
-                        tab.rows
-                            .iter()
-                            .filter(|entry| wanted.contains(entry.path.as_str()))
-                            .cloned()
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                Explorer::restore_recycled(&entries, cx).detach();
-            }),
-            MenuEvent::EmptyRecycleBin => dialogs::confirm(
-                window,
-                cx,
-                t!("Empty the Recycle Bin"),
-                t!("Delete everything in the Recycle Bin for good? It can't be restored afterwards."),
-                t!("Empty"),
-                true,
-                |_, cx| Self::explorer(cx, |e, cx| e.empty_recycle_bin(cx).detach()),
-            ),
+            MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| Self::restore_paths(e, paths, cx)),
+            MenuEvent::EmptyRecycleBin => Self::confirm_empty_recycle_bin(window, cx),
             MenuEvent::PasteInto { folder } => Self::explorer(cx, |e, cx| e.paste(Some(folder), cx).detach()),
             MenuEvent::PasteQueued { folder } => Self::explorer(cx, |e, cx| e.paste_queued(Some(folder), cx).detach()),
-            MenuEvent::BasketAdd { paths } => {
-                haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
-                Self::explorer(cx, |e, cx| e.add_to_basket(paths.clone(), cx));
-            }
+            MenuEvent::BasketAdd { paths } => Self::add_to_basket(paths, cx),
             MenuEvent::BasketMove => {
                 Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Move, cx).detach());
             }
@@ -644,21 +690,7 @@ impl Workspace {
             MenuEvent::BasketRename => Self::explorer(cx, |e, cx| e.basket_batch_rename(cx).detach()),
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
-            MenuEvent::BasketZip => {
-                // What was moved or deleted since is dropped first, then what is left is zipped.
-                let pruning = explorer::explorer(cx).update(cx, Explorer::prune_basket);
-                cx.spawn_in(window, async move |this, cx| {
-                    pruning.await;
-                    this.update_in(cx, |_, window, cx| {
-                        let paths = explorer::explorer(cx).read(cx).basket().to_vec();
-                        if !paths.is_empty() {
-                            Self::compress(paths, explorer::CompressFormat::Zip, window, cx);
-                        }
-                    })
-                    .ok();
-                })
-                .detach();
-            }
+            MenuEvent::BasketZip => Self::zip_basket(window, cx),
             MenuEvent::PasteAsLink { folder } => {
                 Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());
             }
@@ -695,12 +727,7 @@ impl Workspace {
                 extract_first: true,
             } => Self::open_archived(path, explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::Compress { paths, format } => {
-                let format = match format {
-                    menus::CompressFormat::Zip => explorer::CompressFormat::Zip,
-                    menus::CompressFormat::SevenZ => explorer::CompressFormat::SevenZ,
-                    menus::CompressFormat::TarZst => explorer::CompressFormat::TarZst,
-                };
-                Self::compress(paths.clone(), format, window, cx);
+                Self::compress(paths.clone(), compress_format(format), window, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
@@ -709,26 +736,13 @@ impl Workspace {
             MenuEvent::OpenWithItsApp {
                 path,
                 extract_first: false,
-            } => Self::explorer(cx, |e, cx| {
-                e.open_on_disk(path, &explorer::OpenHow::Default, cx).detach();
-            }),
+            } => Self::open_on_disk(path, explorer::OpenHow::Default, cx),
             MenuEvent::OpenWithEditor {
                 path,
                 editor,
                 extract_first: false,
-            } => Self::explorer(cx, |e, cx| {
-                e.open_on_disk(path, &explorer::OpenHow::Editor(editor.clone()), cx)
-                    .detach();
-            }),
-            MenuEvent::OpenWithPicker { path } => {
-                if Self::in_an_archive(cx) {
-                    Self::open_archived(path, explorer::OpenHow::Picker, cx);
-                } else {
-                    Self::explorer(cx, |e, cx| {
-                        e.open_on_disk(path, &explorer::OpenHow::Picker, cx).detach();
-                    });
-                }
-            }
+            } => Self::open_on_disk(path, explorer::OpenHow::Editor(editor.clone()), cx),
+            MenuEvent::OpenWithPicker { path } => Self::open_with_picker(path, cx),
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
             MenuEvent::ForgetRecent { paths } => {
@@ -741,24 +755,14 @@ impl Workspace {
                 e.reveal_in_file_explorer(vec![archive.clone()], cx).detach();
             }),
             // Folders and pictures.
-            MenuEvent::FolderSizes => Self::explorer(cx, |e, cx| {
-                if e.is_sizing() {
-                    e.stop_sizes();
-                } else {
-                    e.calc_sizes(cx);
-                }
-            }),
+            MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
             MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
-                let state = match state {
-                    menus::CloudPin::Keep => explorer::PinState::Keep,
-                    menus::CloudPin::Free => explorer::PinState::Free,
-                    menus::CloudPin::Auto => explorer::PinState::Auto,
-                };
+                let state = pin_state(state);
                 Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach());
             }
             // Scripts and tools.
@@ -1057,5 +1061,32 @@ impl Workspace {
                 });
             },
         );
+    }
+}
+
+/// The explorer's name for the archive format a menu offers.
+fn compress_format(format: &menus::CompressFormat) -> explorer::CompressFormat {
+    match format {
+        menus::CompressFormat::Zip => explorer::CompressFormat::Zip,
+        menus::CompressFormat::SevenZ => explorer::CompressFormat::SevenZ,
+        menus::CompressFormat::TarZst => explorer::CompressFormat::TarZst,
+    }
+}
+
+/// The explorer's name for the cloud pinning a menu offers.
+fn pin_state(state: &menus::CloudPin) -> explorer::PinState {
+    match state {
+        menus::CloudPin::Keep => explorer::PinState::Keep,
+        menus::CloudPin::Free => explorer::PinState::Free,
+        menus::CloudPin::Auto => explorer::PinState::Auto,
+    }
+}
+
+/// Folder sizes: stopped while they are being worked out, started otherwise.
+fn toggle_sizes(e: &mut Explorer, cx: &mut Context<Explorer>) {
+    if e.is_sizing() {
+        e.stop_sizes();
+    } else {
+        e.calc_sizes(cx);
     }
 }

@@ -116,10 +116,18 @@ fn read_name(r: &mut impl Read) -> Result<Vec<u8>, Failure> {
     }
 }
 
-/// Reads a cabinet's header, folders and files (nothing is decompressed).
-pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, Failure> {
-    let len = r.seek(SeekFrom::End(0))?;
-    r.seek(SeekFrom::Start(0))?;
+/// What a cabinet's header says that reading the rest of it needs.
+struct Header {
+    files_at: u64,
+    folder_count: usize,
+    file_count: usize,
+    flags: u16,
+    folder_reserve: u8,
+    block_reserve: u8,
+}
+
+/// Reads the header, and the names of the neighbouring cabinets of a split set after it.
+fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header, Failure> {
     let mut head = [0u8; 36];
     r.read_exact(&mut head)
         .map_err(|_| damaged("it ends before its header"))?;
@@ -150,21 +158,38 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
     for _ in 0..names {
         read_name(r)?;
     }
-    let mut spans = Vec::with_capacity(folder_count);
-    for _ in 0..folder_count {
+    Ok(Header {
+        files_at,
+        folder_count,
+        file_count,
+        flags,
+        folder_reserve,
+        block_reserve,
+    })
+}
+
+/// Each folder's first data block, block count and method, as its entry in the list says.
+fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u16, Method)>, Failure> {
+    let mut spans = Vec::with_capacity(header.folder_count);
+    for _ in 0..header.folder_count {
         let mut f = [0u8; 8];
         r.read_exact(&mut f)
             .map_err(|_| damaged("it ends in its list of folders"))?;
-        r.seek(SeekFrom::Current(i64::from(folder_reserve)))?;
+        r.seek(SeekFrom::Current(i64::from(header.folder_reserve)))?;
         spans.push((u64::from(le32(&f, 0)), le16(&f, 4), Method::of(le16(&f, 6))));
     }
-    if files_at >= len {
+    Ok(spans)
+}
+
+/// Reads the list of files, which starts at `header.files_at` in a cabinet `len` bytes long.
+fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<Vec<CabFile>, Failure> {
+    if header.files_at >= len {
         return Err(damaged("its list of files is past its end"));
     }
-    r.seek(SeekFrom::Start(files_at))?;
+    r.seek(SeekFrom::Start(header.files_at))?;
     let mut local = LocalTime::default();
-    let mut files = Vec::with_capacity(file_count);
-    for _ in 0..file_count {
+    let mut files = Vec::with_capacity(header.file_count);
+    for _ in 0..header.file_count {
         let mut f = [0u8; 16];
         r.read_exact(&mut f)
             .map_err(|_| damaged("it ends in its list of files (is it complete?)"))?;
@@ -183,8 +208,8 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
         // Files that begin in the cabinet before, or go on into the next, have their folder in code.
         let (folder, problem) = match folder {
             0xFFFD | 0xFFFF => (0, Some(split())),
-            0xFFFE => (folder_count.saturating_sub(1), Some(split())),
-            n if n as usize >= folder_count => (0, Some(damaged("a file's folder isn't in the cabinet"))),
+            0xFFFE => (header.folder_count.saturating_sub(1), Some(split())),
+            n if n as usize >= header.folder_count => (0, Some(damaged("a file's folder isn't in the cabinet"))),
             n => (n as usize, None),
         };
         files.push(CabFile {
@@ -200,7 +225,13 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
             problem,
         });
     }
-    let folders: Vec<Folder> = spans
+    Ok(files)
+}
+
+/// The folders with their packed and unpacked sizes, worked out from where the data starts and
+/// what the files say.
+fn sized_folders(spans: &[(u64, u16, Method)], files: &[CabFile], len: u64) -> Vec<Folder> {
+    spans
         .iter()
         .enumerate()
         .map(|(i, &(data_at, blocks, method))| {
@@ -225,10 +256,20 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
                 unpacked,
             }
         })
-        .collect();
+        .collect()
+}
+
+/// Reads a cabinet's header, folders and files (nothing is decompressed).
+pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, Failure> {
+    let len = r.seek(SeekFrom::End(0))?;
+    r.seek(SeekFrom::Start(0))?;
+    let header = read_header(r, max_entries)?;
+    let spans = read_spans(r, &header)?;
+    let mut files = read_files(r, &header, len)?;
+    let folders = sized_folders(&spans, &files, len);
     for file in &mut files {
         // A folder that begins in the cabinet before can't be decompressed without it.
-        let continued = flags & PREV_CABINET != 0 && file.folder == 0;
+        let continued = header.flags & PREV_CABINET != 0 && file.folder == 0;
         if file.problem.is_none() {
             file.problem = match folders.get(file.folder) {
                 None => Some(damaged("it has files but no folders")),
@@ -243,7 +284,7 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
     Ok(Cabinet {
         folders,
         files,
-        block_reserve,
+        block_reserve: header.block_reserve,
     })
 }
 

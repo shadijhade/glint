@@ -690,15 +690,15 @@ impl ColumnsView {
         let side = self.side(which);
         let count = side.shown.len();
         let last = count.saturating_sub(1);
-        let page = 8;
+        let page_rows = 8;
         let key = event.keystroke.key.as_str();
         let moved = match key {
             "up" => Some(side.cursor.saturating_sub(1)),
             "down" => Some((side.cursor + 1).min(last)),
             "home" => Some(0),
             "end" => Some(last),
-            "pageup" => Some(side.cursor.saturating_sub(page)),
-            "pagedown" => Some((side.cursor + page).min(last)),
+            "pageup" => Some(side.cursor.saturating_sub(page_rows)),
+            "pagedown" => Some((side.cursor + page_rows).min(last)),
             _ => None,
         };
         if let Some(to) = moved {
@@ -859,7 +859,7 @@ impl ColumnsView {
         .track_scroll(&scroll)
         .size_full();
         let focus = side.focus.clone();
-        let (ring, lit) = (theme::tokens(cx).ring, self.drop_over == Some(DropOver::Column(which)));
+        let (ring, dropping) = (theme::tokens(cx).ring, self.drop_over == Some(DropOver::Column(which)));
         // Files dragged over the list, and dropped on it: the folder under the pointer takes them, else the column's.
         let drop_id = match which {
             Which::Parent => "columns-parent-drop",
@@ -893,7 +893,7 @@ impl ColumnsView {
                 }),
             )
             .border_1()
-            .border_color(if lit { ring } else { gpui_kit::transparent_black() })
+            .border_color(if dropping { ring } else { gpui_kit::transparent_black() })
             .relative()
             .min_h_0()
             .flex_1()

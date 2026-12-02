@@ -55,17 +55,15 @@ pub(super) struct Frame {
     pub lines: usize,
     /// One column's width, pixels.
     pub col_w: f32,
-    /// Items from many folders (search results, the Recycle Bin's) say where each is, under its name.
-    pub located: bool,
+    /// Where the folder is: items from many folders (search results, the Recycle Bin's) say where each is, under
+    /// its name, and the Gallery's tiles are its photos alone.
+    pub place: super::SortScope,
     /// The open folder's subfolders measured by "Folder sizes", by name (none for search results).
     pub sizes: Option<Arc<HashMap<String, u64>>>,
     /// The sizes are being measured now: a folder with none yet says "…".
     pub measuring: bool,
     /// How the items differ from the other pane's (compare panes): a pill on the thumbnail, the same ones faded.
     pub diffs: Option<Arc<Comparison>>,
-    pub recycled: bool,
-    /// The Gallery's tiles are its photos alone: where each is shows in the list, and in its preview.
-    pub gallery: bool,
     /// The folder that was searched: a result says where it is below it.
     pub scope: String,
     pub lane: String,
@@ -161,10 +159,10 @@ fn size_text(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u6
 /// The text of a tile's tooltip, built when it is asked for.
 fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
     let mut lines = vec![entry.name.clone()];
-    if frame.located && !frame.gallery {
+    if frame.place.located() && !frame.place.gallery() {
         let place = where_of(&frame.scope, entry);
         if !place.is_empty() {
-            lines.push(if frame.recycled {
+            lines.push(if frame.place.recycled() {
                 t!("deleted from {place}", place = place).to_string()
             } else {
                 t!("in {place}", place = place).to_string()
@@ -175,7 +173,7 @@ fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
         lines.push(format!("{} · {}", type_label(entry), format_size(entry.size)));
     }
     let date = format_full_date(entry.modified);
-    lines.push(if frame.recycled {
+    lines.push(if frame.place.recycled() {
         t!("Deleted {date}", date = date).to_string()
     } else {
         date
@@ -292,11 +290,20 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
 struct Paint {
     selected: bool,
     shown_focus: bool,
-    dropping: bool,
-    easing: bool,
+    fill: Fill,
     background: Hsla,
     border: Hsla,
     over: Hsla,
+}
+
+/// What fills a tile when it is neither plain nor just selected.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fill {
+    Plain,
+    /// The folder the files being dragged would go into.
+    Dropping,
+    /// Selected just now: the fill fades in.
+    Easing,
 }
 
 impl Paint {
@@ -310,6 +317,13 @@ impl Paint {
         // Selected just now: the fill fades in (drawn first, under the tile's contents) instead of switching on.
         let easing =
             !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
+        let fill = if dropping {
+            Fill::Dropping
+        } else if easing {
+            Fill::Easing
+        } else {
+            Fill::Plain
+        };
         let background = if easing {
             hsla(0., 0., 0., 0.)
         } else if dropping {
@@ -346,8 +360,7 @@ impl Paint {
         Paint {
             selected,
             shown_focus,
-            dropping,
-            easing,
+            fill,
             background,
             border,
             over,
@@ -366,12 +379,12 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     let (square, seen, comment) = marks_corner(frame, i, entry, square, cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
 
-    let location = if frame.located && !frame.gallery {
+    let location = if frame.place.located() && !frame.place.gallery() {
         where_of(&frame.scope, entry)
     } else {
         String::new()
     };
-    let size = size_text(entry, frame.located, frame.sizes.as_deref(), frame.measuring);
+    let size = size_text(entry, frame.place.located(), frame.sizes.as_deref(), frame.measuring);
     let line = if location.is_empty() { size } else { location };
     // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
@@ -630,8 +643,7 @@ fn tile_box(
     let Paint {
         selected,
         shown_focus,
-        dropping,
-        easing,
+        fill,
         background,
         border,
         over,
@@ -658,7 +670,7 @@ fn tile_box(
         .border_1()
         .border_color(border)
         .bg(background)
-        .when(easing, |tile| {
+        .when(fill == Fill::Easing, |tile| {
             tile.relative().child(crate::components::file_list::calm::easing_fill(
                 ("file-grid-select", (frame.fresh_turn << 24) | i),
                 t.selected,
@@ -666,7 +678,7 @@ fn tile_box(
             ))
         })
         .text_center()
-        .when(!(dropping || selected && frame.inactive), |tile| {
+        .when(!(fill == Fill::Dropping || selected && frame.inactive), |tile| {
             tile.hover(move |hover| hover.bg(over))
         })
         .when_some(faded, Styled::opacity)

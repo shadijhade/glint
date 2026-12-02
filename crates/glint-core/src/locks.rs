@@ -58,8 +58,6 @@ mod imp {
     const CCH_RM_MAX_APP_NAME: usize = 255;
     const CCH_RM_MAX_SVC_NAME: usize = 63;
 
-    const RM_MAIN_WINDOW: u32 = 1;
-    const RM_OTHER_WINDOW: u32 = 2;
     const RM_SERVICE: u32 = 3;
     const RM_EXPLORER: u32 = 4;
     const RM_CONSOLE: u32 = 5;
@@ -233,13 +231,9 @@ mod imp {
         files
     }
 
-    #[expect(
-        clippy::match_same_arms,
-        reason = "the window kinds are named as the API lists them; a kind it adds later is an app too"
-    )]
+    /// A window, or a kind the API adds later, is an app.
     fn kind_label(app_type: u32) -> &'static str {
         match app_type {
-            RM_MAIN_WINDOW | RM_OTHER_WINDOW => "app",
             RM_SERVICE => "service",
             RM_EXPLORER => "explorer",
             RM_CONSOLE => "console",
@@ -279,8 +273,19 @@ mod imp {
         }
 
         let session = RmSession::start()?;
-        let wide_files: Vec<Vec<u16>> = candidates.iter().map(|p| wide_nul(p.as_os_str())).collect();
+        register_files(&session, &candidates)?;
+        let infos = list_processes(&session)?;
 
+        Ok(LockReport {
+            processes: locking_processes(infos),
+            files_checked,
+            elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
+        })
+    }
+
+    /// Registers every file with the Restart Manager session, a batch at a time.
+    fn register_files(session: &RmSession, candidates: &[PathBuf]) -> Result<(), Error> {
+        let wide_files: Vec<Vec<u16>> = candidates.iter().map(|p| wide_nul(p.as_os_str())).collect();
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
             let ptrs: Vec<*const u16> = chunk.iter().map(Vec::as_ptr).collect();
             // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which
@@ -300,7 +305,11 @@ mod imp {
                 return Err(Error::Register(rc));
             }
         }
+        Ok(())
+    }
 
+    /// The processes using the registered files, asking again with room for as many as the first answer said.
+    fn list_processes(session: &RmSession) -> Result<Vec<RmProcessInfo>, Error> {
         let mut needed = 0u32;
         let mut count = 0u32;
         let mut reasons = 0u32;
@@ -332,7 +341,11 @@ mod imp {
                 return Err(Error::List(rc));
             }
         }
+        Ok(infos)
+    }
 
+    /// One entry per process other than this one, apps first, then by name.
+    fn locking_processes(infos: Vec<RmProcessInfo>) -> Vec<LockingProcess> {
         let self_pid = std::process::id();
         let mut by_pid: HashMap<u32, LockingProcess> = HashMap::new();
 
@@ -378,12 +391,7 @@ mod imp {
                 .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
                 .then_with(|| a.pid.cmp(&b.pid))
         });
-
-        Ok(LockReport {
-            processes,
-            files_checked,
-            elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-        })
+        processes
     }
 
     #[cfg(test)]

@@ -553,9 +553,8 @@ pub fn read_request<R: Read + ?Sized>(r: &mut R) -> io::Result<Request> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn requests_and_frames_round_trip() {
-        let request = Request::Search(SearchRequest {
+    fn search_request() -> Request {
+        Request::Search(SearchRequest {
             query: "*.pdf report".into(),
             roots: vec![r"C:\Users\me".into(), r"D:\".into()],
             hidden: false,
@@ -565,7 +564,12 @@ mod tests {
             rank: false,
             marks: false,
             count_only: false,
-        });
+        })
+    }
+
+    #[test]
+    fn requests_round_trip() {
+        let request = search_request();
         let mut wire = Vec::new();
         write_request(&mut wire, &request).unwrap();
         assert_eq!(read_request(&mut wire.as_slice()).unwrap(), request);
@@ -593,6 +597,11 @@ mod tests {
             .unwrap(),
             r#"{"type":"updating","version":"0.10.0"}"#
         );
+    }
+
+    #[test]
+    fn new_search_options_are_left_out_for_older_services() {
+        let request = search_request();
         // Without close matches asked for, a request is as a service from before them reads it; with
         // them, an older service reads it too (it ignores what it doesn't know).
         assert!(
@@ -625,6 +634,10 @@ mod tests {
             ),
             "what a service doesn't know is left"
         );
+    }
+
+    #[test]
+    fn hits_and_summaries_round_trip_in_frames() {
         assert_eq!(
             serde_json::from_str::<Message>(r#"{"type":"done","count":1,"limited":false,"elapsed":0.5}"#).unwrap(),
             Message::Done {
@@ -688,7 +701,7 @@ mod tests {
     }
 
     #[test]
-    fn usage_maps_round_trip() {
+    fn usage_requests_round_trip() {
         let request = Request::Usage(UsageRequest {
             path: r"C:\".into(),
             depth: 4,
@@ -713,8 +726,10 @@ mod tests {
         let json = serde_json::to_string(&asked).unwrap();
         assert!(json.contains(r#""since":1700000000000"#), "{json}");
         assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), asked);
+    }
 
-        let nodes = vec![
+    fn usage_nodes() -> Vec<UsageNode> {
+        vec![
             UsageNode {
                 parent: NO_PARENT,
                 name: String::new(),
@@ -747,11 +762,21 @@ mod tests {
                 modified: 5,
                 attrs: 0x20,
             },
-        ];
+        ]
+    }
+
+    fn encoded_usage(nodes: &[UsageNode]) -> Vec<u8> {
         let mut payload = Vec::new();
-        for n in &nodes {
+        for n in nodes {
             encode_usage_node(&mut payload, n);
         }
+        payload
+    }
+
+    #[test]
+    fn usage_maps_round_trip() {
+        let nodes = usage_nodes();
+        let payload = encoded_usage(&nodes);
         let growth = GrowthSummary {
             since: 1_700_000_000_000,
             oldest: 1_690_000_000_000,
@@ -794,7 +819,12 @@ mod tests {
         let json = serde_json::to_string(&Message::Usage(plain.clone())).unwrap();
         assert!(!json.contains("growth"));
         assert_eq!(serde_json::from_str::<Message>(&json).unwrap(), Message::Usage(plain));
+    }
 
+    #[test]
+    fn damaged_usage_maps_are_refused() {
+        let nodes = usage_nodes();
+        let payload = encoded_usage(&nodes);
         // Damage is refused rather than handed to the UI.
         assert!(decode_usage(&payload[..payload.len() - 1]).is_err());
         assert!(decode_usage(&payload[..20]).is_err());

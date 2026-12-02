@@ -171,42 +171,7 @@ impl Plan {
             }
         }
 
-        // Bytes per kind (or thermal age band) among the files shown, or per growth band among the tiles shown.
-        let mut totals: Vec<(TypeGroup, f64)> = Vec::new();
-        let mut add = |group: TypeGroup, bytes: f64| match totals.iter_mut().find(|(g, _)| *g == group) {
-            Some((_, sum)) => *sum += bytes,
-            None => totals.push((group, bytes)),
-        };
-        if growing {
-            for &node in &blocks {
-                let i = node as usize;
-                if let Some(group) = groups.get(i).copied().flatten() {
-                    add(group, map.size.get(i).copied().unwrap_or(0.));
-                }
-            }
-        } else {
-            for (i, group) in groups.iter().enumerate() {
-                if let Some(group) = group {
-                    add(*group, map.size.get(i).copied().unwrap_or(0.));
-                }
-            }
-        }
-        let legend = if growing {
-            GROWTH_ORDER
-                .iter()
-                .filter_map(|band| totals.iter().find(|(g, _)| g == band).copied())
-                .collect()
-        } else if want.mode == ColorMode::Age {
-            AGE_BANDS
-                .iter()
-                .filter_map(|band| totals.iter().find(|(g, _)| *g == band.group).copied())
-                .collect()
-        } else {
-            // A stable sort, biggest first, the first six.
-            totals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-            totals.truncate(6);
-            totals
-        };
+        let legend = Self::legend(want, growing, &groups, &blocks);
         let whole_folders = !growing && blocks.iter().any(|&node| is_folder(map, node as usize));
 
         Plan {
@@ -227,6 +192,47 @@ impl Plan {
             rests,
             blocks,
             labels,
+        }
+    }
+
+    /// The legend: bytes per kind (or thermal age band) among the files shown, or per growth band among the tiles
+    /// shown.
+    fn legend(want: &Want, growing: bool, groups: &[Option<TypeGroup>], blocks: &[u32]) -> Vec<(TypeGroup, f64)> {
+        let map = &want.shown.map;
+        let mut totals: Vec<(TypeGroup, f64)> = Vec::new();
+        let mut add = |group: TypeGroup, bytes: f64| match totals.iter_mut().find(|(g, _)| *g == group) {
+            Some((_, sum)) => *sum += bytes,
+            None => totals.push((group, bytes)),
+        };
+        if growing {
+            for &node in blocks {
+                let i = node as usize;
+                if let Some(group) = groups.get(i).copied().flatten() {
+                    add(group, map.size.get(i).copied().unwrap_or(0.));
+                }
+            }
+        } else {
+            for (i, group) in groups.iter().enumerate() {
+                if let Some(group) = group {
+                    add(*group, map.size.get(i).copied().unwrap_or(0.));
+                }
+            }
+        }
+        if growing {
+            GROWTH_ORDER
+                .iter()
+                .filter_map(|band| totals.iter().find(|(g, _)| g == band).copied())
+                .collect()
+        } else if want.mode == ColorMode::Age {
+            AGE_BANDS
+                .iter()
+                .filter_map(|band| totals.iter().find(|(g, _)| *g == band.group).copied())
+                .collect()
+        } else {
+            // A stable sort, biggest first, the first six.
+            totals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            totals.truncate(6);
+            totals
         }
     }
 
@@ -258,33 +264,33 @@ impl Plan {
         set
     }
 
-    /// Where node `i` is, in the map's pixels: (x, y, width, height), mirrored in Arabic. Zero width for a node
+    /// Where node `node` is, in the map's pixels: (x, y, width, height), mirrored in Arabic. Zero width for a node
     /// that isn't drawn.
-    pub fn rect(&self, i: usize) -> (f32, f32, f32, f32) {
-        let l = &self.layout;
-        let (x, y, w, h) = (
-            l.x.get(i).copied().unwrap_or(0.),
-            l.y.get(i).copied().unwrap_or(0.),
-            l.w.get(i).copied().unwrap_or(0.),
-            l.h.get(i).copied().unwrap_or(0.),
+    pub fn rect(&self, node: usize) -> (f32, f32, f32, f32) {
+        let layout = &self.layout;
+        let (x, y, width, height) = (
+            layout.x.get(node).copied().unwrap_or(0.),
+            layout.y.get(node).copied().unwrap_or(0.),
+            layout.w.get(node).copied().unwrap_or(0.),
+            layout.h.get(node).copied().unwrap_or(0.),
         );
-        (self.flip(x, w), y, w, h)
+        (self.flip(x, width), y, width, height)
     }
 
-    /// Where node `i`'s smaller items are, like [`Plan::rect`].
-    pub fn rest_rect(&self, i: usize) -> (f32, f32, f32, f32) {
-        let l = &self.layout;
-        let (x, y, w, h) = (
-            l.rest_x.get(i).copied().unwrap_or(0.),
-            l.rest_y.get(i).copied().unwrap_or(0.),
-            l.rest_w.get(i).copied().unwrap_or(0.),
-            l.rest_h.get(i).copied().unwrap_or(0.),
+    /// Where node `node`'s smaller items are, like [`Plan::rect`].
+    pub fn rest_rect(&self, node: usize) -> (f32, f32, f32, f32) {
+        let layout = &self.layout;
+        let (x, y, width, height) = (
+            layout.rest_x.get(node).copied().unwrap_or(0.),
+            layout.rest_y.get(node).copied().unwrap_or(0.),
+            layout.rest_w.get(node).copied().unwrap_or(0.),
+            layout.rest_h.get(node).copied().unwrap_or(0.),
         );
-        (self.flip(x, w), y, w, h)
+        (self.flip(x, width), y, width, height)
     }
 
-    fn flip(&self, x: f32, w: f32) -> f32 {
-        if self.rtl { self.width - x - w } else { x }
+    fn flip(&self, x: f32, width: f32) -> f32 {
+        if self.rtl { self.width - x - width } else { x }
     }
 }
 

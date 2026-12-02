@@ -823,19 +823,8 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// What a cold scan costs: `n` JPEGs of 200 KB with their EXIF at the start, read the way the Gallery and the map
-    /// read them before (four threads, each opening a file and reading it through the media reader) and by [`scan`]
-    /// (headers through the I/O ring, parsed from memory, results handed on every ~100 ms). The files were just
-    /// written, so Windows has them in memory: this measures the work and the calls, not the disk. Printed with
-    /// `--nocapture`.
-    #[test]
-    #[ignore = "writes 600 MB; run with --ignored --nocapture"]
-    fn a_cold_scan_costs_little() {
-        use std::time::Instant;
-        let n = 3_000u32;
-        let dir = std::env::temp_dir().join(format!("glint-meta-cold-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    /// Writes `n` JPEGs of 200 KB with their EXIF at the start into `dir`, and the jobs that scan them.
+    fn write_cold_jobs(dir: &Path, n: u32) -> Vec<Job> {
         let mut jobs = Vec::new();
         for i in 0..n {
             let place = (i % 2 == 0).then_some((48.0 + f64::from(i % 100) * 0.01, 2.0 + f64::from(i % 70) * 0.01));
@@ -853,6 +842,23 @@ pub(crate) mod tests {
                 modified: i64::from(i),
             });
         }
+        jobs
+    }
+
+    /// What a cold scan costs: `n` JPEGs of 200 KB with their EXIF at the start, read the way the Gallery and the map
+    /// read them before (four threads, each opening a file and reading it through the media reader) and by [`scan`]
+    /// (headers through the I/O ring, parsed from memory, results handed on every ~100 ms). The files were just
+    /// written, so Windows has them in memory: this measures the work and the calls, not the disk. Printed with
+    /// `--nocapture`.
+    #[test]
+    #[ignore = "writes 600 MB; run with --ignored --nocapture"]
+    fn a_cold_scan_costs_little() {
+        use std::time::Instant;
+        let n = 3_000u32;
+        let dir = std::env::temp_dir().join(format!("glint-meta-cold-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let jobs = write_cold_jobs(&dir, n);
         let before = || {
             let t = Instant::now();
             let next = AtomicUsize::new(0);

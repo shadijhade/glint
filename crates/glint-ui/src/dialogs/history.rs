@@ -817,6 +817,59 @@ impl HistoryDialog {
         }
     }
 
+    /// The kind of change, as a badge in its color.
+    fn kind_badge(kind: Kind, tone: Hsla) -> impl IntoElement {
+        row_start()
+            .w(space(22.))
+            .flex_none()
+            .items_center()
+            .gap(space(1.))
+            .rounded(theme::size::RADIUS_SM)
+            .px(space(1.5))
+            .py(space(0.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(tone)
+            .bg(tone.opacity(0.15))
+            .child(icon(kind_icon(kind)).size_3().flex_none())
+            .child(kind_label(kind))
+    }
+
+    /// The button that shows the item where it is now or opens the folder it was in, if there is one.
+    fn jump_button(
+        index: usize,
+        still_there: bool,
+        jump: Option<(String, Option<String>, SharedString)>,
+    ) -> impl IntoElement {
+        let icon_name = if still_there {
+            IconName::FolderInput
+        } else {
+            IconName::FolderOpen
+        };
+        row_start()
+            .w(space(14.))
+            .flex_none()
+            .justify_end()
+            .children(jump.map(|(folder, select, title)| {
+                Button::new(("history-open", index))
+                    .ghost()
+                    .xsmall()
+                    .icon(icon_name)
+                    .tooltip(title.clone())
+                    .accessibility_label(title)
+                    .on_click(move |_, window, cx| {
+                        // The dialog closes first, then the folder opens (with the item selected, when it's there).
+                        window.close_dialog(cx);
+                        let mut options = NavOptions::default();
+                        if let Some(path) = select.clone() {
+                            options = options.selecting(path);
+                        }
+                        explorer::explorer(cx).update(cx, |explorer, cx| {
+                            explorer.navigate(folder.clone(), options, cx);
+                        });
+                    })
+            }))
+    }
+
     /// One change: its badge, its name and place, its time, and a button to show it where it is now or to open
     /// the folder it was in. `index` is the change's place in the answer. `first` and `last` say where it sits in
     /// its day's card: the card's top and bottom edges are drawn by its first and last rows.
@@ -845,35 +898,7 @@ impl HistoryDialog {
             }
             (None, None) => None,
         };
-        let icon_name = if still_there.is_some() {
-            IconName::FolderInput
-        } else {
-            IconName::FolderOpen
-        };
-        let action =
-            row_start()
-                .w(space(14.))
-                .flex_none()
-                .justify_end()
-                .children(jump.map(|(folder, select, title)| {
-                    Button::new(("history-open", index))
-                        .ghost()
-                        .xsmall()
-                        .icon(icon_name)
-                        .tooltip(title.clone())
-                        .accessibility_label(title)
-                        .on_click(move |_, window, cx| {
-                            // The dialog closes first, then the folder opens (with the item selected, when it's there).
-                            window.close_dialog(cx);
-                            let mut options = NavOptions::default();
-                            if let Some(path) = select.clone() {
-                                options = options.selecting(path);
-                            }
-                            explorer::explorer(cx).update(cx, |explorer, cx| {
-                                explorer.navigate(folder.clone(), options, cx);
-                            });
-                        })
-                }));
+        let action = Self::jump_button(index, still_there.is_some(), jump);
 
         row_start()
             .id(("history-row", index))
@@ -893,21 +918,7 @@ impl HistoryDialog {
             .when(first, |this| this.border_t_1().rounded_t(theme::size::RADIUS_LG))
             .when(last, |this| this.rounded_b(theme::size::RADIUS_LG))
             .hover(|style| style.bg(t.accent))
-            .child(
-                row_start()
-                    .w(space(22.))
-                    .flex_none()
-                    .items_center()
-                    .gap(space(1.))
-                    .rounded(theme::size::RADIUS_SM)
-                    .px(space(1.5))
-                    .py(space(0.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tone)
-                    .bg(tone.opacity(0.15))
-                    .child(icon(kind_icon(kind)).size_3().flex_none())
-                    .child(kind_label(kind)),
-            )
+            .child(Self::kind_badge(kind, tone))
             .child(
                 col()
                     .flex_1()
@@ -1018,6 +1029,54 @@ impl HistoryDialog {
         let _ = write!(line, " · {}", format_duration(answer.elapsed));
         line.into()
     }
+
+    /// The notice for a search or a time with no changes.
+    fn empty_view(query: &str, t: &theme::Tokens) -> AnyElement {
+        let head = if query.is_empty() {
+            t!("Nothing renamed, moved or deleted")
+        } else {
+            t!("Nothing with “{query}” in it", query = query)
+        };
+        let line: SharedString = format!("{head} {}", t!("in this time")).into();
+        col()
+            .id("history-empty")
+            .role(Role::Status)
+            .aria_label(line.clone())
+            .test_support()
+            .items_center()
+            .gap(space(2.))
+            .py(space(8.))
+            .text_center()
+            .text_color(t.muted_foreground)
+            .child(icon(IconName::Clock).size_7())
+            .child(div().font_weight(FontWeight::MEDIUM).text_color(t.foreground).child(line))
+            .child(
+                div()
+                    .max_w(space(144.))
+                    .text_size(theme::size::XS)
+                    .child(t!("What programs do with their own files (AppData, caches, temporary and Windows' folders) isn't kept here.")),
+            )
+            .into_any_element()
+    }
+
+    /// Rebuilds the day list when the answer or the filter has changed (see [`Shown`]).
+    fn refresh_shown(&mut self, key: (u64, Filter), answer: Option<Rc<HistoryAnswer>>, now: i64) {
+        if self.shown.key != Some(key) {
+            let items = answer
+                .as_deref()
+                .map(|answer| flatten(&answer.events, self.filter, now))
+                .unwrap_or_default();
+            let count = items.iter().filter(|item| matches!(item, Item::Change(_))).count();
+            // A new list starts at the top; a redraw for any other reason keeps the place (the reset is only here).
+            self.list.reset(items.len());
+            self.shown = Shown {
+                key: Some(key),
+                answer,
+                items: Rc::new(items),
+                count,
+            };
+        }
+    }
 }
 
 impl Render for HistoryDialog {
@@ -1035,52 +1094,14 @@ impl Render for HistoryDialog {
         // The day list is rebuilt only when the answer or the filter has changed (see [`Shown`]): not on each render,
         // and not while the search box is typed in.
         let key = (history.generation(), self.filter);
-        if self.shown.key != Some(key) {
-            let items = answer
-                .as_deref()
-                .map(|answer| flatten(&answer.events, self.filter, now))
-                .unwrap_or_default();
-            let count = items.iter().filter(|item| matches!(item, Item::Change(_))).count();
-            // A new list starts at the top; a redraw for any other reason keeps the place (the reset is only here).
-            self.list.reset(items.len());
-            self.shown = Shown {
-                key: Some(key),
-                answer: answer.clone(),
-                items: Rc::new(items),
-                count,
-            };
-        }
+        self.refresh_shown(key, answer.clone(), now);
         let count = self.shown.count;
 
         let body = if let Some(problem) = &problem {
             Self::problem_view(problem, &t, cx)
         } else if answer.is_some() {
             if count == 0 {
-                let head = if query.is_empty() {
-                    t!("Nothing renamed, moved or deleted")
-                } else {
-                    t!("Nothing with “{query}” in it", query = query.clone())
-                };
-                let line: SharedString = format!("{head} {}", t!("in this time")).into();
-                col()
-                    .id("history-empty")
-                    .role(Role::Status)
-                    .aria_label(line.clone())
-                    .test_support()
-                    .items_center()
-                    .gap(space(2.))
-                    .py(space(8.))
-                    .text_center()
-                    .text_color(t.muted_foreground)
-                    .child(icon(IconName::Clock).size_7())
-                    .child(div().font_weight(FontWeight::MEDIUM).text_color(t.foreground).child(line))
-                    .child(
-                        div()
-                            .max_w(space(144.))
-                            .text_size(theme::size::XS)
-                            .child(t!("What programs do with their own files (AppData, caches, temporary and Windows' folders) isn't kept here.")),
-                    )
-                    .into_any_element()
+                Self::empty_view(&query, &t)
             } else {
                 self.day_list(loading, cx).into_any_element()
             }

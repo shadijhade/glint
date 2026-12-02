@@ -233,6 +233,14 @@ impl Sources {
     }
 }
 
+/// The settings that change what the tree shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Switches {
+    folder_tree: bool,
+    tree_follows: bool,
+    show_hidden: bool,
+}
+
 /// What [`Sidebar::refresh`] builds the rows from, kept to compare against: shared lists by pointer (a new listing
 /// or list of drives is a new `Arc`; holding the ones seen keeps their addresses from being reused), the rest by
 /// value.
@@ -241,9 +249,7 @@ struct Seen {
     known: Arc<[crate::explorer::KnownFolder]>,
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<std::sync::Weak<[FileEntry]>>,
-    folder_tree: bool,
-    tree_follows: bool,
-    show_hidden: bool,
+    switches: Switches,
     /// Quick access as tiles, and the sections folded (the settings').
     tiles: bool,
     folded: Vec<String>,
@@ -260,6 +266,16 @@ fn tree_listing(explorer: &Explorer) -> Option<&crate::explorer::Listed> {
         .active_tab()
         .and_then(|t| t.listing.as_ref())
         .filter(|l| l.archive.is_none())
+}
+
+/// What a frame saw, to act on in the next.
+#[derive(Clone, Copy)]
+struct Frame {
+    /// Whether the list had more below its last row at the last frame: the edge fades while it has.
+    fade_below: bool,
+    /// Whether the rail was wide enough at the last frame for a drive's line to say how much is free. Read in
+    /// `render`, never while the list draws: the list holds its own state then (reading it there panics).
+    roomy: bool,
 }
 
 /// The places and the folder tree.
@@ -290,11 +306,8 @@ pub struct Sidebar {
     last_listing: Option<std::sync::Weak<[FileEntry]>>,
     last_saved: Vec<SavedSearch>,
     last_drives: Option<Arc<[crate::explorer::Drive]>>,
-    /// Whether the list had more below its last row at the last frame: the edge fades while it has.
-    fade_below: bool,
-    /// Whether the rail was wide enough at the last frame for a drive's line to say how much is free. Read in
-    /// `render`, never while the list draws: the list holds its own state then (reading it there panics).
-    roomy: bool,
+    /// What the last frame saw.
+    frame: Frame,
     /// The Workspaces menu while it is open.
     workspace_menu: Option<crate::components::tab_strip::menu::Popup>,
     /// Where the Workspaces trigger sits so mouse and keyboard open the menu flush beneath it.
@@ -376,8 +389,10 @@ impl Sidebar {
             last_drives: None,
             workspace_menu: None,
             workspace_bounds: Rc::default(),
-            fade_below: false,
-            roomy: true,
+            frame: Frame {
+                fade_below: false,
+                roomy: true,
+            },
             seen: None,
             #[cfg(test)]
             built: 0,
@@ -396,7 +411,7 @@ impl Sidebar {
             let weak = weak.clone();
             cx.defer(move |cx| {
                 weak.update(cx, |this, cx| {
-                    if this.more_below() != this.fade_below {
+                    if this.more_below() != this.frame.fade_below {
                         cx.notify();
                     }
                 })
@@ -422,6 +437,50 @@ impl Sidebar {
     }
 
     // ---- Keeping the list up to date ----------------------------------------------------------------------
+
+    /// The tags and the labels the sidebar lists: instant search's, else the ones used here lately.
+    fn tag_and_label_rows(&self, labels: &[MarkLabel], cx: &mut App) -> (Vec<rows::Tag>, Vec<LabelRow>) {
+        // A tag that is a label's name is listed under Labels, so it doesn't take a place among the twelve.
+        let indexed: Vec<(String, u64)> = self
+            .indexed_tags
+            .iter()
+            .filter(|(name, _)| !is_label(labels, name))
+            .cloned()
+            .collect();
+        let recent: Vec<String> = tags::hub(cx)
+            .read(cx)
+            .recent()
+            .iter()
+            .filter(|name| !is_label(labels, name))
+            .cloned()
+            .collect();
+        (
+            shown_tags(&indexed, &recent),
+            shown_labels(labels, &self.indexed_labels, &self.indexed_tags),
+        )
+    }
+
+    /// What the folder shown holds keeps its place in the tree up to date.
+    fn tell_tree_the_listing(
+        &mut self,
+        folder_tree: bool,
+        show_hidden: bool,
+        listing: Option<&(String, Arc<[FileEntry]>)>,
+    ) {
+        if folder_tree {
+            if let Some((listed, entries)) = listing {
+                let new = self.last_listing.as_ref().is_none_or(|seen| {
+                    seen.strong_count() == 0 || !std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(entries))
+                });
+                if new {
+                    self.last_listing = Some(Arc::downgrade(entries));
+                    self.tree.saw(listed, entries, show_hidden);
+                }
+            }
+        } else {
+            self.last_listing = None;
+        }
+    }
 
     /// Something the list is made from may have changed: does what follows from it once (opens the tree down to
     /// the folder shown, tells the tree what a listing holds, asks for cloud space and counts), then rebuilds
@@ -484,20 +543,7 @@ impl Sidebar {
             }
         }
 
-        // What the folder shown holds keeps its place in the tree up to date.
-        if folder_tree {
-            if let Some((listed, entries)) = &listing {
-                let new = self.last_listing.as_ref().is_none_or(|seen| {
-                    seen.strong_count() == 0 || !std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(entries))
-                });
-                if new {
-                    self.last_listing = Some(Arc::downgrade(entries));
-                    self.tree.saw(listed, entries, show_hidden);
-                }
-            }
-        } else {
-            self.last_listing = None;
-        }
+        self.tell_tree_the_listing(folder_tree, show_hidden, listing.as_ref());
 
         // Saved searches' counts: when the searches or the drives change.
         let drives_changed = self.last_drives.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &drives));
@@ -507,23 +553,7 @@ impl Sidebar {
             self.recount(cx);
         }
 
-        // Instant search's tags, else the ones used here lately.
-        // A tag that is a label's name is listed under Labels, so it doesn't take a place among the twelve.
-        let indexed: Vec<(String, u64)> = self
-            .indexed_tags
-            .iter()
-            .filter(|(name, _)| !is_label(&labels, name))
-            .cloned()
-            .collect();
-        let recent: Vec<String> = tags::hub(cx)
-            .read(cx)
-            .recent()
-            .iter()
-            .filter(|name| !is_label(&labels, name))
-            .cloned()
-            .collect();
-        let shown = shown_tags(&indexed, &recent);
-        let label_rows = shown_labels(&labels, &self.indexed_labels, &self.indexed_tags);
+        let (shown, label_rows) = self.tag_and_label_rows(&labels, cx);
         let built = build_rows(&Inputs {
             path: &path,
             known: &known,
@@ -550,9 +580,11 @@ impl Sidebar {
             drives,
             listing: listing.as_ref().map(|(_, entries)| Arc::downgrade(entries)),
             path,
-            folder_tree,
-            tree_follows,
-            show_hidden,
+            switches: Switches {
+                folder_tree,
+                tree_follows,
+                show_hidden,
+            },
             tiles,
             folded,
             pinned,
@@ -597,7 +629,12 @@ impl Sidebar {
             && seen.path == e.current_path()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
-            && (seen.folder_tree, seen.tree_follows, seen.show_hidden) == (s.folder_tree, s.tree_follows, s.show_hidden)
+            && seen.switches
+                == Switches {
+                    folder_tree: s.folder_tree,
+                    tree_follows: s.tree_follows,
+                    show_hidden: s.show_hidden,
+                }
             && seen.tiles == s.sidebar_tiles
             && seen.folded == s.sidebar_folded
     }
@@ -1571,20 +1608,8 @@ impl Sidebar {
         crate::art::chip(across, theme::place_tone(place, cx), Self::glyph_icon(glyph), cx)
     }
 
-    fn draw_place(
-        &self,
-        ix: usize,
-        p: &Place,
-        t: &Tokens,
-        look: Look,
-        eject: Option<(FocusHandle, bool)>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Look { focused, dropping } = look;
-        let label: SharedString = match &p.label {
-            Label::Fixed(text) => t!(*text),
-            Label::Plain(text) => text.clone(),
-        };
+    /// A place's name, how much room a drive has left, and the bar of it.
+    fn place_text(&self, p: &Place, label: &SharedString, t: &Tokens, cx: &App) -> Div {
         // A drive whose size isn't known this moment (a refresh in between) keeps the bar's place as an empty
         // track, so the row doesn't shrink and grow back.
         let holds_place = p.capacity.is_none()
@@ -1600,7 +1625,7 @@ impl Sidebar {
         // name too (one that can be ejected keeps that end for its button).
         let free = p
             .capacity
-            .filter(|_| self.roomy && p.eject.is_none() && matches!(p.glyph, Glyph::Drive(_)))
+            .filter(|_| self.frame.roomy && p.eject.is_none() && matches!(p.glyph, Glyph::Drive(_)))
             .map(|(_, free)| {
                 div()
                     .flex_none()
@@ -1616,11 +1641,75 @@ impl Sidebar {
         } else {
             name.truncate()
         };
-        let text = col()
+        col()
             .flex_1()
             .min_w_0()
             .child(row_start().items_center().gap(space(2.)).child(name).children(free))
-            .children(bar.map(|b| div().mt(space(0.75)).child(b)));
+            .children(bar.map(|b| div().mt(space(0.75)).child(b)))
+    }
+
+    /// A drive's eject button, at the end of its line: seen while the pointer or the keyboard is on the row.
+    fn eject_button(
+        ix: usize,
+        p: &Place,
+        name: &str,
+        (handle, on): (FocusHandle, bool),
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let (path, label) = (p.path.clone(), name.to_string());
+        let (hover, eject_pressed) = (t.accent, t.pressed);
+        div()
+            .absolute()
+            .top(space(1.5))
+            .when(crate::i18n::is_rtl(), |d| d.left(space(1.)))
+            .when(!crate::i18n::is_rtl(), |d| d.right(space(1.)))
+            .child(
+                div()
+                    .id(("eject", ix))
+                    .role(Role::Button)
+                    .aria_label(t!("Eject {name}", name = name))
+                    .test_support()
+                    .track_focus(&handle)
+                    .p(space(1.))
+                    .rounded(theme::size::RADIUS_SM)
+                    .border_1()
+                    .border_color(ring(t, on))
+                    .cursor_pointer()
+                    .text_color(t.muted_foreground)
+                    .opacity(if on { 1. } else { 0. })
+                    .group_hover("row", |s| s.opacity(1.))
+                    .hover(move |s| s.bg(hover))
+                    .active(move |s| s.bg(eject_pressed))
+                    .tooltip(tooltip_of(t!("Safely eject {name}", name = name), ""))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.eject(&path, label.clone(), window, cx);
+                    }))
+                    // Enter and Space press it (a click); the arrows hand the keyboard back to the list.
+                    .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "up" | "down" | "home" | "end") {
+                            window.focus(&this.focus, cx);
+                        }
+                    }))
+                    .child(icon(IconName::Unplug).size_3p5()),
+            )
+    }
+
+    fn draw_place(
+        &self,
+        ix: usize,
+        p: &Place,
+        t: &Tokens,
+        look: Look,
+        eject: Option<(FocusHandle, bool)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Look { focused, dropping } = look;
+        let label: SharedString = match &p.label {
+            Label::Fixed(text) => t!(*text),
+            Label::Plain(text) => text.clone(),
+        };
+        let text = self.place_text(p, &label, t, cx);
         let tip = tooltip_of(label.clone(), &p.detail);
         let (active, accent) = (p.active, t.accent);
         let (lit, lit_ring) = (t.primary.opacity(0.2), t.primary);
@@ -1684,44 +1773,7 @@ impl Sidebar {
             cell = cell.child(Self::arrow(ix, opens, space(1.), focused, t, cx));
         }
         if let (Some(name), Some((handle, on))) = (&p.eject, eject) {
-            let (path, label) = (p.path.clone(), name.clone());
-            let (hover, eject_pressed) = (t.accent, t.pressed);
-            cell = cell.child(
-                div()
-                    .absolute()
-                    .top(space(1.5))
-                    .when(crate::i18n::is_rtl(), |d| d.left(space(1.)))
-                    .when(!crate::i18n::is_rtl(), |d| d.right(space(1.)))
-                    .child(
-                        div()
-                            .id(("eject", ix))
-                            .role(Role::Button)
-                            .aria_label(t!("Eject {name}", name = name))
-                            .test_support()
-                            .track_focus(&handle)
-                            .p(space(1.))
-                            .rounded(theme::size::RADIUS_SM)
-                            .border_1()
-                            .border_color(ring(t, on))
-                            .cursor_pointer()
-                            .text_color(t.muted_foreground)
-                            .opacity(if on { 1. } else { 0. })
-                            .group_hover("row", |s| s.opacity(1.))
-                            .hover(move |s| s.bg(hover))
-                            .active(move |s| s.bg(eject_pressed))
-                            .tooltip(tooltip_of(t!("Safely eject {name}", name = name), ""))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.eject(&path, label.clone(), window, cx);
-                            }))
-                            // Enter and Space press it (a click); the arrows hand the keyboard back to the list.
-                            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                                if matches!(event.keystroke.key.as_str(), "up" | "down" | "home" | "end") {
-                                    window.focus(&this.focus, cx);
-                                }
-                            }))
-                            .child(icon(IconName::Unplug).size_3p5()),
-                    ),
-            );
+            cell = cell.child(Self::eject_button(ix, p, name, (handle, on), t, cx));
         }
         cell.into_any_element()
     }
@@ -2325,11 +2377,11 @@ impl Render for Sidebar {
         };
         // More rows below the last in view: a delicate hairline over translucent Mica/aurora, or a soft gradient
         // fade on opaque chrome.
-        self.fade_below = self.more_below();
+        self.frame.fade_below = self.more_below();
         // Before the first layout the list has no width: a drive's line starts with its free space said.
         let wide = self.list.viewport_bounds().size.width;
-        self.roomy = wide <= px(0.) || wide >= rem * FREE_SHOWN_FROM;
-        let fade = self.fade_below.then(|| {
+        self.frame.roomy = wide <= px(0.) || wide >= rem * FREE_SHOWN_FROM;
+        let fade = self.frame.fade_below.then(|| {
             if theme::backdrop_on(cx) {
                 div()
                     .id("places-fade")

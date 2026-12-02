@@ -197,117 +197,127 @@ fn badge(label: SharedString, icon: IconName, tone: Tone, tip: Option<SharedStri
     }
 }
 
+/// What a file's probe says of whether to trust it: who has it open, where it came from, who signed it, and
+/// whether it is the one whose checksum was copied.
+fn trust_badges(path: &str, probed: &Probed, extras: &Extras, all: &mut Vec<Badge>) {
+    if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
+        let names = probed
+            .locked_by
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        all.push(badge(
+            t!("In use by {app}", app = first),
+            IconName::Lock,
+            Tone::Warn,
+            Some(names.into()),
+            Run::Nothing,
+        ));
+    }
+    let x_ray = || Run::Ask(MenuEvent::XRay { path: path.to_owned() });
+    if let Some(origin) = probed.origin.as_ref().filter(|origin| origin.blocked) {
+        let label = if origin.host.is_empty() {
+            t!("From the internet")
+        } else {
+            t!("From {host}", host = origin.host)
+        };
+        all.push(badge(
+            label,
+            IconName::Download,
+            Tone::Warn,
+            Some(t!("Windows marked it as downloaded")),
+            x_ray(),
+        ));
+    }
+    match &probed.signer {
+        Some(Signer::Unsigned) => {
+            all.push(badge(
+                t!("Not signed"),
+                IconName::ShieldAlert,
+                Tone::Warn,
+                None,
+                x_ray(),
+            ));
+        }
+        Some(Signer::Signed(name)) => {
+            all.push(badge(
+                t!("Signed by {name}", name = name),
+                IconName::ShieldCheck,
+                Tone::Good,
+                None,
+                x_ray(),
+            ));
+        }
+        None => {}
+    }
+    match extras.checksum {
+        Some(Verdict::Match(algo)) => all.push(badge(
+            t!("Matches copied {algo}", algo = algo.name()),
+            IconName::ShieldCheck,
+            Tone::Good,
+            Some(t!("Its checksum is the one on the clipboard")),
+            Run::Nothing,
+        )),
+        // Said only here, in the menu of one file the person asked about: a checksum on the clipboard
+        // doesn't flag every file passed over.
+        Some(Verdict::Mismatch(algo)) => all.push(badge(
+            t!("Doesn't match the copied {algo}", algo = algo.name()),
+            IconName::ShieldAlert,
+            Tone::Warn,
+            Some(t!(
+                "Its checksum is not the one on the clipboard: the file may be damaged or not the one it names"
+            )),
+            Run::Nothing,
+        )),
+        None => {}
+    }
+}
+
+/// What a file's probe says of its copies: where it was extracted to, and where identical files are.
+fn copy_badges(probed: &Probed, all: &mut Vec<Badge>) {
+    if let Some(folder) = probed.extracted.as_ref().and_then(Option::as_ref) {
+        all.push(badge(
+            t!("Already extracted"),
+            IconName::FolderOpen,
+            Tone::Good,
+            Some(folder.clone().into()),
+            Run::Do(Task::OpenExtracted(folder.clone())),
+        ));
+    }
+    if let Some(first) = probed.twins.as_ref().and_then(|twins| twins.first()) {
+        let count = probed.twins.as_ref().map_or(0, Vec::len);
+        let tip = probed
+            .twins
+            .iter()
+            .flatten()
+            .take(TWINS_IN_TIP)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        let label = match count {
+            1 => t!("1 identical copy"),
+            n => t!("{n} identical copies", n = format_count(n)),
+        };
+        all.push(badge(
+            label,
+            IconName::Files,
+            Tone::Plain,
+            Some(tip.into()),
+            Run::Ask(MenuEvent::OpenFileLocation { path: first.clone() }),
+        ));
+    }
+}
+
 /// What is worth pointing out about one target, most important first.
 fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Badge> {
-    let path = &entry.path;
     let mut all: Vec<Badge> = Vec::new();
     if !entry.dir
         && let Some(probed) = probed
     {
-        if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
-            let names = probed
-                .locked_by
-                .iter()
-                .flatten()
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(", ");
-            all.push(badge(
-                t!("In use by {app}", app = first),
-                IconName::Lock,
-                Tone::Warn,
-                Some(names.into()),
-                Run::Nothing,
-            ));
-        }
-        let x_ray = || Run::Ask(MenuEvent::XRay { path: path.clone() });
-        if let Some(origin) = probed.origin.as_ref().filter(|origin| origin.blocked) {
-            let label = if origin.host.is_empty() {
-                t!("From the internet")
-            } else {
-                t!("From {host}", host = origin.host)
-            };
-            all.push(badge(
-                label,
-                IconName::Download,
-                Tone::Warn,
-                Some(t!("Windows marked it as downloaded")),
-                x_ray(),
-            ));
-        }
-        match &probed.signer {
-            Some(Signer::Unsigned) => {
-                all.push(badge(
-                    t!("Not signed"),
-                    IconName::ShieldAlert,
-                    Tone::Warn,
-                    None,
-                    x_ray(),
-                ));
-            }
-            Some(Signer::Signed(name)) => {
-                all.push(badge(
-                    t!("Signed by {name}", name = name),
-                    IconName::ShieldCheck,
-                    Tone::Good,
-                    None,
-                    x_ray(),
-                ));
-            }
-            None => {}
-        }
-        match extras.checksum {
-            Some(Verdict::Match(algo)) => all.push(badge(
-                t!("Matches copied {algo}", algo = algo.name()),
-                IconName::ShieldCheck,
-                Tone::Good,
-                Some(t!("Its checksum is the one on the clipboard")),
-                Run::Nothing,
-            )),
-            // Said only here, in the menu of one file the person asked about: a checksum on the clipboard
-            // doesn't flag every file passed over.
-            Some(Verdict::Mismatch(algo)) => all.push(badge(
-                t!("Doesn't match the copied {algo}", algo = algo.name()),
-                IconName::ShieldAlert,
-                Tone::Warn,
-                Some(t!(
-                    "Its checksum is not the one on the clipboard: the file may be damaged or not the one it names"
-                )),
-                Run::Nothing,
-            )),
-            None => {}
-        }
-        if let Some(folder) = probed.extracted.as_ref().and_then(Option::as_ref) {
-            all.push(badge(
-                t!("Already extracted"),
-                IconName::FolderOpen,
-                Tone::Good,
-                Some(folder.clone().into()),
-                Run::Do(Task::OpenExtracted(folder.clone())),
-            ));
-        }
-        if let Some(first) = probed.twins.as_ref().and_then(|twins| twins.first()) {
-            let count = probed.twins.as_ref().map_or(0, Vec::len);
-            let tip = probed
-                .twins
-                .iter()
-                .flatten()
-                .take(TWINS_IN_TIP)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n");
-            let label = match count {
-                1 => t!("1 identical copy"),
-                n => t!("{n} identical copies", n = format_count(n)),
-            };
-            all.push(badge(
-                label,
-                IconName::Files,
-                Tone::Plain,
-                Some(tip.into()),
-                Run::Ask(MenuEvent::OpenFileLocation { path: first.clone() }),
-            ));
-        }
+        trust_badges(&entry.path, probed, extras, &mut all);
+        copy_badges(probed, &mut all);
     }
     match cloud_state(entry) {
         Some(CloudState::Online) => {

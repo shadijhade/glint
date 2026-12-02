@@ -258,12 +258,12 @@ pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
             ),
         ] {
             let mut entry =
-                picked(label, IconName::Check, &Pick::View(view), maker).checked(!f.mapped && f.view == view);
+                picked(label, IconName::Check, &Pick::View(view), maker).checked(!f.shows.mapped && f.view == view);
             entry.icon = None;
             nodes.push(Node::Item(entry));
         }
         // The grid's sizes, which the arrow by the views holds while the bar is wider.
-        if f.view == ViewMode::Grid && !f.mapped {
+        if f.view == ViewMode::Grid && !f.shows.mapped {
             nodes.push(Node::Menu {
                 label: t!("Tile size"),
                 icon: Some(IconName::LayoutGrid),
@@ -290,7 +290,7 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
             t!("Flat view: every file in this folder and its subfolders"),
             Pick::Flat,
             &crate::actions::FlatView,
-            f.flat,
+            f.shows.flat,
         ),
         (
             t!("Preview pane"),
@@ -298,17 +298,17 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
             &crate::actions::TogglePreview,
             f.show_preview,
         ),
-        (t!("Dual pane"), Pick::Dual, &crate::actions::DualPane, f.dual),
+        (t!("Dual pane"), Pick::Dual, &crate::actions::DualPane, f.panes.dual),
         (
             t!("Compare panes"),
             Pick::ComparePanes,
             &crate::actions::ComparePanes,
-            f.compare_panes,
+            f.panes.compare,
         ),
     ];
     rows.into_iter()
         // The flat view is for a folder (and the way back out of it).
-        .filter(|(_, pick, _, _)| *pick != Pick::Flat || f.flat || f.can_flat)
+        .filter(|(_, pick, _, _)| *pick != Pick::Flat || f.shows.flat || f.folder.can_flat)
         .map(|(label, pick, action, on)| {
             let mut entry = picked(label, IconName::Check, &pick, Some(action)).checked(on);
             entry.icon = None;
@@ -345,16 +345,16 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
     let mut nodes = Vec::new();
     if some {
         nodes.push(Node::Item(
-            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled(f.read_only),
+            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled(f.access.read_only),
         ));
         nodes.push(Node::Item(Entry::command(t!("Copy"), IconName::Copy, Command::Copy)));
     }
     if f.can_make() {
         nodes.push(Node::Item(
-            Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(f.read_only),
+            Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(f.access.read_only),
         ));
     }
-    if f.dual && f.other && some {
+    if f.panes.dual && f.panes.other && some {
         nodes.push(Node::Item(picked(
             t!("Copy to the other pane"),
             IconName::CopyPlus,
@@ -368,7 +368,7 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
                 &Pick::MoveToOther,
                 None,
             )
-            .disabled(f.read_only),
+            .disabled(f.access.read_only),
         ));
     }
     if some {
@@ -384,12 +384,12 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
                 IconName::PenLine,
                 Command::Rename,
             )
-            .disabled(f.read_only),
+            .disabled(f.access.read_only),
         ));
         nodes.push(Node::Item(
             Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
                 .danger(true)
-                .disabled(f.read_only),
+                .disabled(f.access.read_only),
         ));
     }
     nodes
@@ -397,20 +397,8 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
 
 // ---- Tools ------------------------------------------------------------------------------------------------
 
-/// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
-/// selection in row order; `sizing` says folder sizes are being measured.
-pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
-    let paths: Vec<String> = selected.iter().map(|e| e.path.clone()).collect();
-    let file = match selected {
-        [one] if !one.dir => Some(one.path.clone()),
-        _ => None,
-    };
-    let (in_folder, read_only) = (f.in_folder, f.read_only);
-    let folder = f.path.clone();
-    // A row that can't apply here is left out, not greyed.
-    let ask = |label: SharedString, icon: IconName, event: MenuEvent, applies: bool| {
-        applies.then(|| Node::Item(Entry::ask(label, icon, event)))
-    };
+/// What the bar folds into the tools menu when it is narrow: the command palette, then Disk usage and Folder sizes.
+fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
     let mut nodes = Vec::new();
     if fold >= 5 {
         nodes.push(Node::Item(picked(
@@ -426,7 +414,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         let before = nodes.len();
         if f.can_map() {
             nodes.push(Node::Item(picked(
-                if f.mapped {
+                if f.shows.mapped {
                     t!("Back to the file list")
                 } else {
                     t!("Disk usage")
@@ -452,6 +440,36 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
             nodes.push(Node::Separator);
         }
     }
+    nodes
+}
+
+/// `nodes` without the headings that have nothing under them.
+fn without_empty_headings(nodes: &[Node]) -> Vec<Node> {
+    let mut kept: Vec<Node> = Vec::with_capacity(nodes.len());
+    for (i, node) in nodes.iter().enumerate() {
+        if matches!(node, Node::Heading(_)) && !matches!(nodes.get(i + 1), Some(Node::Item(_) | Node::Menu { .. })) {
+            continue;
+        }
+        kept.push(node.clone());
+    }
+    kept
+}
+
+/// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
+/// selection in row order; `sizing` says folder sizes are being measured.
+pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
+    let paths: Vec<String> = selected.iter().map(|e| e.path.clone()).collect();
+    let file = match selected {
+        [one] if !one.dir => Some(one.path.clone()),
+        _ => None,
+    };
+    let (in_folder, read_only) = (f.folder.in_folder, f.access.read_only);
+    let folder = f.path.clone();
+    // A row that can't apply here is left out, not greyed.
+    let ask = |label: SharedString, icon: IconName, event: MenuEvent, applies: bool| {
+        applies.then(|| Node::Item(Entry::ask(label, icon, event)))
+    };
+    let mut nodes = folded_in(f, fold, sizing);
     if in_folder {
         nodes.push(Node::Item(Entry::new(
             t!("Open in Terminal"),
@@ -490,7 +508,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         in_folder && !read_only,
     ));
     // Windows' Share takes files, not folders.
-    if !f.bin && !selected.is_empty() && selected.iter().all(|e| !e.dir) {
+    if !f.access.bin && !selected.is_empty() && selected.iter().all(|e| !e.dir) {
         nodes.push(Node::Heading(t!("Share")));
         nodes.push(Node::Item(Entry::ask(
             t!("Share the selection…"),
@@ -498,15 +516,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
             MenuEvent::Share { paths: paths.clone() },
         )));
     }
-    // A heading with nothing under it goes.
-    let mut kept: Vec<Node> = Vec::with_capacity(nodes.len());
-    for (i, node) in nodes.iter().enumerate() {
-        if matches!(node, Node::Heading(_)) && !matches!(nodes.get(i + 1), Some(Node::Item(_) | Node::Menu { .. })) {
-            continue;
-        }
-        kept.push(node.clone());
-    }
-    kept
+    without_empty_headings(&nodes)
 }
 
 // ---- The basket ------------------------------------------------------------------------------------------------
@@ -521,7 +531,7 @@ pub fn basket_menu(items: &[String], f: &Facts) -> Vec<Node> {
         return Vec::new();
     }
     // Move and Copy need a folder that can take them.
-    let can_drop_here = f.in_folder && !f.find && !f.read_only;
+    let can_drop_here = f.folder.in_folder && !f.shows.find && !f.access.read_only;
     let mut nodes = Vec::new();
     if can_drop_here {
         nodes.push(Node::Item(Entry::ask(

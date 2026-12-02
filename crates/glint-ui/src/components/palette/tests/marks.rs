@@ -1,7 +1,7 @@
 //! Tests of the palette's marks commands: a label, tags, a comment, copied, pasted or
 //! cleared, for what is selected.
 
-use super::super::commands::{self, Command, Inputs, Run};
+use super::super::commands::{self, Command, Inputs, Listing, Run, Selection};
 use super::super::{Current, Palette, Sources};
 use super::{World, world};
 use crate::components::menus::MenuEvent;
@@ -29,7 +29,10 @@ fn inputs() -> Inputs {
     Inputs {
         path: HERE.into(),
         tabs: 1,
-        chosen: true,
+        selection: Selection {
+            chosen: true,
+            ..Selection::default()
+        },
         selected: entries.iter().map(|e| e.path.clone()).collect(),
         chosen_entries: entries,
         ..Inputs::default()
@@ -94,7 +97,10 @@ fn with_something_selected_the_palette_lists_every_label_then_the_marks_commands
 fn with_nothing_selected_none_of_the_marks_commands_is_listed() {
     let _guard = testing::lock();
     let none = Inputs {
-        chosen: false,
+        selection: Selection {
+            chosen: false,
+            ..Selection::default()
+        },
         selected: Vec::new(),
         chosen_entries: Vec::new(),
         ..inputs()
@@ -222,7 +228,10 @@ fn selected_in(folder: &str, entries: Vec<glint_model::entries::FileEntry>) -> I
     Inputs {
         path: folder.into(),
         tabs: 1,
-        chosen: !entries.is_empty(),
+        selection: Selection {
+            chosen: !entries.is_empty(),
+            ..Selection::default()
+        },
         selected: entries.iter().map(|e| e.path.clone()).collect(),
         chosen_entries: entries,
         ..Inputs::default()
@@ -277,11 +286,17 @@ fn export_marks_takes_the_tabs_folder_or_the_one_selected_folder_and_not_where_m
             .any(|c| c.id == "export-marks")
     };
     assert!(missing(Inputs {
-        in_archive: true,
+        listing: Listing {
+            in_archive: true,
+            ..Listing::default()
+        },
         ..selected_in(HERE, Vec::new())
     }));
     assert!(missing(Inputs {
-        finding: true,
+        listing: Listing {
+            finding: true,
+            ..Listing::default()
+        },
         ..selected_in(HERE, Vec::new())
     }));
     assert!(missing(selected_in("", Vec::new())));

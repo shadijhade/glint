@@ -178,16 +178,137 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
     }
 }
 
+/// What extended headers say about the next entry (and, for the time, about every one after).
+#[derive(Default)]
+struct Pending {
+    long_name: Option<String>,
+    long_link: Option<String>,
+    pax: Pax,
+    global_mtime: Option<i64>,
+}
+
+/// Reads the data of an extended header of `kind` (`size` bytes, padded to blocks) into `pending`,
+/// and returns the bytes it took in the stream.
+fn read_extended<R: Read>(
+    reader: &mut R,
+    kind: u8,
+    size: u64,
+    skip_by: Skip<'_, R>,
+    pending: &mut Pending,
+) -> Result<u64, Failure> {
+    if matches!(kind, b'L' | b'K') && size > MAX_LONG_NAME {
+        return Err(Failure::Bomb(format!("a tar entry says its name is {size} bytes long")));
+    }
+    if matches!(kind, b'x' | b'g') && size > MAX_PAX {
+        return Err(Failure::Bomb(format!("a tar entry's extended header is {size} bytes")));
+    }
+    let bytes = read_vec(reader, size)?;
+    skip(reader, padded(size) - size, skip_by)?;
+    match kind {
+        // GNU long name and link name: the next header's, in this entry's data.
+        b'L' => pending.long_name = Some(name(text(&bytes))),
+        b'K' => pending.long_link = Some(name(text(&bytes))),
+        // PAX: for the next entry ('x'), or for every one after ('g', of which only the time counts).
+        b'x' => parse_pax(&bytes, &mut pending.pax),
+        _ => {
+            let mut global = Pax::default();
+            parse_pax(&bytes, &mut global);
+            pending.global_mtime = global.mtime.or(pending.global_mtime);
+        }
+    }
+    Ok(padded(size))
+}
+
+/// The entry a header block of `kind` describes, whose data starts `data_at` bytes into the stream
+/// (none for devices, FIFOs and volume labels), and how many bytes of data it stores.
+fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut Pending) -> (u64, Option<Entry>) {
+    let ustar = block[257..263] == *b"ustar\0";
+    let path = pending.pax.path.take().or(pending.long_name.take()).unwrap_or_else(|| {
+        let own = text(&block[..100]);
+        // ustar's prefix holds the folders of a path too long for the name field.
+        let prefix = if ustar { text(&block[345..500]) } else { &[] };
+        if prefix.is_empty() {
+            name(own)
+        } else {
+            format!("{}/{}", name(prefix), name(own))
+        }
+    });
+    let link = pending
+        .pax
+        .link
+        .take()
+        .or(pending.long_link.take())
+        .unwrap_or_else(|| name(text(&block[157..257])));
+    let size = pending.pax.size.take().unwrap_or(size);
+    let modified = pending
+        .pax
+        .mtime
+        .take()
+        .or(pending.global_mtime)
+        .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0).cast_signed() * 1000);
+    // Only what Windows has: read-only when nobody may write it.
+    let mode = number(&block[100..108]).unwrap_or(0o644);
+    let attrs = u32::from(mode & 0o222 == 0);
+    // What the entry's own header says it stores (a hard link's data is its target's).
+    let stored = match kind {
+        b'1' | b'2' | b'3' | b'4' | b'5' | b'6' => 0,
+        _ => size,
+    };
+    let item = |dir: bool, size: u64, attrs: u32| Item {
+        path: path.clone(),
+        dir,
+        size,
+        modified,
+        attrs,
+    };
+    let entry = match kind {
+        b'5' | b'D' => Entry {
+            item: item(true, 0, attrs),
+            data: Data::None,
+            problem: None,
+        },
+        // A symlink: a small file holding where it points.
+        b'2' => Entry {
+            item: item(false, link.len() as u64, attrs),
+            data: Data::Inline(link.clone().into_bytes().into_boxed_slice()),
+            problem: None,
+        },
+        b'1' => Entry {
+            item: item(false, 0, attrs),
+            data: Data::LinkTo(link),
+            problem: None,
+        },
+        // Devices and FIFOs have no data worth a file; a volume label isn't an entry.
+        b'3' | b'4' | b'6' | b'V' => return (stored, None),
+        b'S' | b'M' => {
+            let what = if kind == b'S' {
+                "it's a sparse file (GNU tar's --sparse)"
+            } else {
+                "it's split across several tar volumes"
+            };
+            Entry {
+                item: item(false, size, attrs | UNREADABLE),
+                data: Data::None,
+                problem: Some(Failure::Unreadable(what.into())),
+            }
+        }
+        // Regular files, contiguous files, and (as POSIX says to) any type not known.
+        _ => Entry {
+            item: item(false, size, attrs),
+            data: Data::At { offset: data_at, size },
+            problem: None,
+        },
+    };
+    (stored, Some(entry))
+}
+
 /// Walks a tar's headers from the start of `reader` (decompressed), passing over its data with
 /// `skip_by`, and returns every entry in the order stored. `max_entries` keeps a crafted tar from
 /// filling memory.
 pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -> Result<Vec<Entry>, Failure> {
     let mut entries = Vec::new();
     let mut at = 0u64;
-    let mut long_name: Option<String> = None;
-    let mut long_link: Option<String> = None;
-    let mut pax = Pax::default();
-    let mut global_mtime: Option<i64> = None;
+    let mut pending = Pending::default();
     let mut block = [0u8; 512];
     loop {
         // The end: a block of zeros (two, by the book; one, or none, from tools that stop early).
@@ -203,120 +324,14 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
         let size = number(&block[124..136])
             .filter(|&s| s <= MAX_SIZE)
             .ok_or_else(|| Failure::Damaged("a tar header has no size".into()))?;
-        match kind {
-            // GNU long name and link name: the next header's, in this entry's data.
-            b'L' | b'K' => {
-                if size > MAX_LONG_NAME {
-                    return Err(Failure::Bomb(format!("a tar entry says its name is {size} bytes long")));
-                }
-                let bytes = read_vec(reader, size)?;
-                skip(reader, padded(size) - size, skip_by)?;
-                at += padded(size);
-                let value = name(text(&bytes));
-                if kind == b'L' {
-                    long_name = Some(value);
-                } else {
-                    long_link = Some(value);
-                }
-                continue;
-            }
-            // PAX: for the next entry ('x'), or for every one after ('g', of which only the time counts).
-            b'x' | b'g' => {
-                if size > MAX_PAX {
-                    return Err(Failure::Bomb(format!("a tar entry's extended header is {size} bytes")));
-                }
-                let bytes = read_vec(reader, size)?;
-                skip(reader, padded(size) - size, skip_by)?;
-                at += padded(size);
-                if kind == b'x' {
-                    parse_pax(&bytes, &mut pax);
-                } else {
-                    let mut global = Pax::default();
-                    parse_pax(&bytes, &mut global);
-                    global_mtime = global.mtime.or(global_mtime);
-                }
-                continue;
-            }
-            _ => {}
+        if matches!(kind, b'L' | b'K' | b'x' | b'g') {
+            at += read_extended(reader, kind, size, skip_by, &mut pending)?;
+            continue;
         }
-        let ustar = block[257..263] == *b"ustar\0";
-        let path = pax.path.take().or(long_name.take()).unwrap_or_else(|| {
-            let own = text(&block[..100]);
-            // ustar's prefix holds the folders of a path too long for the name field.
-            let prefix = if ustar { text(&block[345..500]) } else { &[] };
-            if prefix.is_empty() {
-                name(own)
-            } else {
-                format!("{}/{}", name(prefix), name(own))
-            }
-        });
-        let link = pax
-            .link
-            .take()
-            .or(long_link.take())
-            .unwrap_or_else(|| name(text(&block[157..257])));
-        let size = pax.size.take().unwrap_or(size);
-        let modified = pax
-            .mtime
-            .take()
-            .or(global_mtime)
-            .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0).cast_signed() * 1000);
-        // Only what Windows has: read-only when nobody may write it.
-        let mode = number(&block[100..108]).unwrap_or(0o644);
-        let attrs = u32::from(mode & 0o222 == 0);
-        let data_at = at;
-        // What the entry's own header says it stores (a hard link's data is its target's).
-        let stored = match kind {
-            b'1' | b'2' | b'3' | b'4' | b'5' | b'6' => 0,
-            _ => size,
-        };
+        let (stored, entry) = entry_of(&block, kind, size, at, &mut pending);
         skip(reader, padded(stored), skip_by)?;
         at += padded(stored);
-        let item = |dir: bool, size: u64, attrs: u32| Item {
-            path: path.clone(),
-            dir,
-            size,
-            modified,
-            attrs,
-        };
-        let entry = match kind {
-            b'5' | b'D' => Entry {
-                item: item(true, 0, attrs),
-                data: Data::None,
-                problem: None,
-            },
-            // A symlink: a small file holding where it points.
-            b'2' => Entry {
-                item: item(false, link.len() as u64, attrs),
-                data: Data::Inline(link.clone().into_bytes().into_boxed_slice()),
-                problem: None,
-            },
-            b'1' => Entry {
-                item: item(false, 0, attrs),
-                data: Data::LinkTo(link),
-                problem: None,
-            },
-            // Devices and FIFOs have no data worth a file; a volume label isn't an entry.
-            b'3' | b'4' | b'6' | b'V' => continue,
-            b'S' | b'M' => {
-                let what = if kind == b'S' {
-                    "it's a sparse file (GNU tar's --sparse)"
-                } else {
-                    "it's split across several tar volumes"
-                };
-                Entry {
-                    item: item(false, size, attrs | UNREADABLE),
-                    data: Data::None,
-                    problem: Some(Failure::Unreadable(what.into())),
-                }
-            }
-            // Regular files, contiguous files, and (as POSIX says to) any type not known.
-            _ => Entry {
-                item: item(false, size, attrs),
-                data: Data::At { offset: data_at, size },
-                problem: None,
-            },
-        };
+        let Some(entry) = entry else { continue };
         if entries.len() >= max_entries {
             return Err(Failure::TooManyEntries(entries.len() + 1));
         }

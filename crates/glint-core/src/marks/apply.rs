@@ -428,6 +428,62 @@ fn apply_in(
     done
 }
 
+/// The items whose files can't be reached (away, or missing) get their marks kept in the ledger, to
+/// apply when they come back: the words for each in `words`, the journal lines of what changed in `lines`.
+fn wait_in_ledger(
+    plan: &ImportPlan,
+    items: &[Planned],
+    known: &BTreeMap<String, Item>,
+    w: &World,
+    done: &mut Done,
+    words: &mut [String],
+    lines: &mut Vec<Line>,
+) {
+    let waits: Vec<usize> = (0..items.len())
+        .filter(|&i| matches!(items[i].at, At::Away | At::Missing))
+        .collect();
+    if waits.is_empty() {
+        return;
+    }
+    let mut ledger = w.ledger();
+    let mut changed = Vec::new();
+    for &i in &waits {
+        let it = &items[i];
+        let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
+        let hash = hash_of(&it.gets);
+        let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
+        done.applied.insert(
+            path_key(&it.path),
+            Item {
+                hash,
+                at: it.path.clone(),
+            },
+        );
+        let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
+        if was_kept && !(same && has == tidy(&it.gets)) {
+            done.report.kept_comments += 1;
+        }
+        if matches!(it.at, At::Away) {
+            done.report.waiting += 1;
+            words[i] = "Waiting for its drive".into();
+        } else {
+            done.report.missing += 1;
+            words[i] = "Not found: its marks wait".into();
+        }
+        if after != has {
+            ledger.put(&it.path, &after, Why::Away, w.now);
+            lines.push(journal_line(&it.path, &has, w.now));
+            done.report.befores.push((it.path.clone(), has));
+            changed.push(i);
+        }
+    }
+    if let Err(e) = ledger.save() {
+        for i in changed {
+            words[i] = format!("Couldn't mark: Couldn't keep the marks on this PC: {e}");
+        }
+    }
+}
+
 /// One batch: what each item gets, written once a folder (the homes') and once in the ledger; the journal lines
 /// of what changed.
 fn batch(
@@ -442,7 +498,7 @@ fn batch(
     let mut words: Vec<String> = vec![String::new(); items.len()];
     let mut kept = HashSet::new();
     let mut lines = Vec::new();
-    let (mut puts, mut put_of, mut waits) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut puts, mut put_of) = (Vec::new(), Vec::new());
 
     // Where each is marked: here, or where it moved to; the others wait.
     let mut targets: Vec<(usize, &str)> = Vec::new();
@@ -450,7 +506,7 @@ fn batch(
         match &it.at {
             At::Here => targets.push((i, it.path.as_str())),
             At::Moved { now } => targets.push((i, now.as_str())),
-            At::Away | At::Missing => waits.push(i),
+            At::Away | At::Missing => {}
         }
     }
     let paths: Vec<String> = targets.iter().map(|(_, p)| (*p).to_string()).collect();
@@ -503,45 +559,7 @@ fn batch(
         };
     }
 
-    if !waits.is_empty() {
-        let mut ledger = w.ledger();
-        let mut changed = Vec::new();
-        for &i in &waits {
-            let it = &items[i];
-            let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
-            let hash = hash_of(&it.gets);
-            let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
-            done.applied.insert(
-                path_key(&it.path),
-                Item {
-                    hash,
-                    at: it.path.clone(),
-                },
-            );
-            let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
-            if was_kept && !(same && has == tidy(&it.gets)) {
-                done.report.kept_comments += 1;
-            }
-            if matches!(it.at, At::Away) {
-                done.report.waiting += 1;
-                words[i] = "Waiting for its drive".into();
-            } else {
-                done.report.missing += 1;
-                words[i] = "Not found: its marks wait".into();
-            }
-            if after != has {
-                ledger.put(&it.path, &after, Why::Away, w.now);
-                lines.push(journal_line(&it.path, &has, w.now));
-                done.report.befores.push((it.path.clone(), has));
-                changed.push(i);
-            }
-        }
-        if let Err(e) = ledger.save() {
-            for i in changed {
-                words[i] = format!("Couldn't mark: Couldn't keep the marks on this PC: {e}");
-            }
-        }
-    }
+    wait_in_ledger(plan, items, known, w, done, &mut words, &mut lines);
     done.report
         .items
         .extend(items.iter().map(|it| it.path.clone()).zip(words));

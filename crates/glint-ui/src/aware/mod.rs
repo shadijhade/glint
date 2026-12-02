@@ -436,29 +436,7 @@ impl Aware {
                 if stop.load(Ordering::SeqCst) {
                     return;
                 }
-                let applied = this.update(cx, |this, cx| {
-                    let mut any = false;
-                    let mut matched_sum = false;
-                    for answer in batch {
-                        if let (Some(copied), glint_model::aware::Part::Sums(sums)) = (&this.copied, &answer.part)
-                            && matches!(
-                                glint_model::aware::verdict(sums, copied),
-                                Some(glint_model::aware::Verdict::Match(_))
-                            )
-                        {
-                            matched_sum = true;
-                        }
-                        any |= this.cache.take(&answer.path, answer.part);
-                    }
-                    if matched_sum {
-                        let enabled = crate::state::try_settings(cx).is_none_or(|s| s.haptics);
-                        crate::platform::haptics::trigger(crate::platform::haptics::HapticCue::ChecksumMatch, enabled);
-                    }
-                    if any {
-                        this.noticed(cx);
-                        cx.emit(Answered);
-                    }
-                });
+                let applied = this.update(cx, |this, cx| this.apply(batch, cx));
                 if applied.is_err() {
                     return;
                 }
@@ -469,6 +447,31 @@ impl Aware {
         })
         .detach();
         true
+    }
+
+    /// Keeps a batch of answers, and tells the views when any of them was news.
+    fn apply(&mut self, batch: Vec<Answer>, cx: &mut Context<Self>) {
+        let mut any = false;
+        let mut matched_sum = false;
+        for answer in batch {
+            if let (Some(copied), glint_model::aware::Part::Sums(sums)) = (&self.copied, &answer.part)
+                && matches!(
+                    glint_model::aware::verdict(sums, copied),
+                    Some(glint_model::aware::Verdict::Match(_))
+                )
+            {
+                matched_sum = true;
+            }
+            any |= self.cache.take(&answer.path, answer.part);
+        }
+        if matched_sum {
+            let enabled = crate::state::try_settings(cx).is_none_or(|s| s.haptics);
+            crate::platform::haptics::trigger(crate::platform::haptics::HapticCue::ChecksumMatch, enabled);
+        }
+        if any {
+            self.noticed(cx);
+            cx.emit(Answered);
+        }
     }
 
     /// Tells the views answers were kept: at once when the last notice is a frame old or more, otherwise at the

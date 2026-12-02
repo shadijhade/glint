@@ -228,6 +228,69 @@ fn details(volumes: &[Volume]) -> String {
         .join("\n")
 }
 
+/// What the row says under its title, by the state of the index.
+fn state_hint(state: IndexState, volumes: &[Volume], info: Option<&IndexInfo>) -> SharedString {
+    match state {
+        IndexState::On if volumes.is_empty() => t!("Starting…"),
+        IndexState::On => volumes
+            .iter()
+            .map(describe_volume)
+            .collect::<Vec<_>>()
+            .join(" · ")
+            .into(),
+        IndexState::Stopped => t!("Installed, but the service isn't running. Turning it on starts it again."),
+        IndexState::NoAccess => t!("Another account on this PC turned it on. Allow yours too to use it."),
+        IndexState::Untrusted => match info.and_then(|i| i.error.clone()) {
+            Some(error) => error.into(),
+            None => t!("Something else is using the service's name, so it isn't trusted."),
+        },
+        IndexState::Unsupported => t!("Needs Windows and NTFS drives."),
+        IndexState::Off => t!(
+            "Searches whole drives by name in milliseconds, and shows every folder's size as it opens, like Everything and WizTree."
+        ),
+    }
+}
+
+/// The row's title: On, with a word when the service can be updated, or what the setting is.
+fn state_title(state: IndexState, outdated: bool) -> SharedString {
+    if state == IndexState::On {
+        if outdated {
+            t!("On · an update for the service is ready")
+        } else {
+            t!("On")
+        }
+    } else {
+        t!("Index file names and folder sizes")
+    }
+}
+
+/// The label of the button that turns the service on, starts it or updates it.
+fn enable_label(state: IndexState) -> SharedString {
+    match state {
+        IndexState::On => t!("Update"),
+        IndexState::Stopped => t!("Start"),
+        IndexState::NoAccess => t!("Allow me"),
+        IndexState::Untrusted | IndexState::Unsupported | IndexState::Off => t!("Turn on"),
+    }
+}
+
+impl InstantSearch {
+    /// What turning it on does, and what removes it.
+    fn explanation(&self) -> String {
+        let mut text = t!(
+            "Turning it on asks for administrator approval once: a small Windows service reads your NTFS drives' file tables, follows their change journals, and answers only your account and administrators. Like Everything, it knows the name, size and date of every file on those drives, including files your account can't open. Turning it off removes the service and its index files."
+        )
+        .to_string();
+        if self.store {
+            text.push(' ');
+            text.push_str(&t!(
+                "Uninstalling Glint from the Microsoft Store removes it too, within the hour, unless another copy of Glint here uses it."
+            ));
+        }
+        text
+    }
+}
+
 impl Render for InstantSearch {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -235,55 +298,12 @@ impl Render for InstantSearch {
         let state = info.as_ref().map_or(IndexState::Off, |i| i.state);
         let volumes = info.as_ref().map(|i| i.volumes.clone()).unwrap_or_default();
         let outdated = info.as_ref().is_some_and(IndexInfo::outdated);
-        let hint: SharedString = match state {
-            IndexState::On if volumes.is_empty() => t!("Starting…"),
-            IndexState::On => volumes
-                .iter()
-                .map(describe_volume)
-                .collect::<Vec<_>>()
-                .join(" · ")
-                .into(),
-            IndexState::Stopped => t!("Installed, but the service isn't running. Turning it on starts it again."),
-            IndexState::NoAccess => t!("Another account on this PC turned it on. Allow yours too to use it."),
-            IndexState::Untrusted => match info.as_ref().and_then(|i| i.error.clone()) {
-                Some(error) => error.into(),
-                None => t!("Something else is using the service's name, so it isn't trusted."),
-            },
-            IndexState::Unsupported => t!("Needs Windows and NTFS drives."),
-            IndexState::Off => t!(
-                "Searches whole drives by name in milliseconds, and shows every folder's size as it opens, like Everything and WizTree."
-            ),
-        };
-        let title: SharedString = if state == IndexState::On {
-            if outdated {
-                t!("On · an update for the service is ready")
-            } else {
-                t!("On")
-            }
-        } else {
-            t!("Index file names and folder sizes")
-        };
-        let enable_label = match state {
-            IndexState::On => t!("Update"),
-            IndexState::Stopped => t!("Start"),
-            IndexState::NoAccess => t!("Allow me"),
-            IndexState::Untrusted | IndexState::Unsupported | IndexState::Off => t!("Turn on"),
-        };
+        let hint = state_hint(state, &volumes, info.as_ref());
+        let title = state_title(state, outdated);
+        let enable_label = enable_label(state);
         let details_text = details(&volumes);
         let working = self.working;
-        let note = {
-            let mut text = t!(
-                "Turning it on asks for administrator approval once: a small Windows service reads your NTFS drives' file tables, follows their change journals, and answers only your account and administrators. Like Everything, it knows the name, size and date of every file on those drives, including files your account can't open. Turning it off removes the service and its index files."
-            )
-            .to_string();
-            if self.store {
-                text.push(' ');
-                text.push_str(&t!(
-                    "Uninstalling Glint from the Microsoft Store removes it too, within the hour, unless another copy of Glint here uses it."
-                ));
-            }
-            text
-        };
+        let note = self.explanation();
         col()
             .id("settings-instant-search-body")
             .child(

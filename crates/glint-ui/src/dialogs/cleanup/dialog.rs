@@ -642,173 +642,188 @@ impl CleanupDialog {
 
     /// One line of the results.
     fn line(&self, ix: usize, line: Line, frame: &Frame, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let (t, ready, mono) = (&frame.t, &*frame.ready, &frame.mono);
-        let (focused, now) = (frame.focused, frame.now);
-        let on_cursor = focused && ix == self.cursor;
+        let on_cursor = frame.focused && ix == self.cursor;
         match line {
-            Line::Group(g) => {
-                let Some(group) = ready.groups.get(g) else {
-                    return div().into_any_element();
-                };
-                let chosen = group
-                    .items
-                    .iter()
-                    .filter_map(|&item| ready.scan.items.get(item))
-                    .filter(|item| frame.chosen.contains(&item.path))
-                    .count();
-                let mark = if chosen == 0 {
-                    Mark::Off
-                } else if chosen == group.items.len() {
-                    Mark::All
-                } else {
-                    Mark::Some
-                };
-                let title = group.title.clone();
-                row_start()
-                    .id(("cleanup-line", ix))
-                    .role(Role::CheckBox)
-                    .aria_label(title.clone())
-                    .aria_toggled(match mark {
-                        Mark::Off => Toggled::False,
-                        Mark::Some => Toggled::Mixed,
-                        Mark::All => Toggled::True,
-                    })
-                    .test_support()
-                    .h(ROW)
-                    .px(space(3.))
-                    .gap(space(2.))
-                    .cursor_pointer()
-                    .border_b_1()
-                    .border_color(t.border)
-                    .bg(if on_cursor { t.accent } else { t.muted.opacity(0.4) })
-                    .text_size(theme::size::XS)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.cursor = ix;
-                        this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
-                    }))
-                    .child(box_mark(mark, t))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(isolate(title)),
-                    )
-                    .child(div().flex_none().text_color(t.muted_foreground).child(format!(
-                        "· {}",
-                        plural(group.items.len(), if frame.kind.folders() { "folder" } else { "file" })
-                    )))
-                    .when(group.size > 0, |line| {
-                        line.child(
-                            div()
-                                .flex_1()
-                                .text_end()
-                                .text_color(t.warning)
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(format_size(group.size)),
-                        )
-                    })
-                    .into_any_element()
-            }
-            Line::Row { item, .. } => {
-                let Some(found) = ready.scan.items.get(item) else {
-                    return div().into_any_element();
-                };
-                let on = frame.chosen.contains(&found.path);
-                let shown_path = in_root(&frame.root, &found.path);
-                let entry = entry_of(frame.kind, found);
-                let kind = kind_of(&entry);
-                let tone = theme::kind_tone(kind, cx);
-                let picture = !entry.dir && is_picture_or_video(&entry);
-                let mark = if picture {
-                    let look = self.thumbs.read(cx).look(&entry, THUMB, window.scale_factor());
-                    let look = if matches!(look, Look::Icon) { Look::Icon } else { look };
-                    div()
-                        .flex_none()
-                        .size(px(THUMB))
-                        .overflow_hidden()
-                        .rounded(theme::size::RADIUS_SM)
-                        .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
-                        .into_any_element()
-                } else {
-                    icon(kind_icon(kind.icon))
-                        .size(rems(0.875))
-                        .flex_none()
-                        .text_color(tone.color)
-                        .into_any_element()
-                };
-                let date = (found.date > 0).then(|| {
-                    // Developer junk of a project untouched for a month is quieter: it is the safer to clear.
-                    let old = frame.kind == Kind::Junk && found.date < now - 30 * DAY;
-                    let tip = frame.kind.dated();
-                    div()
-                        .id(("cleanup-date", ix))
-                        .flex_none()
-                        .text_size(theme::size::XXS)
-                        .text_color(if old { t.muted_foreground } else { t.foreground })
-                        .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                        .child(format_date(found.date, None, i18n::language()))
-                });
-                let full_path = SharedString::from(found.path.clone());
-                row_start()
-                    .id(("cleanup-line", ix))
-                    .role(Role::CheckBox)
-                    .aria_label(shown_path.clone())
-                    .aria_toggled(if on { Toggled::True } else { Toggled::False })
-                    .test_support()
-                    .h(ROW)
-                    .px(space(3.))
-                    .gap(space(2.))
-                    .cursor_pointer()
-                    .border_b_1()
-                    .border_color(t.border)
-                    .bg(if on_cursor {
-                        t.accent
-                    } else if on {
-                        t.primary.opacity(0.04)
-                    } else {
-                        t.background.opacity(0.)
-                    })
-                    .hover(|row| row.bg(t.accent.opacity(0.4)))
-                    .text_size(theme::size::XS)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.cursor = ix;
-                        this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
-                    }))
-                    .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
-                    .child(mark)
-                    .child(
-                        col().flex_1().min_w_0().align_start().child(
-                            div()
-                                .id(("cleanup-path", ix))
-                                .max_w_full()
-                                .truncate()
-                                .font_family(mono.clone())
-                                .tooltip(move |window, cx| tooltip(full_path.clone(), window, cx))
-                                .child(isolate(shown_path)),
-                        ),
-                    )
-                    .children(date)
-                    .when(found.size > 0 || !frame.kind.folders(), |line| {
-                        line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
-                    })
-                    .child(
-                        Button::new(("cleanup-reveal", ix))
-                            .ghost()
-                            .small()
-                            .icon(IconName::FolderInput)
-                            .accessibility_label(t!("Show it in its folder"))
-                            .tooltip(t!("Show it in its folder"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.reveal(ix, window, cx);
-                            })),
-                    )
-                    .into_any_element()
-            }
+            Line::Group(g) => Self::group_line(ix, g, on_cursor, frame, cx),
+            Line::Row { item, .. } => self.item_line(ix, item, on_cursor, frame, window, cx),
         }
+    }
+
+    /// The heading of a group of results: its checkbox, its title, how many it holds and their size.
+    fn group_line(ix: usize, g: usize, on_cursor: bool, frame: &Frame, cx: &mut Context<Self>) -> AnyElement {
+        let (t, ready) = (&frame.t, &*frame.ready);
+        let Some(group) = ready.groups.get(g) else {
+            return div().into_any_element();
+        };
+        let chosen = group
+            .items
+            .iter()
+            .filter_map(|&item| ready.scan.items.get(item))
+            .filter(|item| frame.chosen.contains(&item.path))
+            .count();
+        let mark = if chosen == 0 {
+            Mark::Off
+        } else if chosen == group.items.len() {
+            Mark::All
+        } else {
+            Mark::Some
+        };
+        let title = group.title.clone();
+        row_start()
+            .id(("cleanup-line", ix))
+            .role(Role::CheckBox)
+            .aria_label(title.clone())
+            .aria_toggled(match mark {
+                Mark::Off => Toggled::False,
+                Mark::Some => Toggled::Mixed,
+                Mark::All => Toggled::True,
+            })
+            .test_support()
+            .h(ROW)
+            .px(space(3.))
+            .gap(space(2.))
+            .cursor_pointer()
+            .border_b_1()
+            .border_color(t.border)
+            .bg(if on_cursor { t.accent } else { t.muted.opacity(0.4) })
+            .text_size(theme::size::XS)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.focus, cx);
+                this.cursor = ix;
+                this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+            }))
+            .child(box_mark(mark, t))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(isolate(title)),
+            )
+            .child(div().flex_none().text_color(t.muted_foreground).child(format!(
+                "· {}",
+                plural(group.items.len(), if frame.kind.folders() { "folder" } else { "file" })
+            )))
+            .when(group.size > 0, |line| {
+                line.child(
+                    div()
+                        .flex_1()
+                        .text_end()
+                        .text_color(t.warning)
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format_size(group.size)),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// A found file or folder: its checkbox, picture, path, date and size.
+    fn item_line(
+        &self,
+        ix: usize,
+        item: usize,
+        on_cursor: bool,
+        frame: &Frame,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (t, ready, mono) = (&frame.t, &*frame.ready, &frame.mono);
+        let now = frame.now;
+        let Some(found) = ready.scan.items.get(item) else {
+            return div().into_any_element();
+        };
+        let on = frame.chosen.contains(&found.path);
+        let shown_path = in_root(&frame.root, &found.path);
+        let entry = entry_of(frame.kind, found);
+        let kind = kind_of(&entry);
+        let tone = theme::kind_tone(kind, cx);
+        let picture = !entry.dir && is_picture_or_video(&entry);
+        let mark = if picture {
+            let look = self.thumbs.read(cx).look(&entry, THUMB, window.scale_factor());
+            let look = if matches!(look, Look::Icon) { Look::Icon } else { look };
+            div()
+                .flex_none()
+                .size(px(THUMB))
+                .overflow_hidden()
+                .rounded(theme::size::RADIUS_SM)
+                .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
+                .into_any_element()
+        } else {
+            icon(kind_icon(kind.icon))
+                .size(rems(0.875))
+                .flex_none()
+                .text_color(tone.color)
+                .into_any_element()
+        };
+        let date = (found.date > 0).then(|| {
+            // Developer junk of a project untouched for a month is quieter: it is the safer to clear.
+            let old = frame.kind == Kind::Junk && found.date < now - 30 * DAY;
+            let tip = frame.kind.dated();
+            div()
+                .id(("cleanup-date", ix))
+                .flex_none()
+                .text_size(theme::size::XXS)
+                .text_color(if old { t.muted_foreground } else { t.foreground })
+                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+                .child(format_date(found.date, None, i18n::language()))
+        });
+        let full_path = SharedString::from(found.path.clone());
+        row_start()
+            .id(("cleanup-line", ix))
+            .role(Role::CheckBox)
+            .aria_label(shown_path.clone())
+            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .test_support()
+            .h(ROW)
+            .px(space(3.))
+            .gap(space(2.))
+            .cursor_pointer()
+            .border_b_1()
+            .border_color(t.border)
+            .bg(if on_cursor {
+                t.accent
+            } else if on {
+                t.primary.opacity(0.04)
+            } else {
+                t.background.opacity(0.)
+            })
+            .hover(|row| row.bg(t.accent.opacity(0.4)))
+            .text_size(theme::size::XS)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.focus, cx);
+                this.cursor = ix;
+                this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+            }))
+            .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
+            .child(mark)
+            .child(
+                col().flex_1().min_w_0().align_start().child(
+                    div()
+                        .id(("cleanup-path", ix))
+                        .max_w_full()
+                        .truncate()
+                        .font_family(mono.clone())
+                        .tooltip(move |window, cx| tooltip(full_path.clone(), window, cx))
+                        .child(isolate(shown_path)),
+                ),
+            )
+            .children(date)
+            .when(found.size > 0 || !frame.kind.folders(), |line| {
+                line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
+            })
+            .child(
+                Button::new(("cleanup-reveal", ix))
+                    .ghost()
+                    .small()
+                    .icon(IconName::FolderInput)
+                    .accessibility_label(t!("Show it in its folder"))
+                    .tooltip(t!("Show it in its folder"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.reveal(ix, window, cx);
+                    })),
+            )
+            .into_any_element()
     }
 
     /// The results area: a message for each state that isn't a list, else the list.
@@ -824,96 +839,10 @@ impl CleanupDialog {
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
         let body = match &snap.outcome {
-            None | Some(Outcome::Loading) => Self::notice(
-                "cleanup-loading",
-                Role::Status,
-                t!("Looking below “{folder}”…", folder = folder),
-            )
-            .text_color(t.muted_foreground)
-            .child(Spinner::new())
-            .child(t!("Looking below “{folder}”…", folder = shown_folder))
-            .child(
-                Button::new("cleanup-stop")
-                    .outline()
-                    .small()
-                    .icon(IconName::Square)
-                    .label(t!("Stop"))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.park_focus(window, cx);
-                        this.model.read(cx).stop();
-                    })),
-            )
-            .into_any_element(),
-            Some(Outcome::Stopped) => Self::notice("cleanup-stopped", Role::Status, t!("Stopped before it finished"))
-                .text_color(t.muted_foreground)
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.foreground)
-                        .child(t!("Stopped before it finished")),
-                )
-                .child(
-                    Button::new("cleanup-look-again")
-                        .outline()
-                        .small()
-                        .icon(IconName::RotateCw)
-                        .label(t!("Look again"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.park_focus(window, cx);
-                            this.model.update(cx, Cleanup::refresh);
-                        })),
-                )
-                .into_any_element(),
-            Some(Outcome::Failed(reason)) => Self::notice(
-                "cleanup-error",
-                Role::Alert,
-                t!(
-                    "Couldn't look below “{folder}”: {reason}",
-                    folder = folder,
-                    reason = reason
-                ),
-            )
-            .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(t.foreground)
-                    .child(t!("Couldn't look below “{folder}”", folder = shown_folder)),
-            )
-            .child(
-                div()
-                    .max_w(rems(28.))
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(reason.clone()),
-            )
-            .into_any_element(),
-            Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => {
-                let what = snap.kind.nothing_found(snap.options);
-                let time = format_duration(ready.scan.elapsed);
-                let held = ready.scan.held;
-                let detail = if held > 0 {
-                    t!(
-                        "Looked through in {time}; {files} a program has open {was} left out.",
-                        time = time,
-                        files = plural(held, "file"),
-                        was = if held == 1 { t!("was") } else { t!("were") }
-                    )
-                } else {
-                    t!("Looked through in {time}.", time = time)
-                };
-                Self::notice("cleanup-nothing", Role::Status, what.clone())
-                    .text_color(t.muted_foreground)
-                    .child(icon(IconName::CircleCheck).size_8().text_color(t.success))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.foreground)
-                            .child(what),
-                    )
-                    .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
-                    .into_any_element()
-            }
+            None | Some(Outcome::Loading) => Self::loading_notice(&folder, &shown_folder, t, cx),
+            Some(Outcome::Stopped) => Self::stopped_notice(t, cx),
+            Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t),
+            Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => Self::nothing_found_notice(ready, snap, t),
             Some(Outcome::Ready(ready)) => self.list(ready, snap, t, window, cx),
         };
         div()
@@ -923,6 +852,115 @@ impl CleanupDialog {
             .h(height)
             .flex_none()
             .child(body)
+            .into_any_element()
+    }
+
+    /// The notice while the scan runs, with a button that stops it.
+    fn loading_notice(
+        folder: &str,
+        shown_folder: &SharedString,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        Self::notice(
+            "cleanup-loading",
+            Role::Status,
+            t!("Looking below “{folder}”…", folder = folder),
+        )
+        .text_color(t.muted_foreground)
+        .child(Spinner::new())
+        .child(t!("Looking below “{folder}”…", folder = shown_folder))
+        .child(
+            Button::new("cleanup-stop")
+                .outline()
+                .small()
+                .icon(IconName::Square)
+                .label(t!("Stop"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.park_focus(window, cx);
+                    this.model.read(cx).stop();
+                })),
+        )
+        .into_any_element()
+    }
+
+    /// The notice for a scan that was stopped, with a button that starts it again.
+    fn stopped_notice(t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        Self::notice("cleanup-stopped", Role::Status, t!("Stopped before it finished"))
+            .text_color(t.muted_foreground)
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(t!("Stopped before it finished")),
+            )
+            .child(
+                Button::new("cleanup-look-again")
+                    .outline()
+                    .small()
+                    .icon(IconName::RotateCw)
+                    .label(t!("Look again"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.park_focus(window, cx);
+                        this.model.update(cx, Cleanup::refresh);
+                    })),
+            )
+            .into_any_element()
+    }
+
+    /// The notice for a scan that failed.
+    fn failed_notice(folder: &str, shown_folder: &SharedString, reason: &str, t: &theme::Tokens) -> AnyElement {
+        Self::notice(
+            "cleanup-error",
+            Role::Alert,
+            t!(
+                "Couldn't look below “{folder}”: {reason}",
+                folder = folder,
+                reason = reason
+            ),
+        )
+        .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(t.foreground)
+                .child(t!("Couldn't look below “{folder}”", folder = shown_folder)),
+        )
+        .child(
+            div()
+                .max_w(rems(28.))
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(reason.to_string()),
+        )
+        .into_any_element()
+    }
+
+    /// The notice for a scan that found nothing, with how long it took and how many files were left out.
+    fn nothing_found_notice(ready: &Ready, snap: &Snap, t: &theme::Tokens) -> AnyElement {
+        let what = snap.kind.nothing_found(snap.options);
+        let time = format_duration(ready.scan.elapsed);
+        let held = ready.scan.held;
+        let detail = if held > 0 {
+            t!(
+                "Looked through in {time}; {files} a program has open {was} left out.",
+                time = time,
+                files = plural(held, "file"),
+                was = if held == 1 { t!("was") } else { t!("were") }
+            )
+        } else {
+            t!("Looked through in {time}.", time = time)
+        };
+        Self::notice("cleanup-nothing", Role::Status, what.clone())
+            .text_color(t.muted_foreground)
+            .child(icon(IconName::CircleCheck).size_8().text_color(t.success))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(what),
+            )
+            .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
             .into_any_element()
     }
 

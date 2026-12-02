@@ -593,6 +593,32 @@ fn check_ratio(source: &Source, item: ItemIndex, size: u64) -> Result<(), Failur
     Ok(())
 }
 
+/// The entries to read along with `node`: for a thumbnail or a preview, the cheaper thumbnails
+/// of the same solid block that aren't copied yet (`is_copied` says which are).
+fn read_together(archive: &Opened, node: u32, purpose: Purpose, is_copied: &dyn Fn(u32) -> bool) -> Vec<u32> {
+    let mut wanted = vec![node];
+    let item = archive.tree.node(node).item as ItemIndex;
+    if let (Some(b), Purpose::Thumbnail | Purpose::Preview) = (archive.source.block_of(item), purpose) {
+        let before = archive.source.cost(item, 0);
+        for (other, o) in archive.tree.nodes.iter().enumerate() {
+            let other = number(other);
+            // Cheapest tests first: this runs over every entry of the archive.
+            if other != node
+                && !o.dir
+                && o.size <= THUMB_BUDGET
+                && archive.source.block_of(o.item as ItemIndex) == Some(b)
+                && archive.source.cost(o.item as ItemIndex, 0) < before
+                && has_thumbnail(&o.name)
+                && wanted.len() < 200
+                && !is_copied(other)
+            {
+                wanted.push(other);
+            }
+        }
+    }
+    wanted
+}
+
 /// A temp copy of the file `node` of `archive`, read-only, made once and reused while the app runs.
 fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf, Failure> {
     let n = archive.tree.node(node);
@@ -640,25 +666,7 @@ fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf
         done_reading();
         return Ok(path);
     }
-    let mut wanted = vec![node];
-    if let (Some(b), Purpose::Thumbnail | Purpose::Preview) = (block, purpose) {
-        let before = archive.source.cost(item, 0);
-        for (other, o) in archive.tree.nodes.iter().enumerate() {
-            let other = number(other);
-            // Cheapest tests first: this runs over every entry of the archive.
-            if other != node
-                && !o.dir
-                && o.size <= THUMB_BUDGET
-                && archive.source.block_of(o.item as ItemIndex) == Some(b)
-                && archive.source.cost(o.item as ItemIndex, 0) < before
-                && has_thumbnail(&o.name)
-                && wanted.len() < 200
-                && cached(&key(other)).is_none()
-            {
-                wanted.push(other);
-            }
-        }
-    }
+    let wanted = read_together(archive, node, purpose, &|other| cached(&key(other)).is_some());
     let total: u64 = wanted.iter().map(|&w| archive.tree.node(w).size).sum();
     let folder = extract::new_folder(if purpose == Purpose::Nested { "nested" } else { "open" })?;
     extract::check_space(&folder, total)?;
@@ -1528,15 +1536,9 @@ fn stage(
     }
 }
 
-/// Extracts `paths` into `folder`, each by its own name, or by `named` (one path only: Extract here's
-/// single file, under the free name it found).
-fn stage_into(
-    folder: &Path,
-    paths: &[String],
-    named: Option<&str>,
-    cancel: &AtomicBool,
-    progress: &Channel<StageProgress>,
-) -> Result<Staged, Failure> {
+/// The files to extract for `paths`, each with where it goes below `folder`, and the paths that
+/// land in `folder` (one per path asked for).
+fn plan_jobs(folder: &Path, paths: &[String], named: Option<&str>) -> Result<(Vec<Job>, Vec<String>), Failure> {
     let mut jobs = Vec::new();
     let mut staged = Vec::new();
     let mut names = std::collections::HashSet::new();
@@ -1576,9 +1578,11 @@ fn stage_into(
         }
         staged.push(dest_top.to_string_lossy().into_owned());
     }
-    let files = jobs.len();
-    let mut skipped = Vec::new();
-    // What can't be extracted at all is reported without trying.
+    Ok((jobs, staged))
+}
+
+/// Takes out the jobs that can't be extracted at all, and reports them in `skipped` without trying.
+fn drop_unextractable(jobs: &mut Vec<Job>, skipped: &mut Vec<Skipped>) {
     jobs.retain(|job| {
         let n = job.archive.tree.node(job.node);
         let item = n.item as ItemIndex;
@@ -1598,12 +1602,13 @@ fn stage_into(
             Ok(()) => true,
         }
     });
-    let bytes: u64 = jobs.iter().map(|j| j.archive.tree.node(j.node).size).sum();
-    extract::check_space(folder, bytes)?;
-    // Work is what's decompressed: in a solid 7z block, what's read through to reach a file too.
+}
+
+/// The bytes to decompress for `jobs`: in a solid 7z block, what's read through to reach a file too.
+fn work_of(jobs: &[Job]) -> u64 {
     let mut reach: HashMap<(String, usize), u64> = HashMap::new();
     let mut total = 0u64;
-    for job in &jobs {
+    for job in jobs {
         let n = job.archive.tree.node(job.node);
         let item = n.item as ItemIndex;
         match job.archive.source.block_of(item) {
@@ -1615,7 +1620,18 @@ fn stage_into(
             None => total += n.size,
         }
     }
-    total += reach.values().sum::<u64>();
+    total + reach.values().sum::<u64>()
+}
+
+/// Extracts `jobs` archive by archive (a selection can come from search results in nested
+/// archives), reports what failed in `skipped`, and sends progress against `total` bytes.
+fn extract_jobs(
+    jobs: &[Job],
+    total: u64,
+    cancel: &AtomicBool,
+    progress: &Channel<StageProgress>,
+    skipped: &mut Vec<Skipped>,
+) -> Result<(), Failure> {
     let done = std::cell::Cell::new(0u64);
     let last = std::cell::Cell::new(Instant::now());
     let _ = progress.send(StageProgress { done: 0, total });
@@ -1630,9 +1646,8 @@ fn stage_into(
         }
         !cancel.load(Ordering::Relaxed)
     };
-    // Archive by archive (a selection can come from search results in nested archives).
     let mut by_archive: Vec<(Arc<Opened>, Vec<&Job>)> = Vec::new();
-    for job in &jobs {
+    for job in jobs {
         match by_archive.iter_mut().find(|(a, _)| Arc::ptr_eq(a, &job.archive)) {
             Some((_, list)) => list.push(job),
             None => by_archive.push((job.archive.clone(), vec![job])),
@@ -1675,6 +1690,25 @@ fn stage_into(
         }
     }
     let _ = progress.send(StageProgress { done: total, total });
+    Ok(())
+}
+
+/// Extracts `paths` into `folder`, each by its own name, or by `named` (one path only: Extract here's
+/// single file, under the free name it found).
+fn stage_into(
+    folder: &Path,
+    paths: &[String],
+    named: Option<&str>,
+    cancel: &AtomicBool,
+    progress: &Channel<StageProgress>,
+) -> Result<Staged, Failure> {
+    let (mut jobs, mut staged) = plan_jobs(folder, paths, named)?;
+    let files = jobs.len();
+    let mut skipped = Vec::new();
+    drop_unextractable(&mut jobs, &mut skipped);
+    let bytes: u64 = jobs.iter().map(|j| j.archive.tree.node(j.node).size).sum();
+    extract::check_space(folder, bytes)?;
+    extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut skipped)?;
     // Nothing to copy when every file failed (empty folders alone are worth copying).
     if !skipped.is_empty() && skipped.len() >= files {
         return Err(Failure::Io(skipped.swap_remove(0).reason));

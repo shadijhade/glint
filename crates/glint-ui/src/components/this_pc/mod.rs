@@ -654,6 +654,123 @@ impl ThisPc {
             )
     }
 
+    /// The name line: the name, the badges (WSL, file system), and the used share at the end.
+    fn drive_name_line(index: usize, tile: &DriveTile, t: &theme::Tokens, tone: Hsla) -> Div {
+        let wsl_tip = t!("Windows Subsystem for Linux distribution");
+        let linux = (tile.kind == DriveKind::Wsl).then(move || {
+            div()
+                .id(("this-pc-linux", index))
+                .flex_none()
+                .rounded(theme::size::RADIUS_SM)
+                .px(space(1.5))
+                .bg(t.warning.opacity(0.15))
+                .text_color(t.warning)
+                .text_size(theme::size::XXS)
+                .tooltip(move |window, cx| crate::kit::tooltip(wsl_tip.clone(), window, cx))
+                .child(t!("Linux"))
+        });
+        let file_system = (tile.kind != DriveKind::Wsl && !tile.fs.is_empty()).then(|| {
+            div()
+                .flex_none()
+                .rounded(theme::size::RADIUS_SM)
+                .px(space(1.5))
+                .bg(t.muted)
+                .text_color(t.muted_foreground)
+                .text_size(theme::size::XXS)
+                .child(SharedString::from(tile.fs.clone()))
+        });
+        let used = (tile.total > 0).then(|| {
+            div()
+                .flex_none()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(theme::size::XXS)
+                .text_color(tone)
+                .child(SharedString::from(format!("{}%", tile.percent)))
+        });
+        row_start()
+            .w_full()
+            .items_center()
+            .justify_between()
+            .gap(space(1.5))
+            .child(
+                row_start()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(space(1.5))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(theme::size::SM)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tile.title.clone()),
+                    )
+                    .children(linux)
+                    .children(file_system),
+            )
+            .children(used)
+    }
+
+    /// The drive's chip: red when it is nearly full, as its bar is.
+    fn drive_glyph(tile: &DriveTile, nearly: bool, cx: &App) -> Div {
+        let chip_tone = if nearly {
+            theme::tokens(cx).destructive
+        } else if tile.kind == DriveKind::Wsl {
+            theme::place_tone(theme::Place::Wsl, cx)
+        } else {
+            theme::place_tone(theme::Place::Drive, cx)
+        };
+        div().mt(space(0.5)).child(crate::art::chip(
+            (theme::rem_size(cx) * 2.5).round(),
+            chip_tone,
+            drive_icon(tile.kind),
+            cx,
+        ))
+    }
+
+    /// The text of a drive tile: the name line, the capacity bar, the free space and the quick actions.
+    fn drive_details(
+        index: usize,
+        tile: &DriveTile,
+        group: &SharedString,
+        focus_within: bool,
+        tone: Hsla,
+        t: &theme::Tokens,
+        cx: &Context<Self>,
+    ) -> Div {
+        let name_line = Self::drive_name_line(index, tile, t, tone);
+        let actions =
+            model::has_actions(tile.kind, tile.total).then(|| Self::tile_actions(index, tile, group, focus_within, cx));
+        let subtitle = div()
+            .min_w_0()
+            .truncate()
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(tile.subtitle.clone());
+        col()
+            .flex_1()
+            .min_w_0()
+            .align_start()
+            .text_start()
+            .child(name_line)
+            .child(
+                div()
+                    .my(space(2.))
+                    .w_full()
+                    .children(capacity_bar(tile.total, tile.free, space(1.5), false, cx)),
+            )
+            .child(
+                row_start()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap(space(2.))
+                    .child(subtitle)
+                    .children(actions),
+            )
+    }
+
     /// A drive tile: its icon, name, file system, health, used share, capacity bar, free space and quick actions.
     /// Files dragged over it light it, and a drop copies them into it, unless it is a CD or DVD drive.
     fn render_drive(
@@ -676,101 +793,21 @@ impl ThisPc {
         // The quick actions show when the tile is hovered or has the focus inside it.
         let group = SharedString::from(format!("this-pc-drive-{index}"));
         let focus_within = tile.focus.contains_focused(window, cx);
-        let (primary, accent, ring, muted, muted_fg, destructive, warning, foreground) = (
+        let (primary, accent, ring, muted_fg, destructive, foreground) = (
             t.primary,
             t.accent,
             t.ring,
-            t.muted,
             t.muted_foreground,
             t.destructive,
-            t.warning,
             t.foreground,
         );
         let nearly = model::nearly_full(tile.percent);
         let tone = if nearly { destructive } else { muted_fg };
 
-        // The drive's chip: red when it is nearly full, as its bar is.
-        let chip_tone = if nearly {
-            destructive
-        } else if tile.kind == DriveKind::Wsl {
-            theme::place_tone(theme::Place::Wsl, cx)
-        } else {
-            theme::place_tone(theme::Place::Drive, cx)
-        };
-        let glyph = div().mt(space(0.5)).child(crate::art::chip(
-            (theme::rem_size(cx) * 2.5).round(),
-            chip_tone,
-            drive_icon(tile.kind),
-            cx,
-        ));
-
-        // The name line: the name, the badges (WSL, file system), and the used share at the end.
-        let wsl_tip = t!("Windows Subsystem for Linux distribution");
-        let linux = (tile.kind == DriveKind::Wsl).then(move || {
-            div()
-                .id(("this-pc-linux", index))
-                .flex_none()
-                .rounded(theme::size::RADIUS_SM)
-                .px(space(1.5))
-                .bg(warning.opacity(0.15))
-                .text_color(warning)
-                .text_size(theme::size::XXS)
-                .tooltip(move |window, cx| crate::kit::tooltip(wsl_tip.clone(), window, cx))
-                .child(t!("Linux"))
-        });
-        let file_system = (tile.kind != DriveKind::Wsl && !tile.fs.is_empty()).then(|| {
-            div()
-                .flex_none()
-                .rounded(theme::size::RADIUS_SM)
-                .px(space(1.5))
-                .bg(muted)
-                .text_color(muted_fg)
-                .text_size(theme::size::XXS)
-                .child(SharedString::from(tile.fs.clone()))
-        });
-        let used = (tile.total > 0).then(|| {
-            div()
-                .flex_none()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(theme::size::XXS)
-                .text_color(tone)
-                .child(SharedString::from(format!("{}%", tile.percent)))
-        });
-        let name_line = row_start()
-            .w_full()
-            .items_center()
-            .justify_between()
-            .gap(space(1.5))
-            .child(
-                row_start()
-                    .flex_1()
-                    .min_w_0()
-                    .items_center()
-                    .gap(space(1.5))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(theme::size::SM)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(tile.title.clone()),
-                    )
-                    .children(linux)
-                    .children(file_system),
-            )
-            .children(used);
-
-        let actions = model::has_actions(tile.kind, tile.total)
-            .then(|| Self::tile_actions(index, tile, &group, focus_within, cx));
-
-        let subtitle = div()
-            .min_w_0()
-            .truncate()
-            .text_size(theme::size::XS)
-            .text_color(muted_fg)
-            .child(tile.subtitle.clone());
+        let glyph = Self::drive_glyph(tile, nearly, cx);
 
         let lift_group = group.clone();
+        let details = Self::drive_details(index, tile, &group, focus_within, tone, t, cx);
         div()
             .id(("this-pc-drive", index))
             .group(group)
@@ -833,30 +870,7 @@ impl ThisPc {
                     })
                     .child(glyph),
             )
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .align_start()
-                    .text_start()
-                    .child(name_line)
-                    .child(div().my(space(2.)).w_full().children(capacity_bar(
-                        tile.total,
-                        tile.free,
-                        space(1.5),
-                        false,
-                        cx,
-                    )))
-                    .child(
-                        row_start()
-                            .w_full()
-                            .items_center()
-                            .justify_between()
-                            .gap(space(2.))
-                            .child(subtitle)
-                            .children(actions),
-                    ),
-            )
+            .child(details)
             .text_color(foreground)
     }
 
@@ -973,58 +987,7 @@ impl Render for ThisPc {
             .gap(space(model::FOLDER_GAP_REM / 0.25))
             .children(folders);
 
-        let totals = self.totals.map(|totals| {
-            let sentence = t!(
-                "Total: {used} used of {capacity}",
-                used = format_size(totals.used),
-                capacity = format_size(totals.capacity)
-            );
-            let free = t!("{free} free", free = format_size(totals.free));
-            let percent = format!("{}%", totals.percent);
-            let line = format!("{sentence} · {free} · {percent}");
-            row_start()
-                .id("this-pc-totals")
-                .items_center()
-                .gap(space(2.5))
-                .whitespace_nowrap()
-                .role(Role::Group)
-                .aria_label(SharedString::from(line))
-                .test_support()
-                .rounded_full()
-                .border_1()
-                .border_color(t.border)
-                .bg(t.muted.opacity(0.3))
-                .px(space(3.))
-                .py(space(1.))
-                .text_size(theme::size::XS)
-                .text_color(t.muted_foreground)
-                .child(sentence)
-                .child(div().text_color(t.border).child("·"))
-                .child(div().text_color(t.success).child(free))
-                .child(
-                    div()
-                        .rounded(theme::size::RADIUS_SM)
-                        .bg(t.primary.opacity(0.15))
-                        .px(space(1.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.primary)
-                        .child(percent),
-                )
-        });
-        let devices_header = row_start()
-            .flex_wrap()
-            .justify_between()
-            .items_center()
-            .gap(space(2.))
-            .mt(space(8.))
-            .mb(space(3.))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(theme::size::SM)
-                    .child(t!("Devices and drives")),
-            )
-            .children(totals);
+        let devices_header = devices_header(self.totals, &t);
 
         let drive_places = Rc::clone(&self.drive_bounds);
         let known = self.known.len();
@@ -1075,6 +1038,62 @@ impl Render for ThisPc {
             .child(body)
             .into_any_element()
     }
+}
+
+/// The title over the drives, with the total of what they hold.
+fn devices_header(totals: Option<model::Totals>, t: &theme::Tokens) -> Div {
+    let totals = totals.map(|totals| {
+        let sentence = t!(
+            "Total: {used} used of {capacity}",
+            used = format_size(totals.used),
+            capacity = format_size(totals.capacity)
+        );
+        let free = t!("{free} free", free = format_size(totals.free));
+        let percent = format!("{}%", totals.percent);
+        let line = format!("{sentence} · {free} · {percent}");
+        row_start()
+            .id("this-pc-totals")
+            .items_center()
+            .gap(space(2.5))
+            .whitespace_nowrap()
+            .role(Role::Group)
+            .aria_label(SharedString::from(line))
+            .test_support()
+            .rounded_full()
+            .border_1()
+            .border_color(t.border)
+            .bg(t.muted.opacity(0.3))
+            .px(space(3.))
+            .py(space(1.))
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(sentence)
+            .child(div().text_color(t.border).child("·"))
+            .child(div().text_color(t.success).child(free))
+            .child(
+                div()
+                    .rounded(theme::size::RADIUS_SM)
+                    .bg(t.primary.opacity(0.15))
+                    .px(space(1.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.primary)
+                    .child(percent),
+            )
+    });
+    row_start()
+        .flex_wrap()
+        .justify_between()
+        .items_center()
+        .gap(space(2.))
+        .mt(space(8.))
+        .mb(space(3.))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(theme::size::SM)
+                .child(t!("Devices and drives")),
+        )
+        .children(totals)
 }
 
 /// A known folder's name as the sidebar shows it: translated (the explorer keeps the English).

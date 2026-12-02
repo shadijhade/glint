@@ -1,6 +1,6 @@
 //! Searching a tree by name or mark, in parallel, and ranking what was found.
 
-use super::{FIRST_USER_RECORD, LINK_USED, MAX_DEPTH, NONE, REACHED_KEPT, ROOT, Rank, Search, Tree};
+use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, REACHED_KEPT, ROOT, Rank, Search, Tree};
 use crate::growth::RecordHasher;
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
@@ -37,6 +37,117 @@ fn in_system_folder(folders: &[&[u8]]) -> bool {
     })
 }
 
+/// How well a lowercase name fits the typed `word`: 0 for the word as the whole name (or all of it but the
+/// extension), then 1 starting with it, 2 starting a part of it, 3 anywhere in it, and 4 plus `edits()` for
+/// a name that is close but doesn't hold it.
+fn name_class(lower: &[u8], word: &[u8], edits: impl FnOnce() -> u32) -> u32 {
+    let is = |part: &[u8]| part.eq_ignore_ascii_case(word);
+    if word.is_empty()
+        || is(lower)
+        || lower
+            .iter()
+            .rposition(|&b| b == b'.')
+            .is_some_and(|dot| is(&lower[..dot]))
+    {
+        0
+    } else if lower.get(..word.len()).is_some_and(is) {
+        1
+    } else if lower
+        .windows(word.len() + 1)
+        .any(|w| matches!(w[0], b' ' | b'.' | b'_' | b'-') && is(&w[1..]))
+    {
+        2
+    } else if lower.windows(word.len()).any(is) {
+        3
+    } else {
+        4 + edits()
+    }
+}
+
+/// What a scan of names keeps from one name to the next, so that siblings share their folder's work: whether
+/// the folder is reachable, and its path.
+struct FolderScan {
+    has_paths: bool,
+    chain: Vec<u32>,
+    path_buf: Vec<u8>,
+    last_parent: u32,
+    last_dir_len: usize,
+    // Whether each folder matches were found in is reachable (`Tree::reachable`: a walk up to the scope,
+    // checking every folder on the way against hidden and the exclusions): siblings ask once.
+    reach_parent: u32,
+    reach_known: bool,
+    reached: HashMap<u32, bool, BuildHasherDefault<RecordHasher>>,
+}
+
+impl FolderScan {
+    fn new(has_paths: bool) -> FolderScan {
+        FolderScan {
+            has_paths,
+            chain: Vec::with_capacity(if has_paths { MAX_DEPTH } else { 0 }),
+            path_buf: Vec::with_capacity(if has_paths { 256 } else { 0 }),
+            last_parent: NONE,
+            last_dir_len: 0,
+            reach_parent: NONE,
+            reach_known: false,
+            reached: HashMap::default(),
+        }
+    }
+
+    /// Whether the folder `parent` is the search's scope or below it, with nothing hidden or excluded on the way.
+    fn reachable(&mut self, tree: &Tree, parent: u32, search: &Search) -> bool {
+        if parent != self.reach_parent {
+            self.reach_known = if let Some(&known) = self.reached.get(&parent) {
+                known
+            } else {
+                let known = tree.reachable(parent, search);
+                if self.reached.len() >= REACHED_KEPT {
+                    self.reached.clear();
+                }
+                self.reached.insert(parent, known);
+                known
+            };
+            self.reach_parent = parent;
+        }
+        self.reach_known
+    }
+
+    /// Whether the path of `link` (its folders, folded, then its own name) matches the pattern's path
+    /// part. Always, for a pattern without one.
+    fn path_matches(&mut self, tree: &Tree, link: &Link, name: &[u8], folded: Option<&[u8]>, search: &Search) -> bool {
+        if !self.has_paths {
+            return true;
+        }
+        if link.parent == self.last_parent {
+            self.path_buf.truncate(self.last_dir_len);
+        } else {
+            self.path_buf.clear();
+            self.chain.clear();
+            let mut at = link.parent;
+            while at != ROOT {
+                let Some(up_rec) = tree.recs.get(at as usize) else {
+                    break;
+                };
+                if !up_rec.used() || up_rec.first_link == NONE || self.chain.len() >= MAX_DEPTH {
+                    break;
+                }
+                self.chain.push(up_rec.first_link);
+                at = tree.links[up_rec.first_link as usize].parent;
+            }
+            for &up_id in self.chain.iter().rev() {
+                let up = &tree.links[up_id as usize];
+                let up_name = &tree.names[up.name as usize..up.name as usize + up.len as usize];
+                self.path_buf
+                    .extend_from_slice(Tree::folded_in(&tree.names, up).unwrap_or(up_name));
+                self.path_buf.push(b'\\');
+            }
+            self.last_parent = link.parent;
+            self.last_dir_len = self.path_buf.len();
+        }
+        self.path_buf.extend_from_slice(folded.unwrap_or(name));
+        search.matcher.matches_path(&self.path_buf)
+    }
+}
+
 impl Tree {
     /// Every name below `search.scope` that matches, in index order; close matches (a matcher with
     /// typos allowed) the closest first.
@@ -57,231 +168,146 @@ impl Tree {
     /// Like [`Tree::search_until`], returning `(link_id, edits)` so ranked search does not re-run fuzzy distance.
     pub fn search_until_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
         const CHUNK: usize = 1 << 14;
-        let has_paths = search.matcher.has_paths();
-        let has_filters = !search.filters.is_empty();
-        // label:, tag:, comment: and has: are asked of each record's own marks. Most records have none, and
-        // what the filter says of those is the same for all of them: worked out once.
-        let marks = &search.filters.marks;
-        let has_marks = !marks.is_empty();
-        let unmarked = marks.accepts("", "", "");
-
         // Fast path: when a marks filter rejects unmarked records, only records in `self.marks` can match.
-        if has_marks && !unmarked {
-            let mut found = Vec::new();
-            let mut chain = Vec::with_capacity(if has_paths { MAX_DEPTH } else { 0 });
-            let mut path_buf = Vec::with_capacity(if has_paths { 256 } else { 0 });
-            let mut last_parent = NONE;
-            let mut last_dir_len = 0;
-            let (mut reach_parent, mut reach_known) = (NONE, false);
-            let mut reached: HashMap<u32, bool, BuildHasherDefault<RecordHasher>> = HashMap::default();
-            for (seen, (&n, marked)) in self.marks.iter().enumerate() {
-                if seen.trailing_zeros() >= 10 && gone() {
-                    return Vec::new();
-                }
-                if n < FIRST_USER_RECORD
-                    || !self.in_use(n)
-                    || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
-                {
-                    continue;
-                }
-                let rec = &self.recs[n as usize];
-                for id in self.links_of(n) {
-                    let Some(link) = self.links.get(id as usize).filter(|l| l.flags & LINK_USED != 0) else {
-                        continue;
-                    };
-                    let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
-                    let folded = Tree::folded_in(&self.names, link);
-                    let Some(edits) = search.matcher.distance(name, folded) else {
-                        continue;
-                    };
-                    if has_filters
-                        && !search.filters.accepts(
-                            name,
-                            folded,
-                            rec.dir(),
-                            rec.size(),
-                            (search.now - rec.modified) / 10_000_000,
-                        )
-                    {
-                        continue;
-                    }
-                    if !search.hidden && is_hidden(rec.attrs(), name) {
-                        continue;
-                    }
-                    if search.excludes.name(name, folded) {
-                        continue;
-                    }
-                    if link.parent != reach_parent {
-                        reach_known = if let Some(&known) = reached.get(&link.parent) {
-                            known
-                        } else {
-                            let known = self.reachable(link.parent, search);
-                            if reached.len() >= REACHED_KEPT {
-                                reached.clear();
-                            }
-                            reached.insert(link.parent, known);
-                            known
-                        };
-                        reach_parent = link.parent;
-                    }
-                    if !reach_known {
-                        continue;
-                    }
-                    if has_paths {
-                        if link.parent == last_parent {
-                            path_buf.truncate(last_dir_len);
-                        } else {
-                            path_buf.clear();
-                            chain.clear();
-                            let mut at = link.parent;
-                            while at != ROOT {
-                                let Some(up_rec) = self.recs.get(at as usize) else {
-                                    break;
-                                };
-                                if !up_rec.used() || up_rec.first_link == NONE || chain.len() >= MAX_DEPTH {
-                                    break;
-                                }
-                                chain.push(up_rec.first_link);
-                                at = self.links[up_rec.first_link as usize].parent;
-                            }
-                            for &up_id in chain.iter().rev() {
-                                let up = &self.links[up_id as usize];
-                                let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
-                                path_buf.extend_from_slice(Tree::folded_in(&self.names, up).unwrap_or(up_name));
-                                path_buf.push(b'\\');
-                            }
-                            last_parent = link.parent;
-                            last_dir_len = path_buf.len();
-                        }
-                        path_buf.extend_from_slice(folded.unwrap_or(name));
-                        if !search.matcher.matches_path(&path_buf) {
-                            continue;
-                        }
-                    }
-                    if search.excludes.has_paths() && self.excluded_path(id, search) {
-                        continue;
-                    }
-                    found.push((id, edits));
-                }
-            }
-            if search.matcher.is_near() {
-                found.sort_unstable_by_key(|&(id, edits)| (edits, id));
-            } else {
-                found.sort_unstable_by_key(|&(id, _)| id);
-            }
-            return found;
+        let marks = &search.filters.marks;
+        if !marks.is_empty() && !marks.accepts("", "", "") {
+            return self.search_marked_edits(search, gone);
         }
 
         let found: Vec<Vec<(u32, u32)>> = self
             .links
             .par_chunks(CHUNK)
             .enumerate()
-            .map(|(chunk, links)| {
-                let mut found = Vec::new();
-                if gone() {
-                    return found;
-                }
-                let mut chain = Vec::with_capacity(if has_paths { MAX_DEPTH } else { 0 });
-                let mut path_buf = Vec::with_capacity(if has_paths { 256 } else { 0 });
-                let mut last_parent = NONE;
-                let mut last_dir_len = 0;
-                // Whether each folder matches were found in is reachable (`reachable`: a walk up to the scope,
-                // checking every folder on the way against hidden and the exclusions): siblings ask once.
-                let (mut reach_parent, mut reach_known) = (NONE, false);
-                let mut reached: HashMap<u32, bool, BuildHasherDefault<RecordHasher>> = HashMap::default();
-                for (i, link) in links.iter().enumerate() {
-                    if link.flags & LINK_USED == 0 || link.rec < FIRST_USER_RECORD {
-                        continue;
-                    }
-                    let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
-                    let folded = Tree::folded_in(&self.names, link);
-                    let Some(edits) = search.matcher.distance(name, folded) else {
-                        continue;
-                    };
-                    if has_filters {
-                        let rec = &self.recs[link.rec as usize];
-                        if !search.filters.accepts(
-                            name,
-                            folded,
-                            rec.dir(),
-                            rec.size(),
-                            (search.now - rec.modified) / 10_000_000,
-                        ) {
-                            continue;
-                        }
-                        if has_marks
-                            && !self
-                                .marks
-                                .get(&link.rec)
-                                .map_or(unmarked, |m| marks.accepts(&m.label, &m.tags, &m.comment))
-                        {
-                            continue;
-                        }
-                    }
-                    let id = num::index_u32(chunk * CHUNK + i);
-                    if !search.hidden && is_hidden(self.recs[link.rec as usize].attrs(), name) {
-                        continue;
-                    }
-                    if search.excludes.name(name, folded) {
-                        continue;
-                    }
-                    if link.parent != reach_parent {
-                        reach_known = if let Some(&known) = reached.get(&link.parent) {
-                            known
-                        } else {
-                            let known = self.reachable(link.parent, search);
-                            if reached.len() >= REACHED_KEPT {
-                                reached.clear();
-                            }
-                            reached.insert(link.parent, known);
-                            known
-                        };
-                        reach_parent = link.parent;
-                    }
-                    if !reach_known {
-                        continue;
-                    }
-                    if has_paths {
-                        if link.parent == last_parent {
-                            path_buf.truncate(last_dir_len);
-                        } else {
-                            path_buf.clear();
-                            chain.clear();
-                            let mut at = link.parent;
-                            while at != ROOT {
-                                let Some(rec) = self.recs.get(at as usize) else { break };
-                                if !rec.used() || rec.first_link == NONE || chain.len() >= MAX_DEPTH {
-                                    break;
-                                }
-                                chain.push(rec.first_link);
-                                at = self.links[rec.first_link as usize].parent;
-                            }
-                            for &up_id in chain.iter().rev() {
-                                let up = &self.links[up_id as usize];
-                                let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
-                                path_buf.extend_from_slice(Tree::folded_in(&self.names, up).unwrap_or(up_name));
-                                path_buf.push(b'\\');
-                            }
-                            last_parent = link.parent;
-                            last_dir_len = path_buf.len();
-                        }
-                        path_buf.extend_from_slice(folded.unwrap_or(name));
-                        if !search.matcher.matches_path(&path_buf) {
-                            continue;
-                        }
-                    }
-                    if search.excludes.has_paths() && self.excluded_path(id, search) {
-                        continue;
-                    }
-                    found.push((id, edits));
-                }
-                found
-            })
+            .map(|(chunk, links)| self.search_chunk(search, gone, chunk * CHUNK, links))
             .collect();
         let mut found = found.concat();
         if search.matcher.is_near() {
             // Stable: index order among names as close.
             found.sort_by_key(|&(_, edits)| edits);
+        }
+        found
+    }
+
+    /// [`Tree::search_until_edits`] over the marked records only.
+    fn search_marked_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
+        let has_filters = !search.filters.is_empty();
+        let marks = &search.filters.marks;
+        let mut found = Vec::new();
+        let mut scan = FolderScan::new(search.matcher.has_paths());
+        for (seen, (&n, marked)) in self.marks.iter().enumerate() {
+            if seen.trailing_zeros() >= 10 && gone() {
+                return Vec::new();
+            }
+            if n < FIRST_USER_RECORD || !self.in_use(n) || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+            {
+                continue;
+            }
+            let rec = &self.recs[n as usize];
+            for id in self.links_of(n) {
+                let Some(link) = self.links.get(id as usize).filter(|l| l.flags & LINK_USED != 0) else {
+                    continue;
+                };
+                let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
+                let folded = Tree::folded_in(&self.names, link);
+                let Some(edits) = search.matcher.distance(name, folded) else {
+                    continue;
+                };
+                if has_filters
+                    && !search.filters.accepts(
+                        name,
+                        folded,
+                        rec.dir(),
+                        rec.size(),
+                        (search.now - rec.modified) / 10_000_000,
+                    )
+                {
+                    continue;
+                }
+                if !search.hidden && is_hidden(rec.attrs(), name) {
+                    continue;
+                }
+                if search.excludes.name(name, folded) {
+                    continue;
+                }
+                if !scan.reachable(self, link.parent, search)
+                    || !scan.path_matches(self, link, name, folded, search)
+                    || (search.excludes.has_paths() && self.excluded_path(id, search))
+                {
+                    continue;
+                }
+                found.push((id, edits));
+            }
+        }
+        if search.matcher.is_near() {
+            found.sort_unstable_by_key(|&(id, edits)| (edits, id));
+        } else {
+            found.sort_unstable_by_key(|&(id, _)| id);
+        }
+        found
+    }
+
+    /// The matches among `links`, which start at link id `first`.
+    fn search_chunk(
+        &self,
+        search: &Search,
+        gone: &(dyn Fn() -> bool + Sync),
+        first: usize,
+        links: &[Link],
+    ) -> Vec<(u32, u32)> {
+        let mut found = Vec::new();
+        if gone() {
+            return found;
+        }
+        let has_filters = !search.filters.is_empty();
+        // label:, tag:, comment: and has: are asked of each record's own marks. Most records have none, and
+        // what the filter says of those is the same for all of them: worked out once.
+        let marks = &search.filters.marks;
+        let has_marks = !marks.is_empty();
+        let unmarked = marks.accepts("", "", "");
+        let mut scan = FolderScan::new(search.matcher.has_paths());
+        for (i, link) in links.iter().enumerate() {
+            if link.flags & LINK_USED == 0 || link.rec < FIRST_USER_RECORD {
+                continue;
+            }
+            let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
+            let folded = Tree::folded_in(&self.names, link);
+            let Some(edits) = search.matcher.distance(name, folded) else {
+                continue;
+            };
+            if has_filters {
+                let rec = &self.recs[link.rec as usize];
+                if !search.filters.accepts(
+                    name,
+                    folded,
+                    rec.dir(),
+                    rec.size(),
+                    (search.now - rec.modified) / 10_000_000,
+                ) {
+                    continue;
+                }
+                if has_marks
+                    && !self
+                        .marks
+                        .get(&link.rec)
+                        .map_or(unmarked, |m| marks.accepts(&m.label, &m.tags, &m.comment))
+                {
+                    continue;
+                }
+            }
+            let id = num::index_u32(first + i);
+            if !search.hidden && is_hidden(self.recs[link.rec as usize].attrs(), name) {
+                continue;
+            }
+            if search.excludes.name(name, folded) {
+                continue;
+            }
+            if !scan.reachable(self, link.parent, search)
+                || !scan.path_matches(self, link, name, folded, search)
+                || (search.excludes.has_paths() && self.excluded_path(id, search))
+            {
+                continue;
+            }
+            found.push((id, edits));
         }
         found
     }
@@ -390,7 +416,6 @@ impl Tree {
         if max == 0 || len == 0 {
             return Vec::new();
         }
-        let is = |part: &[u8]| part.eq_ignore_ascii_case(word);
         let chunks: Vec<Vec<Rank>> = (0..len.div_ceil(CHUNK))
             .into_par_iter()
             .map(|c| {
@@ -410,28 +435,11 @@ impl Tree {
                     // Only names that fold differently have a folded copy: an ASCII name is compared ignoring case.
                     let folded = Tree::folded_in(&self.names, link);
                     let lower = folded.unwrap_or(name);
-                    let class = if word.is_empty()
-                        || is(lower)
-                        || lower
-                            .iter()
-                            .rposition(|&b| b == b'.')
-                            .is_some_and(|dot| is(&lower[..dot]))
-                    {
-                        0
-                    } else if lower.get(..word.len()).is_some_and(is) {
-                        1
-                    } else if lower
-                        .windows(word.len() + 1)
-                        .any(|w| matches!(w[0], b' ' | b'.' | b'_' | b'-') && is(&w[1..]))
-                    {
-                        2
-                    } else if lower.windows(word.len()).any(is) {
-                        3
-                    } else {
-                        // A close match, not containing what was typed: behind every name that does.
-                        4 + known_edits
+                    // A close match, not containing what was typed, comes behind every name that does.
+                    let class = name_class(lower, word, || {
+                        known_edits
                             .unwrap_or_else(|| search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3))
-                    };
+                    });
                     // Cache (dir_path_len, in_system_folder) per parent folder: siblings share the exact same ancestor walk.
                     let (dir_len, is_system) = if link.parent == last_parent {
                         last_info
@@ -439,25 +447,7 @@ impl Tree {
                         let info = if let Some(&info) = parent_cache.get(&link.parent) {
                             info
                         } else {
-                            folders.clear();
-                            let mut dlen = 0u32;
-                            let mut dir = link.parent;
-                            for _ in 0..MAX_DEPTH {
-                                let Some(rec) = self
-                                    .recs
-                                    .get(dir as usize)
-                                    .filter(|r| dir != ROOT && r.first_link != NONE)
-                                else {
-                                    break;
-                                };
-                                let up = &self.links[rec.first_link as usize];
-                                let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
-                                folders.push(Tree::folded_in(&self.names, up).unwrap_or(up_name));
-                                dlen += u32::from(up.len) + 1;
-                                dir = up.parent;
-                            }
-                            folders.reverse();
-                            let info = (dlen, in_system_folder(&folders));
+                            let info = self.folder_info(link.parent, &mut folders);
                             if parent_cache.len() >= REACHED_KEPT {
                                 parent_cache.clear();
                             }
@@ -492,6 +482,30 @@ impl Tree {
         }
         ranked.sort_unstable();
         ranked
+    }
+
+    /// The length of the path of the folder `parent` (a separator after each of its folders), and whether
+    /// it is in Windows' own folders or a cache. `folders` is scratch space.
+    fn folder_info<'t>(&'t self, parent: u32, folders: &mut Vec<&'t [u8]>) -> (u32, bool) {
+        folders.clear();
+        let mut length = 0u32;
+        let mut dir = parent;
+        for _ in 0..MAX_DEPTH {
+            let Some(rec) = self
+                .recs
+                .get(dir as usize)
+                .filter(|r| dir != ROOT && r.first_link != NONE)
+            else {
+                break;
+            };
+            let up = &self.links[rec.first_link as usize];
+            let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
+            folders.push(Tree::folded_in(&self.names, up).unwrap_or(up_name));
+            length += u32::from(up.len) + 1;
+            dir = up.parent;
+        }
+        folders.reverse();
+        (length, in_system_folder(folders))
     }
 
     /// Whether folder `dir` is the scope or below it, with nothing hidden (unless wanted) or excluded

@@ -211,39 +211,102 @@ pub fn shortcut_of(maker: ActionMaker) -> Option<SharedString> {
 
 // ---- What the palette is built from --------------------------------------------------------------------
 
+/// What the tab lists: search results, an archive's files or the flat view.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Listing {
+    /// The tab shows a search's results.
+    pub finding: bool,
+    /// The tab is in an archive.
+    pub in_archive: bool,
+    /// The tab shows the flat view: every file below its folder as one list.
+    pub flat: bool,
+}
+
+/// How the tab's folder can be shown, and how it is shown now.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct View {
+    /// The tab's folder can be shown flat.
+    pub can_flat: bool,
+    /// The tab shows the grid.
+    pub grid: bool,
+    /// The tab shows its disk usage map.
+    pub mapped: bool,
+}
+
+/// A folder Windows keeps this account out of.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Closed {
+    /// The tab's folder is one Windows keeps this account out of.
+    pub shut: bool,
+    /// Nothing of the closed folder was listed (`shut && !listing`): nothing to measure.
+    pub unlisted: bool,
+    /// Windows' Get access can open the closed folder (it isn't on another computer, nor refused).
+    pub can_get_access: bool,
+}
+
+/// Where the tab can go in its history.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct History {
+    /// A closed tab can be brought back.
+    pub can_reopen: bool,
+    /// The tab can go back.
+    pub can_back: bool,
+    /// The tab can go forward.
+    pub can_forward: bool,
+}
+
+/// What is selected in the tab.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Selection {
+    /// Something is selected.
+    pub chosen: bool,
+    /// Something has the keyboard's focus in the list.
+    pub focused: bool,
+}
+
+/// How the window's panes are laid out.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Panes {
+    /// Two panes are showing.
+    pub dual: bool,
+    /// The panes aren't of equal width (`dualSplit !== null`).
+    pub uneven: bool,
+}
+
+/// The settings that change what is offered.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Look {
+    /// Hidden items are shown.
+    pub show_hidden: bool,
+    /// The preview pane is shown.
+    pub show_preview: bool,
+    /// The dark theme is showing.
+    pub dark: bool,
+}
+
 /// The state the list is built from, read once when the palette opens.
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
     /// The active tab's folder (`""` is This PC).
     pub path: String,
-    /// The tab shows a search's results.
-    pub finding: bool,
-    /// The tab shows the flat view: every file below its folder as one list.
-    pub flat: bool,
-    /// The tab's folder can be shown flat.
-    pub can_flat: bool,
-    /// The tab is in an archive.
-    pub in_archive: bool,
-    /// The tab's folder is one Windows keeps this account out of.
-    pub shut: bool,
-    /// The tab shows the grid.
-    pub grid: bool,
+    /// What the tab lists.
+    pub listing: Listing,
+    /// How the tab's folder is shown.
+    pub view: View,
+    /// Whether the folder is closed to this account.
+    pub closed: Closed,
     /// The tab's id.
     pub tab: Option<TabId>,
     /// How many tabs the active pane has.
     pub tabs: usize,
-    /// Two panes are showing.
-    pub dual: bool,
-    /// A closed tab can be brought back.
-    pub can_reopen: bool,
-    /// The tab can go back / forward.
-    pub can_back: bool,
-    /// See `can_back`.
-    pub can_forward: bool,
-    /// Something is selected.
-    pub chosen: bool,
-    /// Something has the keyboard's focus in the list.
-    pub focused: bool,
+    /// The panes.
+    pub panes: Panes,
+    /// What the tab and the window can go back to.
+    pub history: History,
+    /// What is selected.
+    pub selection: Selection,
+    /// The settings that change what is offered.
+    pub look: Look,
     /// Pinned folders, in the sidebar's order.
     pub pinned: Vec<String>,
     /// Home, Documents… with their paths.
@@ -254,18 +317,10 @@ pub struct Inputs {
     pub remotes: Vec<RemoteConnection>,
     /// How often and how lately folders were opened.
     pub visits: Vec<(String, Visit)>,
-    /// The settings that change what is offered.
-    pub show_hidden: bool,
-    /// See `show_hidden`.
-    pub show_preview: bool,
     /// The grid's tile size now.
     pub tile_size: Option<TileSize>,
-    /// The dark theme is showing.
-    pub dark: bool,
     /// Now, in Unix milliseconds (for frecency).
     pub now: i64,
-    /// The active tab shows its disk usage map.
-    pub mapped: bool,
     /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
     /// The selected paths, in the order they were selected (`[...t.selection]`).
@@ -288,12 +343,6 @@ pub struct Inputs {
     pub workspaces: Vec<(String, String, bool)>,
     /// The editors and terminals found on this PC (read in the background).
     pub openers: Vec<Opener>,
-    /// The folder is closed to this account and nothing of it was listed (`shut && !listing`): nothing to measure.
-    pub unlisted: bool,
-    /// Windows' Get access can open the closed folder (it isn't on another computer, nor refused).
-    pub can_get_access: bool,
-    /// The panes aren't of equal width (`dualSplit !== null`).
-    pub uneven: bool,
     /// The tab is at the top of an archive file on disk (the archive's path is the tab's and its own outer), and
     /// whether that format holds one file only (`SINGLE_FILE`): what "Extract all" is offered for.
     pub archive_top: Option<ArchiveTop>,
@@ -334,7 +383,7 @@ impl<'a> UsedScores<'a> {
 /// The folders used most, best first.
 fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<String> {
     let mut seen = HashSet::new();
-    let mut scored: Vec<(f64, &String)> = inputs
+    let mut ranked: Vec<(f64, &String)> = inputs
         .visits
         .iter()
         .map(|(path, _)| path)
@@ -342,8 +391,8 @@ fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<Strin
         .map(|path| (scores.of(path), path))
         .collect();
     // A stable sort, best first.
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-    scored.into_iter().take(limit).map(|(_, path)| path.clone()).collect()
+    ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+    ranked.into_iter().take(limit).map(|(_, path)| path.clone()).collect()
 }
 
 /// The folders on offer: pinned, known, used, drives, remotes.
@@ -438,11 +487,11 @@ pub fn actions(inputs: &Inputs) -> Vec<Command> {
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     let path = inputs.path.as_str();
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
-    let bin = is_recycle_bin(path) && !inputs.finding;
+    let bin = is_recycle_bin(path) && !inputs.listing.finding;
     let in_folder = is_folder_path(path);
-    let writable = in_folder && !inputs.in_archive;
-    let can_grid = in_folder || bin || inputs.finding;
-    let grid = can_grid && inputs.grid;
+    let writable = in_folder && !inputs.listing.in_archive;
+    let can_grid = in_folder || bin || inputs.listing.finding;
+    let grid = can_grid && inputs.view.grid;
     let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
@@ -485,7 +534,7 @@ fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push
     use IconName as I;
     if let Some(tab) = inputs.tab {
         push(
-            inputs.can_get_access,
+            inputs.closed.can_get_access,
             Command::change(
                 "get-access",
                 t!("Get access to this folder"),
@@ -508,7 +557,7 @@ fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push
         ),
     );
     push(
-        bin && inputs.chosen,
+        bin && inputs.selection.chosen,
         menu(
             "restore",
             t!("Restore the selection where it was deleted from"),
@@ -519,13 +568,13 @@ fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push
         ),
     );
     push(
-        bin && inputs.chosen,
+        bin && inputs.selection.chosen,
         Command::action("purge", t!("Delete the selection for good"), I::Trash, || {
             Box::new(actions::DeletePermanently)
         }),
     );
     push(
-        in_folder && !inputs.finding && !inputs.unlisted,
+        in_folder && !inputs.listing.finding && !inputs.closed.unlisted,
         menu(
             "sizes",
             t!("Calculate folder sizes"),
@@ -549,10 +598,10 @@ fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push
         ),
     );
     push(
-        in_folder && !inputs.finding && !inputs.in_archive,
+        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
         Command::action(
             "disk-usage",
-            if inputs.mapped {
+            if inputs.view.mapped {
                 t!("Back to the file list")
             } else {
                 t!("Disk usage")
@@ -562,7 +611,7 @@ fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push
         ),
     );
     push(
-        in_folder && !inputs.finding && !inputs.in_archive,
+        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
         Command::action("time-machine", t!("Time Machine scrubber"), I::RotateCcwClock, || {
             Box::new(actions::ToggleTimeMachine)
         }),
@@ -607,24 +656,24 @@ fn tile_commands(inputs: &Inputs, can_grid: bool, grid: bool, push: &mut impl Fn
 fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        inputs.focused,
+        inputs.selection.focused,
         Command::action("quick-look", t!("Quick Look"), I::Eye, || Box::new(actions::QuickLook)),
     );
     push(
         true,
         Command::action(
             "hidden",
-            if inputs.show_hidden {
+            if inputs.look.show_hidden {
                 t!("Hide hidden items")
             } else {
                 t!("Show hidden items")
             },
-            if inputs.show_hidden { I::EyeOff } else { I::Eye },
+            if inputs.look.show_hidden { I::EyeOff } else { I::Eye },
             || Box::new(actions::ToggleHidden),
         ),
     );
     push(
-        inputs.tab.is_some() && !inputs.finding && !inputs.in_archive && !inputs.path.is_empty(),
+        inputs.tab.is_some() && !inputs.listing.finding && !inputs.listing.in_archive && !inputs.path.is_empty(),
         Command::action(
             "freeze-order",
             t!("Freeze order: keep this folder's list where it is while files change, or sort it again"),
@@ -633,10 +682,10 @@ fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mut impl FnMu
         ),
     );
     push(
-        inputs.flat || inputs.can_flat,
+        inputs.listing.flat || inputs.view.can_flat,
         Command::action(
             "flat-view",
-            if inputs.flat {
+            if inputs.listing.flat {
                 t!("Leave the flat view, back to the folder")
             } else {
                 t!("Flat view: every file in this folder and its subfolders as one list")
@@ -649,7 +698,7 @@ fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mut impl FnMu
         true,
         Command::action(
             "preview",
-            if inputs.show_preview {
+            if inputs.look.show_preview {
                 t!("Hide preview pane")
             } else {
                 t!("Show preview pane")
@@ -663,11 +712,11 @@ fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mut impl FnMu
         Command::action("refresh", t!("Refresh"), I::RotateCw, || Box::new(actions::Refresh)),
     );
     push(
-        inputs.can_back,
+        inputs.history.can_back,
         Command::action("back", t!("Back"), crate::kit::back_icon(), || Box::new(actions::Back)),
     );
     push(
-        inputs.can_forward,
+        inputs.history.can_forward,
         Command::action("forward", t!("Forward"), crate::kit::forward_icon(), || {
             Box::new(actions::Forward)
         }),
@@ -731,7 +780,7 @@ fn places_and_windows(inputs: &Inputs, path: &str, bin: bool, push: &mut impl Fn
 fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        inputs.tabs > 1 || inputs.dual,
+        inputs.tabs > 1 || inputs.panes.dual,
         Command::action("close-tab", t!("Close tab"), I::X, || Box::new(actions::CloseTab)),
     );
     if let Some(tab) = inputs.tab {
@@ -751,7 +800,7 @@ fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     }
     if let Some(tab) = inputs.tab {
         push(
-            inputs.dual && inputs.tabs > 1,
+            inputs.panes.dual && inputs.tabs > 1,
             Command::change(
                 "move-tab",
                 t!("Move the tab to the other pane"),
@@ -761,7 +810,7 @@ fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
         );
     }
     push(
-        inputs.can_reopen,
+        inputs.history.can_reopen,
         Command::action("reopen-tab", t!("Reopen closed tab"), I::RotateCcw, || {
             Box::new(actions::ReopenClosedTab)
         }),
@@ -787,7 +836,7 @@ fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut imp
         true,
         Command::action(
             "dual",
-            if inputs.dual {
+            if inputs.panes.dual {
                 t!("Close the second pane")
             } else {
                 t!("Dual pane: two folders side by side")
@@ -825,22 +874,22 @@ fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut imp
         ),
     );
     push(
-        inputs.dual,
+        inputs.panes.dual,
         Command::action("switch-pane", t!("Switch to the other pane"), I::ArrowRightLeft, || {
             Box::new(actions::OtherPane)
         }),
     );
     push(
-        inputs.dual,
+        inputs.panes.dual,
         Command::action("swap-panes", t!("Swap panes"), I::ArrowLeftRight, || {
             Box::new(actions::SwapPanes)
         }),
     );
     push(
-        in_folder && !inputs.finding,
+        in_folder && !inputs.listing.finding,
         Command::change(
             "open-other",
-            if inputs.dual {
+            if inputs.panes.dual {
                 t!("Show this folder in the other pane")
             } else {
                 t!("Show this folder side by side")
@@ -860,7 +909,7 @@ fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut imp
         ),
     );
     push(
-        inputs.dual && inputs.uneven,
+        inputs.panes.dual && inputs.panes.uneven,
         Command::change("even-panes", t!("Even out the panes"), I::Columns2, Change::EvenPanes),
     );
 }
@@ -932,7 +981,7 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
         ),
     );
     push(
-        in_folder || inputs.finding,
+        in_folder || inputs.listing.finding,
         Command::change(
             "invert-selection",
             t!("Invert selection"),
@@ -941,10 +990,10 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
         ),
     );
     push(
-        writable && !inputs.finding && !inputs.shut,
+        writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::action(
             "batch-rename",
-            if inputs.chosen {
+            if inputs.selection.chosen {
                 t!("Rename the selected items")
             } else {
                 t!("Rename items in this folder")
@@ -954,13 +1003,13 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
         ),
     );
     push(
-        writable && !inputs.finding && !inputs.shut,
+        writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::action("new-folder", t!("New folder"), I::FolderPlus, || {
             Box::new(actions::NewFolder)
         }),
     );
     push(
-        writable && !inputs.finding && !inputs.shut,
+        writable && !inputs.listing.finding && !inputs.closed.shut,
         menu(
             "new-file",
             t!("New text document"),
@@ -970,7 +1019,7 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
     );
     for (ext, name) in &inputs.new_kinds {
         push(
-            writable && !inputs.finding && !inputs.shut,
+            writable && !inputs.listing.finding && !inputs.closed.shut,
             menu(
                 &format!("new-{ext}"),
                 t!("New {kind}", kind = name),
@@ -980,7 +1029,7 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
         );
     }
     push(
-        writable && !inputs.finding && !inputs.shut,
+        writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::new(
             "paste-queued",
             t!("Paste with the copy queue: pause, resume, and each copy checked"),
@@ -1006,7 +1055,7 @@ fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &
         ),
     );
     push(
-        inputs.chosen && !inputs.in_archive,
+        inputs.selection.chosen && !inputs.listing.in_archive,
         Command::new(
             "add-to-basket",
             t!("Add to basket: gather the selection to move, copy, zip or rename together"),
@@ -1018,7 +1067,7 @@ fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &
         ),
     );
     push(
-        writable && !inputs.finding && !inputs.shut && inputs.files_on_clipboard,
+        writable && !inputs.listing.finding && !inputs.closed.shut && inputs.files_on_clipboard,
         Command::new(
             "paste-as-link",
             t!("Paste as link: a junction, hardlink or shortcut to what was copied"),
@@ -1053,7 +1102,7 @@ fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &
     // From the theme showing, which System leaves to Windows.
     push(
         true,
-        if inputs.dark {
+        if inputs.look.dark {
             Command::change(
                 "theme",
                 t!("Switch to light theme"),
@@ -1155,12 +1204,12 @@ struct Place {
     bin: bool,
     /// A folder on disk.
     in_folder: bool,
-    /// A folder where things can be made and changed: on disk, not inside an archive.
-    writable: bool,
-    /// Windows keeps this account out of the folder.
-    shut: bool,
     /// Something in the selection is in a closed folder.
     closed_items: bool,
+    /// What the tab lists.
+    listing: Listing,
+    /// Whether Windows keeps this account out of the folder.
+    closed: Closed,
     /// The other pane's folder, when things can go into it.
     other: Option<String>,
 }
@@ -1168,15 +1217,24 @@ struct Place {
 impl Place {
     fn of(inputs: &Inputs) -> Place {
         let path = inputs.path.as_str();
-        let in_folder = is_folder_path(path);
         Place {
-            bin: is_recycle_bin(path) && !inputs.finding,
-            in_folder,
-            writable: in_folder && !inputs.in_archive,
-            shut: inputs.shut,
+            bin: is_recycle_bin(path) && !inputs.listing.finding,
+            in_folder: is_folder_path(path),
             closed_items: inputs.chosen_entries.iter().any(is_closed),
+            listing: inputs.listing,
+            closed: inputs.closed,
             other: inputs.other_pane.clone(),
         }
+    }
+
+    /// A folder where things can be made and changed: on disk, not inside an archive.
+    fn writable(&self) -> bool {
+        self.in_folder && !self.listing.in_archive
+    }
+
+    /// Windows keeps this account out of the folder.
+    fn shut(&self) -> bool {
+        self.closed.shut
     }
 }
 
@@ -1203,7 +1261,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let entries = inputs.chosen_entries.as_slice();
     let all = paths_of(entries);
-    let on_disk_only = !inputs.in_archive && !place.closed_items && !place.bin;
+    let on_disk_only = !inputs.listing.in_archive && !place.closed_items && !place.bin;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
         if condition {
@@ -1234,7 +1292,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     );
     if let [one] = entries {
         add(
-            is_archive_file(one) && !inputs.in_archive && !place.closed_items,
+            is_archive_file(one) && !inputs.listing.in_archive && !place.closed_items,
             menu(
                 "extract",
                 t!("Extract “{name}” here", name = one.name),
@@ -1260,7 +1318,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// the menus' own events, which the workspace hands to `marking`.
 fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     use IconName as I;
-    if !inputs.chosen || inputs.in_archive || place.bin {
+    if !inputs.selection.chosen || inputs.listing.in_archive || place.bin {
         return Vec::new();
     }
     let paths = inputs.selected.clone();
@@ -1352,7 +1410,7 @@ fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
 /// else the one the tab shows.
 fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let on_disk = !inputs.in_archive && !place.bin && !place.closed_items;
+    let on_disk = !inputs.listing.in_archive && !place.bin && !place.closed_items;
     let source = match inputs.chosen_entries.as_slice() {
         [only] if on_disk && !only.dir && !is_archived(only) && is_marks_file(&only.name) => Some(only.path.clone()),
         _ => None,
@@ -1365,7 +1423,7 @@ fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     );
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
-    if place.in_folder && !inputs.in_archive && !place.bin && !inputs.finding {
+    if place.in_folder && !inputs.listing.in_archive && !place.bin && !inputs.listing.finding {
         let folder = match inputs.chosen_entries.as_slice() {
             [only] if only.dir && !is_archived(only) => only.path.clone(),
             _ => inputs.path.clone(),
@@ -1385,7 +1443,7 @@ fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// Copy or move the selection into the folder of the other pane.
 fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
     let mut out = Vec::new();
-    if place.other.is_none() || !inputs.chosen {
+    if place.other.is_none() || !inputs.selection.chosen {
         return out;
     }
     if !place.bin {
@@ -1399,7 +1457,7 @@ fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
             },
         ));
     }
-    if !inputs.in_archive && !place.shut && !place.bin {
+    if !inputs.listing.in_archive && !place.shut() && !place.bin {
         out.push(menu(
             "move-other",
             t!("Move the selection to the other pane"),
@@ -1418,7 +1476,7 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let path = inputs.path.as_str();
     let mut out: Vec<Command> = Vec::new();
-    if place.writable && !place.shut {
+    if place.writable() && !place.shut() {
         out.push(Command::new(
             "terminal",
             t!("Open in Terminal"),
@@ -1427,7 +1485,7 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             Run::Terminal(path.to_string()),
         ));
     }
-    if place.writable && !place.shut {
+    if place.writable() && !place.shut() {
         for opener in &inputs.openers {
             out.push(Command::new(
                 format!("open-in-{}", opener.id),
@@ -1452,7 +1510,7 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             },
         ));
     }
-    if place.writable {
+    if place.writable() {
         out.push(Command::new(
             "explorer",
             t!("Open in File Explorer"),
@@ -1468,8 +1526,8 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
 fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let folder = inputs.path.clone();
-    let on_disk_only = !inputs.in_archive;
-    let here = place.writable && !place.shut;
+    let on_disk_only = !inputs.listing.in_archive;
+    let here = place.writable() && !place.shut();
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
         if condition {

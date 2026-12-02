@@ -229,21 +229,16 @@ pub(crate) struct TabView {
     pub group: GroupBy,
     pub kind: FolderKind,
     pub load: LoadState,
-    pub loading: bool,
+    pub listing: Listing,
     pub renaming: Option<String>,
     pub filter: String,
     pub find: Option<FindInfo>,
     /// Entries in the listing, before hidden ones and the filter take any out.
     pub entries: usize,
-    pub has_listing: bool,
-    pub archive_root: bool,
-    pub in_archive: bool,
+    pub archive: Archive,
     pub no_access: Option<NoAccess>,
-    /// Items from many folders: each says where it is.
-    pub located: bool,
-    pub recycled: bool,
-    pub gallery: bool,
-    pub recent: bool,
+    /// What the rows are of: a folder's, a search's, or a special place's.
+    pub source: Source,
     /// The folder searched (the folder shown, for a plain listing).
     pub scope: String,
     /// Dual-pane view, and the keyboard is in the other pane.
@@ -251,14 +246,69 @@ pub(crate) struct TabView {
     pub show_hidden: bool,
     /// The folder has a view of its own (columns, sort) that "like other folders again" gives up.
     pub own_view: bool,
-    /// The folder's subfolders measured by "Folder sizes" (none for search results), and whether that is still
-    /// running.
-    pub sizes: Option<Arc<HashMap<String, u64>>>,
-    pub measuring: bool,
+    /// The folder's subfolders measured by "Folder sizes" (none for search results).
+    pub sizes: Option<Sizes>,
     /// How the items differ from the other pane's, while the panes are compared (none otherwise).
-    pub diffs: Option<Arc<Comparison>>,
+    pub diffs: Option<Diffs>,
+}
+
+/// Where a list's rows come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The folder the tab is on.
+    Folder,
+    /// A search's results, from many folders.
+    Search,
+    RecycleBin,
+    Gallery,
+    Recent,
+}
+
+impl Source {
+    /// The rows are items from many folders: each says where it is.
+    pub fn located(self) -> bool {
+        self != Source::Folder
+    }
+
+    pub fn recycled(self) -> bool {
+        self == Source::RecycleBin
+    }
+}
+
+/// How far the tab's folder is listed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Listing {
+    /// A listing of the folder is on screen.
+    pub shown: bool,
+    /// The next listing is being read.
+    pub loading: bool,
+}
+
+/// Whether the folder is an archive, or inside one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Archive {
+    No,
+    /// Inside an archive.
+    Inside,
+    /// The archive's own top.
+    Root,
+}
+
+/// The sizes "Folder sizes" measured for a folder's subfolders.
+#[derive(Clone)]
+pub(crate) struct Sizes {
+    /// Subfolder name to bytes. Shared, never copied.
+    pub by_name: Arc<HashMap<String, u64>>,
+    /// Still being measured: a folder with none yet says "…".
+    pub measuring: bool,
+}
+
+/// How the items differ from the other pane's.
+#[derive(Clone)]
+pub(crate) struct Diffs {
+    pub comparison: Arc<Comparison>,
     /// "Diff only" is on: the identical items are left out.
-    pub diff_only: bool,
+    pub only: bool,
 }
 
 /// Says where an item is, in a list of items from many folders.
@@ -276,14 +326,11 @@ pub(crate) struct Frame {
     /// What the shown columns need read of the media files (none unless one of their columns is shown).
     pub media: Media,
     pub inactive: bool,
-    pub located: bool,
-    pub recycled: bool,
+    pub source: Source,
     pub where_of: Option<WhereOf>,
     pub max_size: u64,
-    /// The open folder's subfolders measured by "Folder sizes", by name (`sizes`); none for search results.
-    pub sizes: Option<Arc<HashMap<String, u64>>>,
-    /// The folder's sizes are being measured now: a folder with none yet says "…".
-    pub measuring: bool,
+    /// The open folder's subfolders measured by "Folder sizes", by name; none for search results.
+    pub sizes: Option<Sizes>,
     /// How the items differ from the other pane's (compare panes): a pill after the name, the same ones dimmed.
     pub diffs: Option<Arc<Comparison>>,
     pub flashed: Arc<HashSet<String>>,
@@ -515,54 +562,7 @@ impl FileList {
         let thumbs = thumbnail::thumbnails(cx);
         let viewer = cx.entity_id();
         let facts = row_facts::shared(cx);
-        let mut subscriptions = vec![
-            // Anything the explorer changes redraws; the kinds of change that make the rows different also say so.
-            cx.observe(&explorer, |_, _, cx| cx.notify()),
-            cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
-                // Another tab's rows are another list's (with two panes, every folder opened in one had the other
-                // go through its rows again for the biggest size). A tab this list is about to show isn't missed:
-                // showing another tab makes it work everything out anyway.
-                let changed = match event {
-                    ExplorerEvent::RowsChanged(tab)
-                    | ExplorerEvent::ViewChanged(tab)
-                    | ExplorerEvent::ListingChanged { tab, .. } => this.shown.tab == Some(*tab),
-                    ExplorerEvent::TabsChanged | ExplorerEvent::SizesChanged { .. } => true,
-                    _ => false,
-                };
-                if changed {
-                    this.dirty = true;
-                    this.asked = None;
-                }
-                // The selection's tags are read for the Tags submenu, whether or not its rows are on screen.
-                if let ExplorerEvent::SelectionChanged(tab) = event {
-                    this.ask_selection_tags(*tab, cx);
-                }
-                // Items were cut to the clipboard, or pasted: they are dimmed, or not. A folder was read ahead: its row
-                // can say what is in it.
-                if matches!(event, ExplorerEvent::CutChanged | ExplorerEvent::PrefetchReady) {
-                    cx.notify();
-                }
-            }),
-            // A picture arrived, or one was let go of.
-            cx.observe(&thumbs, |_, _, cx| cx.notify()),
-            // Tags or media facts were read (or must be read again): the dots and cells are drawn, and asked for.
-            cx.observe(&facts, |this, _, cx| {
-                this.asked = None;
-                cx.notify();
-            }),
-            // Column widths and the text size are settings.
-            cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
-            // A click or a key in this list makes its pane the one the toolbar and the keys act on.
-            cx.on_focus_in(&focus, window, |this, _, cx| {
-                let pane = this.pane;
-                this.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
-            }),
-        ];
-        // The thumbnails shown are let go of when the list goes.
-        let service = thumbs.clone();
-        subscriptions.push(cx.on_release(move |_, cx| {
-            service.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
-        }));
+        let subscriptions = Self::subscribe(&explorer, &thumbs, &facts, &focus, viewer, window, cx);
         Self {
             pane,
             explorer,
@@ -570,44 +570,7 @@ impl FileList {
             scroll: UniformListScrollHandle::new(),
             shown: Shown::default(),
             dirty: true,
-            frame: Rc::new(Frame {
-                rows: Rows::empty(),
-                selected: Selection::default(),
-                focus_path: None,
-                renaming: None,
-                tracks: Vec::new(),
-                facts_key: String::new(),
-                media: Media::None,
-                inactive: false,
-                located: false,
-                recycled: false,
-                where_of: None,
-                max_size: 0,
-                sizes: None,
-                measuring: false,
-                diffs: None,
-                flashed: Arc::new(HashSet::new()),
-                fresh: Arc::new(HashSet::new()),
-                fresh_turn: 0,
-                now: 0,
-                cut: Arc::new(HashSet::new()),
-                dragging: Arc::new(HashSet::new()),
-                drop_row: None,
-                drop_pill: None,
-                lego_arming: None,
-                lines: 0,
-                tab: TabId(0),
-                inside: InsideInfo::default(),
-                thumbnails: false,
-                lane: String::new(),
-                box_px: 16.,
-                scale: 1.,
-                peeks: Rc::new(Vec::new()),
-                hovered_folder: None,
-                morph: None,
-                a11y_active: cfg!(test),
-                tokens: theme::tokens(cx).clone(),
-            }),
+            frame: Rc::new(Frame::blank(cx)),
             width: Rc::new(Cell::new(0.)),
             resizing: None,
             eased: calm::Eased::default(),
@@ -642,6 +605,68 @@ impl FileList {
             pretend_renaming: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// What the list listens to: the explorer's changes, the thumbnails and facts that arrive, the settings, and
+    /// the focus; and the thumbnails shown are let go of when the list goes.
+    fn subscribe(
+        explorer: &Entity<Explorer>,
+        thumbs: &Entity<Thumbnails>,
+        facts: &Entity<RowFacts>,
+        focus: &FocusHandle,
+        viewer: EntityId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let mut subscriptions = vec![
+            // Anything the explorer changes redraws; the kinds of change that make the rows different also say so.
+            cx.observe(explorer, |_, _, cx| cx.notify()),
+            cx.subscribe(explorer, |this, _, event: &ExplorerEvent, cx| {
+                // Another tab's rows are another list's (with two panes, every folder opened in one had the other
+                // go through its rows again for the biggest size). A tab this list is about to show isn't missed:
+                // showing another tab makes it work everything out anyway.
+                let changed = match event {
+                    ExplorerEvent::RowsChanged(tab)
+                    | ExplorerEvent::ViewChanged(tab)
+                    | ExplorerEvent::ListingChanged { tab, .. } => this.shown.tab == Some(*tab),
+                    ExplorerEvent::TabsChanged | ExplorerEvent::SizesChanged { .. } => true,
+                    _ => false,
+                };
+                if changed {
+                    this.dirty = true;
+                    this.asked = None;
+                }
+                // The selection's tags are read for the Tags submenu, whether or not its rows are on screen.
+                if let ExplorerEvent::SelectionChanged(tab) = event {
+                    this.ask_selection_tags(*tab, cx);
+                }
+                // Items were cut to the clipboard, or pasted: they are dimmed, or not. A folder was read ahead: its row
+                // can say what is in it.
+                if matches!(event, ExplorerEvent::CutChanged | ExplorerEvent::PrefetchReady) {
+                    cx.notify();
+                }
+            }),
+            // A picture arrived, or one was let go of.
+            cx.observe(thumbs, |_, _, cx| cx.notify()),
+            // Tags or media facts were read (or must be read again): the dots and cells are drawn, and asked for.
+            cx.observe(facts, |this, _, cx| {
+                this.asked = None;
+                cx.notify();
+            }),
+            // Column widths and the text size are settings.
+            cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
+            // A click or a key in this list makes its pane the one the toolbar and the keys act on.
+            cx.on_focus_in(focus, window, |this, _, cx| {
+                let pane = this.pane;
+                this.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
+            }),
+        ];
+        // The thumbnails shown are let go of when the list goes.
+        let service = thumbs.clone();
+        subscriptions.push(cx.on_release(move |_, cx| {
+            service.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
+        }));
+        subscriptions
     }
 
     /// Where the row of `path` is drawn, among the rows drawn last: its picture and the start of its name, which
@@ -747,10 +772,17 @@ impl FileList {
             },
         });
         let plain = find.is_none();
-        let recycled = tab.is_recycle_bin() && plain;
-        let gallery = is_gallery(&tab.path) && plain;
-        let recent = is_recent(&tab.path) && plain;
-        let search = !plain || recent || gallery;
+        let source = if !plain {
+            Source::Search
+        } else if tab.is_recycle_bin() {
+            Source::RecycleBin
+        } else if is_gallery(&tab.path) {
+            Source::Gallery
+        } else if is_recent(&tab.path) {
+            Source::Recent
+        } else {
+            Source::Folder
+        };
         let scope = find.as_ref().map_or_else(|| tab.path.clone(), |run| run.scope.clone());
         let renaming = tab.renaming.clone();
         #[cfg(test)]
@@ -775,65 +807,103 @@ impl FileList {
             group: tab.group,
             kind: tab.kind,
             load: tab.load.clone(),
-            loading: tab.loading,
+            listing: Listing {
+                shown: tab.listing.is_some(),
+                loading: tab.loading,
+            },
             renaming,
             filter: tab.filter.clone(),
             find,
             entries: tab.entries().len(),
-            has_listing: tab.listing.is_some(),
-            archive_root: tab.archive().is_some_and(|archive| same_path(&archive.path, &tab.path)),
-            in_archive: tab.archive().is_some(),
+            archive: match tab.archive() {
+                None => Archive::No,
+                Some(archive) if same_path(&archive.path, &tab.path) => Archive::Root,
+                Some(_) => Archive::Inside,
+            },
             no_access: tab.no_access().copied(),
-            located: search || recycled,
-            recycled,
-            gallery,
-            recent,
+            source,
             scope,
             inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
             show_hidden: settings.show_hidden,
             own_view,
-            sizes: sizes.map(|run| run.sizes.clone()),
-            measuring: sizes.is_some_and(|run| run.running),
-            diffs: explorer.comparison_of(tab.id).filter(|_| plain),
-            diff_only: explorer.diff_only,
+            sizes: sizes.map(|run| Sizes {
+                by_name: run.sizes.clone(),
+                measuring: run.running,
+            }),
+            diffs: explorer
+                .comparison_of(tab.id)
+                .filter(|_| plain)
+                .map(|comparison| Diffs {
+                    comparison,
+                    only: explorer.diff_only,
+                }),
         })
+    }
+
+    /// Another tab, folder or search is shown: it has its own place in the list, and its own typing.
+    fn open_place(&mut self, view: &TabView, window: &mut Window, cx: &mut Context<Self>) {
+        let top = self.explorer.read(cx).saved_scroll(view.id, &view.place);
+        self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
+        self.saved_top = top;
+        self.restoring = top > 0.;
+        self.typeahead.clear();
+        self.press = None;
+        self.end_rename(window, cx);
+        self.shown.tab = Some(view.id);
+        self.shown.place.clone_from(&view.place);
+        self.shown.focus = None;
+        self.shown.scrolled_to = None;
+        self.dirty = true;
+        self.marquee = None;
+        // The folder changed under this tab: what its thumbnails waited for is dropped, and the burst is
+        // timed from here.
+        self.thumbs_shown.set(0);
+        if state::settings(cx).list_thumbnails {
+            let (lane, place) = (view.id.to_string(), view.place.clone());
+            self.thumbs.update(cx, |thumbs, cx| {
+                thumbs.forget_lane(&lane, cx);
+                thumbs.time(&lane, &place, cx);
+            });
+        }
+    }
+
+    /// The grid gave way to the list: the item the zoom was over is brought to where the grid had it.
+    fn land(&mut self, view: &TabView, window: &Window) {
+        // Where the list was left already shows the item the zoom was over: it stays there, so going to the grid
+        // and back comes back to the same place. Otherwise that item goes under the pointer, where the grid had it
+        // (the first one the grid showed, with no pointer: to the top), as near as the list's ends allow, which the
+        // list sees to.
+        if let Some((path, under)) = self.landing.take()
+            && let Some(index) = view.rows.position_of(&path)
+        {
+            let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
+            let line = layout_rows::line_of_row(&view.rows, index) as f32;
+            let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
+            let shown_at = line * row - scrolled;
+            if shown_at < 0. || shown_at + row > f32::from(self.area.get().size.height) {
+                let top = under.map_or(line * row, |y| (line + 0.5) * row - y).max(0.);
+                self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
+            }
+            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
+            self.restoring |= under.is_some();
+        }
     }
 
     /// What changed since the last frame, worked out once: the scroll place of another folder, the rename
     /// box, the biggest size, the focused row's position and the scroll that keeps it in view.
     fn sync(&mut self, view: &TabView, window: &mut Window, cx: &mut Context<Self>) {
-        let moved = self.shown.tab != Some(view.id) || self.shown.place != view.place;
-        if moved {
-            // Another tab, folder or search: it has its own place in the list, and its own typing.
-            let top = self.explorer.read(cx).saved_scroll(view.id, &view.place);
-            self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
-            self.saved_top = top;
-            self.restoring = top > 0.;
-            self.typeahead.clear();
-            self.press = None;
-            self.end_rename(window, cx);
-            self.shown.tab = Some(view.id);
-            self.shown.place.clone_from(&view.place);
-            self.shown.focus = None;
-            self.shown.scrolled_to = None;
-            self.dirty = true;
-            self.marquee = None;
-            // The folder changed under this tab: what its thumbnails waited for is dropped, and the burst is
-            // timed from here.
-            self.thumbs_shown.set(0);
-            if state::settings(cx).list_thumbnails {
-                let (lane, place) = (view.id.to_string(), view.place.clone());
-                self.thumbs.update(cx, |thumbs, cx| {
-                    thumbs.forget_lane(&lane, cx);
-                    thumbs.time(&lane, &place, cx);
-                });
-            }
+        if self.shown.tab != Some(view.id) || self.shown.place != view.place {
+            self.open_place(view, window, cx);
         }
         if self.dirty {
             self.dirty = false;
-            self.shown.max_size = cells::biggest(&view.rows, view.located, view.sizes.as_deref());
+            self.shown.max_size = cells::biggest(
+                &view.rows,
+                view.source.located(),
+                view.sizes.as_ref().map(|sizes| &*sizes.by_name),
+            );
             self.shown.focus = None;
-            if view.has_listing {
+            if view.listing.shown {
                 // Timed from the click to the list on screen, and the first folder of the run for the bench: as soon as
                 // this frame is drawn.
                 let (id, explorer) = (view.id, self.explorer.clone());
@@ -854,24 +924,7 @@ impl FileList {
         }
         let focus_index = self.shown.focus.as_ref().and_then(|(_, index)| *index);
 
-        // The grid gave way to the list. Where the list was left already shows the item the zoom was over: it
-        // stays there, so going to the grid and back comes back to the same place. Otherwise that item goes
-        // under the pointer, where the grid had it (the first one the grid showed, with no pointer: to the top),
-        // as near as the list's ends allow, which the list sees to.
-        if let Some((path, under)) = self.landing.take()
-            && let Some(index) = view.rows.position_of(&path)
-        {
-            let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
-            let line = layout_rows::line_of_row(&view.rows, index) as f32;
-            let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
-            let shown_at = line * row - scrolled;
-            if shown_at < 0. || shown_at + row > f32::from(self.area.get().size.height) {
-                let top = under.map_or(line * row, |y| (line + 0.5) * row - y).max(0.);
-                self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
-            }
-            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
-            self.restoring |= under.is_some();
-        }
+        self.land(view, window);
 
         // Scrolls the focused row into view when it moves; on the frame the scroll was restored, it stays where it was
         // left.
@@ -926,7 +979,7 @@ impl FileList {
         let rem = f32::from(window.rem_size());
         let width = self.width.get();
         let rems_wide = if width > 0. { width / rem } else { FIRST_WIDTH / rem };
-        let mut tracks = layout::tracks_for(&view.columns, view.located, rems_wide);
+        let mut tracks = layout::tracks_for(&view.columns, view.source.located(), rems_wide);
         let width_of = |id: ColumnId| f32::from(self.column_width(id.def().width, window, cx));
         layout::leave_room(&mut tracks, width_of, rems_wide * rem, layout::NAME_ROOM * rem);
         tracks
@@ -963,6 +1016,30 @@ impl FileList {
         saturating_usize((f32::from(viewport) / f32::from(row)).floor())
             .saturating_sub(1)
             .max(1)
+    }
+
+    /// Escape: the filter goes, and a search's results with it; failing that, the selection; failing that, nothing.
+    fn on_escape(&mut self, cx: &mut Context<Self>) {
+        let (tab, searching, filtering, selected) = {
+            let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
+                return;
+            };
+            (
+                tab.id,
+                tab.find.is_some(),
+                !tab.filter.is_empty(),
+                !tab.selection.is_empty(),
+            )
+        };
+        if searching || filtering {
+            // The filter goes, and a search's results with it.
+            self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
+        } else if selected {
+            self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
+        } else {
+            return;
+        }
+        cx.stop_propagation();
     }
 
     /// The keys that move through the list and choose in it. Everything with a binding in `FileList`'s
@@ -1045,26 +1122,7 @@ impl FileList {
             return;
         }
         if key == "escape" {
-            let (tab, searching, filtering, selected) = {
-                let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
-                    return;
-                };
-                (
-                    tab.id,
-                    tab.find.is_some(),
-                    !tab.filter.is_empty(),
-                    !tab.selection.is_empty(),
-                )
-            };
-            if searching || filtering {
-                // The filter goes, and a search's results with it.
-                self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
-            } else if selected {
-                self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
-            } else {
-                return;
-            }
-            cx.stop_propagation();
+            self.on_escape(cx);
             return;
         }
         // Type-ahead: a printable key (not Space, which previews) jumps to the next name starting with what
@@ -1475,7 +1533,7 @@ impl FileList {
     fn list_label(view: &TabView) -> SharedString {
         if view.find.is_some() {
             t!("Search results")
-        } else if view.recycled {
+        } else if view.source.recycled() {
             t!("Recycle Bin")
         } else {
             t!("Files")
@@ -1484,6 +1542,46 @@ impl FileList {
 }
 
 impl Frame {
+    /// What the list draws before its first frame: no rows, no columns.
+    fn blank(cx: &App) -> Self {
+        Self {
+            rows: Rows::empty(),
+            selected: Selection::default(),
+            focus_path: None,
+            renaming: None,
+            tracks: Vec::new(),
+            facts_key: String::new(),
+            media: Media::None,
+            inactive: false,
+            source: Source::Folder,
+            where_of: None,
+            max_size: 0,
+            sizes: None,
+            diffs: None,
+            flashed: Arc::new(HashSet::new()),
+            fresh: Arc::new(HashSet::new()),
+            fresh_turn: 0,
+            now: 0,
+            cut: Arc::new(HashSet::new()),
+            dragging: Arc::new(HashSet::new()),
+            drop_row: None,
+            drop_pill: None,
+            lego_arming: None,
+            lines: 0,
+            tab: TabId(0),
+            inside: InsideInfo::default(),
+            thumbnails: false,
+            lane: String::new(),
+            box_px: 16.,
+            scale: 1.,
+            peeks: Rc::new(Vec::new()),
+            hovered_folder: None,
+            morph: None,
+            a11y_active: cfg!(test),
+            tokens: theme::tokens(cx).clone(),
+        }
+    }
+
     /// The item is the same as its namesake in the other pane (compare panes).
     pub(crate) fn same_as_other(&self, entry: &FileEntry) -> bool {
         self.diffs
@@ -1498,34 +1596,21 @@ impl Focusable for FileList {
     }
 }
 
-impl Render for FileList {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _span = crate::perf::span("file list");
-        let t: Tokens = theme::tokens(cx).clone();
-        let root = col()
-            .id(("file-list", self.pane))
-            .size_full()
-            .min_h_0()
-            .relative()
-            .key_context("FileList");
-        let reading = crate::perf::span("list read tab");
-        let Some(view) = self.read_tab(cx) else {
-            return root.track_focus(&self.focus).into_any_element();
-        };
-        drop(reading);
-        let syncing = crate::perf::span("list sync");
-        self.sync(&view, window, cx);
-        drop(syncing);
-
-        // What this frame's lines are drawn from.
-        let tracks = self.tracks(&view, window, cx);
+impl FileList {
+    /// What this frame's lines are drawn from.
+    fn frame_for(
+        &mut self,
+        view: &TabView,
+        drop_at: &Option<DropAt>,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Rc<Frame> {
+        let tracks = self.tracks(view, window, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
         let lines = layout_rows::line_count(&view.rows);
-        // Files being dragged over the list light the folder under them; nothing once the drag has left.
-        let drop_at = self.drop_at.clone().filter(|_| cx.has_active_drag());
-        let folder_drop = drop_at == Some(DropAt::Folder);
         let thumbnails = state::settings(cx).list_thumbnails;
         let peeks = self.peeks.read(explorer);
         // The rows' pictures on their way from the grid's tiles: drawn again each frame until they are in.
@@ -1537,7 +1622,7 @@ impl Render for FileList {
             self.morph = Some(flying.clone());
             window.request_animation_frame();
         }
-        let frame = Rc::new(Frame {
+        Rc::new(Frame {
             morph,
             rows: view.rows.clone(),
             selected: view.selection.clone(),
@@ -1554,15 +1639,14 @@ impl Render for FileList {
             tracks,
             facts_key: view.facts_key.clone(),
             inactive: view.inactive,
-            located: view.located,
-            recycled: view.recycled,
+            source: view.source,
             where_of: view
-                .located
+                .source
+                .located()
                 .then(|| Box::new(layout::relative_to(&view.scope)) as WhereOf),
             max_size: self.shown.max_size,
             sizes: view.sizes.clone(),
-            measuring: view.measuring,
-            diffs: view.diffs.clone(),
+            diffs: view.diffs.as_ref().map(|diffs| diffs.comparison.clone()),
             flashed,
             fresh,
             fresh_turn,
@@ -1571,11 +1655,11 @@ impl Render for FileList {
                 .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
             cut,
             dragging: self.dragging.clone(),
-            drop_row: match &drop_at {
+            drop_row: match drop_at {
                 Some(DropAt::Row(path) | DropAt::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
-            drop_pill: match &drop_at {
+            drop_pill: match drop_at {
                 Some(DropAt::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
                 _ => None,
             },
@@ -1596,14 +1680,19 @@ impl Render for FileList {
             hovered_folder: self.hovered_folder.clone(),
             a11y_active: window.is_a11y_active() || cfg!(test),
             tokens: t.clone(),
-        });
-        self.frame = frame.clone();
+        })
+    }
 
-        let heading = crate::perf::span("list header and state");
-        let header = Self::header_row(&frame, &view, &t, cx);
-        let state = Self::state_view(&view, &t, cx);
-        drop(heading);
-
+    /// The rows' area: the list, the bar that says the next folder is being read, what the folder has to say instead
+    /// of rows, and the marquee.
+    fn area(
+        &self,
+        view: &TabView,
+        frame: &Frame,
+        state: Option<AnyElement>,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         // The width the list is laid out at decides which columns fit; a canvas under it measures that, and
         // asks for another frame when it changes.
         let measured = self.width.clone();
@@ -1628,13 +1717,13 @@ impl Render for FileList {
         .absolute()
         .size_full();
 
-        let list = uniform_list("file-list-lines", lines, cx.processor(Self::render_lines))
+        let list = uniform_list("file-list-lines", frame.lines, cx.processor(Self::render_lines))
             // Every line is a row high (`cells.rs`): said, so that no row is built and laid out each frame to
             // measure it.
             .track_scroll(&self.scroll)
             .size_full();
         // How a folder's rows arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one.
-        let area = div()
+        div()
             .id("file-list-area")
             .relative()
             .flex_1()
@@ -1645,7 +1734,7 @@ impl Render for FileList {
                 div()
                     .id("file-list-box")
                     .role(Role::ListBox)
-                    .aria_label(Self::list_label(&view))
+                    .aria_label(Self::list_label(view))
                     .size_full()
                     .child(list)
                     .test_support(),
@@ -1653,7 +1742,7 @@ impl Render for FileList {
             .child(base::Scrollbar::vertical(&self.scroll).viewport_from_layout())
             // The bar says the next folder is being read while this one stays on screen; with nothing to show
             // yet the state says it.
-            .when(view.loading && view.has_listing, |this| {
+            .when(view.listing.loading && view.listing.shown, |this| {
                 this.child(
                     div()
                         .id("file-list-progress")
@@ -1693,7 +1782,41 @@ impl Render for FileList {
                 MouseButton::Right,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| this.background_down(event, window, cx)),
             )
-            .test_support();
+            .test_support()
+    }
+}
+
+impl Render for FileList {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _span = crate::perf::span("file list");
+        let t: Tokens = theme::tokens(cx).clone();
+        let root = col()
+            .id(("file-list", self.pane))
+            .size_full()
+            .min_h_0()
+            .relative()
+            .key_context("FileList");
+        let reading = crate::perf::span("list read tab");
+        let Some(view) = self.read_tab(cx) else {
+            return root.track_focus(&self.focus).into_any_element();
+        };
+        drop(reading);
+        let syncing = crate::perf::span("list sync");
+        self.sync(&view, window, cx);
+        drop(syncing);
+
+        // Files being dragged over the list light the folder under them; nothing once the drag has left.
+        let drop_at = self.drop_at.clone().filter(|_| cx.has_active_drag());
+        let folder_drop = drop_at == Some(DropAt::Folder);
+        let frame = self.frame_for(&view, &drop_at, &t, window, cx);
+        self.frame = frame.clone();
+
+        let heading = crate::perf::span("list header and state");
+        let header = Self::header_row(&frame, &view, &t, cx);
+        let state = Self::state_view(&view, &t, cx);
+        drop(heading);
+
+        let area = self.area(&view, &frame, state, &t, cx);
 
         root.track_focus(&self.focus)
             // Files dragged over the list: the folder under them takes them (see `incoming.rs`).

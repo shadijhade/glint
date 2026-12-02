@@ -11,8 +11,8 @@
 
 use super::types::{Hit, Hits};
 use glint_model::entries::{
-    FileEntry, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, by_name, entry_order_by, is_hidden, matcher,
-    matcher_marks,
+    DiffStatus, EntryTest, FileEntry, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, by_name, entry_order_by,
+    is_hidden, matcher, matcher_marks,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
@@ -435,32 +435,13 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
 
     let mut order: Option<Vec<u32>> = None;
     if narrowing {
-        let mut kept = Vec::new();
-        for (i, entry) in entries.iter().enumerate() {
-            if i % 8192 == 0 && !wanted() {
-                return Rows::identity(entries.clone());
-            }
-            if !spec.show_hidden && is_hidden(entry) {
-                hidden += 1;
-                continue;
-            }
-            if diffs.is_some_and(|d| d.get(&entry.lower) == Some(&glint_model::entries::DiffStatus::Same)) {
-                continue;
-            }
-            // The box's words are looked for in names here; a file found by what is in it needn't be named so
-            // (the search's filters were applied to it when it was found).
-            let by_contents = spec
-                .inside
-                .as_ref()
-                .is_some_and(|inside| inside.only.contains(&entry.path));
-            if !by_contents && test.as_ref().is_some_and(|test| !test(entry)) {
-                continue;
-            }
-            kept.push(u32::try_from(i).unwrap_or(u32::MAX));
-        }
+        let Some(kept) = kept_positions(entries, spec, test.as_ref(), diffs, wanted) else {
+            return Rows::identity(entries.clone());
+        };
+        hidden = kept.hidden;
         // Nothing was left out and the order is the engine's: the listing is the rows.
-        if kept.len() != entries.len() || !by_default {
-            order = Some(kept);
+        if kept.order.len() != entries.len() || !by_default {
+            order = Some(kept.order);
         }
     } else if !by_default {
         order = Some(
@@ -501,12 +482,21 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
         found: Hint::default(),
     };
     if spec.group == GroupBy::None {
-        return match spec.inside.as_ref().filter(|inside| inside.lines) {
-            Some(inside) => with_hits(sorted, inside),
-            None => sorted,
-        };
+        return with_lines(sorted, spec);
     }
-    // Grouped as an order over the listing's own entries: no row is copied.
+    with_lines(grouped(sorted, spec, now, mark_reads), spec)
+}
+
+/// `rows` with the lines found inside files under their rows, when the search found any.
+fn with_lines(rows: Rows, spec: &RowSpec) -> Rows {
+    match spec.inside.as_ref().filter(|inside| inside.lines) {
+        Some(inside) => with_hits(rows, inside),
+        None => rows,
+    }
+}
+
+/// `sorted` as an order over the listing's own entries, split into the groups of `spec`: no row is copied.
+fn grouped(sorted: Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads<'_, '_>>) -> Rows {
     let shown: Vec<&FileEntry> = sorted.iter().collect();
     let group_size = spec.sizes.as_ref().map(|s| {
         let sizes = s.sizes.clone();
@@ -531,8 +521,8 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
         }
     };
     let order: Arc<[u32]> = picked.into_iter().map(in_entries).collect();
-    let grouped = Rows {
-        entries: entries.clone(),
+    Rows {
+        entries: sorted.entries.clone(),
         order: Some(order),
         groups: Some(Arc::new(GroupLayout {
             headers,
@@ -542,13 +532,52 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
             sections: None,
         })),
         inside: None,
-        hidden,
+        hidden: sorted.hidden,
         found: Hint::default(),
-    };
-    match spec.inside.as_ref().filter(|inside| inside.lines) {
-        Some(inside) => with_hits(grouped, inside),
-        None => grouped,
     }
+}
+
+/// The entries that stay in a narrowed list.
+struct Kept {
+    /// Their positions in the listing, in its order.
+    order: Vec<u32>,
+    /// How many were left out for being hidden.
+    hidden: usize,
+}
+
+/// Which entries pass the hidden, comparison and filter tests of `spec`. `None` once `wanted` says no.
+fn kept_positions(
+    entries: &Arc<[FileEntry]>,
+    spec: &RowSpec,
+    test: Option<&EntryTest<'_>>,
+    diffs: Option<&HashMap<String, DiffStatus>>,
+    wanted: &dyn Fn() -> bool,
+) -> Option<Kept> {
+    let mut hidden = 0usize;
+    let mut order = Vec::new();
+    for (i, entry) in entries.iter().enumerate() {
+        if i % 8192 == 0 && !wanted() {
+            return None;
+        }
+        if !spec.show_hidden && is_hidden(entry) {
+            hidden += 1;
+            continue;
+        }
+        if diffs.is_some_and(|d| d.get(&entry.lower) == Some(&DiffStatus::Same)) {
+            continue;
+        }
+        // The box's words are looked for in names here; a file found by what is in it needn't be named so
+        // (the search's filters were applied to it when it was found).
+        let by_contents = spec
+            .inside
+            .as_ref()
+            .is_some_and(|inside| inside.only.contains(&entry.path));
+        if !by_contents && test.is_some_and(|test| !test(entry)) {
+            continue;
+        }
+        order.push(u32::try_from(i).unwrap_or(u32::MAX));
+    }
+    Some(Kept { order, hidden })
 }
 
 /// Puts `order` (positions in `entries`) in the order of `spec`'s sort. A stable sort, so ties keep the engine's
@@ -611,11 +640,70 @@ fn sort_order(
 /// its header: the files found by name (in their order), then the ones found by a comment or a tag (`in_comments.rs`
 /// marks them), then the ones found by their contents alone. A grouped list keeps its groups.
 fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
-    // Where each row goes, and the headers between them: (row or header) in display order.
-    enum Slot {
-        Header(usize),
-        Row(usize),
+    let Placement {
+        headers,
+        slots,
+        order,
+        sections,
+    } = place_rows(&rows, inside);
+    let count = rows.len();
+    let placed = Rows {
+        entries: rows.entries.clone(),
+        order,
+        groups: None,
+        inside: None,
+        hidden: rows.hidden,
+        found: Hint::default(),
+    };
+    let mut lines: Vec<i32> = Vec::with_capacity(slots.len());
+    let mut line_of: Vec<i32> = vec![0; count];
+    let mut hit_lines: Vec<HitLine> = Vec::new();
+    for slot in slots {
+        match slot {
+            Slot::Header(i) => lines.push(-1 - i32::try_from(i).unwrap_or(0)),
+            Slot::Row(row) => {
+                if let Some(line) = line_of.get_mut(row) {
+                    *line = i32::try_from(lines.len()).unwrap_or(i32::MAX);
+                }
+                lines.push(i32::try_from(row).unwrap_or(i32::MAX));
+                push_hit_lines(&placed, row, inside, &mut lines, &mut hit_lines);
+            }
+        }
     }
+    // Nothing to add: the rows as they were (a search whose files all went, say).
+    if hit_lines.is_empty() && sections.is_none() {
+        return rows;
+    }
+    Rows {
+        groups: Some(Arc::new(GroupLayout {
+            headers,
+            lines,
+            line_of,
+            hit_lines,
+            sections,
+        })),
+        inside: Some(inside.hits.clone()),
+        ..placed
+    }
+}
+
+/// Where each row goes, and the headers between them: (row or header) in display order.
+enum Slot {
+    Header(usize),
+    Row(usize),
+}
+
+/// How a search with lines inside files lays out its rows.
+struct Placement {
+    headers: Vec<GroupHeader>,
+    slots: Vec<Slot>,
+    /// The rows' new order, when the parts moved them.
+    order: Option<Arc<[u32]>>,
+    sections: Option<Sections>,
+}
+
+/// Lays `rows` out under `inside`'s parts: a grouped list keeps its groups, any other is put in the search's parts.
+fn place_rows(rows: &Rows, inside: &RowInside) -> Placement {
     let count = rows.len();
     let index_of = |i: usize| -> u32 {
         match &rows.order {
@@ -683,71 +771,45 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
             order = Some(Arc::from(named));
         }
     }
-    let placed = Rows {
-        entries: rows.entries.clone(),
+    Placement {
+        headers,
+        slots,
         order,
-        groups: None,
-        inside: None,
-        hidden: rows.hidden,
-        found: Hint::default(),
+        sections,
+    }
+}
+
+/// The lines under row `row`: its first [`HITS_SHOWN`] hits (all of them when it is expanded), then a count of the
+/// rest.
+fn push_hit_lines(placed: &Rows, row: usize, inside: &RowInside, lines: &mut Vec<i32>, hit_lines: &mut Vec<HitLine>) {
+    let hits = placed
+        .get(row)
+        .and_then(|entry| inside.hits.get(&entry.path))
+        .map_or(0, |hits| hits.len());
+    let shown = if placed
+        .get(row)
+        .is_some_and(|entry| inside.expanded.contains(&entry.path))
+    {
+        hits
+    } else {
+        hits.min(HITS_SHOWN)
     };
-    let mut lines: Vec<i32> = Vec::with_capacity(slots.len());
-    let mut line_of: Vec<i32> = vec![0; count];
-    let mut hit_lines: Vec<HitLine> = Vec::new();
-    for slot in slots {
-        match slot {
-            Slot::Header(i) => lines.push(-1 - i32::try_from(i).unwrap_or(0)),
-            Slot::Row(row) => {
-                if let Some(line) = line_of.get_mut(row) {
-                    *line = i32::try_from(lines.len()).unwrap_or(i32::MAX);
-                }
-                lines.push(i32::try_from(row).unwrap_or(i32::MAX));
-                let hits = placed
-                    .get(row)
-                    .and_then(|entry| inside.hits.get(&entry.path))
-                    .map_or(0, |hits| hits.len());
-                let shown = if placed
-                    .get(row)
-                    .is_some_and(|entry| inside.expanded.contains(&entry.path))
-                {
-                    hits
-                } else {
-                    hits.min(HITS_SHOWN)
-                };
-                let row_number = u32::try_from(row).unwrap_or(u32::MAX);
-                for hit in 0..shown {
-                    lines.push(HIT_BASE - i32::try_from(hit_lines.len()).unwrap_or(0));
-                    hit_lines.push(HitLine {
-                        row: row_number,
-                        hit: u32::try_from(hit).unwrap_or(0),
-                        more: 0,
-                    });
-                }
-                if hits > shown {
-                    lines.push(HIT_BASE - i32::try_from(hit_lines.len()).unwrap_or(0));
-                    hit_lines.push(HitLine {
-                        row: row_number,
-                        hit: u32::try_from(shown).unwrap_or(0),
-                        more: u32::try_from(hits - shown).unwrap_or(u32::MAX),
-                    });
-                }
-            }
-        }
+    let row_number = u32::try_from(row).unwrap_or(u32::MAX);
+    for hit in 0..shown {
+        lines.push(HIT_BASE - i32::try_from(hit_lines.len()).unwrap_or(0));
+        hit_lines.push(HitLine {
+            row: row_number,
+            hit: u32::try_from(hit).unwrap_or(0),
+            more: 0,
+        });
     }
-    // Nothing to add: the rows as they were (a search whose files all went, say).
-    if hit_lines.is_empty() && sections.is_none() {
-        return rows;
-    }
-    Rows {
-        groups: Some(Arc::new(GroupLayout {
-            headers,
-            lines,
-            line_of,
-            hit_lines,
-            sections,
-        })),
-        inside: Some(inside.hits.clone()),
-        ..placed
+    if hits > shown {
+        lines.push(HIT_BASE - i32::try_from(hit_lines.len()).unwrap_or(0));
+        hit_lines.push(HitLine {
+            row: row_number,
+            hit: u32::try_from(shown).unwrap_or(0),
+            more: u32::try_from(hits - shown).unwrap_or(u32::MAX),
+        });
     }
 }
 

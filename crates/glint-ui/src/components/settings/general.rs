@@ -313,7 +313,15 @@ impl SettingsView {
     }
 
     fn files(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let mut rows: Vec<AnyElement> = vec![
+        let mut rows = Self::browsing_rows(s, t, cx);
+        rows.extend(Self::gallery_folders(s, t, cx));
+        rows.extend(self.copying_rows(s, t, cx));
+        widgets::section("files", t!("Files"), None, rows, t)
+    }
+
+    /// How a folder is opened and listed, and the sidebar.
+    fn browsing_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        vec![
             Self::flag(
                 "restore-tabs",
                 t!("Reopen my tabs"),
@@ -411,13 +419,18 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
-        ];
-        rows.extend(Self::gallery_folders(s, t, cx));
-        rows.extend([
+        ]
+    }
+
+    /// Copying, thumbnails, the README, the grid and deleting, then the shell integration.
+    fn copying_rows(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        vec![
             Self::flag(
                 "copy-queue",
                 t!("Copy and move with Glint's queue"),
-                Some(t!("Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way")),
+                Some(t!(
+                    "Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way"
+                )),
                 s.copy_queue,
                 |s, v| s.copy_queue = v,
                 t,
@@ -425,7 +438,9 @@ impl SettingsView {
             Self::flag(
                 "verify-copies",
                 t!("Check each copy the queue makes"),
-                Some(t!("Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given")),
+                Some(t!(
+                    "Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given"
+                )),
                 s.verify_copies,
                 |s, v| s.verify_copies = v,
                 t,
@@ -433,7 +448,9 @@ impl SettingsView {
             Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
-                Some(t!("Pictures and videos show a small one in place of their icon. The grid view (Ctrl+Shift+2) shows them for every file Windows has one of.")),
+                Some(t!(
+                    "Pictures and videos show a small one in place of their icon. The grid view (Ctrl+Shift+2) shows them for every file Windows has one of."
+                )),
                 s.list_thumbnails,
                 |s, v| s.list_thumbnails = v,
                 t,
@@ -447,7 +464,11 @@ impl SettingsView {
                 t,
             ),
             Self::choice(
-                named("tile-size", t!("Tile size in the grid"), Some(t!("Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"))),
+                named(
+                    "tile-size",
+                    t!("Tile size in the grid"),
+                    Some(t!("Ctrl+wheel, Ctrl+= and Ctrl+- in the grid")),
+                ),
                 &s.tile_size,
                 TILE_SIZES
                     .iter()
@@ -466,8 +487,7 @@ impl SettingsView {
                 t,
             ),
             self.integration.clone().into_any_element(),
-        ]);
-        widgets::section("files", t!("Files"), None, rows, t)
+        ]
     }
 
     /// The gallery's folders besides Pictures and Videos: added with a folder picker, each taken out with its

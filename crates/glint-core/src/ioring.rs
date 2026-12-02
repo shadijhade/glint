@@ -8,7 +8,17 @@
 //! at all (issue #6). The installer and MSIX scripts refuse to pack a Glint.exe that imports anything
 //! Windows 10 lacks (scripts/lib/windows-imports.mjs), so the next function like these is caught before it ships.
 
+use std::cell::RefCell;
 use std::path::Path;
+
+use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, S_OK};
+use windows::Win32::Storage::FileSystem::{
+    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, GetFileInformationByHandle, HIORING, IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE,
+    IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF,
+    IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
+};
+use windows::core::PCWSTR;
 
 /// One file's slices: (offset, length) each.
 pub struct Ask<'a> {
@@ -33,54 +43,57 @@ pub fn read_many(asks: &[Ask]) -> Option<Vec<Option<Got>>> {
 
 /// Reads every file's slices through a thread-reused I/O ring; skips `GetFileInformationByHandle` when `!want_id`.
 pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
-    use std::cell::RefCell;
-    use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, S_OK};
-    use windows::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, GetFileInformationByHandle, HIORING, IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE,
-        IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF,
-        IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
-    };
-    use windows::core::PCWSTR;
-
-    /// Takes every completion there is, trimming each buffer to what was read (an error empties it).
-    fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
-        let mut cqe = IORING_CQE::default();
-        // SAFETY: `ring` is open and `cqe` is a local the call fills.
-        while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
-            *queued -= 1;
-            let (f, s) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
-            if let Some(buffer) = buffers.get_mut(f).and_then(|b| b.get_mut(s)) {
-                if cqe.ResultCode.is_ok() {
-                    buffer.truncate(cqe.Information);
-                } else {
-                    buffer.clear();
-                    failed[f] = true;
-                }
-            }
-        }
-    }
-
-    struct CachedRing {
-        ring: HIORING,
-        queue: u32,
-        close: ring_fns::Close,
-    }
-    impl Drop for CachedRing {
-        fn drop(&mut self) {
-            // SAFETY: `ring` came from `CreateIoRing` and nothing uses it after this; `close` is `CloseIoRing`, found
-            // and typed in `ring_api`.
-            unsafe {
-                let _ = (self.close)(self.ring);
-            }
-        }
-    }
-    thread_local! {
-        static RING: RefCell<Option<CachedRing>> = const { RefCell::new(None) };
-    }
-
     let api = ring_api()?;
-    let cached = RING.with(|slot| slot.borrow_mut().take()).or_else(|| {
+    let cached = RING
+        .with(|slot| slot.borrow_mut().take())
+        .or_else(|| CachedRing::create(api))?;
+
+    let mut out: Vec<Option<Got>> = Vec::with_capacity(asks.len());
+    for batch in asks.chunks(BATCH) {
+        // Open them all, then queue every slice of every one.
+        let handles = open_all(batch);
+        let mut buffers: Vec<Vec<Vec<u8>>> = batch
+            .iter()
+            .map(|ask| ask.slices.iter().map(|&(_, len)| vec![0u8; len as usize]).collect())
+            .collect();
+        let mut failed = vec![false; batch.len()];
+        let unanswered = read_batch(api, &cached, batch, &handles, &mut buffers, &mut failed);
+        if unanswered > 0 {
+            // Some reads were never answered: a submit failed, and what it didn't send stays queued in the ring,
+            // pointing at this batch's buffers. Those are never freed, the ring is closed with what it holds
+            // (`cached` drops), and the caller reads the ordinary way, as where there is no ring.
+            std::mem::forget(buffers);
+            for handle in handles.into_iter().flatten() {
+                close(handle);
+            }
+            return None;
+        }
+        for (file, handle) in handles.into_iter().enumerate() {
+            let got = handle.filter(|_| !failed[file]).map(|handle| Got {
+                id: if want_id { file_id(handle) } else { None },
+                slices: std::mem::take(&mut buffers[file]),
+            });
+            if let Some(handle) = handle {
+                // Every read on it was answered.
+                close(handle);
+            }
+            out.push(got);
+        }
+    }
+    RING.with(|slot| *slot.borrow_mut() = Some(cached));
+    Some(out)
+}
+
+/// An open ring kept for the next call of this thread.
+struct CachedRing {
+    ring: HIORING,
+    queue: u32,
+    close: ring_fns::Close,
+}
+
+impl CachedRing {
+    /// A new ring, as large as a batch needs; None when Windows refuses one.
+    fn create(api: &RingApi) -> Option<Self> {
         let queue = u32::try_from((BATCH * 2).next_power_of_two()).unwrap_or(u32::MAX);
         let flags = IORING_CREATE_FLAGS {
             Required: IORING_CREATE_REQUIRED_FLAGS_NONE,
@@ -91,126 +104,144 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
         if unsafe { (api.create)(IORING_VERSION_3, flags, queue, queue * 2, &raw mut ring) }.is_err() {
             return None;
         }
-        Some(CachedRing {
+        Some(Self {
             ring,
             queue,
             close: api.close,
         })
-    })?;
+    }
+}
 
-    let ring = cached.ring;
-    let queue = cached.queue;
-    let mut out: Vec<Option<Got>> = Vec::with_capacity(asks.len());
-    for batch in asks.chunks(BATCH) {
-        // Open them all, then queue every slice of every one.
-        let handles: Vec<Option<HANDLE>> = batch
-            .iter()
-            .map(|ask| {
-                let wide: Vec<u16> = ask.path.as_os_str().encode_wide_null();
-                // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
-                // passed.
-                unsafe {
-                    CreateFileW(
-                        PCWSTR(wide.as_ptr()),
-                        GENERIC_READ.0,
-                        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                        None,
-                        OPEN_EXISTING,
-                        FILE_FLAG_OVERLAPPED,
-                        None,
-                    )
-                }
-                .ok()
-            })
-            .collect();
-        let mut buffers: Vec<Vec<Vec<u8>>> = batch
-            .iter()
-            .map(|ask| ask.slices.iter().map(|&(_, len)| vec![0u8; len as usize]).collect())
-            .collect();
-        let mut queued = 0u32;
-        let mut failed = vec![false; batch.len()];
-        for (f, ask) in batch.iter().enumerate() {
-            let Some(handle) = handles[f] else { continue };
-            for (s, &(offset, len)) in ask.slices.iter().enumerate() {
-                let file = IORING_HANDLE_REF {
-                    Kind: IORING_REF_RAW,
-                    Handle: IORING_HANDLE_REF_0 { Handle: handle },
-                };
-                let data = IORING_BUFFER_REF {
-                    Kind: IORING_REF_RAW,
-                    Buffer: IORING_BUFFER_REF_0 {
-                        Address: buffers[f][s].as_mut_ptr().cast(),
-                    },
-                };
-                // Which file and slice, packed in the entry's user data.
-                let tag = (f << 8) | s;
-                // SAFETY: `ring` is this thread's open ring and `handle` an open file. The buffer is `len` bytes long
-                // (it was made that size), and its heap block stays where it is, unread and unfreed, until the read's
-                // completion is taken in `drain`; when one never comes, the buffers are never freed (below).
-                if unsafe { (api.build_read)(ring, file, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
-                    failed[f] = true;
-                    continue;
-                }
-                queued += 1;
-                if queued >= queue {
-                    // The queue is full: let it drain before queueing more.
-                    // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
-                    let _ = unsafe { (api.submit)(ring, queued, u32::MAX, std::ptr::null_mut()) };
-                    drain(api, ring, &mut buffers, &mut failed, &mut queued);
-                }
-            }
-        }
-        if queued > 0 {
-            // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
-            let _ = unsafe { (api.submit)(ring, queued, u32::MAX, std::ptr::null_mut()) };
-            drain(api, ring, &mut buffers, &mut failed, &mut queued);
-        }
-        if queued > 0 {
-            // Some reads were never answered: a submit failed, and what it didn't send stays queued in the ring,
-            // pointing at this batch's buffers. Those are never freed, the ring is closed with what it holds
-            // (`cached` drops), and the caller reads the ordinary way, as where there is no ring.
-            std::mem::forget(buffers);
-            for handle in handles.into_iter().flatten() {
-                // SAFETY: `handle` was opened above and is closed once, here.
-                unsafe {
-                    let _ = CloseHandle(handle);
-                }
-            }
-            return None;
-        }
-        for (f, handle) in handles.into_iter().enumerate() {
-            let got = handle.filter(|_| !failed[f]).map(|handle| {
-                let id = if want_id {
-                    let mut info = BY_HANDLE_FILE_INFORMATION::default();
-                    // SAFETY: `handle` was opened above and is closed only below; `info` is a local the call fills.
-                    unsafe { GetFileInformationByHandle(handle, &raw mut info) }
-                        .ok()
-                        .map(|()| {
-                            (
-                                info.dwVolumeSerialNumber,
-                                u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow),
-                            )
-                        })
-                        .filter(|&(_, index)| index != 0)
-                } else {
-                    None
-                };
-                Got {
-                    id,
-                    slices: std::mem::take(&mut buffers[f]),
-                }
-            });
-            if let Some(handle) = handle {
-                // SAFETY: `handle` was opened above and is closed once, here, after every read on it was answered.
-                unsafe {
-                    let _ = CloseHandle(handle);
-                }
-            }
-            out.push(got);
+impl Drop for CachedRing {
+    fn drop(&mut self) {
+        // SAFETY: `ring` came from `CreateIoRing` and nothing uses it after this; `close` is `CloseIoRing`, found
+        // and typed in `ring_api`.
+        unsafe {
+            let _ = (self.close)(self.ring);
         }
     }
-    RING.with(|slot| *slot.borrow_mut() = Some(cached));
-    Some(out)
+}
+
+thread_local! {
+    static RING: RefCell<Option<CachedRing>> = const { RefCell::new(None) };
+}
+
+/// Opens every file of `batch` for overlapped reading; None for one that can't be opened.
+fn open_all(batch: &[Ask]) -> Vec<Option<HANDLE>> {
+    batch
+        .iter()
+        .map(|ask| {
+            let wide: Vec<u16> = ask.path.as_os_str().encode_wide_null();
+            // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
+            // passed.
+            unsafe {
+                CreateFileW(
+                    PCWSTR(wide.as_ptr()),
+                    GENERIC_READ.0,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    None,
+                    OPEN_EXISTING,
+                    FILE_FLAG_OVERLAPPED,
+                    None,
+                )
+            }
+            .ok()
+        })
+        .collect()
+}
+
+/// Queues every slice of every opened file, submits them and takes their completions. Returns how many
+/// reads were never answered.
+fn read_batch(
+    api: &RingApi,
+    cached: &CachedRing,
+    batch: &[Ask],
+    handles: &[Option<HANDLE>],
+    buffers: &mut [Vec<Vec<u8>>],
+    failed: &mut [bool],
+) -> u32 {
+    let ring = cached.ring;
+    let mut queued = 0u32;
+    for (file, ask) in batch.iter().enumerate() {
+        let Some(handle) = handles[file] else { continue };
+        for (slice, &(offset, len)) in ask.slices.iter().enumerate() {
+            let target = IORING_HANDLE_REF {
+                Kind: IORING_REF_RAW,
+                Handle: IORING_HANDLE_REF_0 { Handle: handle },
+            };
+            let data = IORING_BUFFER_REF {
+                Kind: IORING_REF_RAW,
+                Buffer: IORING_BUFFER_REF_0 {
+                    Address: buffers[file][slice].as_mut_ptr().cast(),
+                },
+            };
+            // Which file and slice, packed in the entry's user data.
+            let tag = (file << 8) | slice;
+            // SAFETY: `ring` is this thread's open ring and `handle` an open file. The buffer is `len` bytes long
+            // (it was made that size), and its heap block stays where it is, unread and unfreed, until the read's
+            // completion is taken in `drain`; when one never comes, the buffers are never freed (by the caller).
+            if unsafe { (api.build_read)(ring, target, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
+                failed[file] = true;
+                continue;
+            }
+            queued += 1;
+            if queued >= cached.queue {
+                // The queue is full: let it drain before queueing more.
+                submit_and_drain(api, ring, buffers, failed, &mut queued);
+            }
+        }
+    }
+    if queued > 0 {
+        submit_and_drain(api, ring, buffers, failed, &mut queued);
+    }
+    queued
+}
+
+/// Submits what is queued and takes every completion there is.
+fn submit_and_drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
+    // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
+    let _ = unsafe { (api.submit)(ring, *queued, u32::MAX, std::ptr::null_mut()) };
+    drain(api, ring, buffers, failed, queued);
+}
+
+/// Takes every completion there is, trimming each buffer to what was read (an error empties it).
+fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
+    let mut cqe = IORING_CQE::default();
+    // SAFETY: `ring` is open and `cqe` is a local the call fills.
+    while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
+        *queued -= 1;
+        let (file, slice) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
+        if let Some(buffer) = buffers.get_mut(file).and_then(|b| b.get_mut(slice)) {
+            if cqe.ResultCode.is_ok() {
+                buffer.truncate(cqe.Information);
+            } else {
+                buffer.clear();
+                failed[file] = true;
+            }
+        }
+    }
+}
+
+/// A file's identity: its volume serial and file index; None when it has none.
+fn file_id(handle: HANDLE) -> Option<(u32, u64)> {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: `handle` was opened by `open_all` and is closed only after this; `info` is a local the call fills.
+    unsafe { GetFileInformationByHandle(handle, &raw mut info) }
+        .ok()
+        .map(|()| {
+            (
+                info.dwVolumeSerialNumber,
+                u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow),
+            )
+        })
+        .filter(|&(_, index)| index != 0)
+}
+
+fn close(handle: HANDLE) {
+    // SAFETY: `handle` was opened by `open_all` and is closed once, here.
+    unsafe {
+        let _ = CloseHandle(handle);
+    }
 }
 
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.

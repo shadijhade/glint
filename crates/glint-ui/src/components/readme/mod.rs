@@ -9,6 +9,7 @@ mod tests;
 
 use crate::components::preview::markdown::MarkdownPreview;
 use crate::components::preview::text::TextSource;
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
@@ -105,7 +106,7 @@ pub struct ReadmeCard {
     source: TextSource,
     load: Load,
     generation: u64,
-    _read: Task<()>,
+    reading: Keep<Task<()>>,
 }
 
 impl ReadmeCard {
@@ -121,7 +122,7 @@ impl ReadmeCard {
             source,
             load: Load::Reading,
             generation: 0,
-            _read: Task::ready(()),
+            reading: Keep::default(),
         };
         this.read(window, cx);
         this
@@ -164,7 +165,7 @@ impl ReadmeCard {
         let generation = self.generation;
         self.load = Load::Reading;
         let asked = (self.source)(self.entry.path.clone(), None);
-        self._read = cx.spawn_in(window, async move |this, cx| {
+        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let result = crate::core_bridge::run(asked).await.and_then(|inner| inner);
             this.update_in(cx, |this, _, cx| {
                 if this.generation != generation {
@@ -186,7 +187,7 @@ impl ReadmeCard {
                 cx.notify();
             })
             .ok();
-        });
+        }));
         cx.notify();
     }
 
@@ -196,22 +197,9 @@ impl ReadmeCard {
         state::update(cx, |settings| settings.readme_open = !open);
         cx.notify();
     }
-}
 
-impl Render for ReadmeCard {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if matches!(self.load, Load::Hidden) {
-            return div().into_any_element();
-        }
-        let t = theme::tokens(cx).clone();
-        let open = state::settings(cx).readme_open;
-        // The document is made the first time it is opened.
-        if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
-            && view.is_none()
-        {
-            let (path, source) = (self.entry.path.clone(), once_read(read));
-            *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
-        }
+    /// The always-visible line: the toggle with the README's name and title, and the button that hides READMEs.
+    fn header(&self, open: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.title().filter(|title| !title.is_empty()).map(str::to_string);
         let name = self.entry.name.clone();
         let tip = if open {
@@ -270,7 +258,7 @@ impl Render for ReadmeCard {
             .accessibility_label(t!("Don't show READMEs"))
             .on_click(|_, _, cx| state::update(cx, |settings| settings.show_readme = false));
 
-        let header = row_start()
+        row_start()
             .h(space(8.))
             .flex_none()
             .items_center()
@@ -279,10 +267,27 @@ impl Render for ReadmeCard {
             .pe(1.5)
             .text_size(theme::size::XS)
             .child(toggle)
-            .child(hide);
+            .child(hide)
+    }
+}
 
+impl Render for ReadmeCard {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if matches!(self.load, Load::Hidden) {
+            return div().into_any_element();
+        }
+        let t = theme::tokens(cx).clone();
+        let open = state::settings(cx).readme_open;
+        // The document is made the first time it is opened.
+        if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
+            && view.is_none()
+        {
+            let (path, source) = (self.entry.path.clone(), once_read(read));
+            *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
+        }
         // It opens to a share of the window: the document scrolls inside it.
         let height = (window.viewport_size().height * 0.4).max(space_px(10., cx));
+        let header = self.header(open, &t, cx);
         let document = match &self.load {
             Load::Shown { view: Some(view), .. } if open => Some(
                 div()

@@ -372,118 +372,92 @@ fn matching_cases(raw: &str, target: &str) -> Vec<CaseTransform> {
     out
 }
 
-fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Candidate> {
-    let parsed_from = ParsedName::parse(&example.from);
-    let (to_stem, _) = split_extension(&example.to, false);
+/// A step of the stem search: the boundary index it reaches, the atom that gets there, and its cost.
+type Transition = (usize, DraftAtom, u32);
 
-    let boundaries: Vec<usize> = to_stem.char_indices().map(|(i, _)| i).chain([to_stem.len()]).collect();
-    let n_pos = boundaries.len();
-    let mut buckets: Vec<Vec<Candidate>> = vec![Vec::new(); n_pos];
-    buckets[0].push(Candidate {
-        atoms: Vec::new(),
-        cost: 0,
-    });
+/// What the stem search knows about one example while it looks for ways to write the target stem.
+struct StemSearch<'a> {
+    parsed_from: ParsedName<'a>,
+    to_stem: &'a str,
+    /// Byte offsets of every character boundary in `to_stem`, ending with its length.
+    boundaries: Vec<usize>,
+    max_input_tokens: usize,
+}
 
-    let push_step = |buckets: &mut [Vec<Candidate>], next_pos: usize, next_cand: Candidate| {
-        let bucket = &mut buckets[next_pos];
-        if let Some(existing) = bucket.iter_mut().find(|c| c.atoms == next_cand.atoms) {
-            if next_cand.cost < existing.cost {
-                existing.cost = next_cand.cost;
-            }
+impl StemSearch<'_> {
+    /// The boundary index that ends `len` bytes after boundary `pos_idx`, if one does.
+    fn boundary_after(&self, pos_idx: usize, len: usize) -> Option<usize> {
+        let target_end = self.boundaries[pos_idx] + len;
+        self.boundaries[pos_idx + 1..]
+            .iter()
+            .position(|&b| b == target_end)
+            .map(|rel| pos_idx + 1 + rel)
+    }
+
+    /// Year, month and day of the source name, when `rest` starts with them.
+    fn date_transitions(&self, pos_idx: usize, rest: &str, out: &mut Vec<Transition>) {
+        let Some(date) = &self.parsed_from.date else {
             return;
-        }
-        bucket.push(next_cand);
-        bucket.sort_by_key(|c| c.cost);
-        if bucket.len() > MAX_BEAM_PER_POS {
-            bucket.truncate(MAX_BEAM_PER_POS);
-        }
-    };
-
-    let tok_len = parsed_from.tokens.len();
-
-    for pos_idx in 0..n_pos.saturating_sub(1) {
-        let cur_bucket = buckets[pos_idx].clone();
-        if cur_bucket.is_empty() {
-            continue;
-        }
-        let byte_at = boundaries[pos_idx];
-        let rest = to_stem.cut(byte_at..);
-
-        // Gather all structural transitions starting at `byte_at`.
-        let mut transitions: Vec<(usize, DraftAtom, u32)> = Vec::new();
-
-        // 1. Date parts.
-        if let Some(date) = &parsed_from.date {
-            for (part, slice) in [
-                (DatePart::Year4, date.year4.as_str()),
-                (DatePart::Month2, date.month2.as_str()),
-                (DatePart::Day2, date.day2.as_str()),
-            ] {
-                if rest.starts_with(slice)
-                    && let Some(next_idx) = boundaries[pos_idx + 1..]
-                        .iter()
-                        .position(|&b| b == byte_at + slice.len())
-                {
-                    transitions.push((pos_idx + 1 + next_idx, DraftAtom::Fixed(Atom::Date { part }), 2));
-                }
+        };
+        for (part, slice) in [
+            (DatePart::Year4, date.year4.as_str()),
+            (DatePart::Month2, date.month2.as_str()),
+            (DatePart::Day2, date.day2.as_str()),
+        ] {
+            if rest.starts_with(slice)
+                && let Some(next_pos) = self.boundary_after(pos_idx, slice.len())
+            {
+                out.push((next_pos, DraftAtom::Fixed(Atom::Date { part }), 2));
             }
         }
+    }
 
-        // 2. Single tokens (positive and negative indices) and trailing/multi-token spans.
-        for (i, tok) in parsed_from.tokens.iter().enumerate() {
+    /// Single tokens (positive and negative indices) and trailing multi-token spans.
+    fn token_transitions(&self, pos_idx: usize, out: &mut Vec<Transition>) {
+        let byte_at = self.boundaries[pos_idx];
+        let tok_len = self.parsed_from.tokens.len();
+        for (i, tok) in self.parsed_from.tokens.iter().enumerate() {
             let neg = i.cast_signed() - tok_len.cast_signed();
-            for (next_rel, _) in boundaries[pos_idx + 1..].iter().enumerate() {
-                let end_byte = boundaries[pos_idx + 1 + next_rel];
-                let slice = to_stem.cut(byte_at..end_byte);
+            for next_pos in pos_idx + 1..self.boundaries.len() {
+                let slice = self.to_stem.cut(byte_at..self.boundaries[next_pos]);
                 if slice.len() > tok.text.len().saturating_mul(2).max(8) {
                     break;
                 }
                 for case in matching_cases(&tok.text, slice) {
                     let cp = case_penalty(case);
-                    // Positive index.
-                    transitions.push((
-                        pos_idx + 1 + next_rel,
+                    out.push((
+                        next_pos,
                         DraftAtom::Fixed(Atom::Token {
                             idx: i.cast_signed(),
                             case,
                         }),
                         3 + cp,
                     ));
-                    // Negative index.
-                    transitions.push((
-                        pos_idx + 1 + next_rel,
-                        DraftAtom::Fixed(Atom::Token { idx: neg, case }),
-                        4 + cp,
-                    ));
+                    out.push((next_pos, DraftAtom::Fixed(Atom::Token { idx: neg, case }), 4 + cp));
                     // If this is the last token in example 0 and other inputs have more tokens, offer
                     // TokenRange(i, -1) with space or original separator so multi-word tails work.
-                    if i + 1 == tok_len && max_input_tokens > tok_len {
-                        transitions.push((
-                            pos_idx + 1 + next_rel,
-                            DraftAtom::Fixed(Atom::TokenRange {
-                                start: i.cast_signed(),
-                                end: -1,
-                                sep: Some(" ".to_string()),
-                                case,
-                            }),
-                            2 + cp,
-                        ));
-                        transitions.push((
-                            pos_idx + 1 + next_rel,
-                            DraftAtom::Fixed(Atom::TokenRange {
-                                start: i.cast_signed(),
-                                end: -1,
-                                sep: None,
-                                case,
-                            }),
-                            2 + cp,
-                        ));
+                    if i + 1 == tok_len && self.max_input_tokens > tok_len {
+                        for sep in [Some(" ".to_string()), None] {
+                            out.push((
+                                next_pos,
+                                DraftAtom::Fixed(Atom::TokenRange {
+                                    start: i.cast_signed(),
+                                    end: -1,
+                                    sep,
+                                    case,
+                                }),
+                                2 + cp,
+                            ));
+                        }
                     }
                 }
             }
         }
+    }
 
-        // 3. Contiguous multi-token spans `[s..=e]` (e.g. "New_York" -> "New York" or "New-York").
+    /// Contiguous multi-token spans `[s..=e]` (e.g. "New_York" -> "New York" or "New-York").
+    fn span_transitions(&self, pos_idx: usize, rest: &str, out: &mut Vec<Transition>) {
+        let tok_len = self.parsed_from.tokens.len();
         for s in 0..tok_len {
             for e in (s + 1)..tok_len {
                 for sep in [None, Some(" "), Some("_"), Some("-"), Some("")] {
@@ -494,69 +468,123 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                         CaseTransform::Title,
                     ] {
                         let Some(rendered) =
-                            render_token_range(&parsed_from, s.cast_signed(), e.cast_signed(), sep, case)
+                            render_token_range(&self.parsed_from, s.cast_signed(), e.cast_signed(), sep, case)
                         else {
                             continue;
                         };
-                        if !rendered.is_empty() && rest.starts_with(&rendered) {
-                            let target_end = byte_at + rendered.len();
-                            if let Some(rel) = boundaries[pos_idx + 1..].iter().position(|&b| b == target_end) {
-                                let next_pos = pos_idx + 1 + rel;
-                                let cp = case_penalty(case);
-                                let sep_owned = sep.map(str::to_string);
-                                transitions.push((
-                                    next_pos,
-                                    DraftAtom::Fixed(Atom::TokenRange {
-                                        start: s.cast_signed(),
-                                        end: e.cast_signed(),
-                                        sep: sep_owned.clone(),
-                                        case,
-                                    }),
-                                    3 + cp,
-                                ));
-                                // Also allow ending at negative index when e == tok_len - 1.
-                                if e + 1 == tok_len {
-                                    transitions.push((
-                                        next_pos,
-                                        DraftAtom::Fixed(Atom::TokenRange {
-                                            start: s.cast_signed(),
-                                            end: -1,
-                                            sep: sep_owned,
-                                            case,
-                                        }),
-                                        3 + cp,
-                                    ));
-                                }
-                            }
+                        if rendered.is_empty() || !rest.starts_with(&rendered) {
+                            continue;
+                        }
+                        let Some(next_pos) = self.boundary_after(pos_idx, rendered.len()) else {
+                            continue;
+                        };
+                        let cp = case_penalty(case);
+                        let sep_owned = sep.map(str::to_string);
+                        out.push((
+                            next_pos,
+                            DraftAtom::Fixed(Atom::TokenRange {
+                                start: s.cast_signed(),
+                                end: e.cast_signed(),
+                                sep: sep_owned.clone(),
+                                case,
+                            }),
+                            3 + cp,
+                        ));
+                        // Also allow ending at negative index when e == tok_len - 1.
+                        if e + 1 == tok_len {
+                            out.push((
+                                next_pos,
+                                DraftAtom::Fixed(Atom::TokenRange {
+                                    start: s.cast_signed(),
+                                    end: -1,
+                                    sep: sep_owned,
+                                    case,
+                                }),
+                                3 + cp,
+                            ));
                         }
                     }
                 }
             }
         }
+    }
 
-        // 4. Sequence slot on contiguous ASCII digit runs.
+    /// A sequence slot on a contiguous run of ASCII digits.
+    fn sequence_transition(&self, pos_idx: usize, rest: &str, out: &mut Vec<Transition>) {
         let digit_bytes = rest.bytes().take_while(u8::is_ascii_digit).count();
-        if digit_bytes > 0 && digit_bytes <= 6 {
-            let digits = rest.cut(..digit_bytes);
-            if let Ok(val0) = digits.parse::<i64>() {
-                let target_end = byte_at + digit_bytes;
-                if let Some(rel) = boundaries[pos_idx + 1..].iter().position(|&b| b == target_end) {
-                    let pad = if digits.len() > 1 && digits.starts_with('0') {
-                        digits.len()
-                    } else {
-                        1
-                    };
-                    // Slightly cheaper than literal digits when zero-padded or 1-based at start so
-                    // single-example numbering like `holiday_01.jpg` resolves as `{n:02}`.
-                    let cost = if pad >= 2 || val0 == 1 { 5 } else { 8 };
-                    transitions.push((pos_idx + 1 + rel, DraftAtom::SeqSlot { val0, pad }, cost));
-                }
-            }
+        if digit_bytes == 0 || digit_bytes > 6 {
+            return;
         }
+        let digits = rest.cut(..digit_bytes);
+        let Ok(val0) = digits.parse::<i64>() else {
+            return;
+        };
+        let Some(next_pos) = self.boundary_after(pos_idx, digit_bytes) else {
+            return;
+        };
+        let pad = if digits.len() > 1 && digits.starts_with('0') {
+            digits.len()
+        } else {
+            1
+        };
+        // Slightly cheaper than literal digits when zero-padded or 1-based at start so
+        // single-example numbering like `holiday_01.jpg` resolves as `{n:02}`.
+        let cost = if pad >= 2 || val0 == 1 { 5 } else { 8 };
+        out.push((next_pos, DraftAtom::SeqSlot { val0, pad }, cost));
+    }
 
-        // 5. Fallback: consume one character as literal Const (coalescing adjacent Consts).
+    /// Every structural step that starts at boundary `pos_idx`.
+    fn transitions(&self, pos_idx: usize) -> Vec<Transition> {
+        let rest = self.to_stem.cut(self.boundaries[pos_idx]..);
+        let mut out = Vec::new();
+        self.date_transitions(pos_idx, rest, &mut out);
+        self.token_transitions(pos_idx, &mut out);
+        self.span_transitions(pos_idx, rest, &mut out);
+        self.sequence_transition(pos_idx, rest, &mut out);
+        out
+    }
+}
+
+/// Adds `next_cand` to the beam at `next_pos`, keeping the cheapest `MAX_BEAM_PER_POS` candidates.
+fn push_step(buckets: &mut [Vec<Candidate>], next_pos: usize, next_cand: Candidate) {
+    let bucket = &mut buckets[next_pos];
+    if let Some(existing) = bucket.iter_mut().find(|c| c.atoms == next_cand.atoms) {
+        if next_cand.cost < existing.cost {
+            existing.cost = next_cand.cost;
+        }
+        return;
+    }
+    bucket.push(next_cand);
+    bucket.sort_by_key(|c| c.cost);
+    if bucket.len() > MAX_BEAM_PER_POS {
+        bucket.truncate(MAX_BEAM_PER_POS);
+    }
+}
+
+fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Candidate> {
+    let (to_stem, _) = split_extension(&example.to, false);
+    let search = StemSearch {
+        parsed_from: ParsedName::parse(&example.from),
+        to_stem,
+        boundaries: to_stem.char_indices().map(|(i, _)| i).chain([to_stem.len()]).collect(),
+        max_input_tokens,
+    };
+    let mut buckets: Vec<Vec<Candidate>> = vec![Vec::new(); search.boundaries.len()];
+    buckets[0].push(Candidate {
+        atoms: Vec::new(),
+        cost: 0,
+    });
+
+    for pos_idx in 0..search.boundaries.len().saturating_sub(1) {
+        let cur_bucket = buckets[pos_idx].clone();
+        if cur_bucket.is_empty() {
+            continue;
+        }
+        let transitions = search.transitions(pos_idx);
+
+        // Fallback: consume one character as literal Const (coalescing adjacent Consts).
         let next_pos = pos_idx + 1;
-        let next_ch = to_stem.cut(byte_at..boundaries[next_pos]);
+        let next_ch = to_stem.cut(search.boundaries[pos_idx]..search.boundaries[next_pos]);
         for cand in &cur_bucket {
             for (target_pos, draft_atom, step_cost) in &transitions {
                 let mut atoms = cand.atoms.clone();

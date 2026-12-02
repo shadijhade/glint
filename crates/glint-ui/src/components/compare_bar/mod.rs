@@ -84,18 +84,32 @@ pub struct CompareInfo {
     pub same_folder: bool,
     /// One file selected in each pane.
     pub pair: Option<Pair>,
-    /// The deeper comparison is being worked out.
+    /// The deeper comparison.
+    pub deeper: Deeper,
+    /// What Sync would do.
+    pub sync: SyncPlan,
+    /// Only the differences are shown.
+    pub diff_only: bool,
+}
+
+/// How the deeper comparison (subfolders, file contents) is going.
+#[derive(Clone, Debug)]
+pub struct Deeper {
+    /// It is being worked out.
     pub running: bool,
     /// Why it failed; empty if it didn't.
     pub error: String,
-    /// What Sync would copy.
-    pub sync_count: usize,
-    /// Sync copies what the deeper comparison found, subfolders too.
-    pub deep_sync: bool,
+}
+
+/// What Sync would do.
+#[derive(Clone, Copy, Debug)]
+pub struct SyncPlan {
+    /// How many items it would copy.
+    pub count: usize,
+    /// It copies what the deeper comparison found, subfolders too.
+    pub deep: bool,
     /// The other pane shows a folder Sync can copy into.
     pub other_writable: bool,
-    /// Only the differences are shown.
-    pub diff_only: bool,
 }
 
 /// The bar over a pane.
@@ -197,11 +211,15 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
         pending,
         same_folder,
         pair,
-        running: explorer.deep_running(),
-        error: explorer.deep_error().to_string(),
-        sync_count,
-        deep_sync: deep.is_some(),
-        other_writable,
+        deeper: Deeper {
+            running: explorer.deep_running(),
+            error: explorer.deep_error().to_string(),
+        },
+        sync: SyncPlan {
+            count: sync_count,
+            deep: deep.is_some(),
+            other_writable,
+        },
         diff_only: explorer.diff_only,
     })
 }
@@ -322,6 +340,122 @@ pub struct CompareBar {
     /// When a press on the options button closed its menu.
     dismissed: Option<Instant>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// The counts, each in its own color; "All match" when nothing differs.
+fn tallies(comparison: &Comparison, pane: usize, t: &theme::Tokens) -> Vec<AnyElement> {
+    let dark = t.dark;
+    let mut tallies = Vec::new();
+    if comparison.unique > 0 {
+        tallies.push(
+            badge(
+                "compare-unique",
+                pane,
+                t!("{n} only here", n = format_count(comparison.unique)),
+                Tone::Emerald.tint(0.15),
+                Tone::Emerald.badge_text(dark),
+            )
+            .into_any_element(),
+        );
+    }
+    if comparison.newer > 0 {
+        tallies.push(
+            badge(
+                "compare-newer",
+                pane,
+                t!("{n} newer", n = format_count(comparison.newer)),
+                Tone::Sky.tint(0.15),
+                Tone::Sky.badge_text(dark),
+            )
+            .into_any_element(),
+        );
+    }
+    if comparison.differ > 0 {
+        tallies.push(
+            badge(
+                "compare-differ",
+                pane,
+                t!("{n} different", n = format_count(comparison.differ)),
+                Tone::Amber.tint(0.15),
+                Tone::Amber.badge_text(dark),
+            )
+            .into_any_element(),
+        );
+    }
+    if comparison.older > 0 {
+        tallies.push(
+            badge(
+                "compare-older",
+                pane,
+                t!("{n} older", n = format_count(comparison.older)),
+                t.muted,
+                t.muted_foreground,
+            )
+            .into_any_element(),
+        );
+    }
+    if comparison.diff_paths.is_empty() {
+        tallies.push(
+            div()
+                .id(("compare-all-match", pane))
+                .role(Role::Group)
+                .aria_label(t!("All match"))
+                .test_support()
+                .flex_none()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(Tone::Emerald.bar_text(dark))
+                .child(t!("All match"))
+                .into_any_element(),
+        );
+    }
+    tallies.push(
+        div()
+            .id(("compare-same", pane))
+            .role(Role::Group)
+            .aria_label(t!("{n} same", n = format_count(comparison.same)))
+            .test_support()
+            .flex_none()
+            .text_color(t.muted_foreground)
+            .child(t!("· {n} same", n = format_count(comparison.same)))
+            .into_any_element(),
+    );
+    tallies
+}
+
+/// The spinner while the deeper comparison runs, and why it failed.
+fn deeper_notes(deeper: &Deeper, pane: usize, t: &theme::Tokens) -> Vec<AnyElement> {
+    let mut notes = Vec::new();
+    if deeper.running {
+        notes.push(
+            div()
+                .id(("compare-deeper", pane))
+                .role(Role::Group)
+                .aria_label(t!("Comparing deeper"))
+                .test_support()
+                .flex_none()
+                .child(Spinner::new().xsmall().color(t.primary))
+                .into_any_element(),
+        );
+    }
+    if !deeper.error.is_empty() {
+        let why = SharedString::from(deeper.error.clone());
+        let tip = why.clone();
+        notes.push(
+            div()
+                .id(("compare-error", pane))
+                .role(Role::Group)
+                .aria_label(t!("Couldn't compare deeper: {error}", error = deeper.error))
+                .test_support()
+                .min_w_0()
+                .max_w_full()
+                .truncate()
+                .text_color(t.destructive)
+                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                .child(isolate(t!("Couldn't compare deeper: {error}", error = why)))
+                .into_any_element(),
+        );
+    }
+    notes
 }
 
 impl CompareBar {
@@ -599,12 +733,98 @@ impl CompareBar {
             .into_any_element()
     }
 
+    /// The options button, with a dot while anything beyond the plain comparison is on.
+    fn options_button(&self, options: &Options, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let pane = self.pane;
+        let probe = self.options_at.clone();
+        let dot = options.comparing_more().then(|| {
+            let dot = div()
+                .absolute()
+                .top(px(-2.))
+                .size(rems(0.375))
+                .rounded_full()
+                .bg(t.primary);
+            if i18n::is_rtl() {
+                dot.left(px(-2.))
+            } else {
+                dot.right(px(-2.))
+            }
+        });
+        let button = pill(cx, t, ("compare-options", pane), false)
+            .icon(IconName::SlidersHorizontal)
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(hsla(0., 0., 0., 0.))
+                    .foreground(if options.comparing_more() {
+                        t.primary
+                    } else {
+                        t.muted_foreground
+                    })
+                    .hover(t.accent)
+                    .active(t.accent),
+            )
+            .accessibility_label(t!("Compare options"))
+            .tooltip(t!(
+                "Compare subfolders too, file contents, or show only the differences"
+            ))
+            .on_click(cx.listener(|this, _, window, cx| this.open_menu(window, cx)));
+        div().relative().flex_none().child(button).children(dot).child(
+            canvas(move |bounds, _, _| probe.set(Some(bounds)), |_, (), _, _| {})
+                .absolute()
+                .size_full(),
+        )
+    }
+
+    /// The bar when there is nothing to compare yet: it says what would make something to compare.
+    fn nothing_to_compare(
+        bar: impl ParentElement + IntoElement,
+        info: &CompareInfo,
+        stop: Button,
+        pane: usize,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // Nothing to compare yet: say what would make something to compare.
+        let words = if info.pending {
+            None
+        } else if info.same_folder {
+            Some(match &info.pair {
+                Some(pair) => t!(
+                    "Comparing “{a}” and “{b}” in this folder",
+                    a = pair.left.name,
+                    b = pair.right.name
+                ),
+                None => t!(
+                    "Both panes show this folder — select a file in each pane to compare them, or open another folder"
+                ),
+            })
+        } else {
+            Some(t!("Open a folder in the other pane to compare"))
+        };
+        let alone = info.pair.as_ref().map(|pair| {
+            let chosen = pair.clone();
+            pill(cx, t, ("compare-pair", pane), true)
+                .icon(IconName::GitCompareArrows)
+                .label(t!("Compare files"))
+                .tooltip(pair_words(pair).1)
+                .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx)))
+        });
+        bar.children(words.map(|words| {
+            div()
+                .min_w_0()
+                .truncate()
+                .text_color(t.muted_foreground)
+                .child(isolate(words))
+        }))
+        .child(end_group().children(alone).child(stop))
+        .into_any_element()
+    }
+
     fn compare_bar(&self, info: &CompareInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
         let pane = self.pane;
         let options = Options::read(info.diff_only, cx);
-        let dark = t.dark;
-        let mut bar = frame("compare-bar", pane, t!("Compare panes"), 1.5, &t).child(
+        let bar = frame("compare-bar", pane, t!("Compare panes"), 1.5, &t).child(
             icon(IconName::GitCompareArrows)
                 .size_3p5()
                 .flex_none()
@@ -628,175 +848,18 @@ impl CompareBar {
             .on_click(cx.listener(|this, _, _, cx| this.stop(cx)));
 
         let Some(comparison) = &info.comparison else {
-            // Nothing to compare yet: say what would make something to compare.
-            let words = if info.pending {
-                None
-            } else if info.same_folder {
-                Some(match &info.pair {
-                    Some(pair) => t!(
-                        "Comparing “{a}” and “{b}” in this folder",
-                        a = pair.left.name,
-                        b = pair.right.name
-                    ),
-                    None => t!(
-                        "Both panes show this folder — select a file in each pane to compare them, or open another folder"
-                    ),
-                })
-            } else {
-                Some(t!("Open a folder in the other pane to compare"))
-            };
-            let alone = info.pair.as_ref().map(|pair| {
-                let chosen = pair.clone();
-                pill(cx, &t, ("compare-pair", pane), true)
-                    .icon(IconName::GitCompareArrows)
-                    .label(t!("Compare files"))
-                    .tooltip(pair_words(pair).1)
-                    .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx)))
-            });
-            return bar
-                .children(words.map(|words| {
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(t.muted_foreground)
-                        .child(isolate(words))
-                }))
-                .child(end_group().children(alone).child(stop))
-                .into_any_element();
+            return Self::nothing_to_compare(bar, info, stop, pane, &t, cx);
         };
 
-        // The counts, each in its own color.
-        let count = |n: usize| format_count(n);
-        if comparison.unique > 0 {
-            bar = bar.child(badge(
-                "compare-unique",
-                pane,
-                t!("{n} only here", n = count(comparison.unique)),
-                Tone::Emerald.tint(0.15),
-                Tone::Emerald.badge_text(dark),
-            ));
-        }
-        if comparison.newer > 0 {
-            bar = bar.child(badge(
-                "compare-newer",
-                pane,
-                t!("{n} newer", n = count(comparison.newer)),
-                Tone::Sky.tint(0.15),
-                Tone::Sky.badge_text(dark),
-            ));
-        }
-        if comparison.differ > 0 {
-            bar = bar.child(badge(
-                "compare-differ",
-                pane,
-                t!("{n} different", n = count(comparison.differ)),
-                Tone::Amber.tint(0.15),
-                Tone::Amber.badge_text(dark),
-            ));
-        }
-        if comparison.older > 0 {
-            bar = bar.child(badge(
-                "compare-older",
-                pane,
-                t!("{n} older", n = count(comparison.older)),
-                t.muted,
-                t.muted_foreground,
-            ));
-        }
-        if comparison.diff_paths.is_empty() {
-            bar = bar.child(
-                div()
-                    .id(("compare-all-match", pane))
-                    .role(Role::Group)
-                    .aria_label(t!("All match"))
-                    .test_support()
-                    .flex_none()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(Tone::Emerald.bar_text(dark))
-                    .child(t!("All match")),
-            );
-        }
-        bar = bar.child(
-            div()
-                .id(("compare-same", pane))
-                .role(Role::Group)
-                .aria_label(t!("{n} same", n = count(comparison.same)))
-                .test_support()
-                .flex_none()
-                .text_color(t.muted_foreground)
-                .child(t!("· {n} same", n = count(comparison.same))),
-        );
-        if info.running {
-            bar = bar.child(
-                div()
-                    .id(("compare-deeper", pane))
-                    .role(Role::Group)
-                    .aria_label(t!("Comparing deeper"))
-                    .test_support()
-                    .flex_none()
-                    .child(Spinner::new().xsmall().color(t.primary)),
-            );
-        }
-        if !info.error.is_empty() {
-            let why = SharedString::from(info.error.clone());
-            let tip = why.clone();
-            bar = bar.child(
-                div()
-                    .id(("compare-error", pane))
-                    .role(Role::Group)
-                    .aria_label(t!("Couldn't compare deeper: {error}", error = info.error))
-                    .test_support()
-                    .min_w_0()
-                    .max_w_full()
-                    .truncate()
-                    .text_color(t.destructive)
-                    .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
-                    .child(isolate(t!("Couldn't compare deeper: {error}", error = why))),
-            );
-        }
+        let bar = bar
+            .children(tallies(comparison, pane, &t))
+            .children(deeper_notes(&info.deeper, pane, &t));
 
-        // The options button, with a dot while anything beyond the plain comparison is on.
-        let probe = self.options_at.clone();
-        let dot = options.comparing_more().then(|| {
-            let dot = div()
-                .absolute()
-                .top(px(-2.))
-                .size(rems(0.375))
-                .rounded_full()
-                .bg(t.primary);
-            if i18n::is_rtl() {
-                dot.left(px(-2.))
-            } else {
-                dot.right(px(-2.))
-            }
-        });
-        let sliders = pill(cx, &t, ("compare-options", pane), false)
-            .icon(IconName::SlidersHorizontal)
-            .custom(
-                ButtonCustomVariant::new(cx)
-                    .color(hsla(0., 0., 0., 0.))
-                    .foreground(if options.comparing_more() {
-                        t.primary
-                    } else {
-                        t.muted_foreground
-                    })
-                    .hover(t.accent)
-                    .active(t.accent),
-            )
-            .accessibility_label(t!("Compare options"))
-            .tooltip(t!(
-                "Compare subfolders too, file contents, or show only the differences"
-            ))
-            .on_click(cx.listener(|this, _, window, cx| this.open_menu(window, cx)));
-        let sliders = div().relative().flex_none().child(sliders).children(dot).child(
-            canvas(move |bounds, _, _| probe.set(Some(bounds)), |_, (), _, _| {})
-                .absolute()
-                .size_full(),
-        );
+        let sliders = self.options_button(&options, &t, cx);
 
         let differences = comparison.diff_paths.len();
         let select = pill(cx, &t, ("compare-select", pane), false)
-            .label(t!("Select differences ({n})", n = count(differences)))
+            .label(t!("Select differences ({n})", n = format_count(differences)))
             .tooltip(t!("Select all items that differ in this pane"))
             .disabled(differences == 0)
             .on_click(cx.listener(|this, _, _, cx| this.select_differences(cx)));
@@ -804,18 +867,22 @@ impl CompareBar {
         // The left pane's Sync points at the other pane, wherever that is on screen.
         let toward = if (pane == 0) == i18n::is_rtl() { "←" } else { "→" };
         let sync_label: SharedString = if pane == 0 {
-            t!("Sync {n} →", n = count(info.sync_count)).replace('→', toward).into()
+            t!("Sync {n} →", n = format_count(info.sync.count))
+                .replace('→', toward)
+                .into()
         } else {
-            t!("← Sync {n}", n = count(info.sync_count)).replace('←', toward).into()
+            t!("← Sync {n}", n = format_count(info.sync.count))
+                .replace('←', toward)
+                .into()
         };
         let sync = pill(cx, &t, ("compare-sync", pane), true)
             .label(sync_label)
-            .tooltip(if info.deep_sync {
+            .tooltip(if info.sync.deep {
                 t!("Copy what's missing or newer here, in subfolders too, to the other pane")
             } else {
                 t!("Copy unique and newer items from this pane to the other pane")
             })
-            .disabled(!info.other_writable || info.sync_count == 0)
+            .disabled(!info.sync.other_writable || info.sync.count == 0)
             .on_click(cx.listener(|this, _, _, cx| this.sync(cx)));
 
         let end = end_group()

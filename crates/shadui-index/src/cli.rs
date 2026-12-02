@@ -4,7 +4,7 @@ use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::proto::{SearchRequest, UsageRequest};
 use crate::query::{Excludes, Filters, NameMatcher};
-use crate::tree::{ROOT, Rec, Search};
+use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use std::fmt::Write as _;
@@ -514,117 +514,138 @@ fn bench(args: &[String]) -> i32 {
     }
     let excludes = Excludes::new(&["node_modules".into(), ".git".into()]);
     for letter in drives {
-        let volume = match Volume::open(letter) {
-            Ok(volume) => volume,
-            Err(e) => {
-                eprintln!("{letter}: {e}");
-                continue;
-            }
-        };
-        let started = Instant::now();
-        let mut tree = match volume.scan(&|_, _| true) {
-            Ok(tree) => tree,
-            Err(e) => {
-                eprintln!("{letter}: {e}");
-                continue;
-            }
-        };
-        let scan = ms(started);
-        let stats = tree.stats();
-        println!(
-            "{letter}: read the MFT ({} records) in {scan:.0} ms",
-            tree.record_count()
-        );
-        println!(
-            "    {} files, {} folders, {} names, {} MB in memory",
-            stats.files,
-            stats.folders,
-            stats.names,
-            stats.memory >> 20
-        );
-
-        let path = std::env::temp_dir().join(format!("shadui-index-bench-{letter}.idx"));
-        let started = Instant::now();
-        let meta = snapshot::Meta {
-            volume_serial: volume.serial,
-            ..Default::default()
-        };
-        if let Err(e) = snapshot::save(&path, &tree, &meta) {
-            eprintln!("    snapshot: {e}");
-        } else {
-            let saved = ms(started);
-            let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
-            let started = Instant::now();
-            let loaded = snapshot::load(&path).is_ok();
-            println!(
-                "    snapshot: {} MB, saved in {saved:.0} ms, loaded in {:.0} ms{}",
-                bytes >> 20,
-                ms(started),
-                if loaded { "" } else { " (FAILED)" }
-            );
-            let _ = std::fs::remove_file(&path);
-        }
-
-        let started = Instant::now();
-        tree.recompute_totals();
-        println!("    recounting every folder total: {:.0} ms", ms(started));
-        let started = Instant::now();
-        let (total, children) = (tree.rec(ROOT).map_or(0, Rec::size), tree.child_dirs(ROOT));
-        println!(
-            "    folder sizes of {letter}:\\ ({} folders, {} GB): {:.3} ms",
-            children.len(),
-            total >> 30,
-            ms(started)
-        );
-        for depth in [2, 4, 6] {
-            let mut times = Vec::new();
-            let mut items = 0;
-            for _ in 0..11 {
-                let started = Instant::now();
-                items = tree.usage(ROOT, depth, 20_000).0.len();
-                times.push(ms(started));
-            }
-            let (median, p95) = median_p95(times);
-            println!(
-                "    disk-usage map of {letter}:\\, {depth} levels ({items} items): median {median:.1} ms, p95 {p95:.1} ms"
-            );
-        }
-
-        println!("    query (app defaults: no hidden, skip node_modules/.git, max 50k)   matches   median    p95");
-        let queries = [
-            "kernel32.dll",
-            "report",
-            ".pdf",
-            "*.dll",
-            "budget 2026",
-            "zzqxjv",
-            "résumé",
-            "e",
-        ];
-        for query in queries {
-            let matcher = NameMatcher::new(query).expect("the bench's own queries are well formed");
-            let search = Search {
-                matcher: &matcher,
-                filters: &Filters::default(),
-                now: 0,
-                scope: ROOT,
-                hidden: false,
-                excludes: &excludes,
-            };
-            let mut times = Vec::new();
-            let mut found = 0;
-            for round in 0..24 {
-                let started = Instant::now();
-                let (frames, matched) = engine::collect_hits(&tree, letter, &search, 50_000);
-                std::hint::black_box(frames);
-                if round >= 3 {
-                    times.push(ms(started));
-                }
-                found = matched;
-            }
-            let (median, p95) = median_p95(times);
-            println!("    {query:<66} {found:>9} {median:>7.1}ms {p95:>6.1}ms");
-        }
+        bench_drive(letter, &excludes);
     }
     0
+}
+
+/// Times indexing one drive, saving and loading its snapshot, its folder sizes and the queries.
+fn bench_drive(letter: char, excludes: &Excludes) {
+    let volume = match Volume::open(letter) {
+        Ok(volume) => volume,
+        Err(e) => {
+            eprintln!("{letter}: {e}");
+            return;
+        }
+    };
+    let started = Instant::now();
+    let mut tree = match volume.scan(&|_, _| true) {
+        Ok(tree) => tree,
+        Err(e) => {
+            eprintln!("{letter}: {e}");
+            return;
+        }
+    };
+    let scan = ms(started);
+    let stats = tree.stats();
+    println!(
+        "{letter}: read the MFT ({} records) in {scan:.0} ms",
+        tree.record_count()
+    );
+    println!(
+        "    {} files, {} folders, {} names, {} MB in memory",
+        stats.files,
+        stats.folders,
+        stats.names,
+        stats.memory >> 20
+    );
+
+    bench_snapshot(letter, &volume, &tree);
+    bench_folder_sizes(letter, &mut tree);
+    bench_queries(letter, &tree, excludes);
+}
+
+/// Times saving the snapshot of a scanned drive and loading it back.
+fn bench_snapshot(letter: char, volume: &Volume, tree: &Tree) {
+    let path = std::env::temp_dir().join(format!("shadui-index-bench-{letter}.idx"));
+    let started = Instant::now();
+    let meta = snapshot::Meta {
+        volume_serial: volume.serial,
+        ..Default::default()
+    };
+    if let Err(e) = snapshot::save(&path, tree, &meta) {
+        eprintln!("    snapshot: {e}");
+        return;
+    }
+    let saved = ms(started);
+    let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+    let started = Instant::now();
+    let loaded = snapshot::load(&path).is_ok();
+    println!(
+        "    snapshot: {} MB, saved in {saved:.0} ms, loaded in {:.0} ms{}",
+        bytes >> 20,
+        ms(started),
+        if loaded { "" } else { " (FAILED)" }
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Times recounting the folder totals and building the disk-usage map at several depths.
+fn bench_folder_sizes(letter: char, tree: &mut Tree) {
+    let started = Instant::now();
+    tree.recompute_totals();
+    println!("    recounting every folder total: {:.0} ms", ms(started));
+    let started = Instant::now();
+    let (total, children) = (tree.rec(ROOT).map_or(0, Rec::size), tree.child_dirs(ROOT));
+    println!(
+        "    folder sizes of {letter}:\\ ({} folders, {} GB): {:.3} ms",
+        children.len(),
+        total >> 30,
+        ms(started)
+    );
+    for depth in [2, 4, 6] {
+        let mut times = Vec::new();
+        let mut items = 0;
+        for _ in 0..11 {
+            let started = Instant::now();
+            items = tree.usage(ROOT, depth, 20_000).0.len();
+            times.push(ms(started));
+        }
+        let (median, p95) = median_p95(times);
+        println!(
+            "    disk-usage map of {letter}:\\, {depth} levels ({items} items): median {median:.1} ms, p95 {p95:.1} ms"
+        );
+    }
+}
+
+/// Times a fixed set of name searches over a scanned drive, with the app's defaults.
+fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
+    println!("    query (app defaults: no hidden, skip node_modules/.git, max 50k)   matches   median    p95");
+    let queries = [
+        "kernel32.dll",
+        "report",
+        ".pdf",
+        "*.dll",
+        "budget 2026",
+        "zzqxjv",
+        "résumé",
+        "e",
+    ];
+    for query in queries {
+        let Some(matcher) = NameMatcher::new(query) else {
+            eprintln!("    {query}: not a valid query");
+            continue;
+        };
+        let search = Search {
+            matcher: &matcher,
+            filters: &Filters::default(),
+            now: 0,
+            scope: ROOT,
+            hidden: false,
+            excludes,
+        };
+        let mut times = Vec::new();
+        let mut found = 0;
+        for round in 0..24 {
+            let started = Instant::now();
+            let (hits, matched) = engine::collect_hits(tree, letter, &search, 50_000);
+            std::hint::black_box(hits);
+            if round >= 3 {
+                times.push(ms(started));
+            }
+            found = matched;
+        }
+        let (median, p95) = median_p95(times);
+        println!("    {query:<66} {found:>9} {median:>7.1}ms {p95:>6.1}ms");
+    }
 }

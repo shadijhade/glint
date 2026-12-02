@@ -375,35 +375,17 @@ fn forget_recycled(recycled: &str) {
     }
 }
 
-/// Does one file operation with the shell's own copy engine, its progress and its questions.
+/// Queues what `op` does on `fo`, and says whether there is anything to do (moving files into the
+/// folder they're in is nothing).
 ///
 /// # Safety
-/// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
-/// handle.
-unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
-    // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
-    // caller's.
+/// Must be called on a thread in a single-threaded COM apartment, with an engine made on it.
+unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
+    // SAFETY: COM calls on this thread's apartment, on the engine the caller made.
     unsafe {
-        // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
         let restoring = matches!(op, FileOp::Restore { .. });
-        let purging = matches!(op, FileOp::Purge { .. });
-        let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
-        if owner != 0 {
-            fo.SetOwnerWindow(hwnd(owner))?;
-        }
-        let track = ComObject::new(Track::default());
-        let cookie = fo.Advise(&track.to_interface::<IFileOperationProgressSink>())?;
         let sink = None::<&IFileOperationProgressSink>;
         let none = FILEOPERATION_FLAGS(0);
-        // The items asked for: the engine reports what's inside folders too.
-        let asked: Vec<String> = match &op {
-            FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
-            FileOp::Rename { path, .. } => vec![path.clone()],
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
-                items.iter().map(|b| b.path.clone()).collect()
-            }
-        };
         match op {
             FileOp::MoveBack { items } | FileOp::Restore { items } => {
                 fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
@@ -453,11 +435,7 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
             FileOp::Move { sources, dest } => {
                 let sources: Vec<String> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
                 if sources.is_empty() {
-                    let _ = fo.Unadvise(cookie);
-                    return Ok(Performed {
-                        completed: true,
-                        items: Vec::new(),
-                    });
+                    return Ok(false);
                 }
                 fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
                 let folder = item(&dest)?;
@@ -485,6 +463,44 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
                 fo.SetOperationFlags(FOF_ALLOWUNDO)?;
                 fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)?;
             }
+        }
+        Ok(true)
+    }
+}
+
+/// Does one file operation with the shell's own copy engine, its progress and its questions.
+///
+/// # Safety
+/// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
+/// handle.
+unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
+    // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
+    // caller's.
+    unsafe {
+        // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
+        let restoring = matches!(op, FileOp::Restore { .. });
+        let purging = matches!(op, FileOp::Purge { .. });
+        let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
+        if owner != 0 {
+            fo.SetOwnerWindow(hwnd(owner))?;
+        }
+        let track = ComObject::new(Track::default());
+        let cookie = fo.Advise(&track.to_interface::<IFileOperationProgressSink>())?;
+        // The items asked for: the engine reports what's inside folders too.
+        let asked: Vec<String> = match &op {
+            FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
+            FileOp::Rename { path, .. } => vec![path.clone()],
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+                items.iter().map(|b| b.path.clone()).collect()
+            }
+        };
+        if !queue(&fo, op)? {
+            let _ = fo.Unadvise(cookie);
+            return Ok(Performed {
+                completed: true,
+                items: Vec::new(),
+            });
         }
         let done = Arc::new((Mutex::new(false), Condvar::new()));
         let raiser = raise_new_dialogs(done.clone());
@@ -1084,61 +1100,60 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
     }
 }
 
-/// Draws the translucent rounded drag card, optional stacked back-card, centered icon/thumbnail,
-/// and multi-item count pill into a `side × side` premultiplied BGRA buffer.
-pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: usize, ih: usize, count: usize) {
-    let blend = |canvas: &mut [u8], x: usize, y: usize, b: u8, g: u8, r: u8, a: u8| {
-        if x >= side || y >= side || a == 0 {
-            return;
-        }
-        let idx = (y * side + x) * 4;
-        let inv = 255 - u32::from(a);
-        // Source is straight (r, g, b, a); convert to premultiplied and over-blend.
-        let sb = (u32::from(b) * u32::from(a) + 127) / 255;
-        let sg = (u32::from(g) * u32::from(a) + 127) / 255;
-        let sr = (u32::from(r) * u32::from(a) + 127) / 255;
-        canvas[idx] = (sb + (u32::from(canvas[idx]) * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 1] = (sg + (u32::from(canvas[idx + 1]) * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 2] = (sr + (u32::from(canvas[idx + 2]) * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 3] = (u32::from(a) + (u32::from(canvas[idx + 3]) * inv + 127) / 255).min(255) as u8;
-    };
+/// A straight (blue, green, red, alpha) colour.
+type Bgra = (u8, u8, u8, u8);
 
-    let rounded_rect = |canvas: &mut [u8],
-                        x0: usize,
-                        y0: usize,
-                        w: usize,
-                        h: usize,
-                        rad: f32,
-                        fill: (u8, u8, u8, u8),
-                        border: (u8, u8, u8, u8)| {
-        for y in y0..y0 + h {
-            for x in x0..x0 + w {
-                let lx = (x - x0) as f32 + 0.5;
-                let ly = (y - y0) as f32 + 0.5;
-                let dx = (lx - rad).max(0.0).max(lx - (w as f32 - rad));
-                let dy = (ly - rad).max(0.0).max(ly - (h as f32 - rad));
-                let dist = (dx * dx + dy * dy).sqrt() - rad;
-                if dist <= 0.5 {
-                    let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
-                    let inner = (dist + 1.0).clamp(0.0, 1.0);
-                    let b = saturating_u8(f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner);
-                    let g = saturating_u8(f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner);
-                    let r = saturating_u8(f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner);
-                    let a = saturating_u8((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov);
-                    blend(canvas, x, y, b, g, r, a);
-                }
+/// Over-blends `color` onto the pixel at (`x`, `y`) of a `side` wide premultiplied BGRA buffer; a
+/// pixel outside it, or one with no alpha, is left alone.
+fn blend(canvas: &mut [u8], side: usize, x: usize, y: usize, color: Bgra) {
+    let (b, g, r, a) = color;
+    if x >= side || y >= side || a == 0 {
+        return;
+    }
+    let idx = (y * side + x) * 4;
+    let inv = 255 - u32::from(a);
+    // Source is straight (r, g, b, a); convert to premultiplied and over-blend.
+    let sb = (u32::from(b) * u32::from(a) + 127) / 255;
+    let sg = (u32::from(g) * u32::from(a) + 127) / 255;
+    let sr = (u32::from(r) * u32::from(a) + 127) / 255;
+    canvas[idx] = (sb + (u32::from(canvas[idx]) * inv + 127) / 255).min(255) as u8;
+    canvas[idx + 1] = (sg + (u32::from(canvas[idx + 1]) * inv + 127) / 255).min(255) as u8;
+    canvas[idx + 2] = (sr + (u32::from(canvas[idx + 2]) * inv + 127) / 255).min(255) as u8;
+    canvas[idx + 3] = (u32::from(a) + (u32::from(canvas[idx + 3]) * inv + 127) / 255).min(255) as u8;
+}
+
+/// Draws the rounded rectangle `(x0, y0, w, h)` with corner radius `rad`, `fill` inside and `border`
+/// at its edge, anti-aliased.
+fn rounded_rect(
+    canvas: &mut [u8],
+    side: usize,
+    (x0, y0, w, h): (usize, usize, usize, usize),
+    rad: f32,
+    fill: Bgra,
+    border: Bgra,
+) {
+    for y in y0..y0 + h {
+        for x in x0..x0 + w {
+            let lx = (x - x0) as f32 + 0.5;
+            let ly = (y - y0) as f32 + 0.5;
+            let dx = (lx - rad).max(0.0).max(lx - (w as f32 - rad));
+            let dy = (ly - rad).max(0.0).max(ly - (h as f32 - rad));
+            let dist = (dx * dx + dy * dy).sqrt() - rad;
+            if dist <= 0.5 {
+                let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
+                let inner = (dist + 1.0).clamp(0.0, 1.0);
+                let b = saturating_u8(f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner);
+                let g = saturating_u8(f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner);
+                let r = saturating_u8(f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner);
+                let a = saturating_u8((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov);
+                blend(canvas, side, x, y, (b, g, r, a));
             }
         }
-    };
-
-    // Back stacked card when dragging multiple items.
-    if count > 1 {
-        rounded_rect(canvas, 18, 8, 68, 68, 10.0, (42, 42, 46, 175), (120, 120, 130, 195));
     }
-    // Main translucent card.
-    rounded_rect(canvas, 10, 14, 68, 68, 10.0, (32, 32, 36, 215), (110, 110, 120, 225));
+}
 
-    // Center the item's thumbnail/icon inside the main card (10..78, 14..82).
+/// Draws the `iw` × `ih` straight BGRA `icon`, centered inside the main card (10..78, 14..82).
+fn draw_card_icon(canvas: &mut [u8], side: usize, icon: &[u8], iw: usize, ih: usize) {
     let ox = 10 + (68usize.saturating_sub(iw)) / 2;
     let oy = 14 + (68usize.saturating_sub(ih)) / 2;
     for y in 0..ih.min(68) {
@@ -1166,43 +1181,71 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
             canvas[d + 3] = (sa + (u32::from(canvas[d + 3]) * inv + 127) / 255).min(255) as u8;
         }
     }
+}
 
-    // Count pill badge in the bottom-right corner when dragging multiple items.
-    if count > 1 {
-        let label = if count > 99 {
-            "99+".to_string()
-        } else {
-            count.to_string()
-        };
-        let chars: Vec<char> = label.chars().collect();
-        let text_w = chars.len() * 6 - 1;
-        let pill_w = (text_w + 10).max(20);
-        let pill_h = 17;
-        let px = (78 + 8usize).saturating_sub(pill_w);
-        let py = 82 - pill_h + 6;
-        // Glint pink accent (#db2777 -> BGR: 119, 39, 219).
-        rounded_rect(
-            canvas,
-            px,
-            py,
-            pill_w,
-            pill_h,
-            8.5,
-            (119, 39, 219, 248),
-            (255, 255, 255, 220),
-        );
-        let tx = px + (pill_w - text_w) / 2;
-        let ty = py + (pill_h - 7) / 2;
-        for (i, ch) in chars.into_iter().enumerate() {
-            let glyph = digit_glyph(ch);
-            for (row, &bits) in glyph.iter().enumerate() {
-                for col in 0..5 {
-                    if (bits >> (4 - col)) & 1 != 0 {
-                        blend(canvas, tx + i * 6 + col, ty + row, 255, 255, 255, 255);
-                    }
+/// Draws the pill with the number of items (99+ past 99) in the bottom-right corner of the card.
+fn draw_count_pill(canvas: &mut [u8], side: usize, count: usize) {
+    let label = if count > 99 {
+        "99+".to_string()
+    } else {
+        count.to_string()
+    };
+    let chars: Vec<char> = label.chars().collect();
+    let text_w = chars.len() * 6 - 1;
+    let pill_w = (text_w + 10).max(20);
+    let pill_h = 17;
+    let px = (78 + 8usize).saturating_sub(pill_w);
+    let py = 82 - pill_h + 6;
+    // Glint pink accent (#db2777 -> BGR: 119, 39, 219).
+    rounded_rect(
+        canvas,
+        side,
+        (px, py, pill_w, pill_h),
+        8.5,
+        (119, 39, 219, 248),
+        (255, 255, 255, 220),
+    );
+    let tx = px + (pill_w - text_w) / 2;
+    let ty = py + (pill_h - 7) / 2;
+    for (i, ch) in chars.into_iter().enumerate() {
+        let glyph = digit_glyph(ch);
+        for (row, &bits) in glyph.iter().enumerate() {
+            for col in 0..5 {
+                if (bits >> (4 - col)) & 1 != 0 {
+                    blend(canvas, side, tx + i * 6 + col, ty + row, (255, 255, 255, 255));
                 }
             }
         }
+    }
+}
+
+/// Draws the translucent rounded drag card, optional stacked back-card, centered icon/thumbnail,
+/// and multi-item count pill into a `side × side` premultiplied BGRA buffer.
+pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: usize, ih: usize, count: usize) {
+    // Back stacked card when dragging multiple items.
+    if count > 1 {
+        rounded_rect(
+            canvas,
+            side,
+            (18, 8, 68, 68),
+            10.0,
+            (42, 42, 46, 175),
+            (120, 120, 130, 195),
+        );
+    }
+    // Main translucent card.
+    rounded_rect(
+        canvas,
+        side,
+        (10, 14, 68, 68),
+        10.0,
+        (32, 32, 36, 215),
+        (110, 110, 120, 225),
+    );
+    draw_card_icon(canvas, side, icon, iw, ih);
+    // Count pill badge in the bottom-right corner when dragging multiple items.
+    if count > 1 {
+        draw_count_pill(canvas, side, count);
     }
 }
 

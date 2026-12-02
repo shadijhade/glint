@@ -204,9 +204,7 @@ fn info() -> SearchInfo {
         tab: TabId(1),
         query: "report".into(),
         scope: "C:\\a".into(),
-        running: false,
-        fuzzy: false,
-        limited: false,
+        outcome: Outcome::default(),
         saved: false,
         max_results: 50_000,
         inside_offered: false,
@@ -232,7 +230,13 @@ fn the_search_bar_while_it_runs_has_a_spinner_and_stop_ends_the_search(cx: &mut 
     let (live, _task) = rig.start("rep");
     live.try_send(Found::Started { engine: "fd".into() }).expect("open");
     settle(&mut rig.visual);
-    assert!(matches!(rig.bar(0), Bar::Search(SearchInfo { running: true, .. })));
+    assert!(matches!(
+        rig.bar(0),
+        Bar::Search(SearchInfo {
+            outcome: Outcome { running: true, .. },
+            ..
+        })
+    ));
     // A spinner (not the magnifier), the words, Save, Stop and Close.
     assert!(rig.there(("pane-search-spinner", 0)));
     assert_eq!(rig.label_of(("pane-search-spinner", 0)).as_deref(), Some("Searching"));
@@ -346,7 +350,13 @@ fn close_matches_are_said_when_nothing_matched_as_typed(cx: &mut TestAppContext)
     .expect("open");
     settle(&mut rig.visual);
     task.detach();
-    assert!(matches!(rig.bar(0), Bar::Search(SearchInfo { fuzzy: true, .. })));
+    assert!(matches!(
+        rig.bar(0),
+        Bar::Search(SearchInfo {
+            outcome: Outcome { fuzzy: true, .. },
+            ..
+        })
+    ));
     assert_eq!(
         rig.label_of(("pane-search-text", 0)).as_deref(),
         Some("Close matches for “repotr” in a and its subfolders")
@@ -683,7 +693,13 @@ fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {
     };
     assert_eq!(search_words(&this_pc, false).0, "Results for “report” in all drives");
 
-    let fuzzy = SearchInfo { fuzzy: true, ..info() };
+    let fuzzy = SearchInfo {
+        outcome: Outcome {
+            fuzzy: true,
+            ..Outcome::default()
+        },
+        ..info()
+    };
     assert_eq!(
         search_words(&fuzzy, false).0,
         "Close matches for “report” in a and its subfolders"

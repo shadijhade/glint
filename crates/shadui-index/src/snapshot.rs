@@ -265,9 +265,104 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
     le::u64_at(bytes, at).expect(WITHIN)
 }
 
+/// Checks that everything the index will follow stays in bounds.
+fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &IdMap) -> Result<(), LoadError> {
+    const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
+    // Everything the index will follow must stay in bounds, whatever the file says.
+    let valid_link = |id: u32| id == NONE || (id as usize) < link_list.len();
+    if !rec_list.iter().all(|r| valid_link(r.first_link)) {
+        return Err(LoadError::Damaged("a record points past its links"));
+    }
+    if !next_names.values().all(|&next| valid_link(next)) {
+        return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
+    }
+    for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
+        let name_end = link.name as usize + usize::from(link.len);
+        let folded_ok = link.flags & LINK_FOLDED == 0
+            || le::u16_at(arena, name_end).is_some_and(|len| name_end + 2 + usize::from(len) <= arena.len());
+        let ok = (link.rec as usize) < rec_list.len()
+            && (link.parent == NONE || (link.parent as usize) < rec_list.len())
+            && arena
+                .get(link.name as usize..name_end)
+                .is_some_and(|name| std::str::from_utf8(name).is_ok())
+            && folded_ok;
+        if !ok {
+            return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
+        }
+    }
+    // Each record's names are a chain of its own links in use, with an end: anything else would
+    // send the index off the end of its links, or round in circles.
+    for (n, rec) in rec_list.iter().enumerate() {
+        let (mut id, mut steps) = (rec.first_link, 0);
+        while id != NONE {
+            let its_own = link_list
+                .get(id as usize)
+                .is_some_and(|link| link.flags & LINK_USED != 0 && link.rec as usize == n);
+            if !its_own || steps == link_list.len() {
+                return Err(LoadError::Damaged("its names are tangled"));
+            }
+            (id, steps) = (next_names.get(&id).copied().unwrap_or(NONE), steps + 1);
+        }
+    }
+    Ok(())
+}
+
+/// What a snapshot's header says.
+struct Header {
+    meta: Meta,
+    format: u32,
+    /// How many days of growth marks the snapshot keeps.
+    horizon: u32,
+    recs: usize,
+    links: usize,
+    names: usize,
+    marks: usize,
+    notes: usize,
+}
+
+impl Header {
+    /// Reads the header of a snapshot of `len` bytes, and checks that its counts add up to `len`.
+    fn parse(h: &[u8], len: u64) -> Result<Header, LoadError> {
+        let format = u32_in(h, 8);
+        if !h.starts_with(MAGIC) || ![FORMAT, UNSHARED].contains(&format) {
+            return Err(LoadError::Format);
+        }
+        let meta = Meta {
+            volume_serial: u64_in(h, 16),
+            journal_id: u64_in(h, 24),
+            next_usn: u64_in(h, 32).cast_signed(),
+            saved_at: u64_in(h, 40).cast_signed(),
+        };
+        let count = |at| usize::try_from(u64_in(h, at)).map_err(|_| LoadError::Size);
+        let (recs, links, names) = (count(48)?, count(56)?, count(64)?);
+        let (marks, notes) = (count(72)?, count(80)?);
+        let body = recs.checked_mul(REC).and_then(|r| {
+            let growth = marks.checked_mul(MARK)?.checked_add(notes.checked_mul(NOTE)?)?;
+            links
+                .checked_mul(LINK)?
+                .checked_add(r)?
+                .checked_add(names)?
+                .checked_add(growth)
+        });
+        // (So nothing below makes room for more than the file holds.)
+        if body.and_then(|b| b.checked_add(HEADER + 8)).map(|n| n as u64) != Some(len) {
+            return Err(LoadError::Size);
+        }
+        Ok(Header {
+            meta,
+            format,
+            horizon: u32_in(h, 12),
+            recs,
+            links,
+            names,
+            marks,
+            notes,
+        })
+    }
+}
+
 /// A snapshot of `len` bytes from `from`.
 fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError> {
-    const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     let mut input = Input {
         from,
         sum: Checksum::default(),
@@ -277,32 +372,16 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     }
     let mut header = [0u8; HEADER];
     input.fill(&mut header)?;
-    let h = &header[..];
-    let format = u32_in(h, 8);
-    if !h.starts_with(MAGIC) || ![FORMAT, UNSHARED].contains(&format) {
-        return Err(LoadError::Format);
-    }
-    let meta = Meta {
-        volume_serial: u64_in(h, 16),
-        journal_id: u64_in(h, 24),
-        next_usn: u64_in(h, 32).cast_signed(),
-        saved_at: u64_in(h, 40).cast_signed(),
-    };
-    let count = |at| usize::try_from(u64_in(h, at)).map_err(|_| LoadError::Size);
-    let (recs, links, names) = (count(48)?, count(56)?, count(64)?);
-    let (marks, notes) = (count(72)?, count(80)?);
-    let body = recs.checked_mul(REC).and_then(|r| {
-        let growth = marks.checked_mul(MARK)?.checked_add(notes.checked_mul(NOTE)?)?;
-        links
-            .checked_mul(LINK)?
-            .checked_add(r)?
-            .checked_add(names)?
-            .checked_add(growth)
-    });
-    // (So nothing below makes room for more than the file holds.)
-    if body.and_then(|b| b.checked_add(HEADER + 8)).map(|n| n as u64) != Some(len) {
-        return Err(LoadError::Size);
-    }
+    let Header {
+        meta,
+        format,
+        horizon,
+        recs,
+        links,
+        names,
+        marks,
+        notes,
+    } = Header::parse(&header, len)?;
 
     let rec_list = input.items(recs, REC, |_, b| {
         Rec::new(
@@ -351,47 +430,12 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
         return Err(LoadError::Checksum);
     }
     // Notes that don't hang together only cost what grew: the index itself is fine.
-    let growth = u16::try_from(u32_in(h, 12))
+    let growth = u16::try_from(horizon)
         .ok()
         .and_then(|horizon| Growth::from_parts(horizon, mark_list, note_list))
         .unwrap_or_default();
 
-    // Everything the index will follow must stay in bounds, whatever the file says.
-    let valid_link = |id: u32| id == NONE || (id as usize) < link_list.len();
-    if !rec_list.iter().all(|r| valid_link(r.first_link)) {
-        return Err(LoadError::Damaged("a record points past its links"));
-    }
-    if !next_names.values().all(|&next| valid_link(next)) {
-        return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
-    }
-    for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
-        let name_end = link.name as usize + usize::from(link.len);
-        let folded_ok = link.flags & LINK_FOLDED == 0
-            || le::u16_at(&arena, name_end).is_some_and(|len| name_end + 2 + usize::from(len) <= arena.len());
-        let ok = (link.rec as usize) < rec_list.len()
-            && (link.parent == NONE || (link.parent as usize) < rec_list.len())
-            && arena
-                .get(link.name as usize..name_end)
-                .is_some_and(|name| std::str::from_utf8(name).is_ok())
-            && folded_ok;
-        if !ok {
-            return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
-        }
-    }
-    // Each record's names are a chain of its own links in use, with an end: anything else would
-    // send the index off the end of its links, or round in circles.
-    for (n, rec) in rec_list.iter().enumerate() {
-        let (mut id, mut steps) = (rec.first_link, 0);
-        while id != NONE {
-            let its_own = link_list
-                .get(id as usize)
-                .is_some_and(|link| link.flags & LINK_USED != 0 && link.rec as usize == n);
-            if !its_own || steps == link_list.len() {
-                return Err(LoadError::Damaged("its names are tangled"));
-            }
-            (id, steps) = (next_names.get(&id).copied().unwrap_or(NONE), steps + 1);
-        }
-    }
+    check_links(&rec_list, &link_list, &arena, &next_names)?;
     let mut tree = Tree::from_parts(rec_list, link_list, arena, next_names);
     if format == UNSHARED {
         tree.compact();
@@ -406,6 +450,7 @@ mod tests {
     use crate::query::{Excludes, Filters, NameMatcher};
     use crate::tree::{ROOT, RecordState, Search, make_ref};
     use std::collections::HashMap;
+    use std::path::PathBuf;
 
     fn sample() -> Tree {
         let mut tree = Tree::default();
@@ -450,17 +495,27 @@ mod tests {
         tree
     }
 
-    #[test]
-    fn round_trips_and_rejects_damage() {
-        let dir = std::env::temp_dir().join(format!("shadui-index-snapshot-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("C.idx");
-        let meta = Meta {
+    fn sample_meta() -> Meta {
+        Meta {
             volume_serial: 0xABCD,
             journal_id: 7,
             next_usn: 123_456,
             saved_at: 1,
-        };
+        }
+    }
+
+    /// An empty folder for one test's snapshot.
+    fn scratch_dir(test: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shadui-index-snapshot-{}-{test}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn round_trips() {
+        let dir = scratch_dir("round-trips");
+        let path = dir.join("C.idx");
+        let meta = sample_meta();
         let mut tree = sample();
         // A mark, then a.txt grows: its folder's size before is noted.
         tree.growth.mark(1, 42);
@@ -519,13 +574,34 @@ mod tests {
         assert_eq!(loaded.rec(20).unwrap().size(), 50);
         assert_eq!(loaded.growth.last().map(|m| (m.at, m.total)), Some((1, 42)));
         assert_eq!(loaded.growth.then(20, 1, 0, 50), Some(42));
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
+    #[test]
+    fn damaged_snapshots_are_refused() {
+        let dir = scratch_dir("damaged");
+        let path = dir.join("C.idx");
+        save(&path, &sample(), &sample_meta()).unwrap();
         let mut bytes = fs::read(&path).unwrap();
         bytes[HEADER + 3] ^= 1;
         assert!(matches!(decode(&bytes), Err(LoadError::Checksum)));
         assert!(decode(&bytes[..bytes.len() - 1]).is_err());
         assert!(decode(b"nothing").is_err());
-        // A snapshot from before names were shared still loads, and shares them.
+        // A snapshot whose checksum is right but whose names go round in circles is refused.
+        let mut looped = sample();
+        let first = looped.recs[21].first_link;
+        looped.next_names.insert(first, first);
+        save(&path, &looped, &sample_meta()).unwrap();
+        assert!(matches!(load(&path), Err(LoadError::Damaged("its names are tangled"))));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn snapshots_from_before_names_were_shared_still_load() {
+        let dir = scratch_dir("unshared");
+        let path = dir.join("C.idx");
+        let meta = sample_meta();
+        let excludes = Excludes::default();
         let mut twice = sample();
         twice.set_record(
             23,
@@ -561,12 +637,6 @@ mod tests {
             .collect();
         paths.sort();
         assert_eq!(paths, ["a.txt", r"Üsers\a.txt"]);
-        // A snapshot whose checksum is right but whose names go round in circles is refused.
-        let mut looped = sample();
-        let first = looped.recs[21].first_link;
-        looped.next_names.insert(first, first);
-        save(&path, &looped, &meta).unwrap();
-        assert!(matches!(load(&path), Err(LoadError::Damaged("its names are tangled"))));
         fs::remove_dir_all(&dir).unwrap();
     }
 

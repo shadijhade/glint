@@ -171,9 +171,18 @@ fn what_is_offered_follows_the_tab() {
     assert!(ids(&one_tab).contains(&"view-grid"));
     let many = Inputs {
         tabs: 3,
-        dual: true,
-        can_back: true,
-        grid: true,
+        panes: Panes {
+            dual: true,
+            ..Panes::default()
+        },
+        history: History {
+            can_back: true,
+            ..History::default()
+        },
+        view: View {
+            grid: true,
+            ..View::default()
+        },
         tab: Some(crate::explorer::TabId(1)),
         ..inputs()
     };
@@ -285,12 +294,23 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
     use gpui_kit::assets::AllAssets;
     let mut shown = commands::all(&Inputs {
         tabs: 3,
-        dual: true,
-        can_back: true,
-        can_forward: true,
-        can_reopen: true,
-        focused: true,
-        grid: true,
+        panes: Panes {
+            dual: true,
+            ..Panes::default()
+        },
+        history: History {
+            can_back: true,
+            can_forward: true,
+            can_reopen: true,
+        },
+        selection: Selection {
+            focused: true,
+            ..Selection::default()
+        },
+        view: View {
+            grid: true,
+            ..View::default()
+        },
         pinned: vec![HOME.into(), "D:\\x".into()],
         remotes: vec![glint_model::store::RemoteConnection::default()],
         tab: Some(crate::explorer::TabId(1)),

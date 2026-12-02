@@ -496,18 +496,18 @@ fn the_thumbnails_of_the_grid_show_in_the_bar_once_they_come(cx: &mut TestAppCon
     });
     // The line says how many came and how long they took, and the stage in the details says the same.
     let run = run_of(&mut setup.visual, &lane).expect("the burst is timed");
-    let th = Thumbs::of(&run);
-    let line = summary::thumbs_line(&th);
-    assert_eq!(role_of(&mut setup.visual, &line), Some(Role::Status));
+    let burst = Thumbs::of(&run);
+    let counted = summary::thumbs_line(&burst);
+    assert_eq!(role_of(&mut setup.visual, &counted), Some(Role::Status));
     click(&mut setup, "status-bar-details");
-    let stage = summary::thumbs_stage(&th).expect("done thumbnails have a stage");
+    let stage = summary::thumbs_stage(&burst).expect("done thumbnails have a stage");
     let row = format!("{} · {}: {}", stage.label, stage.detail, format_duration(stage.ms));
     assert_eq!(role_of(&mut setup.visual, &row), Some(Role::Group));
 
     // In the list there is no grid, so the bar says nothing about thumbnails.
     click(&mut setup, "status-bar-details");
     with_explorer(&mut setup, |e, cx| e.set_view(ViewMode::List, None, cx));
-    assert!(!has(&mut setup.visual, &line), "the list shows no thumbnails line");
+    assert!(!has(&mut setup.visual, &counted), "the list shows no thumbnails line");
 }
 
 #[gpui_kit::test]
@@ -664,13 +664,13 @@ fn no_selection_button_shows_in_an_archive_or_on_this_pc(cx: &mut TestAppContext
     );
     go(&mut setup, "C:\\pack.zip");
     select_names(&mut setup, &["a.txt", "b.txt"]);
-    assert!(bar_summary(&setup).selected == 2 && !bar_summary(&setup).writable);
+    assert!(bar_summary(&setup).selected == 2 && !bar_summary(&setup).rights.writable);
     assert!(!has(&mut setup.visual, "Rename") && !has(&mut setup.visual, "Zip"));
     select_names(&mut setup, &["a.txt"]);
     assert!(!has(&mut setup.visual, "X-Ray"));
     // A folder on disk is writable again.
     go(&mut setup, "C:\\a");
-    assert!(bar_summary(&setup).writable);
+    assert!(bar_summary(&setup).rights.writable);
 }
 
 #[gpui_kit::test]

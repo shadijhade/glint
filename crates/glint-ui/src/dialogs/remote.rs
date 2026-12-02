@@ -571,24 +571,17 @@ impl RemoteDialog {
     }
 }
 
-impl Render for RemoteDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let form = self.form.read(cx);
-        let editing = form.editing().cloned();
-        let ready = form.ready();
-        let saving = form.saving();
-        let test = form.test().cloned();
-        let title = title_of(editing.as_ref());
-
+impl RemoteDialog {
+    /// The fields of the form, the test's result and what to know about where the password goes.
+    fn fields(&self, test: Option<&Test>, t: &theme::Tokens) -> Div {
         let mut fields = col()
             .gap(space(3.))
-            .child(field(t!("Name"), None, self.text_box(Field::Name, t!("Name")), &t))
+            .child(field(t!("Name"), None, self.text_box(Field::Name, t!("Name")), t))
             .child(field(
                 t!("Address"),
                 Some(t!("The share, or a folder in it, as File Explorer's address bar takes it.")),
                 self.text_box(Field::Endpoint, t!("Address")),
-                &t,
+                t,
             ))
             .child(field(
                 t!("User name"),
@@ -596,48 +589,17 @@ impl Render for RemoteDialog {
                     "Empty to sign in as you, or as Windows already does for that server. A NAS's own account can be NAS\\name."
                 )),
                 self.text_box(Field::User, t!("User name")),
-                &t,
+                t,
             ))
             .child(field(
                 t!("Password"),
                 None,
                 self.text_box(Field::Secret, t!("Password")),
-                &t,
+                t,
             ));
 
-        if let Some(test) = &test {
-            let (line, tone, mark): (SharedString, Hsla, AnyElement) = match test {
-                Test::Running => (t!("Connecting…"), t.muted_foreground, Spinner::new().into_any_element()),
-                Test::Failed(reason) => (
-                    reason.clone().into(),
-                    t.destructive,
-                    icon(IconName::TriangleAlert).size_3p5().into_any_element(),
-                ),
-                Test::Ok(said) => (
-                    said_text(said),
-                    t.muted_foreground,
-                    icon(IconName::CircleCheck)
-                        .size_3p5()
-                        .text_color(t.success)
-                        .into_any_element(),
-                ),
-            };
-            fields = fields.child(
-                align_row(2.)
-                    .id("remote-test")
-                    .role(if matches!(test, Test::Failed(_)) {
-                        Role::Alert
-                    } else {
-                        Role::Status
-                    })
-                    .aria_label(line.clone())
-                    .test_support()
-                    .items_start()
-                    .text_size(theme::size::XS)
-                    .text_color(tone)
-                    .child(div().flex_none().mt(space(0.5)).child(mark))
-                    .child(div().flex_1().min_w_0().child(line)),
-            );
+        if let Some(test) = test {
+            fields = fields.child(Self::test_row(test, t));
         }
 
         let safe = t!(
@@ -654,7 +616,51 @@ impl Render for RemoteDialog {
                 .child(safe),
         );
 
-        let running = matches!(test, Some(Test::Running));
+        fields
+    }
+
+    /// The line that says how the test of the connection stands.
+    fn test_row(test: &Test, t: &theme::Tokens) -> impl IntoElement {
+        let (line, tone, mark): (SharedString, Hsla, AnyElement) = match test {
+            Test::Running => (t!("Connecting…"), t.muted_foreground, Spinner::new().into_any_element()),
+            Test::Failed(reason) => (
+                reason.clone().into(),
+                t.destructive,
+                icon(IconName::TriangleAlert).size_3p5().into_any_element(),
+            ),
+            Test::Ok(said) => (
+                said_text(said),
+                t.muted_foreground,
+                icon(IconName::CircleCheck)
+                    .size_3p5()
+                    .text_color(t.success)
+                    .into_any_element(),
+            ),
+        };
+        align_row(2.)
+            .id("remote-test")
+            .role(if matches!(test, Test::Failed(_)) {
+                Role::Alert
+            } else {
+                Role::Status
+            })
+            .aria_label(line.clone())
+            .test_support()
+            .items_start()
+            .text_size(theme::size::XS)
+            .text_color(tone)
+            .child(div().flex_none().mt(space(0.5)).child(mark))
+            .child(div().flex_1().min_w_0().child(line))
+    }
+
+    /// Test, Remove for a saved connection, Cancel and Save. `state` is whether the form is `ready`, whether it is
+    /// `saving` and whether a test is `running`.
+    fn footer(
+        editing: Option<&RemoteConnection>,
+        (ready, saving, running): (bool, bool, bool),
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let mut footer = align_row(2.)
             .px(space(4.))
             .py(space(3.))
@@ -669,7 +675,7 @@ impl Render for RemoteDialog {
                     .disabled(!ready || running)
                     .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::run_test))),
             );
-        if let Some(editing) = &editing {
+        if let Some(editing) = editing {
             let id = editing.id.clone();
             footer = footer.child(
                 Button::new("remote-remove")
@@ -684,8 +690,6 @@ impl Render for RemoteDialog {
                     }),
             );
         }
-        // Enter outside a box is Save, as it is in one.
-        super::main_action(cx, ready && !saving, |this, _, cx| this.form.update(cx, Form::save));
         footer = footer
             .child(div().flex_1())
             .child(
@@ -707,6 +711,27 @@ impl Render for RemoteDialog {
                     .disabled(!ready || saving)
                     .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::save))),
             );
+
+        footer
+    }
+}
+
+impl Render for RemoteDialog {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let form = self.form.read(cx);
+        let editing = form.editing().cloned();
+        let ready = form.ready();
+        let saving = form.saving();
+        let test = form.test().cloned();
+        let title = title_of(editing.as_ref());
+
+        let fields = self.fields(test.as_ref(), &t);
+
+        // Enter outside a box is Save, as it is in one.
+        super::main_action(cx, ready && !saving, |this, _, cx| this.form.update(cx, Form::save));
+        let running = matches!(test, Some(Test::Running));
+        let footer = Self::footer(editing.as_ref(), (ready, saving, running), &t, cx);
 
         let subtitle = t!("It opens like a folder on this PC: read, write, copy and drag as anywhere else");
         col()

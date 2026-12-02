@@ -133,58 +133,70 @@ pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview,
         || has_extension("ndjson")
         || (lines[0].trim_start().starts_with('{') && lines[0].trim_end().ends_with('}'));
 
-    if is_jsonl {
-        let mut col_names: Vec<String> = Vec::new();
-        let mut parsed_objs: Vec<serde_json::Map<String, serde_json::Value>> = Vec::new();
-        for line in lines.iter().take(300) {
-            if let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(line) {
-                for k in map.keys() {
-                    if !col_names.contains(k) && col_names.len() < 48 {
-                        col_names.push(k.clone());
-                    }
-                }
-                parsed_objs.push(map);
-            }
-        }
-        if col_names.is_empty() {
-            return Err(Error::NoObjects);
-        }
-        let rows: Vec<Vec<String>> = parsed_objs
-            .into_iter()
-            .map(|map| {
-                col_names
-                    .iter()
-                    .map(|k| match map.get(k) {
-                        None | Some(serde_json::Value::Null) => String::new(),
-                        Some(serde_json::Value::String(s)) => s.clone(),
-                        Some(v) => v.to_string(),
-                    })
-                    .collect()
-            })
-            .collect();
-        let columns = col_names
-            .into_iter()
-            .enumerate()
-            .map(|(i, name)| TableColumn {
-                name,
-                kind: infer_column_kind(&rows, i),
-            })
-            .collect();
-        let total_rows_sampled = rows.len();
-        return Ok(TablePreview {
-            format: "JSONL".into(),
-            delimiter: "\\n".into(),
-            columns,
-            rows,
-            total_rows_sampled,
-            truncated,
-            elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-        });
-    }
+    let mut preview = if is_jsonl {
+        jsonl_preview(&lines, truncated)?
+    } else {
+        delimited_preview(&lines, has_extension("tsv"), truncated)
+    };
+    preview.elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    Ok(preview)
+}
 
+/// A table of the first objects of a JSON Lines file, one column per key.
+fn jsonl_preview(lines: &[&str], truncated: bool) -> Result<TablePreview, Error> {
+    let mut col_names: Vec<String> = Vec::new();
+    let mut parsed_objs: Vec<serde_json::Map<String, serde_json::Value>> = Vec::new();
+    for line in lines.iter().take(300) {
+        if let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(line) {
+            for k in map.keys() {
+                if !col_names.contains(k) && col_names.len() < 48 {
+                    col_names.push(k.clone());
+                }
+            }
+            parsed_objs.push(map);
+        }
+    }
+    if col_names.is_empty() {
+        return Err(Error::NoObjects);
+    }
+    let rows: Vec<Vec<String>> = parsed_objs
+        .into_iter()
+        .map(|map| {
+            col_names
+                .iter()
+                .map(|k| match map.get(k) {
+                    None | Some(serde_json::Value::Null) => String::new(),
+                    Some(serde_json::Value::String(s)) => s.clone(),
+                    Some(v) => v.to_string(),
+                })
+                .collect()
+        })
+        .collect();
+    let columns = col_names
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| TableColumn {
+            name,
+            kind: infer_column_kind(&rows, i),
+        })
+        .collect();
+    let total_rows_sampled = rows.len();
+    Ok(TablePreview {
+        format: "JSONL".into(),
+        delimiter: "\\n".into(),
+        columns,
+        rows,
+        total_rows_sampled,
+        truncated,
+        elapsed_ms: 0.0,
+    })
+}
+
+/// A table of a delimited file, split at the first line's most frequent delimiter (a tab for `.tsv`).
+fn delimited_preview(lines: &[&str], tsv: bool, truncated: bool) -> TablePreview {
     // Auto-detect delimiter from the first line (preferring \t for .tsv, otherwise most frequent of `,`, `\t`, `;`, `|`).
     let first = lines[0];
-    let delim = if has_extension("tsv") || first.contains('\t') {
+    let delim = if tsv || first.contains('\t') {
         '\t'
     } else {
         [',', ';', '|']
@@ -225,15 +237,15 @@ pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview,
         .collect();
 
     let total_rows_sampled = rows.len();
-    Ok(TablePreview {
+    TablePreview {
         format: if delim == '\t' { "TSV".into() } else { "CSV".into() },
         delimiter: if delim == '\t' { "TAB".into() } else { delim.to_string() },
         columns,
         rows,
         total_rows_sampled,
         truncated,
-        elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-    })
+        elapsed_ms: 0.0,
+    }
 }
 
 #[cfg(test)]

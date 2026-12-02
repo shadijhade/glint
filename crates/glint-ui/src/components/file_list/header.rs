@@ -1,7 +1,7 @@
 //! The list's header: a button per column that sorts by it, the edges that resize the columns, and the menu on a
 //! right-click.
 
-use super::{FileList, FileListEvent, Frame, Resize, TabView, Track, layout};
+use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
 use crate::components::preview;
 use crate::explorer::Explorer;
@@ -40,7 +40,7 @@ impl FileList {
                         .into_any_element(),
                 ),
                 Track::Where => {
-                    let label = if view.recycled {
+                    let label = if view.source.recycled() {
                         t!("Deleted from")
                     } else {
                         t!("Folder")
@@ -61,9 +61,9 @@ impl FileList {
                 Track::Column { id, width } => {
                     let def = id.def();
                     // The Recycle Bin's date is when each was deleted; the Gallery's, when each was taken.
-                    let label = if id == ColumnId::Modified && view.recycled {
+                    let label = if id == ColumnId::Modified && view.source.recycled() {
                         t!("Date deleted")
-                    } else if id == ColumnId::Modified && view.gallery {
+                    } else if id == ColumnId::Modified && view.source == Source::Gallery {
                         t!("Date")
                     } else {
                         i18n::translate(def.label)
@@ -268,7 +268,7 @@ impl FileList {
             sort: view.sort,
             group: view.group,
             // A search's or the Recycle Bin's columns are fixed; so is Group by in the grid.
-            fixed: view.find.is_some() || view.recycled,
+            fixed: view.find.is_some() || view.source.recycled(),
             like_others: view.own_view.then(|| {
                 // "Like other folders again" names the kind of folder the others are.
                 let kind = view.kind;

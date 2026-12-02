@@ -5,7 +5,7 @@ use super::colors::ColorMode;
 use super::model::Run;
 use super::plan::{self, FOLDERS, Overlay};
 use super::words::{self, Style};
-use super::{DiskUsage, DiskUsageEvent, Drawn};
+use super::{DiskUsage, DiskUsageEvent, Drawn, Hover};
 use crate::actions;
 use crate::components::file_list::calm::centered;
 use crate::explorer::TabId;
@@ -13,12 +13,45 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
 use glint_model::num::saturating_u64;
-use glint_model::usage::growth_leaders;
+use glint_model::usage::{UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
 
 /// The seconds in "Measuring … 12 s" tick this often.
 const TICK: Duration = Duration::from_millis(500);
+
+/// What a legend entry shows and spotlights.
+struct LegendEntry {
+    /// Where it stands in the legend.
+    index: usize,
+    /// What it spotlights on the map: the name of its group.
+    spot: &'static str,
+    /// Its name.
+    name: SharedString,
+    /// The color of its swatch.
+    swatch: Hsla,
+    /// What its tooltip says.
+    tip: SharedString,
+}
+
+/// The row the growth strip is drawn in.
+fn growth_row(t: &theme::Tokens) -> impl ParentElement + Styled + IntoElement {
+    row_start()
+        .id("disk-usage-growth")
+        .role(Role::Group)
+        .aria_label(t!("What grew"))
+        .test_support()
+        .h(space(7.))
+        .flex_none()
+        .items_center()
+        .gap(space(2.))
+        .px(space(3.))
+        .overflow_hidden()
+        .border_b_1()
+        .border_color(t.border)
+        .text_size(theme::size::XS)
+        .text_color(t.muted_foreground)
+}
 
 impl DiskUsage {
     /// Redraws every half second while pdu measures, so "Measuring … 12 s" counts (`Elapsed`).
@@ -97,20 +130,14 @@ impl DiskUsage {
     }
 
     /// One legend entry: a swatch and a name. Hovering lights its tiles on the map; clicking keeps them lit.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "independent properties of one legend entry: position, label, color and tooltip"
-    )]
-    fn legend_entry(
-        &self,
-        slot: usize,
-        spot: &'static str,
-        name: SharedString,
-        swatch: Hsla,
-        tip: SharedString,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    fn legend_entry(&self, entry: LegendEntry, t: &theme::Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
+        let LegendEntry {
+            index,
+            spot,
+            name,
+            swatch,
+            tip,
+        } = entry;
         let pinned = self.pinned_spot.as_deref() == Some(spot);
         let active = self.hover_spot.as_deref().or(self.pinned_spot.as_deref()) == Some(spot);
         let (color, foreground) = if pinned {
@@ -122,7 +149,7 @@ impl DiskUsage {
         };
         // The wrapper owns the hover and the tooltip: a button with a tooltip of its own can't also listen to hover.
         div()
-            .id(("disk-usage-legend-entry", slot))
+            .id(("disk-usage-legend-entry", index))
             .flex_none()
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
@@ -134,7 +161,7 @@ impl DiskUsage {
             }))
             .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
             .child(
-                Button::new(("disk-usage-legend", slot))
+                Button::new(("disk-usage-legend", index))
                     .custom(
                         ButtonCustomVariant::new(cx)
                             .color(color)
@@ -191,19 +218,25 @@ impl DiskUsage {
                     size = format_size(saturating_u64(*bytes)),
                     things = things.clone()
                 );
-                self.legend_entry(i, group.name, name, colors.band(group), tip, t, cx)
+                let entry = LegendEntry {
+                    index: i,
+                    spot: group.name,
+                    name,
+                    swatch: colors.band(group),
+                    tip,
+                };
+                self.legend_entry(entry, t, cx)
             })
             .collect();
         if plan.whole_folders {
-            entries.push(self.legend_entry(
-                entries.len(),
-                FOLDERS,
-                t!("Folders"),
-                colors.folder,
-                t!("Folders too deep or too small to show what's in them — hover or click to spotlight on map"),
-                t,
-                cx,
-            ));
+            let entry = LegendEntry {
+                index: entries.len(),
+                spot: FOLDERS,
+                name: t!("Folders"),
+                swatch: colors.folder,
+                tip: t!("Folders too deep or too small to show what's in them — hover or click to spotlight on map"),
+            };
+            entries.push(self.legend_entry(entry, t, cx));
         }
         // What doesn't fit wraps onto a second line, out of sight, rather than being cut.
         row_start()
@@ -232,96 +265,11 @@ impl DiskUsage {
         let shown = run.current()?;
         let map = &shown.map;
         let days = state::settings(cx).growth_days;
-        let strip = || {
-            row_start()
-                .id("disk-usage-growth")
-                .role(Role::Group)
-                .aria_label(t!("What grew"))
-                .test_support()
-                .h(space(7.))
-                .flex_none()
-                .items_center()
-                .gap(space(2.))
-                .px(space(3.))
-                .overflow_hidden()
-                .border_b_1()
-                .border_color(t.border)
-                .text_size(theme::size::XS)
-                .text_color(t.muted_foreground)
-        };
         let Some(growth) = map.growth.as_ref() else {
-            let index_on = self.explorer.read(cx).search_index().is_some_and(|i| i.on);
-            let (why, action): (SharedString, Option<SharedString>) = match map.engine {
-                "index" => (
-                    t!("The instant search service running is too old to keep daily marks of what grew."),
-                    Some(t!("Update instant search")),
-                ),
-                "pdu" if index_on => (
-                    t!("What grew comes from instant search, which doesn't cover this drive."),
-                    None,
-                ),
-                "pdu" => (
-                    t!("What grew comes from instant search's daily marks."),
-                    Some(t!("Turn on instant search")),
-                ),
-                _ => (t!("Nothing grows inside an archive."), None),
-            };
-            return Some(
-                strip()
-                    .child(div().min_w_0().truncate().child(why))
-                    .children(action.map(|label| {
-                        Button::new("disk-usage-growth-enable")
-                            .custom(
-                                ButtonCustomVariant::new(cx)
-                                    .color(t.primary.opacity(0.1))
-                                    .foreground(t.primary)
-                                    .hover(t.primary.opacity(0.15))
-                                    .active(t.primary.opacity(0.2)),
-                            )
-                            .compact()
-                            .icon(IconName::Sparkles)
-                            .label(label)
-                            .tooltip(t!("Windows asks for administrator approval"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch)))
-                    }))
-                    .into_any_element(),
-            );
+            return Some(self.no_growth(map, t, cx));
         };
 
-        let usage = self.usage.clone();
-        let (tab, path) = (self.tab(cx), run.path.clone());
-        let day_buttons = row_start()
-            .id("disk-usage-growth-days")
-            .role(Role::RadioGroup)
-            .aria_label(t!("What grew in the last"))
-            .test_support()
-            .flex_none()
-            .p(space(0.5))
-            .gap(space(0.5))
-            .rounded(theme::size::RADIUS)
-            .bg(t.foreground.opacity(0.05))
-            .children([1u32, 7, 30].into_iter().map(|d| {
-                let chosen = days == d;
-                let label = if d == 1 { t!("1 day") } else { t!("{n} days", n = d) };
-                let (usage, path) = (usage.clone(), path.clone());
-                Button::new(("disk-usage-days", d as usize))
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(if chosen { t.background } else { t.background.opacity(0.) })
-                            .foreground(if chosen { t.primary } else { t.muted_foreground })
-                            .hover(if chosen { t.background } else { t.accent })
-                            .active(if chosen { t.background } else { t.accent }),
-                    )
-                    .role(Role::RadioButton)
-                    .accessibility_label(label.clone())
-                    .toggled(chosen)
-                    .label(label)
-                    .xsmall()
-                    .on_click(move |_, _, cx| {
-                        state::update(cx, |settings| settings.growth_days = d);
-                        usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
-                    })
-            }));
+        let day_buttons = self.day_buttons(run, days, t, cx);
 
         let grew = glint_model::usage::grew_by(map, 0);
         let headline = words::growth_headline(title, grew, growth.since);
@@ -361,7 +309,7 @@ impl DiskUsage {
                 ))
         });
         Some(
-            strip()
+            growth_row(t)
                 .child(day_buttons)
                 .child(
                     row_start()
@@ -390,25 +338,23 @@ impl DiskUsage {
         )
     }
 
-    /// What the body says instead of the map: working, failed, stopped, or nothing to show (`body`).
-    fn state_body(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let current = run.current();
+    /// What the body says while the map is being made: a spinner, and with pdu the seconds and a way to stop.
+    fn working_body(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &App) -> AnyElement {
         let tab = self.tab(cx);
         let usage = self.usage.clone();
         let title_text = crate::kit::isolate(title.to_string());
-        if current.is_none() && run.running && (run.engine == "pdu" || run.shown.is_none()) {
-            let busy = centered(t, "disk-usage-working")
-                .role(Role::Status)
-                .aria_label(if run.engine == "pdu" {
-                    t!("Measuring “{title}” with pdu…", title = title)
-                } else {
-                    t!("Mapping “{title}”…", title = title)
-                })
-                .test_support()
-                .child(Spinner::new().color(t.primary));
-            let busy = if run.engine == "pdu" {
-                let seconds = run.started.elapsed().as_secs();
-                busy.child(
+        let busy = centered(t, "disk-usage-working")
+            .role(Role::Status)
+            .aria_label(if run.engine == "pdu" {
+                t!("Measuring “{title}” with pdu…", title = title)
+            } else {
+                t!("Mapping “{title}”…", title = title)
+            })
+            .test_support()
+            .child(Spinner::new().color(t.primary));
+        let busy = if run.engine == "pdu" {
+            let seconds = run.started.elapsed().as_secs();
+            busy.child(
                     row_start()
                         .gap(space(1.))
                         .text_color(t.foreground)
@@ -426,10 +372,96 @@ impl DiskUsage {
                         .label(t!("Stop"))
                         .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.stop(tab, cx))),
                 )
-            } else {
-                busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
-            };
-            return Some(busy.into_any_element());
+        } else {
+            busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
+        };
+        busy.into_any_element()
+    }
+
+    /// The growth strip when there is nothing of what grew: why, and what to do about it.
+    fn no_growth(&self, map: &UsageMap, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let index_on = self.explorer.read(cx).search_index().is_some_and(|i| i.on);
+        let (why, action): (SharedString, Option<SharedString>) = match map.engine {
+            "index" => (
+                t!("The instant search service running is too old to keep daily marks of what grew."),
+                Some(t!("Update instant search")),
+            ),
+            "pdu" if index_on => (
+                t!("What grew comes from instant search, which doesn't cover this drive."),
+                None,
+            ),
+            "pdu" => (
+                t!("What grew comes from instant search's daily marks."),
+                Some(t!("Turn on instant search")),
+            ),
+            _ => (t!("Nothing grows inside an archive."), None),
+        };
+        growth_row(t)
+            .child(div().min_w_0().truncate().child(why))
+            .children(action.map(|label| {
+                Button::new("disk-usage-growth-enable")
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(t.primary.opacity(0.1))
+                            .foreground(t.primary)
+                            .hover(t.primary.opacity(0.15))
+                            .active(t.primary.opacity(0.2)),
+                    )
+                    .compact()
+                    .icon(IconName::Sparkles)
+                    .label(label)
+                    .tooltip(t!("Windows asks for administrator approval"))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch)))
+            }))
+            .into_any_element()
+    }
+
+    /// What grew in the last 1, 7 or 30 days: the choice is kept, and the map is made again for it.
+    fn day_buttons(&self, run: &Run, days: u32, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let usage = self.usage.clone();
+        let (tab, path) = (self.tab(cx), run.path.clone());
+        row_start()
+            .id("disk-usage-growth-days")
+            .role(Role::RadioGroup)
+            .aria_label(t!("What grew in the last"))
+            .test_support()
+            .flex_none()
+            .p(space(0.5))
+            .gap(space(0.5))
+            .rounded(theme::size::RADIUS)
+            .bg(t.foreground.opacity(0.05))
+            .children([1u32, 7, 30].into_iter().map(|d| {
+                let chosen = days == d;
+                let label = if d == 1 { t!("1 day") } else { t!("{n} days", n = d) };
+                let (usage, path) = (usage.clone(), path.clone());
+                Button::new(("disk-usage-days", d as usize))
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(if chosen { t.background } else { t.background.opacity(0.) })
+                            .foreground(if chosen { t.primary } else { t.muted_foreground })
+                            .hover(if chosen { t.background } else { t.accent })
+                            .active(if chosen { t.background } else { t.accent }),
+                    )
+                    .role(Role::RadioButton)
+                    .accessibility_label(label.clone())
+                    .toggled(chosen)
+                    .label(label)
+                    .xsmall()
+                    .on_click(move |_, _, cx| {
+                        state::update(cx, |settings| settings.growth_days = d);
+                        usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
+                    })
+            }))
+    }
+
+    /// What the body says instead of the map: working, failed, stopped, or nothing to show (`body`).
+    fn state_body(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let current = run.current();
+        let tab = self.tab(cx);
+        let usage = self.usage.clone();
+        let title_text = crate::kit::isolate(title.to_string());
+        if current.is_none() && run.running && (run.engine == "pdu" || run.shown.is_none()) {
+            return Some(self.working_body(run, title, t, cx));
         }
         if current.is_none() && !run.error.is_empty() {
             let path = run.path.clone();
@@ -494,6 +526,199 @@ impl DiskUsage {
             );
         }
         None
+    }
+
+    /// The top bar: the folder's name and size, the color modes, Free up space, and the legend.
+    fn top_bar(
+        &self,
+        run: &Run,
+        title: &str,
+        live: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let current = run.current();
+        let mut bar = row_start()
+            .id("disk-usage-bar")
+            .role(Role::Group)
+            .aria_label(t!("Disk usage"))
+            .test_support()
+            .h(space(8.))
+            .flex_none()
+            .items_center()
+            .gap(space(3.))
+            .px(space(3.))
+            .overflow_hidden()
+            .border_b_1()
+            .border_color(t.border)
+            .text_size(theme::size::XS)
+            .child(
+                row_start()
+                    .flex_none()
+                    .items_center()
+                    .gap(space(1.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(crate::kit::isolate(title.to_string()))
+                    .children(current.map(|shown| {
+                        div()
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(t.muted_foreground)
+                            .child(format_size(saturating_u64(
+                                shown.map.size.first().copied().unwrap_or(0.),
+                            )))
+                    }))
+                    .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
+            )
+            .child(self.mode_picker(t, cx));
+        if current.is_some_and(|s| matches!(s.map.engine, "index" | "pdu")) {
+            let folder = run.path.clone();
+            bar = bar.child(
+                Button::new("disk-usage-free-up")
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(t.accent.opacity(0.))
+                            .foreground(t.muted_foreground)
+                            .hover(t.accent)
+                            .active(t.accent),
+                    )
+                    .compact()
+                    .icon(IconName::BrushCleaning)
+                    .label(t!("Free up space"))
+                    .tooltip(t!("Clean up: build output and package caches below this folder that their projects' tools make again"))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(DiskUsageEvent::FreeUpSpace { folder: folder.clone() });
+                    })),
+            );
+        }
+        if current.is_some_and(|s| s.map.service_too_old) {
+            bar = bar.child(
+                Button::new("disk-usage-update-service")
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(t.primary.opacity(0.1))
+                            .foreground(t.primary)
+                            .hover(t.primary.opacity(0.15))
+                            .active(t.primary.opacity(0.2)),
+                    )
+                    .compact()
+                    .icon(IconName::Sparkles)
+                    .label(t!("Update instant search"))
+                    .tooltip(t!("pdu measured this map: the instant search service running is a version from before maps. Updated (Windows asks for administrator approval), it maps folders on indexed drives in milliseconds."))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch))),
+            );
+        }
+        bar.child(self.legend(self.drawn.as_ref().filter(|_| live || run.shown.is_some()), t, cx))
+    }
+
+    /// The canvas the map is painted on, and whose size the layout follows. `show` is false while something else
+    /// takes the body's place.
+    fn map_surface(
+        &self,
+        tab: TabId,
+        show: bool,
+        hover: Option<Hover>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let map_data = self.drawn.as_ref().filter(|_| show).map(|drawn| {
+            let tab_selection = self.explorer.read(cx).tab(tab);
+            let selected: Vec<usize> = tab_selection
+                .map(|tab| tab.selection.iter().filter_map(|p| drawn.shown.node_of(p)).collect())
+                .unwrap_or_default();
+            let spot = self.hover_spot.clone().or_else(|| self.pinned_spot.clone());
+            let spotlight = spot.map(|name| drawn.plan.spotlight(&drawn.shown, &name));
+            (drawn.plan.clone(), drawn.shown.clone(), selected, spotlight)
+        });
+        let body_bounds = self.body.clone();
+        let labels = self.labels.clone();
+        let hovered = hover.map(|h| (h.node, h.rest));
+        let id = cx.entity_id();
+        canvas(
+            move |bounds, window, _| {
+                let before = body_bounds.replace(bounds);
+                if before.size != bounds.size {
+                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
+                    window.on_next_frame(move |_, cx| cx.notify(id));
+                }
+                bounds
+            },
+            move |_, bounds, window, cx| {
+                if let Some((plan, shown, selected, spotlight)) = map_data {
+                    let overlay = Overlay {
+                        selected: &selected,
+                        hover: hovered,
+                        spotlight: spotlight.as_deref(),
+                    };
+                    plan::paint(&plan, &shown, &overlay, &mut labels.borrow_mut(), bounds, window, cx);
+                }
+            },
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// The tooltip for the node under the pointer.
+    fn pointer_tip(&self, hover: Option<Hover>, t: &theme::Tokens) -> Option<AnyElement> {
+        hover.and_then(|h| {
+            let drawn = self.drawn.as_ref()?;
+            let lines = words::tooltip_lines(
+                &drawn.shown.map,
+                drawn.shown.entry(h.node),
+                h.node,
+                h.rest,
+                drawn.plan.growing,
+            );
+            Some(Self::tooltip(lines, self.pointer?, t))
+        })
+    }
+
+    /// What the map sits in: it takes the pointer, the clicks and the files dropped on it.
+    fn map_frame(
+        &self,
+        label: SharedString,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl ParentElement + Styled + IntoElement + use<> {
+        div()
+            .id(("disk-usage-map", self.pane))
+            .role(Role::Image)
+            .aria_label(label)
+            .test_support()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .bg(t.background)
+            .cursor_default()
+            .track_focus(&self.focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.take_pane(cx);
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event.position, cx)))
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if !*hovered {
+                    this.pointer_left(cx);
+                }
+            }))
+            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                if !event.is_keyboard() && !event.is_right_click() && !event.is_middle_click() {
+                    this.clicked(event.position(), event.click_count(), cx);
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.context_menu(event.position, cx);
+                }),
+            )
+            // Files dragged in from File Explorer or another pane drop into the folder mapped.
+            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.files_over(event, cx)))
+            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| this.files_dropped(drop, cx)))
     }
 
     /// The tooltip by the pointer: what the node is, where, how big, and what a click does.
@@ -585,175 +810,20 @@ impl Render for DiskUsage {
             None
         };
 
-        // ---- The top bar -----------------------------------------------------------------------------------
-        let mut bar = row_start()
-            .id("disk-usage-bar")
-            .role(Role::Group)
-            .aria_label(t!("Disk usage"))
-            .test_support()
-            .h(space(8.))
-            .flex_none()
-            .items_center()
-            .gap(space(3.))
-            .px(space(3.))
-            .overflow_hidden()
-            .border_b_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .child(
-                row_start()
-                    .flex_none()
-                    .items_center()
-                    .gap(space(1.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(t.foreground)
-                    .child(crate::kit::isolate(title.clone()))
-                    .children(current.as_ref().map(|shown| {
-                        div()
-                            .font_weight(FontWeight::NORMAL)
-                            .text_color(t.muted_foreground)
-                            .child(format_size(saturating_u64(
-                                shown.map.size.first().copied().unwrap_or(0.),
-                            )))
-                    }))
-                    .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
-            )
-            .child(self.mode_picker(&t, cx));
-        if let Some(shown) = current.as_ref().filter(|s| matches!(s.map.engine, "index" | "pdu")) {
-            let folder = run.path.clone();
-            let _ = shown;
-            bar = bar.child(
-                Button::new("disk-usage-free-up")
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(t.accent.opacity(0.))
-                            .foreground(t.muted_foreground)
-                            .hover(t.accent)
-                            .active(t.accent),
-                    )
-                    .compact()
-                    .icon(IconName::BrushCleaning)
-                    .label(t!("Free up space"))
-                    .tooltip(t!("Clean up: build output and package caches below this folder that their projects' tools make again"))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(DiskUsageEvent::FreeUpSpace { folder: folder.clone() });
-                    })),
-            );
-        }
-        if current.as_ref().is_some_and(|s| s.map.service_too_old) {
-            bar = bar.child(
-                Button::new("disk-usage-update-service")
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(t.primary.opacity(0.1))
-                            .foreground(t.primary)
-                            .hover(t.primary.opacity(0.15))
-                            .active(t.primary.opacity(0.2)),
-                    )
-                    .compact()
-                    .icon(IconName::Sparkles)
-                    .label(t!("Update instant search"))
-                    .tooltip(t!("pdu measured this map: the instant search service running is a version from before maps. Updated (Windows asks for administrator approval), it maps folders on indexed drives in milliseconds."))
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DiskUsageEvent::EnableInstantSearch))),
-            );
-        }
-        let bar = bar.child(self.legend(self.drawn.as_ref().filter(|_| live || run.shown.is_some()), &t, cx));
+        let bar = self.top_bar(&run, &title, live, &t, cx);
 
         let strip = (self.mode == ColorMode::Growth)
             .then(|| self.growth_strip(&run, &title, &t, cx))
             .flatten();
 
-        // ---- The map ---------------------------------------------------------------------------------------
-        let map_data = self.drawn.as_ref().filter(|_| state.is_none()).map(|drawn| {
-            let tab_selection = self.explorer.read(cx).tab(tab);
-            let selected: Vec<usize> = tab_selection
-                .map(|tab| tab.selection.iter().filter_map(|p| drawn.shown.node_of(p)).collect())
-                .unwrap_or_default();
-            let spot = self.hover_spot.clone().or_else(|| self.pinned_spot.clone());
-            let spotlight = spot.map(|name| drawn.plan.spotlight(&drawn.shown, &name));
-            (drawn.plan.clone(), drawn.shown.clone(), selected, spotlight)
-        });
-        let body_bounds = self.body.clone();
-        let labels = self.labels.clone();
-        let hovered = hover.map(|h| (h.node, h.rest));
-        let id = cx.entity_id();
-        let surface = canvas(
-            move |bounds, window, _| {
-                let before = body_bounds.replace(bounds);
-                if before.size != bounds.size {
-                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
-                    window.on_next_frame(move |_, cx| cx.notify(id));
-                }
-                bounds
-            },
-            move |_, bounds, window, cx| {
-                if let Some((plan, shown, selected, spotlight)) = map_data {
-                    let overlay = Overlay {
-                        selected: &selected,
-                        hover: hovered,
-                        spotlight: spotlight.as_deref(),
-                    };
-                    plan::paint(&plan, &shown, &overlay, &mut labels.borrow_mut(), bounds, window, cx);
-                }
-            },
-        )
-        .absolute()
-        .size_full();
+        let surface = self.map_surface(tab, state.is_none(), hover, cx);
 
-        let tip = hover.and_then(|h| {
-            let drawn = self.drawn.as_ref()?;
-            let lines = words::tooltip_lines(
-                &drawn.shown.map,
-                drawn.shown.entry(h.node),
-                h.node,
-                h.rest,
-                drawn.plan.growing,
-            );
-            Some(Self::tooltip(lines, self.pointer?, &t))
-        });
+        let tip = self.pointer_tip(hover, &t);
 
         let dimmed = !live && state.is_none() && self.drawn.is_some();
         let map_label = words::map_label(&title, current.as_ref().map(|s| &s.map));
-        let body = div()
-            .id(("disk-usage-map", self.pane))
-            .role(Role::Image)
-            .aria_label(map_label)
-            .test_support()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .overflow_hidden()
-            .bg(t.background)
-            .cursor_default()
-            .track_focus(&self.focus)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| {
-                    window.focus(&this.focus, cx);
-                    this.take_pane(cx);
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event.position, cx)))
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                if !*hovered {
-                    this.pointer_left(cx);
-                }
-            }))
-            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
-                if !event.is_keyboard() && !event.is_right_click() && !event.is_middle_click() {
-                    this.clicked(event.position(), event.click_count(), cx);
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Right,
-                cx.listener(|this, event: &MouseUpEvent, window, cx| {
-                    window.focus(&this.focus, cx);
-                    this.context_menu(event.position, cx);
-                }),
-            )
-            // Files dragged in from File Explorer or another pane drop into the folder mapped.
-            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.files_over(event, cx)))
-            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| this.files_dropped(drop, cx)))
+        let body = self
+            .map_frame(map_label, &t, cx)
             // While the next map comes, the last one stays, dimmed.
             .child(
                 div()

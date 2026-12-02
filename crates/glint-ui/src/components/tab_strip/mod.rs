@@ -335,6 +335,23 @@ struct Slot {
     index: usize,
 }
 
+/// Where a tab sits in its pane, and how it stands there.
+#[derive(Clone, Copy)]
+struct Seat {
+    pane: usize,
+    index: usize,
+    /// How many tabs the pane has.
+    count: usize,
+    /// Where a dragged tab's drop marker is drawn on this one.
+    mark: Option<Edge>,
+    /// It is the pane's active tab.
+    selected: bool,
+    /// It is the active tab of the pane the keyboard acts on.
+    current: bool,
+    /// A tab can be closed: the pane has others, or there is a second pane.
+    can_close: bool,
+}
+
 /// Which edge of a tab the drop marker is drawn on: above it, or below the last one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Edge {
@@ -820,34 +837,15 @@ impl TabStrip {
         }
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "independent properties of one tab: pane, position, content and state flags"
-    )]
-    fn tab(
-        &self,
-        pane: usize,
-        index: usize,
-        d: &TabData,
-        selected: bool,
-        current: bool,
-        can_close: bool,
-        mark: Option<Edge>,
-        count: usize,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let rtl = i18n::is_rtl();
-        let id = d.id;
-        let group = SharedString::from(format!("tab-group-{}", id.0));
-        let busy_id = SharedString::from(format!("tab-busy-{}", id.0));
-        let tip = d.tooltip.clone();
+    /// The tab's icon, pulsing while it loads or searches.
+    fn tab_glyph(d: &TabData, cx: &App) -> AnyElement {
+        let busy_id = SharedString::from(format!("tab-busy-{}", d.id.0));
         let glyph = div()
             .id(busy_id.clone())
             .test_support()
             .flex_shrink_0()
             .child(d.glyph.picture(theme::rem_size(cx) * 1.125, cx));
-        let glyph = if d.busy {
+        if d.busy {
             // The busy pulse.
             glyph
                 .with_animation(
@@ -860,55 +858,176 @@ impl TabStrip {
                 .into_any_element()
         } else {
             glyph.into_any_element()
-        };
-        let close = can_close.then(|| {
-            let close_group = group.clone();
-            div()
-                .id(SharedString::from(format!("tab-close-wrap-{}", id.0)))
-                .flex_shrink_0()
-                .track_focus(&self.close_focus[&id])
-                .opacity(if selected { 1. } else { 0. })
-                .group_hover(close_group, |s| s.opacity(1.))
-                .in_focus(|s| s.opacity(1.))
-                // Pressing × must not activate (and so re-read) the tab that is about to go.
-                .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                })
-                .child(
-                    Button::new(SharedString::from(format!("tab-close-{}", id.0)))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::X)
-                        .accessibility_label(t!("Close {name}", name = d.name))
-                        .tooltip(keyed("Close tab ({0})", &[&crate::actions::CloseTab]))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
-                        })),
-                )
-        });
-        let here = t.current;
-        let accent = t.accent;
-        let pressed = t.pressed;
-        let ring = t.ring;
-        let primary = t.primary;
+        }
+    }
+
+    /// The × of a tab, shown while the pointer is on the tab or the keyboard is on the ×.
+    fn close_button(&self, d: &TabData, selected: bool, group: &SharedString, cx: &mut Context<Self>) -> Stateful<Div> {
+        let id = d.id;
+        div()
+            .id(SharedString::from(format!("tab-close-wrap-{}", id.0)))
+            .flex_shrink_0()
+            .track_focus(&self.close_focus[&id])
+            .opacity(if selected { 1. } else { 0. })
+            .group_hover(group.clone(), |s| s.opacity(1.))
+            .in_focus(|s| s.opacity(1.))
+            // Pressing × must not activate (and so re-read) the tab that is about to go.
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .child(
+                Button::new(SharedString::from(format!("tab-close-{}", id.0)))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::X)
+                    .accessibility_label(t!("Close {name}", name = d.name))
+                    .tooltip(keyed("Close tab ({0})", &[&crate::actions::CloseTab]))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
+                    })),
+            )
+    }
+
+    /// The bar that fills along the bottom of a tab while files held over it wait for it to open.
+    fn spring_bar(id: TabId, primary: Hsla) -> impl IntoElement {
+        div()
+            .id(SharedString::from(format!("tab-spring-{}", id.0)))
+            .absolute()
+            .bottom(space(0.5))
+            .map(|bar| {
+                if i18n::is_rtl() {
+                    bar.right(space(1.5))
+                } else {
+                    bar.left(space(1.5))
+                }
+            })
+            .h(space(0.5))
+            .rounded_full()
+            .bg(primary)
+            .with_animation(
+                SharedString::from(format!("tab-spring-bar-{}", id.0)),
+                Animation::new(SPRING_DELAY),
+                |bar, delta| bar.w(relative(delta * 0.9)),
+            )
+    }
+
+    /// Where a dragged tab would land: a line above this one, or below the last.
+    fn drop_line(edge: Edge, primary: Hsla) -> Div {
+        div()
+            .absolute()
+            .left(space(1.))
+            .right(space(1.))
+            .h(space(0.5))
+            .rounded_full()
+            .bg(primary)
+            .map(|m| {
+                if edge == Edge::Start {
+                    m.top(px(-2.))
+                } else {
+                    m.bottom(px(-2.))
+                }
+            })
+    }
+
+    /// The tab's face: its icon, name and ×, filled by whether it is shown and whether files are held over it.
+    fn tab_fill(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let id = d.id;
+        let group = SharedString::from(format!("tab-group-{}", id.0));
+        let Seat {
+            selected,
+            current,
+            mark,
+            ..
+        } = *seat;
+        let glyph = Self::tab_glyph(d, cx);
+        let close = seat.can_close.then(|| self.close_button(d, selected, &group, cx));
+        let (here, accent, pressed, primary) = (t.current, t.accent, t.pressed, t.primary);
         let passive_selected = selected && !current;
         let sprung = self.spring.filter(|_| cx.has_active_drag()) == Some(id);
         let lit = sprung && (!selected || d.drop_into.is_some());
         let loading_bar = sprung && !selected;
-        let drop_into = d.drop_into.clone();
-        let over_name = d.name.to_string();
-        let drop_dest = d.drop_into.clone();
-        // A tab that isn't the one shown says what its folder holds when the pointer rests on it, in a card that
-        // has its path too (so it has no tooltip).
-        let peek_target = d.peek.clone().filter(|_| !selected).map(|path| peek_card::Target {
+        let fill = row_start()
+            .id(SharedString::from(format!("tab-fill-{}", id.0)))
+            .relative()
+            .size_full()
+            .gap(space(1.5))
+            .ps(2.5)
+            .pe(1.)
+            .rounded(theme::size::RADIUS_ROW)
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .text_size(theme::size::SM)
+            .text_color(if selected { t.foreground } else { t.muted_foreground })
+            // The tab shown where the keyboard is: a quiet fill, its name in full strength. The other
+            // pane's tab sits a step quieter.
+            .when(current, move |d| d.bg(here).font_weight(FontWeight::MEDIUM))
+            .when(passive_selected, move |d| d.bg(accent))
+            .when(!selected, {
+                let foreground = t.foreground;
+                move |d| {
+                    d.hover(move |s| s.bg(accent).text_color(foreground))
+                        .active(move |s| s.bg(pressed))
+                }
+            })
+            // Files held over it: lit, and shown soon when it isn't.
+            .when(lit, move |d| {
+                d.bg(primary.opacity(0.15)).text_color(primary).border_color(primary)
+            })
+            .when(loading_bar, move |d| d.child(Self::spring_bar(id, primary)))
+            // Where a dragged tab would land: a line above this one, or below the last.
+            .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, primary)))
+            .child(glyph)
+            .child(div().flex_1().min_w_0().truncate().child(d.shown.clone()))
+            .children(close);
+        if cx.reduce_motion() {
+            return fill.into_any_element();
+        }
+        // A tab that has just been made slides into its place from the start edge.
+        let rtl = i18n::is_rtl();
+        fill.with_animation(
+            SharedString::from(format!("tab-enter-{}", id.0)),
+            Animation::new(theme::motion::BASE).with_easing(theme::motion::enter),
+            move |fill, delta| {
+                let away = px(10. * (1. - delta));
+                let dx = if rtl { away } else { -away };
+                fill.opacity(0.35 + 0.65 * delta).paint_offset(dx, px(0.))
+            },
+        )
+        .into_any_element()
+    }
+
+    /// A tab that isn't the one shown says what its folder holds when the pointer rests on it, in a card that
+    /// has its path too (so it has no tooltip).
+    fn peek_target(d: &TabData, selected: bool) -> Option<peek_card::Target> {
+        let id = d.id;
+        d.peek.clone().filter(|_| !selected).map(|path| peek_card::Target {
             key: SharedString::from(format!("tab-{}", id.0)),
             element: SharedString::from(format!("tab-{}", id.0)),
             path,
             name: d.name.clone(),
             hint: None,
             read_ahead: false,
-        });
+        })
+    }
+
+    fn tab(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let Seat {
+            pane,
+            index,
+            count,
+            selected,
+            can_close,
+            ..
+        } = *seat;
+        let id = d.id;
+        let group = SharedString::from(format!("tab-group-{}", id.0));
+        let tip = d.tooltip.clone();
+        let ring = t.ring;
+        let drop_into = d.drop_into.clone();
+        let over_name = d.name.to_string();
+        let drop_dest = d.drop_into.clone();
+        let peek_target = Self::peek_target(d, selected);
         let drag = DraggedTab {
             id,
             name: d.name.clone(),
@@ -930,95 +1049,7 @@ impl TabStrip {
             .flex_none()
             .h(TAB_HEIGHT)
             .py(px(1.))
-            .child({
-                let fill = row_start()
-                    .id(SharedString::from(format!("tab-fill-{}", id.0)))
-                    .relative()
-                    .size_full()
-                    .gap(space(1.5))
-                    .ps(2.5)
-                    .pe(1.)
-                    .rounded(theme::size::RADIUS_ROW)
-                    .border_1()
-                    .border_color(gpui_kit::transparent_black())
-                    .text_size(theme::size::SM)
-                    .text_color(if selected { t.foreground } else { t.muted_foreground })
-                    // The tab shown where the keyboard is: a quiet fill, its name in full strength. The other
-                    // pane's tab sits a step quieter.
-                    .when(current, move |d| d.bg(here).font_weight(FontWeight::MEDIUM))
-                    .when(passive_selected, move |d| d.bg(accent))
-                    .when(!selected, {
-                        let foreground = t.foreground;
-                        move |d| {
-                            d.hover(move |s| s.bg(accent).text_color(foreground))
-                                .active(move |s| s.bg(pressed))
-                        }
-                    })
-                    // Files held over it: lit, and shown soon when it isn't.
-                    .when(lit, move |d| {
-                        d.bg(primary.opacity(0.15)).text_color(primary).border_color(primary)
-                    })
-                    .when(loading_bar, move |d| {
-                        d.child(
-                            div()
-                                .id(SharedString::from(format!("tab-spring-{}", id.0)))
-                                .absolute()
-                                .bottom(space(0.5))
-                                .map(|bar| {
-                                    if rtl {
-                                        bar.right(space(1.5))
-                                    } else {
-                                        bar.left(space(1.5))
-                                    }
-                                })
-                                .h(space(0.5))
-                                .rounded_full()
-                                .bg(primary)
-                                .with_animation(
-                                    SharedString::from(format!("tab-spring-bar-{}", id.0)),
-                                    Animation::new(SPRING_DELAY),
-                                    |bar, delta| bar.w(relative(delta * 0.9)),
-                                ),
-                        )
-                    })
-                    // Where a dragged tab would land: a line above this one, or below the last.
-                    .when_some(mark, |d, edge| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .left(space(1.))
-                                .right(space(1.))
-                                .h(space(0.5))
-                                .rounded_full()
-                                .bg(primary)
-                                .map(|m| {
-                                    if edge == Edge::Start {
-                                        m.top(px(-2.))
-                                    } else {
-                                        m.bottom(px(-2.))
-                                    }
-                                }),
-                        )
-                    })
-                    .child(glyph)
-                    .child(div().flex_1().min_w_0().truncate().child(d.shown.clone()))
-                    .children(close);
-                if cx.reduce_motion() {
-                    fill.into_any_element()
-                } else {
-                    // A tab that has just been made slides into its place from the start edge.
-                    fill.with_animation(
-                        SharedString::from(format!("tab-enter-{}", id.0)),
-                        Animation::new(theme::motion::BASE).with_easing(theme::motion::enter),
-                        move |fill, delta| {
-                            let away = px(10. * (1. - delta));
-                            let dx = if rtl { away } else { -away };
-                            fill.opacity(0.35 + 0.65 * delta).paint_offset(dx, px(0.))
-                        },
-                    )
-                    .into_any_element()
-                }
-            })
+            .child(self.tab_fill(seat, d, t, cx))
             // Hop mode (Alt+J): a tab is a target, and a hint on it shows it, as a press does.
             .map(|tab| {
                 crate::components::hop::mark(tab, || {
@@ -1088,6 +1119,228 @@ impl TabStrip {
                 }),
             )
     }
+
+    /// The list of a pane's tabs, with the gap a dragged tab would take.
+    fn tab_list(&self, pane: &PaneData, dual: bool, slot: Option<Slot>, t: &Tokens, cx: &mut Context<Self>) -> Div {
+        let index = pane.index;
+        let count = pane.tabs.len();
+        let can_close = count > 1 || dual;
+        let scroll = self.scrolls[index].clone();
+        let tabs: Vec<AnyElement> = pane
+            .tabs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let mark = slot.and_then(|s| {
+                    if s.pane != index {
+                        None
+                    } else if s.index == i {
+                        Some(Edge::Start)
+                    } else if s.index == count && i + 1 == count {
+                        Some(Edge::End)
+                    } else {
+                        None
+                    }
+                });
+                let seat = Seat {
+                    pane: index,
+                    index: i,
+                    count,
+                    mark,
+                    selected: d.id == pane.active,
+                    current: d.id == pane.active && pane.current,
+                    can_close,
+                };
+                self.tab(&seat, d, t, cx).into_any_element()
+            })
+            .collect();
+        let list_label = if !dual {
+            t!("Tabs")
+        } else if (index == 0) != i18n::is_rtl() {
+            t!("Left pane tabs")
+        } else {
+            t!("Right pane tabs")
+        };
+        let drop_scroll = scroll.clone();
+        let list = div()
+            .id(SharedString::from(format!("tablist-{index}")))
+            .test_support()
+            .role(Role::TabList)
+            .aria_label(list_label)
+            .flex()
+            .flex_col()
+            .w_full()
+            // As tall as its tabs, up to a few; then it scrolls.
+            .max_h(TAB_HEIGHT * MOST_SHOWN)
+            .overflow_y_scroll()
+            .track_scroll(&scroll)
+            // A tab dragged over the list: the gap it would take.
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
+                let over = event.bounds.contains(&event.event.position);
+                let new = if over {
+                    let bounds: Vec<Bounds<Pixels>> =
+                        (0..count).filter_map(|i| drop_scroll.bounds_for_item(i)).collect();
+                    Some(Slot {
+                        pane: index,
+                        index: slot_at(event.event.position.y, &bounds),
+                    })
+                } else if this.slot.is_some_and(|s| s.pane == index) {
+                    None
+                } else {
+                    this.slot
+                };
+                if new != this.slot {
+                    this.slot = new;
+                    cx.notify();
+                }
+            }))
+            .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
+                this.drop_tab(index, count, dragged.id, cx);
+            }))
+            .children(tabs);
+        div()
+            .relative()
+            .w_full()
+            .when(crate::components::hop::active(), |wrap| {
+                wrap.child(
+                    canvas(
+                        move |bounds, window, cx| {
+                            crate::components::hop::clip_tabs(index as u64, bounds, window, cx);
+                        },
+                        |_, (), _, _| (),
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            })
+            .child(list)
+            .when(count as f32 > MOST_SHOWN, |wrap| {
+                wrap.child(Scrollbar::vertical(&scroll).viewport_from_layout())
+            })
+    }
+
+    /// The + that makes a tab in a pane.
+    fn new_tab_button(index: usize, cx: &mut Context<Self>) -> Button {
+        Button::new(SharedString::from(format!("new-tab-{index}")))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .accessibility_label(t!("New tab"))
+            .tooltip(keyed("New tab ({0})", &[&crate::actions::NewTab]))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                // A new tab goes where the keyboard is: this pane's button acts on this pane.
+                this.explorer.update(cx, |e, cx| {
+                    e.focus_pane(index, cx);
+                    e.new_tab(None, cx);
+                });
+            }))
+    }
+
+    /// The button that opens a pane's menu, with the box that measures where the menu opens from.
+    fn pane_menu_button(&self, index: usize, cx: &mut Context<Self>) -> Div {
+        let rtl = i18n::is_rtl();
+        let menu_bounds = self.pane_menu_bounds[index].clone();
+        let click_bounds = menu_bounds.clone();
+        let measure = canvas(move |b, _, _| menu_bounds.set(b), |_, (), _, _| {})
+            .absolute()
+            .inset_0();
+        let btn = Button::new(SharedString::from(format!("pane-menu-{index}")))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Columns2)
+            .accessibility_label(t!("Pane menu"))
+            .tooltip(t!("This pane: swap, show a folder in the other pane, even out, close"))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let pos = event.position();
+                let at = if pos.x == px(0.) && pos.y == px(0.) {
+                    let b = click_bounds.get();
+                    if b.size.width > px(0.) && b.size.height > px(0.) {
+                        point(if rtl { b.right() } else { b.left() }, b.bottom() + px(2.))
+                    } else {
+                        pos
+                    }
+                } else {
+                    pos
+                };
+                this.open_pane_menu(index, at, window, cx);
+            }));
+        div().relative().flex_none().child(measure).child(btn)
+    }
+
+    /// What the list is, over it: "Tabs" (or which pane's), then its buttons at the end edge. A tab dropped
+    /// on the header goes to the end of the list, and a double-click on it makes a tab.
+    fn pane_header(
+        &self,
+        pane: &PaneData,
+        dual: bool,
+        dragging: bool,
+        group: SharedString,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let index = pane.index;
+        let count = pane.tabs.len();
+        let new_tab = Self::new_tab_button(index, cx);
+        let pane_button = dual.then(|| self.pane_menu_button(index, cx));
+        let heading: SharedString = if !dual {
+            t!("Open")
+        } else if (index == 0) != i18n::is_rtl() {
+            t!("Left pane")
+        } else {
+            t!("Right pane")
+        };
+        row_start()
+            .id(SharedString::from(format!("tab-header-{index}")))
+            .w_full()
+            .h(space(7.))
+            .ps(2.)
+            .pe(0.5)
+            .gap(space(0.5))
+            .text_size(theme::size::XS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if pane.current && dual {
+                t.foreground
+            } else {
+                t.muted_foreground
+            })
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.explorer.update(cx, |e, cx| {
+                    e.focus_pane(index, cx);
+                    if event.click_count() == 2 {
+                        e.new_tab(None, cx);
+                    }
+                });
+            }))
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
+                if event.bounds.contains(&event.event.position) {
+                    let end = Some(Slot {
+                        pane: index,
+                        index: count,
+                    });
+                    if this.slot != end {
+                        this.slot = end;
+                        cx.notify();
+                    }
+                }
+            }))
+            .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
+                this.drop_tab(index, count, dragged.id, cx);
+            }))
+            .child(div().flex_1().min_w_0().truncate().child(heading))
+            .children(pane_button)
+            // The + shows while the section is under the pointer (or a tab is being dragged over it).
+            .child(
+                div()
+                    .id(SharedString::from(format!("new-tab-wrap-{index}")))
+                    .flex_none()
+                    .track_focus(&self.plus_focus[index])
+                    .opacity(if dragging { 1. } else { 0. })
+                    .group_hover(group, |s| s.opacity(1.))
+                    // Never an invisible button with the keyboard on it.
+                    .in_focus(|s| s.opacity(1.))
+                    .child(new_tab),
+            )
+    }
 }
 
 impl Render for TabStrip {
@@ -1097,7 +1350,6 @@ impl Render for TabStrip {
         let panes = self.collect(cx);
         let dual = panes.len() > 1;
         let dragging = cx.has_active_drag();
-        let rtl = i18n::is_rtl();
         let slot = self.slot.filter(|_| dragging);
         if !dragging {
             self.drag_from = None;
@@ -1107,213 +1359,16 @@ impl Render for TabStrip {
         let mut strips = Vec::with_capacity(panes.len());
         for pane in &panes {
             let index = pane.index;
-            let count = pane.tabs.len();
-            let can_close = count > 1 || dual;
-            let scroll = self.scrolls[index].clone();
             // Another tab became active: keep it in view.
             if self.scrolled_to[index] != Some(pane.active) {
                 self.scrolled_to[index] = Some(pane.active);
                 if let Some(at) = pane.tabs.iter().position(|d| d.id == pane.active) {
-                    scroll.scroll_to_item(at);
+                    self.scrolls[index].scroll_to_item(at);
                 }
             }
-            let tabs: Vec<AnyElement> = pane
-                .tabs
-                .iter()
-                .enumerate()
-                .map(|(i, d)| {
-                    let mark = slot.and_then(|s| {
-                        if s.pane != index {
-                            None
-                        } else if s.index == i {
-                            Some(Edge::Start)
-                        } else if s.index == count && i + 1 == count {
-                            Some(Edge::End)
-                        } else {
-                            None
-                        }
-                    });
-                    self.tab(
-                        index,
-                        i,
-                        d,
-                        d.id == pane.active,
-                        d.id == pane.active && pane.current,
-                        can_close,
-                        mark,
-                        count,
-                        &t,
-                        cx,
-                    )
-                    .into_any_element()
-                })
-                .collect();
-            let list_label = if !dual {
-                t!("Tabs")
-            } else if (index == 0) != rtl {
-                t!("Left pane tabs")
-            } else {
-                t!("Right pane tabs")
-            };
-            let drop_scroll = scroll.clone();
-            let list = div()
-                .id(SharedString::from(format!("tablist-{index}")))
-                .test_support()
-                .role(Role::TabList)
-                .aria_label(list_label)
-                .flex()
-                .flex_col()
-                .w_full()
-                // As tall as its tabs, up to a few; then it scrolls.
-                .max_h(TAB_HEIGHT * MOST_SHOWN)
-                .overflow_y_scroll()
-                .track_scroll(&scroll)
-                // A tab dragged over the list: the gap it would take.
-                .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-                    let over = event.bounds.contains(&event.event.position);
-                    let new = if over {
-                        let bounds: Vec<Bounds<Pixels>> =
-                            (0..count).filter_map(|i| drop_scroll.bounds_for_item(i)).collect();
-                        Some(Slot {
-                            pane: index,
-                            index: slot_at(event.event.position.y, &bounds),
-                        })
-                    } else if this.slot.is_some_and(|s| s.pane == index) {
-                        None
-                    } else {
-                        this.slot
-                    };
-                    if new != this.slot {
-                        this.slot = new;
-                        cx.notify();
-                    }
-                }))
-                .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
-                    this.drop_tab(index, count, dragged.id, cx);
-                }))
-                .children(tabs);
-            let list = div()
-                .relative()
-                .w_full()
-                .when(crate::components::hop::active(), |wrap| {
-                    wrap.child(
-                        canvas(
-                            move |bounds, window, cx| {
-                                crate::components::hop::clip_tabs(index as u64, bounds, window, cx);
-                            },
-                            |_, (), _, _| (),
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                })
-                .child(list)
-                .when(count as f32 > MOST_SHOWN, |wrap| {
-                    wrap.child(Scrollbar::vertical(&scroll).viewport_from_layout())
-                });
-
-            let new_tab = Button::new(SharedString::from(format!("new-tab-{index}")))
-                .ghost()
-                .xsmall()
-                .icon(IconName::Plus)
-                .accessibility_label(t!("New tab"))
-                .tooltip(keyed("New tab ({0})", &[&crate::actions::NewTab]))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    // A new tab goes where the keyboard is: this pane's button acts on this pane.
-                    this.explorer.update(cx, |e, cx| {
-                        e.focus_pane(index, cx);
-                        e.new_tab(None, cx);
-                    });
-                }));
-            let pane_button = dual.then(|| {
-                let menu_bounds = self.pane_menu_bounds[index].clone();
-                let click_bounds = menu_bounds.clone();
-                let measure = canvas(move |b, _, _| menu_bounds.set(b), |_, (), _, _| {})
-                    .absolute()
-                    .inset_0();
-                let btn = Button::new(SharedString::from(format!("pane-menu-{index}")))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Columns2)
-                    .accessibility_label(t!("Pane menu"))
-                    .tooltip(t!("This pane: swap, show a folder in the other pane, even out, close"))
-                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                        let pos = event.position();
-                        let at = if pos.x == px(0.) && pos.y == px(0.) {
-                            let b = click_bounds.get();
-                            if b.size.width > px(0.) && b.size.height > px(0.) {
-                                point(if rtl { b.right() } else { b.left() }, b.bottom() + px(2.))
-                            } else {
-                                pos
-                            }
-                        } else {
-                            pos
-                        };
-                        this.open_pane_menu(index, at, window, cx);
-                    }));
-                div().relative().flex_none().child(measure).child(btn)
-            });
-            // What the list is, over it: "Tabs" (or which pane's), then its buttons at the end edge. A tab dropped
-            // on the header goes to the end of the list, and a double-click on it makes a tab.
-            let heading: SharedString = if !dual {
-                t!("Open")
-            } else if (index == 0) != rtl {
-                t!("Left pane")
-            } else {
-                t!("Right pane")
-            };
+            let list = self.tab_list(pane, dual, slot, &t, cx);
             let header_group = SharedString::from(format!("tab-section-{index}"));
-            let header = row_start()
-                .id(SharedString::from(format!("tab-header-{index}")))
-                .w_full()
-                .h(space(7.))
-                .ps(2.)
-                .pe(0.5)
-                .gap(space(0.5))
-                .text_size(theme::size::XS)
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if pane.current && dual {
-                    t.foreground
-                } else {
-                    t.muted_foreground
-                })
-                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                    this.explorer.update(cx, |e, cx| {
-                        e.focus_pane(index, cx);
-                        if event.click_count() == 2 {
-                            e.new_tab(None, cx);
-                        }
-                    });
-                }))
-                .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        let end = Some(Slot {
-                            pane: index,
-                            index: count,
-                        });
-                        if this.slot != end {
-                            this.slot = end;
-                            cx.notify();
-                        }
-                    }
-                }))
-                .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
-                    this.drop_tab(index, count, dragged.id, cx);
-                }))
-                .child(div().flex_1().min_w_0().truncate().child(heading))
-                .children(pane_button)
-                // The + shows while the section is under the pointer (or a tab is being dragged over it).
-                .child(
-                    div()
-                        .id(SharedString::from(format!("new-tab-wrap-{index}")))
-                        .flex_none()
-                        .track_focus(&self.plus_focus[index])
-                        .opacity(if dragging { 1. } else { 0. })
-                        .group_hover(header_group.clone(), |s| s.opacity(1.))
-                        // Never an invisible button with the keyboard on it.
-                        .in_focus(|s| s.opacity(1.))
-                        .child(new_tab),
-                );
+            let header = self.pane_header(pane, dual, dragging, header_group.clone(), &t, cx);
             strips.push(
                 col()
                     .id(SharedString::from(format!("tab-strip-{index}")))

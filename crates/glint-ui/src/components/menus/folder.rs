@@ -103,46 +103,64 @@ struct Facts<'a> {
     current: bool,
     c: &'a FolderCtx,
     view: Option<&'a FolderView>,
-    pinned: bool,
     find: bool,
     archive: Option<InArchive>,
-    shut: bool,
-    unlisted: bool,
-    can_get: bool,
+    /// Windows keeps this account out of the folder (the open one).
+    shut: Option<Shut>,
     in_archive: bool,
-    folder_path: bool,
-    reads: bool,
+}
+
+/// What is known of a folder Windows keeps this account out of.
+#[derive(Clone, Copy)]
+struct Shut {
+    /// Its listing didn't come from the index, so there is nothing to list.
+    unlisted: bool,
+    /// Glint can ask Windows to give the account access.
+    can_get: bool,
 }
 
 impl<'a> Facts<'a> {
     /// Works out what the menu's parts share about the folder, given the folder's view if it is the open one.
     fn new(folder: &'a str, current: bool, c: &'a FolderCtx, view: Option<&'a FolderView>) -> Self {
-        let pinned = c.pinned.iter().any(|p| p == folder);
         let find = view.is_some_and(|v| v.find);
         let archive = view.and_then(|v| v.archive.clone());
-        let no_access = view.and_then(|v| v.no_access);
-        let shut = no_access.is_some();
-        let unlisted = shut && !view.is_some_and(|v| v.from_index);
-        let can_get = no_access.is_some_and(|n| !n.remote && !n.refused);
+        let shut = view.and_then(|v| v.no_access).map(|no_access| Shut {
+            unlisted: !view.is_some_and(|v| v.from_index),
+            can_get: !no_access.remote && !no_access.refused,
+        });
         // A pinned folder can be inside an archive too.
         let in_archive = archive.is_some() || in_archive_path(folder);
-        let folder_path = is_folder_path(folder);
-        let reads = !in_archive && !shut;
         Facts {
             folder,
             current,
             c,
             view,
-            pinned,
             find,
             archive,
             shut,
-            unlisted,
-            can_get,
             in_archive,
-            folder_path,
-            reads,
         }
+    }
+
+    fn pinned(&self) -> bool {
+        self.c.pinned.iter().any(|p| p == self.folder)
+    }
+
+    fn is_shut(&self) -> bool {
+        self.shut.is_some()
+    }
+
+    fn unlisted(&self) -> bool {
+        self.shut.is_some_and(|shut| shut.unlisted)
+    }
+
+    fn can_get(&self) -> bool {
+        self.shut.is_some_and(|shut| shut.can_get)
+    }
+
+    /// The folder can be read: it isn't in an archive, and Windows lets the account in.
+    fn reads(&self) -> bool {
+        !self.in_archive && !self.is_shut()
     }
 }
 
@@ -274,12 +292,11 @@ impl Facts<'_> {
             folder,
             current,
             c,
-            pinned,
             find,
-            shut,
             in_archive,
             ..
         } = *self;
+        let (pinned, shut) = (self.pinned(), self.is_shut());
         let mut strip: Vec<Entry> = Vec::new();
         strip.push(
             if current {
@@ -319,15 +336,12 @@ impl Facts<'_> {
             current,
             c,
             view,
-            pinned,
             find,
             ref archive,
-            shut,
-            unlisted,
-            can_get,
             in_archive,
             ..
         } = *self;
+        let (pinned, shut, unlisted, can_get) = (self.pinned(), self.is_shut(), self.unlisted(), self.can_get());
         let new_menu = when(current, || Node::Menu {
             label: t!("New"),
             icon: Some(IconName::FilePlus),
@@ -376,13 +390,9 @@ impl Facts<'_> {
     /// The rows after the view menus: Terminal, Search here, Folder sizes.
     fn place_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
-            folder,
-            current,
-            find,
-            unlisted,
-            reads,
-            ..
+            folder, current, find, ..
         } = *self;
+        let (unlisted, reads) = (self.unlisted(), self.reads());
         m.push(when(reads, || {
             Node::Item(Entry::task(
                 t!("Open in Terminal"),
@@ -416,12 +426,10 @@ impl Facts<'_> {
             c,
             find,
             ref archive,
-            shut,
             in_archive,
-            folder_path,
-            reads,
             ..
         } = *self;
+        let (shut, reads) = (self.is_shut(), self.reads());
         let mut more: Vec<Option<Node>> = vec![
             match &archive {
                 Some(archive) => Entry::ask(
@@ -472,6 +480,16 @@ impl Facts<'_> {
             )
         }));
         more.push(Some(separator()));
+        self.history_rows(&mut more);
+        more
+    }
+
+    /// What the More submenu holds about the folder's past: the Time Machine scrubber, what was moved or deleted
+    /// there, previous versions, and the checks.
+    fn history_rows(&self, more: &mut Vec<Option<Node>>) {
+        let folder = self.folder;
+        let reads = self.reads();
+        let folder_path = is_folder_path(folder);
         more.push(when(reads && folder_path, || {
             Node::Item(Entry::ask(
                 t!("Time Machine scrubber"),
@@ -522,7 +540,6 @@ impl Facts<'_> {
                 },
             ))
         }));
-        more
     }
 
     /// The end of the menu: Properties and the notes on why things are greyed out.

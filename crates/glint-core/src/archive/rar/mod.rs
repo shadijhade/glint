@@ -14,7 +14,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use unrar_sys as codes;
 pub(crate) use worker::worker;
-use worker::{Ask, Frame, Say, Trouble, What, Worker, stopped};
+use worker::{Ask, Frame, Header, Say, Trouble, What, Worker, stopped};
 
 /// How a file's bytes come out.
 #[derive(Debug, Clone)]
@@ -122,53 +122,23 @@ fn unreadable(items: &mut [Item], problems: &mut [Option<Failure>], why: Failure
     }
 }
 
-/// Lists the archive (from its first volume, when `path` is a later one and the first is there), with
-/// `password` for encrypted names and entries.
-pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
-    let first = first_volume(path);
-    let mut worker = Worker::start(&ask(&first, password, What::List))?;
-    let solid = match worker.next()? {
-        Frame::Say(Say::Opened { solid }) => solid,
-        Frame::Say(Say::NotOpened(why)) => return Err(not_opened(&why, password.is_some())),
-        _ => return Err(stopped()),
-    };
-    let mut items: Vec<Item> = Vec::new();
-    let mut data = Vec::new();
-    let mut problems: Vec<Option<Failure>> = Vec::new();
-    let mut encrypted = Vec::new();
-    let mut targets = Vec::new();
-    let mut packed = 0u64;
-    // Whether the last file read goes on into the next volume.
-    let mut goes_on = false;
-    loop {
-        let header = match worker.next() {
-            Ok(Frame::Say(Say::Header(header))) => header,
-            Ok(Frame::Say(Say::Done(None))) => break,
-            // The last file goes on in a volume that isn't there, which ends the list.
-            Ok(Frame::Say(Say::End(Some(why)))) if !items.is_empty() => {
-                unreadable(&mut items, &mut problems, failure(&why));
-                break;
-            }
-            Ok(Frame::Say(Say::Done(Some(why)))) if why.code == codes::ERAR_EOPEN && why.missing.is_some() => {
-                if goes_on {
-                    unreadable(&mut items, &mut problems, failure(&why));
-                }
-                break;
-            }
-            Ok(Frame::Say(Say::Done(Some(why)))) if items.is_empty() => {
-                return Err(failure_with(&why, password.is_some()));
-            }
-            Err(why) if items.is_empty() => return Err(why),
-            Ok(_) if items.is_empty() => return Err(stopped()),
-            // Damage past the first files: what was read so far lists.
-            _ => break,
-        };
-        goes_on = header.flags & codes::RHDF_SPLITAFTER != 0;
-        if items.len() >= max_entries {
-            return Err(Failure::TooManyEntries(items.len() + 1));
-        }
+/// The entries of a listing so far, side by side.
+#[derive(Default)]
+struct Listing {
+    items: Vec<Item>,
+    data: Vec<Data>,
+    problems: Vec<Option<Failure>>,
+    encrypted: Vec<bool>,
+    /// Links to resolve once every entry is known: the link's index and where it points.
+    targets: Vec<(usize, String)>,
+    packed: u64,
+}
+
+impl Listing {
+    /// Adds the entry `header` describes; `has_password` says whether a password was given.
+    fn push(&mut self, header: Header, has_password: bool) {
         let flags = header.flags;
-        packed = packed.saturating_add(header.packed);
+        self.packed = self.packed.saturating_add(header.packed);
         let modified = super::read::filetime_ms(header.filetime).unwrap_or(0);
         // Windows' attributes from Windows; from elsewhere, only whether nobody may write it.
         let attrs = if header.host_os == 3 {
@@ -190,7 +160,7 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
                 (Data::Inline(target.into_bytes().into_boxed_slice()), None)
             }
             4 | 5 => {
-                targets.push((items.len(), target.replace('/', "\\")));
+                self.targets.push((self.items.len(), target.replace('/', "\\")));
                 (Data::LinkTo(usize::MAX), None)
             }
             // An older RAR's Unix symlink keeps its target as its data, which UnRAR reads only to
@@ -201,7 +171,7 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
                     "it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on".into(),
                 )),
             ),
-            _ if flags & codes::RHDF_ENCRYPTED != 0 => (Data::Unrar, password.is_none().then_some(Failure::Encrypted)),
+            _ if flags & codes::RHDF_ENCRYPTED != 0 => (Data::Unrar, (!has_password).then_some(Failure::Encrypted)),
             _ if flags & codes::RHDF_SPLITBEFORE != 0 => (
                 Data::Unrar,
                 Some(Failure::Unreadable(
@@ -217,37 +187,86 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
                 UNREADABLE
             };
         }
-        items.push(item);
-        data.push(entry);
-        problems.push(problem);
-        encrypted.push(flags & codes::RHDF_ENCRYPTED != 0);
+        self.items.push(item);
+        self.data.push(entry);
+        self.problems.push(problem);
+        self.encrypted.push(flags & codes::RHDF_ENCRYPTED != 0);
+    }
+
+    /// Points each hard link and copy at its target: the last file before it with that name.
+    fn resolve_links(&mut self) {
+        let by_name: HashMap<String, usize> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, i)| !i.dir)
+            .map(|(n, i)| (i.path.to_lowercase(), n))
+            .collect();
+        for (link, target) in std::mem::take(&mut self.targets) {
+            if let Some(&t) = by_name
+                .get(&target.to_lowercase())
+                .filter(|&&t| t != link && matches!(self.data[t], Data::Unrar) && self.problems[t].is_none())
+            {
+                self.data[link] = Data::LinkTo(t);
+                self.items[link].size = self.items[t].size;
+            } else {
+                self.problems[link] = Some(Failure::Damaged(format!(
+                    "it's a link to “{target}”, which isn't in the archive"
+                )));
+                self.items[link].attrs |= UNREADABLE;
+            }
+        }
+    }
+}
+
+/// Lists the archive (from its first volume, when `path` is a later one and the first is there), with
+/// `password` for encrypted names and entries.
+pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
+    let first = first_volume(path);
+    let mut worker = Worker::start(&ask(&first, password, What::List))?;
+    let solid = match worker.next()? {
+        Frame::Say(Say::Opened { solid }) => solid,
+        Frame::Say(Say::NotOpened(why)) => return Err(not_opened(&why, password.is_some())),
+        _ => return Err(stopped()),
+    };
+    let mut listing = Listing::default();
+    // Whether the last file read goes on into the next volume.
+    let mut goes_on = false;
+    loop {
+        let header = match worker.next() {
+            Ok(Frame::Say(Say::Header(header))) => header,
+            Ok(Frame::Say(Say::Done(None))) => break,
+            // The last file goes on in a volume that isn't there, which ends the list.
+            Ok(Frame::Say(Say::End(Some(why)))) if !listing.items.is_empty() => {
+                unreadable(&mut listing.items, &mut listing.problems, failure(&why));
+                break;
+            }
+            Ok(Frame::Say(Say::Done(Some(why)))) if why.code == codes::ERAR_EOPEN && why.missing.is_some() => {
+                if goes_on {
+                    unreadable(&mut listing.items, &mut listing.problems, failure(&why));
+                }
+                break;
+            }
+            Ok(Frame::Say(Say::Done(Some(why)))) if listing.items.is_empty() => {
+                return Err(failure_with(&why, password.is_some()));
+            }
+            Err(why) if listing.items.is_empty() => return Err(why),
+            Ok(_) if listing.items.is_empty() => return Err(stopped()),
+            // Damage past the first files: what was read so far lists.
+            _ => break,
+        };
+        goes_on = header.flags & codes::RHDF_SPLITAFTER != 0;
+        if listing.items.len() >= max_entries {
+            return Err(Failure::TooManyEntries(listing.items.len() + 1));
+        }
+        listing.push(header, password.is_some());
     }
     // The archive isn't open any more from here.
     drop(worker);
-    // Hard links and copies read their target: the last file before them with that name.
-    let by_name: HashMap<String, usize> = items
-        .iter()
-        .enumerate()
-        .filter(|(_, i)| !i.dir)
-        .map(|(n, i)| (i.path.to_lowercase(), n))
-        .collect();
-    for (link, target) in targets {
-        if let Some(&t) = by_name
-            .get(&target.to_lowercase())
-            .filter(|&&t| t != link && matches!(data[t], Data::Unrar) && problems[t].is_none())
-        {
-            data[link] = Data::LinkTo(t);
-            items[link].size = items[t].size;
-        } else {
-            problems[link] = Some(Failure::Damaged(format!(
-                "it's a link to “{target}”, which isn't in the archive"
-            )));
-            items[link].attrs |= UNREADABLE;
-        }
-    }
-    let mut before = Vec::with_capacity(items.len());
+    listing.resolve_links();
+    let mut before = Vec::with_capacity(listing.items.len());
     let mut sum = 0u64;
-    for item in &items {
+    for item in &listing.items {
         before.push(sum);
         sum = sum.saturating_add(item.size);
     }
@@ -255,16 +274,16 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
     Ok((
         RarSource {
             first,
-            data,
-            problems,
+            data: listing.data,
+            problems: listing.problems,
             solid,
             before,
-            packed,
+            packed: listing.packed,
             unpacked,
-            encrypted,
+            encrypted: listing.encrypted,
             password: password.map(str::to_string),
         },
-        items,
+        listing.items,
     ))
 }
 

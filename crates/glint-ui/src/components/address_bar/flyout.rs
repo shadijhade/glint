@@ -493,26 +493,9 @@ impl AddressBar {
         }
     }
 
-    /// The menu itself, when it hangs at `at`: under its button, kept inside the window, over everything.
-    pub(super) fn flyout_menu(&mut self, at: At, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        if self.flyout.as_ref()?.at != at {
-            return None;
-        }
-        let t = theme::tokens(cx).clone();
-        let name = self.flyout_name(at);
-        let flyout = self.flyout.as_ref()?;
-        let rtl = i18n::is_rtl();
-        let rows = flyout.shown.len();
-        let filtering = flyout.items.len() > FILTER_FROM;
-        // As many rows as the menu rule leaves room for (the filter line and the frame take theirs): the rest
-        // scrolls inside.
-        let rem = theme::rem_size(cx);
-        let row = (space(7.) * 1.).to_pixels(rem);
-        let frame = (space(2.) + if filtering { space(11.) } else { space(0.) }).to_pixels(rem) + px(2.);
-        let room = (self.menu_cap - frame).max(row * 2.);
-        let fit = rows.min(MOST_ROWS).min(saturating_usize((room / row).floor().max(2.)));
-
-        let body = if flyout.loading {
+    /// What fills the menu: a spinner while it loads, a note when nothing is there, else the rows.
+    fn flyout_body(flyout: &Flyout, t: &theme::Tokens, rows: usize, fit: usize, cx: &mut Context<Self>) -> AnyElement {
+        if flyout.loading {
             align_row(2.)
                 .id("address-flyout-loading")
                 .role(Role::Status)
@@ -552,7 +535,29 @@ impl AddressBar {
             .track_scroll(&flyout.scroll)
             .h(space(7.) * fit as f32)
             .into_any_element()
-        };
+        }
+    }
+
+    /// The menu itself, when it hangs at `at`: under its button, kept inside the window, over everything.
+    pub(super) fn flyout_menu(&mut self, at: At, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        if self.flyout.as_ref()?.at != at {
+            return None;
+        }
+        let t = theme::tokens(cx).clone();
+        let name = self.flyout_name(at);
+        let flyout = self.flyout.as_ref()?;
+        let rtl = i18n::is_rtl();
+        let rows = flyout.shown.len();
+        let filtering = flyout.items.len() > FILTER_FROM;
+        // As many rows as the menu rule leaves room for (the filter line and the frame take theirs): the rest
+        // scrolls inside.
+        let rem = theme::rem_size(cx);
+        let row = (space(7.) * 1.).to_pixels(rem);
+        let frame = (space(2.) + if filtering { space(11.) } else { space(0.) }).to_pixels(rem) + px(2.);
+        let room = (self.menu_cap - frame).max(row * 2.);
+        let fit = rows.min(MOST_ROWS).min(saturating_usize((room / row).floor().max(2.)));
+
+        let body = Self::flyout_body(flyout, &t, rows, fit, cx);
 
         let menu = col()
             .id("address-flyout")

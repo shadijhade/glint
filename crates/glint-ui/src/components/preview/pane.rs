@@ -499,7 +499,59 @@ impl Render for PreviewPane {
 
 impl PreviewPane {
     fn many(&self, many: &Many, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let scale = window.scale_factor();
+        let deck = self.deck(many, t, window.scale_factor(), cx);
+        let (sub, span) = many_totals(many);
+        let title = t!("{n} items selected", n = format_count(many.count));
+        let buttons = self.many_buttons(many);
+        centered(cx)
+            .id("preview-many")
+            .role(Role::Group)
+            .aria_label(t!("Selected items"))
+            .test_support()
+            .p(space(4.))
+            .gap(space(3.))
+            .child(deck)
+            .child(
+                col()
+                    .items_center()
+                    .gap(space(0.5))
+                    .child(
+                        div()
+                            .id("preview-many-title")
+                            .role(Role::Status)
+                            .aria_label(title.clone())
+                            .test_support()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(t.foreground)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .id("preview-many-totals")
+                            .role(Role::Status)
+                            .aria_label(sub.clone())
+                            .test_support()
+                            .text_size(theme::size::XS)
+                            .child(sub),
+                    )
+                    .children(span.map(|span| {
+                        div()
+                            .text_size(theme::size::XXS)
+                            .text_color(t.muted_foreground.opacity(0.8))
+                            .child(span)
+                    })),
+            )
+            .children(buttons)
+            .children(
+                self.marks
+                    .as_ref()
+                    .map(|(_, block)| div().w_full().child(block.clone())),
+            )
+            .into_any_element()
+    }
+
+    /// The fanned stack of thumbnails of the first few items.
+    fn deck(&self, many: &Many, t: &theme::Tokens, scale: f32, cx: &mut Context<Self>) -> Div {
         let thumbs = self.thumbs.read(cx);
         let looks: Vec<_> = many
             .deck
@@ -512,7 +564,7 @@ impl PreviewPane {
             &[-20., 0., 20.]
         };
         let lift: &[f32] = if looks.len() == 2 { &[2., 2.] } else { &[6., -2., 6.] };
-        let deck = div()
+        div()
             .relative()
             .flex_none()
             .w(px(144.))
@@ -534,37 +586,16 @@ impl PreviewPane {
                     .bg(t.card)
                     .shadow_md()
                     .child(thumbnail::thumbnail_square(&look, kind, THUMB, 36., false, cx))
-            }));
+            }))
+    }
 
-        let mut kinds = Vec::new();
-        if many.folders > 0 {
-            kinds.push(plural(many.folders, "folder"));
-        }
-        if many.files > 0 {
-            kinds.push(plural(many.files, "file"));
-        }
-        let mut sub = kinds.join(", ");
-        if many.files > 0 {
-            let _ = write!(sub, " · {}", format_size(many.bytes));
-        }
-        let language = crate::i18n::language();
-        let span = (many.oldest > 0 && many.newest > 0).then(|| {
-            let (oldest, newest) = (
-                format_date(many.oldest, None, language),
-                format_date(many.newest, None, language),
-            );
-            if oldest == newest {
-                newest
-            } else {
-                format!("{oldest} – {newest}")
-            }
-        });
-        let title = t!("{n} items selected", n = format_count(many.count));
+    /// Compare (for two files), Rename and Zip, when the items can be written.
+    fn many_buttons(&self, many: &Many) -> Option<Div> {
         // Two files, on disk, can be compared; any items on disk can be renamed and zipped.
         let pair = (many.count == 2 && many.files == 2 && many.paths.len() == 2)
             .then(|| (many.paths[0].clone(), many.paths[1].clone()));
         let explorer = self.explorer.clone();
-        let buttons = many.writable.then(|| {
+        many.writable.then(|| {
             let rename_explorer = explorer.clone();
             let zip_explorer = explorer;
             row()
@@ -617,52 +648,7 @@ impl PreviewPane {
                             }
                         }),
                 )
-        });
-        centered(cx)
-            .id("preview-many")
-            .role(Role::Group)
-            .aria_label(t!("Selected items"))
-            .test_support()
-            .p(space(4.))
-            .gap(space(3.))
-            .child(deck)
-            .child(
-                col()
-                    .items_center()
-                    .gap(space(0.5))
-                    .child(
-                        div()
-                            .id("preview-many-title")
-                            .role(Role::Status)
-                            .aria_label(title.clone())
-                            .test_support()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.foreground)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .id("preview-many-totals")
-                            .role(Role::Status)
-                            .aria_label(sub.clone())
-                            .test_support()
-                            .text_size(theme::size::XS)
-                            .child(sub),
-                    )
-                    .children(span.map(|span| {
-                        div()
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground.opacity(0.8))
-                            .child(span)
-                    })),
-            )
-            .children(buttons)
-            .children(
-                self.marks
-                    .as_ref()
-                    .map(|(_, block)| div().w_full().child(block.clone())),
-            )
-            .into_any_element()
+        })
     }
 
     // ---- Nothing selected -------------------------------------------------------------------------------
@@ -670,114 +656,22 @@ impl PreviewPane {
     /// The card about the folder shown.
     fn folder(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let summary = &self.summary;
-        let total = summary.total.filter(|total| *total > 0);
-        let named = |name: SharedString| {
-            div()
-                .id("preview-folder-name")
-                .role(Role::Heading)
-                .aria_label(name.clone())
-                .test_support()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t.foreground)
-                .child(isolate(name))
-        };
-        let line = |text: String| {
-            div()
-                .id("preview-folder-line")
-                .role(Role::Status)
-                .aria_label(text.clone())
-                .test_support()
-                .child(text)
-        };
-        let hint = |text: SharedString| {
-            div()
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground.opacity(0.7))
-                .child(text)
-        };
-        // A quiet card: a small picture, the name, the facts and one hint, close together.
-        let card = |name: &'static str| centered(cx).id(name).role(Role::Group).test_support().gap(space(1.5));
-        let muted_icon = |glyph: IconName| {
-            icon(glyph)
-                .size(px(40.))
-                .mb(space(1.))
-                .flex_none()
-                .text_color(t.muted_foreground.opacity(0.7))
-        };
-        if summary.no_access {
-            let name = base_name(&summary.path);
-            let name = if name.is_empty() { summary.path.as_str() } else { name };
-            let items = if summary.items > 0 {
-                format!("{} · ", items(summary.items))
-            } else {
-                String::new()
-            };
-            return card("preview-no-access")
-                .aria_label(t!("No access"))
-                .child(
-                    icon(IconName::FolderLock)
-                        .size(px(40.))
-                        .mb(space(1.))
-                        .flex_none()
-                        .text_color(t.muted_foreground.opacity(0.6)),
-                )
-                .child(named(name.to_string().into()))
-                .child(line(format!("{items}{}", t!("No access"))))
-                .into_any_element();
-        }
-        if is_recycle_bin(&summary.path) {
-            return card("preview-bin")
-                .aria_label(t!("Recycle Bin"))
-                .child(muted_icon(IconName::Trash))
-                .child(named(t!("Recycle Bin")))
-                .child(line(match total {
-                    Some(total) => format!(
-                        "{} · {}",
-                        items(summary.items),
-                        t!("{size} in total", size = format_size(total))
-                    ),
-                    None => items(summary.items),
-                }))
-                .child(hint(t!("Select an item to look at it before you restore it")))
-                .into_any_element();
-        }
-        if is_gallery(&summary.path) {
-            let what = if summary.items == 1 {
-                "photo or video"
-            } else {
-                "photos and videos"
-            };
-            return card("preview-gallery")
-                .aria_label(t!("Gallery"))
-                .child(muted_icon(IconName::Images))
-                .child(named(t!("Gallery")))
-                .child(line(format!("{} {what}", format_count(summary.items))))
-                .child(hint(t!("Select one to look at it")))
-                .into_any_element();
-        }
-        if is_recent(&summary.path) {
-            return card("preview-recent")
-                .aria_label(t!("Recent"))
-                .child(muted_icon(IconName::Clock))
-                .child(named(t!("Recent")))
-                .child(line(format!("{} opened lately", items(summary.items))))
-                .child(hint(t!("Select a file to preview it")))
-                .into_any_element();
+        if let Some(card) = special_folder(summary, t, cx) {
+            return card;
         }
         let name = if summary.path == THIS_PC || base_name(&summary.path).is_empty() {
             t!("This PC").to_string()
         } else {
             base_name(&summary.path).to_string()
         };
-        card("preview-nothing")
-            .aria_label(t!("Select a file to preview it"))
+        folder_card("preview-nothing", t!("Select a file to preview it"), cx)
             .child(
                 div()
                     .mb(space(1.))
                     .child(crate::art::folder(px(56.), theme::folder_tone(cx), None, cx)),
             )
-            .child(named(name.into()))
-            .child(line(match summary.total {
+            .child(folder_name(t, name.into()))
+            .child(folder_line(match summary.total {
                 Some(total) => format!(
                     "{} · {}",
                     items(summary.items),
@@ -785,9 +679,155 @@ impl PreviewPane {
                 ),
                 None => items(summary.items),
             }))
-            .child(hint(t!("Select a file to preview it")))
+            .child(folder_hint(t, t!("Select a file to preview it")))
             .into_any_element()
     }
+}
+
+/// The card of a folder that has a card of its own: one that can't be opened, the Recycle Bin, the gallery, the
+/// recent files.
+fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
+    let total = summary.total.filter(|total| *total > 0);
+    let muted_icon = |glyph: IconName| {
+        icon(glyph)
+            .size(px(40.))
+            .mb(space(1.))
+            .flex_none()
+            .text_color(t.muted_foreground.opacity(0.7))
+    };
+    if summary.no_access {
+        let name = base_name(&summary.path);
+        let name = if name.is_empty() { summary.path.as_str() } else { name };
+        let items = if summary.items > 0 {
+            format!("{} · ", items(summary.items))
+        } else {
+            String::new()
+        };
+        return Some(
+            folder_card("preview-no-access", t!("No access"), cx)
+                .child(
+                    icon(IconName::FolderLock)
+                        .size(px(40.))
+                        .mb(space(1.))
+                        .flex_none()
+                        .text_color(t.muted_foreground.opacity(0.6)),
+                )
+                .child(folder_name(t, name.to_string().into()))
+                .child(folder_line(format!("{items}{}", t!("No access"))))
+                .into_any_element(),
+        );
+    }
+    if is_recycle_bin(&summary.path) {
+        return Some(
+            folder_card("preview-bin", t!("Recycle Bin"), cx)
+                .child(muted_icon(IconName::Trash))
+                .child(folder_name(t, t!("Recycle Bin")))
+                .child(folder_line(match total {
+                    Some(total) => format!(
+                        "{} · {}",
+                        items(summary.items),
+                        t!("{size} in total", size = format_size(total))
+                    ),
+                    None => items(summary.items),
+                }))
+                .child(folder_hint(t, t!("Select an item to look at it before you restore it")))
+                .into_any_element(),
+        );
+    }
+    if is_gallery(&summary.path) {
+        let what = if summary.items == 1 {
+            "photo or video"
+        } else {
+            "photos and videos"
+        };
+        return Some(
+            folder_card("preview-gallery", t!("Gallery"), cx)
+                .child(muted_icon(IconName::Images))
+                .child(folder_name(t, t!("Gallery")))
+                .child(folder_line(format!("{} {what}", format_count(summary.items))))
+                .child(folder_hint(t, t!("Select one to look at it")))
+                .into_any_element(),
+        );
+    }
+    if is_recent(&summary.path) {
+        return Some(
+            folder_card("preview-recent", t!("Recent"), cx)
+                .child(muted_icon(IconName::Clock))
+                .child(folder_name(t, t!("Recent")))
+                .child(folder_line(format!("{} opened lately", items(summary.items))))
+                .child(folder_hint(t, t!("Select a file to preview it")))
+                .into_any_element(),
+        );
+    }
+    None
+}
+
+/// A quiet card: a small picture, the name, the facts and one hint, close together.
+fn folder_card(id: &'static str, label: SharedString, cx: &App) -> impl ParentElement + IntoElement + use<> {
+    centered(cx)
+        .id(id)
+        .role(Role::Group)
+        .aria_label(label)
+        .test_support()
+        .gap(space(1.5))
+}
+
+/// The folder's name on its card.
+fn folder_name(t: &theme::Tokens, name: SharedString) -> impl IntoElement + use<> {
+    div()
+        .id("preview-folder-name")
+        .role(Role::Heading)
+        .aria_label(name.clone())
+        .test_support()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t.foreground)
+        .child(isolate(name))
+}
+
+/// A line of facts on the folder's card.
+fn folder_line(text: String) -> impl IntoElement + use<> {
+    div()
+        .id("preview-folder-line")
+        .role(Role::Status)
+        .aria_label(text.clone())
+        .test_support()
+        .child(text)
+}
+
+/// The hint at the foot of the folder's card.
+fn folder_hint(t: &theme::Tokens, text: SharedString) -> Div {
+    div()
+        .text_size(theme::size::XXS)
+        .text_color(t.muted_foreground.opacity(0.7))
+        .child(text)
+}
+
+/// What several items add up to: how many folders and files, their size, and the span of their dates.
+fn many_totals(many: &Many) -> (String, Option<String>) {
+    let mut kinds = Vec::new();
+    if many.folders > 0 {
+        kinds.push(plural(many.folders, "folder"));
+    }
+    if many.files > 0 {
+        kinds.push(plural(many.files, "file"));
+    }
+    let mut sub = kinds.join(", ");
+    if many.files > 0 {
+        let _ = write!(sub, " · {}", format_size(many.bytes));
+    }
+    let language = crate::i18n::language();
+    let span = (many.oldest > 0 && many.newest > 0).then(|| {
+        let (oldest, newest) = (
+            format_date(many.oldest, None, language),
+            format_date(many.newest, None, language),
+        );
+        if oldest == newest {
+            newest
+        } else {
+            format!("{oldest} – {newest}")
+        }
+    });
+    (sub, span)
 }
 
 /// Zip: a .zip beside the items.

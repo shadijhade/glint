@@ -533,21 +533,15 @@ fn is_glint_export(bytes: &[u8]) -> bool {
         .starts_with(b"{\"glint-export\"")
 }
 
-/// Reads `source` and plans what importing it would do. Reads only.
-fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
-    let bytes = xy_find::read_shared(source, env.cap).map_err(PlanError::Unreadable)?;
-    if bytes.len() > env.cap {
-        return Err(PlanError::TooBig);
-    }
-    let mut plan = ImportPlan {
-        source: source.to_string_lossy().into_owned(),
-        changed: xy_find::modified_ms(source),
-        ..ImportPlan::default()
-    };
-
-    // 1. Read: the source's labels, its items as written, how its paths are written.
-    let (labels, items, storage): (Vec<SrcLabel>, Vec<Src>, u32) = if is_glint_export(&bytes) {
-        let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes)).into_owned();
+/// The source's labels, its items as written, and how its paths are written (an XYplorer file's version
+/// and extras go into `plan`).
+fn read_source(
+    bytes: &[u8],
+    options: &ImportOptions,
+    plan: &mut ImportPlan,
+) -> Result<(Vec<SrcLabel>, Vec<Src>, u32), PlanError> {
+    Ok(if is_glint_export(bytes) {
+        let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes)).into_owned();
         let export = read_export(&text)?;
         let labels = export
             .labels
@@ -570,7 +564,7 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
             .collect();
         (labels, items, 3)
     } else {
-        let file = xyplorer::read(&bytes)?;
+        let file = xyplorer::read(bytes)?;
         plan.version = file.version;
         plan.extras.clone_from(&file.extras);
         let labels = file
@@ -588,7 +582,48 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
             })
             .collect();
         (labels, items, file.storage)
+    })
+}
+
+/// Where each path is: here, where the index history says it moved to, away (its drive or server isn't up,
+/// as `up` lists the roots that are), or missing.
+fn locate(made: Vec<Made>, up: &HashSet<String>, env: &Env) -> Vec<(String, At)> {
+    made.into_iter()
+        .map(|m| match m {
+            Made::Path(p) => match root_of(&p) {
+                Some(r) if up.contains(&r.to_lowercase()) => {
+                    if std::fs::symlink_metadata(&p).is_ok() {
+                        return (p, At::Here);
+                    }
+                    let moved = (env.history)(&p).filter(|now| std::fs::symlink_metadata(now).is_ok());
+                    match moved {
+                        Some(now) => (p, At::Moved { now }),
+                        None => (p, At::Missing),
+                    }
+                }
+                Some(_) => (p, At::Away),
+                None => (p, At::Missing),
+            },
+            Made::Away(p) => (p, At::Away),
+            Made::Missing(p) | Made::Unresolved(p) => (p, At::Missing),
+        })
+        .collect()
+}
+
+/// Reads `source` and plans what importing it would do. Reads only.
+fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
+    let bytes = xy_find::read_shared(source, env.cap).map_err(PlanError::Unreadable)?;
+    if bytes.len() > env.cap {
+        return Err(PlanError::TooBig);
+    }
+    let mut plan = ImportPlan {
+        source: source.to_string_lossy().into_owned(),
+        changed: xy_find::modified_ms(source),
+        ..ImportPlan::default()
     };
+
+    // 1. Read: the source's labels, its items as written, how its paths are written.
+    let (labels, items, storage) = read_source(&bytes, &options, &mut plan)?;
 
     // 2. Labels.
     plan.labels = plan_labels(&labels, &options);
@@ -623,27 +658,7 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
         }
     }
     let up = roots_up(&roots, root_answers, SERVER_WAIT);
-    let found: Vec<(String, At)> = made
-        .into_iter()
-        .map(|m| match m {
-            Made::Path(p) => match root_of(&p) {
-                Some(r) if up.contains(&r.to_lowercase()) => {
-                    if std::fs::symlink_metadata(&p).is_ok() {
-                        return (p, At::Here);
-                    }
-                    let moved = (env.history)(&p).filter(|now| std::fs::symlink_metadata(now).is_ok());
-                    match moved {
-                        Some(now) => (p, At::Moved { now }),
-                        None => (p, At::Missing),
-                    }
-                }
-                Some(_) => (p, At::Away),
-                None => (p, At::Missing),
-            },
-            Made::Away(p) => (p, At::Away),
-            Made::Missing(p) | Made::Unresolved(p) => (p, At::Missing),
-        })
-        .collect();
+    let found = locate(made, &up, env);
 
     // 5. What each gets, and what it has now where it is.
     let here: Vec<String> = found

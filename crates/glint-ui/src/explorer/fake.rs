@@ -909,121 +909,157 @@ fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
             items: Vec::new(),
         });
     }
-    let missing = |path: &str| format!("Can't find “{path}”");
-    let mut items = Vec::new();
-    match op {
-        FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
-            let moving = matches!(op, FileOp::Move { .. });
-            for from in sources {
-                let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
-                if taken(state, dest, &entry.name) {
-                    items.push(ItemResult {
-                        from: from.clone(),
-                        to: None,
-                    });
-                    continue;
-                }
-                let to = copy_tree(state, &entry, dest, &entry.name);
-                if moving {
-                    remove_tree(state, from);
-                }
-                items.push(ItemResult {
-                    from: from.clone(),
-                    to: Some(to),
-                });
-            }
-        }
-        FileOp::Delete { paths, permanent, .. } => {
-            for from in paths {
-                let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
-                if *permanent {
-                    remove_tree(state, from);
-                    items.push(ItemResult {
-                        from: from.clone(),
-                        to: None,
-                    });
-                    continue;
-                }
-                state.bin_seq += 1;
-                let staged = format!("$R{}{}", state.bin_seq, entry.name);
-                let stored = copy_tree(state, &entry, BIN_STORE, &staged);
-                remove_tree(state, from);
-                let listed = with_details(
-                    RawEntry {
-                        name: entry.name.clone(),
-                        path: Some(stored.clone()),
-                        dir: entry.dir,
-                        size: entry.size,
-                        modified: 500,
-                        attrs: attr::RECYCLED | if entry.dir { attr::DIRECTORY } else { 0 },
-                        origin: Some(parent_path(from)),
-                    },
-                    BIN_STORE,
-                );
-                let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-                bin.entries.push(listed);
-                bin.entries = sorted(std::mem::take(&mut bin.entries));
-                bin.stamp += 1.0;
-                items.push(ItemResult {
-                    from: from.clone(),
-                    to: Some(stored),
-                });
-            }
-        }
-        FileOp::Rename { path, name } => {
-            let entry = entry_of(state, path).ok_or_else(|| missing(path))?;
-            let folder = parent_path(path);
-            if taken(state, &folder, name) {
-                return Err("A file with that name already exists".to_string());
-            }
-            let to = copy_tree(state, &entry, &folder, name);
-            remove_tree(state, path);
-            items.push(ItemResult {
-                from: path.clone(),
-                to: Some(to),
-            });
-        }
-        FileOp::MoveBack { items: back } | FileOp::Restore { items: back } | FileOp::CopyInto { items: back } => {
-            let restoring = matches!(op, FileOp::Restore { .. });
-            let copying = matches!(op, FileOp::CopyInto { .. });
-            for item in back {
-                let entry = entry_of(state, &item.path).ok_or_else(|| missing(&item.path))?;
-                if taken(state, &item.folder, &item.name) {
-                    items.push(ItemResult {
-                        from: item.path.clone(),
-                        to: None,
-                    });
-                    continue;
-                }
-                let to = copy_tree(state, &entry, &item.folder, &item.name);
-                if restoring {
-                    remove_tree(state, &item.path);
-                    let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-                    bin.entries.retain(|e| !same_path(&e.path, &item.path));
-                    bin.stamp += 1.0;
-                } else if !copying {
-                    remove_tree(state, &item.path);
-                }
-                items.push(ItemResult {
-                    from: item.path.clone(),
-                    to: Some(to),
-                });
-            }
-        }
-        FileOp::Purge { paths } => {
-            for from in paths {
-                remove_tree(state, from);
-                let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-                bin.entries.retain(|e| !same_path(&e.path, from));
-                bin.stamp += 1.0;
-                items.push(ItemResult {
-                    from: from.clone(),
-                    to: None,
-                });
-            }
-        }
-    }
+    let items = match op {
+        FileOp::Copy { sources, dest } => transfer(state, sources, dest, false)?,
+        FileOp::Move { sources, dest } => transfer(state, sources, dest, true)?,
+        FileOp::Delete { paths, permanent, .. } => delete(state, paths, *permanent)?,
+        FileOp::Rename { path, name } => rename(state, path, name)?,
+        FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
+        FileOp::Restore { items } => place_back(state, items, Placing::Restore)?,
+        FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
+        FileOp::Purge { paths } => purge(state, paths),
+    };
     Ok(Performed { completed: true, items })
+}
+
+fn missing(path: &str) -> String {
+    format!("Can't find “{path}”")
+}
+
+/// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
+fn transfer(state: &mut State, sources: &[String], dest: &str, moving: bool) -> Result<Vec<ItemResult>, String> {
+    let mut items = Vec::new();
+    for from in sources {
+        let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
+        if taken(state, dest, &entry.name) {
+            items.push(ItemResult {
+                from: from.clone(),
+                to: None,
+            });
+            continue;
+        }
+        let to = copy_tree(state, &entry, dest, &entry.name);
+        if moving {
+            remove_tree(state, from);
+        }
+        items.push(ItemResult {
+            from: from.clone(),
+            to: Some(to),
+        });
+    }
+    Ok(items)
+}
+
+/// Deletes `paths` for good, or moves them to the fake Recycle Bin.
+fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<ItemResult>, String> {
+    let mut items = Vec::new();
+    for from in paths {
+        let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
+        if permanent {
+            remove_tree(state, from);
+            items.push(ItemResult {
+                from: from.clone(),
+                to: None,
+            });
+            continue;
+        }
+        state.bin_seq += 1;
+        let staged = format!("$R{}{}", state.bin_seq, entry.name);
+        let stored = copy_tree(state, &entry, BIN_STORE, &staged);
+        remove_tree(state, from);
+        let listed = with_details(
+            RawEntry {
+                name: entry.name.clone(),
+                path: Some(stored.clone()),
+                dir: entry.dir,
+                size: entry.size,
+                modified: 500,
+                attrs: attr::RECYCLED | if entry.dir { attr::DIRECTORY } else { 0 },
+                origin: Some(parent_path(from)),
+            },
+            BIN_STORE,
+        );
+        let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+        bin.entries.push(listed);
+        bin.entries = sorted(std::mem::take(&mut bin.entries));
+        bin.stamp += 1.0;
+        items.push(ItemResult {
+            from: from.clone(),
+            to: Some(stored),
+        });
+    }
+    Ok(items)
+}
+
+/// Gives `path` the name `name`, in the same folder.
+fn rename(state: &mut State, path: &str, name: &str) -> Result<Vec<ItemResult>, String> {
+    let entry = entry_of(state, path).ok_or_else(|| missing(path))?;
+    let folder = parent_path(path);
+    if taken(state, &folder, name) {
+        return Err("A file with that name already exists".to_string());
+    }
+    let to = copy_tree(state, &entry, &folder, name);
+    remove_tree(state, path);
+    Ok(vec![ItemResult {
+        from: path.to_string(),
+        to: Some(to),
+    }])
+}
+
+/// What happens to the files an operation puts back where they were.
+#[derive(Clone, Copy, PartialEq)]
+enum Placing {
+    /// Moved back by undo.
+    Move,
+    /// Taken out of the Recycle Bin.
+    Restore,
+    /// Copied back by undo, leaving the originals.
+    Copy,
+}
+
+/// Puts `back` into the folders the items name; one whose name is taken there is skipped.
+fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, String> {
+    let mut items = Vec::new();
+    for item in back {
+        let entry = entry_of(state, &item.path).ok_or_else(|| missing(&item.path))?;
+        if taken(state, &item.folder, &item.name) {
+            items.push(ItemResult {
+                from: item.path.clone(),
+                to: None,
+            });
+            continue;
+        }
+        let to = copy_tree(state, &entry, &item.folder, &item.name);
+        if placing == Placing::Restore {
+            remove_tree(state, &item.path);
+            let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+            bin.entries.retain(|e| !same_path(&e.path, &item.path));
+            bin.stamp += 1.0;
+        } else if placing == Placing::Move {
+            remove_tree(state, &item.path);
+        }
+        items.push(ItemResult {
+            from: item.path.clone(),
+            to: Some(to),
+        });
+    }
+    Ok(items)
+}
+
+/// Removes `paths` from the fake Recycle Bin for good.
+fn purge(state: &mut State, paths: &[String]) -> Vec<ItemResult> {
+    let mut items = Vec::new();
+    for from in paths {
+        remove_tree(state, from);
+        let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+        bin.entries.retain(|e| !same_path(&e.path, from));
+        bin.stamp += 1.0;
+        items.push(ItemResult {
+            from: from.clone(),
+            to: None,
+        });
+    }
+    items
 }
 
 /// Waits while staging is held, then stops if the lane was asked to (the ask is used up).

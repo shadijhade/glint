@@ -1024,63 +1024,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
         };
         let mark_key = mark_key.to_ascii_lowercase();
         if MARK_KEYS.contains(&mark_key.as_str()) {
-            let side = if not {
-                &mut filters.marks.no
-            } else {
-                &mut filters.marks.yes
-            };
-            match mark_key.as_str() {
-                "label" | "lbl" => {
-                    let any: Vec<String> = value
-                        .split(';')
-                        .map(|l| fold(l.trim().trim_matches('"').trim()))
-                        .filter(|l| !l.is_empty())
-                        .collect();
-                    if any.is_empty() {
-                        return Err(QueryError::NoLabel);
-                    }
-                    side.labels.push(any);
-                }
-                "tag" | "tags" => {
-                    let any: Vec<String> = value
-                        .split([';', ','])
-                        .map(|t| fold(t.trim().trim_matches('"')))
-                        .filter(|t| !t.is_empty())
-                        .collect();
-                    if any.is_empty() {
-                        return Err(QueryError::NoTag);
-                    }
-                    if !not {
-                        filters.tags.push(
-                            value
-                                .split([';', ','])
-                                .map(|t| t.trim().trim_matches('"').to_string())
-                                .filter(|t| !t.is_empty())
-                                .collect(),
-                        );
-                    }
-                    let side = if not {
-                        &mut filters.marks.no
-                    } else {
-                        &mut filters.marks.yes
-                    };
-                    side.tags.push(any);
-                }
-                "comment" | "cmt" => {
-                    let word = fold(value.trim());
-                    if word.is_empty() {
-                        return Err(QueryError::NoComment);
-                    }
-                    side.words.push(word);
-                }
-                _ => side.has.push(match fold(value.trim()).as_str() {
-                    "label" => Has::Label,
-                    "tag" | "tags" => Has::Tag,
-                    "comment" => Has::Comment,
-                    "mark" | "marks" => Has::Mark,
-                    _ => return Err(QueryError::Has(term.clone())),
-                }),
-            }
+            add_mark_filter(&mut filters, &mark_key, not, value, &term)?;
             continue;
         }
         match key.to_ascii_lowercase().as_str() {
@@ -1137,6 +1081,74 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
         }
     }
     Ok((names, filters))
+}
+
+/// Adds one `label:`, `tag:`, `comment:` or `has:` term (`not`: after a `!`) to the marks filter.
+fn add_mark_filter(
+    filters: &mut Filters,
+    mark_key: &str,
+    not: bool,
+    value: &str,
+    term: &str,
+) -> Result<(), QueryError> {
+    let side = if not {
+        &mut filters.marks.no
+    } else {
+        &mut filters.marks.yes
+    };
+    match mark_key {
+        "label" | "lbl" => {
+            let any: Vec<String> = value
+                .split(';')
+                .map(|l| fold(l.trim().trim_matches('"').trim()))
+                .filter(|l| !l.is_empty())
+                .collect();
+            if any.is_empty() {
+                return Err(QueryError::NoLabel);
+            }
+            side.labels.push(any);
+        }
+        "tag" | "tags" => {
+            let any: Vec<String> = value
+                .split([';', ','])
+                .map(|t| fold(t.trim().trim_matches('"')))
+                .filter(|t| !t.is_empty())
+                .collect();
+            if any.is_empty() {
+                return Err(QueryError::NoTag);
+            }
+            if !not {
+                filters.tags.push(
+                    value
+                        .split([';', ','])
+                        .map(|t| t.trim().trim_matches('"').to_string())
+                        .filter(|t| !t.is_empty())
+                        .collect(),
+                );
+            }
+            let side = if not {
+                &mut filters.marks.no
+            } else {
+                &mut filters.marks.yes
+            };
+            side.tags.push(any);
+        }
+        "comment" | "cmt" => {
+            let word = fold(value.trim());
+            if word.is_empty() {
+                return Err(QueryError::NoComment);
+            }
+            side.words.push(word);
+        }
+        _ => side.has.push(match fold(value.trim()).as_str() {
+            "label" => Has::Label,
+            "tag" | "tags" => Has::Tag,
+            "comment" => Has::Comment,
+            "mark" | "marks" => Has::Mark,
+            _ => return Err(QueryError::Has(term.to_string())),
+        }),
+    }
+    Ok(())
 }
 
 /// The keys of the marks filter (each also after `!`).

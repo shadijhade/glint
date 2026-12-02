@@ -9,13 +9,15 @@
 use super::backend::Backend;
 use super::transfer::Transfer;
 use super::widgets::{self, bad, good};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
 use glint_model::store::Settings;
 use gpui_kit::{Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
 
-use crate::updater::{self, Install, Policy, Status, Updater};
+use crate::updater::{self, Available, Install, Policy, Status, Updater};
+use std::time::SystemTime;
 
 /// Glint's page, for the GitHub button (`REPO_URL`).
 pub const REPO_URL: &str = "https://github.com/shadijhade/glint";
@@ -30,7 +32,7 @@ pub struct About {
     /// The update model, once the app has made one.
     updater: Option<Entity<Updater>>,
     /// Redraws this card when the update model changes.
-    _watching: Option<Subscription>,
+    watching: Keep<Subscription>,
 }
 
 impl About {
@@ -44,7 +46,7 @@ impl About {
             version: env!("CARGO_PKG_VERSION").into(),
             store,
             updater: None,
-            _watching: None,
+            watching: Keep::default(),
         };
         about.attach_updater(cx);
         about
@@ -56,7 +58,7 @@ impl About {
             return;
         }
         if let Some(updater) = updater::try_shared(cx) {
-            self._watching = Some(cx.observe(&updater, |_, _, cx| cx.notify()));
+            self.watching.hold(cx.observe(&updater, |_, _, cx| cx.notify()));
             self.updater = Some(updater);
         }
     }
@@ -96,6 +98,84 @@ impl About {
             window.dispatch_action(Box::new(actions::ShowShortcuts), cx);
         });
     }
+}
+
+/// The title, the sentence under it and the button's label for a newer version, by where the install stands.
+fn install_words(
+    available: &Available,
+    policy: Policy,
+    install: &Install,
+    quiet: bool,
+    auto: bool,
+) -> (SharedString, SharedString, SharedString) {
+    let version = available.version.clone();
+    let is_out = t!("Version {version} is available", version = version.clone());
+    let installable = available.installer.is_some() && policy == Policy::SelfUpdating;
+    let restarts = t!("Installing it restarts the app");
+    let downloading = match install.percent() {
+        Some(percent) => t!("Downloading {percent}%", percent = percent),
+        None => t!("Downloading…"),
+    };
+    match install {
+        _ if policy == Policy::Scoop => (
+            is_out,
+            t!("Glint updates through Scoop, then starts again"),
+            if *install == Install::Launching {
+                t!("Updating…")
+            } else {
+                t!("Update")
+            },
+        ),
+        Install::Ready if installable => (
+            t!("Version {version} is ready to install", version = version.clone()),
+            if auto {
+                t!("It installs when you quit Glint, or restart now")
+            } else {
+                t!("Restart Glint to install it")
+            },
+            t!("Restart now"),
+        ),
+        Install::Downloading { .. } if quiet => (
+            t!("Version {version} is coming in", version = version.clone()),
+            t!("It installs when you quit Glint"),
+            downloading,
+        ),
+        Install::Downloading { .. } => (is_out, restarts, downloading),
+        Install::Verifying => (is_out, restarts, t!("Checking…")),
+        Install::Launching => (is_out, restarts, t!("Installing…")),
+        _ if installable => (is_out, restarts, t!("Install")),
+        _ => (is_out, t!("Download the installer from GitHub"), t!("Download")),
+    }
+}
+
+/// The row of the check for updates, with how the last check went.
+fn check_row(status: &Status, checked: Option<SystemTime>, model: Entity<Updater>, t: &theme::Tokens) -> AnyElement {
+    // Offline, a request fails with words like "error sending request": say that plainly.
+    let hint: Option<SharedString> = match status {
+        Status::Idle | Status::Store | Status::Off => None,
+        Status::Checking => Some(t!("Checking…")),
+        Status::Latest => Some(match checked {
+            Some(checked) => format!("{} · {}", t!("You have the latest version"), checked_ago(checked)).into(),
+            None => t!("You have the latest version"),
+        }),
+        Status::Failed(reason) if updater::looks_offline(reason) => {
+            Some(t!("Couldn't reach GitHub to check. Are you online?"))
+        }
+        Status::Failed(reason) => Some(t!("Couldn't check: {reason}", reason = reason.clone())),
+    };
+    let checking = *status == Status::Checking;
+    widgets::setting_row(
+        t!("Updates"),
+        hint,
+        vec![
+            widgets::button("about-update", t!("Check for updates"), Some(IconName::RefreshCw))
+                .loading(checking)
+                .disabled(checking)
+                .on_click(move |_, _, cx| model.update(cx, |updater, cx| updater.check(true, cx)))
+                .into_any_element(),
+        ],
+        t,
+    )
 }
 
 impl About {
@@ -138,44 +218,7 @@ impl About {
             return hint_only(t!("Updates are off in a debug build"));
         }
         if let Some(available) = available {
-            let version = available.version.clone();
-            let is_out = t!("Version {version} is available", version = version.clone());
-            let installable = available.installer.is_some() && policy == Policy::SelfUpdating;
-            let restarts = t!("Installing it restarts the app");
-            let downloading = match install.percent() {
-                Some(percent) => t!("Downloading {percent}%", percent = percent),
-                None => t!("Downloading…"),
-            };
-            let (title, base, label) = match &install {
-                _ if policy == Policy::Scoop => (
-                    is_out,
-                    t!("Glint updates through Scoop, then starts again"),
-                    if install == Install::Launching {
-                        t!("Updating…")
-                    } else {
-                        t!("Update")
-                    },
-                ),
-                Install::Ready if installable => (
-                    t!("Version {version} is ready to install", version = version.clone()),
-                    if auto {
-                        t!("It installs when you quit Glint, or restart now")
-                    } else {
-                        t!("Restart Glint to install it")
-                    },
-                    t!("Restart now"),
-                ),
-                Install::Downloading { .. } if quiet => (
-                    t!("Version {version} is coming in", version = version.clone()),
-                    t!("It installs when you quit Glint"),
-                    downloading,
-                ),
-                Install::Downloading { .. } => (is_out, restarts, downloading),
-                Install::Verifying => (is_out, restarts, t!("Checking…")),
-                Install::Launching => (is_out, restarts, t!("Installing…")),
-                _ if installable => (is_out, restarts, t!("Install")),
-                _ => (is_out, t!("Download the installer from GitHub"), t!("Download")),
-            };
+            let (title, base, label) = install_words(&available, policy, &install, quiet, auto);
             // A failed install is said plainly; otherwise the notes, when the release has words for them.
             let hint: SharedString = match (&error, available.notes.as_deref().and_then(updater::notes_text)) {
                 (Some(reason), _) => t!("Couldn't install: {reason}", reason = reason.clone()),
@@ -201,32 +244,7 @@ impl About {
                 t,
             );
         }
-        // Offline, a request fails with words like "error sending request": say that plainly.
-        let hint: Option<SharedString> = match &status {
-            Status::Idle | Status::Store | Status::Off => None,
-            Status::Checking => Some(t!("Checking…")),
-            Status::Latest => Some(match checked {
-                Some(checked) => format!("{} · {}", t!("You have the latest version"), checked_ago(checked)).into(),
-                None => t!("You have the latest version"),
-            }),
-            Status::Failed(reason) if updater::looks_offline(reason) => {
-                Some(t!("Couldn't reach GitHub to check. Are you online?"))
-            }
-            Status::Failed(reason) => Some(t!("Couldn't check: {reason}", reason = reason.clone())),
-        };
-        let checking = status == Status::Checking;
-        widgets::setting_row(
-            t!("Updates"),
-            hint,
-            vec![
-                widgets::button("about-update", t!("Check for updates"), Some(IconName::RefreshCw))
-                    .loading(checking)
-                    .disabled(checking)
-                    .on_click(move |_, _, cx| model.update(cx, |updater, cx| updater.check(true, cx)))
-                    .into_any_element(),
-            ],
-            t,
-        )
+        check_row(&status, checked, model, t)
     }
 
     /// Install updates automatically, for the copies that install them (the setup program's, Scoop's).
@@ -303,110 +321,124 @@ fn logo() -> Arc<Image> {
         .clone()
 }
 
+impl About {
+    /// The logo, the name and version, and the GitHub button.
+    fn identity_row(&self, t: &theme::Tokens, pink: Hsla) -> AnyElement {
+        row_start()
+            .gap(space(3.))
+            .px(space(4.))
+            .py(space(4.))
+            .child(
+                div()
+                    .id("about-logo")
+                    .role(Role::Image)
+                    .aria_label(t!("Glint"))
+                    .size(space(11.))
+                    .flex_none()
+                    .child(img(logo()).size_full()),
+            )
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .align_start()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Glint"))
+                    .child(
+                        row_start()
+                            .gap(space(1.))
+                            .flex_wrap()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(t!("Version {version} ·", version = self.version))
+                            .child(t!("Made with"))
+                            .child(icon(IconName::Heart).size_3().text_color(pink))
+                            .child(t!("by Shadi Saadi")),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(t!("Powered by ripgrep, fd, pdu and an NTFS index")),
+                    ),
+            )
+            .child(
+                widgets::button("about-github", t!("GitHub"), Some(IconName::ExternalLink))
+                    .on_click(|_, _, cx| cx.open_url(REPO_URL)),
+            )
+            .into_any_element()
+    }
+
+    /// The row that opens the shortcuts sheet.
+    fn shortcuts_row(t: &theme::Tokens) -> AnyElement {
+        widgets::setting_row(
+            t!("Keyboard shortcuts"),
+            Some(t!("Every one on a sheet: F1 or Ctrl+/ anywhere")),
+            vec![
+                widgets::button("about-shortcuts", t!("Show"), Some(IconName::Keyboard))
+                    .on_click(|_, window, cx| Self::show_shortcuts(window, cx))
+                    .into_any_element(),
+            ],
+            t,
+        )
+        .into_any_element()
+    }
+
+    /// The row that copies the diagnostics.
+    fn diagnostics_row(t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        widgets::setting_row(
+            t!("Diagnostics"),
+            Some(t!(
+                "Versions, tools and instant search's state, to paste into a bug report"
+            )),
+            vec![
+                widgets::button("about-diagnostics", t!("Copy"), Some(IconName::ClipboardCopy))
+                    .accessibility_label(t!("Copy diagnostics"))
+                    .on_click(cx.listener(|this, _, window, cx| this.copy_diagnostics(window, cx)))
+                    .into_any_element(),
+            ],
+            t,
+        )
+        .into_any_element()
+    }
+
+    /// The row that puts every setting back to its default.
+    fn reset_row(t: &theme::Tokens) -> AnyElement {
+        widgets::setting_row(
+            t!("Reset settings"),
+            Some(t!("Restore every option above to its default")),
+            vec![
+                widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
+                    .on_click(|_, window, cx| {
+                        widgets::confirm(
+                            window,
+                            cx,
+                            t!("Reset settings"),
+                            t!("Reset all settings to their defaults? Your search history is kept."),
+                            t!("Reset"),
+                            |_, cx| state::update(cx, |settings| *settings = Settings::default()),
+                        );
+                    })
+                    .into_any_element(),
+            ],
+            t,
+        )
+        .into_any_element()
+    }
+}
+
 impl Render for About {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.attach_updater(cx);
         let t = theme::tokens(cx).clone();
         let pink = theme::tailwind("pink-500").unwrap_or(t.primary);
         let mut rows: Vec<AnyElement> = Vec::new();
-        rows.push(
-            row_start()
-                .gap(space(3.))
-                .px(space(4.))
-                .py(space(4.))
-                .child(
-                    div()
-                        .id("about-logo")
-                        .role(Role::Image)
-                        .aria_label(t!("Glint"))
-                        .size(space(11.))
-                        .flex_none()
-                        .child(img(logo()).size_full()),
-                )
-                .child(
-                    col()
-                        .flex_1()
-                        .min_w_0()
-                        .align_start()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Glint"))
-                        .child(
-                            row_start()
-                                .gap(space(1.))
-                                .flex_wrap()
-                                .text_size(theme::size::XS)
-                                .text_color(t.muted_foreground)
-                                .child(t!("Version {version} ·", version = self.version))
-                                .child(t!("Made with"))
-                                .child(icon(IconName::Heart).size_3().text_color(pink))
-                                .child(t!("by Shadi Saadi")),
-                        )
-                        .child(
-                            div()
-                                .text_size(theme::size::XS)
-                                .text_color(t.muted_foreground)
-                                .child(t!("Powered by ripgrep, fd, pdu and an NTFS index")),
-                        ),
-                )
-                .child(
-                    widgets::button("about-github", t!("GitHub"), Some(IconName::ExternalLink))
-                        .on_click(|_, _, cx| cx.open_url(REPO_URL)),
-                )
-                .into_any_element(),
-        );
+        rows.push(self.identity_row(&t, pink));
         rows.push(self.update_row(&t, cx));
         rows.extend(self.auto_row(&t, cx));
-        rows.push(
-            widgets::setting_row(
-                t!("Keyboard shortcuts"),
-                Some(t!("Every one on a sheet: F1 or Ctrl+/ anywhere")),
-                vec![
-                    widgets::button("about-shortcuts", t!("Show"), Some(IconName::Keyboard))
-                        .on_click(|_, window, cx| Self::show_shortcuts(window, cx))
-                        .into_any_element(),
-                ],
-                &t,
-            )
-            .into_any_element(),
-        );
-        rows.push(
-            widgets::setting_row(
-                t!("Diagnostics"),
-                Some(t!(
-                    "Versions, tools and instant search's state, to paste into a bug report"
-                )),
-                vec![
-                    widgets::button("about-diagnostics", t!("Copy"), Some(IconName::ClipboardCopy))
-                        .accessibility_label(t!("Copy diagnostics"))
-                        .on_click(cx.listener(|this, _, window, cx| this.copy_diagnostics(window, cx)))
-                        .into_any_element(),
-                ],
-                &t,
-            )
-            .into_any_element(),
-        );
+        rows.push(Self::shortcuts_row(&t));
+        rows.push(Self::diagnostics_row(&t, cx));
         rows.push(self.transfer.clone().into_any_element());
-        rows.push(
-            widgets::setting_row(
-                t!("Reset settings"),
-                Some(t!("Restore every option above to its default")),
-                vec![
-                    widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
-                        .on_click(|_, window, cx| {
-                            widgets::confirm(
-                                window,
-                                cx,
-                                t!("Reset settings"),
-                                t!("Reset all settings to their defaults? Your search history is kept."),
-                                t!("Reset"),
-                                |_, cx| state::update(cx, |settings| *settings = Settings::default()),
-                            );
-                        })
-                        .into_any_element(),
-                ],
-                &t,
-            )
-            .into_any_element(),
-        );
+        rows.push(Self::reset_row(&t));
         widgets::section("about", t!("About"), None, rows, &t)
     }
 }

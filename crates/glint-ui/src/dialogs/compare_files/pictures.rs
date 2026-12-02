@@ -363,16 +363,16 @@ pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<
         .map_err(|_| t!("This image can't be shown here").to_string())
 }
 
-impl Render for PicturesPane {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
+impl PicturesPane {
+    /// The row that picks how the pictures are shown.
+    fn mode_buttons(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let modes = [
             (PictureMode::Side, t!("Side by side")),
             (PictureMode::Swipe, t!("Swipe")),
             (PictureMode::Onion, t!("Onion skin")),
             (PictureMode::Diff, t!("Pixel diff")),
         ];
-        let mode_buttons = pill(&t)
+        pill(t)
             .id("compare-picture-modes")
             .role(Role::Group)
             .aria_label(t!("Show them"))
@@ -385,9 +385,12 @@ impl Render for PicturesPane {
                     .label(label.clone())
                     .accessibility_label(label)
                     .on_click(cx.listener(move |this, _, _, cx| this.set_mode(mode, cx)))
-            }));
+            }))
+    }
 
-        let stepper_for_mode: Option<AnyElement> = match self.mode {
+    /// The stepper that sets the swipe line or the onion skin, in those two modes.
+    fn mode_stepper(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        match self.mode {
             PictureMode::Swipe => Some(
                 Self::stepper(
                     "compare-swipe",
@@ -417,8 +420,12 @@ impl Render for PicturesPane {
                 .into_any_element(),
             ),
             _ => None,
-        };
-        let diff_controls: Option<AnyElement> = (self.mode == PictureMode::Diff).then(|| {
+        }
+    }
+
+    /// The tolerance stepper and the share of differing pixels, in the pixel diff mode.
+    fn diff_controls(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        (self.mode == PictureMode::Diff).then(|| {
             let stats = self.diff.as_ref().map(|d| {
                 let text = if d.changed == 0 {
                     t!("Identical pixels")
@@ -455,14 +462,17 @@ impl Render for PicturesPane {
                 ))
                 .children(stats)
                 .into_any_element()
-        });
+        })
+    }
 
+    /// The toolbar: the mode, its controls, the zoom and the pictures' sizes.
+    fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let dims = {
             let [a, b] = self.dimensions();
             let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format!("{w} × {h}"));
             format!("{} · {}", show(a), show(b))
         };
-        let toolbar = row_start()
+        row_start()
             .id("compare-pictures-toolbar")
             .role(Role::Toolbar)
             .aria_label(t!("Comparison"))
@@ -476,9 +486,9 @@ impl Render for PicturesPane {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
-            .child(mode_buttons)
-            .children(stepper_for_mode)
-            .children(diff_controls)
+            .child(self.mode_buttons(t, cx))
+            .children(self.mode_stepper(cx))
+            .children(self.diff_controls(t, cx))
             .child(div().flex_1())
             .child(
                 Button::new("compare-zoom-out")
@@ -514,12 +524,14 @@ impl Render for PicturesPane {
                     .aria_label(dims.clone())
                     .test_support()
                     .child(dims),
-            );
+            )
+    }
 
-        // What measures the space, so the swipe knows how wide the whole picture is.
+    /// What measures the space, so the swipe knows how wide the whole picture is.
+    fn measure(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area_cell = self.area.clone();
         let id = cx.entity().entity_id();
-        let measure = canvas(
+        canvas(
             move |bounds, window, _| {
                 if area_cell.get() != bounds.size {
                     area_cell.set(bounds.size);
@@ -530,17 +542,20 @@ impl Render for PicturesPane {
             |_, (), _, _| {},
         )
         .absolute()
-        .size_full();
+        .size_full()
+    }
 
+    /// The pictures in the current mode.
+    fn stage(&self, t: &theme::Tokens) -> AnyElement {
         let ready = |n: usize| match &self.pictures[n] {
             Loaded::Ready(image) => Some(image.clone()),
             _ => None,
         };
-        let stage: AnyElement = match (self.mode, ready(0), ready(1)) {
+        match (self.mode, ready(0), ready(1)) {
             (PictureMode::Side, a, b) => row()
                 .size_full()
                 .children([(0, a), (1, b)].map(|(n, image)| {
-                    let frame = Self::frame(&t).when(n == 1, |this| this.border_l_1().border_color(t.border));
+                    let frame = Self::frame(t).when(n == 1, |this| this.border_l_1().border_color(t.border));
                     match image {
                         Some(image) => frame
                             .id(("compare-picture", n))
@@ -549,12 +564,12 @@ impl Render for PicturesPane {
                             .test_support()
                             .child(self.picture(&image))
                             .into_any_element(),
-                        None => frame.child(self.missing(n, &t)).into_any_element(),
+                        None => frame.child(self.missing(n, t)).into_any_element(),
                     }
                 }))
                 .into_any_element(),
             (PictureMode::Diff, _, _) => {
-                let frame = Self::frame(&t);
+                let frame = Self::frame(t);
                 match &self.diff {
                     Some(diff) => frame
                         .id("compare-picture-diff")
@@ -565,7 +580,7 @@ impl Render for PicturesPane {
                         .into_any_element(),
                     None => frame
                         .child(
-                            TextPane::centered("compare-picture-working", Role::Status, &t!("Loading…"), &t)
+                            TextPane::centered("compare-picture-working", Role::Status, &t!("Loading…"), t)
                                 .child(Spinner::new().color(t.primary)),
                         )
                         .into_any_element(),
@@ -604,7 +619,7 @@ impl Render for PicturesPane {
                         .child(self.picture(&b))
                         .into_any_element()
                 };
-                Self::frame(&t)
+                Self::frame(t)
                     .id("compare-picture-blend")
                     .role(Role::Image)
                     .aria_label(if mode == PictureMode::Swipe {
@@ -619,9 +634,18 @@ impl Render for PicturesPane {
             }
             (_, a, _) => {
                 let n = usize::from(a.is_some());
-                Self::frame(&t).child(self.missing(n, &t)).into_any_element()
+                Self::frame(t).child(self.missing(n, t)).into_any_element()
             }
-        };
+        }
+    }
+}
+
+impl Render for PicturesPane {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let toolbar = self.toolbar(&t, cx);
+        let measure = self.measure(cx);
+        let stage = self.stage(&t);
 
         col().id("compare-pictures").size_full().min_h_0().child(toolbar).child(
             div().relative().flex_1().min_h_0().w_full().child(measure).child(

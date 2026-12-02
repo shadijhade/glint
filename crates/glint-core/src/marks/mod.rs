@@ -188,6 +188,53 @@ fn work(items: Vec<(String, Change)>, w: &World) -> Vec<Outcome> {
     work_with(items, w, &labels())
 }
 
+/// Writes each folder's sidecar changes in one go. The outcomes waiting for a sidecar that can't be
+/// written go to the ledger instead (`ledger_put`), and those whose marks the sidecar now holds are
+/// taken out of it (`ledger_take`).
+fn write_beside(
+    groups: Vec<Group>,
+    out: &mut [Outcome],
+    ledger_take: &mut Vec<String>,
+    ledger_put: &mut Vec<usize>,
+    w: &World,
+) {
+    for g in groups {
+        match beside::change(&g.folder, &g.changes, w.now) {
+            Ok(()) => ledger_take.extend(g.waiting.iter().map(|&i| out[i].path.clone())),
+            Err(_) => {
+                for i in g.waiting {
+                    if let Ok((_, home)) = &mut out[i].after {
+                        *home = Home::Ledger;
+                    }
+                    ledger_put.push(i);
+                }
+            }
+        }
+    }
+}
+
+/// Applies the ledger's part of a batch: takes `ledger_take`'s paths out and puts the marks of
+/// `ledger_put`'s outcomes in, one save.
+fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize], w: &World) {
+    if !ledger_put.is_empty() || (!ledger_take.is_empty() && !w.ledger_empty()) {
+        let mut ledger = w.ledger();
+        for path in ledger_take {
+            ledger.take(path);
+        }
+        for &i in ledger_put {
+            if let Ok((marks, _)) = &out[i].after {
+                ledger.put(&out[i].path, marks, Why::Shut, w.now);
+            }
+        }
+        // A take that couldn't be written is no loss: the home before it wins when read.
+        if let Err(e) = ledger.save() {
+            for &i in ledger_put {
+                out[i].after = Err(format!("Couldn't keep the marks on this PC: {e}"));
+            }
+        }
+    }
+}
+
 /// `work` with the labels given. What is written is `settled`: a file tagged Red in 0.16 gets the
 /// label Red and loses the tag. A change that is about the *label* (`Label`, `Paste`) starts from the marks as
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
@@ -281,37 +328,8 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
         out[i].after = Ok((after, Home::Beside));
     }
 
-    for g in groups {
-        match beside::change(&g.folder, &g.changes, w.now) {
-            Ok(()) => ledger_take.extend(g.waiting.iter().map(|&i| out[i].path.clone())),
-            Err(_) => {
-                for i in g.waiting {
-                    if let Ok((_, home)) = &mut out[i].after {
-                        *home = Home::Ledger;
-                    }
-                    ledger_put.push(i);
-                }
-            }
-        }
-    }
-
-    if !ledger_put.is_empty() || (!ledger_take.is_empty() && !w.ledger_empty()) {
-        let mut ledger = w.ledger();
-        for path in &ledger_take {
-            ledger.take(path);
-        }
-        for &i in &ledger_put {
-            if let Ok((marks, _)) = &out[i].after {
-                ledger.put(&out[i].path, marks, Why::Shut, w.now);
-            }
-        }
-        // A take that couldn't be written is no loss: the home before it wins when read.
-        if let Err(e) = ledger.save() {
-            for &i in &ledger_put {
-                out[i].after = Err(format!("Couldn't keep the marks on this PC: {e}"));
-            }
-        }
-    }
+    write_beside(groups, &mut out, &mut ledger_take, &mut ledger_put, w);
+    save_ledger(&mut out, &ledger_take, &ledger_put, w);
     out
 }
 

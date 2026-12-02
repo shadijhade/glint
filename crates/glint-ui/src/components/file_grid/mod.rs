@@ -78,8 +78,8 @@ use crate::{drops, i18n, state, t, theme};
 use glint_model::columns::DESCENDING;
 use glint_model::entries::{FileEntry, Sort, SortKey, is_archive_file, is_archived, is_recycled};
 use glint_model::grid::{
-    GridLayout, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of, tile_layout,
-    top_of, zoom_tiles,
+    GridLayout, GridTile, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of,
+    tile_layout, top_of, zoom_tiles,
 };
 use glint_model::num::saturating_usize;
 use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
@@ -184,11 +184,40 @@ struct Metrics {
 /// What the folder shown is, as far as the "Sort by" header's keys go.
 #[derive(Clone, Copy)]
 struct SortScope {
-    recycled: bool,
-    located: bool,
-    gallery: bool,
-    /// Rows read marks (labels, tags, comments) here.
-    marked: bool,
+    place: SortPlace,
+    /// The rows are a search's results.
+    in_search: bool,
+    /// The folder is inside an archive.
+    in_archive: bool,
+}
+
+/// The special place a tab is on, if it is one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SortPlace {
+    Folder,
+    Gallery,
+    RecycleBin,
+}
+
+impl SortScope {
+    fn recycled(self) -> bool {
+        self.place == SortPlace::RecycleBin
+    }
+
+    fn gallery(self) -> bool {
+        self.place == SortPlace::Gallery
+    }
+
+    /// Rows come from many folders, or from the Recycle Bin.
+    fn located(self) -> bool {
+        self.in_search || self.recycled()
+    }
+
+    /// Rows read marks (labels, tags, comments) here: in a folder, a search or Recent; not in the Recycle Bin, the
+    /// Gallery or an archive.
+    fn marked(self) -> bool {
+        self.place == SortPlace::Folder && !self.in_archive
+    }
 }
 
 /// What files dragged over the grid would be dropped into.
@@ -1173,6 +1202,109 @@ impl FileGrid {
         drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
+    /// The file tile under the pointer that a File Lego recipe for `dragged` may be armed on: once the pointer has
+    /// dwelt on it long enough, the recipe is ready, and this is it with the tile's path and name.
+    fn lego_under(
+        &mut self,
+        position: Point<Pixels>,
+        dragged: &[String],
+        cx: &mut Context<Self>,
+    ) -> Option<(String, String, glint_model::file_lego::LegoRecipe)> {
+        let hovered_file = {
+            let explorer = self.explorer.read(cx);
+            explorer.pane_tab(self.pane).and_then(|tab| {
+                self.tile_at(position, tab.rows.len())
+                    .and_then(|i| tab.rows.get(i))
+                    .filter(|e| !e.dir)
+                    .cloned()
+            })
+        };
+        let recipe = hovered_file
+            .as_ref()
+            .and_then(|entry| glint_model::file_lego::classify_drop(dragged, &entry.path, false));
+        let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
+            self.lego_hover = None;
+            return None;
+        };
+        let now = cx.background_executor().now();
+        let same = self
+            .lego_hover
+            .as_ref()
+            .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
+        if !same {
+            self.start_lego_hover(&entry, recipe, now, cx);
+            return None;
+        }
+        let mut active_lego = None;
+        let mut armed_now = false;
+        if let Some(hover) = self.lego_hover.as_mut() {
+            hover.recipe = recipe;
+            if !hover.ready && now.saturating_duration_since(hover.started) >= lego::DWELL {
+                hover.ready = true;
+                armed_now = true;
+            }
+            if hover.ready {
+                active_lego = Some((hover.path.clone(), hover.name.clone(), hover.recipe.clone()));
+            }
+        }
+        if armed_now {
+            lego::snap(cx);
+        }
+        active_lego
+    }
+
+    /// The pointer has come onto a file tile that takes `recipe`: the ring starts filling, and the recipe arms when
+    /// the pointer has dwelt.
+    fn start_lego_hover(
+        &mut self,
+        entry: &FileEntry,
+        recipe: glint_model::file_lego::LegoRecipe,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) {
+        let timer_path = entry.path.clone();
+        let timer = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(lego::DWELL).await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(hover) = this.lego_hover.as_mut() else {
+                    return;
+                };
+                if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
+                    return;
+                }
+                hover.ready = true;
+                let words = hover.words().to_string();
+                drops::answer(
+                    cx,
+                    Answer::Accept(Under {
+                        name: hover.name.clone(),
+                        copy: words.clone(),
+                        moves: words,
+                        always_move: false,
+                    }),
+                );
+                this.drop_over = Some(DropOver::Lego {
+                    path: hover.path.clone(),
+                    recipe: hover.recipe.clone(),
+                });
+                // The ring is full as the recipe arms: the cue is felt now.
+                lego::snap(cx);
+                cx.notify();
+            });
+        });
+        self.lego_hover = Some(GridLegoHover {
+            path: entry.path.clone(),
+            name: entry.name.clone(),
+            recipe,
+            started: now,
+            ready: false,
+            turn: lego::next_turn(),
+            _timer: timer,
+        });
+        // The ring starts filling now.
+        cx.notify();
+    }
+
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
     /// do, and light the place it would go.
     fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
@@ -1190,90 +1322,7 @@ impl FileGrid {
             .unwrap_or_default();
 
         // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it.
-        let hovered_file = {
-            let explorer = self.explorer.read(cx);
-            explorer.pane_tab(self.pane).and_then(|tab| {
-                self.tile_at(event.event.position, tab.rows.len())
-                    .and_then(|i| tab.rows.get(i))
-                    .filter(|e| !e.dir)
-                    .cloned()
-            })
-        };
-        let mut active_lego: Option<(String, String, glint_model::file_lego::LegoRecipe)> = None;
-        if let Some(entry) = hovered_file {
-            if let Some(recipe) = glint_model::file_lego::classify_drop(&dragged, &entry.path, false) {
-                let now = cx.background_executor().now();
-                let dwell = lego::DWELL;
-                let same = self
-                    .lego_hover
-                    .as_ref()
-                    .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
-                if same {
-                    let mut armed_now = false;
-                    if let Some(hover) = self.lego_hover.as_mut() {
-                        hover.recipe = recipe.clone();
-                        if !hover.ready && now.saturating_duration_since(hover.started) >= dwell {
-                            hover.ready = true;
-                            armed_now = true;
-                        }
-                        if hover.ready {
-                            active_lego = Some((hover.path.clone(), hover.name.clone(), hover.recipe.clone()));
-                        }
-                    }
-                    if armed_now {
-                        lego::snap(cx);
-                    }
-                } else {
-                    let target_path = entry.path.clone();
-                    let target_name = entry.name.clone();
-                    let timer_path = target_path.clone();
-                    let timer = cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(dwell).await;
-                        let _ = this.update(cx, |this, cx| {
-                            let Some(hover) = this.lego_hover.as_mut() else {
-                                return;
-                            };
-                            if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
-                                return;
-                            }
-                            hover.ready = true;
-                            let words = hover.words().to_string();
-                            drops::answer(
-                                cx,
-                                Answer::Accept(Under {
-                                    name: hover.name.clone(),
-                                    copy: words.clone(),
-                                    moves: words,
-                                    always_move: false,
-                                }),
-                            );
-                            this.drop_over = Some(DropOver::Lego {
-                                path: hover.path.clone(),
-                                recipe: hover.recipe.clone(),
-                            });
-                            // The ring is full as the recipe arms: the cue is felt now.
-                            lego::snap(cx);
-                            cx.notify();
-                        });
-                    });
-                    self.lego_hover = Some(GridLegoHover {
-                        path: target_path,
-                        name: target_name,
-                        recipe,
-                        started: now,
-                        ready: false,
-                        turn: lego::next_turn(),
-                        _timer: timer,
-                    });
-                    // The ring starts filling now.
-                    cx.notify();
-                }
-            } else {
-                self.lego_hover = None;
-            }
-        } else {
-            self.lego_hover = None;
-        }
+        let active_lego = self.lego_under(event.event.position, &dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
             let words = lego::pill_text(&recipe).to_string();
@@ -1365,28 +1414,20 @@ impl FileGrid {
 
     /// The keys the "Sort by" header offers, in order, with their words.
     fn sort_keys(scope: SortScope) -> Vec<(SortKey, SharedString)> {
-        let SortScope {
-            recycled,
-            located,
-            gallery,
-            marked,
-        } = scope;
-        let date = if recycled {
-            t!("Date deleted")
-        } else if gallery {
-            t!("Date")
-        } else {
-            t!("Date modified")
+        let date = match scope.place {
+            SortPlace::RecycleBin => t!("Date deleted"),
+            SortPlace::Gallery => t!("Date"),
+            SortPlace::Folder => t!("Date modified"),
         };
         let mut columns: Vec<(SortKey, SharedString)> = vec![(SortKey::Name, t!("Name")), (SortKey::Modified, date)];
-        if !gallery {
+        if !scope.gallery() {
             columns.push((SortKey::Taken, t!("Date taken")));
         }
-        if !located {
+        if !scope.located() {
             columns.push((SortKey::Type, t!("Type")));
         }
         // The marks' sorts, as the list's header words them; not where rows read no marks.
-        if marked {
+        if scope.marked() {
             columns.extend([
                 (SortKey::Label, t!("Label")),
                 (SortKey::Tags, t!("Tags")),
@@ -1467,363 +1508,90 @@ fn handler<E: 'static>(
     Rc::new(cx.listener(run))
 }
 
+/// What the pane's active tab holds, copied out for one frame. All of it is shared or small to copy.
+struct PaneView {
+    tab_id: TabId,
+    rows: Rows,
+    selection: Selection,
+    sort: Sort,
+    view_key: String,
+    lane: String,
+    scope: SortScope,
+    /// The folder that was searched, when a search is on.
+    searched: String,
+    /// In the pane the keyboard isn't acting on.
+    inactive: bool,
+    flashed: Arc<HashSet<String>>,
+    cut: Arc<HashSet<String>>,
+    /// Where the tab was scrolled to when it was last left.
+    saved: f32,
+    sizes: Option<Arc<HashMap<String, u64>>>,
+    /// The sizes are being measured now.
+    measuring: bool,
+    diffs: Option<Arc<explorer::Comparison>>,
+    renaming: Option<String>,
+    /// Why there is nothing to show, when there is nothing.
+    empty: Option<empty::Empty>,
+}
+
+impl PaneView {
+    /// What the tab's scroll position and layout are kept under.
+    fn grid_key(&self) -> String {
+        format!("{}:grid", self.view_key)
+    }
+}
+
+/// How one frame lays the tiles out: the window's measures, the tile, and the columns the width holds.
+struct Measured {
+    rem: f32,
+    scale: f32,
+    tile: GridTile,
+    width: f32,
+    /// The scroll bar's gutter at the end of the list.
+    gutter: f32,
+    cols: usize,
+    col_w: f32,
+    layout: GridLayout,
+    line_count: usize,
+    body_height: f32,
+}
+
+impl Measured {
+    /// `top`, kept inside the content (when the body has been measured).
+    fn wanted_top(&self, top: f32) -> f32 {
+        let most = (self.line_count as f32 * self.layout.row_height - self.body_height).max(0.0);
+        top.clamp(0.0, if self.body_height > 0.0 { most } else { f32::MAX })
+    }
+}
+
 impl Render for FileGrid {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("file grid");
         let tokens = theme::tokens(cx).clone();
-        let scale = window.scale_factor();
-        let rem = f32::from(window.rem_size());
-
-        // What the active tab of the pane holds. All of it is shared or small to copy.
-        let explorer = self.explorer.read(cx);
-        let Some(tab) = explorer.pane_tab(self.pane) else {
+        let Some(mut pane) = self.pane_view(cx) else {
             return div().size_full().into_any_element();
         };
-        let tab_id = tab.id;
-        let rows = tab.rows.clone();
-        let selection = tab.selection.clone();
-        let sort = tab.sort;
-        let view_key = tab.view_key();
-        let lane = tab.id.to_string();
-        let recycled = tab.is_recycle_bin();
-        let gallery = is_gallery(&tab.path);
-        let search = tab.find.is_some();
-        let recent = is_recent(&tab.path);
-        let search_run = tab.find.as_ref().map(|find| empty::Search {
-            query: find.query.clone(),
-            scope: find.scope.clone(),
-            running: find.running,
-            error: find.error.clone(),
-            skipped: find.skipped.clone(),
-        });
-        let scope = tab.find.as_ref().map(|find| find.scope.clone()).unwrap_or_default();
-        let filter = tab.filter.clone();
-        let listed = tab.entries().len();
-        let archive = tab.archive().is_some();
-        let has_listing = tab.listing.is_some();
-        let inactive = explorer.is_dual() && explorer.active_pane() != self.pane;
-        let flashed = explorer.flashed().clone();
-        let cut = explorer.cut_paths().clone();
-        let saved = explorer.saved_scroll(tab_id, &format!("{view_key}:grid"));
-        let located = search || recycled;
-        // Rows read marks in a folder, a search or Recent; not in the Recycle Bin, the Gallery or an archive.
-        let marked = !(recycled || gallery || archive);
-        let sort_scope = SortScope {
-            recycled,
-            located,
-            gallery,
-            marked,
-        };
-        // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
-        let run = explorer.size_run(&tab.path).filter(|_| !search);
-        let (sizes, measuring) = (run.map(|run| run.sizes.clone()), run.is_some_and(|run| run.running));
-        // How the items differ from the other pane's (search results have none).
-        let diffs = explorer.comparison_of(tab_id).filter(|_| !search);
-        let diff_same = diffs
-            .as_ref()
-            .filter(|_| explorer.diff_only)
-            .map_or(0, |diffs| diffs.same);
+        if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
+            *off = crate::components::file_list::asks::recent_is_off(cx);
+        }
         // The rename box follows the tab's `renaming`: the item it names, as the grid has it.
-        let renaming = tab.renaming.clone();
         let find_renamed = |path: &str| {
-            let entry = rows.iter().find(|entry| entry.path == path)?;
+            let entry = pane.rows.iter().find(|entry| entry.path == path)?;
             Some((entry.path.clone(), entry.name.clone(), entry.dir))
         };
-        self.sync_rename(renaming.as_deref(), find_renamed, window, cx);
+        self.sync_rename(pane.renaming.as_deref(), find_renamed, window, cx);
 
-        // The layout: tiles from the tile-size setting and the text size, as many to a row as the width holds.
-        let tile_size = state::settings(cx).tile_size;
-        let tile = tile_layout(rem, tile_size.as_str());
-        // Another size than the one drawn last, in the same folder: the tiles zoom to it about the pointer (the old
-        // size grows, or shrinks, into the new one) instead of jumping.
-        let same_place = self.placed_for.as_ref() == Some(&(tab_id, format!("{view_key}:grid")));
-        if let Some(was) = self
-            .zoomed_to
-            .replace(tile_size)
-            .filter(|was| *was != tile_size && same_place)
-        {
-            self.zooms += 1;
-            self.zoom_cue = Some(crate::stage::Cue {
-                serial: self.zooms,
-                plan: crate::stage::Plan::Resize {
-                    ratio: tile.width / tile_layout(rem, was.as_str()).width.max(1.),
-                    pivot: Some(window.mouse_position()),
-                },
-            });
-        }
-        self.thumb = tile.thumb;
-        let measured = self.body.get();
-        let measured_width = f32::from(measured.size.width);
-        let width = if measured_width > 0.0 {
-            LAST_WIDTH.with(|last| last.borrow_mut().insert(self.pane, measured_width));
-            measured_width
-        } else {
-            LAST_WIDTH
-                .with(|last| last.borrow().get(&self.pane).copied())
-                .unwrap_or_else(|| f32::from(window.viewport_size().width))
-        };
-        // The scroll bar sits over a gutter at the end of the list, so the tiles never run under it.
-        let gutter = rem * 0.75;
-        let inner = (width - gutter - 2.0 * tile.pad).max(0.0);
-        let cols = grid_columns(inner, tile.width);
-        let col_w = inner / cols as f32;
-        let layout = GridLayout {
-            cols,
-            row_height: tile.height,
-        };
-        let line_count = rows.len().div_ceil(cols);
-        let body_height = f32::from(measured.size.height);
-
-        // Scroll position: restored for a folder just opened; kept (around the focused tile) when the layout
-        // changes under it (a zoom, a resize); remembered for the next visit.
-        let place_key = (tab_id, format!("{view_key}:grid"));
-        // Looking the focused item up is a scan of the rows, so it is done only when it is needed.
-        let focus_row = || Self::focus_index(&rows, &selection);
-        let wanted_top = |top: f32| {
-            let most = (line_count as f32 * layout.row_height - body_height).max(0.0);
-            top.clamp(0.0, if body_height > 0.0 { most } else { f32::MAX })
-        };
-        if self.placed_for.as_ref() != Some(&place_key) {
-            self.placed_for = Some(place_key.clone());
-            self.type_ahead.reset();
-            self.scrolled_to = None;
-            self.shown.set(0);
-            self.set_scroll_top(if saved > 0.0 {
-                wanted_top(top_of(saved, layout))
-            } else {
-                0.0
-            });
-            self.saved_place = Some(saved);
-            let (thumbs, scope_key) = (self.thumbs.clone(), format!("{view_key}:grid"));
-            let lane = lane.clone();
-            // The tab's folder changed: what it waited for is dropped, and the burst is timed from here.
-            thumbs.update(cx, |thumbs, cx| {
-                thumbs.forget_lane(&lane, cx);
-                thumbs.time(&lane, &scope_key, cx);
-            });
-        } else if let Some(was) = self.layout.filter(|was| *was != layout) {
-            let next = keep_place(was, layout, self.scroll_top(), body_height, line_count, focus_row());
-            self.set_scroll_top(next);
-        }
-        self.layout = Some(layout);
-        self.drawn = Some(rows.clone());
-        self.metrics = Some(Metrics {
-            cols,
-            row_height: layout.row_height,
-            pad: tile.pad,
-            col_w,
-            content_w: (width - gutter).max(0.0),
-            inset: rem * 0.125,
-            rem,
-        });
-
-        // The focused item stays in view as the keyboard moves it.
-        let focus = selection.focus().map(str::to_string);
-        // The list gave way to the grid. Where the grid was left already shows the item the zoom was over: it
-        // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
-        // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
-        // top), as near as the grid's ends allow.
-        if let Some((path, under)) = self.landing.take()
-            && let Some(at) = rows.position_of(&path)
-        {
-            let row_top = (at / cols) as f32 * layout.row_height;
-            let shown_at = row_top - self.scroll_top();
-            if shown_at < 0.0 || shown_at + layout.row_height > body_height {
-                let top = under.map_or(row_top, |y| row_top + layout.row_height / 2.0 - y);
-                self.set_scroll_top(wanted_top(top));
-            }
-            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
-            if under.is_some() {
-                self.scrolled_to.clone_from(&focus);
-            }
-        }
-        if focus != self.scrolled_to {
-            if let Ok(row) = usize::try_from(focus_row()) {
-                self.scroll_to_row(row / cols);
-            }
-            self.scrolled_to.clone_from(&focus);
-            // The arrow keys landing on a folder read it ahead: Enter is likely next.
-            self.prefetch = focus
-                .as_deref()
-                .and_then(|path| rows.position_of(path))
-                .and_then(|at| rows.get(at))
-                .filter(|entry| entry.dir)
-                .map(|entry| entry.path.clone())
-                .map(|path| {
-                    cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(PREFETCH_AFTER).await;
-                        this.update(cx, |this, cx| {
-                            this.explorer
-                                .update(cx, |explorer, cx| explorer.prefetch_folder(&path, cx));
-                        })
-                        .ok();
-                    })
-                });
-        }
-
-        // Where the scroll is heading, one screenful of thumbnails is asked for ahead of it.
-        let scroll_top = self.scroll_top();
-        self.scroll_ahead.follow(
-            &self.thumbs,
-            &lane,
-            ahead::context_of(&lane, &view_key, rows.len(), cols, tile.thumb, scale),
-            &rows,
-            layout,
-            scroll_top,
-            body_height,
-            (tile.thumb, scale),
-            cx,
-        );
-
-        let place = place_of(self.scroll_top(), layout);
-        if self.saved_place != Some(place) {
-            self.saved_place = Some(place);
-            self.explorer.update(cx, |explorer, _| {
-                explorer.save_scroll(tab_id, &format!("{view_key}:grid"), place);
-            });
-        }
+        let measured = self.measure(&pane, window, cx);
+        self.keep_scroll(&pane, &measured, cx);
+        self.follow_focus(&pane, &measured, cx);
+        self.track_scroll(&pane, &measured, cx);
 
         // Files dragged over the grid light the folder tile they would go into, or the whole grid; a drag that has
         // ended (or left the window) lights nothing, whatever was last seen.
         let drop_over = self.drop_over.clone().filter(|_| cx.has_active_drag());
-        let (fresh, fresh_turn) = self.eased.read(tab_id, &selection, cx);
-        let peeks = self.peeks.read(self.explorer.read(cx));
-        // The tiles on their way from the list's rows: drawn again each frame until they are in.
-        let morph = self.morph.take().and_then(|morph| {
-            let along = morph.progress(cx.background_executor().now())?;
-            Some((morph, along))
-        });
-        if let Some((flying, _)) = &morph {
-            self.morph = Some(flying.clone());
-            window.request_animation_frame();
-        }
-        let frame = Rc::new(tile::Frame {
-            morph,
-            rem,
-            peeks,
-            rows: rows.clone(),
-            selection: selection.clone(),
-            fresh,
-            fresh_turn,
-            focus,
-            inactive,
-            flashed,
-            cut,
-            dragging: self.dragging.clone(),
-            drop_tile: match &drop_over {
-                Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),
-                _ => None,
-            },
-            drop_pill: match &drop_over {
-                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
-                _ => None,
-            },
-            lego_arming: self
-                .lego_hover
-                .as_ref()
-                .filter(|hover| !hover.ready && cx.has_active_drag())
-                .map(|hover| (hover.path.clone(), hover.turn)),
-            tile,
-            cols,
-            lines: line_count,
-            col_w,
-            located,
-            sizes,
-            measuring,
-            diffs,
-            recycled,
-            gallery,
-            scope,
-            lane,
-            scale,
-            tokens: tokens.clone(),
-            thumbs: self.thumbs.clone(),
-            facts: self.facts.clone(),
-            facts_key: view_key.clone(),
-            asked: self.asked.clone(),
-            viewer: cx.entity_id(),
-            shown: self.shown.clone(),
-            arriving: Cell::new(false),
-            scrub: self.scrub.current(),
-            on_down: handler(cx, |this, (i, event): &(usize, MouseDownEvent), window, cx| {
-                this.tile_down(*i, event, window, cx);
-            }),
-            on_right_up: handler(cx, |this, (i, event): &(usize, MouseUpEvent), _, cx| {
-                this.tile_context_menu(*i, event, cx);
-            }),
-            on_hover: handler(cx, |this, (i, hovered): &(usize, bool), window, cx| {
-                this.tile_hover(*i, *hovered, window, cx);
-            }),
-            rename: self.rename_view(cx),
-        });
-
-        let list = uniform_list("file-grid-rows", line_count, {
-            let frame = frame.clone();
-            move |range, window, cx| tile::rows_in(&frame, range, window, cx)
-        })
-        .track_scroll(&self.scroll)
-        .size_full()
-        .pr(px(gutter));
-        // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
-        // change of their size is the grid's own: only the tiles zoom, under a header that stays.
-        let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), div().size_full().child(list));
-
-        let name = if search {
-            t!("Search results")
-        } else if recycled {
-            t!("Recycle Bin")
-        } else {
-            t!("Files")
-        };
-        // A search speaks for itself; a plain folder, the Gallery and Recent by what the listing holds.
-        let place = if gallery {
-            empty::Place::Gallery
-        } else if recent {
-            empty::Place::Recent
-        } else {
-            empty::Place::Plain
-        };
-        let mut empty = match &search_run {
-            Some(run) => empty::Empty::of_search(run, rows.is_empty(), state::settings(cx).show_hidden),
-            None => (rows.is_empty() && has_listing)
-                .then(|| empty::Empty::of(&filter, recycled, listed, archive, diff_same, place)),
-        };
-        if let Some(empty::Empty::Recent { off }) = &mut empty {
-            *off = crate::components::file_list::asks::recent_is_off(cx);
-        }
-
-        let body = div()
-            .id("file-grid-body")
-            .test_support()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .child(
-                div()
-                    .id("file-grid")
-                    .role(Role::ListBox)
-                    .aria_label(name)
-                    .test_support()
-                    .size_full()
-                    .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))
-                    .on_mouse_down(MouseButton::Right, cx.listener(FileGrid::background_down))
-                    .on_mouse_up(
-                        MouseButton::Right,
-                        cx.listener(|_, event: &MouseUpEvent, _, cx| {
-                            cx.emit(FileGridEvent::BackgroundContextMenu {
-                                position: event.position,
-                            });
-                        }),
-                    )
-                    .child(list),
-            )
-            .vertical_scrollbar(&self.scroll)
-            .children(empty.map(|empty| {
-                let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-                div().absolute().inset_0().child(empty::view(&empty, tab, cx))
-            }))
-            .children(self.marquee_rect(&tokens))
-            .child(self.taps(width, body_height, cx));
+        let (sort, scope, empty) = (pane.sort, pane.scope, pane.empty.take());
+        let frame = self.frame(pane, &measured, &drop_over, &tokens, window, cx);
+        let body = self.body(&frame, scope, empty, &measured, &tokens, cx);
 
         col()
             .id(("file-grid-pane", self.pane))
@@ -1853,9 +1621,9 @@ impl Render for FileGrid {
             .on_drop(cx.listener(|this, drop: &ExternalPaths, window, cx| {
                 this.files_dropped(drop, window.mouse_position(), cx);
             }))
-            .child(self.header(sort, sort_scope, cx))
+            .child(self.header(sort, scope, cx))
             .child(body)
-            .children((drop_over == Some(DropOver::Pane) && !search).then(|| {
+            .children((drop_over == Some(DropOver::Pane) && !scope.in_search).then(|| {
                 // `bg-primary/5 outline-2 outline-dashed outline-primary/60`
                 div()
                     .id("file-grid-drop")
@@ -1868,6 +1636,396 @@ impl Render for FileGrid {
                     .bg(tokens.primary.opacity(0.05))
             }))
             .into_any_element()
+    }
+}
+
+impl FileGrid {
+    /// What the pane's active tab holds, or `None` when the pane has no tab.
+    fn pane_view(&self, cx: &App) -> Option<PaneView> {
+        let explorer = self.explorer.read(cx);
+        let tab = explorer.pane_tab(self.pane)?;
+        let view_key = tab.view_key();
+        let recycled = tab.is_recycle_bin();
+        let gallery = is_gallery(&tab.path);
+        let search = tab.find.is_some();
+        let scope = SortScope {
+            place: if recycled {
+                SortPlace::RecycleBin
+            } else if gallery {
+                SortPlace::Gallery
+            } else {
+                SortPlace::Folder
+            },
+            in_search: search,
+            in_archive: tab.archive().is_some(),
+        };
+        // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
+        let run = explorer.size_run(&tab.path).filter(|_| !search);
+        // How the items differ from the other pane's (search results have none).
+        let diffs = explorer.comparison_of(tab.id).filter(|_| !search);
+        let diff_same = diffs
+            .as_ref()
+            .filter(|_| explorer.diff_only)
+            .map_or(0, |diffs| diffs.same);
+        // A search speaks for itself; a plain folder, the Gallery and Recent by what the listing holds.
+        let place = if gallery {
+            empty::Place::Gallery
+        } else if is_recent(&tab.path) {
+            empty::Place::Recent
+        } else {
+            empty::Place::Plain
+        };
+        let empty = match &tab.find {
+            Some(find) => {
+                let run = empty::Search {
+                    query: find.query.clone(),
+                    scope: find.scope.clone(),
+                    running: find.running,
+                    error: find.error.clone(),
+                    skipped: find.skipped.clone(),
+                };
+                empty::Empty::of_search(&run, tab.rows.is_empty(), state::settings(cx).show_hidden)
+            }
+            None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {
+                let listed = tab.entries().len();
+                empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, diff_same, place)
+            }),
+        };
+        Some(PaneView {
+            tab_id: tab.id,
+            rows: tab.rows.clone(),
+            selection: tab.selection.clone(),
+            sort: tab.sort,
+            lane: tab.id.to_string(),
+            scope,
+            searched: tab.find.as_ref().map(|find| find.scope.clone()).unwrap_or_default(),
+            inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
+            flashed: explorer.flashed().clone(),
+            cut: explorer.cut_paths().clone(),
+            saved: explorer.saved_scroll(tab.id, &format!("{view_key}:grid")),
+            sizes: run.map(|run| run.sizes.clone()),
+            measuring: run.is_some_and(|run| run.running),
+            diffs,
+            renaming: tab.renaming.clone(),
+            empty,
+            view_key,
+        })
+    }
+
+    /// The layout of this frame: tiles from the tile-size setting and the text size, as many to a row as the width
+    /// holds.
+    fn measure(&mut self, pane: &PaneView, window: &Window, cx: &App) -> Measured {
+        let scale = window.scale_factor();
+        let rem = f32::from(window.rem_size());
+        let tile_size = state::settings(cx).tile_size;
+        let tile = tile_layout(rem, tile_size.as_str());
+        // Another size than the one drawn last, in the same folder: the tiles zoom to it about the pointer (the old
+        // size grows, or shrinks, into the new one) instead of jumping.
+        let same_place = self.placed_for.as_ref() == Some(&(pane.tab_id, pane.grid_key()));
+        if let Some(was) = self
+            .zoomed_to
+            .replace(tile_size)
+            .filter(|was| *was != tile_size && same_place)
+        {
+            self.zooms += 1;
+            self.zoom_cue = Some(crate::stage::Cue {
+                serial: self.zooms,
+                plan: crate::stage::Plan::Resize {
+                    ratio: tile.width / tile_layout(rem, was.as_str()).width.max(1.),
+                    pivot: Some(window.mouse_position()),
+                },
+            });
+        }
+        self.thumb = tile.thumb;
+        let body = self.body.get();
+        let measured_width = f32::from(body.size.width);
+        let width = if measured_width > 0.0 {
+            LAST_WIDTH.with(|last| last.borrow_mut().insert(self.pane, measured_width));
+            measured_width
+        } else {
+            LAST_WIDTH
+                .with(|last| last.borrow().get(&self.pane).copied())
+                .unwrap_or_else(|| f32::from(window.viewport_size().width))
+        };
+        // The scroll bar sits over a gutter at the end of the list, so the tiles never run under it.
+        let gutter = rem * 0.75;
+        let inner = (width - gutter - 2.0 * tile.pad).max(0.0);
+        let cols = grid_columns(inner, tile.width);
+        Measured {
+            rem,
+            scale,
+            tile,
+            width,
+            gutter,
+            cols,
+            col_w: inner / cols as f32,
+            layout: GridLayout {
+                cols,
+                row_height: tile.height,
+            },
+            line_count: pane.rows.len().div_ceil(cols),
+            body_height: f32::from(body.size.height),
+        }
+    }
+
+    /// Scroll position: restored for a folder just opened; kept (around the focused tile) when the layout changes
+    /// under it (a zoom, a resize).
+    fn keep_scroll(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
+        let place_key = (pane.tab_id, pane.grid_key());
+        if self.placed_for.as_ref() != Some(&place_key) {
+            self.placed_for = Some(place_key);
+            self.type_ahead.reset();
+            self.scrolled_to = None;
+            self.shown.set(0);
+            self.set_scroll_top(if pane.saved > 0.0 {
+                m.wanted_top(top_of(pane.saved, m.layout))
+            } else {
+                0.0
+            });
+            self.saved_place = Some(pane.saved);
+            let (thumbs, scope_key) = (self.thumbs.clone(), pane.grid_key());
+            // The tab's folder changed: what it waited for is dropped, and the burst is timed from here.
+            thumbs.update(cx, |thumbs, cx| {
+                thumbs.forget_lane(&pane.lane, cx);
+                thumbs.time(&pane.lane, &scope_key, cx);
+            });
+        } else if let Some(was) = self.layout.filter(|was| *was != m.layout) {
+            // Looking the focused item up is a scan of the rows, so it is done only when it is needed.
+            let focus_row = Self::focus_index(&pane.rows, &pane.selection);
+            let next = keep_place(was, m.layout, self.scroll_top(), m.body_height, m.line_count, focus_row);
+            self.set_scroll_top(next);
+        }
+        self.layout = Some(m.layout);
+        self.drawn = Some(pane.rows.clone());
+        self.metrics = Some(Metrics {
+            cols: m.cols,
+            row_height: m.layout.row_height,
+            pad: m.tile.pad,
+            col_w: m.col_w,
+            content_w: (m.width - m.gutter).max(0.0),
+            inset: m.rem * 0.125,
+            rem: m.rem,
+        });
+    }
+
+    /// The focused item stays in view as the keyboard moves it.
+    fn follow_focus(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
+        let focus = pane.selection.focus().map(str::to_string);
+        // The list gave way to the grid. Where the grid was left already shows the item the zoom was over: it
+        // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
+        // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
+        // top), as near as the grid's ends allow.
+        if let Some((path, under)) = self.landing.take()
+            && let Some(at) = pane.rows.position_of(&path)
+        {
+            let row_top = (at / m.cols) as f32 * m.layout.row_height;
+            let shown_at = row_top - self.scroll_top();
+            if shown_at < 0.0 || shown_at + m.layout.row_height > m.body_height {
+                let top = under.map_or(row_top, |y| row_top + m.layout.row_height / 2.0 - y);
+                self.set_scroll_top(m.wanted_top(top));
+            }
+            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
+            if under.is_some() {
+                self.scrolled_to.clone_from(&focus);
+            }
+        }
+        if focus != self.scrolled_to {
+            if let Ok(row) = usize::try_from(Self::focus_index(&pane.rows, &pane.selection)) {
+                self.scroll_to_row(row / m.cols);
+            }
+            self.scrolled_to.clone_from(&focus);
+            // The arrow keys landing on a folder read it ahead: Enter is likely next.
+            self.prefetch = focus
+                .as_deref()
+                .and_then(|path| pane.rows.position_of(path))
+                .and_then(|at| pane.rows.get(at))
+                .filter(|entry| entry.dir)
+                .map(|entry| entry.path.clone())
+                .map(|path| {
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(PREFETCH_AFTER).await;
+                        this.update(cx, |this, cx| {
+                            this.explorer
+                                .update(cx, |explorer, cx| explorer.prefetch_folder(&path, cx));
+                        })
+                        .ok();
+                    })
+                });
+        }
+    }
+
+    /// Where the scroll is heading, one screenful of thumbnails is asked for ahead of it; and the place is
+    /// remembered for the next visit.
+    fn track_scroll(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
+        let scroll_top = self.scroll_top();
+        self.scroll_ahead.follow(
+            &self.thumbs,
+            &pane.lane,
+            ahead::context_of(
+                &pane.lane,
+                &pane.view_key,
+                pane.rows.len(),
+                m.cols,
+                m.tile.thumb,
+                m.scale,
+            ),
+            &pane.rows,
+            m.layout,
+            scroll_top,
+            m.body_height,
+            (m.tile.thumb, m.scale),
+            cx,
+        );
+
+        let place = place_of(self.scroll_top(), m.layout);
+        if self.saved_place != Some(place) {
+            self.saved_place = Some(place);
+            self.explorer.update(cx, |explorer, _| {
+                explorer.save_scroll(pane.tab_id, &pane.grid_key(), place);
+            });
+        }
+    }
+
+    /// Everything the visible tiles need, gathered for this frame.
+    fn frame(
+        &mut self,
+        pane: PaneView,
+        m: &Measured,
+        drop_over: &Option<DropOver>,
+        tokens: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Rc<tile::Frame> {
+        let (fresh, fresh_turn) = self.eased.read(pane.tab_id, &pane.selection, cx);
+        let peeks = self.peeks.read(self.explorer.read(cx));
+        // The tiles on their way from the list's rows: drawn again each frame until they are in.
+        let morph = self.morph.take().and_then(|morph| {
+            let along = morph.progress(cx.background_executor().now())?;
+            Some((morph, along))
+        });
+        if let Some((flying, _)) = &morph {
+            self.morph = Some(flying.clone());
+            window.request_animation_frame();
+        }
+        Rc::new(tile::Frame {
+            morph,
+            rem: m.rem,
+            peeks,
+            focus: pane.selection.focus().map(str::to_string),
+            rows: pane.rows,
+            selection: pane.selection,
+            fresh,
+            fresh_turn,
+            inactive: pane.inactive,
+            flashed: pane.flashed,
+            cut: pane.cut,
+            dragging: self.dragging.clone(),
+            drop_tile: match drop_over {
+                Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),
+                _ => None,
+            },
+            drop_pill: match drop_over {
+                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
+                _ => None,
+            },
+            lego_arming: self
+                .lego_hover
+                .as_ref()
+                .filter(|hover| !hover.ready && cx.has_active_drag())
+                .map(|hover| (hover.path.clone(), hover.turn)),
+            tile: m.tile,
+            cols: m.cols,
+            lines: m.line_count,
+            col_w: m.col_w,
+            place: pane.scope,
+            sizes: pane.sizes,
+            measuring: pane.measuring,
+            diffs: pane.diffs,
+            scope: pane.searched,
+            lane: pane.lane,
+            scale: m.scale,
+            tokens: tokens.clone(),
+            thumbs: self.thumbs.clone(),
+            facts: self.facts.clone(),
+            facts_key: pane.view_key,
+            asked: self.asked.clone(),
+            viewer: cx.entity_id(),
+            shown: self.shown.clone(),
+            arriving: Cell::new(false),
+            scrub: self.scrub.current(),
+            on_down: handler(cx, |this, (i, event): &(usize, MouseDownEvent), window, cx| {
+                this.tile_down(*i, event, window, cx);
+            }),
+            on_right_up: handler(cx, |this, (i, event): &(usize, MouseUpEvent), _, cx| {
+                this.tile_context_menu(*i, event, cx);
+            }),
+            on_hover: handler(cx, |this, (i, hovered): &(usize, bool), window, cx| {
+                this.tile_hover(*i, *hovered, window, cx);
+            }),
+            rename: self.rename_view(cx),
+        })
+    }
+
+    /// The tiles, and over them what a folder with none says, the marquee and the pointer taps.
+    fn body(
+        &self,
+        frame: &Rc<tile::Frame>,
+        scope: SortScope,
+        empty: Option<empty::Empty>,
+        m: &Measured,
+        tokens: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let list = uniform_list("file-grid-rows", m.line_count, {
+            let frame = frame.clone();
+            move |range, window, cx| tile::rows_in(&frame, range, window, cx)
+        })
+        .track_scroll(&self.scroll)
+        .size_full()
+        .pr(px(m.gutter));
+        // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
+        // change of their size is the grid's own: only the tiles zoom, under a header that stays.
+        let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), div().size_full().child(list));
+
+        let name = if scope.in_search {
+            t!("Search results")
+        } else if scope.recycled() {
+            t!("Recycle Bin")
+        } else {
+            t!("Files")
+        };
+        div()
+            .id("file-grid-body")
+            .test_support()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .id("file-grid")
+                    .role(Role::ListBox)
+                    .aria_label(name)
+                    .test_support()
+                    .size_full()
+                    .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))
+                    .on_mouse_down(MouseButton::Right, cx.listener(FileGrid::background_down))
+                    .on_mouse_up(
+                        MouseButton::Right,
+                        cx.listener(|_, event: &MouseUpEvent, _, cx| {
+                            cx.emit(FileGridEvent::BackgroundContextMenu {
+                                position: event.position,
+                            });
+                        }),
+                    )
+                    .child(list),
+            )
+            .vertical_scrollbar(&self.scroll)
+            .children(empty.map(|empty| {
+                let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+                div().absolute().inset_0().child(empty::view(&empty, tab, cx))
+            }))
+            .children(self.marquee_rect(tokens))
+            .child(self.taps(m.width, m.body_height, cx))
     }
 }
 

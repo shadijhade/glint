@@ -75,43 +75,43 @@ impl tags::Backend for NoTags {
 
 impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
-        let (a, c, d) = (self.clone(), self.clone(), self.clone());
-        let (i, j) = (self.clone(), self.clone());
+        let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
+        let (for_marks, for_tagged) = (self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
-                let a = a.clone();
+                let folders = for_folders.clone();
                 Box::pin(async move {
-                    a.asked.lock().unwrap().push((path.clone(), hidden));
-                    match a.folders.lock().unwrap().get(&key_of(&path)) {
+                    folders.asked.lock().unwrap().push((path.clone(), hidden));
+                    match folders.folders.lock().unwrap().get(&key_of(&path)) {
                         Some(list) => Ok(list.clone()),
                         None => Err("The system cannot find the path specified".to_string()),
                     }
                 })
             }),
             saved_count: Arc::new(move |_, _| {
-                let c = c.clone();
-                Box::pin(async move { Ok(c.count.lock().unwrap().clone()) })
+                let counts = for_counts.clone();
+                Box::pin(async move { Ok(counts.count.lock().unwrap().clone()) })
             }),
             tags: Arc::new(move || {
-                let d = d.clone();
+                let tags = for_tags.clone();
                 Box::pin(async move {
-                    *d.tags_asked.lock().unwrap() += 1;
-                    d.tags.lock().unwrap().clone()
+                    *tags.tags_asked.lock().unwrap() += 1;
+                    tags.tags.lock().unwrap().clone()
                 })
             }),
             marks: Arc::new(move || {
-                let i = i.clone();
-                Box::pin(async move { i.marks.lock().unwrap().clone() })
+                let marks = for_marks.clone();
+                Box::pin(async move { marks.marks.lock().unwrap().clone() })
             }),
             tagged: Arc::new(move |tag| {
-                let j = j.clone();
+                let tagged = for_tagged.clone();
                 Box::pin(async move {
-                    j.tagged_asked.lock().unwrap().push(tag);
-                    let hold = j.tagged_hold.lock().unwrap().clone();
+                    tagged.tagged_asked.lock().unwrap().push(tag);
+                    let hold = tagged.tagged_hold.lock().unwrap().clone();
                     if let Some(hold) = hold {
                         let _ = hold.recv().await;
                     }
-                    j.tagged.lock().unwrap().clone()
+                    tagged.tagged.lock().unwrap().clone()
                 })
             }),
         }
@@ -1815,19 +1815,22 @@ fn the_rail_fades_at_its_bottom_edge_only_while_more_is_below(cx: &mut TestAppCo
     // The test window is tall: everything fits, nothing fades.
     w.frame();
     w.frame();
-    assert!(!w.sidebar.read_with(&w.cx, |s, _| s.fade_below), "nothing is below");
+    assert!(
+        !w.sidebar.read_with(&w.cx, |s, _| s.frame.fade_below),
+        "nothing is below"
+    );
     w.cx.simulate_resize(size(px(300.), px(180.)));
     w.frame();
     w.frame();
     assert!(
-        w.sidebar.read_with(&w.cx, |s, _| s.fade_below),
+        w.sidebar.read_with(&w.cx, |s, _| s.frame.fade_below),
         "rows run on below the window"
     );
     w.cx.simulate_resize(size(px(300.), px(900.)));
     w.frame();
     w.frame();
     assert!(
-        !w.sidebar.read_with(&w.cx, |s, _| s.fade_below),
+        !w.sidebar.read_with(&w.cx, |s, _| s.frame.fade_below),
         "and it goes when they fit"
     );
 }
@@ -1841,7 +1844,7 @@ fn scrolling_the_rail_moves_its_fade_and_never_panics(cx: &mut TestAppContext) {
     w.frame();
     w.frame();
     assert!(
-        w.sidebar.read_with(&w.cx, |s, _| s.fade_below),
+        w.sidebar.read_with(&w.cx, |s, _| s.frame.fade_below),
         "rows run on below the window"
     );
     // 0.16.0 read the list in its scroll handler while the list still held itself: the first scroll over the
@@ -1864,7 +1867,7 @@ fn scrolling_the_rail_moves_its_fade_and_never_panics(cx: &mut TestAppContext) {
         w.cx.run_until_parked();
         w.frame();
         assert_eq!(
-            w.sidebar.read_with(&w.cx, |s, _| s.fade_below),
+            w.sidebar.read_with(&w.cx, |s, _| s.frame.fade_below),
             below,
             "after {delta:?}"
         );

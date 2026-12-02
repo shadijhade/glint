@@ -109,8 +109,8 @@ impl Engine {
             .map(|slot| {
                 let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 if slot.ready.load(Ordering::SeqCst) {
-                    let stats = slot.counts();
-                    (status.files, status.folders, status.memory) = (stats.files, stats.folders, stats.memory);
+                    let counts = slot.counts();
+                    (status.files, status.folders, status.memory) = (counts.files, counts.folders, counts.memory);
                 }
                 status
             })
@@ -125,6 +125,10 @@ impl Engine {
     /// gone: an app typing fast closes the connection of the search a newer key press replaced, and that scan (all
     /// of every drive's names, then the ranking, under the tree's read lock) would otherwise run to its end, and
     /// its pipe be found closed only at the first write. Ends with a broken-pipe error, as such a write would.
+    ///
+    /// # Errors
+    ///
+    /// When writing to `out` fails, or with a broken-pipe error once `gone` says the client has gone.
     pub fn search_until(
         &self,
         request: &SearchRequest,
@@ -133,13 +137,6 @@ impl Engine {
     ) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let check = || {
-            if gone() {
-                Err(io::Error::from_raw_os_error(ERROR_BROKEN_PIPE))
-            } else {
-                Ok(())
-            }
-        };
         let (names, filters) = match query::parse(&request.query) {
             Ok(parsed) => parsed,
             Err(why) => return proto::write_message(out, &Message::error(why)),
@@ -148,8 +145,69 @@ impl Engine {
             return proto::write_message(out, &Message::error("Type part of a file name to search for"));
         }
         let matcher = NameMatcher::from_terms(names.clone());
-        let now = now_ms() * 10_000 + 116_444_736_000_000_000;
         let excludes = Excludes::new(&request.exclude);
+        let targets = self.plan_search(request, &matcher, out)?;
+
+        let word = ranking_word(&names);
+        // Plain words only: a wildcard or a path looks at names alone.
+        let words: Option<Vec<String>> =
+            (request.marks && !names.is_empty() && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
+                .then(|| names.iter().map(|t| query::fold(t)).collect());
+        let run = SearchRun {
+            targets: &targets,
+            request,
+            now: now_ms() * 10_000 + 116_444_736_000_000_000,
+            excludes: &excludes,
+            word: word.as_bytes(),
+            max: request.max_results.filter(|&m| m > 0).unwrap_or(MAX_HITS).min(MAX_HITS),
+            gone,
+        };
+        let (mut count, mut limited) = run.send(&matcher, &filters, words.as_deref(), out)?;
+        // Nothing as typed: a tag or label that nothing has gives way to the nearest that something has.
+        let mut nearer = None;
+        if count == 0
+            && request.fuzzy
+            && !filters.marks.is_empty()
+            && let Some(marks) = nearest_marks(&targets, &filters)
+        {
+            run.check()?;
+            let swapped = Filters {
+                marks,
+                ..filters.clone()
+            };
+            (count, limited) = run.send(&matcher, &swapped, words.as_deref(), out)?;
+            nearer = Some(swapped);
+        }
+        let fuzzy_marks = count > 0 && nearer.is_some();
+        // Still nothing: close matches of the names, when asked for and a word is long enough to have typos.
+        let near = if count == 0 && request.fuzzy {
+            NameMatcher::near(names)
+        } else {
+            None
+        };
+        if let Some(near) = &near {
+            run.check()?;
+            (count, limited) = run.send(near, nearer.as_ref().unwrap_or(&filters), None, out)?;
+        }
+        proto::write_message(
+            out,
+            &Message::Done {
+                count: count as u64,
+                limited,
+                elapsed: ms(started),
+                fuzzy: near.is_some() || fuzzy_marks,
+            },
+        )
+    }
+
+    /// Sends the plan of a search: which of its folders the index covers, and which it doesn't. Returns
+    /// the drives and folders to search, the ones the matcher can match on.
+    fn plan_search(
+        &self,
+        request: &SearchRequest,
+        matcher: &NameMatcher,
+        out: &mut dyn Write,
+    ) -> io::Result<Vec<(Arc<Slot>, u32)>> {
         let (mut targets, mut indexed, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
         for root in &request.roots {
             let target = split_drive(root).and_then(|(letter, rest)| {
@@ -167,149 +225,7 @@ impl Engine {
         }
         proto::write_message(out, &Message::Plan { indexed, skipped })?;
         targets.retain(|(slot, _)| matcher.wants_drive(slot.letter));
-
-        let max = request.max_results.filter(|&m| m > 0).unwrap_or(MAX_HITS).min(MAX_HITS);
-        // What a ranked search compares names with: the first word typed (or the last segment of a path), folded, without wildcards.
-        let word = names
-            .first()
-            .map(|w| {
-                let seg = w.rsplit(['\\', '/', ':']).find(|s| !s.is_empty()).unwrap_or(w);
-                query::fold(seg).replace(['*', '?', '"'], "")
-            })
-            .unwrap_or_default();
-        // Plain words only: a wildcard or a path looks at names alone.
-        let words: Option<Vec<String>> =
-            (request.marks && !names.is_empty() && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
-                .then(|| names.iter().map(|t| query::fold(t)).collect());
-        let mut send = |matcher: &NameMatcher, filters: &Filters, by_marks: bool| -> io::Result<(usize, bool)> {
-            // A count needs no order, so it is never ranked.
-            let (mut count, mut limited) = if request.rank && !request.count_only {
-                send_ranked(
-                    &targets,
-                    matcher,
-                    filters,
-                    now,
-                    request.hidden,
-                    &excludes,
-                    word.as_bytes(),
-                    max,
-                    gone,
-                    out,
-                )?
-            } else {
-                let (mut count, mut limited) = (0, false);
-                for (slot, scope) in &targets {
-                    if count >= max {
-                        limited = true;
-                        break;
-                    }
-                    check()?;
-                    // Results are encoded under the lock (ids are only valid until the next change), then sent.
-                    let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                        let search = Search {
-                            matcher,
-                            filters,
-                            now,
-                            scope: *scope,
-                            hidden: request.hidden,
-                            excludes: &excludes,
-                        };
-                        if request.count_only {
-                            // Counted, and no path put together or sent for any of them.
-                            (Vec::new(), tree.search_until(&search, gone).len())
-                        } else {
-                            collect_hits_framed(&tree, slot.letter, &search, max - count, gone)
-                        }
-                    };
-                    check()?;
-                    let taken = found.min(max - count);
-                    limited |= taken < found;
-                    count += taken;
-                    for frame in &mut frames {
-                        proto::write_frame_with_head(out, FRAME_HITS, frame)?;
-                    }
-                }
-                (count, limited)
-            };
-            if let Some(words) = words.as_ref().filter(|_| by_marks) {
-                for (slot, scope) in &targets {
-                    check()?;
-                    let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                        let search = Search {
-                            matcher,
-                            filters,
-                            now,
-                            scope: *scope,
-                            hidden: request.hidden,
-                            excludes: &excludes,
-                        };
-                        let found = tree.search_marks(&search, words, gone);
-                        let taken = &found[..found.len().min(max - count)];
-                        let drive = format!("{}:\\", slot.letter);
-                        let taken = if request.count_only { &[][..] } else { taken };
-                        let frames: Vec<Vec<u8>> = taken
-                            .chunks(BATCH)
-                            .map(|c| encode_hits_by(&tree, c, &drive, true))
-                            .collect();
-                        (frames, found.len())
-                    };
-                    check()?;
-                    let taken = found.min(max - count);
-                    limited |= taken < found;
-                    count += taken;
-                    for frame in &mut frames {
-                        proto::write_frame_with_head(out, FRAME_HITS, frame)?;
-                    }
-                }
-            }
-            Ok((count, limited))
-        };
-        let (mut count, mut limited) = send(&matcher, &filters, true)?;
-        // Nothing as typed: a tag or label that nothing has gives way to the nearest that something has.
-        let mut nearer = None;
-        if count == 0 && request.fuzzy && !filters.marks.is_empty() {
-            let (mut labels, mut tags) = (Vec::new(), Vec::new());
-            for (slot, _) in &targets {
-                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
-                tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
-            }
-            let (labels, tags): (Vec<&str>, Vec<&str>) = (
-                labels.iter().map(String::as_str).collect(),
-                tags.iter().map(String::as_str).collect(),
-            );
-            if let Some(marks) = filters.marks.nearest(&labels, &tags) {
-                check()?;
-                let swapped = Filters {
-                    marks,
-                    ..filters.clone()
-                };
-                (count, limited) = send(&matcher, &swapped, true)?;
-                nearer = Some(swapped);
-            }
-        }
-        let fuzzy_marks = count > 0 && nearer.is_some();
-        // Still nothing: close matches of the names, when asked for and a word is long enough to have typos.
-        let near = if count == 0 && request.fuzzy {
-            NameMatcher::near(names)
-        } else {
-            None
-        };
-        if let Some(near) = &near {
-            check()?;
-            (count, limited) = send(near, nearer.as_ref().unwrap_or(&filters), false)?;
-        }
-        proto::write_message(
-            out,
-            &Message::Done {
-                count: count as u64,
-                limited,
-                elapsed: ms(started),
-                fuzzy: near.is_some() || fuzzy_marks,
-            },
-        )
+        Ok(targets)
     }
 
     /// Folder sizes: the folder's total and the total of each folder in it; with `count`, how many files
@@ -514,99 +430,228 @@ fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, String>)
     Some(format!("{letter}:\\{}", tree.path(rec.first_link, dirs)?))
 }
 
-/// Searches one drive and encodes up to `max` results into frames; also returns how many matched.
-/// A ranked search's answer: every drive's matches ranked, and the best `max` of them all sent, best first.
-/// How many were sent, and whether there were more.
-/// Gives up (a broken-pipe error) once `gone` says the client has gone, between drives and before ranking.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "independent inputs of one ranked search: scope, pattern, filters and output"
-)]
-fn send_ranked(
-    targets: &[(Arc<Slot>, u32)],
-    matcher: &NameMatcher,
-    filters: &Filters,
+/// What a ranked search compares names with: the first word typed (or the last segment of a path), folded,
+/// without wildcards.
+fn ranking_word(names: &[String]) -> String {
+    names
+        .first()
+        .map(|w| {
+            let seg = w.rsplit(['\\', '/', ':']).find(|s| !s.is_empty()).unwrap_or(w);
+            query::fold(seg).replace(['*', '?', '"'], "")
+        })
+        .unwrap_or_default()
+}
+
+/// The labels and tags that exist on the drives nearest to the ones `filters` asks for, if any are near.
+fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<query::MarksFilter> {
+    let (mut labels, mut tags) = (Vec::new(), Vec::new());
+    for (slot, _) in targets {
+        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+        labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
+        tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
+    }
+    let (labels, tags): (Vec<&str>, Vec<&str>) = (
+        labels.iter().map(String::as_str).collect(),
+        tags.iter().map(String::as_str).collect(),
+    );
+    filters.marks.nearest(&labels, &tags)
+}
+
+/// What the passes of one name search share.
+struct SearchRun<'a> {
+    targets: &'a [(Arc<Slot>, u32)],
+    request: &'a SearchRequest,
+    /// The time ages count from (a FILETIME).
     now: i64,
-    hidden: bool,
-    excludes: &Excludes,
-    word: &[u8],
+    excludes: &'a Excludes,
+    /// What a ranked search compares names with.
+    word: &'a [u8],
     max: usize,
-    gone: &(dyn Fn() -> bool + Sync),
-    out: &mut dyn Write,
-) -> io::Result<(usize, bool)> {
-    let check = || {
-        if gone() {
+    gone: &'a (dyn Fn() -> bool + Sync),
+}
+
+impl SearchRun<'_> {
+    /// A broken-pipe error once the client has gone.
+    fn check(&self) -> io::Result<()> {
+        if (self.gone)() {
             Err(io::Error::from_raw_os_error(ERROR_BROKEN_PIPE))
         } else {
             Ok(())
         }
-    };
-    // Single-drive fast path: `rank_edits_until` already returns the best `max` in rank order,
-    // so encode each batch straight into ready-to-send frames without re-sorting or double-copying.
-    if let [(slot, scope)] = targets {
-        check()?;
-        let drive = format!("{}:\\", slot.letter);
-        let (mut frames, sent, total) = {
-            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-            let search = Search {
-                matcher,
-                filters,
-                now,
-                scope: *scope,
-                hidden,
-                excludes,
-            };
-            let found = tree.search_until_edits(&search, gone);
-            check()?;
-            let total = found.len();
-            let ranked = tree.rank_edits_until(&found, word, max, gone);
-            check()?;
-            let (frames, sent) = encode_ranked_frames(&tree, &ranked, &drive, gone);
-            (frames, sent, total)
-        };
-        check()?;
-        for frame in &mut frames {
-            proto::write_frame_with_head(out, FRAME_HITS, frame)?;
-        }
-        return Ok((sent, total > sent));
     }
-    let mut total = 0;
-    let mut drives = Vec::with_capacity(targets.len());
-    for (slot, scope) in targets {
-        check()?;
-        // Ranked and encoded under the lock: ids are only valid until the next change.
-        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-        let search = Search {
+
+    /// The search of one target's folder.
+    fn search<'s>(&'s self, matcher: &'s NameMatcher, filters: &'s Filters, scope: u32) -> Search<'s> {
+        Search {
             matcher,
             filters,
-            now,
-            scope: *scope,
-            hidden,
-            excludes,
-        };
-        let found = tree.search_until_edits(&search, gone);
-        check()?;
-        total += found.len();
-        let ranked = tree.rank_edits_until(&found, word, max, gone);
-        check()?;
-        drives.push(encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone));
-    }
-    let mut best: Vec<(Rank, usize, std::ops::Range<usize>)> = drives
-        .iter()
-        .enumerate()
-        .flat_map(|(d, (_, hits))| hits.iter().map(move |(rank, at)| (*rank, d, at.clone())))
-        .collect();
-    best.sort_unstable_by_key(|&(rank, ..)| (rank.score, rank.len));
-    best.truncate(max);
-    for chunk in best.chunks(BATCH) {
-        let mut frame = Vec::with_capacity(5 + chunk.len() * 96);
-        frame.extend_from_slice(&[0u8; 5]);
-        for (_, d, at) in chunk {
-            frame.extend_from_slice(&drives[*d].0[at.clone()]);
+            now: self.now,
+            scope,
+            hidden: self.request.hidden,
+            excludes: self.excludes,
         }
-        proto::write_frame_with_head(out, FRAME_HITS, &mut frame)?;
     }
-    Ok((best.len(), total > best.len()))
+
+    /// Sends the matches of one pass: with `words`, those whose tags, labels or comments hold them follow
+    /// the ones whose names match. Returns how many were sent, and whether there were more.
+    fn send(
+        &self,
+        matcher: &NameMatcher,
+        filters: &Filters,
+        words: Option<&[String]>,
+        out: &mut dyn Write,
+    ) -> io::Result<(usize, bool)> {
+        // A count needs no order, so it is never ranked.
+        let (mut count, mut limited) = if self.request.rank && !self.request.count_only {
+            self.send_ranked(matcher, filters, out)?
+        } else {
+            self.send_unranked(matcher, filters, out)?
+        };
+        if let Some(words) = words {
+            self.send_marks(matcher, filters, words, (&mut count, &mut limited), out)?;
+        }
+        Ok((count, limited))
+    }
+
+    /// Sends the names that match, drive by drive, as they come.
+    fn send_unranked(
+        &self,
+        matcher: &NameMatcher,
+        filters: &Filters,
+        out: &mut dyn Write,
+    ) -> io::Result<(usize, bool)> {
+        let (mut count, mut limited) = (0, false);
+        for (slot, scope) in self.targets {
+            if count >= self.max {
+                limited = true;
+                break;
+            }
+            self.check()?;
+            // Results are encoded under the lock (ids are only valid until the next change), then sent.
+            let (mut frames, found) = {
+                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+                let search = self.search(matcher, filters, *scope);
+                if self.request.count_only {
+                    // Counted, and no path put together or sent for any of them.
+                    (Vec::new(), tree.search_until(&search, self.gone).len())
+                } else {
+                    collect_hits_framed(&tree, slot.letter, &search, self.max - count, self.gone)
+                }
+            };
+            self.check()?;
+            self.send_frames(&mut frames, found, (&mut count, &mut limited), out)?;
+        }
+        Ok((count, limited))
+    }
+
+    /// Sends the items whose tags, labels or comments hold `words`, after the ones whose names match.
+    /// `sent` is how many have been sent so far, and whether there were more.
+    fn send_marks(
+        &self,
+        matcher: &NameMatcher,
+        filters: &Filters,
+        words: &[String],
+        sent: (&mut usize, &mut bool),
+        out: &mut dyn Write,
+    ) -> io::Result<()> {
+        let (count, limited) = sent;
+        for (slot, scope) in self.targets {
+            self.check()?;
+            let (mut frames, found) = {
+                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+                let search = self.search(matcher, filters, *scope);
+                let found = tree.search_marks(&search, words, self.gone);
+                let taken = &found[..found.len().min(self.max - *count)];
+                let drive = format!("{}:\\", slot.letter);
+                let taken = if self.request.count_only { &[][..] } else { taken };
+                let frames: Vec<Vec<u8>> = taken
+                    .chunks(BATCH)
+                    .map(|c| encode_hits_by(&tree, c, &drive, true))
+                    .collect();
+                (frames, found.len())
+            };
+            self.check()?;
+            self.send_frames(&mut frames, found, (&mut *count, &mut *limited), out)?;
+        }
+        Ok(())
+    }
+
+    /// Counts the `found` matches of one drive towards the limit, and sends its frames.
+    fn send_frames(
+        &self,
+        frames: &mut [Vec<u8>],
+        found: usize,
+        sent: (&mut usize, &mut bool),
+        out: &mut dyn Write,
+    ) -> io::Result<()> {
+        let (count, limited) = sent;
+        let taken = found.min(self.max - *count);
+        *limited |= taken < found;
+        *count += taken;
+        for frame in frames {
+            proto::write_frame_with_head(out, FRAME_HITS, frame)?;
+        }
+        Ok(())
+    }
+
+    /// A ranked search's answer: every drive's matches ranked, and the best of them all sent, best first.
+    /// How many were sent, and whether there were more.
+    /// Gives up (a broken-pipe error) once the client has gone, between drives and before ranking.
+    fn send_ranked(&self, matcher: &NameMatcher, filters: &Filters, out: &mut dyn Write) -> io::Result<(usize, bool)> {
+        let (targets, max, gone) = (self.targets, self.max, self.gone);
+        // Single-drive fast path: `rank_edits_until` already returns the best `max` in rank order,
+        // so encode each batch straight into ready-to-send frames without re-sorting or double-copying.
+        if let [(slot, scope)] = targets {
+            self.check()?;
+            let drive = format!("{}:\\", slot.letter);
+            let (mut frames, sent, total) = {
+                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+                let search = self.search(matcher, filters, *scope);
+                let found = tree.search_until_edits(&search, gone);
+                self.check()?;
+                let total = found.len();
+                let ranked = tree.rank_edits_until(&found, self.word, max, gone);
+                self.check()?;
+                let (frames, sent) = encode_ranked_frames(&tree, &ranked, &drive, gone);
+                (frames, sent, total)
+            };
+            self.check()?;
+            for frame in &mut frames {
+                proto::write_frame_with_head(out, FRAME_HITS, frame)?;
+            }
+            return Ok((sent, total > sent));
+        }
+        let mut total = 0;
+        let mut drives = Vec::with_capacity(targets.len());
+        for (slot, scope) in targets {
+            self.check()?;
+            // Ranked and encoded under the lock: ids are only valid until the next change.
+            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+            let search = self.search(matcher, filters, *scope);
+            let found = tree.search_until_edits(&search, gone);
+            self.check()?;
+            total += found.len();
+            let ranked = tree.rank_edits_until(&found, self.word, max, gone);
+            self.check()?;
+            drives.push(encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone));
+        }
+        let mut best: Vec<(Rank, usize, std::ops::Range<usize>)> = drives
+            .iter()
+            .enumerate()
+            .flat_map(|(d, (_, hits))| hits.iter().map(move |(rank, at)| (*rank, d, at.clone())))
+            .collect();
+        best.sort_unstable_by_key(|&(rank, ..)| (rank.score, rank.len));
+        best.truncate(max);
+        for chunk in best.chunks(BATCH) {
+            let mut frame = Vec::with_capacity(5 + chunk.len() * 96);
+            frame.extend_from_slice(&[0u8; 5]);
+            for (_, d, at) in chunk {
+                frame.extend_from_slice(&drives[*d].0[at.clone()]);
+            }
+            proto::write_frame_with_head(out, FRAME_HITS, &mut frame)?;
+        }
+        Ok((best.len(), total > best.len()))
+    }
 }
 
 /// Encodes already-ranked single-drive hits directly into framed batches (each prefixed with a

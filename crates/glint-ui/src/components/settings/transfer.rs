@@ -56,33 +56,33 @@ fn slot(part: Part) -> &'static str {
 pub fn parse_iso_ms(text: &str) -> Option<i64> {
     let text = text.trim();
     let (date, time) = text.split_once('T').unwrap_or((text, "00:00:00"));
-    let mut d = date.split('-');
+    let mut date_parts = date.split('-');
     let (year, month, day): (i64, i64, i64) = (
-        d.next()?.parse().ok()?,
-        d.next()?.parse().ok()?,
-        d.next()?.parse().ok()?,
+        date_parts.next()?.parse().ok()?,
+        date_parts.next()?.parse().ok()?,
+        date_parts.next()?.parse().ok()?,
     );
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
     let time = time.trim_end_matches('Z');
     let (clock, fraction) = time.split_once('.').unwrap_or((time, "0"));
-    let mut c = clock.split(':');
-    let (h, m, s): (i64, i64, i64) = (
-        c.next()?.parse().ok()?,
-        c.next().unwrap_or("0").parse().ok()?,
-        c.next().unwrap_or("0").parse().ok()?,
+    let mut clock_parts = clock.split(':');
+    let (hours, minutes, seconds): (i64, i64, i64) = (
+        clock_parts.next()?.parse().ok()?,
+        clock_parts.next().unwrap_or("0").parse().ok()?,
+        clock_parts.next().unwrap_or("0").parse().ok()?,
     );
     // `get`: a damaged file's fraction can hold a character that the third byte ends inside.
     let millis: i64 = format!("{fraction:0<3}").get(..3)?.parse().ok()?;
     // Howard Hinnant's days-from-civil.
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
+    let civil_year = if month <= 2 { year - 1 } else { year };
+    let era = civil_year.div_euclid(400);
+    let yoe = civil_year.rem_euclid(400);
     let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + h) * 60 + m) * 60_000 + s * 1000 + millis)
+    Some(((days * 24 + hours) * 60 + minutes) * 60_000 + seconds * 1000 + millis)
 }
 
 /// A file chosen for Import, and the parts ticked.
@@ -222,13 +222,14 @@ impl Transfer {
     }
 }
 
-impl Render for Transfer {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let language = crate::i18n::language();
-        let mut block = col().child(widgets::setting_row(
+impl Transfer {
+    /// The Export and Import row.
+    fn file_row(cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
+        widgets::setting_row(
             t!("Settings file"),
-            Some(t!("Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows.")),
+            Some(t!(
+                "Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows."
+            )),
             vec![
                 widgets::button("transfer-export", t!("Export…"), Some(IconName::FileDown))
                     .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))
@@ -237,116 +238,126 @@ impl Render for Transfer {
                     .on_click(cx.listener(|this, _, window, cx| this.import(window, cx)))
                     .into_any_element(),
             ],
-            &t,
-        ));
-        let Some(incoming) = &self.incoming else {
-            return block;
-        };
+            t,
+        )
+    }
+
+    /// One part of the file, with a box to take it and a note on what taking it does.
+    fn part_row(incoming: &Incoming, part: Part, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let on = incoming.parts.contains(&part);
+        let label = part_label(part);
+        let count = format_count(incoming.file.count_of(part));
+        row_start()
+            .items_start()
+            .gap(space(2.))
+            .child(
+                Checkbox::new(widgets::id(&["settings-part", slot(part)]))
+                    .checked(on)
+                    .accessibility_label(t!("{part} ({count})", part = label, count = count))
+                    .on_click(cx.listener(move |this, checked: &bool, _, cx| this.toggle(part, *checked, cx))),
+            )
+            .child(
+                col()
+                    .align_start()
+                    .child(
+                        div()
+                            .text_start()
+                            .child(t!("{part} ({count})", part = label, count = count)),
+                    )
+                    .children(part_note(part).map(|note| {
+                        div()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .text_start()
+                            .child(note)
+                    })),
+            )
+    }
+
+    /// Add, Replace and Cancel.
+    fn take_buttons(none_ticked: bool, cx: &mut Context<Self>) -> Div {
+        row_start()
+            .flex_wrap()
+            .gap(space(2.))
+            .pt(space(1.))
+            .child(
+                widgets::primary_button("transfer-add", t!("Add to what's here"), None)
+                    .disabled(none_ticked)
+                    .tooltip(t!("What's here stays; what the file has besides is added"))
+                    .on_click(cx.listener(|this, _, window, cx| this.take(false, window, cx))),
+            )
+            .child(
+                widgets::button("transfer-replace", t!("Replace what's here"), None)
+                    .disabled(none_ticked)
+                    .tooltip(t!("Each part ticked becomes the file's"))
+                    .on_click(cx.listener(|this, _, window, cx| this.take(true, window, cx))),
+            )
+            .child(
+                widgets::quiet_button("transfer-cancel", t!("Cancel")).on_click(cx.listener(|this, _, _, cx| {
+                    this.incoming = None;
+                    cx.notify();
+                })),
+            )
+    }
+
+    /// The file just read: where it is from, and the parts of it to take.
+    fn incoming_block(incoming: &Incoming, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let offered: Vec<Part> = ALL_PARTS
             .into_iter()
             .filter(|p| incoming.file.count_of(*p) > 0)
             .collect();
-        let none_ticked = incoming.parts.is_empty();
         let when = format_date(
             incoming.file.exported().and_then(parse_iso_ms).unwrap_or(0),
             None,
-            language,
+            crate::i18n::language(),
         );
         let from = match incoming.file.app() {
             Some(app) => t!("Glint {app}, {date}", app = app, date = when),
             None => when.into(),
         };
-        block = block.child(
-            col()
-                .id("settings-incoming")
-                .role(Role::Group)
-                .aria_label(base_name(&incoming.path).to_string())
-                .aria_description(from.clone())
-                .test_support()
-                .gap(space(2.))
-                .px(space(4.))
-                .py(space(3.))
-                .border_t_1()
-                .border_color(t.border)
-                .text_size(theme::size::SM)
-                .child(
-                    div()
-                        .text_start()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(isolate(base_name(&incoming.path).to_string())),
-                        )
-                        .child(div().text_color(t.muted_foreground).child(from)),
-                )
-                .when(offered.is_empty(), |this| {
-                    this.child(
+        col()
+            .id("settings-incoming")
+            .role(Role::Group)
+            .aria_label(base_name(&incoming.path).to_string())
+            .aria_description(from.clone())
+            .test_support()
+            .gap(space(2.))
+            .px(space(4.))
+            .py(space(3.))
+            .border_t_1()
+            .border_color(t.border)
+            .text_size(theme::size::SM)
+            .child(
+                div()
+                    .text_start()
+                    .child(
                         div()
-                            .text_color(t.muted_foreground)
-                            .child(t!("There's nothing in it to take.")),
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(isolate(base_name(&incoming.path).to_string())),
                     )
-                })
-                .children(offered.iter().map(|part| {
-                    let part = *part;
-                    let on = incoming.parts.contains(&part);
-                    let label = part_label(part);
-                    let count = format_count(incoming.file.count_of(part));
-                    row_start()
-                        .items_start()
-                        .gap(space(2.))
-                        .child(
-                            Checkbox::new(widgets::id(&["settings-part", slot(part)]))
-                                .checked(on)
-                                .accessibility_label(t!("{part} ({count})", part = label, count = count))
-                                .on_click(
-                                    cx.listener(move |this, checked: &bool, _, cx| this.toggle(part, *checked, cx)),
-                                ),
-                        )
-                        .child(
-                            col()
-                                .align_start()
-                                .child(
-                                    div()
-                                        .text_start()
-                                        .child(t!("{part} ({count})", part = label, count = count)),
-                                )
-                                .children(part_note(part).map(|note| {
-                                    div()
-                                        .text_size(theme::size::XS)
-                                        .text_color(t.muted_foreground)
-                                        .text_start()
-                                        .child(note)
-                                })),
-                        )
-                }))
-                .child(
-                    row_start()
-                        .flex_wrap()
-                        .gap(space(2.))
-                        .pt(space(1.))
-                        .child(
-                            widgets::primary_button("transfer-add", t!("Add to what's here"), None)
-                                .disabled(none_ticked)
-                                .tooltip(t!("What's here stays; what the file has besides is added"))
-                                .on_click(cx.listener(|this, _, window, cx| this.take(false, window, cx))),
-                        )
-                        .child(
-                            widgets::button("transfer-replace", t!("Replace what's here"), None)
-                                .disabled(none_ticked)
-                                .tooltip(t!("Each part ticked becomes the file's"))
-                                .on_click(cx.listener(|this, _, window, cx| this.take(true, window, cx))),
-                        )
-                        .child(
-                            widgets::quiet_button("transfer-cancel", t!("Cancel")).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    this.incoming = None;
-                                    cx.notify();
-                                },
-                            )),
-                        ),
-                ),
-        );
-        block
+                    .child(div().text_color(t.muted_foreground).child(from)),
+            )
+            .when(offered.is_empty(), |this| {
+                this.child(
+                    div()
+                        .text_color(t.muted_foreground)
+                        .child(t!("There's nothing in it to take.")),
+                )
+            })
+            .children(offered.iter().map(|&part| Self::part_row(incoming, part, t, cx)))
+            .child(Self::take_buttons(incoming.parts.is_empty(), cx))
+            .into_any_element()
+    }
+}
+
+impl Render for Transfer {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let block = col().child(Self::file_row(cx, &t));
+        match &self.incoming {
+            Some(incoming) => block.child(Self::incoming_block(incoming, &t, cx)),
+            None => block,
+        }
     }
 }
 

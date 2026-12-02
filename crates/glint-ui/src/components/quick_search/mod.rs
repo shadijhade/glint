@@ -138,6 +138,15 @@ struct Drag {
     started: bool,
 }
 
+/// How the searches are going.
+#[derive(Clone, Copy, Default)]
+struct Progress {
+    /// A search is running.
+    busy: bool,
+    /// The last search was answered by the index alone: the next one needn't wait for the typing to rest.
+    instant: bool,
+}
+
 /// The Quick Search window's content.
 pub struct QuickSearch {
     source: Rc<dyn Source>,
@@ -155,9 +164,7 @@ pub struct QuickSearch {
     /// The drives searched, read when summoned.
     roots: Vec<String>,
     status: SharedString,
-    busy: bool,
-    /// The last search was answered by the index alone: the next one needn't wait for the typing to rest.
-    instant: bool,
+    progress: Progress,
     active: usize,
     copied: bool,
     /// Numbers the searches, so an answer to an older one is dropped.
@@ -208,8 +215,7 @@ impl QuickSearch {
             recent: Vec::new(),
             roots: Vec::new(),
             status: SharedString::default(),
-            busy: false,
-            instant: false,
+            progress: Progress::default(),
             active: 0,
             copied: false,
             serial: 0,
@@ -335,16 +341,16 @@ impl QuickSearch {
             self.source.cancel();
             self.found.clear();
             self.status = SharedString::default();
-            self.busy = false;
+            self.progress.busy = false;
             self.active = 0;
             return;
         }
         let source = self.source.clone();
-        let pause = pause_for(&text, self.instant);
+        let pause = pause_for(&text, self.progress.instant);
         self.search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
             let started = this.update(cx, |this, cx| {
-                this.busy = true;
+                this.progress.busy = true;
                 this.active = 0;
                 cx.notify();
                 let settings = state::settings(cx);
@@ -370,7 +376,7 @@ impl QuickSearch {
                 Err(message) => {
                     this.update(cx, |this, cx| {
                         if this.serial == serial {
-                            this.busy = false;
+                            this.progress.busy = false;
                             this.status = message.into();
                             cx.notify();
                         }
@@ -402,8 +408,8 @@ impl QuickSearch {
             }
             // The search ended without saying so (core went away): don't leave the spinner turning.
             this.update(cx, |this, cx| {
-                if this.serial == serial && this.busy {
-                    this.busy = false;
+                if this.serial == serial && this.progress.busy {
+                    this.progress.busy = false;
                     cx.notify();
                 }
             })
@@ -415,12 +421,12 @@ impl QuickSearch {
     fn apply(&mut self, found: Found, engine: &mut String) {
         match found {
             Found::Started { engine: who } => {
-                self.instant = who == "index";
+                self.progress.instant = who == "index";
                 *engine = who;
             }
             Found::Results(results) => self.found = results,
             Found::Error(message) => {
-                self.busy = false;
+                self.progress.busy = false;
                 self.status = message.into();
             }
             // A search that ended in an error says "0 found" over the error's text, since `finished` follows `error`.
@@ -431,7 +437,7 @@ impl QuickSearch {
                 limited,
                 fuzzy,
             } => {
-                self.busy = false;
+                self.progress.busy = false;
                 self.status = search::status_line(engine, fuzzy, count, limited, elapsed);
             }
         }
@@ -698,19 +704,15 @@ impl QuickSearch {
     }
 }
 
-impl Render for QuickSearch {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let typed = !self.query.trim().is_empty();
-        let count = self.shown_entries().len();
-
-        // The box. The icon beside it is the window's drag handle: the box itself is for typing.
+impl QuickSearch {
+    /// The box. The icon beside it is the window's drag handle: the box itself is for typing.
+    fn header(&self, t: &theme::Tokens) -> Div {
         let lead = div()
             .id("quick-search-lead")
             .test_support()
             .window_control_area(WindowControlArea::Drag)
             .flex_none()
-            .child(if self.busy {
+            .child(if self.progress.busy {
                 Spinner::new().large().color(t.primary).into_any_element()
             } else {
                 icon(IconName::Search)
@@ -718,7 +720,7 @@ impl Render for QuickSearch {
                     .text_color(t.muted_foreground)
                     .into_any_element()
             });
-        let header = row_start()
+        row_start()
             .flex_none()
             .gap(space(3.))
             .px(space(4.))
@@ -739,11 +741,14 @@ impl Render for QuickSearch {
                             .large()
                             .aria_label(t!("Search file names on every drive")),
                     ),
-            );
+            )
+    }
 
-        // Plain words read as filters ("photos from 2024"), offered under the box: Tab takes them.
-        let plain = self.plain.as_ref().map(|plain| {
-            let chips = plain.chips.clone();
+    /// Plain words read as filters ("photos from 2024"), offered under the box: Tab takes them.
+    fn plain_filters(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let plain = self.plain.as_ref()?;
+        let chips = plain.chips.clone();
+        Some(
             row_start()
                 .id("quick-search-plain")
                 .role(Role::Button)
@@ -777,11 +782,14 @@ impl Render for QuickSearch {
                                 .child(chip)
                         })),
                 )
-        });
+                .into_any_element(),
+        )
+    }
 
-        // The results, or what to do when there are none.
-        let list = if count > 0 {
-            div()
+    /// The results, or what to do when there are none.
+    fn list(&self, t: &theme::Tokens, typed: bool, count: usize, cx: &mut Context<Self>) -> AnyElement {
+        if count > 0 {
+            return div()
                 .flex_1()
                 .min_h_0()
                 .relative()
@@ -795,32 +803,35 @@ impl Render for QuickSearch {
                     .size_full(),
                 )
                 .vertical_scrollbar(&self.scroll)
-                .into_any_element()
+                .into_any_element();
+        }
+        let said = if !typed {
+            t!("Type part of a name. Filters work too: ext:pdf, size:>10mb, dm:7d")
+        } else if self.progress.busy {
+            t!("Searching…")
+        } else if self.status.is_empty() {
+            t!("Nothing found")
         } else {
-            let said = if !typed {
-                t!("Type part of a name. Filters work too: ext:pdf, size:>10mb, dm:7d")
-            } else if self.busy {
-                t!("Searching…")
-            } else if self.status.is_empty() {
-                t!("Nothing found")
-            } else {
-                self.status.clone()
-            };
-            div()
-                .id("quick-search-empty")
-                .role(Role::Status)
-                .aria_label(said.clone())
-                .test_support()
-                .px(space(3.))
-                .py(space(8.))
-                .text_center()
-                .text_size(theme::size::SM)
-                .text_color(t.muted_foreground)
-                .child(said)
-                .into_any_element()
+            self.status.clone()
         };
-        // The heading is outside the list, which holds only results.
-        let results = col()
+        div()
+            .id("quick-search-empty")
+            .role(Role::Status)
+            .aria_label(said.clone())
+            .test_support()
+            .px(space(3.))
+            .py(space(8.))
+            .text_center()
+            .text_size(theme::size::SM)
+            .text_color(t.muted_foreground)
+            .child(said)
+            .into_any_element()
+    }
+
+    /// The list under its heading, which is outside the list: that holds only results.
+    fn results(&self, t: &theme::Tokens, typed: bool, count: usize, cx: &mut Context<Self>) -> Div {
+        let list = self.list(t, typed, count, cx);
+        col()
             .flex_1()
             .min_h_0()
             .p(space(1.5))
@@ -850,9 +861,11 @@ impl Render for QuickSearch {
                     .flex_1()
                     .min_h_0()
                     .child(list),
-            );
+            )
+    }
 
-        // The footer: how the search went (or that the path was copied), then the keys.
+    /// The footer: how the search went (or that the path was copied), then the keys.
+    fn footer(&self, t: &theme::Tokens) -> Div {
         let note: AnyElement = if self.copied {
             row_start()
                 .id("quick-search-copied")
@@ -877,7 +890,7 @@ impl Render for QuickSearch {
         } else {
             div().into_any_element()
         };
-        let footer = row_start()
+        row_start()
             .flex_none()
             .h(space(8.))
             .gap(space(4.))
@@ -899,7 +912,19 @@ impl Render for QuickSearch {
             ))
             .child(Self::hint(1, "alt-enter", "Alt+Enter", t!("show in Glint")))
             .child(Self::hint(2, "ctrl-c", "Ctrl+C", t!("copy path")))
-            .child(Self::hint(3, "escape", "Esc", t!("close")));
+            .child(Self::hint(3, "escape", "Esc", t!("close")))
+    }
+}
+
+impl Render for QuickSearch {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let typed = !self.query.trim().is_empty();
+        let count = self.shown_entries().len();
+        let header = self.header(&t);
+        let plain = self.plain_filters(&t, cx);
+        let results = self.results(&t, typed, count, cx);
+        let footer = self.footer(&t);
 
         col()
             .id("quick-search")

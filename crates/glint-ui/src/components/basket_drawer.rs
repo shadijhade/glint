@@ -568,20 +568,9 @@ impl BasketDrawer {
             .disabled(off)
             .on_click(cx.listener(move |this, _, _, cx| run(this, cx)))
     }
-}
 
-impl Focusable for BasketDrawer {
-    fn focus_handle(&self, _cx: &App) -> FocusHandle {
-        self.focus.clone()
-    }
-}
-
-impl Render for BasketDrawer {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.open || self.paths.is_empty() {
-            return div().into_any_element();
-        }
-        let t = theme::tokens(cx).clone();
+    /// The summary of what the basket holds, the clear button and the close button.
+    fn header(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let count = self.paths.len();
         let folders = self.folders();
         let mut summary = plural(count, "item");
@@ -592,12 +581,7 @@ impl Render for BasketDrawer {
             summary = format!("{summary} · {}", t!("folders not measured"));
         }
         let heading = t!("Basket: {summary}", summary = summary.clone());
-        let two = self.compare_pair().is_some();
-        let compare_why = (!two).then(|| t!("Compare needs exactly two files in the basket"));
-        let here_why = (!self.here).then(|| t!("Open a folder here first: it takes what the basket holds"));
-        let rows = count.min(MOST_ROWS);
-
-        let header = row_start()
+        row_start()
             .items_center()
             .gap(space(2.))
             .px(space(2.))
@@ -632,9 +616,15 @@ impl Render for BasketDrawer {
                 t!("Close the basket (Esc)"),
                 cx.listener(|this, _, window, cx| this.close(window, cx)),
             ))
-            .pe(1.);
+            .pe(1.)
+    }
 
-        let jobs = row_start()
+    /// The jobs the basket does with what it holds.
+    fn jobs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let two = self.compare_pair().is_some();
+        let compare_why = (!two).then(|| t!("Compare needs exactly two files in the basket"));
+        let here_why = (!self.here).then(|| t!("Open a folder here first: it takes what the basket holds"));
+        row_start()
             .flex_wrap()
             .gap(space(1.))
             .px(space(1.))
@@ -679,7 +669,27 @@ impl Render for BasketDrawer {
                 here_why,
                 cx,
                 BasketDrawer::copy_here,
-            ));
+            ))
+    }
+}
+
+impl Focusable for BasketDrawer {
+    fn focus_handle(&self, _cx: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for BasketDrawer {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.open || self.paths.is_empty() {
+            return div().into_any_element();
+        }
+        let t = theme::tokens(cx).clone();
+        let count = self.paths.len();
+        let rows = count.min(MOST_ROWS);
+
+        let header = self.header(&t, cx);
+        let jobs = self.jobs(cx);
 
         let list = uniform_list(
             "basket-items",

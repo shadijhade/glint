@@ -178,33 +178,30 @@ fn join(folder: &str, name: &str) -> String {
     }
 }
 
-/// Reads the package's tables and its cabinets' lists of files (nothing is decompressed).
-pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
-    let mut package = msi::open(path).map_err(|e| match e.kind() {
-        io::ErrorKind::InvalidData => Failure::Unreadable("it isn't a Windows Installer package".into()),
-        _ => Failure::from(e),
-    })?;
-    match package.package_type() {
-        PackageType::Installer => {}
-        PackageType::Patch => {
-            return Err(Failure::Unreadable(
-                "it's a Windows Installer patch, which holds changes to a package rather than its files".into(),
-            ));
-        }
-        PackageType::Transform => {
-            return Err(Failure::Unreadable(
-                "it's a Windows Installer transform, which holds changes to a package rather than its files".into(),
-            ));
-        }
+/// Refuses a patch or a transform: they hold changes to a package, not its files.
+///
+/// # Errors
+///
+/// When `kind` is a patch or a transform.
+fn check_installer(kind: PackageType) -> Result<(), Failure> {
+    match kind {
+        PackageType::Installer => Ok(()),
+        PackageType::Patch => Err(Failure::Unreadable(
+            "it's a Windows Installer patch, which holds changes to a package rather than its files".into(),
+        )),
+        PackageType::Transform => Err(Failure::Unreadable(
+            "it's a Windows Installer transform, which holds changes to a package rather than its files".into(),
+        )),
     }
-    let word_count = package.summary_info().word_count().unwrap_or(0);
-    let modified = package
-        .summary_info()
-        .creation_time()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-    let short_source = word_count & SHORT_SOURCE_NAMES != 0;
-    let dirs: HashMap<String, Dir> = rows(&mut package, "Directory")?
+}
+
+/// The Directory table by folder key.
+///
+/// # Errors
+///
+/// When the table can't be read.
+fn read_dirs(package: &mut Package<File>, short_source: bool) -> Result<HashMap<String, Dir>, Failure> {
+    Ok(rows(package, "Directory")?
         .iter()
         .filter_map(|row| {
             let key = text(row, "Directory")?.to_string();
@@ -219,8 +216,16 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                 },
             ))
         })
-        .collect();
-    let components: HashMap<String, String> = rows(&mut package, "Component")?
+        .collect())
+}
+
+/// The folder key of each component.
+///
+/// # Errors
+///
+/// When the table can't be read.
+fn read_components(package: &mut Package<File>) -> Result<HashMap<String, String>, Failure> {
+    Ok(rows(package, "Component")?
         .iter()
         .filter_map(|row| {
             Some((
@@ -228,13 +233,16 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                 text(row, "Directory_")?.to_string(),
             ))
         })
-        .collect();
-    let files = rows(&mut package, "File")?;
-    if files.len() > max_entries {
-        return Err(Failure::TooManyEntries(files.len()));
-    }
-    // Media rows by last sequence number: a file is on the first whose last is at or after its own.
-    let mut media: Vec<(i32, Option<String>)> = rows(&mut package, "Media")?
+        .collect())
+}
+
+/// Media rows by last sequence number: a file is on the first whose last is at or after its own.
+///
+/// # Errors
+///
+/// When the table can't be read.
+fn read_media(package: &mut Package<File>) -> Result<Vec<(i32, Option<String>)>, Failure> {
+    let mut media: Vec<(i32, Option<String>)> = rows(package, "Media")?
         .iter()
         .map(|row| {
             (
@@ -247,8 +255,17 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
     if media.is_empty() && package.has_stream(MERGE_MODULE_CABINET) {
         media.push((i32::MAX, Some(format!("#{MERGE_MODULE_CABINET}"))));
     }
-    // Each cabinet named, read once: its list of files, by name (the File table's key).
-    let folder = path.parent().unwrap_or(Path::new(""));
+    Ok(media)
+}
+
+/// Each cabinet named in `media`, read once: its list of files, by name (the File table's key).
+/// A name with "#" first is a stream in the package, any other a file in `folder`.
+fn read_cabinets(
+    package: &mut Package<File>,
+    media: &[(i32, Option<String>)],
+    folder: &Path,
+    max_entries: usize,
+) -> (Vec<Cab>, HashMap<String, CabinetFound>) {
     let mut cabinets: Vec<Cab> = Vec::new();
     let mut by_name: HashMap<String, CabinetFound> = HashMap::new();
     for name in media.iter().filter_map(|m| m.1.clone()) {
@@ -281,23 +298,40 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         });
         by_name.insert(name, entry);
     }
-    let mut places = Vec::with_capacity(files.len());
-    let mut items = Vec::with_capacity(files.len());
-    for row in &files {
-        let key = text(row, "File").unwrap_or_default();
-        let file_name = text(row, "FileName").unwrap_or(key);
-        let long = pick(file_name, false).unwrap_or_else(|| key.to_string());
-        let dir = text(row, "Component_")
-            .and_then(|c| components.get(c))
-            .map_or("TARGETDIR", String::as_str);
-        let attributes = int(row, "Attributes").unwrap_or(0);
-        let sequence = int(row, "Sequence").unwrap_or(0);
-        let size = int(row, "FileSize").map_or(0, |s| u64::from(s.cast_unsigned()));
-        let compressed =
-            attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
-        let cabinet = media.iter().find(|m| m.0 >= sequence).and_then(|m| m.1.as_ref());
-        let place = match cabinet.map(|name| (name, &by_name[name])) {
-            Some((_, Ok((cabinet, names)))) if compressed || names.contains_key(key) => match names
+    (cabinets, by_name)
+}
+
+/// What the File table says of one file, for finding its bytes.
+struct Entry<'a> {
+    key: &'a str,
+    file_name: &'a str,
+    long: &'a str,
+    dir: &'a str,
+    size: u64,
+    sequence: i32,
+    compressed: bool,
+}
+
+/// What the rest of the package says that finding files' bytes needs.
+struct Layout<'a> {
+    folder: &'a Path,
+    dirs: &'a HashMap<String, Dir>,
+    media: &'a [(i32, Option<String>)],
+    by_name: &'a HashMap<String, CabinetFound>,
+    short_source: bool,
+}
+
+impl Layout<'_> {
+    /// Where the bytes of `entry` are.
+    fn place_of(&self, entry: &Entry) -> Place {
+        let key = entry.key;
+        let cabinet = self
+            .media
+            .iter()
+            .find(|m| m.0 >= entry.sequence)
+            .and_then(|m| m.1.as_ref());
+        match cabinet.map(|name| (name, &self.by_name[name])) {
+            Some((_, Ok((cabinet, names)))) if entry.compressed || names.contains_key(key) => match names
                 .get(key)
                 .or_else(|| names.iter().find(|(n, _)| n.eq_ignore_ascii_case(key)).map(|(_, i)| i))
             {
@@ -309,15 +343,15 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                     "it isn't in the cabinet the package says holds it".into(),
                 )),
             },
-            Some((_, Err(why))) if compressed => Place::Missing(why.clone()),
+            Some((_, Err(why))) if entry.compressed => Place::Missing(why.clone()),
             _ => {
                 // An uncompressed source: next to the package, where its source tree puts it.
-                let source_dir = path_of(dir, &dirs, false, |d| d.source.as_ref());
-                let source_name = pick(file_name, short_source).unwrap_or_else(|| long.clone());
-                let at = folder.join(join(&source_dir, &source_name));
+                let source_dir = path_of(entry.dir, self.dirs, false, |d| d.source.as_ref());
+                let source_name = pick(entry.file_name, self.short_source).unwrap_or_else(|| entry.long.to_string());
                 let shown = join(&source_dir, &source_name);
+                let at = self.folder.join(&shown);
                 match at.metadata() {
-                    Ok(meta) if meta.is_file() && meta.len() == size => Place::Loose(at),
+                    Ok(meta) if meta.is_file() && meta.len() == entry.size => Place::Loose(at),
                     Ok(meta) if meta.is_file() => Place::Missing(Failure::Unreadable(format!(
                         "the file it's installed from, next to the package (“{shown}”), isn't the size the package says"
                     ))),
@@ -326,7 +360,62 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                     ))),
                 }
             }
-        };
+        }
+    }
+}
+
+/// Reads the package's tables and its cabinets' lists of files (nothing is decompressed).
+pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
+    let mut package = msi::open(path).map_err(|e| match e.kind() {
+        io::ErrorKind::InvalidData => Failure::Unreadable("it isn't a Windows Installer package".into()),
+        _ => Failure::from(e),
+    })?;
+    check_installer(package.package_type())?;
+    let word_count = package.summary_info().word_count().unwrap_or(0);
+    let modified = package
+        .summary_info()
+        .creation_time()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let short_source = word_count & SHORT_SOURCE_NAMES != 0;
+    let dirs = read_dirs(&mut package, short_source)?;
+    let components = read_components(&mut package)?;
+    let files = rows(&mut package, "File")?;
+    if files.len() > max_entries {
+        return Err(Failure::TooManyEntries(files.len()));
+    }
+    let media = read_media(&mut package)?;
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let (cabinets, by_name) = read_cabinets(&mut package, &media, folder, max_entries);
+    let layout = Layout {
+        folder,
+        dirs: &dirs,
+        media: &media,
+        by_name: &by_name,
+        short_source,
+    };
+    let mut places = Vec::with_capacity(files.len());
+    let mut items = Vec::with_capacity(files.len());
+    for row in &files {
+        let key = text(row, "File").unwrap_or_default();
+        let file_name = text(row, "FileName").unwrap_or(key);
+        let long = pick(file_name, false).unwrap_or_else(|| key.to_string());
+        let dir = text(row, "Component_")
+            .and_then(|c| components.get(c))
+            .map_or("TARGETDIR", String::as_str);
+        let attributes = int(row, "Attributes").unwrap_or(0);
+        let size = int(row, "FileSize").map_or(0, |s| u64::from(s.cast_unsigned()));
+        let compressed =
+            attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
+        let place = layout.place_of(&Entry {
+            key,
+            file_name,
+            long: &long,
+            dir,
+            size,
+            sequence: int(row, "Sequence").unwrap_or(0),
+            compressed,
+        });
         let mut attrs = (attributes & 0x7).cast_unsigned();
         let problem = match &place {
             Place::Missing(why) => Some(why.clone()),

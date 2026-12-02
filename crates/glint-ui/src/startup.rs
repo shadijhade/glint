@@ -63,82 +63,19 @@ impl Global for MainWindow {}
 pub(crate) fn start(cx: &mut App, request: launch::Request) {
     let secondary_window = secondary::current();
     let services = services(secondary_window.is_some());
-    preview_host::init();
-    // Instant search's state for the status bar (it polls core's index service in the background).
-    crate::components::status_bar::init(cx);
-    start_quick_search(cx);
-    glint_core::startup::mark("quick search");
-    start_explorer(cx);
-    glint_core::startup::mark("explorer");
-    // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
-    crate::components::disk_usage::init(cx);
-    // Early, before the saved state is first written: the updater tells a first start after an update by it. (A
-    // secondary window's stays idle; see `Updater::start`.)
-    start_updater(cx, request.tray);
-    // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
-    explorer::marked::init(cx);
-    // XYplorer's tag.dat, followed once it was brought in and the setting says so.
-    crate::marks_follow::init(cx);
-    // The PC's labels, so a write settles a 0.16 color tag into its label; and, once after the update, the files
-    // instant search lists with one. A secondary window leaves both to the main one.
-    if secondary_window.is_none() {
-        hand_labels_to_core(cx);
-        glint_core::marks::settle::start();
-        cx.on_app_quit(|_| async { glint_core::marks::settle::stop() }).detach();
-    }
-    // The saved remote connections, handed to core so their folders open.
-    crate::dialogs::remote::push_to_core(cx);
+    start_shared_services(cx, secondary_window.is_none(), request.tray);
     // Starting in the tray needs the tray icon immediately; normal starts defer tray & Jump List
     // setup until after the first folder is revealed so COM / Shell_NotifyIcon don't delay first paint.
-    if services.tray && request.tray {
+    if services.contains(&Service::Tray) && request.tray {
         start_tray(cx, true);
     }
 
     glint_core::startup::mark("services");
-    let (window, main_workspace) = match workspace::open_main_window(cx) {
-        Ok(opened) => opened,
-        Err(error) => {
-            eprintln!("glint: couldn't open the main window: {error:#}");
-            cx.quit();
-            return;
-        }
-    };
-    glint_core::startup::mark("window opened");
-    cx.set_global(MainWindow(window));
-    cx.set_global(MainWorkspace(main_workspace));
-    let _ = window.update(cx, |_, window, cx| {
-        launch::set_main_window(window);
-        if let Some(hwnd) = core_bridge::hwnd_of(window) {
-            MAIN_HWND.store(hwnd.0 as isize, Ordering::Release);
-        }
-        close_to_tray(window, cx);
-    });
-    match &secondary_window {
-        // Opened hidden: put where its command line says, then shown.
-        Some(secondary_window) => place_secondary_window(secondary_window),
-        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
-        // it starts in the tray.
-        None => place_main_window(cx, false),
+    if !open_window(cx, secondary_window.as_ref(), services.contains(&Service::ThumbButtons)) {
+        return;
     }
     glint_core::startup::mark("window placed");
-    if services.thumb_buttons {
-        keep_thumb_buttons(cx);
-    }
-
-    if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
-        let name = aside
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        notify(
-            cx,
-            Notification::warning(t!(
-                "Glint started with its defaults and kept the old file as {name}.",
-                name = name
-            ))
-            .title(t!("Your saved settings couldn't be read")),
-        );
-    }
+    notify_corrupt_settings(cx);
 
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
@@ -153,110 +90,207 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
         .collect();
     let first = explorer::explorer(cx).update(cx, |explorer, cx| explorer.init_explorer(targets, cx));
     glint_core::startup::mark("first folders asked for");
-    // The main window comes up with its first folder in it: shown empty, it was filled a moment later, and a
-    // start seen in two steps looks slower than it is. A folder that takes its time (a sleeping drive, a network
-    // share) doesn't hold the window back: it is shown after a moment whatever is in it.
-    let reveal: Rc<dyn Fn()> = {
-        let wanted = secondary_window.is_none() && !request.tray;
-        let shown = Rc::new(std::cell::Cell::new(!wanted));
-        Rc::new(move || {
-            if !shown.replace(true) {
-                glint_core::startup::mark("window shown");
-                core_bridge::post_to_ui(|| {
-                    if let Some(hwnd) = main_hwnd() {
-                        window_state::show_hwnd(hwnd);
-                    }
-                });
-            }
-        })
-    };
-    {
-        let reveal = reveal.clone();
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(SHOWN_EMPTY_AFTER).await;
-            reveal();
-        })
-        .detach();
-    }
+    let reveal = reveal_after_a_moment(cx, secondary_window.is_none() && !request.tray);
     // The main Glint ending ends this window (Quit; a main window hidden in the tray is still running).
     secondary::follow_main_process(cx, |cx| cx.quit());
-    let started_in_tray = request.tray;
+    start_after_first_folder(cx, first, reveal, services, request.tray);
+
+    if request.quick_search && services.contains(&Service::QuickSearchWindow) {
+        quick_search(cx);
+    }
+}
+
+/// The services every window starts before its window opens. Only the main window settles the labels.
+fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
+    preview_host::init();
+    // Instant search's state for the status bar (it polls core's index service in the background).
+    crate::components::status_bar::init(cx);
+    start_quick_search(cx);
+    glint_core::startup::mark("quick search");
+    start_explorer(cx);
+    glint_core::startup::mark("explorer");
+    // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
+    crate::components::disk_usage::init(cx);
+    // Early, before the saved state is first written: the updater tells a first start after an update by it. (A
+    // secondary window's stays idle; see `Updater::start`.)
+    start_updater(cx, started_in_tray);
+    // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
+    explorer::marked::init(cx);
+    // XYplorer's tag.dat, followed once it was brought in and the setting says so.
+    crate::marks_follow::init(cx);
+    // The PC's labels, so a write settles a 0.16 color tag into its label; and, once after the update, the files
+    // instant search lists with one. A secondary window leaves both to the main one.
+    if main {
+        hand_labels_to_core(cx);
+        glint_core::marks::settle::start();
+        cx.on_app_quit(|_| async { glint_core::marks::settle::stop() }).detach();
+    }
+    // The saved remote connections, handed to core so their folders open.
+    crate::dialogs::remote::push_to_core(cx);
+}
+
+/// Opens the main window and puts it where it was last time (or where a secondary window's command line says),
+/// hidden until its first folder is in. False when it can't be opened, which quits.
+fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindow>, thumb_buttons: bool) -> bool {
+    let (window, main_workspace) = match workspace::open_main_window(cx) {
+        Ok(opened) => opened,
+        Err(error) => {
+            eprintln!("glint: couldn't open the main window: {error:#}");
+            cx.quit();
+            return false;
+        }
+    };
+    glint_core::startup::mark("window opened");
+    cx.set_global(MainWindow(window));
+    cx.set_global(MainWorkspace(main_workspace));
+    let _ = window.update(cx, |_, window, cx| {
+        launch::set_main_window(window);
+        if let Some(hwnd) = core_bridge::hwnd_of(window) {
+            MAIN_HWND.store(hwnd.0 as isize, Ordering::Release);
+        }
+        close_to_tray(window, cx);
+    });
+    match secondary_window {
+        // Opened hidden: put where its command line says, then shown.
+        Some(secondary_window) => place_secondary_window(secondary_window),
+        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
+        // it starts in the tray.
+        None => place_main_window(cx, false),
+    }
+    if thumb_buttons {
+        keep_thumb_buttons(cx);
+    }
+    true
+}
+
+/// Tells the person when the saved settings couldn't be read and were set aside.
+fn notify_corrupt_settings(cx: &mut App) {
+    if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
+        let name = aside
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        notify(
+            cx,
+            Notification::warning(t!(
+                "Glint started with its defaults and kept the old file as {name}.",
+                name = name
+            ))
+            .title(t!("Your saved settings couldn't be read")),
+        );
+    }
+}
+
+/// The function that shows the main window once (when `wanted`), also called by a timer. The main window comes up
+/// with its first folder in it: shown empty, it was filled a moment later, and a start seen in two steps looks
+/// slower than it is. A folder that takes its time (a sleeping drive, a network share) doesn't hold the window
+/// back: it is shown after a moment whatever is in it.
+fn reveal_after_a_moment(cx: &mut App, wanted: bool) -> Rc<dyn Fn()> {
+    let shown = Rc::new(std::cell::Cell::new(!wanted));
+    let reveal: Rc<dyn Fn()> = Rc::new(move || {
+        if !shown.replace(true) {
+            glint_core::startup::mark("window shown");
+            core_bridge::post_to_ui(|| {
+                if let Some(hwnd) = main_hwnd() {
+                    window_state::show_hwnd(hwnd);
+                }
+            });
+        }
+    });
+    let on_timer = reveal.clone();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(SHOWN_EMPTY_AFTER).await;
+        on_timer();
+    })
+    .detach();
+    reveal
+}
+
+/// Once the first folders are in: shows the window, then brings up the services that wait for it.
+fn start_after_first_folder(
+    cx: &mut App,
+    first: impl Future<Output = ()> + 'static,
+    reveal: Rc<dyn Fn()>,
+    services: &'static [Service],
+    started_in_tray: bool,
+) {
     cx.spawn(async move |cx| {
         first.await;
         reveal();
         cx.update(|cx| {
-            if services.tray && !started_in_tray {
+            if services.contains(&Service::Tray) && !started_in_tray {
                 start_tray(cx, false);
             }
-            if services.jump_list {
+            if services.contains(&Service::JumpList) {
                 keep_jump_list(cx);
             }
-            if services.later_launches {
+            if services.contains(&Service::LaterLaunches) {
                 hear_later_launches(cx);
             }
             // The Quick Search window is made ahead of time now, so the shortcut shows it at once.
-            if services.quick_search_window {
+            if services.contains(&Service::QuickSearchWindow) {
                 quick_search::warm(cx);
             }
             // Debug builds: GLINT_SELFTEST drives the real app through file operations (selftest.rs).
-            if services.selftest {
+            if services.contains(&Service::Selftest) {
                 crate::selftest::start(cx);
             }
             // After the app updated, instant search's service follows (once per start, quietly if it can).
-            if services.service_update
+            if services.contains(&Service::SearchServiceUpdate)
                 && let Some(main) = main_window(cx)
             {
                 let _ = main.update(cx, |_, window, cx| {
                     crate::notices::service_update(window, cx);
                 });
             }
-            if services.background {
+            if services.contains(&Service::Background) {
                 start_background(cx);
             }
         });
     })
     .detach();
+}
 
-    if request.quick_search && services.quick_search_window {
-        quick_search(cx);
-    }
+/// One of the things [`start`] brings up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Service {
+    /// The tray icon, the global shortcut and Start with Windows.
+    Tray,
+    /// The taskbar's Jump List.
+    JumpList,
+    /// Back, Forward and Up under the taskbar button's preview.
+    ThumbButtons,
+    /// Folders handed over by later launches, and Settings asked for by a secondary window.
+    LaterLaunches,
+    /// The hidden Quick Search window made ahead of time (and `--quick-search`).
+    QuickSearchWindow,
+    /// The debug self-test.
+    Selftest,
+    /// The instant search service following the app's update.
+    SearchServiceUpdate,
+    /// The engine's background work: cleaning up after removed features and old tools, and Ctrl+Alt+G.
+    Background,
+}
+
+impl Service {
+    /// Every service: what the main window has.
+    const ALL: &'static [Self] = &[
+        Self::Tray,
+        Self::JumpList,
+        Self::ThumbButtons,
+        Self::LaterLaunches,
+        Self::QuickSearchWindow,
+        Self::Selftest,
+        Self::SearchServiceUpdate,
+        Self::Background,
+    ];
 }
 
 /// What [`start`] brings up. The main window has all of it; a secondary window none (the main process keeps
 /// the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
 /// the main window's too).
-#[derive(Debug, PartialEq, Eq)]
-struct Services {
-    /// The tray icon, the global shortcut and Start with Windows.
-    tray: bool,
-    /// The taskbar's Jump List.
-    jump_list: bool,
-    /// Back, Forward and Up under the taskbar button's preview.
-    thumb_buttons: bool,
-    /// Folders handed over by later launches, and Settings asked for by a secondary window.
-    later_launches: bool,
-    /// The hidden Quick Search window made ahead of time (and `--quick-search`).
-    quick_search_window: bool,
-    /// The debug self-test.
-    selftest: bool,
-    /// The instant search service following the app's update.
-    service_update: bool,
-    /// The engine's background work: cleaning up after removed features and old tools, and Ctrl+Alt+G.
-    background: bool,
-}
-
-fn services(secondary: bool) -> Services {
-    let main = !secondary;
-    Services {
-        tray: main,
-        jump_list: main,
-        thumb_buttons: main,
-        later_launches: main,
-        quick_search_window: main,
-        selftest: main,
-        service_update: main,
-        background: main,
-    }
+fn services(secondary: bool) -> &'static [Service] {
+    if secondary { &[] } else { Service::ALL }
 }
 
 /// What runs once per process, on a thread of its own, a moment after the first folder is shown. What removed
@@ -1331,29 +1365,8 @@ mod tests {
 
     #[test]
     fn a_secondary_window_brings_up_none_of_the_main_windows_services() {
-        let none = Services {
-            tray: false,
-            jump_list: false,
-            thumb_buttons: false,
-            later_launches: false,
-            quick_search_window: false,
-            selftest: false,
-            service_update: false,
-            background: false,
-        };
-        assert_eq!(services(true), none);
-        let all = services(false);
-        assert!(
-            all.tray
-                && all.jump_list
-                && all.thumb_buttons
-                && all.later_launches
-                && all.quick_search_window
-                && all.selftest
-                && all.service_update
-                && all.background,
-            "the main window has every one: {all:?}"
-        );
+        assert!(services(true).is_empty());
+        assert_eq!(services(false), Service::ALL, "the main window has every one");
     }
 
     #[gpui_kit::test]

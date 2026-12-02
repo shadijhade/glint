@@ -182,7 +182,6 @@ impl Tree {
     /// left out. The first item is `dir` itself; then each folder's items follow together, biggest
     /// first, and every folder comes before what's in it.
     pub fn usage(&self, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
-        const CHUNK: usize = 1 << 14;
         let Some(top) = self.rec(dir).filter(|r| r.used() && r.dir()) else {
             return (Vec::new(), false);
         };
@@ -195,22 +194,32 @@ impl Tree {
         if max == 0 {
             return (items, top.size() != 0);
         }
-        // Folders biggest first, from the folder lists. Once `max` items are known, anything smaller
-        // than the smallest of the biggest `max` so far (`floor`) can't make the map, and neither can
-        // anything inside it: neither is looked at, so deep maps cost little more than shallow ones.
-        // `open` maps every folder whose files are wanted to its place in `items`.
+        let mut walk = self.usage_folders(dir, top.size(), depth, max, &mut items);
+        walk.left_out |= self.usage_files(&walk, &mut items);
+        let limited = walk.left_out || items.len() - 1 > max;
+        let keep = biggest_items(&items, max);
+        (self.usage_by_folder(&items, &keep), limited)
+    }
+
+    /// Adds the folders of `usage` to `items`, biggest first, from the folder lists. Once `max` items are
+    /// known, anything smaller than the smallest of the biggest `max` so far (`floor`) can't make the map,
+    /// and neither can anything inside it: neither is looked at, so deep maps cost little more than
+    /// shallow ones.
+    fn usage_folders(&self, dir: u32, size: u64, depth: u32, max: usize, items: &mut Vec<UsageItem>) -> UsageWalk {
         let mut biggest: BinaryHeap<Reverse<u64>> = BinaryHeap::with_capacity(max + 1);
-        let mut floor = 0;
-        let mut left_out = false;
-        let mut open: HashMap<u32, u32, BuildHasherDefault<RecordHasher>> = HashMap::default();
-        let mut frontier = BinaryHeap::from([(top.size(), dir, 0u32, 0u32)]);
+        let mut walk = UsageWalk {
+            open: HashMap::default(),
+            floor: 0,
+            left_out: false,
+        };
+        let mut frontier = BinaryHeap::from([(size, dir, 0u32, 0u32)]);
         while let Some((size, folder, at, level)) = frontier.pop() {
-            if size < floor {
-                left_out = true;
+            if size < walk.floor {
+                walk.left_out = true;
                 continue;
             }
             // A folder seen twice is a cycle, which only corruption makes.
-            if open.insert(folder, at).is_some() {
+            if walk.open.insert(folder, at).is_some() {
                 continue;
             }
             for &id in self.kids.of(folder) {
@@ -219,8 +228,8 @@ impl Tree {
                 if size == 0 {
                     continue;
                 }
-                if size < floor {
-                    left_out = true;
+                if size < walk.floor {
+                    walk.left_out = true;
                     continue;
                 }
                 items.push(UsageItem {
@@ -234,17 +243,23 @@ impl Tree {
                     biggest.pop();
                 }
                 if biggest.len() == max {
-                    floor = biggest.peek().map_or(0, |s| s.0);
+                    walk.floor = biggest.peek().map_or(0, |s| s.0);
                 }
                 if level + 1 < depth {
                     frontier.push((size, rec, num::index_u32(items.len() - 1), level + 1));
                 }
             }
         }
-        // Files aren't listed by folder: one pass over every name finds those in the open folders (never
-        // skipped on the counts, which can be off until the next recount).
+        walk
+    }
+
+    /// Adds the files in the folders `walk` opened to `items`, and says whether any were left out for being
+    /// smaller than `walk.floor`. Files aren't listed by folder: one pass over every name finds them (never
+    /// skipped on the counts, which can be off until the next recount).
+    fn usage_files(&self, walk: &UsageWalk, items: &mut Vec<UsageItem>) -> bool {
+        const CHUNK: usize = 1 << 14;
         let mut wanted = vec![0u64; self.recs.len().div_ceil(64)];
-        for &folder in open.keys() {
+        for &folder in walk.open.keys() {
             wanted[folder as usize / 64] |= 1 << (folder % 64);
         }
         let files: Vec<(Vec<u32>, bool)> = self
@@ -265,7 +280,7 @@ impl Tree {
                     if link.rec < FIRST_USER_RECORD || rec.dir() || rec.size() == 0 {
                         continue;
                     }
-                    if rec.size() < floor {
+                    if rec.size() < walk.floor {
                         smaller = true;
                     } else {
                         found.push(num::index_u32(chunk * CHUNK + i));
@@ -274,43 +289,24 @@ impl Tree {
                 (found, smaller)
             })
             .collect();
+        let mut left_out = false;
         for (found, smaller) in files {
             left_out |= smaller;
             for id in found {
                 let link = &self.links[id as usize];
                 items.push(UsageItem {
                     link: id,
-                    parent: open[&link.parent],
+                    parent: walk.open[&link.parent],
                     size: self.recs[link.rec as usize].size(),
                     dir: false,
                 });
             }
         }
+        left_out
+    }
 
-        // The biggest `max`, and the folders they're in (a folder is never smaller than its items,
-        // but sizes can tie).
-        let mut keep = vec![true; items.len()];
-        let limited = left_out || items.len() - 1 > max;
-        if items.len() - 1 > max {
-            let mut order: Vec<u32> = (1..num::index_u32(items.len())).collect();
-            order.select_nth_unstable_by(max, |&a, &b| {
-                items[b as usize].size.cmp(&items[a as usize].size).then(a.cmp(&b))
-            });
-            keep.fill(false);
-            keep[0] = true;
-            for &i in &order[..max] {
-                keep[i as usize] = true;
-            }
-            for &i in &order[..max] {
-                let mut up = items[i as usize].parent;
-                while up != NONE && !keep[up as usize] {
-                    keep[up as usize] = true;
-                    up = items[up as usize].parent;
-                }
-            }
-        }
-
-        // Each folder's items together, biggest first (then by name), breadth first.
+    /// Each folder's kept items together, biggest first (then by name), breadth first.
+    fn usage_by_folder(&self, items: &[UsageItem], keep: &[bool]) -> Vec<UsageItem> {
         let mut start = vec![0u32; items.len() + 1];
         for (i, item) in items.iter().enumerate().skip(1) {
             if keep[i] {
@@ -351,6 +347,40 @@ impl Tree {
             }
             at += 1;
         }
-        (map, limited)
+        map
     }
+}
+
+/// The folders a disk-usage map opens, and what it leaves out.
+struct UsageWalk {
+    /// Every folder whose files are wanted, with its place in the map's items.
+    open: HashMap<u32, u32, BuildHasherDefault<RecordHasher>>,
+    /// Anything smaller can't make the map.
+    floor: u64,
+    left_out: bool,
+}
+
+/// Which of a disk-usage map's `items` stay: the biggest `max`, and the folders they're in (a folder is
+/// never smaller than its items, but sizes can tie).
+fn biggest_items(items: &[UsageItem], max: usize) -> Vec<bool> {
+    let mut keep = vec![true; items.len()];
+    if items.len() - 1 > max {
+        let mut order: Vec<u32> = (1..num::index_u32(items.len())).collect();
+        order.select_nth_unstable_by(max, |&a, &b| {
+            items[b as usize].size.cmp(&items[a as usize].size).then(a.cmp(&b))
+        });
+        keep.fill(false);
+        keep[0] = true;
+        for &i in &order[..max] {
+            keep[i as usize] = true;
+        }
+        for &i in &order[..max] {
+            let mut up = items[i as usize].parent;
+            while up != NONE && !keep[up as usize] {
+                keep[up as usize] = true;
+                up = items[up as usize].parent;
+            }
+        }
+    }
+    keep
 }

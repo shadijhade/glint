@@ -828,11 +828,11 @@ impl TagsDialog {
         if event.keystroke.modifiers.modified() {
             return;
         }
-        let list = self.suggestions(cx);
-        let last = list.len().saturating_sub(1);
+        let suggested = self.suggestions(cx);
+        let last = suggested.len().saturating_sub(1);
         let key = event.keystroke.key.as_str();
         match key {
-            "down" | "up" if !list.is_empty() => {
+            "down" | "up" if !suggested.is_empty() => {
                 self.picked = Some(match (key, self.picked) {
                     ("down", Some(ix)) => (ix + 1).min(last),
                     ("down", None) => 0,
@@ -849,6 +849,105 @@ impl TagsDialog {
     fn toggle(&mut self, tag: &str, window: &mut Window, cx: &mut Context<Self>) {
         let text = toggled(&self.typed(cx), tag).join(", ");
         self.input.update(cx, |input, cx| input.set_value(text, window, cx));
+    }
+}
+
+impl TagsDialog {
+    /// The tags the arrows and Tab pick from.
+    fn suggestion_row(
+        suggested: Vec<String>,
+        picked: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        row_start()
+            .id("tags-suggestions")
+            .role(Role::Group)
+            .aria_label(t!("Suggested tags"))
+            .test_support()
+            .flex_wrap()
+            .gap(space(1.))
+            .children(suggested.into_iter().enumerate().map(|(ix, tag)| {
+                let label = SharedString::from(tag.clone());
+                Button::new(("tags-suggestion", ix))
+                    .ghost()
+                    .compact()
+                    .role(Role::Button)
+                    .toggled(picked == Some(ix))
+                    .accessibility_label(label.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| this.choose(&tag, window, cx)))
+                    .child(
+                        align_row(1.5)
+                            .text_size(theme::size::XS)
+                            .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
+                            .child(isolate(label)),
+                    )
+            }))
+    }
+
+    /// The tags used lately, each a toggle for adding or taking off that tag.
+    fn chip_row(
+        chips: Vec<String>,
+        typed: &[String],
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        row_start()
+            .id("tags-chips")
+            .role(Role::Group)
+            .aria_label(t!("Tags to add or take off"))
+            .test_support()
+            .flex_wrap()
+            .gap(space(1.5))
+            .children(chips.into_iter().enumerate().map(|(ix, tag)| {
+                let on = has_tag(typed, &tag);
+                let label = SharedString::from(tag.clone());
+                Button::new(("tags-chip", ix))
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(if on {
+                                t.primary.opacity(0.1)
+                            } else {
+                                t.background.opacity(0.)
+                            })
+                            .foreground(t.foreground)
+                            .hover(t.accent)
+                            .active(t.accent),
+                    )
+                    .compact()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(if on { t.primary } else { t.border })
+                    .role(Role::Button)
+                    .toggled(on)
+                    .accessibility_label(label.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| this.toggle(&tag, window, cx)))
+                    .child(
+                        align_row(1.5)
+                            .text_size(theme::size::XS)
+                            .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
+                            .child(isolate(label)),
+                    )
+            }))
+    }
+
+    /// Cancel and Save.
+    fn buttons(loading: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        row_start()
+            .justify_end()
+            .gap(space(2.))
+            .child(
+                Button::new("tags-cancel")
+                    .ghost()
+                    .label(t!("Cancel"))
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            )
+            .child(
+                Button::new("tags-save")
+                    .primary()
+                    .label(t!("Save"))
+                    .disabled(loading)
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+            )
     }
 }
 
@@ -904,92 +1003,13 @@ impl Render for TagsDialog {
                 },
             )
             .when(!suggested.is_empty(), |this| {
-                this.child(
-                    row_start()
-                        .id("tags-suggestions")
-                        .role(Role::Group)
-                        .aria_label(t!("Suggested tags"))
-                        .test_support()
-                        .flex_wrap()
-                        .gap(space(1.))
-                        .children(suggested.into_iter().enumerate().map(|(ix, tag)| {
-                            let label = SharedString::from(tag.clone());
-                            Button::new(("tags-suggestion", ix))
-                                .ghost()
-                                .compact()
-                                .role(Role::Button)
-                                .toggled(picked == Some(ix))
-                                .accessibility_label(label.clone())
-                                .on_click(cx.listener(move |this, _, window, cx| this.choose(&tag, window, cx)))
-                                .child(
-                                    align_row(1.5)
-                                        .text_size(theme::size::XS)
-                                        .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
-                                        .child(isolate(label)),
-                                )
-                        })),
-                )
+                this.child(Self::suggestion_row(suggested, picked, cx))
             })
             // No tag used lately, no row: an empty one would be a gap between the box and the buttons.
             .when(!chips.is_empty(), |this| {
-                this.child(
-                    row_start()
-                        .id("tags-chips")
-                        .role(Role::Group)
-                        .aria_label(t!("Tags to add or take off"))
-                        .test_support()
-                        .flex_wrap()
-                        .gap(space(1.5))
-                        .children(chips.into_iter().enumerate().map(|(ix, tag)| {
-                            let on = has_tag(&typed, &tag);
-                            let label = SharedString::from(tag.clone());
-                            Button::new(("tags-chip", ix))
-                                .custom(
-                                    ButtonCustomVariant::new(cx)
-                                        .color(if on {
-                                            t.primary.opacity(0.1)
-                                        } else {
-                                            t.background.opacity(0.)
-                                        })
-                                        .foreground(t.foreground)
-                                        .hover(t.accent)
-                                        .active(t.accent),
-                                )
-                                .compact()
-                                .rounded_full()
-                                .border_1()
-                                .border_color(if on { t.primary } else { t.border })
-                                .role(Role::Button)
-                                .toggled(on)
-                                .accessibility_label(label.clone())
-                                .on_click(cx.listener(move |this, _, window, cx| this.toggle(&tag, window, cx)))
-                                .child(
-                                    align_row(1.5)
-                                        .text_size(theme::size::XS)
-                                        .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
-                                        .child(isolate(label)),
-                                )
-                        })),
-                )
+                this.child(Self::chip_row(chips, &typed, &t, cx))
             })
-            .child(
-                row_start()
-                    .justify_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("tags-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("tags-save")
-                            .primary()
-                            .label(t!("Save"))
-                            .disabled(state == State::Loading)
-                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-                    ),
-            )
+            .child(Self::buttons(state == State::Loading, cx))
     }
 }
 

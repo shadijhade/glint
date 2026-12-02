@@ -374,22 +374,10 @@ impl BytesPane {
 /// Marks the bytes view's "no more differences" notification, so a second replaces the first.
 struct BytesToast;
 
-impl Render for BytesPane {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        if let Some(reason) = self.error.clone() {
-            return TextPane::centered("compare-bytes-error", Role::Alert, &reason, &t)
-                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-                .child(reason)
-                .into_any_element();
-        }
-        let Some((left_size, right_size)) = self.sizes else {
-            return TextPane::centered("compare-bytes-loading", Role::Status, &t!("Reading the files…"), &t)
-                .child(Spinner::new().color(t.primary))
-                .into_any_element();
-        };
-
-        let verdict: AnyElement = match (self.first, self.shown) {
+impl BytesPane {
+    /// The verdict at the toolbar's start: still looking, the same, or where the first difference is.
+    fn verdict(&self, t: &theme::Tokens) -> AnyElement {
+        match (self.first, self.shown) {
             (First::Looking, _) => row()
                 .id("compare-bytes-verdict")
                 .role(Role::Status)
@@ -428,27 +416,13 @@ impl Render for BytesPane {
                     .child(text)
                     .into_any_element()
             }
-        };
-        let apart = if left_size == right_size {
-            SharedString::default()
-        } else {
-            t!(
-                " ({n} bytes apart)",
-                n = format_count(usize::try_from(left_size.abs_diff(right_size)).unwrap_or(usize::MAX))
-            )
-        };
-        let sizes = t!(
-            "· {left} and {right}",
-            left = format_size(left_size),
-            right = format_size(right_size)
-        );
-        let can_move = matches!(self.first, First::At(_)) && !self.busy;
-        let at_first = self
-            .shown
-            .zip(self.first.at())
-            .is_some_and(|(shown, first)| shown <= first);
+        }
+    }
+
+    /// The buttons that turn the page of a file longer than one page, or none for a short one.
+    fn page_buttons(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let pages = self.pages();
-        let page_buttons = (pages > 1).then(|| {
+        (pages > 1).then(|| {
             row_start()
                 .gap(space(1.))
                 .child(
@@ -471,9 +445,36 @@ impl Render for BytesPane {
                         .accessibility_label(t!("The part after"))
                         .on_click(cx.listener(|this, _, _, cx| this.go_page(this.page + 1, cx))),
                 )
-        });
+        })
+    }
 
-        let toolbar = row_start()
+    /// The toolbar: the verdict, the sizes, paging, the offset box and the previous and next difference.
+    fn toolbar(
+        &self,
+        left_size: u64,
+        right_size: u64,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let apart = if left_size == right_size {
+            SharedString::default()
+        } else {
+            t!(
+                " ({n} bytes apart)",
+                n = format_count(usize::try_from(left_size.abs_diff(right_size)).unwrap_or(usize::MAX))
+            )
+        };
+        let sizes = t!(
+            "· {left} and {right}",
+            left = format_size(left_size),
+            right = format_size(right_size)
+        );
+        let can_move = matches!(self.first, First::At(_)) && !self.busy;
+        let at_first = self
+            .shown
+            .zip(self.first.at())
+            .is_some_and(|(shown, first)| shown <= first);
+        row_start()
             .id("compare-bytes-toolbar")
             .role(Role::Toolbar)
             .aria_label(t!("Comparison"))
@@ -487,10 +488,10 @@ impl Render for BytesPane {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
-            .child(verdict)
+            .child(self.verdict(t))
             .child(div().truncate().min_w_0().child(format!("{sizes}{apart}")))
             .child(div().flex_1())
-            .children(page_buttons)
+            .children(self.page_buttons(cx))
             .child(
                 Input::new(&self.offset)
                     .small()
@@ -525,7 +526,26 @@ impl Render for BytesPane {
                         window.focus(&this.focus, cx);
                         this.next(window, cx);
                     })),
-            );
+            )
+    }
+}
+
+impl Render for BytesPane {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        if let Some(reason) = self.error.clone() {
+            return TextPane::centered("compare-bytes-error", Role::Alert, &reason, &t)
+                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+                .child(reason)
+                .into_any_element();
+        }
+        let Some((left_size, right_size)) = self.sizes else {
+            return TextPane::centered("compare-bytes-loading", Role::Status, &t!("Reading the files…"), &t)
+                .child(Spinner::new().color(t.primary))
+                .into_any_element();
+        };
+
+        let toolbar = self.toolbar(left_size, right_size, &t, cx);
 
         let rows_in_page =
             usize::try_from(self.rows_total().saturating_sub(self.page * PAGE_ROWS).min(PAGE_ROWS)).unwrap_or(0);

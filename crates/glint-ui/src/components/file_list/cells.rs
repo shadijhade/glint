@@ -164,47 +164,7 @@ impl FileList {
         let expands = (at.more > 0).then(|| entry.path.clone());
         // Under the name: past the row's inset, its padding, the icon and the gap after it.
         let indent = INSET + px(6.) + rems(1.).to_pixels(px(frame.box_px)) + px(8.);
-        let (place, body, said): (SharedString, AnyElement, SharedString) = if at.more > 0 {
-            let words = if at.more == 1 {
-                t!("1 more matching line")
-            } else {
-                t!("{n} more matching lines", n = at.more)
-            };
-            (
-                SharedString::default(),
-                div()
-                    .text_color(t.muted_foreground.opacity(0.8))
-                    .child(words.clone())
-                    .into_any_element(),
-                words,
-            )
-        } else {
-            let place: SharedString = hit
-                .label
-                .clone()
-                .or_else(|| hit.line.map(|n| n.to_string()))
-                .unwrap_or_default()
-                .into();
-            let plain: String = hit.parts.iter().map(|part| part.text.as_str()).collect();
-            let said = match (&hit.label, hit.line) {
-                (Some(label), _) => format!("{label}: {plain}"),
-                (None, Some(n)) => t!("Line {n}: {text}", n = n, text = plain).to_string(),
-                (None, None) => plain,
-            };
-            // A document's passage is prose, in the list's own font; a file's line is code.
-            let prose = hit.label.is_some();
-            (
-                place,
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .when(!prose, |d| d.font_family(mono.clone()))
-                    .text_color(t.muted_foreground)
-                    .child(hit_text(hit, t))
-                    .into_any_element(),
-                said.into(),
-            )
-        };
+        let (place, body, said) = hit_parts(hit, at.more, &mono, t);
         let fill = row_start()
             .id(("file-hit-fill", line))
             .size_full()
@@ -365,48 +325,201 @@ impl FileList {
         let selected = frame.selected.contains(&entry.path);
         let focused = frame.focus_path.as_deref() == Some(entry.path.as_str());
         let flashed = frame.flashed.contains(&entry.path);
-        let size = size_of(entry, frame.located, frame.sizes.as_deref());
-        let percent = size_percent(size, frame.max_size);
-        let hot = !frame.recycled && entry.modified > 0 && (0..HOT_FOR_MS).contains(&(frame.now - entry.modified));
+        let size = size_of(
+            entry,
+            frame.source.located(),
+            frame.sizes.as_ref().map(|sizes| &*sizes.by_name),
+        );
+        let dropping = frame.drop_row.as_deref() == Some(entry.path.as_str());
+        // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on, doesn't.
+        let easing =
+            !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
+        let fill = if dropping {
+            Fill::Dropping
+        } else if easing {
+            Fill::Easing
+        } else {
+            Fill::Plain
+        };
+        let row = RowCtx {
+            frame,
+            entry,
+            i,
+            t,
+            selected,
+            focused,
+            fill,
+        };
+        // The date is the cache's own text, shared (the frame read the clock once); its full form, a tooltip's,
+        // is made when the tooltip is shown.
+        let date_text: SharedString = format_date_shared(entry.modified, frame.now, i18n::language()).into();
+        let size_text = size_words(entry, size, frame.sizes.as_ref().is_some_and(|sizes| sizes.measuring));
+        let text = RowText {
+            percent: size_percent(size, frame.max_size),
+            hot: !frame.source.recycled()
+                && entry.modified > 0
+                && (0..HOT_FOR_MS).contains(&(frame.now - entry.modified)),
+            date_text,
+            size_text,
+        };
+        let mut read = self.read_row(&row, cx);
+        let name_cell = self.name_cell(&row, &mut read, cx);
+
+        // The row's highlight: a rounded fill inside the line (hover, selection, the folder files will drop into),
+        // holding the cells. The line around it is what is clicked, named and measured.
+        let fill = row_start()
+            .id(("file-row-fill", i))
+            .relative()
+            .size_full()
+            .min_w_0()
+            // With the line's inset and the border, text starts 12 px in: under the header's.
+            .px(px(5.))
+            .gap(space(3.))
+            .rounded(theme::size::RADIUS_ROW)
+            .border_1()
+            .border_color(hsla(0., 0., 0., 0.))
+            .text_size(theme::size::SM)
+            .text_color(t.foreground)
+            .when(row.fill == Fill::Easing, |fill| {
+                fill.child(super::calm::easing_fill(
+                    ("file-row-select", (frame.fresh_turn << 24) | i),
+                    theme::selected_fill(cx, false),
+                    theme::size::RADIUS_ROW,
+                ))
+            })
+            .child(name_cell);
+        let fill = track_cells(fill, &row, &read, &text);
+        let fill = Self::lego_badge(fill, &row, cx);
+        let fill = row_state(fill, &row, cx);
+        let fill =
+            if flashed {
+                // The flash: the ring holds for the first fifth of 1.15 s, then fades out.
+                let primary = t.primary;
+                fill.with_animation(("file-row-flash", i), Animation::new(FLASH), move |fill, delta| {
+                    match flash_strength(delta) {
+                        strength if strength > 0. => fill
+                            .bg(primary.opacity(0.25 * strength))
+                            .border_color(primary.opacity(0.85 * strength)),
+                        _ => fill,
+                    }
+                })
+                .into_any_element()
+            } else {
+                fill.into_any_element()
+            };
+
+        let line = Self::row_line(&row, &read, &text, fill);
+        Self::row_handlers(line, &row, cx).test_support().into_any_element()
+    }
+
+    /// The line a row is: named for a screen reader, dimmed when hidden, cut or being dragged, and holding the row's
+    /// fill.
+    fn row_line(row: &RowCtx, read: &RowRead, text: &RowText, fill: AnyElement) -> Stateful<Div> {
+        let RowCtx {
+            frame,
+            entry,
+            i,
+            selected,
+            focused,
+            ..
+        } = *row;
         // Hidden and cut items are dimmed; an item being dragged out is dimmer still (45%); a folder files are dragged
         // over (see `drop_path`) is tinted and outlined.
         let dim = is_dim(entry, frame.cut.contains(&entry.path));
         let dragged = frame.dragging.contains(&entry.path);
-        let dropping = frame.drop_row.as_deref() == Some(entry.path.as_str());
-        let kind = kind_of(entry);
-        // The date is the cache's own text, shared (the frame read the clock once); its full form, a tooltip's,
-        // is made when the tooltip is shown.
-        let date_text: SharedString = format_date_shared(entry.modified, frame.now, i18n::language()).into();
-        let size_text = size_words(entry, size, frame.measuring);
-        // What was read of the item: its marks (a label, tags, a comment: nothing is made for an item without any, or
-        // not read yet), and what it says of itself while a column of that is shown. Both are empty until read.
-        let (marked, tag_dots, media) = {
-            let facts = self.facts.read(cx);
-            let marked = facts
-                .marks_of(&frame.facts_key, &entry.path)
-                .filter(|marks| !marks.is_empty())
-                .map(|marks| row_marks(marks, &crate::state::settings(cx).labels, cx));
-            // The Tags column says the tags; while it shows, the name's cell has no dots.
-            let tags_column = marked.is_some()
-                && frame
-                    .tracks
-                    .iter()
-                    .any(|track| matches!(track, Track::Column { id: ColumnId::Tags, .. }));
-            let dots = marked
-                .as_ref()
-                .filter(|_| !tags_column)
-                .and_then(|marked| tag_dots(("file-list-tags", i), &marked.tags, cx))
-                .map(IntoElement::into_any_element);
-            let media = if frame.media == Media::None {
-                MediaCells::default()
-            } else {
-                media_cells(entry, facts.media_of(&frame.facts_key, entry))
-            };
-            (marked, dots, media)
-        };
+        let mut line = div()
+            .id(("file-row", i))
+            .role(Role::ListBoxOption)
+            .aria_label(entry.name.clone())
+            .when(frame.a11y_active, |line| {
+                line.aria_description(describe_marked(
+                    entry,
+                    &text.size_text,
+                    &text.date_text,
+                    &read.media,
+                    read.marked.as_ref(),
+                ))
+            })
+            .aria_selected(selected)
+            .aria_position_in_set(i + 1)
+            .aria_size_of_set(frame.rows.len())
+            .w_full()
+            .h(ROW_HEIGHT)
+            .flex_none()
+            .px(INSET)
+            .py(px(1.))
+            // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the
+            // pointer's fill lies over it. A selected row and the folder dropped on show their one fill alone:
+            // their tints are fainter than a wash, which would read as the state (a label is not a state).
+            .children(
+                read.marked
+                    .as_ref()
+                    .and_then(|marked| marked.label.as_ref())
+                    .filter(|_| !selected && row.fill != Fill::Dropping)
+                    .map(|label| {
+                        div()
+                            .id(("file-row-wash", i))
+                            .absolute()
+                            .top(px(1.))
+                            .bottom(px(1.))
+                            .left(INSET)
+                            .right(INSET)
+                            .rounded(theme::size::RADIUS_ROW)
+                            .bg(label.wash)
+                            .test_support()
+                    }),
+            )
+            .child(fill);
+        if let Some(opacity) = dimness(dim, dragged) {
+            line = line.opacity(opacity);
+        }
+        // Identical in both panes: dimmed (`opacity-60`, which wins over the other dimming) unless selected.
+        if !selected && frame.same_as_other(entry) {
+            line = line.opacity(super::diff::SAME_OPACITY);
+        }
+        if focused {
+            line = line.aria_active_descendant();
+        }
+        line
+    }
 
-        // The name: its icon (a picture's or a video's own small image once it is in), then the name, or the box
-        // it is renamed in.
+    /// What was read of an item: its marks (a label, tags, a comment: nothing is made for an item without any, or
+    /// not read yet), and what it says of itself while a column of that is shown. Both are empty until read.
+    fn read_row(&self, row: &RowCtx, cx: &App) -> RowRead {
+        let RowCtx { frame, entry, i, .. } = *row;
+        let facts = self.facts.read(cx);
+        let marked = facts
+            .marks_of(&frame.facts_key, &entry.path)
+            .filter(|marks| !marks.is_empty())
+            .map(|marks| row_marks(marks, &crate::state::settings(cx).labels, cx));
+        // The Tags column says the tags; while it shows, the name's cell has no dots.
+        let tags_column = marked.is_some()
+            && frame
+                .tracks
+                .iter()
+                .any(|track| matches!(track, Track::Column { id: ColumnId::Tags, .. }));
+        let tag_dots = marked
+            .as_ref()
+            .filter(|_| !tags_column)
+            .and_then(|marked| tag_dots(("file-list-tags", i), &marked.tags, cx))
+            .map(IntoElement::into_any_element);
+        let media = if frame.media == Media::None {
+            MediaCells::default()
+        } else {
+            media_cells(entry, facts.media_of(&frame.facts_key, entry))
+        };
+        RowRead {
+            marked,
+            tag_dots,
+            media,
+        }
+    }
+
+    /// The name's cell: the item's icon (a picture's or a video's own small image once it is in), then the name, or
+    /// the box it is renamed in, and what is said of the item after it.
+    fn name_cell(&self, row: &RowCtx, read: &mut RowRead, cx: &mut Context<Self>) -> Stateful<Div> {
+        let RowCtx { frame, entry, i, t, .. } = *row;
+        let kind = kind_of(entry);
         let renaming = frame.renaming.as_deref() == Some(entry.path.as_str());
         let mark = match self.look_of(frame, entry, cx) {
             Some(look) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx).into_any_element(),
@@ -443,7 +556,7 @@ impl FileList {
             None => name_cell.child(div().min_w_0().truncate().child(name_text)),
         };
         // A comment: a small note mark after the name, which gives way before the name does.
-        if let Some(comment) = marked.as_ref().and_then(|marked| marked.comment.clone()) {
+        if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {
             name_cell = name_cell.child(note_mark(i, comment, t));
         }
         // How the item differs from its namesake in the other pane (compare panes).
@@ -456,126 +569,29 @@ impl FileList {
                 cx,
             ));
         }
-        if let Some(dots) = tag_dots {
+        if let Some(dots) = read.tag_dots.take() {
             name_cell = name_cell.child(dots);
         }
-        if let Some(state) = cloud_state(entry) {
-            let (name, label, color) = cloud_mark(state, t);
-            name_cell = name_cell.child(
-                div()
-                    .id(("file-list-cloud", i))
-                    .role(Role::Image)
-                    .aria_label(label)
-                    .flex_none()
-                    .child(icon(name).size(rems(0.875)).text_color(color))
-                    .test_support(),
-            );
-        }
-        if is_locked(entry) {
-            // A key for a password, a crossed-out file for what Glint can't read.
-            let mark = if entry.attrs & attr::ENCRYPTED != 0 {
-                IconName::KeyRound
-            } else {
-                IconName::FileX
-            };
-            let label = lock_reason(entry);
-            name_cell = name_cell.child(
-                div()
-                    .id(("file-list-lock", i))
-                    .role(Role::Image)
-                    .aria_label(label)
-                    .flex_none()
-                    .child(icon(mark).size(rems(0.875)).text_color(t.warning))
-                    .test_support(),
-            );
-        }
-
+        name_cell = status_marks(name_cell, row);
         // What is in the folder, at the end of its name's column: there while the pointer is on the row, and on
         // the row the keyboard is on. The folder was read ahead when either came to it, so this is said before it
         // is opened.
         // Only a row that shows it builds it: a folder the pointer is not on, or the keyboard, has no cell.
         if let Some(peek) = entry
             .dir
-            .then(|| shows_peek(frame, entry, focused))
+            .then(|| shows_peek(frame, entry, row.focused))
             .filter(|&shows| shows)
             .and_then(|_| frame.peeks.iter().find(|peek| peek.path == entry.path))
         {
             name_cell = name_cell.child(div().flex_1().min_w_0()).child(peek_cell(i, peek, t));
         }
+        name_cell
+    }
 
-        // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on, doesn't.
-        let easing =
-            !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
-        // The row's highlight: a rounded fill inside the line (hover, selection, the folder files will drop into),
-        // holding the cells. The line around it is what is clicked, named and measured.
-        let mut fill = row_start()
-            .id(("file-row-fill", i))
-            .relative()
-            .size_full()
-            .min_w_0()
-            // With the line's inset and the border, text starts 12 px in: under the header's.
-            .px(px(5.))
-            .gap(space(3.))
-            .rounded(theme::size::RADIUS_ROW)
-            .border_1()
-            .border_color(hsla(0., 0., 0., 0.))
-            .text_size(theme::size::SM)
-            .text_color(t.foreground)
-            .when(easing, |fill| {
-                fill.child(super::calm::easing_fill(
-                    ("file-row-select", (frame.fresh_turn << 24) | i),
-                    theme::selected_fill(cx, false),
-                    theme::size::RADIUS_ROW,
-                ))
-            })
-            .child(name_cell);
-        for track in &frame.tracks {
-            fill = match *track {
-                Track::Name => fill,
-                Track::Where => {
-                    let place = match (&frame.where_of, frame.recycled) {
-                        (_, true) => entry.origin.clone().unwrap_or_default(),
-                        (Some(relative), false) => relative(&entry.path),
-                        (None, false) => String::new(),
-                    };
-                    // Its title was the folder it is in (where it was deleted from, in the Recycle Bin).
-                    let full = isolate(if frame.recycled {
-                        entry.origin.clone().unwrap_or_default()
-                    } else {
-                        parent_path(&entry.path)
-                    });
-                    fill.child(
-                        where_track(div().id(("file-list-where-cell", i)))
-                            .truncate()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(isolate(place))
-                            .tooltip(move |window, cx| tooltip_under(full.clone(), window, cx)),
-                    )
-                }
-                Track::Column { id, width } => fill.child(match id {
-                    ColumnId::Modified => {
-                        date_cell(i, width, date_text.clone(), (entry.modified, frame.recycled), hot, t)
-                    }
-                    ColumnId::Type => text_cell(width, type_label(entry), false, t),
-                    // What photos, videos and songs say about themselves, empty until read.
-                    ColumnId::Taken => taken_cell(i, width, &media, t),
-                    ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),
-                    ColumnId::Duration => text_cell(width, media.duration.clone(), true, t),
-                    ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),
-                    ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
-                    ColumnId::Size => size_cell(width, size_text.clone(), percent, t),
-                    // The marks', drawn only for an item whose marks are read and not empty.
-                    ColumnId::Label => label_cell(i, width, marked.as_ref(), t),
-                    // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.
-                    ColumnId::Tags => tags_cell(i, width, marked.as_ref(), frame.box_px / 1.25, t),
-                    ColumnId::Comment => comment_cell(i, width, marked.as_ref(), t),
-                }),
-            };
-        }
-
-        // File Lego: the ring filling while the pointer dwells on this file, then the pill saying what the drop
-        // does. Over the row's end, not in its cells, so the badge never moves a name.
+    /// File Lego: the ring filling while the pointer dwells on this file, then the pill saying what the drop does.
+    /// Over the row's end, not in its cells, so the badge never moves a name.
+    fn lego_badge(fill: Stateful<Div>, row: &RowCtx, cx: &mut Context<Self>) -> Stateful<Div> {
+        let RowCtx { frame, entry, i, t, .. } = *row;
         let badge = match (&frame.lego_arming, &frame.drop_pill) {
             (Some((path, turn)), _) if *path == entry.path => {
                 Some(super::lego::badge(("file-list-lego-pill", i), *turn, None, t, cx))
@@ -589,103 +605,17 @@ impl FileList {
             )),
             _ => None,
         };
-        if let Some(badge) = badge {
-            fill = fill.child(super::lego::row_overlay(badge));
+        match badge {
+            Some(badge) => fill.child(super::lego::row_overlay(badge)),
+            None => fill,
         }
+    }
 
-        // The item the keyboard is on, in the pane the keyboard is in.
-        let current = focused && !frame.inactive;
-        fill = if dropping {
-            // The folder the files will go into: tinted and outlined.
-            fill.bg(t.primary.opacity(0.20)).border_color(t.primary)
-        } else if selected {
-            if frame.inactive {
-                // The pane the keyboard isn't in: a quiet gray, as an unfocused window shows it.
-                fill.bg(t.selected_inactive)
-            } else {
-                let over = theme::selected_fill(cx, true);
-                if easing {
-                    // Just selected: its fill (drawn first, under the text) fades in rather than switching on.
-                    fill.hover(move |style| style.bg(over))
-                } else {
-                    fill.bg(theme::selected_fill(cx, false))
-                        .hover(move |style| style.bg(over))
-                }
-            }
-        } else {
-            let over = t.accent;
-            fill.hover(move |style| style.bg(over))
-        };
-        // The keyboard's place when it isn't plain from the selection: on an item that isn't selected, or on
-        // one of several that are.
-        if current && (!selected || frame.selected.len() > 1) {
-            fill = fill.border_color(t.primary.opacity(0.7));
-        }
-        let fill =
-            if flashed {
-                // The flash: the ring holds for the first fifth of 1.15 s, then fades out.
-                let primary = t.primary;
-                fill.with_animation(("file-row-flash", i), Animation::new(FLASH), move |fill, delta| {
-                    match flash_strength(delta) {
-                        strength if strength > 0. => fill
-                            .bg(primary.opacity(0.25 * strength))
-                            .border_color(primary.opacity(0.85 * strength)),
-                        _ => fill,
-                    }
-                })
-                .into_any_element()
-            } else {
-                fill.into_any_element()
-            };
-
-        let mut line = div()
-            .id(("file-row", i))
-            .role(Role::ListBoxOption)
-            .aria_label(entry.name.clone())
-            .when(frame.a11y_active, |line| {
-                line.aria_description(describe_marked(entry, &size_text, &date_text, &media, marked.as_ref()))
-            })
-            .aria_selected(selected)
-            .aria_position_in_set(i + 1)
-            .aria_size_of_set(frame.rows.len())
-            .w_full()
-            .h(ROW_HEIGHT)
-            .flex_none()
-            .px(INSET)
-            .py(px(1.))
-            // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the
-            // pointer's fill lies over it. A selected row and the folder dropped on show their one fill alone:
-            // their tints are fainter than a wash, which would read as the state (a label is not a state).
-            .children(
-                marked
-                    .as_ref()
-                    .and_then(|marked| marked.label.as_ref())
-                    .filter(|_| !selected && !dropping)
-                    .map(|label| {
-                        div()
-                            .id(("file-row-wash", i))
-                            .absolute()
-                            .top(px(1.))
-                            .bottom(px(1.))
-                            .left(INSET)
-                            .right(INSET)
-                            .rounded(theme::size::RADIUS_ROW)
-                            .bg(label.wash)
-                            .test_support()
-                    }),
-            )
-            .child(fill);
-        if let Some(opacity) = dimness(dim, dragged) {
-            line = line.opacity(opacity);
-        }
-        // Identical in both panes: dimmed (`opacity-60`, which wins over the other dimming) unless selected.
-        if !selected && frame.same_as_other(entry) {
-            line = line.opacity(super::diff::SAME_OPACITY);
-        }
-        if focused {
-            line = line.aria_active_descendant();
-        }
-
+    /// What the pointer does on a row: presses, and resting on it, which finds out what isn't known about its item
+    /// (on a folder it also reads the folder ahead, and leaving it stops that). In hop mode (Alt+J) the row is a
+    /// target, and a hint on it acts as a click on it.
+    fn row_handlers(line: Stateful<Div>, row: &RowCtx, cx: &mut Context<Self>) -> Stateful<Div> {
+        let RowCtx { entry, i, .. } = *row;
         let folder = entry.dir.then(|| entry.path.clone());
         let line = line
             .on_mouse_down(
@@ -700,8 +630,6 @@ impl FileList {
                 MouseButton::Middle,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_down(i, event, window, cx)),
             );
-        // The pointer resting on a row finds out what isn't known about its item; on a folder it
-        // also reads the folder ahead, and leaving it stops that.
         let line = line.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
             this.rest_on_row(i, *hovered, cx);
             if let Some(path) = &folder {
@@ -715,8 +643,7 @@ impl FileList {
                 });
             }
         }));
-        // Hop mode (Alt+J): the row is a target, and a hint on it acts as a click on it.
-        let line = crate::components::hop::mark(line, || {
+        crate::components::hop::mark(line, || {
             let (list, path) = (cx.entity().downgrade(), entry.path.clone());
             crate::components::hop::Mark::new(
                 crate::components::hop::Kind::Row,
@@ -730,9 +657,181 @@ impl FileList {
                     .ok();
                 },
             )
-        });
-        line.test_support().into_any_element()
+        })
     }
+}
+
+/// What a row is drawn from.
+#[derive(Clone, Copy)]
+struct RowCtx<'a> {
+    frame: &'a Frame,
+    entry: &'a FileEntry,
+    i: usize,
+    t: &'a Tokens,
+    selected: bool,
+    /// The item the keyboard is on.
+    focused: bool,
+    fill: Fill,
+}
+
+/// How the row's fill starts: a row selected just now eases its in, and the folder files are dropped on is tinted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fill {
+    Plain,
+    Dropping,
+    Easing,
+}
+
+/// What was read of an item.
+struct RowRead {
+    marked: Option<RowMarks>,
+    tag_dots: Option<AnyElement>,
+    media: MediaCells,
+}
+
+/// The words a row's cells say.
+struct RowText {
+    /// The date, as the cache words it.
+    date_text: SharedString,
+    size_text: String,
+    /// The size as a share of the biggest, for the bar.
+    percent: u32,
+    /// Modified just now.
+    hot: bool,
+}
+
+/// What follows an item's name when it says more: a cloud state, or why it can't be read.
+fn status_marks(mut name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
+    let RowCtx { entry, i, t, .. } = *row;
+    if let Some(state) = cloud_state(entry) {
+        let (name, label, color) = cloud_mark(state, t);
+        name_cell = name_cell.child(
+            div()
+                .id(("file-list-cloud", i))
+                .role(Role::Image)
+                .aria_label(label)
+                .flex_none()
+                .child(icon(name).size(rems(0.875)).text_color(color))
+                .test_support(),
+        );
+    }
+    if is_locked(entry) {
+        // A key for a password, a crossed-out file for what Glint can't read.
+        let mark = if entry.attrs & attr::ENCRYPTED != 0 {
+            IconName::KeyRound
+        } else {
+            IconName::FileX
+        };
+        let label = lock_reason(entry);
+        name_cell = name_cell.child(
+            div()
+                .id(("file-list-lock", i))
+                .role(Role::Image)
+                .aria_label(label)
+                .flex_none()
+                .child(icon(mark).size(rems(0.875)).text_color(t.warning))
+                .test_support(),
+        );
+    }
+    name_cell
+}
+
+/// A cell for every column the list is wide enough for, after the name's.
+fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &RowText) -> Stateful<Div> {
+    let RowCtx { frame, entry, i, t, .. } = *row;
+    let (media, marked) = (&read.media, read.marked.as_ref());
+    for track in &frame.tracks {
+        fill = match *track {
+            Track::Name => fill,
+            Track::Where => {
+                let place = match (&frame.where_of, frame.source.recycled()) {
+                    (_, true) => entry.origin.clone().unwrap_or_default(),
+                    (Some(relative), false) => relative(&entry.path),
+                    (None, false) => String::new(),
+                };
+                // Its title was the folder it is in (where it was deleted from, in the Recycle Bin).
+                let full = isolate(if frame.source.recycled() {
+                    entry.origin.clone().unwrap_or_default()
+                } else {
+                    parent_path(&entry.path)
+                });
+                fill.child(
+                    where_track(div().id(("file-list-where-cell", i)))
+                        .truncate()
+                        .text_size(theme::size::XS)
+                        .text_color(t.muted_foreground)
+                        .child(isolate(place))
+                        .tooltip(move |window, cx| tooltip_under(full.clone(), window, cx)),
+                )
+            }
+            Track::Column { id, width } => fill.child(match id {
+                ColumnId::Modified => date_cell(
+                    i,
+                    width,
+                    text.date_text.clone(),
+                    (entry.modified, frame.source.recycled()),
+                    text.hot,
+                    t,
+                ),
+                ColumnId::Type => text_cell(width, type_label(entry), false, t),
+                // What photos, videos and songs say about themselves, empty until read.
+                ColumnId::Taken => taken_cell(i, width, media, t),
+                ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),
+                ColumnId::Duration => text_cell(width, media.duration.clone(), true, t),
+                ColumnId::Artist => said_cell(("file-list-artist", i), width, media.artist.clone(), t),
+                ColumnId::Album => said_cell(("file-list-album", i), width, media.album.clone(), t),
+                ColumnId::Size => size_cell(width, text.size_text.clone(), text.percent, t),
+                // The marks', drawn only for an item whose marks are read and not empty.
+                ColumnId::Label => label_cell(i, width, marked, t),
+                // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.
+                ColumnId::Tags => tags_cell(i, width, marked, frame.box_px / 1.25, t),
+                ColumnId::Comment => comment_cell(i, width, marked, t),
+            }),
+        };
+    }
+    fill
+}
+
+/// The row's state: the folder files will go into is tinted and outlined, a selected row takes the selection's fill
+/// (a quiet gray in the pane the keyboard isn't in), and the keyboard's place is ringed when the selection doesn't
+/// say it.
+fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
+    let RowCtx {
+        frame,
+        t,
+        selected,
+        focused,
+        ..
+    } = *row;
+    // The item the keyboard is on, in the pane the keyboard is in.
+    let current = focused && !frame.inactive;
+    let mut fill = if row.fill == Fill::Dropping {
+        // The folder the files will go into: tinted and outlined.
+        fill.bg(t.primary.opacity(0.20)).border_color(t.primary)
+    } else if selected {
+        if frame.inactive {
+            // The pane the keyboard isn't in: a quiet gray, as an unfocused window shows it.
+            fill.bg(t.selected_inactive)
+        } else {
+            let over = theme::selected_fill(cx, true);
+            if row.fill == Fill::Easing {
+                // Just selected: its fill (drawn first, under the text) fades in rather than switching on.
+                fill.hover(move |style| style.bg(over))
+            } else {
+                fill.bg(theme::selected_fill(cx, false))
+                    .hover(move |style| style.bg(over))
+            }
+        }
+    } else {
+        let over = t.accent;
+        fill.hover(move |style| style.bg(over))
+    };
+    // The keyboard's place when it isn't plain from the selection: on an item that isn't selected, or on
+    // one of several that are.
+    if current && (!selected || frame.selected.len() > 1) {
+        fill = fill.border_color(t.primary.opacity(0.7));
+    }
+    fill
 }
 
 /// Whether the row of the folder `entry` says what the folder holds: while the pointer is on it, and on the row the
@@ -1110,6 +1209,56 @@ fn full_date_title(modified: i64, recycled: bool) -> SharedString {
     } else {
         format_full_date(modified).into()
     }
+}
+
+/// A hit line's number or label, its text, and what a screen reader says of it. A "more" line (`more` above zero)
+/// has the count of the matching lines that aren't shown instead.
+fn hit_parts(
+    hit: &crate::explorer::Hit,
+    more: u32,
+    mono: &SharedString,
+    t: &Tokens,
+) -> (SharedString, AnyElement, SharedString) {
+    if more > 0 {
+        let words = if more == 1 {
+            t!("1 more matching line")
+        } else {
+            t!("{n} more matching lines", n = more)
+        };
+        return (
+            SharedString::default(),
+            div()
+                .text_color(t.muted_foreground.opacity(0.8))
+                .child(words.clone())
+                .into_any_element(),
+            words,
+        );
+    }
+    let place: SharedString = hit
+        .label
+        .clone()
+        .or_else(|| hit.line.map(|n| n.to_string()))
+        .unwrap_or_default()
+        .into();
+    let plain: String = hit.parts.iter().map(|part| part.text.as_str()).collect();
+    let said = match (&hit.label, hit.line) {
+        (Some(label), _) => format!("{label}: {plain}"),
+        (None, Some(n)) => t!("Line {n}: {text}", n = n, text = plain).to_string(),
+        (None, None) => plain,
+    };
+    // A document's passage is prose, in the list's own font; a file's line is code.
+    let prose = hit.label.is_some();
+    (
+        place,
+        div()
+            .min_w_0()
+            .truncate()
+            .when(!prose, |d| d.font_family(mono.clone()))
+            .text_color(t.muted_foreground)
+            .child(hit_text(hit, t))
+            .into_any_element(),
+        said.into(),
+    )
 }
 
 /// A line that matched a search, with the matches marked. The matches' places are byte offsets into the text

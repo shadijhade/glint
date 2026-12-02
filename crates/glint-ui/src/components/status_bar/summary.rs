@@ -145,6 +145,16 @@ impl Sized {
     }
 }
 
+/// What the folder lets the bar do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rights {
+    /// Windows keeps the folder closed and nothing could be listed: the bar says "No access".
+    pub no_access: bool,
+    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a closed folder's,
+    /// the Recycle Bin's, Recent's or the Gallery's.
+    pub writable: bool,
+}
+
 /// What the bar shows about the active tab. Built by [`Summary::of`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Summary {
@@ -156,8 +166,6 @@ pub struct Summary {
     pub drives: usize,
     /// The tab has a listing (a folder, an archive, the index's view of a closed folder, a place).
     pub has_listing: bool,
-    /// Windows keeps the folder closed and nothing could be listed: the bar says "No access".
-    pub no_access: bool,
     /// The rows the list shows.
     pub shown: usize,
     /// Items the "Show hidden items" setting left out.
@@ -168,9 +176,8 @@ pub struct Summary {
     /// Selected rows that are files, and their bytes.
     pub selected_files: usize,
     pub selected_bytes: u64,
-    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a closed folder's,
-    /// the Recycle Bin's, Recent's or the Gallery's.
-    pub writable: bool,
+    /// What the folder lets the bar do.
+    pub rights: Rights,
     /// Entries in the folder's listing (not only the rows shown): the popover's header counts them.
     pub listing_entries: usize,
     /// How long the listing took, and who answered.
@@ -235,17 +242,19 @@ impl Summary {
             this_pc: tab.is_this_pc() && find.is_none(),
             drives,
             has_listing: tab.listing.is_some(),
-            no_access: tab.is_closed() && tab.listing.is_none() && find.is_none(),
             shown: tab.rows.len(),
             hidden: tab.rows.hidden,
             selected,
             selected_files,
             selected_bytes,
-            writable: tab.archive().is_none()
-                && !tab.is_closed()
-                && !tab.is_recycle_bin()
-                && !glint_model::paths::is_recent(&tab.path)
-                && !glint_model::paths::is_gallery(&tab.path),
+            rights: Rights {
+                no_access: tab.is_closed() && tab.listing.is_none() && find.is_none(),
+                writable: tab.archive().is_none()
+                    && !tab.is_closed()
+                    && !tab.is_recycle_bin()
+                    && !glint_model::paths::is_recent(&tab.path)
+                    && !glint_model::paths::is_gallery(&tab.path),
+            },
             listing_entries: tab.entries().len(),
             read_ms: None,
             engine: None,
@@ -382,7 +391,7 @@ pub fn drives(n: usize) -> SharedString {
 
 /// The counts on the left: items, hidden, selected, and the selection's size.
 pub fn counts(s: &Summary) -> SharedString {
-    let mut text = if s.no_access && !s.has_listing && s.find.is_none() {
+    let mut text = if s.rights.no_access && !s.has_listing && s.find.is_none() {
         t!("No access").to_string()
     } else {
         items(s.shown).to_string()
@@ -880,7 +889,7 @@ mod tests {
         let mut tab = Tab::blank(TabId(2), "C:\\closed", ViewMode::List, None);
         tab.load = crate::explorer::LoadState::NoAccess(crate::explorer::NoAccess::default());
         let s = Summary::of(Some(&tab), 0);
-        assert!(s.no_access);
+        assert!(s.rights.no_access);
         assert_eq!(counts(&s), "No access");
     }
 

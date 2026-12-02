@@ -113,6 +113,57 @@ fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
     Ok(items)
 }
 
+/// The export file's bytes for the marked items `found` (paths from the folder the file is in), in `format`.
+fn encode(format: Format, found: Vec<(String, Marks)>, labels: &[Label]) -> Vec<u8> {
+    match format {
+        Format::Glint => {
+            let lines = found
+                .into_iter()
+                .map(|(name, marks)| Line {
+                    name,
+                    marks,
+                    ..Line::default()
+                })
+                .collect();
+            write_export(&Export {
+                labels: labels.to_vec(),
+                lines,
+            })
+            .into_bytes()
+        }
+        Format::Xyplorer => {
+            // A label the list lacks is added at its end, gray, up to MAX_LABELS (32): what Glint's own readers
+            // take of a label list. A label past that is written without one.
+            let mut list = labels.to_vec();
+            let items: Vec<XyItem> = found
+                .into_iter()
+                .map(|(path, marks)| {
+                    let label = marks.label.as_deref().map_or(0, |name| match label_of(&list, name) {
+                        Some((i, _)) => i + 1,
+                        None if list.len() < MAX_LABELS && !name.trim().is_empty() => {
+                            list.push(Label {
+                                name: name.trim().to_string(),
+                                color: XY_GRAY,
+                                was: Vec::new(),
+                            });
+                            list.len()
+                        }
+                        None => 0,
+                    });
+                    XyItem {
+                        path,
+                        label: u32::try_from(label).unwrap_or(0),
+                        tags: marks.tags,
+                        extras: Vec::new(),
+                        comment: marks.comment.unwrap_or_default(),
+                    }
+                })
+                .collect();
+            xyplorer::write(&items, &list)
+        }
+    }
+}
+
 fn export_in(
     root: &Path,
     to: &Path,
@@ -191,53 +242,7 @@ fn export_in(
     found.sort_by_cached_key(|(rel, _)| (rel.to_lowercase(), rel.clone()));
     let count = found.len() as u64;
 
-    let bytes = match format {
-        Format::Glint => {
-            let lines = found
-                .into_iter()
-                .map(|(name, marks)| Line {
-                    name,
-                    marks,
-                    ..Line::default()
-                })
-                .collect();
-            write_export(&Export {
-                labels: labels.to_vec(),
-                lines,
-            })
-            .into_bytes()
-        }
-        Format::Xyplorer => {
-            // A label the list lacks is added at its end, gray, up to MAX_LABELS (32): what Glint's own readers
-            // take of a label list. A label past that is written without one.
-            let mut list = labels.to_vec();
-            let items: Vec<XyItem> = found
-                .into_iter()
-                .map(|(path, marks)| {
-                    let label = marks.label.as_deref().map_or(0, |name| match label_of(&list, name) {
-                        Some((i, _)) => i + 1,
-                        None if list.len() < MAX_LABELS && !name.trim().is_empty() => {
-                            list.push(Label {
-                                name: name.trim().to_string(),
-                                color: XY_GRAY,
-                                was: Vec::new(),
-                            });
-                            list.len()
-                        }
-                        None => 0,
-                    });
-                    XyItem {
-                        path,
-                        label: u32::try_from(label).unwrap_or(0),
-                        tags: marks.tags,
-                        extras: Vec::new(),
-                        comment: marks.comment.unwrap_or_default(),
-                    }
-                })
-                .collect();
-            xyplorer::write(&items, &list)
-        }
-    };
+    let bytes = encode(format, found, labels);
     put(to, &bytes, stop)?;
     Ok(count)
 }

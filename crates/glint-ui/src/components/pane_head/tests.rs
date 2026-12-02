@@ -273,7 +273,7 @@ fn a_folder_with_a_history_offers_it_once_known_and_not_before(cx: &mut TestAppC
     assert!(!drawn(&mut visual, Lens::History));
     visual.update(|_, cx| {
         head.update(cx, |head, cx| {
-            head.dirty = true;
+            head.stale.head = true;
             head.refresh(cx);
             head.ask(cx);
         });
@@ -828,7 +828,7 @@ fn five_thousand_items_with_five_hundred_marked_through_has_all(cx: &mut TestApp
     let start = Instant::now();
     visual.update(|_, cx| {
         head.update(cx, |head, cx| {
-            head.labels_stale = true;
+            head.stale.labels = true;
             head.refresh(cx);
         });
     });

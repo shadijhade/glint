@@ -259,11 +259,12 @@ impl StatusBar {
                 } else {
                     Vec::new()
                 };
-                let folder = if summary.writable && summary.has_listing && !summary.this_pc && summary.find.is_none() {
-                    tab.path.clone()
-                } else {
-                    String::new()
-                };
+                let folder =
+                    if summary.rights.writable && summary.has_listing && !summary.this_pc && summary.find.is_none() {
+                        tab.path.clone()
+                    } else {
+                        String::new()
+                    };
                 (chosen, folder)
             }
             None => (Vec::new(), String::new()),
@@ -422,13 +423,38 @@ impl StatusBar {
     }
 }
 
+/// How wide the window is, in the steps the bar drops words at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Room {
+    Narrow,
+    TwoXs,
+    Medium,
+    Large,
+    ExtraLarge,
+}
+
+impl Room {
+    /// The widest step whose width, in rems (`steps`, ascending), `fits`.
+    fn widest(steps: [f32; 4], fits: impl Fn(f32) -> bool) -> Self {
+        let [two_xs, medium, large, extra_large] = steps;
+        if fits(extra_large) {
+            Room::ExtraLarge
+        } else if fits(large) {
+            Room::Large
+        } else if fits(medium) {
+            Room::Medium
+        } else if fits(two_xs) {
+            Room::TwoXs
+        } else {
+            Room::Narrow
+        }
+    }
+}
+
 /// The window's width, as the widths the bar drops words at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Wide {
-    two_xs: bool,
-    medium: bool,
-    large: bool,
-    extra_large: bool,
+    room: Room,
     /// The bar's ends are beside the commands' island: what acts on the selection is there, not here.
     docked: bool,
     /// The end has room for how the folder was read ("shown in 33 ms") whole: under it, its picture alone.
@@ -441,6 +467,11 @@ struct Wide {
 }
 
 impl Wide {
+    /// Whether the window is at least as wide as `room`.
+    fn reaches(self, room: Room) -> bool {
+        self.room >= room
+    }
+
     /// What fits at one end of the dock, `side` pixels wide: the counts from 3.5 rem (under it, no words: a cut
     /// word says less than none), how the folder was read in short from 8, X-Ray and the index's progress
     /// from 13, the whole sentence on one line from 15, how its sizes were measured from 28.
@@ -448,10 +479,7 @@ impl Wide {
         let rem = f32::from(window.rem_size());
         let at = |rems: f32| side >= rem * rems;
         Wide {
-            two_xs: at(6.),
-            medium: at(13.),
-            large: at(15.),
-            extra_large: at(28.),
+            room: Room::widest([6., 13., 15., 28.], at),
             docked: true,
             work: at(8.),
             words: at(3.5),
@@ -464,10 +492,7 @@ impl Wide {
         let rem = window.rem_size();
         let at = |rems: f32| width >= rem * rems;
         Wide {
-            two_xs: at(TWO_XS),
-            medium: at(MEDIUM),
-            large: at(LARGE),
-            extra_large: at(EXTRA_LARGE),
+            room: Room::widest([TWO_XS, MEDIUM, LARGE, EXTRA_LARGE], at),
             docked: false,
             work: true,
             words: true,
@@ -493,6 +518,67 @@ fn two_lines(head: AnyElement, rest: Option<AnyElement>) -> AnyElement {
         .child(head)
         .children(rest.map(|rest| div().text_size(theme::size::XXS).child(rest)))
         .into_any_element()
+}
+
+/// How long showing the folder took, stage by stage, each against the longest.
+fn timing_block(s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens) -> Option<Div> {
+    // Folder read, on screen and folder sizes, then the thumbnails.
+    let mut stage_rows = stages(s);
+    stage_rows.extend(thumbs.and_then(thumbs_stage));
+    let max_ms = stage_rows.iter().map(|stage| stage.ms).fold(1.0_f64, f64::max);
+    (!stage_rows.is_empty()).then(|| {
+        col()
+            .gap(space(1.5))
+            .pt(space(2.5))
+            .border_t_1()
+            .border_color(t.border)
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(icon(IconName::Zap).size_3p5().text_color(t.primary))
+                    .child(t!("How long it took")),
+            )
+            .children(stage_rows.iter().enumerate().map(|(i, stage)| {
+                let line = format!("{} · {}", stage.label, stage.detail);
+                let time = glint_model::format::format_duration(stage.ms);
+                let fraction = glint_model::num::nearest_f32((stage.ms / max_ms).clamp(0.06, 1.0));
+                col()
+                    .id(("status-stage", i))
+                    .role(Role::Group)
+                    .aria_label(format!("{line}: {time}"))
+                    .test_support()
+                    .gap(space(0.5))
+                    .child(
+                        row_start()
+                            .justify_between()
+                            .text_size(theme::size::XXS)
+                            .child(div().text_color(t.muted_foreground).child(line))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(t.popover_foreground)
+                                    .child(time),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h(space(0.5))
+                            .w_full()
+                            .rounded_full()
+                            .overflow_hidden()
+                            .bg(t.muted)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(gpui_kit::relative(fraction))
+                                    .rounded_full()
+                                    .bg(tint(t.primary, 0.75)),
+                            ),
+                    )
+            }))
+    })
 }
 
 /// "Indexing C: 45%…", or without a percentage while the total isn't known.
@@ -624,6 +710,31 @@ impl StatusBar {
         )
     }
 
+    /// Copy paths, for several selected items.
+    fn copy_paths_button(t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        Button::new("status-bar-copy-paths")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(t.foreground.opacity(0.06))
+                    .foreground(t.foreground.opacity(0.85))
+                    .hover(t.accent)
+                    .active(t.accent),
+            )
+            .compact()
+            .tooltip(t!("Copy selected paths (Ctrl+Shift+C)"))
+            .accessibility_label(t!("Copy paths"))
+            .on_click(cx.listener(|this, _, window, cx| this.copy_paths(window, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .text_size(theme::size::XXS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon(IconName::ClipboardCopy).size_3())
+                    .child(t!("Copy paths")),
+            )
+    }
+
     /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
     /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
     /// size and the files inside roll from, once they are known.
@@ -636,7 +747,7 @@ impl StatusBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         // Beside the island, with little room, the words start at the selection.
-        let brief = wide.docked && !wide.large && s.selected > 0;
+        let brief = wide.docked && !wide.reaches(Room::Large) && s.selected > 0;
         let text: SharedString = if s.this_pc {
             drives(s.drives)
         } else if brief {
@@ -663,8 +774,8 @@ impl StatusBar {
         };
         // An archive's items, a remote's, a closed folder's and the Recycle Bin's aren't files to look into or
         // rename here.
-        let writable = s.writable && !s.this_pc;
-        let xray = (writable && s.selected == 1 && s.selected_files == 1 && wide.medium).then(|| {
+        let writable = s.rights.writable && !s.this_pc;
+        let xray = (writable && s.selected == 1 && s.selected_files == 1 && wide.reaches(Room::Medium)).then(|| {
             Self::tinted(
                 "status-bar-xray",
                 IconName::FingerprintPattern,
@@ -676,7 +787,7 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.xray(window, cx)))
         });
-        let rename = (writable && s.selected > 1 && wide.medium && !wide.docked).then(|| {
+        let rename = (writable && s.selected > 1 && wide.reaches(Room::Medium) && !wide.docked).then(|| {
             Self::tinted(
                 "status-bar-rename",
                 IconName::PenLine,
@@ -688,7 +799,7 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.rename(window, cx)))
         });
-        let zip = (writable && s.selected > 1 && wide.large && !wide.docked).then(|| {
+        let zip = (writable && s.selected > 1 && wide.reaches(Room::Large) && !wide.docked).then(|| {
             Self::tinted(
                 "status-bar-zip",
                 IconName::FileArchive,
@@ -700,29 +811,8 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.zip(window, cx)))
         });
-        let copy = (!s.this_pc && s.selected > 1 && wide.extra_large && !wide.docked).then(|| {
-            Button::new("status-bar-copy-paths")
-                .custom(
-                    ButtonCustomVariant::new(cx)
-                        .color(t.foreground.opacity(0.06))
-                        .foreground(t.foreground.opacity(0.85))
-                        .hover(t.accent)
-                        .active(t.accent),
-                )
-                .compact()
-                .tooltip(t!("Copy selected paths (Ctrl+Shift+C)"))
-                .accessibility_label(t!("Copy paths"))
-                .on_click(cx.listener(|this, _, window, cx| this.copy_paths(window, cx)))
-                .child(
-                    row_start()
-                        .items_center()
-                        .gap(space(1.))
-                        .text_size(theme::size::XXS)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(icon(IconName::ClipboardCopy).size_3())
-                        .child(t!("Copy paths")),
-                )
-        });
+        let copy = (!s.this_pc && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.docked)
+            .then(|| Self::copy_paths_button(t, cx));
         row_start()
             .flex_none()
             .items_center()
@@ -758,7 +848,11 @@ impl StatusBar {
     ) -> Option<AnyElement> {
         // Beside the island the end folds as the island does, words first, down to a picture; alone, the bar
         // drops its end in a very narrow window.
-        let fits = if wide.docked { wide.words } else { wide.two_xs };
+        let fits = if wide.docked {
+            wide.words
+        } else {
+            wide.reaches(Room::TwoXs)
+        };
         if !s.this_pc && !fits {
             return None;
         }
@@ -780,11 +874,15 @@ impl StatusBar {
             row_start()
                 .items_center()
                 .gap(space(1.))
-                .children(wide.medium.then(|| scanning.map(|v| indexing_line(v, t))).flatten())
+                .children(
+                    wide.reaches(Room::Medium)
+                        .then(|| scanning.map(|v| indexing_line(v, t)))
+                        .flatten(),
+                )
                 .children(find.running.then(|| spinner(t)))
                 .child(div().child(summary::search_text(find)))
                 .children(thumbs.and_then(|th| thumbs_piece(th, wide, t)))
-                .children((fd_offer && wide.large).then(|| self.turn_on_button(t, cx)))
+                .children((fd_offer && wide.reaches(Room::Large)).then(|| self.turn_on_button(t, cx)))
                 .into_any_element()
         } else if let Some(line) = self.usage_line(cx) {
             // The tab shows its disk usage map: how it was mapped, instead of how the folder was read.
@@ -797,14 +895,18 @@ impl StatusBar {
             row_start()
                 .items_center()
                 .gap(space(1.))
-                .children(wide.medium.then(|| scanning.map(|v| indexing_line(v, t))).flatten())
+                .children(
+                    wide.reaches(Room::Medium)
+                        .then(|| scanning.map(|v| indexing_line(v, t)))
+                        .flatten(),
+                )
                 .into_any_element()
         };
 
         // What is happening to the folder, before the work line, where there is room for it.
-        let room = if !wide.docked || wide.medium {
+        let room = if !wide.docked || wide.reaches(Room::Medium) {
             ChipRoom::Whole
-        } else if wide.two_xs {
+        } else if wide.reaches(Room::TwoXs) {
             ChipRoom::Short
         } else {
             ChipRoom::Picture
@@ -829,7 +931,7 @@ impl StatusBar {
                 .whitespace_nowrap()
                 // With little room the chip stands in for how the folder was read: what is happening now
                 // matters more than how long the listing took.
-                .children(((chip.is_none() && frozen.is_none()) || wide.large).then_some(content))
+                .children(((chip.is_none() && frozen.is_none()) || wide.reaches(Room::Large)).then_some(content))
                 .children(frozen)
                 .children(chip)
                 .into_any_element(),
@@ -1055,7 +1157,10 @@ impl StatusBar {
                     .items_center()
                     .gap(space(1.))
                     .child(icon(IconName::FileArchive).size_3().text_color(t.warning).flex_none())
-                    .children(wide.large.then(|| div().child(crate::kit::rtl_line(lead.clone()))))
+                    .children(
+                        wide.reaches(Room::Large)
+                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                    )
                     .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
                     .into_any_element(),
             ),
@@ -1065,7 +1170,10 @@ impl StatusBar {
                     .items_center()
                     .gap(space(1.))
                     .child(icon(IconName::FolderLock).size_3().text_color(t.warning).flex_none())
-                    .children(wide.large.then(|| div().child(crate::kit::rtl_line(lead.clone()))))
+                    .children(
+                        wide.reaches(Room::Large)
+                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                    )
                     .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
                     .into_any_element(),
             ),
@@ -1076,7 +1184,10 @@ impl StatusBar {
                 title,
             } => {
                 // From the xl width on: how the folder sizes were measured.
-                let sized = sized.as_ref().filter(|_| wide.extra_large).map(Self::sized_piece);
+                let sized = sized
+                    .as_ref()
+                    .filter(|_| wide.reaches(Room::ExtraLarge))
+                    .map(Self::sized_piece);
                 (
                     Some(title.clone()),
                     row_start()
@@ -1084,7 +1195,10 @@ impl StatusBar {
                         .gap(space(1.))
                         .child(icon(IconName::Zap).size_3().flex_none())
                         // "عُرض خلال 77 ms" as its own right-to-left line, or its time lands first.
-                        .children(wide.large.then(|| div().child(crate::kit::rtl_line(lead.clone()))))
+                        .children(
+                            wide.reaches(Room::Large)
+                                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                        )
                         .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
                         .children(sized)
                         .into_any_element(),
@@ -1128,7 +1242,11 @@ impl StatusBar {
                     .overflow_hidden()
                     // The bar's own letters, not the kit's button's: both ends of the dock read as one line.
                     .text_size(theme::size::XS)
-                    .children(wide.medium.then(|| scanning.map(|v| indexing_line(v, t))).flatten())
+                    .children(
+                        wide.reaches(Room::Medium)
+                            .then(|| scanning.map(|v| indexing_line(v, t)))
+                            .flatten(),
+                    )
                     .child(pieces)
                     .children(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
             );
@@ -1184,9 +1302,8 @@ impl StatusBar {
             .into_any_element()
     }
 
-    /// "What's in this folder": the breakdown by kind, filter chips, and how long showing the folder took. It opens
-    /// above the bar, at the end edge.
-    fn details(&self, s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// The folder's make-up as one bar of its kinds, each a click that filters to it.
+    fn spectrum_bar(&self, s: &Summary, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
         let total: usize = s.spectrum.iter().map(|c| c.count).sum::<usize>().max(1);
 
         // Built now, not lazily: the segments and the chips both need `cx`.
@@ -1232,14 +1349,46 @@ impl StatusBar {
                 }
             })
             .collect();
-        let bar = row_start()
+        row_start()
             .h(space(2.))
             .w_full()
             .gap(space(0.5))
             .rounded_full()
             .overflow_hidden()
             .bg(t.muted)
-            .children(segments);
+            .children(segments)
+    }
+
+    /// The button that takes the kind filter off.
+    fn show_everything_button(t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        Button::new("status-show-everything")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(tint(t.primary, 0.12))
+                    .foreground(t.primary)
+                    .hover(tint(t.primary, 0.2))
+                    .active(tint(t.primary, 0.2)),
+            )
+            .compact()
+            .w_full()
+            .accessibility_label(t!("Show everything again"))
+            .on_click(cx.listener(|this, _, _, cx| this.show_everything(cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .justify_center()
+                    .gap(space(1.5))
+                    .text_size(theme::size::XXS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon(IconName::ListFilter).size_3())
+                    .child(t!("Show everything again")),
+            )
+    }
+
+    /// "What's in this folder": the breakdown by kind, filter chips, and how long showing the folder took. It opens
+    /// above the bar, at the end edge.
+    fn details(&self, s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let bar = self.spectrum_bar(s, t, cx);
 
         let chips: Vec<AnyElement> = s
             .spectrum
@@ -1249,88 +1398,10 @@ impl StatusBar {
             .map(|(i, category)| Self::chip(i, category, &s.filter, t, cx))
             .collect();
 
-        let show_all = (!s.filter.is_empty()).then(|| {
-            Button::new("status-show-everything")
-                .custom(
-                    ButtonCustomVariant::new(cx)
-                        .color(tint(t.primary, 0.12))
-                        .foreground(t.primary)
-                        .hover(tint(t.primary, 0.2))
-                        .active(tint(t.primary, 0.2)),
-                )
-                .compact()
-                .w_full()
-                .accessibility_label(t!("Show everything again"))
-                .on_click(cx.listener(|this, _, _, cx| this.show_everything(cx)))
-                .child(
-                    row_start()
-                        .items_center()
-                        .justify_center()
-                        .gap(space(1.5))
-                        .text_size(theme::size::XXS)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(icon(IconName::ListFilter).size_3())
-                        .child(t!("Show everything again")),
-                )
-        });
+        let show_all = (!s.filter.is_empty()).then(|| Self::show_everything_button(t, cx));
 
         // Folder read, on screen and folder sizes, then the thumbnails.
-        let mut stage_rows = stages(s);
-        stage_rows.extend(thumbs.and_then(thumbs_stage));
-        let max_ms = stage_rows.iter().map(|stage| stage.ms).fold(1.0_f64, f64::max);
-        let timing = (!stage_rows.is_empty()).then(|| {
-            col()
-                .gap(space(1.5))
-                .pt(space(2.5))
-                .border_t_1()
-                .border_color(t.border)
-                .child(
-                    row_start()
-                        .items_center()
-                        .gap(space(1.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(icon(IconName::Zap).size_3p5().text_color(t.primary))
-                        .child(t!("How long it took")),
-                )
-                .children(stage_rows.iter().enumerate().map(|(i, stage)| {
-                    let line = format!("{} · {}", stage.label, stage.detail);
-                    let time = glint_model::format::format_duration(stage.ms);
-                    let fraction = glint_model::num::nearest_f32((stage.ms / max_ms).clamp(0.06, 1.0));
-                    col()
-                        .id(("status-stage", i))
-                        .role(Role::Group)
-                        .aria_label(format!("{line}: {time}"))
-                        .test_support()
-                        .gap(space(0.5))
-                        .child(
-                            row_start()
-                                .justify_between()
-                                .text_size(theme::size::XXS)
-                                .child(div().text_color(t.muted_foreground).child(line))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(t.popover_foreground)
-                                        .child(time),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .h(space(0.5))
-                                .w_full()
-                                .rounded_full()
-                                .overflow_hidden()
-                                .bg(t.muted)
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(gpui_kit::relative(fraction))
-                                        .rounded_full()
-                                        .bg(tint(t.primary, 0.75)),
-                                ),
-                        )
-                }))
-        });
+        let timing = timing_block(s, thumbs, t);
 
         let header = row_start()
             .justify_between()
@@ -1440,7 +1511,7 @@ fn spinner(t: &theme::Tokens) -> AnyElement {
 /// The thumbnails' line in the folder's work button: "· 12 thumbnails in 3.2 ms", with its title on hover, or
 /// "· 5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
 fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement> {
-    if !wide.large {
+    if !wide.reaches(Room::Large) {
         return None;
     }
     let line = thumbs_line(th);

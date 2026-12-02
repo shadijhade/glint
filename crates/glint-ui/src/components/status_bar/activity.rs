@@ -264,24 +264,15 @@ impl StatusBar {
         cx.notify();
     }
 
-    /// The popover: it opens above the bar at its end edge, as "What's in this folder" does.
-    pub(super) fn activity_popover(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let now = now_ms();
-        let tab = self.summary.tab;
-        let (frozen, can) = {
-            let explorer = self.explorer.read(cx);
-            (
-                tab.is_some_and(|tab| explorer.is_frozen(tab)),
-                tab.is_some_and(|tab| explorer.can_freeze(Some(tab))),
-            )
-        };
+    /// The popover's title, and how many files are being written.
+    fn popover_header(&self, t: &theme::Tokens) -> Div {
         let count = self.feed.items.len() + self.feed.more;
         let counted: SharedString = if count == 1 {
             t!("1 file being written")
         } else {
             t!("{count} files being written", count = count)
         };
-        let header = row_start()
+        row_start()
             .justify_between()
             .items_center()
             .gap(space(2.))
@@ -303,8 +294,11 @@ impl StatusBar {
                     .text_size(theme::size::XXS)
                     .text_color(t.muted_foreground)
                     .child(counted),
-            );
+            )
+    }
 
+    /// The files being written, or a line saying there are none.
+    fn written_list(&self, now: i64, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let rows: Vec<AnyElement> = self
             .feed
             .items
@@ -312,7 +306,7 @@ impl StatusBar {
             .enumerate()
             .map(|(i, item)| Self::written_row(i, item, now, t, cx))
             .collect();
-        let body = if rows.is_empty() {
+        if rows.is_empty() {
             div()
                 .id("activity-empty")
                 .role(Role::Status)
@@ -332,16 +326,12 @@ impl StatusBar {
                 .gap(space(0.5))
                 .children(rows)
                 .into_any_element()
-        };
-        let more = (self.feed.more > 0).then(|| {
-            div()
-                .px(space(2.))
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground)
-                .child(t!("and {count} more", count = self.feed.more))
-        });
+        }
+    }
 
-        let freeze = row_start()
+    /// The Freeze order switch, with what it does.
+    fn freeze_row(frozen: bool, can: bool, tab: Option<TabId>, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        row_start()
             .items_center()
             .justify_between()
             .gap(space(3.))
@@ -371,8 +361,12 @@ impl StatusBar {
                     .disabled(!can && !frozen)
                     .accessibility_label(t!("Freeze order"))
                     .on_click(cx.listener(move |this, on: &bool, _, cx| this.freeze_from_popover(*on, tab, cx))),
-            );
-        let recent = Button::new("activity-recent")
+            )
+    }
+
+    /// The button that opens the recent changes of the folder.
+    fn recent_button(t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        Button::new("activity-recent")
             .custom(
                 ButtonCustomVariant::new(cx)
                     .color(super::tint(t.primary, 0.12))
@@ -400,7 +394,33 @@ impl StatusBar {
                     .font_weight(FontWeight::MEDIUM)
                     .child(icon(IconName::ScrollText).size_3())
                     .child(t!("Recent changes")),
-            );
+            )
+    }
+
+    /// The popover: it opens above the bar at its end edge, as "What's in this folder" does.
+    pub(super) fn activity_popover(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let now = now_ms();
+        let tab = self.summary.tab;
+        let (frozen, can) = {
+            let explorer = self.explorer.read(cx);
+            (
+                tab.is_some_and(|tab| explorer.is_frozen(tab)),
+                tab.is_some_and(|tab| explorer.can_freeze(Some(tab))),
+            )
+        };
+        let header = self.popover_header(t);
+
+        let body = self.written_list(now, t, cx);
+        let more = (self.feed.more > 0).then(|| {
+            div()
+                .px(space(2.))
+                .text_size(theme::size::XXS)
+                .text_color(t.muted_foreground)
+                .child(t!("and {count} more", count = self.feed.more))
+        });
+
+        let freeze = Self::freeze_row(frozen, can, tab, t, cx);
+        let recent = Self::recent_button(t, cx);
 
         col()
             .id("status-activity")

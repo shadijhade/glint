@@ -799,12 +799,46 @@ impl TextPane {
     /// The toolbar under the names: what changed, how it was compared, the options, Find and the change list's
     /// next and previous.
     fn toolbar(&self, analysis: &Analysis, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let model = self.model.read(cx);
-        let options = model.options();
+        let options = self.model.read(cx).options();
         let blocks = analysis.blocks.len();
-        let engine_difftastic = analysis.compare.engine == "difftastic";
+        // Difftastic: offered when it isn't there; its AST switch is shown once it is.
+        let tool = self.tools.as_ref().and_then(|tools| {
+            let read = tools.read(cx);
+            let info = read.tool("difftastic")?;
+            Some((tools.clone(), info.origin.is_some(), read.busy("difftastic").is_some()))
+        });
+        let with_difftastic = tool.as_ref().is_some_and(|(_, installed, _)| *installed);
+        let install = tool
+            .filter(|(_, installed, _)| !installed && analysis.compare.engine == "lines")
+            .map(|(tools, _, busy)| Self::install_difftastic(tools, busy));
 
-        let summary: AnyElement = if blocks > 0 {
+        row_start()
+            .id("compare-toolbar")
+            .role(Role::Toolbar)
+            .aria_label(t!("Comparison"))
+            .test_support()
+            .w_full()
+            .h(space(9.))
+            .flex_none()
+            .gap(space(2.))
+            .px(space(3.5))
+            .border_b_1()
+            .border_color(t.border)
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(Self::change_summary(analysis, t))
+            .child(Self::engine_info(analysis))
+            .children(install)
+            .child(self.filters(t, cx))
+            .child(self.option_buttons(options, with_difftastic))
+            .child(div().flex_1())
+            .child(self.change_nav(blocks, cx))
+    }
+
+    /// What changed in numbers, or that the two are the same.
+    fn change_summary(analysis: &Analysis, t: &theme::Tokens) -> AnyElement {
+        let blocks = analysis.blocks.len();
+        if blocks > 0 {
             let changes = plural(blocks, "change");
             let removed = format!("−{}", format_count(analysis.removed));
             let added = format!("+{}", format_count(analysis.added));
@@ -824,7 +858,7 @@ impl TextPane {
                 .child(lines)
                 .into_any_element()
         } else {
-            let text = if engine_difftastic {
+            let text = if analysis.compare.engine == "difftastic" {
                 t!("The same code")
             } else {
                 t!("The same text")
@@ -841,9 +875,13 @@ impl TextPane {
                 .child(icon(IconName::CircleCheck).size_3p5().text_color(t.success))
                 .child(text)
                 .into_any_element()
-        };
+        }
+    }
 
-        let engine = if engine_difftastic {
+    /// How the files were compared, and how long it took.
+    fn engine_info(analysis: &Analysis) -> impl IntoElement {
+        let difftastic = analysis.compare.engine == "difftastic";
+        let engine = if difftastic {
             match &analysis.compare.language {
                 Some(language) => t!("Difftastic, as {language}", language = language.clone()),
                 None => "Difftastic".into(),
@@ -851,12 +889,12 @@ impl TextPane {
         } else {
             t!("line by line")
         };
-        let engine_tip = if engine_difftastic {
+        let engine_tip = if difftastic {
             t!("Difftastic compared them by the code's structure: a change of layout alone isn't one")
         } else {
             t!("Compared line by line with intra-line word & character highlighting")
         };
-        let engine_info = div()
+        div()
             .id("compare-engine")
             .truncate()
             .min_w_0()
@@ -865,34 +903,29 @@ impl TextPane {
                 "· {engine} in {time}",
                 engine = engine,
                 time = format_duration(analysis.compare.elapsed)
-            ));
+            ))
+    }
 
-        // Difftastic: offered when it isn't there; its AST switch is shown once it is.
-        let tool = self.tools.as_ref().and_then(|tools| {
-            let read = tools.read(cx);
-            let info = read.tool("difftastic")?;
-            Some((tools.clone(), info.origin.is_some(), read.busy("difftastic").is_some()))
-        });
-        let with_difftastic = tool.as_ref().is_some_and(|(_, installed, _)| *installed);
-        let install = tool
-            .filter(|(_, installed, _)| !installed && analysis.compare.engine == "lines")
-            .map(|(tools, _, busy)| {
-                Button::new("compare-difftastic")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Download)
-                    .label("Difftastic")
-                    .loading(busy)
-                    .disabled(busy)
-                    .tooltip(t!(
-                        "Difftastic compares code by its structure: what changed in it, not its layout. It installs with winget."
-                    ))
-                    .on_click(move |_, window, cx| {
-                        tools.update(cx, |tools, cx| tools.install("difftastic".to_string(), window, cx));
-                    })
-            });
+    /// The button that installs Difftastic through the tools page.
+    fn install_difftastic(tools: Entity<Tools>, busy: bool) -> impl IntoElement {
+        Button::new("compare-difftastic")
+            .ghost()
+            .xsmall()
+            .icon(IconName::Download)
+            .label("Difftastic")
+            .loading(busy)
+            .disabled(busy)
+            .tooltip(t!(
+                "Difftastic compares code by its structure: what changed in it, not its layout. It installs with winget."
+            ))
+            .on_click(move |_, window, cx| {
+                tools.update(cx, |tools, cx| tools.install("difftastic".to_string(), window, cx));
+            })
+    }
 
-        let filters = pill(t)
+    /// The row filter: all rows, the changes with their context, or the changes alone.
+    fn filters(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        pill(t)
             .id("compare-filters")
             .role(Role::Group)
             .aria_label(t!("Rows to show"))
@@ -915,8 +948,11 @@ impl TextPane {
                         .accessibility_label(label)
                         .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
                 }),
-            );
+            )
+    }
 
+    /// The whitespace, case and AST switches.
+    fn option_buttons(&self, options: CompareOptions, with_difftastic: bool) -> impl IntoElement + use<> {
         let (ws_label, ws_tip, ws_next) = match options.ignore_whitespace {
             IgnoreWhitespace::None => (
                 t!("WS: Exact"),
@@ -1002,6 +1038,11 @@ impl TextPane {
                 })
         });
 
+        row_start().gap(space(1.)).child(ws).child(case).children(ast)
+    }
+
+    /// Find, the position among the changes, and the previous and next change.
+    fn change_nav(&self, blocks: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let find = Button::new("compare-find")
             .ghost()
             .xsmall()
@@ -1052,33 +1093,11 @@ impl TextPane {
             }));
 
         row_start()
-            .id("compare-toolbar")
-            .role(Role::Toolbar)
-            .aria_label(t!("Comparison"))
-            .test_support()
-            .w_full()
-            .h(space(9.))
-            .flex_none()
-            .gap(space(2.))
-            .px(space(3.5))
-            .border_b_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .text_color(t.muted_foreground)
-            .child(summary)
-            .child(engine_info)
-            .children(install)
-            .child(filters)
-            .child(row_start().gap(space(1.)).child(ws).child(case).children(ast))
-            .child(div().flex_1())
-            .child(
-                row_start()
-                    .gap(space(1.))
-                    .child(find)
-                    .children(counter)
-                    .child(previous)
-                    .child(next),
-            )
+            .gap(space(1.))
+            .child(find)
+            .children(counter)
+            .child(previous)
+            .child(next)
     }
 
     /// The find box's bar (`Inline search bar`).

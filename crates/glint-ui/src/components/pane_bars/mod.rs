@@ -46,6 +46,17 @@ use std::ops::Range;
 
 // ---- What a bar says ------------------------------------------------------------------------------------------
 
+/// How a search is going.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Outcome {
+    /// The search is still running.
+    pub running: bool,
+    /// Nothing matched as typed: these are close matches.
+    pub fuzzy: bool,
+    /// The search stopped at the result limit.
+    pub limited: bool,
+}
+
 /// What the search bar of a pane says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchInfo {
@@ -54,12 +65,8 @@ pub struct SearchInfo {
     pub query: String,
     /// The folder searched (with its subfolders); This PC (empty) searches every drive.
     pub scope: String,
-    /// The search is still running.
-    pub running: bool,
-    /// Nothing matched as typed: these are close matches.
-    pub fuzzy: bool,
-    /// The search stopped at the result limit.
-    pub limited: bool,
+    /// How the search is going.
+    pub outcome: Outcome,
     /// The search is in the sidebar already.
     pub saved: bool,
     /// Settings' result limit, for "Stopped at N" (0 when there is none).
@@ -123,11 +130,13 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
             tab: tab.id,
             query: find.query.clone(),
             scope: find.scope.clone(),
-            // By name or inside the files: Stop ends both.
-            running: find.running || find.inside.running,
-            // "Close matches" is about names: not said when the only results are files found by their contents.
-            fuzzy: find.fuzzy && find.entries.len() > find.inside.only.len(),
-            limited: find.limited,
+            outcome: Outcome {
+                // By name or inside the files: Stop ends both.
+                running: find.running || find.inside.running,
+                // "Close matches" is about names: not said when the only results are files found by their contents.
+                fuzzy: find.fuzzy && find.entries.len() > find.inside.only.len(),
+                limited: find.limited,
+            },
             saved: saved
                 .iter()
                 .any(|s| s.query == find.query && s.folder.to_lowercase() == folder),
@@ -179,7 +188,7 @@ pub fn search_words(info: &SearchInfo, display: bool) -> (String, Range<usize>) 
     let scope = info.scope_name();
     let scope = if display { isolate(scope).to_string() } else { scope };
     let all = info.scope == THIS_PC;
-    let template = match (info.fuzzy, all) {
+    let template = match (info.outcome.fuzzy, all) {
         (false, true) => t!("Results for {query} in {scope}", query = MARK, scope = scope),
         (false, false) => t!(
             "Results for {query} in {scope} and its subfolders",
@@ -352,11 +361,36 @@ fn fade_in(id: impl Into<ElementId>, element: impl IntoElement + Styled + 'stati
 impl PaneBars {
     fn search_bar(&self, info: &SearchInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
-        let pane = self.pane;
-        let (plain, _) = search_words(info, false);
+        let lead = self.search_lead(info, &t);
+        let words = self.search_text(info);
+        let limit = self.limit_chip(info, &t, cx);
+        let actions = self.search_actions(info, &t, cx);
+        row_start()
+            .id(("pane-search-bar", self.pane))
+            .role(Role::Group)
+            .aria_label(t!("Search results"))
+            .test_support()
+            .flex_none()
+            .w_full()
+            .h(space(9.))
+            .gap(space(2.))
+            .px(space(3.))
+            .border_b_1()
+            .border_color(t.border)
+            .bg(t.primary.opacity(0.05))
+            .text_size(theme::size::SM)
+            .text_start()
+            .child(lead)
+            .child(words)
+            .children(limit)
+            .child(actions)
+            .into_any_element()
+    }
 
-        // The spinner and the magnifier swap in one box of one size, so the words never move.
-        let lead = if info.running {
+    /// The spinner while it runs, the magnifier after, in one box of one size.
+    fn search_lead(&self, info: &SearchInfo, t: &theme::Tokens) -> Div {
+        let pane = self.pane;
+        let lead = if info.outcome.running {
             div()
                 .id(("pane-search-spinner", pane))
                 .role(Role::Group)
@@ -369,15 +403,18 @@ impl PaneBars {
                 .child(icon(IconName::Search).size_4().text_color(t.primary))
                 .into_any_element()
         };
-        let lead = div()
+        div()
             .flex_none()
             .size_4()
             .flex()
             .items_center()
             .justify_center()
-            .child(lead);
+            .child(lead)
+    }
 
-        // “Results for” + the query in bold + the folder.
+    /// “Results for” + the query in bold + the folder.
+    fn search_text(&self, info: &SearchInfo) -> impl IntoElement {
+        let (plain, _) = search_words(info, false);
         let (text, bold) = search_words(info, true);
         let styled = StyledText::new(SharedString::from(text)).with_highlights(vec![(
             bold,
@@ -387,20 +424,25 @@ impl PaneBars {
             },
         )]);
         let mut words = div()
-            .id(("pane-search-text", pane))
+            .id(("pane-search-text", self.pane))
             .role(Role::Group)
             .aria_label(SharedString::from(plain.clone()))
             .test_support()
             .min_w_0()
             .truncate()
             .child(styled);
-        if info.fuzzy {
+        if info.outcome.fuzzy {
             let tip = t!("Nothing is named as typed: these names are a letter or two off");
             words = words.tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx));
         }
 
-        // “Stopped at N” with Show all, when the result limit was hit.
-        let limit = info.limited.then(|| {
+        words
+    }
+
+    /// "Stopped at N" with Show all, when the result limit was hit.
+    fn limit_chip(&self, info: &SearchInfo, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let pane = self.pane;
+        info.outcome.limited.then(|| {
             let n = usize::try_from(info.max_results).unwrap_or(usize::MAX);
             let said = t!("Stopped at {n}", n = format_count(n));
             let ink = Tone::Amber.bar_text(t.dark);
@@ -436,8 +478,12 @@ impl PaneBars {
                         .on_click(cx.listener(move |this, _, _, cx| this.show_all(&chosen, cx))),
                 );
             fade_in(("pane-search-limit-in", pane), chip, cx)
-        });
+        })
+    }
 
+    /// What comes and goes sits first, so Save and Close stay where they are when it does.
+    fn search_actions(&self, info: &SearchInfo, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let pane = self.pane;
         // "Inside files too", where the files' contents weren't searched unasked.
         let inside = info.inside_offered.then(|| {
             let chosen = info.clone();
@@ -469,7 +515,7 @@ impl PaneBars {
                 })
                 .on_click(cx.listener(move |_, _, _, cx| Self::save(&chosen, cx)))
         });
-        let stop = info.running.then(|| {
+        let stop = info.outcome.running.then(|| {
             let button = ghost("pane-search-stop", pane, false, cx)
                 .icon(icon(IconName::Square).size_3())
                 .label(t!("Stop"))
@@ -483,27 +529,7 @@ impl PaneBars {
             .tooltip(t!("Back to the folder (Esc)"))
             .on_click(cx.listener(move |this, _, _, cx| this.close(tab, cx)));
 
-        row_start()
-            .id(("pane-search-bar", pane))
-            .role(Role::Group)
-            .aria_label(t!("Search results"))
-            .test_support()
-            .flex_none()
-            .w_full()
-            .h(space(9.))
-            .gap(space(2.))
-            .px(space(3.))
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.primary.opacity(0.05))
-            .text_size(theme::size::SM)
-            .text_start()
-            .child(lead)
-            .child(words)
-            .children(limit)
-            // What comes and goes sits first, so Save and Close stay where they are when it does.
-            .child(end_group().children(inside).children(stop).children(save).child(close))
-            .into_any_element()
+        end_group().children(inside).children(stop).children(save).child(close)
     }
 
     /// The bar over a folder listed from instant search's index.

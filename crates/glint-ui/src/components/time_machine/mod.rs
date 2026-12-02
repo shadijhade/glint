@@ -125,12 +125,20 @@ pub enum FilterKind {
     Deleted,
 }
 
+/// What a tab is still waiting for.
+#[derive(Clone, Copy, Debug)]
+struct Loading {
+    /// The stops of the rail.
+    moments: bool,
+    /// The entries of the stop shown.
+    entries: bool,
+}
+
 #[derive(Clone, Debug)]
 struct TabState {
     folder: String,
     /// Some source has not answered yet.
-    moments_loading: bool,
-    entries_loading: bool,
+    loading: Loading,
     error: Option<String>,
     /// Chronological moments ordered oldest -> newest so scrubbing right advances toward today.
     moments: Arc<Vec<Moment>>,
@@ -154,8 +162,10 @@ impl TabState {
     fn new(folder: String) -> Self {
         Self {
             folder,
-            moments_loading: true,
-            entries_loading: false,
+            loading: Loading {
+                moments: true,
+                entries: false,
+            },
             error: None,
             moments: Arc::default(),
             selected: 0,
@@ -203,6 +213,19 @@ impl TabState {
             })
             .collect()
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many haptic detents were asked for on this thread (tests can't feel them).
+    static DETENTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// One tick of the touchpad's haptic motor: the playhead crossed a stop.
+fn detent(cx: &App) {
+    #[cfg(test)]
+    DETENTS.with(|detents| detents.set(detents.get() + 1));
+    haptics::trigger(HapticCue::ZoomDetent, state::try_settings(cx).is_none_or(|s| s.haptics));
 }
 
 /// What the streaming read of a folder's moments hands the model.
@@ -346,7 +369,7 @@ impl TimeMachineModel {
             Feed::Done(res) => {
                 let mut start = None;
                 if let Some(state) = self.tabs.get_mut(&tab) {
-                    state.moments_loading = false;
+                    state.loading.moments = false;
                     if state.moments.is_empty() {
                         state.entries = Arc::default();
                         if let Err(err) = res {
@@ -409,7 +432,7 @@ impl TimeMachineModel {
         let Some(moment) = state.moments.get(index).cloned() else {
             return;
         };
-        let reading = state.entries_loading && !(state.deferred && delay.is_none());
+        let reading = state.loading.entries && !(state.deferred && delay.is_none());
         if state.started && state.selected == index && (reading || !state.entries.is_empty()) {
             return;
         }
@@ -551,7 +574,7 @@ impl TimeMachineModel {
         if let Some(hit) = kept {
             // Read lately: it is on screen in this frame.
             state.entries = hit;
-            state.entries_loading = false;
+            state.loading.entries = false;
             state.deferred = false;
             cx.notify();
             if delay.is_none() {
@@ -559,7 +582,7 @@ impl TimeMachineModel {
             }
             return;
         }
-        state.entries_loading = true;
+        state.loading.entries = true;
         state.deferred = delay.is_some();
         cx.notify();
 
@@ -591,7 +614,7 @@ impl TimeMachineModel {
                     }
                     return;
                 }
-                state.entries_loading = false;
+                state.loading.entries = false;
                 state.deferred = false;
                 match res {
                     Ok(entries) => {
@@ -748,9 +771,6 @@ pub struct TimeMachineView {
     geom: Rc<RefCell<RailGeom>>,
     /// The playhead is being dragged.
     dragging: Rc<Cell<bool>>,
-    /// How many haptic detents were asked for (tests can't feel them).
-    #[cfg(test)]
-    detents: usize,
     _sub: Subscription,
 }
 
@@ -772,8 +792,6 @@ impl TimeMachineView {
             scroll: UniformListScrollHandle::new(),
             geom: Rc::default(),
             dragging: Rc::default(),
-            #[cfg(test)]
-            detents: 0,
             _sub: sub,
         }
     }
@@ -792,25 +810,12 @@ impl TimeMachineView {
         }
     }
 
-    /// One tick of the touchpad's haptic motor: the playhead crossed a stop.
-    #[cfg_attr(
-        not(test),
-        expect(clippy::unused_self, reason = "the test build counts the detents on the view")
-    )]
-    fn detent(&mut self, cx: &mut Context<Self>) {
-        #[cfg(test)]
-        {
-            self.detents += 1;
-        }
-        haptics::trigger(HapticCue::ZoomDetent, state::try_settings(cx).is_none_or(|s| s.haptics));
-    }
-
     fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
         let Some(tab) = self.tab_id(cx) else {
             return;
         };
         if shared(cx).update(cx, |m, cx| m.step_moment(tab, delta, None, cx)) {
-            self.detent(cx);
+            detent(cx);
         }
     }
 
@@ -819,7 +824,7 @@ impl TimeMachineView {
             return;
         };
         if shared(cx).update(cx, |m, cx| m.jump_moment(tab, oldest, cx)) {
-            self.detent(cx);
+            detent(cx);
         }
     }
 
@@ -853,7 +858,7 @@ impl TimeMachineView {
         }
         let delay = dragging.then_some(DRAG_SETTLE);
         model.update(cx, |m, cx| m.select_with(tab, target, delay, cx));
-        self.detent(cx);
+        detent(cx);
     }
 
     fn end_drag(&mut self, cx: &mut Context<Self>) {
@@ -1018,33 +1023,42 @@ fn pill(
         .accessibility_label(label)
 }
 
-impl Render for TimeMachineView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(tab_id) = self.tab_id(cx) else {
-            return div().into_any_element();
-        };
-        if !visible(cx, tab_id) {
-            return div().into_any_element();
-        }
-        let model = shared(cx);
-        let state = model.read(cx).tabs.get(&tab_id).cloned();
-        let Some(state) = state else {
-            return div().into_any_element();
-        };
+/// Where on the rail a stop at `place` (0 for the oldest, 1 for the newest) is: in a right-to-left window the oldest
+/// is at the right.
+fn along(rtl: bool, place: f32) -> f32 {
+    if rtl { 1.0 - place } else { place }
+}
 
-        let t = theme::tokens(cx).clone();
-        let lang = i18n::language();
-        let rtl = i18n::is_rtl();
-        let now_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+/// A centered icon, a line and a smaller one under it, where the entries would be.
+fn notice(glyph: IconName, title: SharedString, detail: SharedString, t: &theme::Tokens) -> AnyElement {
+    col()
+        .flex_1()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap(space(2.))
+        .px(space(6.))
+        .child(icon(glyph).size_8().text_color(t.muted_foreground))
+        .child(
+            div()
+                .text_size(theme::size::SM)
+                .font_weight(FontWeight::MEDIUM)
+                .child(title),
+        )
+        .child(
+            div()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(detail),
+        )
+        .into_any_element()
+}
 
-        let selected = state.selected_moment().cloned();
-        let (deleted_n, modified_n, unchanged_n) = summarize_entries(&state.entries);
-        let filtered_idx = state.filtered_entries();
-
+impl TimeMachineView {
+    /// The panel's title with the folder, the buttons that step through the snapshots, and Close.
+    fn header(state: &TabState, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let none = state.moments.is_empty();
-        let header = panel_header(
+        panel_header(
             Header {
                 close_id: "tm-close".into(),
                 glyph: IconName::RotateCcwClock,
@@ -1073,12 +1087,15 @@ impl Render for TimeMachineView {
                 close_name: None,
             },
             cx.listener(|this, _, _, cx| this.close(cx)),
-            &t,
-        );
+            t,
+        )
+        .into_any_element()
+    }
 
-        // The timeline: source chips, the sparkline, the rail with its playhead, and the stop's line.
-        let scrubber = if state.moments.is_empty() && state.moments_loading {
-            row_start()
+    /// The timeline: source chips, the sparkline, the rail with its playhead, and the stop's line.
+    fn scrubber(&self, state: &TabState, t: &theme::Tokens, now_ms: i64, cx: &mut Context<Self>) -> AnyElement {
+        if state.moments.is_empty() && state.loading.moments {
+            return row_start()
                 .w_full()
                 .px(space(4.))
                 .py(space(3.))
@@ -1088,100 +1105,153 @@ impl Render for TimeMachineView {
                 .border_color(t.stroke)
                 .child(Spinner::new().color(t.primary))
                 .child(div().text_size(theme::size::XS).child(t!("Scanning snapshots…")))
-                .into_any_element()
-        } else if state.moments.is_empty() {
+                .into_any_element();
+        }
+        if state.moments.is_empty() {
             // Nothing found: the body says so once, in its own words.
-            div().into_any_element()
+            return div().into_any_element();
+        }
+        let visible_ix = state.visible();
+        let times: Vec<i64> = visible_ix.iter().map(|&i| state.moments[i].timestamp_ms).collect();
+        let width = f32::from(self.geom.borrow().bounds.size.width);
+        let gap = if width > 1.0 {
+            (10.0 / width).max(0.002)
         } else {
-            let visible_ix = state.visible();
-            let times: Vec<i64> = visible_ix.iter().map(|&i| state.moments[i].timestamp_ms).collect();
-            let width = f32::from(self.geom.borrow().bounds.size.width);
-            let gap = if width > 1.0 {
-                (10.0 / width).max(0.002)
-            } else {
-                rail::MIN_GAP
-            };
-            let places = rail::positions(&times, gap);
-            let bars = rail::density(&times);
-            {
-                let mut geom = self.geom.borrow_mut();
-                geom.positions.clone_from(&places);
-                geom.visible.clone_from(&visible_ix);
-            }
-            // The rail's start edge is the oldest stop; in a right-to-left window the oldest is at the right.
-            let place = |p: f32| if rtl { 1.0 - p } else { p };
-
-            // The chips: which sources' stops the rail shows.
-            let present = state.sources_present();
-            let chips = (present.len() > 1).then(|| {
-                let mut row = row_start().items_center().gap(space(1.5)).flex_wrap().child(
-                    pill("tm-source-all", t!("All"), state.source_filter.is_none(), None, &t, cx)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(tab) = this.tab_id(cx) {
-                                shared(cx).update(cx, |m, cx| m.set_source_filter(tab, None, cx));
-                            }
-                        }))
-                        .child(div().px(space(1.5)).text_size(theme::size::XS).child(t!("All"))),
-                );
-                for (n, source) in present.iter().copied().enumerate() {
-                    let color = rail::source_color(source, &t);
-                    let label = source_label(source);
-                    let count = state.moments.iter().filter(|m| m.source == source).count();
-                    row = row.child(
-                        pill(
-                            ("tm-source", n),
-                            label.clone(),
-                            state.source_filter == Some(source),
-                            Some(color),
-                            &t,
-                            cx,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(tab) = this.tab_id(cx) {
-                                shared(cx).update(cx, |m, cx| m.set_source_filter(tab, Some(source), cx));
-                            }
-                        }))
-                        .child(
+            rail::MIN_GAP
+        };
+        let places = rail::positions(&times, gap);
+        let bars = rail::density(&times);
+        {
+            let mut geom = self.geom.borrow_mut();
+            geom.positions.clone_from(&places);
+            geom.visible.clone_from(&visible_ix);
+        }
+        let chips = Self::source_chips(state, t, cx);
+        let rail_box = self.rail_box(state, &visible_ix, &places, t, now_ms, cx);
+        col()
+            .w_full()
+            .px(space(4.))
+            .py(space(2.5))
+            .gap(space(1.5))
+            .border_b_1()
+            .border_color(t.stroke)
+            .child(
+                row_start()
+                    .w_full()
+                    .min_h(space(6.))
+                    .items_center()
+                    .justify_between()
+                    .gap(space(2.))
+                    .children(chips)
+                    .when(state.loading.moments, |r| {
+                        r.child(
                             row_start()
                                 .items_center()
-                                .gap(space(1.))
-                                .px(space(1.5))
-                                .child(div().size(px(7.)).rounded_full().bg(color))
-                                .child(div().text_size(theme::size::XS).child(label))
+                                .gap(space(1.5))
+                                .child(Spinner::new().color(t.muted_foreground))
                                 .child(
                                     div()
                                         .text_size(theme::size::XS)
                                         .text_color(t.muted_foreground)
-                                        .child(format_count(count)),
+                                        .child(t!("Still looking for more…")),
                                 ),
-                        ),
-                    );
-                }
-                row
-            });
+                        )
+                    }),
+            )
+            .child(Self::sparkline(&bars, t))
+            .child(rail_box)
+            .when_some(state.selected_moment().cloned(), |bar, m| {
+                bar.child(Self::stop_line(state, &m, t, cx))
+            })
+            .into_any_element()
+    }
 
-            // The sparkline of how crowded the history is, drawn quietly over the rail.
-            let sparkline = row_start()
-                .w_full()
-                .h(px(16.))
-                .items_end()
-                .children(bars.iter().enumerate().map(|(i, v)| {
-                    div()
-                        .id(("tm-bar", i))
-                        .flex_1()
-                        .mx(px(0.5))
-                        .h(px((2.0 + v * 14.0).min(16.0)))
-                        .rounded_t(px(1.))
-                        .bg(t.muted_foreground.opacity(0.16 + 0.22 * v))
-                }));
+    /// The chips: which sources' stops the rail shows.
+    fn source_chips(state: &TabState, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<Div> {
+        let present = state.sources_present();
+        (present.len() > 1).then(|| {
+            let mut row = row_start().items_center().gap(space(1.5)).flex_wrap().child(
+                pill("tm-source-all", t!("All"), state.source_filter.is_none(), None, t, cx)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(tab) = this.tab_id(cx) {
+                            shared(cx).update(cx, |m, cx| m.set_source_filter(tab, None, cx));
+                        }
+                    }))
+                    .child(div().px(space(1.5)).text_size(theme::size::XS).child(t!("All"))),
+            );
+            for (n, source) in present.iter().copied().enumerate() {
+                let color = rail::source_color(source, t);
+                let label = source_label(source);
+                let count = state.moments.iter().filter(|m| m.source == source).count();
+                row = row.child(
+                    pill(
+                        ("tm-source", n),
+                        label.clone(),
+                        state.source_filter == Some(source),
+                        Some(color),
+                        t,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(tab) = this.tab_id(cx) {
+                            shared(cx).update(cx, |m, cx| m.set_source_filter(tab, Some(source), cx));
+                        }
+                    }))
+                    .child(
+                        row_start()
+                            .items_center()
+                            .gap(space(1.))
+                            .px(space(1.5))
+                            .child(div().size(px(7.)).rounded_full().bg(color))
+                            .child(div().text_size(theme::size::XS).child(label))
+                            .child(
+                                div()
+                                    .text_size(theme::size::XS)
+                                    .text_color(t.muted_foreground)
+                                    .child(format_count(count)),
+                            ),
+                    ),
+                );
+            }
+            row
+        })
+    }
 
-            let geom = self.geom.clone();
-            let dragging = self.dragging.clone();
-            let drag_move = self.dragging.clone();
-            let ticks = visible_ix.iter().enumerate().map(|(v, &mi)| {
+    /// The sparkline of how crowded the history is, drawn quietly over the rail.
+    fn sparkline(bars: &[f32], t: &theme::Tokens) -> Div {
+        row_start()
+            .w_full()
+            .h(px(16.))
+            .items_end()
+            .children(bars.iter().enumerate().map(|(i, v)| {
+                div()
+                    .id(("tm-bar", i))
+                    .flex_1()
+                    .mx(px(0.5))
+                    .h(px((2.0 + v * 14.0).min(16.0)))
+                    .rounded_t(px(1.))
+                    .bg(t.muted_foreground.opacity(0.16 + 0.22 * v))
+            }))
+    }
+
+    /// The stops on the rail, each a button.
+    fn ticks(
+        state: &TabState,
+        visible_ix: &[usize],
+        places: &[f32],
+        t: &theme::Tokens,
+        now_ms: i64,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let lang = i18n::language();
+        let rtl = i18n::is_rtl();
+        visible_ix
+            .iter()
+            .enumerate()
+            .map(|(v, &mi)| {
                 let m = &state.moments[mi];
                 let active = mi == state.selected;
-                let color = rail::source_color(m.source, &t);
+                let color = rail::source_color(m.source, t);
                 let name = rail::stop_name(m, now_ms);
                 let when: SharedString = if m.timestamp_ms > 0 {
                     format_date(m.timestamp_ms, Some(now_ms), lang).into()
@@ -1195,7 +1265,7 @@ impl Render for TimeMachineView {
                     .aria_label(name)
                     .test_support()
                     .absolute()
-                    .left(relative(place(places.get(v).copied().unwrap_or(0.5))))
+                    .left(relative(along(rtl, places.get(v).copied().unwrap_or(0.5))))
                     .ml(px(-6.))
                     .top_0()
                     .w(px(12.))
@@ -1218,182 +1288,181 @@ impl Render for TimeMachineView {
                             .rounded_full()
                             .bg(color.opacity(if active { 1. } else { 0.85 })),
                     )
-            });
+                    .into_any_element()
+            })
+            .collect()
+    }
 
-            let playhead = visible_ix.iter().position(|&i| i == state.selected).map(|v| {
-                let m = &state.moments[state.selected];
-                let color = rail::source_color(m.source, &t);
-                div()
-                    .id(("tm-playhead", self.pane))
-                    .role(Role::Slider)
-                    .aria_label(t!("Time Machine position"))
-                    .aria_description(rail::stop_name(m, now_ms))
-                    .test_support()
-                    .absolute()
-                    .left(relative(place(places.get(v).copied().unwrap_or(0.5))))
-                    .ml(px(-7.))
-                    .top_0()
-                    .w(px(14.))
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .child(
-                        div()
-                            .size(px(12.))
-                            .flex_none()
-                            .rounded_full()
-                            .bg(t.background)
-                            .border_2()
-                            .border_color(color),
-                    )
-                    .child(div().w(px(2.)).flex_1().bg(color.opacity(0.7)))
-            });
-
-            let rail_box = div()
-                .id(("tm-rail", self.pane))
-                .role(Role::Group)
-                .aria_label(t!("Timeline"))
-                .w_full()
-                .h(px(40.))
-                .px(px(7.))
-                .cursor_pointer()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
-                        window.focus(&this.focus_handle, cx);
-                        dragging.set(true);
-                        this.playhead_to(ev.position.x, true, cx);
-                    }),
-                )
-                .on_mouse_move(cx.listener(move |this, ev: &MouseMoveEvent, _, cx| {
-                    if drag_move.get() && ev.dragging() {
-                        this.playhead_to(ev.position.x, true, cx);
-                    }
-                }))
-                .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.end_drag(cx)))
-                .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.end_drag(cx)))
+    /// The playhead, on the stop shown when the rail has it.
+    fn playhead(
+        &self,
+        state: &TabState,
+        visible_ix: &[usize],
+        places: &[f32],
+        t: &theme::Tokens,
+        now_ms: i64,
+    ) -> Option<AnyElement> {
+        let rtl = i18n::is_rtl();
+        visible_ix.iter().position(|&i| i == state.selected).map(|v| {
+            let m = &state.moments[state.selected];
+            let color = rail::source_color(m.source, t);
+            div()
+                .id(("tm-playhead", self.pane))
+                .role(Role::Slider)
+                .aria_label(t!("Time Machine position"))
+                .aria_description(rail::stop_name(m, now_ms))
+                .test_support()
+                .absolute()
+                .left(relative(along(rtl, places.get(v).copied().unwrap_or(0.5))))
+                .ml(px(-7.))
+                .top_0()
+                .w(px(14.))
+                .h_full()
+                .flex()
+                .flex_col()
+                .items_center()
                 .child(
                     div()
-                        .relative()
-                        .size_full()
-                        .child(
-                            canvas(
-                                move |bounds, _, _| {
-                                    geom.borrow_mut().bounds = bounds;
-                                    bounds
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .absolute()
-                            .size_full(),
-                        )
-                        .child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .right_0()
-                                .top(px(19.))
-                                .h(px(2.))
-                                .rounded_full()
-                                .bg(t.stroke),
-                        )
-                        .children(ticks)
-                        .children(playhead),
-                );
-
-            col()
-                .w_full()
-                .px(space(4.))
-                .py(space(2.5))
-                .gap(space(1.5))
-                .border_b_1()
-                .border_color(t.stroke)
-                .child(
-                    row_start()
-                        .w_full()
-                        .min_h(space(6.))
-                        .items_center()
-                        .justify_between()
-                        .gap(space(2.))
-                        .children(chips)
-                        .when(state.moments_loading, |r| {
-                            r.child(
-                                row_start()
-                                    .items_center()
-                                    .gap(space(1.5))
-                                    .child(Spinner::new().color(t.muted_foreground))
-                                    .child(
-                                        div()
-                                            .text_size(theme::size::XS)
-                                            .text_color(t.muted_foreground)
-                                            .child(t!("Still looking for more…")),
-                                    ),
-                            )
-                        }),
+                        .size(px(12.))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(t.background)
+                        .border_2()
+                        .border_color(color),
                 )
-                .child(sparkline)
-                .child(rail_box)
-                .when_some(selected.clone(), |bar, m| {
-                    let deleted_str = format_count(deleted_n);
-                    let modified_str = format_count(modified_n);
-                    let unchanged_str = format_count(unchanged_n);
-                    let summary = t!(
-                        "{deleted} deleted · {modified} modified · {unchanged} unchanged",
-                        deleted = deleted_str,
-                        modified = modified_str,
-                        unchanged = unchanged_str
-                    );
-                    let make_filter = |id: &'static str, kind: FilterKind, label: SharedString| {
-                        pill(id, label.clone(), state.filter == kind, None, &t, cx)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(tab) = this.tab_id(cx) {
-                                    shared(cx).update(cx, |model, cx| model.set_filter(tab, kind, cx));
-                                }
-                            }))
-                            .child(div().px(space(1.5)).text_size(theme::size::XS).child(label))
-                    };
-                    bar.child(
-                        row_start()
-                            .w_full()
-                            .items_center()
-                            .justify_between()
-                            .gap(space(2.))
-                            .child(
-                                row_start()
-                                    .items_center()
-                                    .gap(space(2.))
-                                    .child(
-                                        div()
-                                            .text_size(theme::size::XS)
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(m.label.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(theme::size::XS)
-                                            .text_color(t.muted_foreground)
-                                            .child(summary),
-                                    ),
-                            )
-                            .child({
-                                row_start()
-                                    .items_center()
-                                    .gap(space(1.))
-                                    .child(make_filter("tm-filter-all", FilterKind::All, t!("All")))
-                                    .child(make_filter(
-                                        "tm-filter-changes",
-                                        FilterKind::ChangesOnly,
-                                        t!("Changes only"),
-                                    ))
-                                    .child(make_filter("tm-filter-deleted", FilterKind::Deleted, t!("Deleted")))
-                            }),
-                    )
-                })
+                .child(div().w(px(2.)).flex_1().bg(color.opacity(0.7)))
                 .into_any_element()
-        };
+        })
+    }
 
-        let body = if state.entries_loading {
+    /// The rail: its line, the stops and the playhead, pressed and dragged to move the playhead.
+    fn rail_box(
+        &self,
+        state: &TabState,
+        visible_ix: &[usize],
+        places: &[f32],
+        t: &theme::Tokens,
+        now_ms: i64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ticks = Self::ticks(state, visible_ix, places, t, now_ms, cx);
+        let playhead = self.playhead(state, visible_ix, places, t, now_ms);
+        let geom = self.geom.clone();
+        let dragging = self.dragging.clone();
+        let drag_move = self.dragging.clone();
+        div()
+            .id(("tm-rail", self.pane))
+            .role(Role::Group)
+            .aria_label(t!("Timeline"))
+            .w_full()
+            .h(px(40.))
+            .px(px(7.))
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
+                    window.focus(&this.focus_handle, cx);
+                    dragging.set(true);
+                    this.playhead_to(ev.position.x, true, cx);
+                }),
+            )
+            .on_mouse_move(cx.listener(move |this, ev: &MouseMoveEvent, _, cx| {
+                if drag_move.get() && ev.dragging() {
+                    this.playhead_to(ev.position.x, true, cx);
+                }
+            }))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.end_drag(cx)))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.end_drag(cx)))
+            .child(
+                div()
+                    .relative()
+                    .size_full()
+                    .child(
+                        canvas(
+                            move |bounds, _, _| {
+                                geom.borrow_mut().bounds = bounds;
+                                bounds
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(19.))
+                            .h(px(2.))
+                            .rounded_full()
+                            .bg(t.stroke),
+                    )
+                    .children(ticks)
+                    .children(playhead),
+            )
+            .into_any_element()
+    }
+
+    /// The stop shown: its name, what changed since, and the filters of the entries.
+    fn stop_line(state: &TabState, m: &Moment, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let (deleted_n, modified_n, unchanged_n) = summarize_entries(&state.entries);
+        let summary = t!(
+            "{deleted} deleted · {modified} modified · {unchanged} unchanged",
+            deleted = format_count(deleted_n),
+            modified = format_count(modified_n),
+            unchanged = format_count(unchanged_n)
+        );
+        let make_filter = |id: &'static str, kind: FilterKind, label: SharedString, cx: &mut Context<Self>| {
+            pill(id, label.clone(), state.filter == kind, None, t, cx)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(tab) = this.tab_id(cx) {
+                        shared(cx).update(cx, |model, cx| model.set_filter(tab, kind, cx));
+                    }
+                }))
+                .child(div().px(space(1.5)).text_size(theme::size::XS).child(label))
+        };
+        row_start()
+            .w_full()
+            .items_center()
+            .justify_between()
+            .gap(space(2.))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(2.))
+                    .child(
+                        div()
+                            .text_size(theme::size::XS)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(m.label.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(summary),
+                    ),
+            )
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .child(make_filter("tm-filter-all", FilterKind::All, t!("All"), cx))
+                    .child(make_filter(
+                        "tm-filter-changes",
+                        FilterKind::ChangesOnly,
+                        t!("Changes only"),
+                        cx,
+                    ))
+                    .child(make_filter("tm-filter-deleted", FilterKind::Deleted, t!("Deleted"), cx)),
+            )
+    }
+
+    /// The entries of the stop shown, or why there are none.
+    fn body(&self, state: &TabState, t: &theme::Tokens, now_ms: i64, cx: &mut Context<Self>) -> AnyElement {
+        let filtered_idx = state.filtered_entries();
+        if state.loading.entries {
             col()
                 .flex_1()
                 .size_full()
@@ -1419,239 +1488,244 @@ impl Render for TimeMachineView {
                 .child(icon(IconName::TriangleAlert).size_6().text_color(t.warning))
                 .child(div().text_size(theme::size::SM).child(err))
                 .into_any_element()
-        } else if state.moments.is_empty() && state.moments_loading {
+        } else if state.moments.is_empty() && state.loading.moments {
             // Still asking the sources: the strip above has the spinner, and "nothing" is not known yet.
             div().flex_1().into_any_element()
         } else if state.moments.is_empty() {
-            col()
-                .flex_1()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(space(2.))
-                .px(space(6.))
-                .child(icon(IconName::RotateCcwClock).size_8().text_color(t.muted_foreground))
-                .child(
-                    div()
-                        .text_size(theme::size::SM)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(t!("No past versions yet")),
-                )
-                .child(
-                    div()
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(t!(
-                            "Turn on File History or set up backups to browse how this folder looked."
-                        )),
-                )
-                .into_any_element()
-        } else if filtered_idx.is_empty() {
-            col()
-                .flex_1()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(space(2.))
-                .px(space(6.))
-                .child(icon(IconName::Clock).size_8().text_color(t.muted_foreground))
-                .child(
-                    div()
-                        .text_size(theme::size::SM)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(t!("No matching items in this snapshot")),
-                )
-                .child(
-                    div()
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(t!("Switch filters or pick another point on the timeline above.")),
-                )
-                .into_any_element()
-        } else {
-            let entries = state.entries.clone();
-            let folder = state.folder.clone();
-            let row_count = filtered_idx.len();
-            let on_row = state.row;
-            uniform_list(
-                "tm-entries",
-                row_count,
-                cx.processor(move |_this, range: Range<usize>, _, cx| {
-                    let t = theme::tokens(cx).clone();
-                    range
-                        .filter_map(|row_pos| {
-                            let ix = *filtered_idx.get(row_pos)?;
-                            let entry = entries.get(ix)?;
-                            let row_entry = entry.clone();
-                            let cmp_entry = entry.clone();
-                            let look_entry = entry.clone();
-                            let restore_folder = folder.clone();
-                            let cmp_folder = folder.clone();
-                            let can_compare = !entry.dir
-                                && !matches!(entry.delta, EntryDelta::Deleted)
-                                && !matches!(entry.restore, RestoreSource::UsnMoved { .. });
-                            let can_look = look::can_look(entry);
-                            let can_restore = match &entry.restore {
-                                RestoreSource::UsnMoved { now_path, .. } => now_path.is_some(),
-                                RestoreSource::ShadowPath(_) => true,
-                            };
-                            let when: SharedString = if entry.modified > 0 {
-                                format_date(entry.modified, Some(now_ms), lang).into()
-                            } else {
-                                SharedString::default()
-                            };
-                            let size_label: SharedString = if entry.dir {
-                                t!("Folder")
-                            } else {
-                                format_size(entry.size).into()
-                            };
-                            let badge = delta_badge(&entry.delta, &t);
-                            let at_row = on_row == Some(ix);
-                            let hover = t.accent;
-
-                            Some(
-                                row_start()
-                                    .id(("tm-row", ix))
-                                    .role(Role::ListItem)
-                                    .aria_label(match &badge {
-                                        Some((label, _)) => SharedString::from(format!("{}, {label}", entry.name)),
-                                        None => SharedString::from(entry.name.clone()),
-                                    })
-                                    .w_full()
-                                    .h(px(36.))
-                                    .px(space(4.))
-                                    .gap(space(2.))
-                                    .items_center()
-                                    .justify_between()
-                                    .border_b_1()
-                                    .border_color(t.stroke.opacity(0.4))
-                                    .when(at_row, |r| r.bg(t.selected))
-                                    .hover(move |s| s.bg(hover))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        if let Some(tab) = this.tab_id(cx) {
-                                            shared(cx).update(cx, |m, cx| m.pick_row(tab, ix, cx));
-                                            window.focus(&this.focus_handle, cx);
-                                        }
-                                    }))
-                                    .child(
-                                        row_start()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .items_center()
-                                            .gap(space(2.))
-                                            .child(
-                                                icon(if entry.dir { IconName::Folder } else { IconName::File })
-                                                    .size_4()
-                                                    .flex_none()
-                                                    .text_color(t.muted_foreground),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex_1()
-                                                    .min_w_0()
-                                                    .truncate()
-                                                    .text_size(theme::size::SM)
-                                                    .child(entry.name.clone()),
-                                            )
-                                            .when_some(badge, |row, (label, color)| {
-                                                row.child(
-                                                    div()
-                                                        .px(space(1.5))
-                                                        .py(px(1.))
-                                                        .rounded_full()
-                                                        .bg(color.opacity(0.16))
-                                                        .text_color(color)
-                                                        .text_size(theme::size::XS)
-                                                        .child(label),
-                                                )
-                                            }),
-                                    )
-                                    .child(
-                                        row_start()
-                                            .items_center()
-                                            .gap(space(3.))
-                                            .child(
-                                                div()
-                                                    .w(px(76.))
-                                                    .text_end()
-                                                    .text_size(theme::size::XS)
-                                                    .text_color(t.muted_foreground)
-                                                    .child(size_label),
-                                            )
-                                            .child(
-                                                div()
-                                                    .w(px(120.))
-                                                    .text_end()
-                                                    .text_size(theme::size::XS)
-                                                    .text_color(t.muted_foreground)
-                                                    .child(when),
-                                            )
-                                            .when(can_look, |r| {
-                                                r.child(
-                                                    Button::new(("tm-look", ix))
-                                                        .compact()
-                                                        .ghost()
-                                                        .icon(Icon::new(IconName::Eye))
-                                                        .accessibility_label(t!(
-                                                            "Quick Look {name}",
-                                                            name = look_entry.name.clone()
-                                                        ))
-                                                        .tooltip(t!("Quick Look (Space)"))
-                                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                                            if let Some(tab) = this.tab_id(cx) {
-                                                                shared(cx).update(cx, |m, cx| m.pick_row(tab, ix, cx));
-                                                            }
-                                                            this.quick_look_row(window, cx);
-                                                        })),
-                                                )
-                                            })
-                                            .when(can_compare, |r| {
-                                                r.child(
-                                                    Button::new(("tm-compare", ix))
-                                                        .compact()
-                                                        .ghost()
-                                                        .label(t!("Compare"))
-                                                        .accessibility_label(t!(
-                                                            "Compare {name} with today",
-                                                            name = cmp_entry.name.clone()
-                                                        ))
-                                                        .on_click(cx.listener(move |_, _, _, cx| {
-                                                            Self::compare_entry(&cmp_folder, cmp_entry.clone(), cx);
-                                                        })),
-                                                )
-                                            })
-                                            .when(can_restore, |r| {
-                                                r.child(
-                                                    Button::new(("tm-restore", ix))
-                                                        .compact()
-                                                        .ghost()
-                                                        .icon(Icon::new(IconName::RotateCcw))
-                                                        .label(t!("Restore"))
-                                                        .accessibility_label(t!(
-                                                            "Restore {name}",
-                                                            name = row_entry.name.clone()
-                                                        ))
-                                                        .on_click(cx.listener(move |_, _, _, cx| {
-                                                            Self::restore_entry(
-                                                                restore_folder.clone(),
-                                                                row_entry.clone(),
-                                                                cx,
-                                                            );
-                                                        })),
-                                                )
-                                            }),
-                                    )
-                                    .into_any_element(),
-                            )
-                        })
-                        .collect()
-                }),
+            notice(
+                IconName::RotateCcwClock,
+                t!("No past versions yet"),
+                t!("Turn on File History or set up backups to browse how this folder looked."),
+                t,
             )
-            .track_scroll(&self.scroll)
-            .flex_1()
-            .size_full()
-            .into_any_element()
+        } else if filtered_idx.is_empty() {
+            notice(
+                IconName::Clock,
+                t!("No matching items in this snapshot"),
+                t!("Switch filters or pick another point on the timeline above."),
+                t,
+            )
+        } else {
+            self.entry_list(state, filtered_idx, now_ms, cx)
+        }
+    }
+
+    /// The entries that pass the filter, a row each.
+    fn entry_list(
+        &self,
+        state: &TabState,
+        filtered_idx: Vec<usize>,
+        now_ms: i64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let entries = state.entries.clone();
+        let folder = state.folder.clone();
+        let row_count = filtered_idx.len();
+        let on_row = state.row;
+        uniform_list(
+            "tm-entries",
+            row_count,
+            cx.processor(move |_this, range: Range<usize>, _, cx| {
+                let t = theme::tokens(cx).clone();
+                range
+                    .filter_map(|row_pos| {
+                        let ix = *filtered_idx.get(row_pos)?;
+                        let entry = entries.get(ix)?;
+                        Some(Self::entry_row(ix, entry, &folder, on_row == Some(ix), now_ms, &t, cx))
+                    })
+                    .collect()
+            }),
+        )
+        .track_scroll(&self.scroll)
+        .flex_1()
+        .size_full()
+        .into_any_element()
+    }
+
+    /// One entry: its icon, name and what changed, its size and date, and what can be done with it.
+    fn entry_row(
+        ix: usize,
+        entry: &TimeEntry,
+        folder: &str,
+        at_row: bool,
+        now_ms: i64,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let when: SharedString = if entry.modified > 0 {
+            format_date(entry.modified, Some(now_ms), i18n::language()).into()
+        } else {
+            SharedString::default()
         };
+        let size_label: SharedString = if entry.dir {
+            t!("Folder")
+        } else {
+            format_size(entry.size).into()
+        };
+        let badge = delta_badge(&entry.delta, t);
+        let hover = t.accent;
+        row_start()
+            .id(("tm-row", ix))
+            .role(Role::ListItem)
+            .aria_label(match &badge {
+                Some((label, _)) => SharedString::from(format!("{}, {label}", entry.name)),
+                None => SharedString::from(entry.name.clone()),
+            })
+            .w_full()
+            .h(px(36.))
+            .px(space(4.))
+            .gap(space(2.))
+            .items_center()
+            .justify_between()
+            .border_b_1()
+            .border_color(t.stroke.opacity(0.4))
+            .when(at_row, |r| r.bg(t.selected))
+            .hover(move |s| s.bg(hover))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if let Some(tab) = this.tab_id(cx) {
+                    shared(cx).update(cx, |m, cx| m.pick_row(tab, ix, cx));
+                    window.focus(&this.focus_handle, cx);
+                }
+            }))
+            .child(
+                row_start()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(space(2.))
+                    .child(
+                        icon(if entry.dir { IconName::Folder } else { IconName::File })
+                            .size_4()
+                            .flex_none()
+                            .text_color(t.muted_foreground),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(theme::size::SM)
+                            .child(entry.name.clone()),
+                    )
+                    .when_some(badge, |row, (label, color)| {
+                        row.child(
+                            div()
+                                .px(space(1.5))
+                                .py(px(1.))
+                                .rounded_full()
+                                .bg(color.opacity(0.16))
+                                .text_color(color)
+                                .text_size(theme::size::XS)
+                                .child(label),
+                        )
+                    }),
+            )
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(3.))
+                    .child(
+                        div()
+                            .w(px(76.))
+                            .text_end()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(size_label),
+                    )
+                    .child(
+                        div()
+                            .w(px(120.))
+                            .text_end()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(when),
+                    )
+                    .children(Self::entry_actions(ix, entry, folder, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// Quick Look, Compare with today and Restore, for what each can be done to.
+    fn entry_actions(ix: usize, entry: &TimeEntry, folder: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let can_compare = !entry.dir
+            && !matches!(entry.delta, EntryDelta::Deleted)
+            && !matches!(entry.restore, RestoreSource::UsnMoved { .. });
+        let can_restore = match &entry.restore {
+            RestoreSource::UsnMoved { now_path, .. } => now_path.is_some(),
+            RestoreSource::ShadowPath(_) => true,
+        };
+        let mut actions = Vec::new();
+        if look::can_look(entry) {
+            actions.push(
+                Button::new(("tm-look", ix))
+                    .compact()
+                    .ghost()
+                    .icon(Icon::new(IconName::Eye))
+                    .accessibility_label(t!("Quick Look {name}", name = entry.name.clone()))
+                    .tooltip(t!("Quick Look (Space)"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if let Some(tab) = this.tab_id(cx) {
+                            shared(cx).update(cx, |m, cx| m.pick_row(tab, ix, cx));
+                        }
+                        this.quick_look_row(window, cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+        if can_compare {
+            let (cmp_entry, cmp_folder) = (entry.clone(), folder.to_string());
+            actions.push(
+                Button::new(("tm-compare", ix))
+                    .compact()
+                    .ghost()
+                    .label(t!("Compare"))
+                    .accessibility_label(t!("Compare {name} with today", name = entry.name.clone()))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        Self::compare_entry(&cmp_folder, cmp_entry.clone(), cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+        if can_restore {
+            let (row_entry, restore_folder) = (entry.clone(), folder.to_string());
+            actions.push(
+                Button::new(("tm-restore", ix))
+                    .compact()
+                    .ghost()
+                    .icon(Icon::new(IconName::RotateCcw))
+                    .label(t!("Restore"))
+                    .accessibility_label(t!("Restore {name}", name = entry.name.clone()))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        Self::restore_entry(restore_folder.clone(), row_entry.clone(), cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+        actions
+    }
+}
+
+impl Render for TimeMachineView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(tab_id) = self.tab_id(cx) else {
+            return div().into_any_element();
+        };
+        if !visible(cx, tab_id) {
+            return div().into_any_element();
+        }
+        let model = shared(cx);
+        let state = model.read(cx).tabs.get(&tab_id).cloned();
+        let Some(state) = state else {
+            return div().into_any_element();
+        };
+
+        let t = theme::tokens(cx).clone();
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+        let header = Self::header(&state, &t, cx);
+        let scrubber = self.scrubber(&state, &t, now_ms, cx);
+        let body = self.body(&state, &t, now_ms, cx);
 
         col()
             .id(("time-machine", self.pane))

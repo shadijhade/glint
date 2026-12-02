@@ -837,102 +837,118 @@ impl DataTree {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground);
-        if let Some(row) = selected {
-            let path_text = format!(
-                "{}{}",
-                if many {
-                    format!("#{} ", row.root + 1)
-                } else {
-                    String::new()
-                },
-                row.path
-            );
-            let path = row.path.clone();
-            let json = self.selected_json().unwrap_or_default();
-            let filterable = !many && row.path != ".";
-            bar.child(
-                div()
-                    .id("json-path")
-                    .role(Role::Status)
-                    .aria_label(path_text.clone())
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_family(theme::mono_font(cx))
-                    .text_color(t.foreground)
-                    .child(path_text),
-            )
-            .child({
-                let path = path.clone();
-                Button::new("json-copy-path")
-                    .ghost()
-                    .compact()
-                    .icon(IconName::ClipboardCopy)
-                    .label(t!("Path"))
-                    .tooltip(t!("Copy its jq path"))
-                    .on_click(move |_, window, cx| Self::copy(path.clone(), &t!("path"), window, cx))
-            })
-            .child(
-                Button::new("json-copy-value")
-                    .ghost()
-                    .compact()
-                    .icon(IconName::ClipboardCopy)
-                    .label(t!("Value"))
-                    .tooltip(t!("Copy it as JSON (Ctrl+C)"))
-                    .on_click(move |_, window, cx| Self::copy(json.clone(), &t!("value"), window, cx)),
-            )
-            .when(filterable, |this| {
-                this.child(
-                    Button::new("json-filter-to")
-                        .ghost()
-                        .compact()
-                        .icon(IconName::Funnel)
-                        .label(t!("Filter"))
-                        .tooltip(t!("Filter to it"))
-                        .on_click(cx.listener(move |this, _, window, cx| this.run(&path, window, cx))),
-                )
-            })
-            .into_any_element()
-        } else {
-            let text: SharedString = match &self.answer {
-                Answer::Values {
-                    values,
-                    truncated,
-                    elapsed,
-                    ..
-                } => {
-                    let count = values.len();
-                    let what = if count == 1 { t!("value") } else { t!("values") };
-                    let more = if *truncated {
-                        t!(" (stopped there: there were more)")
-                    } else {
-                        SharedString::default()
-                    };
-                    let how = if self.filter == "." { t!("read") } else { t!("jaq") };
-                    t!(
-                        "{count} {what}{more} · {how} in {ms} ms",
-                        count = format_count(count),
-                        what = what,
-                        more = more,
-                        how = how,
-                        ms = elapsed_text(*elapsed)
-                    )
-                }
-                _ if self.running => t!("Running…"),
-                _ => SharedString::default(),
-            };
-            bar.child(
-                div()
-                    .id("json-status")
-                    .role(Role::Status)
-                    .aria_label(text.clone())
-                    .test_support()
-                    .truncate()
-                    .child(text),
-            )
-            .into_any_element()
+        match selected {
+            Some(row) => self.selection_footer(bar, &row, many, t, cx),
+            None => self.status_footer(bar),
         }
+    }
+
+    /// The footer of a selected value: its path and the buttons that copy it or filter to it.
+    fn selection_footer(
+        &self,
+        bar: Div,
+        row: &Row,
+        many: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let path_text = format!(
+            "{}{}",
+            if many {
+                format!("#{} ", row.root + 1)
+            } else {
+                String::new()
+            },
+            row.path
+        );
+        let path = row.path.clone();
+        let json = self.selected_json().unwrap_or_default();
+        let filterable = !many && row.path != ".";
+        bar.child(
+            div()
+                .id("json-path")
+                .role(Role::Status)
+                .aria_label(path_text.clone())
+                .test_support()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .font_family(theme::mono_font(cx))
+                .text_color(t.foreground)
+                .child(path_text),
+        )
+        .child({
+            let path = path.clone();
+            Button::new("json-copy-path")
+                .ghost()
+                .compact()
+                .icon(IconName::ClipboardCopy)
+                .label(t!("Path"))
+                .tooltip(t!("Copy its jq path"))
+                .on_click(move |_, window, cx| Self::copy(path.clone(), &t!("path"), window, cx))
+        })
+        .child(
+            Button::new("json-copy-value")
+                .ghost()
+                .compact()
+                .icon(IconName::ClipboardCopy)
+                .label(t!("Value"))
+                .tooltip(t!("Copy it as JSON (Ctrl+C)"))
+                .on_click(move |_, window, cx| Self::copy(json.clone(), &t!("value"), window, cx)),
+        )
+        .when(filterable, |this| {
+            this.child(
+                Button::new("json-filter-to")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::Funnel)
+                    .label(t!("Filter"))
+                    .tooltip(t!("Filter to it"))
+                    .on_click(cx.listener(move |this, _, window, cx| this.run(&path, window, cx))),
+            )
+        })
+        .into_any_element()
+    }
+
+    /// The footer with nothing selected: how the query went.
+    fn status_footer(&self, bar: Div) -> AnyElement {
+        let text: SharedString = match &self.answer {
+            Answer::Values {
+                values,
+                truncated,
+                elapsed,
+                ..
+            } => {
+                let count = values.len();
+                let what = if count == 1 { t!("value") } else { t!("values") };
+                let more = if *truncated {
+                    t!(" (stopped there: there were more)")
+                } else {
+                    SharedString::default()
+                };
+                let how = if self.filter == "." { t!("read") } else { t!("jaq") };
+                t!(
+                    "{count} {what}{more} · {how} in {ms} ms",
+                    count = format_count(count),
+                    what = what,
+                    more = more,
+                    how = how,
+                    ms = elapsed_text(*elapsed)
+                )
+            }
+            _ if self.running => t!("Running…"),
+            _ => SharedString::default(),
+        };
+        bar.child(
+            div()
+                .id("json-status")
+                .role(Role::Status)
+                .aria_label(text.clone())
+                .test_support()
+                .truncate()
+                .child(text),
+        )
+        .into_any_element()
     }
 
     /// One row of the list.
@@ -1000,59 +1016,71 @@ impl DataTree {
             .into_any_element(),
             _ => div().w(space(3.5)).flex_none().into_any_element(),
         };
-        let key = match &row.key {
-            Some(KeyText::Index(i)) => Some(
-                div()
-                    .flex_none()
-                    .text_color(muted)
-                    .child(format!("{i}: "))
-                    .into_any_element(),
-            ),
-            Some(KeyText::Name(name)) => Some(
-                row_start()
-                    .flex_none()
-                    .child(div().text_color(t.tk_function).child(name.clone()))
-                    .child(div().text_color(muted).child(": "))
-                    .into_any_element(),
-            ),
-            None if many => Some(
-                div()
-                    .flex_none()
-                    .text_color(muted)
-                    .child(format!("#{} ", row.root + 1))
-                    .into_any_element(),
-            ),
-            None => None,
-        };
-        let value = match &row.body {
-            Body::Container {
-                array,
-                size,
-                open,
-                preview,
-            } => {
-                let text = if *open {
-                    let (a, b) = if *array { ('[', ']') } else { ('{', '}') };
-                    format!("{a}{}{b}", format_count(*size))
-                } else {
-                    preview.clone()
-                };
-                div().text_color(muted).child(text).into_any_element()
-            }
-            Body::Leaf { text, kind } => match kind {
-                LeafKind::Null => div().italic().text_color(muted).child("null").into_any_element(),
-                LeafKind::Str => div().text_color(t.tk_string).child(text.clone()).into_any_element(),
-                LeafKind::Bool => div().text_color(t.tk_keyword).child(text.clone()).into_any_element(),
-                LeafKind::Num => div().text_color(t.tk_number).child(text.clone()).into_any_element(),
-            },
-            Body::More { .. } => div().into_any_element(),
-        };
+        let key = row_key(row, many, t);
+        let value = row_value(row, t);
         let base = if let Body::Container { open, .. } = row.body {
             base.aria_expanded(open)
         } else {
             base
         };
         base.child(chevron).children(key).child(value).into_any_element()
+    }
+}
+
+/// The key a row starts with: its index or name, or its place among several roots.
+fn row_key(row: &Row, many: bool, t: &theme::Tokens) -> Option<AnyElement> {
+    let muted = t.muted_foreground;
+    match &row.key {
+        Some(KeyText::Index(i)) => Some(
+            div()
+                .flex_none()
+                .text_color(muted)
+                .child(format!("{i}: "))
+                .into_any_element(),
+        ),
+        Some(KeyText::Name(name)) => Some(
+            row_start()
+                .flex_none()
+                .child(div().text_color(t.tk_function).child(name.clone()))
+                .child(div().text_color(muted).child(": "))
+                .into_any_element(),
+        ),
+        None if many => Some(
+            div()
+                .flex_none()
+                .text_color(muted)
+                .child(format!("#{} ", row.root + 1))
+                .into_any_element(),
+        ),
+        None => None,
+    }
+}
+
+/// The value a row shows: a container's size or preview, or a leaf's text.
+fn row_value(row: &Row, t: &theme::Tokens) -> AnyElement {
+    let muted = t.muted_foreground;
+    match &row.body {
+        Body::Container {
+            array,
+            size,
+            open,
+            preview,
+        } => {
+            let text = if *open {
+                let (a, b) = if *array { ('[', ']') } else { ('{', '}') };
+                format!("{a}{}{b}", format_count(*size))
+            } else {
+                preview.clone()
+            };
+            div().text_color(muted).child(text).into_any_element()
+        }
+        Body::Leaf { text, kind } => match kind {
+            LeafKind::Null => div().italic().text_color(muted).child("null").into_any_element(),
+            LeafKind::Str => div().text_color(t.tk_string).child(text.clone()).into_any_element(),
+            LeafKind::Bool => div().text_color(t.tk_keyword).child(text.clone()).into_any_element(),
+            LeafKind::Num => div().text_color(t.tk_number).child(text.clone()).into_any_element(),
+        },
+        Body::More { .. } => div().into_any_element(),
     }
 }
 

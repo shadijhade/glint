@@ -1,6 +1,6 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
-use super::{FileList, FileListEvent, TabView};
+use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
 use crate::explorer::{Explorer, LoadState, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
@@ -16,143 +16,155 @@ impl FileList {
     /// The message over the list when there is nothing to list, or None when the rows speak for themselves.
     pub(super) fn state_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(find) = &view.find {
-            let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
             if !find.error.is_empty() {
-                return Some(
-                    centered(t, "file-list-search-failed")
-                        .role(Role::Alert)
-                        .aria_label(t!("The search failed"))
-                        .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
-                        .child(title(t, t!("The search failed")))
-                        // The engine's own words, as they are.
-                        .child(
-                            div()
-                                .max_w_full()
-                                .font_family(theme::mono_font(cx))
-                                .text_size(theme::size::XS)
-                                .child(find.error.clone()),
-                        )
-                        .child(
-                            Button::new("file-list-search-try-again")
-                                .outline()
-                                .small()
-                                .icon(IconName::RotateCw)
-                                .label(t!("Try again"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.search_again(
-                                        tab,
-                                        &query,
-                                        &Wider {
-                                            flat,
-                                            ..Wider::in_scope(scope.clone())
-                                        },
-                                        cx,
-                                    );
-                                })),
-                        )
-                        .test_support()
-                        .into_any_element(),
-                );
+                return Some(Self::search_failed(view, find, t, cx));
             }
             if find.running && view.rows.is_empty() {
                 return Some(Self::busy(t, t!("Searching…"), "file-list-searching", cx));
             }
             if view.rows.is_empty() {
-                let mut hint = String::new();
-                if !find.skipped.is_empty() {
-                    hint.push_str(&t!("Skipped: {names}. ", names = find.skipped.join(", ")));
-                }
-                if !view.show_hidden {
-                    hint.push_str(&t!("Hidden files weren't searched. "));
-                }
-                if !flat {
-                    hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
-                }
-                // The files' contents were searched too: neither a name nor a line matched.
-                let nothing = if flat {
-                    t!("No files in this folder or its subfolders")
-                } else if find.inside.words.is_empty() {
-                    t!("Nothing named like “{query}”", query = find.query)
-                } else {
-                    t!("No name and no line matches “{query}”", query = find.query)
-                };
-                return Some(
-                    centered(t, "file-list-nothing-found")
-                        .role(Role::Status)
-                        .aria_label(nothing.clone())
-                        .child(faded(t, IconName::SearchX))
-                        .child(title(t, nothing))
-                        .child(div().max_w(rems(24.)).child(hint))
-                        .child(
-                            row_start()
-                                .flex_wrap()
-                                .justify_center()
-                                .gap(space(2.))
-                                .children((!view.show_hidden).then(|| {
-                                    let scope = scope.clone();
-                                    let query = query.clone();
-                                    Button::new("file-list-search-hidden")
-                                        .outline()
-                                        .small()
-                                        .icon(IconName::Eye)
-                                        .label(t!("Include hidden files"))
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            state::update(cx, |settings| settings.show_hidden = true);
-                                            this.search_again(
-                                                tab,
-                                                &query,
-                                                &Wider {
-                                                    flat,
-                                                    ..Wider::in_scope(scope.clone())
-                                                },
-                                                cx,
-                                            );
-                                        }))
-                                }))
-                                .children((!find.skipped.is_empty()).then(|| {
-                                    let scope = scope.clone();
-                                    let query = query.clone();
-                                    Button::new("file-list-search-skipped")
-                                        .outline()
-                                        .small()
-                                        .icon(IconName::FolderSearch)
-                                        .label(t!("Search skipped folders too"))
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            let wider = Wider {
-                                                flat,
-                                                ..Wider::in_scope(scope.clone())
-                                            }
-                                            .skipping_nothing();
-                                            this.search_again(tab, &query, &wider, cx);
-                                        }))
-                                }))
-                                .children((scope != THIS_PC && !flat).then(|| {
-                                    let query = query.clone();
-                                    Button::new("file-list-search-every-drive")
-                                        .outline()
-                                        .small()
-                                        .icon(IconName::HardDrive)
-                                        .label(t!("Search every drive"))
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.search_again(tab, &query, &Wider::in_scope(THIS_PC), cx);
-                                        }))
-                                })),
-                        )
-                        .test_support()
-                        .into_any_element(),
-                );
+                return Some(Self::nothing_found(view, find, t, cx));
             }
             return None;
         }
-        if let Some(no_access) = view.no_access.filter(|_| !view.has_listing) {
+        if let Some(no_access) = view.no_access.filter(|_| !view.listing.shown) {
             return Some(Self::no_access_view(view, no_access, t, cx));
         }
-        if view.has_listing {
+        if view.listing.shown {
             if !view.rows.is_empty() {
                 return None;
             }
             return Some(Self::empty_view(view, t, cx));
         }
+        Self::load_view(view, t, cx)
+    }
+
+    /// The search failed: the engine's own words, and a button to try again.
+    fn search_failed(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
+        centered(t, "file-list-search-failed")
+            .role(Role::Alert)
+            .aria_label(t!("The search failed"))
+            .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
+            .child(title(t, t!("The search failed")))
+            // The engine's own words, as they are.
+            .child(
+                div()
+                    .max_w_full()
+                    .font_family(theme::mono_font(cx))
+                    .text_size(theme::size::XS)
+                    .child(find.error.clone()),
+            )
+            .child(
+                Button::new("file-list-search-try-again")
+                    .outline()
+                    .small()
+                    .icon(IconName::RotateCw)
+                    .label(t!("Try again"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.search_again(
+                            tab,
+                            &query,
+                            &Wider {
+                                flat,
+                                ..Wider::in_scope(scope.clone())
+                            },
+                            cx,
+                        );
+                    })),
+            )
+            .test_support()
+            .into_any_element()
+    }
+
+    /// A search that found nothing: what it left out, and a button for each way to look wider.
+    fn nothing_found(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
+        let mut hint = String::new();
+        if !find.skipped.is_empty() {
+            hint.push_str(&t!("Skipped: {names}. ", names = find.skipped.join(", ")));
+        }
+        if !view.show_hidden {
+            hint.push_str(&t!("Hidden files weren't searched. "));
+        }
+        if !flat {
+            hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
+        }
+        // The files' contents were searched too: neither a name nor a line matched.
+        let nothing = if flat {
+            t!("No files in this folder or its subfolders")
+        } else if find.inside.words.is_empty() {
+            t!("Nothing named like “{query}”", query = find.query)
+        } else {
+            t!("No name and no line matches “{query}”", query = find.query)
+        };
+        centered(t, "file-list-nothing-found")
+            .role(Role::Status)
+            .aria_label(nothing.clone())
+            .child(faded(t, IconName::SearchX))
+            .child(title(t, nothing))
+            .child(div().max_w(rems(24.)).child(hint))
+            .child(
+                row_start()
+                    .flex_wrap()
+                    .justify_center()
+                    .gap(space(2.))
+                    .children((!view.show_hidden).then(|| {
+                        let scope = scope.clone();
+                        let query = query.clone();
+                        Button::new("file-list-search-hidden")
+                            .outline()
+                            .small()
+                            .icon(IconName::Eye)
+                            .label(t!("Include hidden files"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                state::update(cx, |settings| settings.show_hidden = true);
+                                this.search_again(
+                                    tab,
+                                    &query,
+                                    &Wider {
+                                        flat,
+                                        ..Wider::in_scope(scope.clone())
+                                    },
+                                    cx,
+                                );
+                            }))
+                    }))
+                    .children((!find.skipped.is_empty()).then(|| {
+                        let scope = scope.clone();
+                        let query = query.clone();
+                        Button::new("file-list-search-skipped")
+                            .outline()
+                            .small()
+                            .icon(IconName::FolderSearch)
+                            .label(t!("Search skipped folders too"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let wider = Wider {
+                                    flat,
+                                    ..Wider::in_scope(scope.clone())
+                                }
+                                .skipping_nothing();
+                                this.search_again(tab, &query, &wider, cx);
+                            }))
+                    }))
+                    .children((scope != THIS_PC && !flat).then(|| {
+                        let query = query.clone();
+                        Button::new("file-list-search-every-drive")
+                            .outline()
+                            .small()
+                            .icon(IconName::HardDrive)
+                            .label(t!("Search every drive"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.search_again(tab, &query, &Wider::in_scope(THIS_PC), cx);
+                            }))
+                    })),
+            )
+            .test_support()
+            .into_any_element()
+    }
+
+    /// What a folder not listed yet says: why it failed to open, or that it is being read.
+    fn load_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &view.load {
             LoadState::Failed(message) => {
                 // The tab keeps the folder it showed before, not the one that failed, so the heading can't name it.
@@ -171,7 +183,7 @@ impl FileList {
             }
             // Nothing listed yet: the thin bar at the top says a folder is being read.
             LoadState::Idle | LoadState::Loading | LoadState::NoAccess(_) | LoadState::Ready(_) => {
-                if view.loading || matches!(view.load, LoadState::Loading) {
+                if view.listing.loading || matches!(view.load, LoadState::Loading) {
                     Some(Self::busy(t, t!("Loading…"), "file-list-loading", cx))
                 } else {
                     None
@@ -206,33 +218,9 @@ impl FileList {
     /// An empty folder, an empty Recycle Bin, a filter that matches nothing, a folder of only hidden items.
     fn empty_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         if !view.filter.is_empty() {
-            let text = if view.recycled {
-                t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter)
-            } else {
-                t!("Nothing in this folder matches “{filter}”.", filter = view.filter)
-            };
-            let (query, tab) = (view.filter.clone(), view.id);
-            return centered(t, "file-list-no-match")
-                .role(Role::Status)
-                .aria_label(text.clone())
-                .child(faded(t, IconName::SearchX))
-                .child(title(t, text))
-                .when(!view.recycled, |this| {
-                    this.child(
-                        Button::new("file-list-search-subfolders")
-                            .outline()
-                            .small()
-                            .icon(IconName::Search)
-                            .label(t!("Search subfolders too"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.search_again(tab, &query, &Wider::default(), cx);
-                            })),
-                    )
-                })
-                .test_support()
-                .into_any_element();
+            return Self::no_match_view(view, t, cx);
         }
-        if view.recycled && view.entries == 0 {
+        if view.source.recycled() && view.entries == 0 {
             return centered(t, "file-list-bin-empty")
                 .role(Role::Status)
                 .aria_label(t!("The Recycle Bin is empty"))
@@ -246,81 +234,20 @@ impl FileList {
                 .test_support()
                 .into_any_element();
         }
-        let tab = view.id;
-        if view.gallery && view.entries == 0 {
-            return centered(t, "file-list-gallery-empty")
-                .role(Role::Status)
-                .aria_label(t!("No photos or videos here yet"))
-                .child(faded(t, IconName::Images))
-                .child(title(t, t!("No photos or videos here yet")))
-                .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
-                    "The gallery shows what's in Pictures and Videos, and in the folders you add to it, with everything below them."
-                )))
-                .child(
-                    Button::new("file-list-gallery-add-folder")
-                        .outline()
-                        .small()
-                        .icon(IconName::FolderPlus)
-                        .label(t!("Add a folder"))
-                        .on_click(move |_, window, cx| add_gallery_folder(tab, window, cx)),
-                )
-                .test_support()
-                .into_any_element();
+        if view.source == Source::Gallery && view.entries == 0 {
+            return Self::gallery_empty_view(view, t);
         }
-        if view.recent && view.entries == 0 {
-            let off = recent_is_off(cx);
-            let heading = if off {
-                t!("Windows doesn't keep recently opened items")
-            } else {
-                t!("Nothing opened lately")
-            };
-            let note = if off {
-                t!(
-                    "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
-                )
-            } else {
-                t!("The files and folders you open, here or in any app, come here, newest first.")
-            };
-            return centered(t, "file-list-recent-empty")
-                .role(Role::Status)
-                .aria_label(heading.clone())
-                .child(faded(t, IconName::Clock))
-                .child(title(t, heading))
-                .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
-                .test_support()
-                .into_any_element();
+        if view.source == Source::Recent && view.entries == 0 {
+            return Self::recent_empty_view(t, cx);
         }
         if let Some(same) = view
             .diffs
             .as_ref()
-            .filter(|_| view.diff_only)
-            .map(|diffs| diffs.same)
+            .filter(|diffs| diffs.only)
+            .map(|diffs| diffs.comparison.same)
             .filter(|&n| n > 0)
         {
-            // Compare panes with only the differences shown, and there are none.
-            let heading = t!("No differences in this pane");
-            let note = t!(
-                "All {n} items match the other pane.",
-                n = glint_model::format::format_count(same)
-            );
-            return centered(t, "file-list-no-differences")
-                .role(Role::Status)
-                .aria_label(heading.clone())
-                .aria_description(note.clone())
-                .child(icon(IconName::GitCompareArrows).size(rems(1.5)).text_color(t.success))
-                .child(title(t, heading))
-                .child(div().child(note))
-                .child(
-                    Button::new("file-list-show-identical")
-                        .outline()
-                        .small()
-                        .label(t!("Show identical items"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.explorer.update(cx, Explorer::toggle_diff_only);
-                        })),
-                )
-                .test_support()
-                .into_any_element();
+            return Self::no_differences_view(same, t, cx);
         }
         if view.entries > 0 {
             return centered(t, "file-list-only-hidden")
@@ -340,7 +267,7 @@ impl FileList {
                 .test_support()
                 .into_any_element();
         }
-        let text = if view.archive_root {
+        let text = if view.archive == Archive::Root {
             t!("This archive is empty")
         } else {
             t!("This folder is empty")
@@ -354,13 +281,118 @@ impl FileList {
                     .child(crate::art::folder(px(72.), theme::folder_tone(cx), None, cx)),
             )
             .child(title(t, text))
-            .when(!view.in_archive, |this| {
+            .when(view.archive == Archive::No, |this| {
                 this.child(
                     div()
                         .text_size(theme::size::XS)
                         .child(t!("Drop files here, or paste them with Ctrl+V.")),
                 )
             })
+            .test_support()
+            .into_any_element()
+    }
+
+    /// A filter that matches nothing here.
+    fn no_match_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let text = if view.source.recycled() {
+            t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter)
+        } else {
+            t!("Nothing in this folder matches “{filter}”.", filter = view.filter)
+        };
+        let (query, tab) = (view.filter.clone(), view.id);
+        centered(t, "file-list-no-match")
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .child(faded(t, IconName::SearchX))
+            .child(title(t, text))
+            .when(!view.source.recycled(), |this| {
+                this.child(
+                    Button::new("file-list-search-subfolders")
+                        .outline()
+                        .small()
+                        .icon(IconName::Search)
+                        .label(t!("Search subfolders too"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.search_again(tab, &query, &Wider::default(), cx);
+                        })),
+                )
+            })
+            .test_support()
+            .into_any_element()
+    }
+
+    /// The Gallery has no photos or videos.
+    fn gallery_empty_view(view: &TabView, t: &Tokens) -> AnyElement {
+        let tab = view.id;
+        centered(t, "file-list-gallery-empty")
+            .role(Role::Status)
+            .aria_label(t!("No photos or videos here yet"))
+            .child(faded(t, IconName::Images))
+            .child(title(t, t!("No photos or videos here yet")))
+            .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
+                "The gallery shows what's in Pictures and Videos, and in the folders you add to it, with everything below them."
+            )))
+            .child(
+                Button::new("file-list-gallery-add-folder")
+                    .outline()
+                    .small()
+                    .icon(IconName::FolderPlus)
+                    .label(t!("Add a folder"))
+                    .on_click(move |_, window, cx| add_gallery_folder(tab, window, cx)),
+            )
+            .test_support()
+            .into_any_element()
+    }
+
+    /// Recent has nothing; Windows may be set not to keep recently opened items.
+    fn recent_empty_view(t: &Tokens, cx: &mut App) -> AnyElement {
+        let off = recent_is_off(cx);
+        let heading = if off {
+            t!("Windows doesn't keep recently opened items")
+        } else {
+            t!("Nothing opened lately")
+        };
+        let note = if off {
+            t!(
+                "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
+            )
+        } else {
+            t!("The files and folders you open, here or in any app, come here, newest first.")
+        };
+        centered(t, "file-list-recent-empty")
+            .role(Role::Status)
+            .aria_label(heading.clone())
+            .child(faded(t, IconName::Clock))
+            .child(title(t, heading))
+            .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
+            .test_support()
+            .into_any_element()
+    }
+
+    /// Compare panes shows only the differences, and there are none: `same` items match the other pane.
+    fn no_differences_view(same: usize, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        // Compare panes with only the differences shown, and there are none.
+        let heading = t!("No differences in this pane");
+        let note = t!(
+            "All {n} items match the other pane.",
+            n = glint_model::format::format_count(same)
+        );
+        centered(t, "file-list-no-differences")
+            .role(Role::Status)
+            .aria_label(heading.clone())
+            .aria_description(note.clone())
+            .child(icon(IconName::GitCompareArrows).size(rems(1.5)).text_color(t.success))
+            .child(title(t, heading))
+            .child(div().child(note))
+            .child(
+                Button::new("file-list-show-identical")
+                    .outline()
+                    .small()
+                    .label(t!("Show identical items"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.explorer.update(cx, Explorer::toggle_diff_only);
+                    })),
+            )
             .test_support()
             .into_any_element()
     }
@@ -464,175 +496,17 @@ impl FileList {
     /// A Windows share Windows won't open, for a reason Glint can help with (glint-core's remote/smb.rs): why, in
     /// words for this Windows, and what fits: signing in right here, or waking its server.
     fn share_view(view: &TabView, trouble: Trouble, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let path = view.path.clone();
-        let (server, share) = share_names(&path);
-        let tab = view.id;
-        let sign_in = |label: SharedString, primary: bool, cx: &mut Context<Self>| {
-            let path = path.clone();
-            Button::new("file-list-share-sign-in")
-                .small()
-                .when(!primary, Button::outline)
-                .icon(IconName::KeyRound)
-                .label(label)
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(FileListEvent::SignInToShare { path: path.clone() });
-                }))
-                .into_any_element()
+        let (server, share) = share_names(&view.path);
+        let buttons = ShareButtons {
+            path: view.path.clone(),
+            tab: view.id,
         };
-        let open_in_explorer = |cx: &mut Context<Self>| {
-            let path = path.clone();
-            Button::new("file-list-open-in-file-explorer")
-                .outline()
-                .small()
-                .icon(IconName::FolderSearch)
-                .label(t!("Open in File Explorer"))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(FileListEvent::OpenInFileExplorer { path: path.clone() });
-                }))
-                .into_any_element()
-        };
-        let try_again = |cx: &mut Context<Self>| {
-            Button::new("file-list-share-try-again")
-                .outline()
-                .small()
-                .icon(IconName::RotateCw)
-                .label(t!("Try again"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.explorer.update(cx, |e, cx| e.reload(Some(tab), cx).detach());
-                }))
-                .into_any_element()
-        };
-        let strict = glint_core::remote::smb::strict_windows();
-        let (icon_name, heading, text, actions): (IconName, SharedString, SharedString, Vec<AnyElement>) = match trouble
-        {
-            Trouble::SignIn => (
-                IconName::KeyRound,
-                t!("Sign in to {server}", server = server),
-                t!(
-                    "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
-                    server = server,
-                    share = share
-                ),
-                vec![sign_in(t!("Sign in…"), true, cx), open_in_explorer(cx)],
-            ),
-            Trouble::WrongPassword => (
-                IconName::KeyRound,
-                t!("{server} didn't take the password", server = server),
-                t!(
-                    "The user name and password Glint keeps for “{share}” didn't work. If they changed on {server}, type the new ones.",
-                    server = server,
-                    share = share
-                ),
-                vec![sign_in(t!("Sign in again…"), true, cx)],
-            ),
-            Trouble::NotAllowed => (
-                IconName::FolderLock,
-                t!("You don't have permission to open “{name}”", name = share),
-                t!(
-                    "{server} knows this account but doesn't let it in here. Another account may be.",
-                    server = server
-                ),
-                vec![sign_in(t!("Sign in as someone else…"), true, cx), open_in_explorer(cx)],
-            ),
-            Trouble::Locked => (
-                IconName::Lock,
-                t!("{server} locked the account", server = server),
-                t!(
-                    "Too many wrong passwords. It unlocks after a while, or when someone unlocks it on {server}.",
-                    server = server
-                ),
-                vec![sign_in(t!("Sign in…"), false, cx), try_again(cx)],
-            ),
-            Trouble::Disabled => (
-                IconName::Lock,
-                t!("The account is turned off on {server}", server = server),
-                t!(
-                    "Someone who looks after {server} can turn it back on, or you can sign in with another account.",
-                    server = server
-                ),
-                vec![sign_in(t!("Sign in…"), true, cx)],
-            ),
-            Trouble::Expired => (
-                IconName::Lock,
-                t!("The account's password has expired"),
-                t!(
-                    "Set a new password on {server}, then sign in here with it.",
-                    server = server
-                ),
-                vec![sign_in(t!("Sign in…"), true, cx)],
-            ),
-            Trouble::OtherAccount => (
-                IconName::User,
-                t!("Windows is signed in to {server} as someone else", server = server),
-                t!(
-                    "Windows lets this PC use one account per server, and File Explorer or a mapped drive already uses another one there. Sign out there and try again."
-                ),
-                vec![try_again(cx)],
-            ),
-            Trouble::GuestOnly => (
-                IconName::User,
-                t!("Windows won't sign in to {server} as a guest", server = server),
-                if strict {
-                    t!(
-                        "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep this PC safe. Give {server} an account and sign in with it.",
-                        server = server
-                    )
-                } else {
-                    t!(
-                        "{server} lets in guests only, which this edition of Windows refuses to keep this PC safe. Give {server} an account and sign in with it.",
-                        server = server
-                    )
-                },
-                vec![sign_in(t!("Sign in with an account…"), false, cx)],
-            ),
-            Trouble::Unsigned => (
-                IconName::ShieldCheck,
-                t!("Windows won't sign in to {server}", server = server),
-                t!(
-                    "{server} doesn't sign what it sends, which Windows 11 24H2 and later require. Turn on SMB signing in {server}'s settings.",
-                    server = server
-                ),
-                vec![try_again(cx)],
-            ),
-            Trouble::Asleep { wakeable } => {
-                let waking = Waking::since(&server, cx).is_some_and(|at| at.elapsed() < WAKING_FOR);
-                let mut actions = Vec::new();
-                if wakeable && waking {
-                    actions.push(
-                        Button::new("file-list-share-wake")
-                            .small()
-                            .loading(true)
-                            .label(t!("Waking {server}…", server = server))
-                            .into_any_element(),
-                    );
-                } else if wakeable {
-                    let (path, woken) = (path.clone(), server.clone());
-                    actions.push(
-                        Button::new("file-list-share-wake")
-                            .small()
-                            .icon(IconName::Power)
-                            .label(t!("Wake {server}", server = server))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                Waking::start(&woken, cx);
-                                cx.emit(FileListEvent::WakeServer { path: path.clone() });
-                                cx.notify();
-                            }))
-                            .into_any_element(),
-                    );
-                }
-                actions.push(try_again(cx));
-                (
-                    IconName::Moon,
-                    t!("{server} isn't answering", server = server),
-                    t!(
-                        "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
-                        server = server,
-                        share = share
-                    ),
-                    actions,
-                )
-            }
-        };
+        let ShareStory {
+            icon_name,
+            heading,
+            text,
+            actions,
+        } = Self::share_story(trouble, &server, &share, &buttons, cx);
         centered(t, "file-list-share")
             .role(Role::Group)
             .aria_label(heading.clone())
@@ -650,6 +524,226 @@ impl FileList {
             )
             .test_support()
             .into_any_element()
+    }
+
+    /// What a share's page says of `trouble`, and the buttons that fit.
+    fn share_story(
+        trouble: Trouble,
+        server: &str,
+        share: &str,
+        buttons: &ShareButtons,
+        cx: &mut Context<Self>,
+    ) -> ShareStory {
+        let (icon_name, heading, text, actions) = match trouble {
+            Trouble::SignIn => (
+                IconName::KeyRound,
+                t!("Sign in to {server}", server = server),
+                t!(
+                    "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
+                    server = server,
+                    share = share
+                ),
+                vec![buttons.sign_in(t!("Sign in…"), true, cx), buttons.open_in_explorer(cx)],
+            ),
+            Trouble::WrongPassword => (
+                IconName::KeyRound,
+                t!("{server} didn't take the password", server = server),
+                t!(
+                    "The user name and password Glint keeps for “{share}” didn't work. If they changed on {server}, type the new ones.",
+                    server = server,
+                    share = share
+                ),
+                vec![buttons.sign_in(t!("Sign in again…"), true, cx)],
+            ),
+            Trouble::NotAllowed => (
+                IconName::FolderLock,
+                t!("You don't have permission to open “{name}”", name = share),
+                t!(
+                    "{server} knows this account but doesn't let it in here. Another account may be.",
+                    server = server
+                ),
+                vec![
+                    buttons.sign_in(t!("Sign in as someone else…"), true, cx),
+                    buttons.open_in_explorer(cx),
+                ],
+            ),
+            Trouble::Locked => (
+                IconName::Lock,
+                t!("{server} locked the account", server = server),
+                t!(
+                    "Too many wrong passwords. It unlocks after a while, or when someone unlocks it on {server}.",
+                    server = server
+                ),
+                vec![buttons.sign_in(t!("Sign in…"), false, cx), buttons.try_again(cx)],
+            ),
+            Trouble::Disabled => (
+                IconName::Lock,
+                t!("The account is turned off on {server}", server = server),
+                t!(
+                    "Someone who looks after {server} can turn it back on, or you can sign in with another account.",
+                    server = server
+                ),
+                vec![buttons.sign_in(t!("Sign in…"), true, cx)],
+            ),
+            Trouble::Expired => (
+                IconName::Lock,
+                t!("The account's password has expired"),
+                t!(
+                    "Set a new password on {server}, then sign in here with it.",
+                    server = server
+                ),
+                vec![buttons.sign_in(t!("Sign in…"), true, cx)],
+            ),
+            Trouble::OtherAccount => (
+                IconName::User,
+                t!("Windows is signed in to {server} as someone else", server = server),
+                t!(
+                    "Windows lets this PC use one account per server, and File Explorer or a mapped drive already uses another one there. Sign out there and try again."
+                ),
+                vec![buttons.try_again(cx)],
+            ),
+            Trouble::GuestOnly => (
+                IconName::User,
+                t!("Windows won't sign in to {server} as a guest", server = server),
+                guest_only_words(server),
+                vec![buttons.sign_in(t!("Sign in with an account…"), false, cx)],
+            ),
+            Trouble::Unsigned => (
+                IconName::ShieldCheck,
+                t!("Windows won't sign in to {server}", server = server),
+                t!(
+                    "{server} doesn't sign what it sends, which Windows 11 24H2 and later require. Turn on SMB signing in {server}'s settings.",
+                    server = server
+                ),
+                vec![buttons.try_again(cx)],
+            ),
+            Trouble::Asleep { wakeable } => Self::asleep_story(wakeable, server, share, buttons, cx),
+        };
+        ShareStory {
+            icon_name,
+            heading,
+            text,
+            actions,
+        }
+    }
+
+    /// A share whose server isn't answering: it may be woken, if it can be.
+    fn asleep_story(
+        wakeable: bool,
+        server: &str,
+        share: &str,
+        buttons: &ShareButtons,
+        cx: &mut Context<Self>,
+    ) -> StoryParts {
+        let waking = Waking::since(server, cx).is_some_and(|at| at.elapsed() < WAKING_FOR);
+        let mut actions = Vec::new();
+        if wakeable && waking {
+            actions.push(
+                Button::new("file-list-share-wake")
+                    .small()
+                    .loading(true)
+                    .label(t!("Waking {server}…", server = server))
+                    .into_any_element(),
+            );
+        } else if wakeable {
+            let (path, woken) = (buttons.path.clone(), server.to_owned());
+            actions.push(
+                Button::new("file-list-share-wake")
+                    .small()
+                    .icon(IconName::Power)
+                    .label(t!("Wake {server}", server = server))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        Waking::start(&woken, cx);
+                        cx.emit(FileListEvent::WakeServer { path: path.clone() });
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        actions.push(buttons.try_again(cx));
+        (
+            IconName::Moon,
+            t!("{server} isn't answering", server = server),
+            t!(
+                "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
+                server = server,
+                share = share
+            ),
+            actions,
+        )
+    }
+}
+
+/// What a share's page says: its picture, words and buttons.
+struct ShareStory {
+    icon_name: IconName,
+    heading: SharedString,
+    text: SharedString,
+    actions: Vec<AnyElement>,
+}
+
+/// The parts of a share's story, before they are put together.
+type StoryParts = (IconName, SharedString, SharedString, Vec<AnyElement>);
+
+/// The buttons a share's page offers.
+struct ShareButtons {
+    path: String,
+    tab: TabId,
+}
+
+impl ShareButtons {
+    fn sign_in(&self, label: SharedString, primary: bool, cx: &mut Context<FileList>) -> AnyElement {
+        let path = self.path.clone();
+        Button::new("file-list-share-sign-in")
+            .small()
+            .when(!primary, Button::outline)
+            .icon(IconName::KeyRound)
+            .label(label)
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(FileListEvent::SignInToShare { path: path.clone() });
+            }))
+            .into_any_element()
+    }
+
+    fn open_in_explorer(&self, cx: &mut Context<FileList>) -> AnyElement {
+        let path = self.path.clone();
+        Button::new("file-list-open-in-file-explorer")
+            .outline()
+            .small()
+            .icon(IconName::FolderSearch)
+            .label(t!("Open in File Explorer"))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(FileListEvent::OpenInFileExplorer { path: path.clone() });
+            }))
+            .into_any_element()
+    }
+
+    fn try_again(&self, cx: &mut Context<FileList>) -> AnyElement {
+        let tab = self.tab;
+        Button::new("file-list-share-try-again")
+            .outline()
+            .small()
+            .icon(IconName::RotateCw)
+            .label(t!("Try again"))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.explorer.update(cx, |e, cx| e.reload(Some(tab), cx).detach());
+            }))
+            .into_any_element()
+    }
+}
+
+/// Why a server that lets in guests only is refused: Windows 11 24H2 and later do, and other editions may.
+fn guest_only_words(server: &str) -> SharedString {
+    if glint_core::remote::smb::strict_windows() {
+        t!(
+            "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep this PC safe. Give {server} an account and sign in with it.",
+            server = server
+        )
+    } else {
+        t!(
+            "{server} lets in guests only, which this edition of Windows refuses to keep this PC safe. Give {server} an account and sign in with it.",
+            server = server
+        )
     }
 }
 

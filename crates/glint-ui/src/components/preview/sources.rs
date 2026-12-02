@@ -124,6 +124,11 @@ pub struct Sources {
 }
 
 /// A core future's answer when it is itself a `Result`: both layers' errors as one.
+///
+/// # Errors
+///
+/// When core's runtime couldn't run the future (its message), or when the future's own `Result` is an error (that
+/// error's text).
 fn flat<T, E: ToString>(answer: Result<Result<T, E>, String>) -> Result<T, String> {
     answer?.map_err(|error| error.to_string())
 }
@@ -133,47 +138,8 @@ impl Sources {
     pub fn core(cx: &App) -> Self {
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
         Sources {
-            probe: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 4096, None));
-                Box::pin(async move {
-                    let read = flat(running.await)?;
-                    // Blanks alone are "empty" only when that was the whole file.
-                    let blank = read.text.trim().is_empty() && !read.truncated;
-                    Ok(Probe {
-                        binary: read.binary,
-                        empty: !read.binary && blank,
-                    })
-                })
-            }),
-            counts: Rc::new(|path| {
-                let path = path.to_string();
-                let running = core_bridge::run(async move {
-                    // A folder on disk is counted as it's read; anything else is listed, then counted.
-                    let counted = match glint_core::fsx::count_dir(path.clone())
-                        .await
-                        .map_err(|e| e.to_string())?
-                    {
-                        Some(counted) => counted,
-                        None => glint_core::fsx::list_folder(path, |listing| {
-                            let (glint_core::fsx::Listing::Folder { entries, .. }
-                            | glint_core::fsx::Listing::Items { entries, .. }) = listing;
-                            let mut counts = glint_core::fsx::DirCounts::default();
-                            for entry in &entries {
-                                counts.add(entry.dir, entry.size);
-                            }
-                            counts
-                        })
-                        .await
-                        .map_err(|e| e.message)?,
-                    };
-                    Ok::<_, String>(Counts {
-                        folders: counted.folders,
-                        files: counted.files,
-                        bytes: counted.bytes,
-                    })
-                });
-                Box::pin(async move { flat(running.await) })
-            }),
+            probe: Rc::new(probe_file),
+            counts: Rc::new(count_folder),
             extract: Rc::new(|path| {
                 let running = core_bridge::run(glint_core::archive::archive_extract(
                     path.to_string(),
@@ -181,29 +147,8 @@ impl Sources {
                 ));
                 Box::pin(async move { flat(running.await) })
             }),
-            archive: Rc::new(|path| {
-                let path = path.to_string();
-                let running = core_bridge::run(glint_core::archive::archive_peek(path));
-                Box::pin(async move {
-                    let peek = flat(running.await)?;
-                    Ok(ArchiveFacts {
-                        format: peek.format.to_string(),
-                        packed: peek.packed,
-                        entries: peek.entries.and_then(|n| usize::try_from(n).ok()),
-                        unpacked: peek.unpacked,
-                    })
-                })
-            }),
-            media: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::media::media_details(path.into()));
-                Box::pin(async move {
-                    let details = flat(running.await).ok().flatten()?;
-                    Some(Media {
-                        rows: details.rows.into_iter().map(|[label, value]| (label, value)).collect(),
-                        place: details.place,
-                    })
-                })
-            }),
+            archive: Rc::new(peek_archive),
+            media: Rc::new(read_media),
             thumbnail: Rc::new(move |path, modified, bytes| {
                 let path = path.to_string();
                 let app = app.clone();
@@ -251,6 +196,78 @@ impl Sources {
             native: Native::host(),
         }
     }
+}
+
+/// The start of a file: whether it is text, and whether it is empty.
+fn probe_file(path: &str) -> Fut<Result<Probe, String>> {
+    let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 4096, None));
+    Box::pin(async move {
+        let read = flat(running.await)?;
+        // Blanks alone are "empty" only when that was the whole file.
+        let blank = read.text.trim().is_empty() && !read.truncated;
+        Ok(Probe {
+            binary: read.binary,
+            empty: !read.binary && blank,
+        })
+    })
+}
+
+/// What is directly inside a folder.
+fn count_folder(path: &str) -> Fut<Result<Counts, String>> {
+    let path = path.to_string();
+    let running = core_bridge::run(async move {
+        // A folder on disk is counted as it's read; anything else is listed, then counted.
+        let counted = match glint_core::fsx::count_dir(path.clone())
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            Some(counted) => counted,
+            None => glint_core::fsx::list_folder(path, |listing| {
+                let (glint_core::fsx::Listing::Folder { entries, .. }
+                | glint_core::fsx::Listing::Items { entries, .. }) = listing;
+                let mut counts = glint_core::fsx::DirCounts::default();
+                for entry in &entries {
+                    counts.add(entry.dir, entry.size);
+                }
+                counts
+            })
+            .await
+            .map_err(|e| e.message)?,
+        };
+        Ok::<_, String>(Counts {
+            folders: counted.folders,
+            files: counted.files,
+            bytes: counted.bytes,
+        })
+    });
+    Box::pin(async move { flat(running.await) })
+}
+
+/// What an archive holds, from its list of entries.
+fn peek_archive(path: &str) -> Fut<Result<ArchiveFacts, String>> {
+    let path = path.to_string();
+    let running = core_bridge::run(glint_core::archive::archive_peek(path));
+    Box::pin(async move {
+        let peek = flat(running.await)?;
+        Ok(ArchiveFacts {
+            format: peek.format.to_string(),
+            packed: peek.packed,
+            entries: peek.entries.and_then(|n| usize::try_from(n).ok()),
+            unpacked: peek.unpacked,
+        })
+    })
+}
+
+/// A photo's, video's or song's details.
+fn read_media(path: &str) -> Fut<Option<Media>> {
+    let running = core_bridge::run(glint_core::media::media_details(path.into()));
+    Box::pin(async move {
+        let details = flat(running.await).ok().flatten()?;
+        Some(Media {
+            rows: details.rows.into_iter().map(|[label, value]| (label, value)).collect(),
+            place: details.place,
+        })
+    })
 }
 
 /// Opens File Explorer with `path` selected (`/select,`).

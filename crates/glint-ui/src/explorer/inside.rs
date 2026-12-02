@@ -26,7 +26,7 @@
 
 use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
-use super::types::{ExplorerEvent, FindRun, Hit, Inside, TabId};
+use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, matcher, terms};
 use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_root};
@@ -150,6 +150,32 @@ pub fn inside_unasked(scope: &str) -> bool {
 
 /// What core's search inside files said, and the search it belongs to.
 pub use glint_core::{SearchEvent, TextMatch as Match, TextSaid as Said};
+
+/// Adds the lines of a batch to the files' hits, leaving out the files the filters refused. How many lines were
+/// added.
+fn add_hits(hits: &mut Hits, found: &[Match], refused: &HashSet<String>) -> usize {
+    let mut by_file: HashMap<String, Vec<Hit>> = HashMap::new();
+    for m in found {
+        if m.path.is_empty() || refused.contains(&m.path) {
+            continue;
+        }
+        by_file.entry(m.path.clone()).or_default().push(hit_of(m));
+    }
+    let mut added = 0;
+    for (path, mut lines) in by_file {
+        added += lines.len();
+        let all = match hits.get(&path) {
+            Some(before) => {
+                let mut all = before.to_vec();
+                all.append(&mut lines);
+                all
+            }
+            None => lines,
+        };
+        hits.insert(path, all.into());
+    }
+    added
+}
 
 /// A match as a row shows it: trimmed, in plain and matching parts.
 pub fn hit_of(found: &Match) -> Hit {
@@ -456,25 +482,7 @@ impl Explorer {
         for said in heard.said {
             match said {
                 Said::Matches(found) => {
-                    let mut by_file: HashMap<String, Vec<Hit>> = HashMap::new();
-                    for m in found {
-                        if m.path.is_empty() || refused.contains(&m.path) {
-                            continue;
-                        }
-                        by_file.entry(m.path.clone()).or_default().push(hit_of(&m));
-                    }
-                    for (path, mut lines) in by_file {
-                        matches += lines.len();
-                        let all = match hits.get(&path) {
-                            Some(before) => {
-                                let mut all = before.to_vec();
-                                all.append(&mut lines);
-                                all
-                            }
-                            None => lines,
-                        };
-                        hits.insert(path, all.into());
-                    }
+                    matches += add_hits(&mut hits, &found, &refused);
                 }
                 Said::Summary { elapsed_ms } => core_elapsed = elapsed_ms.filter(|ms| *ms > 0.),
                 Said::Error(message) => ended = Some(Some(message)),

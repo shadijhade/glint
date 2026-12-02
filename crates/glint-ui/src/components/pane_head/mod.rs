@@ -268,6 +268,15 @@ impl Probes {
     }
 }
 
+/// What a pane head is to work out again.
+#[derive(Clone, Copy)]
+struct Stale {
+    /// The explorer changed since the head was worked out.
+    head: bool,
+    /// The labels' chips are to be worked out again.
+    labels: bool,
+}
+
 /// The head of one pane.
 pub struct PaneHead {
     explorer: Entity<Explorer>,
@@ -277,8 +286,8 @@ pub struct PaneHead {
     arrivals: usize,
     /// The place the head last said (it survives a search hiding the head): only a different one is an arrival.
     last_place: Option<(TabId, String)>,
-    /// The explorer changed since the head was worked out.
-    dirty: bool,
+    /// What is to be worked out again.
+    stale: Stale,
     /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
     room: Rc<Cell<f32>>,
     probes: Probes,
@@ -299,8 +308,6 @@ pub struct PaneHead {
     beside: HashMap<String, u64>,
     /// "Move them into the files" is running.
     moving: bool,
-    /// The labels' chips are to be worked out again.
-    labels_stale: bool,
     /// The settings' labels the chips were counted with.
     labels_seen: Vec<Label>,
     /// The listing the chips were counted for.
@@ -315,7 +322,7 @@ impl PaneHead {
         let hub = tags::hub(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this: &mut Self, explorer, cx| {
-                this.dirty = true;
+                this.stale.head = true;
                 // The second pane's head, once two-pane view was left, works nothing out and asks nothing at every
                 // key press: it catches up when its pane is back (turning the view on tells it).
                 if this.pane >= explorer.read(cx).shown_panes().len() {
@@ -328,7 +335,7 @@ impl PaneHead {
             // Marks read for the rows (the list asks too) change the counts, when they are what the chips count.
             cx.observe(&facts, |this: &mut Self, _, cx| {
                 if matches!(this.index, Some((_, None))) {
-                    this.labels_stale = true;
+                    this.stale.labels = true;
                     this.ask_rows(cx);
                     cx.notify();
                 }
@@ -355,7 +362,10 @@ impl PaneHead {
             head: None,
             arrivals: 0,
             last_place: None,
-            dirty: true,
+            stale: Stale {
+                head: true,
+                labels: true,
+            },
             room: Rc::default(),
             probes,
             facts,
@@ -363,7 +373,6 @@ impl PaneHead {
             index: None,
             beside: HashMap::new(),
             moving: false,
-            labels_stale: true,
             labels_seen: Vec::new(),
             counted: None,
             history: HashMap::new(),
@@ -383,7 +392,7 @@ impl PaneHead {
 
     fn refresh(&mut self, cx: &App) {
         let _span = crate::perf::span("head refresh");
-        if self.dirty {
+        if self.stale.head {
             let mut head = Head::of(self.explorer.read(cx), self.pane);
             // An arrival is a different place, not a refresh, a sort or a selection of this one.
             if let Some(head) = head.as_mut() {
@@ -402,7 +411,7 @@ impl PaneHead {
                     .filter(|old| old.tab == head.tab && old.path == head.path)
                 {
                     Some(old) => head.labels = old.labels.clone(),
-                    None => self.labels_stale = true,
+                    None => self.stale.labels = true,
                 }
                 let entries = self.explorer.read(cx).tab(head.tab).and_then(Tab::shared_entries);
                 let same = match (&entries, &self.counted) {
@@ -414,24 +423,24 @@ impl PaneHead {
                 };
                 if !same {
                     self.counted = entries.as_ref().map(Arc::downgrade);
-                    self.labels_stale = true;
+                    self.stale.labels = true;
                 }
             }
             self.head = head;
-            self.dirty = false;
+            self.stale.head = false;
         }
         // Compared where they are: the head is worked out at every key press, the labels change once in a while.
         let labels = crate::state::try_settings(cx).map_or(&[][..], |s| &s.labels[..]);
         if labels != &self.labels_seen[..] {
             self.labels_seen = labels.to_vec();
-            self.labels_stale = true;
+            self.stale.labels = true;
         }
-        if self.labels_stale && self.head.is_some() {
+        if self.stale.labels && self.head.is_some() {
             let chips = self.count_labels(cx);
             if let Some(head) = self.head.as_mut() {
                 head.labels = chips;
             }
-            self.labels_stale = false;
+            self.stale.labels = false;
         }
     }
 
@@ -505,7 +514,7 @@ impl PaneHead {
             this.update(cx, |this, cx| {
                 if this.head.as_ref().is_some_and(|head| head.path == path) {
                     this.index = Some((path, found));
-                    this.labels_stale = true;
+                    this.stale.labels = true;
                     this.ask_rows(cx);
                     cx.notify();
                 }
@@ -855,21 +864,9 @@ pub fn shares(kinds: &[Category]) -> Vec<f32> {
     raw.into_iter().map(|share| share / sum).collect()
 }
 
-impl Render for PaneHead {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _span = crate::perf::span("pane head");
-        let first = self.dirty;
-        self.refresh(cx);
-        if first {
-            self.ask(cx);
-        }
-        self.follow_panels(cx);
-        let Some(head) = self.head.clone() else {
-            return div().into_any_element();
-        };
-        let t = theme::tokens(cx).clone();
-        let rem = theme::rem_size(cx);
-        let short = window.viewport_size().height < SHORT_WINDOW;
+impl PaneHead {
+    /// The name over the facts; in a short window, beside them (the name whole, the facts giving way).
+    fn name_block(head: &Head, short: bool, t: &theme::Tokens) -> Div {
         let title = div()
             .id("pane-head-title")
             .role(Role::Heading)
@@ -893,8 +890,7 @@ impl Render for PaneHead {
             .text_color(t.muted_foreground)
             // Counts, words and a size: in Arabic the line reads from the right, numbers and "MB" in their places.
             .child(crate::kit::rtl_line(head.facts.clone()));
-        // The name over the facts; in a short window, beside them (the name whole, the facts giving way).
-        let name = if short {
+        if short {
             row_start()
                 .items_center()
                 .gap(space(2.5))
@@ -905,12 +901,22 @@ impl Render for PaneHead {
         }
         .flex_none()
         .max_w(relative(0.62))
-        .min_w_0();
-        // The smart buttons at the very end, then the chips before them. The room for both is the width of one box
-        // that doesn't depend on what is in it, so a button coming or going changes how many chips fit in the same
-        // frame; the chips that don't fit go to a second line, which isn't shown: a pane too narrow for all of
-        // them shows the commonest whole, never half of one.
-        let lenses = self.lenses_now(&head, cx);
+        .min_w_0()
+    }
+
+    /// The smart buttons at the very end, then the chips before them. The room for both is the width of one box
+    /// that doesn't depend on what is in it, so a button coming or going changes how many chips fit in the same
+    /// frame; the chips that don't fit go to a second line, which isn't shown: a pane too narrow for all of
+    /// them shows the commonest whole, never half of one.
+    fn end_block(
+        &self,
+        head: &Head,
+        lenses: &[(Lens, bool)],
+        window: &Window,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let rem = theme::rem_size(cx);
         let gap = f32::from(rem) * 0.375;
         let pills_room: f32 = lenses
             .iter()
@@ -938,20 +944,20 @@ impl Render for PaneHead {
                     .iter()
                     .take(fit)
                     .enumerate()
-                    .map(|(i, kind)| Self::chip(i, &head, kind, &t, cx)),
+                    .map(|(i, kind)| Self::chip(i, head, kind, t, cx)),
             )
             .children(
                 head.labels
                     .iter()
                     .take(label_fit)
                     .enumerate()
-                    .map(|(i, label)| Self::label_chip(i, &head, label, &t, cx)),
+                    .map(|(i, label)| Self::label_chip(i, head, label, t, cx)),
             );
         let pills = lenses
             .iter()
-            .map(|&(lens, open)| self.lens_pill(lens, open, &head, cx))
+            .map(|&(lens, open)| self.lens_pill(lens, open, head, cx))
             .collect::<Vec<_>>();
-        let end = row_start()
+        row_start()
             .id("pane-head-end")
             .relative()
             .flex_1()
@@ -975,9 +981,13 @@ impl Render for PaneHead {
                 )
                 .absolute()
                 .size_full(),
-            );
-        // The band: the folder's make-up, each kind in its color. A hairline of them, quiet enough to be the
-        // line under the head as well: the chips above it carry the colors and the counts.
+            )
+            .into_any_element()
+    }
+
+    /// The folder's make-up, each kind in its color. A hairline of them, quiet enough to be the line under the
+    /// head as well: the chips above it carry the colors and the counts.
+    fn band(head: &Head) -> Div {
         let band = row_start()
             .id("pane-head-band")
             .w_full()
@@ -991,79 +1001,101 @@ impl Render for PaneHead {
                     .rounded_full()
                     .bg(theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.).opacity(BAND_STRENGTH))
             }));
-        // Arriving: the name comes in from the start edge as it clears, and the band grows to its width.
-        let (name_row, band) = (
-            row_start()
-                .w_full()
-                .items_center()
-                .gap(space(3.))
-                .child(head.glyph.picture((rem * if short { 1.5 } else { 2.5 }).round(), cx))
-                .child(name)
-                .child(end),
-            div().w_full().child(band),
-        );
-        let (name_row, band) = if cx.reduce_motion() {
-            (name_row.into_any_element(), band.into_any_element())
-        } else {
-            use gpui_kit::{Animation, AnimationExt as _};
-            let rtl = crate::i18n::is_rtl();
-            let arriving = Animation::new(theme::motion::SLOW).with_easing(theme::motion::enter);
-            (
-                name_row
-                    .relative()
-                    .with_animation(("pane-head-in", self.arrivals), arriving.clone(), move |row, delta| {
-                        let away = px(12. * (1. - delta));
-                        let row = row.opacity(0.35 + 0.65 * delta);
-                        if rtl { row.right(away) } else { row.left(away) }
-                    })
-                    .into_any_element(),
-                band.with_animation(("pane-head-band", self.arrivals), arriving, |band, delta| {
-                    band.w(relative(0.25 + 0.75 * delta)).opacity(delta)
+        div().w_full().child(band)
+    }
+
+    /// Arriving: the name comes in from the start edge as it clears, and the band grows to its width.
+    fn arrive(&self, name_row: Div, band: Div, cx: &App) -> (AnyElement, AnyElement) {
+        use gpui_kit::{Animation, AnimationExt as _};
+        if cx.reduce_motion() {
+            return (name_row.into_any_element(), band.into_any_element());
+        }
+        let rtl = crate::i18n::is_rtl();
+        let arriving = Animation::new(theme::motion::SLOW).with_easing(theme::motion::enter);
+        (
+            name_row
+                .relative()
+                .with_animation(("pane-head-in", self.arrivals), arriving.clone(), move |row, delta| {
+                    let away = px(12. * (1. - delta));
+                    let row = row.opacity(0.35 + 0.65 * delta);
+                    if rtl { row.right(away) } else { row.left(away) }
                 })
                 .into_any_element(),
-            )
-        };
-        // Under the chips, when marks are kept beside the files on a drive that could keep them in them.
-        let beside = self
-            .beside
-            .get(&head.path)
-            .copied()
-            .filter(|&n| n > 0 && head.real)
-            .map(|n| {
-                row_start()
-                    .id("pane-head-beside")
-                    .test_support()
-                    .items_center()
-                    .gap(space(2.))
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    // One mark is, two marks are: the verb and the button follow the count.
-                    .child(if n == 1 {
-                        t!("1 mark here is beside its file")
-                    } else {
-                        t!(
-                            "{n} here are beside the files",
-                            n = plural(usize::try_from(n).unwrap_or(usize::MAX), "mark")
-                        )
-                    })
-                    .child(
-                        Button::new(("pane-head-move-in", self.pane))
-                            .ghost()
-                            .compact()
-                            .label(if n == 1 {
-                                t!("Move it into the file")
-                            } else {
-                                t!("Move them into the files")
-                            })
-                            .accessibility_label(if n == 1 {
-                                t!("Move it into the file")
-                            } else {
-                                t!("Move them into the files")
-                            })
-                            .disabled(self.moving)
-                            .on_click(cx.listener(|this, _, window, cx| this.move_in(window, cx))),
+            band.with_animation(("pane-head-band", self.arrivals), arriving, |band, delta| {
+                band.w(relative(0.25 + 0.75 * delta)).opacity(delta)
+            })
+            .into_any_element(),
+        )
+    }
+
+    /// Under the chips, when marks are kept beside the files on a drive that could keep them in them.
+    fn beside_note(&self, head: &Head, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let n = self.beside.get(&head.path).copied().filter(|&n| n > 0 && head.real)?;
+        Some(
+            row_start()
+                .id("pane-head-beside")
+                .test_support()
+                .items_center()
+                .gap(space(2.))
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                // One mark is, two marks are: the verb and the button follow the count.
+                .child(if n == 1 {
+                    t!("1 mark here is beside its file")
+                } else {
+                    t!(
+                        "{n} here are beside the files",
+                        n = plural(usize::try_from(n).unwrap_or(usize::MAX), "mark")
                     )
-            });
+                })
+                .child(
+                    Button::new(("pane-head-move-in", self.pane))
+                        .ghost()
+                        .compact()
+                        .label(if n == 1 {
+                            t!("Move it into the file")
+                        } else {
+                            t!("Move them into the files")
+                        })
+                        .accessibility_label(if n == 1 {
+                            t!("Move it into the file")
+                        } else {
+                            t!("Move them into the files")
+                        })
+                        .disabled(self.moving)
+                        .on_click(cx.listener(|this, _, window, cx| this.move_in(window, cx))),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+impl Render for PaneHead {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let first = self.stale.head;
+        self.refresh(cx);
+        if first {
+            self.ask(cx);
+        }
+        self.follow_panels(cx);
+        let Some(head) = self.head.clone() else {
+            return div().into_any_element();
+        };
+        let t = theme::tokens(cx).clone();
+        let rem = theme::rem_size(cx);
+        let short = window.viewport_size().height < SHORT_WINDOW;
+        let name = Self::name_block(&head, short, &t);
+        let lenses = self.lenses_now(&head, cx);
+        let end = self.end_block(&head, &lenses, window, &t, cx);
+        let name_row = row_start()
+            .w_full()
+            .items_center()
+            .gap(space(3.))
+            .child(head.glyph.picture((rem * if short { 1.5 } else { 2.5 }).round(), cx))
+            .child(name)
+            .child(end);
+        let (name_row, band) = self.arrive(name_row, Self::band(&head), cx);
+        let beside = self.beside_note(&head, &t, cx);
         col()
             .id(("pane-head", self.pane))
             .role(Role::Group)

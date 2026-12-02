@@ -127,6 +127,15 @@ enum Phase {
     Make,
 }
 
+/// Whether a worker has a job, and how it counts against `Queue::ahead_cap`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Run {
+    Idle,
+    Running,
+    /// A worker is making it as a prefetch (counted against `Queue::ahead_cap`).
+    MakingAhead,
+}
+
 /// Someone waiting for a thumbnail: a tab, which can drop the requests it no longer needs.
 struct Waiter<R> {
     lane: String,
@@ -144,11 +153,9 @@ struct Job<R> {
     /// cache is asked.
     cached_only: bool,
     phase: Phase,
-    running: bool,
+    run: Run,
     /// Only prefetches wait for it: it is in a lane behind the real ones, until someone really asks.
     ahead: bool,
-    /// A worker is making it as a prefetch (counted against `Queue::ahead_cap`).
-    making_ahead: bool,
     waiters: Vec<Waiter<R>>,
     /// The smaller one Windows has cached, while a thumbnail at the size asked is made: the answer if
     /// that fails.
@@ -272,7 +279,7 @@ impl<R> Queue<R> {
             job.cached_only &= cached_only;
             if job.ahead && !waiter.ahead {
                 job.ahead = false;
-                if !job.running {
+                if job.run == Run::Idle {
                     match job.phase {
                         Phase::Lookup => self.lookups.push_back(key),
                         Phase::Make => self.makes.push_back(key),
@@ -296,9 +303,8 @@ impl<R> Queue<R> {
                 size,
                 cached_only,
                 phase: Phase::Lookup,
-                running: false,
+                run: Run::Idle,
                 ahead,
-                making_ahead: false,
                 waiters: vec![waiter],
                 smaller: None,
             },
@@ -331,13 +337,14 @@ impl<R> Queue<R> {
             if let Some(job) = self
                 .jobs
                 .get_mut(&key)
-                .filter(|job| !job.running && job.phase == phase && job.ahead == ahead)
+                .filter(|job| job.run == Run::Idle && job.phase == phase && job.ahead == ahead)
             {
-                job.running = true;
-                if ahead && phase == Phase::Make {
-                    job.making_ahead = true;
+                job.run = if ahead && phase == Phase::Make {
                     self.ahead_making += 1;
-                }
+                    Run::MakingAhead
+                } else {
+                    Run::Running
+                };
                 return Some(Task {
                     path: job.path.clone(),
                     size: job.size,
@@ -352,8 +359,7 @@ impl<R> Queue<R> {
     /// goes on to be made (or nobody waits any more).
     fn finish(&mut self, key: &Key, outcome: Outcome) -> Option<(Arc<Thumb>, Vec<R>)> {
         let job = self.jobs.get_mut(key)?;
-        job.running = false;
-        if std::mem::take(&mut job.making_ahead) {
+        if std::mem::replace(&mut job.run, Run::Idle) == Run::MakingAhead {
             self.ahead_making = self.ahead_making.saturating_sub(1);
         }
         if matches!(outcome, Outcome::NotCached | Outcome::Smaller { .. })
@@ -417,7 +423,7 @@ impl<R> Queue<R> {
                 }
             }
             job.waiters = kept;
-            job.running || !job.waiters.is_empty()
+            job.run != Run::Idle || !job.waiters.is_empty()
         });
         dropped
     }
@@ -439,7 +445,7 @@ impl<R> Queue<R> {
                 }
             }
             job.waiters = kept;
-            job.running || !job.waiters.is_empty()
+            job.run != Run::Idle || !job.waiters.is_empty()
         });
         dropped
     }

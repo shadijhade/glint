@@ -1126,6 +1126,27 @@ struct TestMsi<'a> {
     word_count: i32,
 }
 
+/// Writes the cabinet of `spec` where the package at `path` says it is: in the package, next to it,
+/// or nowhere.
+fn store_cabinet(package: &mut ::msi::Package<fs::File>, spec: &TestMsi, path: &Path) {
+    // The cabinet holds each file by its key, as a package's cabinets do.
+    let by_key: Vec<(&str, &[u8])> = spec.files.iter().map(|(k, _, _, data)| (*k, *data)).collect();
+    let cab_path = path.with_extension("cab.tmp");
+    write_cab(&cab_path, &[(::cab::CompressionType::MsZip, &by_key)]);
+    let bytes = fs::read(&cab_path).unwrap();
+    fs::remove_file(&cab_path).unwrap();
+    match spec.cabinet {
+        Some(MERGE_MODULE) => package
+            .write_stream("MergeModule.CABinet")
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap(),
+        Some(name) if name.starts_with('#') => package.write_stream(&name[1..]).unwrap().write_all(&bytes).unwrap(),
+        Some(name) if name != "missing.cab" => fs::write(path.parent().unwrap().join(name), &bytes).unwrap(),
+        _ => {}
+    }
+}
+
 fn write_msi(path: &Path, spec: &TestMsi) {
     use ::msi::{Column, Insert, Value};
     let file = fs::OpenOptions::new()
@@ -1220,59 +1241,56 @@ fn write_msi(path: &Path, spec: &TestMsi) {
             media,
         );
     }
-    // The cabinet holds each file by its key, as a package's cabinets do.
-    let by_key: Vec<(&str, &[u8])> = spec.files.iter().map(|(k, _, _, data)| (*k, *data)).collect();
-    let cab_path = path.with_extension("cab.tmp");
-    write_cab(&cab_path, &[(::cab::CompressionType::MsZip, &by_key)]);
-    let bytes = fs::read(&cab_path).unwrap();
-    fs::remove_file(&cab_path).unwrap();
-    match spec.cabinet {
-        Some(MERGE_MODULE) => package
-            .write_stream("MergeModule.CABinet")
-            .unwrap()
-            .write_all(&bytes)
-            .unwrap(),
-        Some(name) if name.starts_with('#') => package.write_stream(&name[1..]).unwrap().write_all(&bytes).unwrap(),
-        Some(name) if name != "missing.cab" => fs::write(path.parent().unwrap().join(name), &bytes).unwrap(),
-        _ => {}
-    }
+    store_cabinet(&mut package, spec, path);
     package.flush().unwrap();
 }
 
 /// A merge module's cabinet, for `TestMsi::cabinet`.
 const MERGE_MODULE: &str = "(merge module)";
 
-#[test]
-fn opens_installer_packages_as_what_they_install() {
-    let dir = scratch("msi");
-    let dirs: &[(&str, Option<&str>, &str)] = &[
-        ("TARGETDIR", None, "SourceDir"),
-        ("ProgramFilesFolder", Some("TARGETDIR"), "PFiles"),
-        ("APPDIR", Some("ProgramFilesFolder"), "CONTOSO|Contoso App"),
-        ("BIN", Some("APPDIR"), "bin"),
-        ("SAME", Some("BIN"), "."),
-        ("System64Folder", Some("TARGETDIR"), "."),
-        ("LOOP1", Some("LOOP2"), "a"),
-        ("LOOP2", Some("LOOP1"), "b"),
-    ];
-    let exe = vec![0x4Du8; 50_000];
-    let files: &[(&str, &str, &str, &[u8])] = &[
-        ("readme.txt", "APPDIR", "README.TXT|readme.txt", b"read me"),
-        ("app.exe", "BIN", "app.exe", &exe),
-        ("tool.dll", "SAME", "TOOL~1.DLL|tool.dll", b"a tool"),
-        ("helper.dll", "System64Folder", "helper.dll", b"a helper"),
-        ("looped.txt", "LOOP1", "looped.txt", b"in a loop"),
-    ];
-    let spec = |cabinet| TestMsi {
-        dirs,
-        files,
+const MSI_DIRS: &[(&str, Option<&str>, &str)] = &[
+    ("TARGETDIR", None, "SourceDir"),
+    ("ProgramFilesFolder", Some("TARGETDIR"), "PFiles"),
+    ("APPDIR", Some("ProgramFilesFolder"), "CONTOSO|Contoso App"),
+    ("BIN", Some("APPDIR"), "bin"),
+    ("SAME", Some("BIN"), "."),
+    ("System64Folder", Some("TARGETDIR"), "."),
+    ("LOOP1", Some("LOOP2"), "a"),
+    ("LOOP2", Some("LOOP1"), "b"),
+];
+
+static MSI_EXE: [u8; 50_000] = [0x4D; 50_000];
+
+static MSI_FILES: &[(&str, &str, &str, &[u8])] = &[
+    ("readme.txt", "APPDIR", "README.TXT|readme.txt", b"read me"),
+    ("app.exe", "BIN", "app.exe", &MSI_EXE),
+    ("tool.dll", "SAME", "TOOL~1.DLL|tool.dll", b"a tool"),
+    ("helper.dll", "System64Folder", "helper.dll", b"a helper"),
+    ("looped.txt", "LOOP1", "looped.txt", b"in a loop"),
+];
+
+/// The test package: its folders and files above, with its cabinet where `cabinet` says.
+fn msi_spec(cabinet: Option<&str>) -> TestMsi<'_> {
+    TestMsi {
+        dirs: MSI_DIRS,
+        files: MSI_FILES,
         cabinet,
         kind: ::msi::PackageType::Installer,
         word_count: 2,
-    };
+    }
+}
+
+/// The bytes of the file at `path` (a path inside an archive), as a preview copies it.
+fn previewed(path: &str) -> Vec<u8> {
+    fs::read(copy(path, Purpose::Preview).unwrap()).unwrap()
+}
+
+#[test]
+fn opens_installer_packages_as_what_they_install() {
+    let dir = scratch("msi");
     // The cabinet in the package, as a stream.
     let msi = dir.join("setup.msi");
-    write_msi(&msi, &spec(Some("#app.cab")));
+    write_msi(&msi, &msi_spec(Some("#app.cab")));
     let m = text(&msi);
     assert_eq!(
         Format::claimed("SETUP.MSI"),
@@ -1290,16 +1308,12 @@ fn opens_installer_packages_as_what_they_install() {
     );
     for (path, data) in [
         ("Program Files (x86)\\Contoso App\\readme.txt", &b"read me"[..]),
-        ("Program Files (x86)\\Contoso App\\bin\\app.exe", &exe),
+        ("Program Files (x86)\\Contoso App\\bin\\app.exe", &MSI_EXE),
         ("Program Files (x86)\\Contoso App\\bin\\tool.dll", b"a tool"),
         ("Windows\\System32\\helper.dll", b"a helper"),
         ("b\\a\\looped.txt", b"in a loop"),
     ] {
-        assert_eq!(
-            fs::read(copy(&format!("{m}\\{path}"), Purpose::Preview).unwrap()).unwrap(),
-            data,
-            "{path}"
-        );
+        assert_eq!(previewed(&format!("{m}\\{path}")), data, "{path}");
     }
     let staged = stage_all(&[format!("{m}\\Program Files (x86)")]).unwrap();
     assert!(staged.skipped.is_empty(), "{:?}", staged.skipped);
@@ -1312,21 +1326,23 @@ fn opens_installer_packages_as_what_they_install() {
                 .join("app.exe")
         )
         .unwrap(),
-        exe
+        MSI_EXE
     );
     extract::remove_tree(Path::new(&staged.folder));
-    // A cabinet next to it; one that isn't there.
+}
+
+#[test]
+fn reads_a_packages_cabinet_from_next_to_it() {
+    let dir = scratch("msi-cabinets");
     let external = dir.join("external");
     fs::create_dir_all(&external).unwrap();
-    write_msi(&external.join("setup.msi"), &spec(Some("data1.cab")));
+    write_msi(&external.join("setup.msi"), &msi_spec(Some("data1.cab")));
     let e = text(&external.join("setup.msi"));
-    assert_eq!(
-        fs::read(copy(&format!("{e}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap()).unwrap(),
-        b"a helper"
-    );
+    assert_eq!(previewed(&format!("{e}\\Windows\\System32\\helper.dll")), b"a helper");
+    // One that isn't there.
     let missing = dir.join("missing");
     fs::create_dir_all(&missing).unwrap();
-    write_msi(&missing.join("setup.msi"), &spec(Some("missing.cab")));
+    write_msi(&missing.join("setup.msi"), &msi_spec(Some("missing.cab")));
     let x = text(&missing.join("setup.msi"));
     assert!(
         listing(&format!("{x}\\Windows\\System32"))
@@ -1341,14 +1357,19 @@ fn opens_installer_packages_as_what_they_install() {
         error.contains("missing.cab") && error.contains("isn't next to the package"),
         "{error}"
     );
-    // Uncompressed: the files are next to it, in its source tree (long names, as the word count says).
+}
+
+#[test]
+fn reads_a_packages_uncompressed_files_from_next_to_it() {
+    // The files are next to it, in its source tree (long names, as the word count says).
+    let dir = scratch("msi-loose");
     let loose = dir.join("loose");
     fs::create_dir_all(loose.join("PFiles").join("Contoso App").join("bin")).unwrap();
     write_msi(
         &loose.join("setup.msi"),
         &TestMsi {
             word_count: 0,
-            ..spec(None)
+            ..msi_spec(None)
         },
     );
     fs::write(loose.join("PFiles").join("Contoso App").join("readme.txt"), b"read me").unwrap();
@@ -1359,14 +1380,7 @@ fn opens_installer_packages_as_what_they_install() {
     .unwrap();
     let l = text(&loose.join("setup.msi"));
     assert_eq!(
-        fs::read(
-            copy(
-                &format!("{l}\\Program Files (x86)\\Contoso App\\readme.txt"),
-                Purpose::Preview
-            )
-            .unwrap()
-        )
-        .unwrap(),
+        previewed(&format!("{l}\\Program Files (x86)\\Contoso App\\readme.txt")),
         b"read me"
     );
     let error = copy(
@@ -1386,20 +1400,25 @@ fn opens_installer_packages_as_what_they_install() {
         error.contains("PFiles\\Contoso App\\bin\\tool.dll") && error.contains("isn't there"),
         "{error}"
     );
-    // A merge module keeps its files in one cabinet stream, with no Media table.
+}
+
+#[test]
+fn opens_merge_modules_with_their_files_in_one_cabinet_stream() {
+    // A merge module has no Media table.
+    let dir = scratch("msi-module");
     let msm = dir.join("module.msm");
-    write_msi(&msm, &spec(Some(MERGE_MODULE)));
+    write_msi(&msm, &msi_spec(Some(MERGE_MODULE)));
     assert_eq!(
-        fs::read(
-            copy(
-                &format!("{}\\Program Files (x86)\\Contoso App\\readme.txt", text(&msm)),
-                Purpose::Preview
-            )
-            .unwrap()
-        )
-        .unwrap(),
+        previewed(&format!("{}\\Program Files (x86)\\Contoso App\\readme.txt", text(&msm))),
         b"read me"
     );
+}
+
+#[test]
+fn finds_a_package_by_its_bytes_but_not_a_patch() {
+    let dir = scratch("msi-sniff");
+    let msi = dir.join("setup.msi");
+    write_msi(&msi, &msi_spec(Some("#app.cab")));
     // Found by its bytes under another name; a patch isn't a folder of files.
     let renamed = dir.join("installer.bin");
     fs::copy(&msi, &renamed).unwrap();
@@ -1411,7 +1430,7 @@ fn opens_installer_packages_as_what_they_install() {
         &patch,
         &TestMsi {
             kind: ::msi::PackageType::Patch,
-            ..spec(Some("#app.cab"))
+            ..msi_spec(Some("#app.cab"))
         },
     );
     let error = list(&text(&patch), Instant::now()).unwrap().unwrap_err();
@@ -1744,12 +1763,11 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
     );
 }
 
-#[test]
-fn never_falls_over_on_damaged_archives() {
-    let dir = scratch("damaged");
+/// One archive of each kind Glint reads, for tests that damage them.
+fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
     let mut archives = Vec::new();
     for name in ["real.7z", "real.zip", "encrypted.7z", "aes.zip"] {
-        archives.push(fs::read(fixture(name, &dir)).unwrap());
+        archives.push(fs::read(fixture(name, dir)).unwrap());
     }
     let mut zip_bytes = Vec::new();
     {
@@ -1793,10 +1811,10 @@ fn never_falls_over_on_damaged_archives() {
         ],
     );
     archives.push(fs::read(&path).unwrap());
-    archives.push(fs::read(fixture("cab-lzx.cab", &dir)).unwrap());
+    archives.push(fs::read(fixture("cab-lzx.cab", dir)).unwrap());
     // RAR 4 and 5, solid too: UnRAR is C++, and a crash in it would take the tests with it.
     for name in ["rar4.rar", "rar5.rar", "rar5-solid.rar", "rar5-hardlink.rar"] {
-        archives.push(fs::read(fixture(name, &dir)).unwrap());
+        archives.push(fs::read(fixture(name, dir)).unwrap());
     }
     // An installer package with its cabinet inside.
     let path = dir.join("codec.msi");
@@ -1816,6 +1834,13 @@ fn never_falls_over_on_damaged_archives() {
         },
     );
     archives.push(fs::read(&path).unwrap());
+    archives
+}
+
+#[test]
+fn never_falls_over_on_damaged_archives() {
+    let dir = scratch("damaged");
+    let archives = sample_archives(&dir);
     for (n, original) in archives.iter().enumerate() {
         // By its first bytes, as Glint itself tells them apart.
         let ext = match Format::detect(original) {

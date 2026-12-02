@@ -100,7 +100,6 @@ impl Fake {
 
     pub fn sources(self: &Rc<Self>) -> Sources {
         let fake = self.clone();
-        let note = |fake: &Rc<Fake>, line: String| fake.log.borrow_mut().push(line);
         Sources {
             probe: {
                 let fake = fake.clone();
@@ -165,7 +164,7 @@ impl Fake {
             thumbnail: {
                 let fake = fake.clone();
                 Rc::new(move |path, _, _| {
-                    note(&fake, format!("thumbnail {path}"));
+                    fake.note(format!("thumbnail {path}"));
                     let answer = fake.thumbnail.borrow().clone().ok_or_else(|| "none".to_string());
                     Box::pin(async move { answer })
                 })
@@ -174,14 +173,14 @@ impl Fake {
             rotate: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
-                    note(&fake, format!("rotate {path}"));
+                    fake.note(format!("rotate {path}"));
                     Box::pin(async { Ok(()) })
                 })
             },
             wallpaper: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
-                    note(&fake, format!("wallpaper {path}"));
+                    fake.note(format!("wallpaper {path}"));
                     Box::pin(async { Ok(()) })
                 })
             },
@@ -194,43 +193,54 @@ impl Fake {
             },
             reveal: {
                 let fake = fake.clone();
-                Rc::new(move |path| note(&fake, format!("reveal {path}")))
+                Rc::new(move |path| fake.note(format!("reveal {path}")))
             },
-            native: Native {
-                show: {
-                    let fake = fake.clone();
-                    Rc::new(move |_window, claimant, bounds, path, _dark| {
-                        note(&fake, format!("show {claimant} {path}"));
-                        fake.rect.set(bounds);
-                        if fake.no_window.get() {
-                            return Err(PreviewError::NoWindow);
-                        }
-                        let (tx, rx) = async_channel::unbounded();
-                        fake.senders.borrow_mut().push(tx);
-                        Ok(rx)
-                    })
-                },
-                set_rect: {
-                    let fake = fake.clone();
-                    Rc::new(move |claimant, bounds| {
-                        note(&fake, format!("set_rect {claimant}"));
-                        fake.rect.set(Some(bounds));
-                    })
-                },
-                hide: {
-                    let fake = fake.clone();
-                    Rc::new(move |claimant| note(&fake, format!("hide {claimant}")))
-                },
-                reveal: {
-                    let fake = fake.clone();
-                    Rc::new(move |claimant| note(&fake, format!("reveal_host {claimant}")))
-                },
-                unload: {
-                    let fake = fake.clone();
-                    Rc::new(move |claimant| note(&fake, format!("unload {claimant}")))
-                },
+            native: self.native(),
+        }
+    }
+
+    /// The preview host: it logs what it is asked and hands out channels for the host's events.
+    fn native(self: &Rc<Self>) -> Native {
+        let fake = self.clone();
+        Native {
+            show: {
+                let fake = fake.clone();
+                Rc::new(move |_window, claimant, bounds, path, _dark| {
+                    fake.note(format!("show {claimant} {path}"));
+                    fake.rect.set(bounds);
+                    if fake.no_window.get() {
+                        return Err(PreviewError::NoWindow);
+                    }
+                    let (tx, rx) = async_channel::unbounded();
+                    fake.senders.borrow_mut().push(tx);
+                    Ok(rx)
+                })
+            },
+            set_rect: {
+                let fake = fake.clone();
+                Rc::new(move |claimant, bounds| {
+                    fake.note(format!("set_rect {claimant}"));
+                    fake.rect.set(Some(bounds));
+                })
+            },
+            hide: {
+                let fake = fake.clone();
+                Rc::new(move |claimant| fake.note(format!("hide {claimant}")))
+            },
+            reveal: {
+                let fake = fake.clone();
+                Rc::new(move |claimant| fake.note(format!("reveal_host {claimant}")))
+            },
+            unload: {
+                let fake = fake.clone();
+                Rc::new(move |claimant| fake.note(format!("unload {claimant}")))
             },
         }
+    }
+
+    /// Adds a line to the log of what the sources were asked.
+    fn note(&self, line: String) {
+        self.log.borrow_mut().push(line);
     }
 }
 

@@ -9,7 +9,8 @@
 use super::model::Explorer;
 use super::tab::Rereading;
 use super::types::{
-    Engine, ExplorerEvent, FailureKind, ListFailure, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
+    Engine, ExplorerEvent, FailureKind, FindRun, ListFailure, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice,
+    TabId,
 };
 use crate::startup::ReadingNote;
 use glint_model::archives::needs_password;
@@ -277,6 +278,55 @@ pub enum Refresh {
     Search { query: String, scope: String },
 }
 
+/// What a navigation works out before the tab shows it.
+struct Arrival {
+    path: String,
+    same: bool,
+    listing: Option<Listed>,
+    load: LoadState,
+    selection: super::tab::Selection,
+    selected: Vec<String>,
+    restored_run: Option<FindRun>,
+    rerun: Option<(String, String)>,
+    check_restored: bool,
+    asleep: bool,
+    dropped_find: bool,
+    was_running: bool,
+    left: Option<super::history::Visit>,
+    visible: bool,
+}
+
+/// Listed from the index or not at all, the folder is one Windows keeps closed; a refresh keeps what Get access
+/// found out.
+fn closed_off(denied: Option<&ListFailure>, listing: Option<&Listed>) -> Option<NoAccess> {
+    match (denied, listing) {
+        (Some(d), _) => Some(NoAccess {
+            remote: d.remote,
+            share: match d.kind {
+                FailureKind::Share(trouble) => Some(trouble),
+                _ => None,
+            },
+            ..Default::default()
+        }),
+        (None, Some(l)) if l.from_index => Some(NoAccess::default()),
+        _ => None,
+    }
+}
+
+/// What to select once the folder at `path` is open: what was asked for; on a refresh the selection kept; a new
+/// tab selects what it was opened with; going up selects where we came from.
+fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<String>>, same: bool, path: &str) -> Vec<String> {
+    if let Some(select) = select {
+        select.clone()
+    } else if same || (!state.ready && !state.selection.is_empty()) {
+        state.selection.to_vec()
+    } else if state.path != THIS_PC && same_path(&parent_path(&state.path), path) {
+        vec![state.path.clone()]
+    } else {
+        Vec::new()
+    }
+}
+
 impl Explorer {
     /// Opens a folder (or This PC) in a tab; the task resolves `false` if it couldn't, or a newer navigation
     /// won (`navigate`).
@@ -453,33 +503,58 @@ impl Explorer {
             Some(Err(failure)) if matches!(failure.kind, FailureKind::Denied | FailureKind::Share(_)) => {
                 (None, Some(failure))
             }
-            Some(Err(failure)) => {
-                if self.tabs.get(&id).is_some_and(|t| t.nav_seq == seq) {
-                    self.update_tab(id, |t| {
-                        t.loading = false;
-                        t.walking = None;
-                        if !t.ready {
-                            t.load = LoadState::Failed(failure.message.clone());
-                        }
-                    });
-                    if !options.silent
-                        && let Some(notice) =
-                            failure_notice(failure.kind, &failure.message, target, id, options.select.as_ref())
-                    {
-                        cx.emit(ExplorerEvent::Notice(notice));
-                    }
-                    self.tab_changed(id, cx);
-                    // The tab stays where it was: what changed there meanwhile is read now.
-                    self.reload_if_waiting(id, true, cx);
-                    return Landed::Failed(failure.kind, failure.message);
-                }
-                return Landed::Superseded;
-            }
+            Some(Err(failure)) => return self.navigation_failed(id, seq, target, options, failure, cx),
         };
-        // A newer navigation in this tab won, or the tab was closed meanwhile.
-        let Some(state) = self.tabs.get(&id).filter(|t| t.nav_seq == seq) else {
+        let Some(arrival) = self.plan_arrival(id, seq, options, listing, denied, cx) else {
             return Landed::Superseded;
         };
+        self.apply_arrival(id, started, options, arrival, cx);
+        Landed::Opened
+    }
+
+    /// The folder couldn't be read: the tab stays where it was, unless a newer navigation took it over.
+    fn navigation_failed(
+        &mut self,
+        id: TabId,
+        seq: u64,
+        target: &str,
+        options: &NavOptions,
+        failure: ListFailure,
+        cx: &mut Context<Self>,
+    ) -> Landed {
+        if !self.tabs.get(&id).is_some_and(|t| t.nav_seq == seq) {
+            return Landed::Superseded;
+        }
+        self.update_tab(id, |t| {
+            t.loading = false;
+            t.walking = None;
+            if !t.ready {
+                t.load = LoadState::Failed(failure.message.clone());
+            }
+        });
+        if !options.silent
+            && let Some(notice) = failure_notice(failure.kind, &failure.message, target, id, options.select.as_ref())
+        {
+            cx.emit(ExplorerEvent::Notice(notice));
+        }
+        self.tab_changed(id, cx);
+        // The tab stays where it was: what changed there meanwhile is read now.
+        self.reload_if_waiting(id, true, cx);
+        Landed::Failed(failure.kind, failure.message)
+    }
+
+    /// Works out what the tab shows once `listing` (or the refusal `denied`) is in, and lets go of the folder it
+    /// leaves. Nothing if a newer navigation in this tab won, or the tab was closed meanwhile.
+    fn plan_arrival(
+        &mut self,
+        id: TabId,
+        seq: u64,
+        options: &NavOptions,
+        listing: Option<Listed>,
+        denied: Option<ListFailure>,
+        cx: &mut Context<Self>,
+    ) -> Option<Arrival> {
+        let state = self.tabs.get(&id).filter(|t| t.nav_seq == seq)?;
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
@@ -494,20 +569,7 @@ impl Explorer {
             } else {
                 state.path != THIS_PC && same_path(&path, &state.path)
             };
-        // Listed from the index or not at all, the folder is one Windows keeps closed; a refresh keeps what
-        // Get access found out.
-        let closed = match (&denied, &listing) {
-            (Some(d), _) => Some(NoAccess {
-                remote: d.remote,
-                share: match d.kind {
-                    FailureKind::Share(trouble) => Some(trouble),
-                    _ => None,
-                },
-                ..Default::default()
-            }),
-            (None, Some(l)) if l.from_index => Some(NoAccess::default()),
-            _ => None,
-        };
+        let closed = closed_off(denied.as_ref(), listing.as_ref());
         // A frozen tab keeps its order through a re-read of the folder; going to another folder ends the freeze.
         let listing = if self.freezes.is_empty() {
             listing
@@ -526,17 +588,7 @@ impl Explorer {
         });
         let asleep =
             no_access.is_some_and(|n| matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. })));
-        // Select what was asked for; on a refresh keep the selection; a new tab selects what it was opened
-        // with; going up selects where we came from.
-        let wanted: Vec<String> = if let Some(select) = &options.select {
-            select.clone()
-        } else if same || (!state.ready && !state.selection.is_empty()) {
-            state.selection.to_vec()
-        } else if state.path != THIS_PC && same_path(&parent_path(&state.path), &path) {
-            vec![state.path.clone()]
-        } else {
-            Vec::new()
-        };
+        let wanted = wanted_selection(state, options.select.as_ref(), same, &path);
         let selected: Vec<String> = match &listing {
             Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
             _ => Vec::new(),
@@ -568,8 +620,6 @@ impl Explorer {
         let was_running = leaving_find && state.find.as_ref().is_some_and(|f| f.running);
         let dropped_find = leaving_find && state.find.is_some();
         let was_ready = state.ready;
-        // Timed from the click to the list on screen; a tab out of sight is timed when it's shown.
-        let visible = self.visible_tabs().contains(&id);
 
         let load = match (&no_access, &listing) {
             (Some(no_access), _) => LoadState::NoAccess(*no_access),
@@ -587,6 +637,51 @@ impl Explorer {
         let left = (was_ready && (keep_history || restore.is_some())).then(|| state.visit());
         // The folder left: a big one's entries are freed away from this thread.
         super::model::let_go(state.shared_entries(), cx);
+        Some(Arrival {
+            path,
+            same,
+            listing,
+            load,
+            selection,
+            selected,
+            restored_run,
+            rerun,
+            check_restored,
+            asleep,
+            dropped_find,
+            was_running,
+            left,
+            // Timed from the click to the list on screen; a tab out of sight is timed when it's shown.
+            visible: self.visible_tabs().contains(&id),
+        })
+    }
+
+    /// Puts the planned arrival on the tab and tells everyone who follows the explorer.
+    fn apply_arrival(
+        &mut self,
+        id: TabId,
+        started: Instant,
+        options: &NavOptions,
+        arrival: Arrival,
+        cx: &mut Context<Self>,
+    ) {
+        let Arrival {
+            path,
+            same,
+            listing,
+            load,
+            selection,
+            selected,
+            restored_run,
+            rerun,
+            check_restored,
+            asleep,
+            dropped_find,
+            was_running,
+            left,
+            visible,
+        } = arrival;
+        let restore = options.restore.as_deref();
         self.update_tab(id, |tab| {
             tab.ready = true;
             tab.path = path.clone();
@@ -625,27 +720,10 @@ impl Explorer {
             Self::watch_server(id, path.clone(), cx);
         }
         if options.select.is_some() && !selected.is_empty() {
-            self.flash_paths(selected.clone(), cx);
+            self.flash_paths(selected, cx);
         }
         if !same {
-            // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
-            // saved state into the app's and wakes everything that shows it.
-            let mut remembered = false;
-            if id == self.active_tab_id() {
-                self.editing_address = false;
-                remembered = self.memory.set_last_folder(&path);
-            }
-            self.sync_watches();
-            if is_folder_path(&path) {
-                self.memory.record_visit(&path, glint_model::format::now_ms());
-                remembered = true;
-            }
-            if remembered {
-                cx.emit(ExplorerEvent::MemoryChanged);
-            }
-            if path == THIS_PC {
-                self.refresh_drives(cx).detach();
-            }
+            self.remember_arrival(id, &path, cx);
         }
         // The kind of folder decides its default columns, and a folder whose own view is a grid or a list
         // opens as it (the Gallery as a grid, until it has its own): only as the folder opens, since
@@ -669,7 +747,28 @@ impl Explorer {
         if restore.is_some() {
             self.after_restore(id, rerun, check_restored, cx);
         }
-        Landed::Opened
+    }
+
+    /// A new folder is shown in `id`: remembered as the last folder and a visit, and the watches follow it.
+    fn remember_arrival(&mut self, id: TabId, path: &str, cx: &mut Context<Self>) {
+        // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
+        // saved state into the app's and wakes everything that shows it.
+        let mut remembered = false;
+        if id == self.active_tab_id() {
+            self.editing_address = false;
+            remembered = self.memory.set_last_folder(path);
+        }
+        self.sync_watches();
+        if is_folder_path(path) {
+            self.memory.record_visit(path, glint_model::format::now_ms());
+            remembered = true;
+        }
+        if remembered {
+            cx.emit(ExplorerEvent::MemoryChanged);
+        }
+        if path == THIS_PC {
+            self.refresh_drives(cx).detach();
+        }
     }
 
     /// A navigation has landed: the read that waited for it ([`Explorer::reload`]) is done now if the tab still

@@ -687,6 +687,69 @@ impl HexPreview {
     }
 }
 
+impl HexPreview {
+    /// The canvas under the list that measures it: the list's size decides how many bytes a row holds.
+    fn measure(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let measured = self.measured.clone();
+        let this = cx.weak_entity();
+        canvas(
+            move |bounds, window, _| {
+                let was = measured.get();
+                if (f32::from(was.width) - f32::from(bounds.size.width)).abs() > 0.5
+                    || (f32::from(was.height) - f32::from(bounds.size.height)).abs() > 0.5
+                {
+                    measured.set(bounds.size);
+                    let this = this.clone();
+                    window.on_next_frame(move |_, cx| {
+                        this.update(cx, |_, cx| cx.notify()).ok();
+                    });
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// The status line under the bytes: where the selection is and what it reads as.
+    fn footer(&self, cx: &App) -> impl IntoElement + use<> {
+        let t = theme::tokens(cx);
+        div()
+            .id("hex-status")
+            .role(Role::Status)
+            .aria_label(self.status_line())
+            .test_support()
+            .h(space(8.))
+            .flex_none()
+            .px(space(3.))
+            .flex()
+            .items_center()
+            .gap(space(3.))
+            .truncate()
+            .border_t_1()
+            .border_color(t.border)
+            .font_family(theme::mono_font(cx))
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .children(match self.status_parts() {
+                Some(parts) => parts
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (text, tip))| {
+                        let part = div().id(("hex-status-part", i)).child(text);
+                        match tip {
+                            Some(tip) => part
+                                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                                .into_any_element(),
+                            None => part.into_any_element(),
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+                None => vec![self.status_line().into_any_element()],
+            })
+    }
+}
+
 impl Render for HexPreview {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -718,29 +781,8 @@ impl Render for HexPreview {
         let page_bytes = PAGE_ROWS * cols;
         let base = self.base();
         let rows = glint_model::num::usize_from_u64((size - base).min(page_bytes).div_ceil(cols)); // at most PAGE_ROWS
-        let mono = theme::mono_font(cx);
 
-        // The list's size decides how many bytes a row holds; a canvas under it measures that, and asks for
-        // another frame when it changes.
-        let measured = self.measured.clone();
-        let this = cx.weak_entity();
-        let measure = canvas(
-            move |bounds, window, _| {
-                let was = measured.get();
-                if (f32::from(was.width) - f32::from(bounds.size.width)).abs() > 0.5
-                    || (f32::from(was.height) - f32::from(bounds.size.height)).abs() > 0.5
-                {
-                    measured.set(bounds.size);
-                    let this = this.clone();
-                    window.on_next_frame(move |_, cx| {
-                        this.update(cx, |_, cx| cx.notify()).ok();
-                    });
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
+        let measure = self.measure(cx);
 
         let list = uniform_list(
             "hex-rows",
@@ -756,39 +798,7 @@ impl Render for HexPreview {
         .track_scroll(&self.scroll)
         .size_full();
 
-        let footer = div()
-            .id("hex-status")
-            .role(Role::Status)
-            .aria_label(self.status_line())
-            .test_support()
-            .h(space(8.))
-            .flex_none()
-            .px(space(3.))
-            .flex()
-            .items_center()
-            .gap(space(3.))
-            .truncate()
-            .border_t_1()
-            .border_color(t.border)
-            .font_family(mono)
-            .text_size(theme::size::XS)
-            .text_color(t.muted_foreground)
-            .children(match self.status_parts() {
-                Some(parts) => parts
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, (text, tip))| {
-                        let part = div().id(("hex-status-part", i)).child(text);
-                        match tip {
-                            Some(tip) => part
-                                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
-                                .into_any_element(),
-                            None => part.into_any_element(),
-                        }
-                    })
-                    .collect::<Vec<_>>(),
-                None => vec![self.status_line().into_any_element()],
-            });
+        let footer = self.footer(cx);
 
         root.child(self.header(size, base, page_bytes, &t, cx))
             .child(

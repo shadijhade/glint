@@ -114,10 +114,6 @@ impl Empty {
 /// The centred message. `tab` is the grid's own tab: Search subfolders too searches it, not whichever pane is active.
 pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
     let t = theme::tokens(cx);
-    // The list's own look (`file_list::calm`): one picture, one line, one action, centred.
-    let strong = |text: SharedString| calm::title(t, text);
-    let faded = |name: IconName| calm::faded(t, name);
-    let note = |text: SharedString| div().text_size(theme::size::XS).child(text);
     let centered = col()
         .id("file-grid-empty")
         .role(Role::Status)
@@ -135,186 +131,36 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
             centered.bg(t.background)
         });
     match empty {
-        Empty::SearchFailed { query, scope, error } => {
-            let heading = t!("The search failed");
-            let (query, scope) = (query.clone(), scope.clone());
-            centered
-                .role(Role::Alert)
-                .aria_label(heading.clone())
-                .aria_description(error.clone())
-                .test_support()
-                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-                .child(strong(heading))
-                // The engine's own words, as they are.
-                .child(div().max_w_full().text_size(theme::size::XS).child(error.clone()))
-                .child(
-                    Button::new("file-grid-search-try-again")
-                        .outline()
-                        .small()
-                        .icon(IconName::RotateCw)
-                        .label(t!("Try again"))
-                        .on_click(move |_, _, cx| search_again(tab, &query, Wider::in_scope(scope.clone()), cx)),
-                )
-        }
-        Empty::Searching => centered.aria_label(t!("Searching…")).test_support().child(
-            row_start()
-                .gap(space(2.))
-                .child(Spinner::new().color(t.primary))
-                .child(t!("Searching…")),
-        ),
+        Empty::SearchFailed { query, scope, error } => search_failed(centered, t, tab, query, scope, error),
+        Empty::Searching => centered
+            .aria_label(t!("Searching…"))
+            .test_support()
+            .child(
+                row_start()
+                    .gap(space(2.))
+                    .child(Spinner::new().color(t.primary))
+                    .child(t!("Searching…")),
+            )
+            .into_any_element(),
         Empty::NothingFound {
             query,
             scope,
             skipped,
             show_hidden,
-        } => {
-            // No words: the flat view of a folder with no files in it.
-            let flat = query.is_empty();
-            let heading = if flat {
-                t!("No files in this folder or its subfolders")
-            } else {
-                t!("Nothing named like “{query}”", query = query.clone())
-            };
-            let mut hint = String::new();
-            if !skipped.is_empty() {
-                hint.push_str(&t!("Skipped: {names}. ", names = skipped.join(", ")));
-            }
-            if !*show_hidden {
-                hint.push_str(&t!("Hidden files weren't searched. "));
-            }
-            if !flat {
-                hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
-            }
-            let hidden = (!*show_hidden).then(|| {
-                let (scope, query) = (scope.clone(), query.clone());
-                Button::new("file-grid-search-hidden")
-                    .outline()
-                    .small()
-                    .icon(IconName::Eye)
-                    .label(t!("Include hidden files"))
-                    .on_click(move |_, _, cx| {
-                        state::update(cx, |settings| settings.show_hidden = true);
-                        search_again(tab, &query, Wider::in_scope(scope.clone()), cx);
-                    })
-            });
-            let skipping = (!skipped.is_empty()).then(|| {
-                let (scope, query) = (scope.clone(), query.clone());
-                Button::new("file-grid-search-skipped")
-                    .outline()
-                    .small()
-                    .icon(IconName::FolderSearch)
-                    .label(t!("Search skipped folders too"))
-                    .on_click(move |_, _, cx| {
-                        search_again(tab, &query, Wider::in_scope(scope.clone()).skipping_nothing(), cx);
-                    })
-            });
-            let every_drive = (scope != THIS_PC && !flat).then(|| {
-                let query = query.clone();
-                Button::new("file-grid-search-every-drive")
-                    .outline()
-                    .small()
-                    .icon(IconName::HardDrive)
-                    .label(t!("Search every drive"))
-                    .on_click(move |_, _, cx| search_again(tab, &query, Wider::in_scope(THIS_PC), cx))
-            });
-            centered
-                .aria_label(heading.clone())
-                .test_support()
-                .child(faded(IconName::SearchX))
-                .child(strong(heading))
-                .child(div().max_w(rems(24.)).child(hint))
-                .child(
-                    row_start()
-                        .flex_wrap()
-                        .justify_center()
-                        .gap(space(2.))
-                        .children(hidden)
-                        .children(skipping)
-                        .children(every_drive),
-                )
-        }
-        Empty::Gallery => {
-            let heading = t!("No photos or videos here yet");
-            centered
-                .aria_label(heading.clone())
-                .test_support()
-                .child(
-                    icon(IconName::Images)
-                        .size_8()
-                        .text_color(t.muted_foreground.opacity(0.6)),
-                )
-                .child(strong(heading))
-                .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
-                    "The gallery shows what's in Pictures and Videos, and in the folders you add to it, with everything below them."
-                )))
-                .child(
-                    Button::new("file-grid-gallery-add-folder")
-                        .outline()
-                        .small()
-                        .icon(IconName::FolderPlus)
-                        .label(t!("Add a folder"))
-                        .on_click(move |_, window, cx| add_gallery_folder(tab, window, cx)),
-                )
-        }
-        Empty::Recent { off } => {
-            let heading = if *off {
-                t!("Windows doesn't keep recently opened items")
-            } else {
-                t!("Nothing opened lately")
-            };
-            let note = if *off {
-                t!(
-                    "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
-                )
-            } else {
-                t!("The files and folders you open, here or in any app, come here, newest first.")
-            };
-            centered
-                .aria_label(heading.clone())
-                .test_support()
-                .child(
-                    icon(IconName::Clock)
-                        .size_8()
-                        .text_color(t.muted_foreground.opacity(0.6)),
-                )
-                .child(strong(heading))
-                .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
-        }
-        Empty::NoMatch { filter, bin } => {
-            let place = if *bin { t!("the Recycle Bin") } else { t!("this folder") };
-            centered
-                .aria_label(t!(
-                    "Nothing in {place} matches “{filter}”.",
-                    place = place,
-                    filter = filter
-                ))
-                .test_support()
-                .child(faded(IconName::SearchX))
-                .child(strong(t!(
-                    "Nothing in {place} matches “{filter}”.",
-                    place = place,
-                    filter = filter
-                )))
-                .when(!*bin, |centered| {
-                    let query = filter.clone();
-                    centered.child(
-                        Button::new("file-grid-search-subfolders")
-                            .outline()
-                            .small()
-                            .icon(IconName::Search)
-                            .label(t!("Search subfolders too"))
-                            .on_click(move |_, _, cx| {
-                                if let Some(explorer) = crate::explorer::try_explorer(cx) {
-                                    explorer.update(cx, |explorer, cx| {
-                                        explorer
-                                            .run_find_in(tab, &query, &crate::explorer::Wider::default(), cx)
-                                            .detach();
-                                    });
-                                }
-                            }),
-                    )
-                })
-        }
+        } => nothing_found(
+            centered,
+            t,
+            tab,
+            &Found {
+                query,
+                scope,
+                skipped,
+                show_hidden: *show_hidden,
+            },
+        ),
+        Empty::Gallery => gallery_empty(centered, t, tab),
+        Empty::Recent { off } => recent_empty(centered, t, *off),
+        Empty::NoMatch { filter, bin } => no_match(centered, t, tab, filter, *bin),
         Empty::BinHasNothing => centered
             .aria_label(t!("The Recycle Bin is empty"))
             .test_support()
@@ -323,67 +169,296 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                     .size_8()
                     .text_color(t.muted_foreground.opacity(0.6)),
             )
-            .child(strong(t!("The Recycle Bin is empty")))
+            .child(strong(t, t!("The Recycle Bin is empty")))
             .child(note(t!(
                 "What you delete waits here, to be restored or deleted for good."
-            ))),
-        Empty::NoDifferences { same } => {
-            let heading = t!("No differences in this pane");
-            let line = t!(
-                "All {n} items match the other pane.",
-                n = glint_model::format::format_count(*same)
-            );
-            centered
-                .aria_label(heading.clone())
-                .aria_description(line.clone())
-                .test_support()
-                .child(icon(IconName::GitCompareArrows).size_6().text_color(t.success))
-                .child(strong(heading))
-                .child(div().child(line))
-                .child(
-                    Button::new("file-grid-show-identical")
-                        .outline()
-                        .small()
-                        .label(t!("Show identical items"))
-                        .on_click(|_, _, cx| {
-                            if let Some(explorer) = crate::explorer::try_explorer(cx) {
-                                explorer.update(cx, Explorer::toggle_diff_only);
-                            }
-                        }),
-                )
-        }
+            )))
+            .into_any_element(),
+        Empty::NoDifferences { same } => no_differences(centered, t, *same),
         Empty::OnlyHidden => centered
             .aria_label(t!("This folder only has hidden items."))
             .test_support()
-            .child(faded(IconName::EyeOff))
-            .child(strong(t!("This folder only has hidden items.")))
+            .child(faded(t, IconName::EyeOff))
+            .child(strong(t, t!("This folder only has hidden items.")))
             .child(
                 Button::new("file-grid-show-hidden")
                     .outline()
                     .small()
                     .label(t!("Show hidden items"))
                     .on_click(|_, _, cx| state::update(cx, |settings| settings.show_hidden = true)),
-            ),
-        Empty::Folder { archive } => {
-            let title = if *archive {
-                t!("This archive is empty")
-            } else {
-                t!("This folder is empty")
-            };
-            centered
-                .aria_label(title.clone())
-                .test_support()
-                .child(
-                    div()
-                        .opacity(0.9)
-                        .child(crate::art::folder(px(72.), theme::folder_tone(cx), None, cx)),
-                )
-                .child(strong(title))
-                .when(!archive, |centered| {
-                    centered.child(note(t!("Drop files here, or paste them with Ctrl+V.")))
-                })
-        }
+            )
+            .into_any_element(),
+        Empty::Folder { archive } => folder_empty(centered, t, *archive, cx),
     }
+}
+
+/// The centred message's box.
+type Centered = Stateful<Div>;
+
+/// What a search that found nothing says it did.
+struct Found<'a> {
+    query: &'a str,
+    scope: &'a str,
+    skipped: &'a [String],
+    show_hidden: bool,
+}
+
+/// A line of the list's own look (`file_list::calm`): one picture, one line, one action, centred.
+fn strong(t: &theme::Tokens, text: SharedString) -> impl IntoElement {
+    calm::title(t, text)
+}
+
+fn faded(t: &theme::Tokens, name: IconName) -> impl IntoElement {
+    calm::faded(t, name)
+}
+
+fn note(text: SharedString) -> Div {
+    div().text_size(theme::size::XS).child(text)
+}
+
+/// The search failed: the engine's own words, and a button to try again.
+fn search_failed(
+    centered: Centered,
+    t: &theme::Tokens,
+    tab: TabId,
+    query: &str,
+    scope: &str,
+    error: &str,
+) -> AnyElement {
+    let heading = t!("The search failed");
+    let (query, scope) = (query.to_owned(), scope.to_owned());
+    centered
+        .role(Role::Alert)
+        .aria_label(heading.clone())
+        .aria_description(error.to_owned())
+        .test_support()
+        .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+        .child(strong(t, heading))
+        // The engine's own words, as they are.
+        .child(div().max_w_full().text_size(theme::size::XS).child(error.to_owned()))
+        .child(
+            Button::new("file-grid-search-try-again")
+                .outline()
+                .small()
+                .icon(IconName::RotateCw)
+                .label(t!("Try again"))
+                .on_click(move |_, _, cx| search_again(tab, &query, Wider::in_scope(scope.clone()), cx)),
+        )
+        .into_any_element()
+}
+
+/// The search found nothing: what it left out, and a button for each way to look wider.
+fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Found) -> AnyElement {
+    let Found {
+        query,
+        scope,
+        skipped,
+        show_hidden,
+    } = *found;
+    // No words: the flat view of a folder with no files in it.
+    let flat = query.is_empty();
+    let heading = if flat {
+        t!("No files in this folder or its subfolders")
+    } else {
+        t!("Nothing named like “{query}”", query = query.to_owned())
+    };
+    let mut hint = String::new();
+    if !skipped.is_empty() {
+        hint.push_str(&t!("Skipped: {names}. ", names = skipped.join(", ")));
+    }
+    if !show_hidden {
+        hint.push_str(&t!("Hidden files weren't searched. "));
+    }
+    if !flat {
+        hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
+    }
+    let hidden = (!show_hidden).then(|| {
+        let (scope, query) = (scope.to_owned(), query.to_owned());
+        Button::new("file-grid-search-hidden")
+            .outline()
+            .small()
+            .icon(IconName::Eye)
+            .label(t!("Include hidden files"))
+            .on_click(move |_, _, cx| {
+                state::update(cx, |settings| settings.show_hidden = true);
+                search_again(tab, &query, Wider::in_scope(scope.to_owned()), cx);
+            })
+    });
+    let skipping = (!skipped.is_empty()).then(|| {
+        let (scope, query) = (scope.to_owned(), query.to_owned());
+        Button::new("file-grid-search-skipped")
+            .outline()
+            .small()
+            .icon(IconName::FolderSearch)
+            .label(t!("Search skipped folders too"))
+            .on_click(move |_, _, cx| {
+                search_again(tab, &query, Wider::in_scope(scope.to_owned()).skipping_nothing(), cx);
+            })
+    });
+    let every_drive = (scope != THIS_PC && !flat).then(|| {
+        let query = query.to_owned();
+        Button::new("file-grid-search-every-drive")
+            .outline()
+            .small()
+            .icon(IconName::HardDrive)
+            .label(t!("Search every drive"))
+            .on_click(move |_, _, cx| search_again(tab, &query, Wider::in_scope(THIS_PC), cx))
+    });
+    centered
+        .aria_label(heading.clone())
+        .test_support()
+        .child(faded(t, IconName::SearchX))
+        .child(strong(t, heading))
+        .child(div().max_w(rems(24.)).child(hint))
+        .child(
+            row_start()
+                .flex_wrap()
+                .justify_center()
+                .gap(space(2.))
+                .children(hidden)
+                .children(skipping)
+                .children(every_drive),
+        )
+        .into_any_element()
+}
+
+/// The Gallery has no photos or videos.
+fn gallery_empty(centered: Centered, t: &theme::Tokens, tab: TabId) -> AnyElement {
+    let heading = t!("No photos or videos here yet");
+    centered
+        .aria_label(heading.clone())
+        .test_support()
+        .child(
+            icon(IconName::Images)
+                .size_8()
+                .text_color(t.muted_foreground.opacity(0.6)),
+        )
+        .child(strong(t, heading))
+        .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
+            "The gallery shows what's in Pictures and Videos, and in the folders you add to it, with everything below them."
+        )))
+        .child(
+            Button::new("file-grid-gallery-add-folder")
+                .outline()
+                .small()
+                .icon(IconName::FolderPlus)
+                .label(t!("Add a folder"))
+                .on_click(move |_, window, cx| add_gallery_folder(tab, window, cx)),
+        ).into_any_element()
+}
+
+/// Recent has nothing; `off` when Windows is set not to keep recently opened items.
+fn recent_empty(centered: Centered, t: &theme::Tokens, off: bool) -> AnyElement {
+    let heading = if off {
+        t!("Windows doesn't keep recently opened items")
+    } else {
+        t!("Nothing opened lately")
+    };
+    let note = if off {
+        t!(
+            "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
+        )
+    } else {
+        t!("The files and folders you open, here or in any app, come here, newest first.")
+    };
+    centered
+        .aria_label(heading.clone())
+        .test_support()
+        .child(
+            icon(IconName::Clock)
+                .size_8()
+                .text_color(t.muted_foreground.opacity(0.6)),
+        )
+        .child(strong(t, heading))
+        .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(note))
+        .into_any_element()
+}
+
+/// The search box's text matches nothing here.
+fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, bin: bool) -> AnyElement {
+    let place = if bin { t!("the Recycle Bin") } else { t!("this folder") };
+    centered
+        .aria_label(t!(
+            "Nothing in {place} matches “{filter}”.",
+            place = place,
+            filter = filter
+        ))
+        .test_support()
+        .child(faded(t, IconName::SearchX))
+        .child(strong(
+            t,
+            t!("Nothing in {place} matches “{filter}”.", place = place, filter = filter),
+        ))
+        .when(!bin, |centered| {
+            let query = filter.to_owned();
+            centered.child(
+                Button::new("file-grid-search-subfolders")
+                    .outline()
+                    .small()
+                    .icon(IconName::Search)
+                    .label(t!("Search subfolders too"))
+                    .on_click(move |_, _, cx| {
+                        if let Some(explorer) = crate::explorer::try_explorer(cx) {
+                            explorer.update(cx, |explorer, cx| {
+                                explorer
+                                    .run_find_in(tab, &query, &crate::explorer::Wider::default(), cx)
+                                    .detach();
+                            });
+                        }
+                    }),
+            )
+        })
+        .into_any_element()
+}
+
+/// Compare panes shows only the differences, and there are none.
+fn no_differences(centered: Centered, t: &theme::Tokens, same: usize) -> AnyElement {
+    let heading = t!("No differences in this pane");
+    let line = t!(
+        "All {n} items match the other pane.",
+        n = glint_model::format::format_count(same)
+    );
+    centered
+        .aria_label(heading.clone())
+        .aria_description(line.clone())
+        .test_support()
+        .child(icon(IconName::GitCompareArrows).size_6().text_color(t.success))
+        .child(strong(t, heading))
+        .child(div().child(line))
+        .child(
+            Button::new("file-grid-show-identical")
+                .outline()
+                .small()
+                .label(t!("Show identical items"))
+                .on_click(|_, _, cx| {
+                    if let Some(explorer) = crate::explorer::try_explorer(cx) {
+                        explorer.update(cx, Explorer::toggle_diff_only);
+                    }
+                }),
+        )
+        .into_any_element()
+}
+
+/// Nothing in the folder (or archive).
+fn folder_empty(centered: Centered, t: &theme::Tokens, archive: bool, cx: &App) -> AnyElement {
+    let title = if archive {
+        t!("This archive is empty")
+    } else {
+        t!("This folder is empty")
+    };
+    centered
+        .aria_label(title.clone())
+        .test_support()
+        .child(
+            div()
+                .opacity(0.9)
+                .child(crate::art::folder(px(72.), theme::folder_tone(cx), None, cx)),
+        )
+        .child(strong(t, title))
+        .when(!archive, |centered| {
+            centered.child(note(t!("Drop files here, or paste them with Ctrl+V.")))
+        })
+        .into_any_element()
 }
 
 /// A search again in `tab`, wider than Settings say if `wider` says so.

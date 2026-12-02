@@ -964,188 +964,251 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
     let mut old_labels = None;
 
     if has(Part::Settings) {
-        let mut known = known_settings(file.part_value(Part::Settings));
-        if let Some(labels) = known.remove("labels")
-            && file.part_value(Part::Labels).is_none()
-        {
-            old_labels = Some(labels);
-        }
-        let base = if replace {
-            Settings::default()
-        } else {
-            state.settings.clone()
-        };
-        if let Ok(Value::Object(mut all)) = serde_json::to_value(&base) {
-            all.extend(known);
-            if let Ok(settings) = serde_json::from_value::<Settings>(Value::Object(all)) {
-                state.settings = settings;
-            }
-        }
-        // The Settings part leaves the labels to the Labels part (or to an old file's own, below).
-        state.settings.labels = labels_here.clone();
+        old_labels = import_settings_part(state, file, replace, &labels_here);
         did.push("settings".to_string());
     }
     if has(Part::Labels) || old_labels.is_some() {
-        let given = file.part_value(Part::Labels);
-        let from_file = match &old_labels {
-            Some(labels) => read_labels(Some(labels)),
-            None => read_labels(given.and_then(|g| g.get("labels"))),
-        };
-        // A file whose labels are all damaged leaves the PC's as they are.
-        if !from_file.is_empty() {
-            let mut all = if replace { Vec::new() } else { labels_here };
-            for label in &from_file {
-                if all.len() < MAX_LABELS && (replace || label_of(&all, &label.name).is_none()) {
-                    all.push(label.clone());
-                }
-            }
-            state.settings.labels = all;
-        }
-        if has(Part::Labels) {
-            let tags: Vec<String> = match given.and_then(|g| g.get("recentTags")) {
-                Some(Value::Array(items)) => items.iter().filter_map(clean_name).collect(),
-                _ => Vec::new(),
-            };
-            let mut seen = std::collections::HashSet::new();
-            let mut all: Vec<String> = tags.iter().chain(state.recent_tags.iter()).cloned().collect();
-            all.retain(|t| seen.insert(t.to_lowercase()));
-            all.truncate(KEPT_RECENT_TAGS);
-            state.recent_tags = all;
-            did.push(format!("{} labels", from_file.len()));
-        }
+        did.extend(import_labels(
+            state,
+            file,
+            replace,
+            labels_here,
+            old_labels.as_ref(),
+            has(Part::Labels),
+        ));
     }
     if has(Part::Pinned) {
-        let pins: Vec<String> = match file.part_value(Part::Pinned) {
-            Some(Value::Array(items)) => items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-            _ => Vec::new(),
-        };
-        let lower: std::collections::HashSet<String> = if replace {
-            std::collections::HashSet::new()
-        } else {
-            state.pinned.iter().map(|p| p.to_lowercase()).collect()
-        };
-        let mut all = if replace { Vec::new() } else { state.pinned.clone() };
-        all.extend(pins.iter().filter(|p| !lower.contains(&p.to_lowercase())).cloned());
-        state.pinned = all;
-        // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
-        if replace {
-            state.pin_names.clear();
-        }
-        if let Some(Value::Object(names)) = file.root.get("pinNames") {
-            for (path, name) in names {
-                let Some(name) = name.as_str().map(glint_model::store::clean_pin_name) else {
-                    continue;
-                };
-                let here = state
-                    .pinned
-                    .iter()
-                    .find(|p| p.to_lowercase() == path.to_lowercase())
-                    .cloned();
-                if let (Some(here), false) = (here, name.is_empty())
-                    && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase())
-                {
-                    state.pin_names.entry(here).or_insert(name);
-                }
-            }
-        }
-        let pinned = &state.pinned;
-        state.pin_names.retain(|path, _| pinned.contains(path));
-        did.push(format!("{} pinned", pins.len()));
+        did.push(import_pinned(state, file, replace));
     }
     if has(Part::SavedSearches) {
-        let searches: Vec<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
-            is_str(v, "query") && is_str(v, "folder")
-        });
-        state.saved_searches = merged(&state.saved_searches, replace, &searches, |kept, n| {
-            !kept
-                .iter()
-                .any(|o| o.query == n.query && o.folder.to_lowercase() == n.folder.to_lowercase())
-        });
-        did.push(format!("{} saved searches", searches.len()));
+        did.push(import_saved_searches(state, file, replace));
     }
     if has(Part::Remotes) {
-        // A connection of a kind Glint no longer has reads as one with no id: it's left out.
-        let remotes: Vec<RemoteConnection> = list(file.part_value(Part::Remotes), |v| {
-            is_str(v, "id") && is_str(v, "name") && is_str(v, "kind")
-        })
-        .into_iter()
-        .filter(|r: &RemoteConnection| !r.id.is_empty())
-        .collect();
-        state.remotes = merged(&state.remotes, replace, &remotes, |kept, n| {
-            !kept.iter().any(|k| k.id == n.id)
-        });
-        did.push(format!("{} connections", remotes.len()));
+        did.push(import_remotes(state, file, replace));
     }
     if has(Part::History) {
-        let history: Vec<HistoryItem> = list(file.part_value(Part::History), |v| {
-            is_str(v, "query") && is_str(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
-        });
-        let mut all: Vec<HistoryItem> = if replace { Vec::new() } else { state.history.clone() };
-        all.extend(history.iter().cloned());
-        // A stable sort, newest first.
-        all.sort_by_key(|h| std::cmp::Reverse(h.timestamp));
-        let mut seen = std::collections::HashSet::new();
-        all.retain(|h| seen.insert((h.query.clone(), h.path.clone())));
-        all.truncate(max_history);
-        state.history = all;
-        did.push(format!("{} searches in the history", history.len()));
+        did.push(import_history(state, file, replace, max_history));
     }
-    if has(Part::Visits)
-        && let Some(Value::Object(given)) = file.part_value(Part::Visits)
-    {
-        let mut visits: OrderedMap<Visit> = if replace {
-            OrderedMap::new()
-        } else {
-            state.visits.clone()
-        };
-        for (path, v) in given {
-            let Value::Object(v) = v else { continue };
-            let (Some(count), Some(last)) = (
-                v.get("count").and_then(Value::as_f64),
-                v.get("last").and_then(Value::as_f64),
-            ) else {
-                continue;
-            };
-            // Saturating conversions: no value in a file can panic here.
-            let (count, last) = (saturating_u64(count.max(0.0)), saturating_i64(last));
-            let merged = match visits.get(path) {
-                Some(here) => Visit {
-                    count: here.count.max(count),
-                    last: here.last.max(last),
-                },
-                None => Visit { count, last },
-            };
-            visits.insert(path.clone(), merged);
-        }
-        state.visits = visits;
-        did.push(format!("{} ranked folders", given.len()));
+    if has(Part::Visits) {
+        did.extend(import_visits(state, file, replace));
     }
-    if has(Part::FolderViews)
-        && let Some(Value::Object(given)) = file.part_value(Part::FolderViews)
-    {
-        let mut views: OrderedMap<FolderView> = if replace {
-            OrderedMap::new()
-        } else {
-            state.folder_views.clone()
-        };
-        let before = views.clone();
-        for (path, v) in given {
-            let Value::Object(map) = v else { continue };
-            if !map.get("at").is_some_and(Value::is_number) {
-                continue;
-            }
-            let key = path.to_lowercase();
-            if before.contains_key(&key) {
-                continue;
-            }
-            if let Ok(view) = serde_json::from_value::<FolderView>(v.clone()) {
-                views.insert(key, view);
-            }
-        }
-        state.folder_views = views;
-        did.push(format!("{} folders' views", given.len()));
+    if has(Part::FolderViews) {
+        did.extend(import_folder_views(state, file, replace));
     }
     did
+}
+
+/// The Settings part: the file's settings laid over the current ones (or the defaults when replacing). Returns the
+/// labels an old file carried inside it.
+fn import_settings_part(
+    state: &mut AppState,
+    file: &SettingsFile,
+    replace: bool,
+    labels_here: &[Label],
+) -> Option<Value> {
+    let mut known = known_settings(file.part_value(Part::Settings));
+    let old_labels = known
+        .remove("labels")
+        .filter(|_| file.part_value(Part::Labels).is_none());
+    let base = if replace {
+        Settings::default()
+    } else {
+        state.settings.clone()
+    };
+    if let Ok(Value::Object(mut all)) = serde_json::to_value(&base) {
+        all.extend(known);
+        if let Ok(settings) = serde_json::from_value::<Settings>(Value::Object(all)) {
+            state.settings = settings;
+        }
+    }
+    // The Settings part leaves the labels to the Labels part (or to an old file's own).
+    state.settings.labels = labels_here.to_vec();
+    old_labels
+}
+
+/// The Labels part (or an old file's labels from its Settings part), and with the part itself the recent tags.
+/// Returns what it did when the part is there.
+fn import_labels(
+    state: &mut AppState,
+    file: &SettingsFile,
+    replace: bool,
+    labels_here: Vec<Label>,
+    old_labels: Option<&Value>,
+    has_part: bool,
+) -> Option<String> {
+    let given = file.part_value(Part::Labels);
+    let from_file = match old_labels {
+        Some(labels) => read_labels(Some(labels)),
+        None => read_labels(given.and_then(|g| g.get("labels"))),
+    };
+    // A file whose labels are all damaged leaves the PC's as they are.
+    if !from_file.is_empty() {
+        let mut all = if replace { Vec::new() } else { labels_here };
+        for label in &from_file {
+            if all.len() < MAX_LABELS && (replace || label_of(&all, &label.name).is_none()) {
+                all.push(label.clone());
+            }
+        }
+        state.settings.labels = all;
+    }
+    if !has_part {
+        return None;
+    }
+    let tags: Vec<String> = match given.and_then(|g| g.get("recentTags")) {
+        Some(Value::Array(items)) => items.iter().filter_map(clean_name).collect(),
+        _ => Vec::new(),
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut all: Vec<String> = tags.iter().chain(state.recent_tags.iter()).cloned().collect();
+    all.retain(|t| seen.insert(t.to_lowercase()));
+    all.truncate(KEPT_RECENT_TAGS);
+    state.recent_tags = all;
+    Some(format!("{} labels", from_file.len()))
+}
+
+/// The Pinned part, with the names the sidebar shows for the pins.
+fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
+    let pins: Vec<String> = match file.part_value(Part::Pinned) {
+        Some(Value::Array(items)) => items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => Vec::new(),
+    };
+    let lower: std::collections::HashSet<String> = if replace {
+        std::collections::HashSet::new()
+    } else {
+        state.pinned.iter().map(|p| p.to_lowercase()).collect()
+    };
+    let mut all = if replace { Vec::new() } else { state.pinned.clone() };
+    all.extend(pins.iter().filter(|p| !lower.contains(&p.to_lowercase())).cloned());
+    state.pinned = all;
+    // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
+    if replace {
+        state.pin_names.clear();
+    }
+    if let Some(Value::Object(names)) = file.root.get("pinNames") {
+        for (path, name) in names {
+            let Some(name) = name.as_str().map(glint_model::store::clean_pin_name) else {
+                continue;
+            };
+            let here = state
+                .pinned
+                .iter()
+                .find(|p| p.to_lowercase() == path.to_lowercase())
+                .cloned();
+            if let (Some(here), false) = (here, name.is_empty())
+                && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase())
+            {
+                state.pin_names.entry(here).or_insert(name);
+            }
+        }
+    }
+    let pinned = &state.pinned;
+    state.pin_names.retain(|path, _| pinned.contains(path));
+    format!("{} pinned", pins.len())
+}
+
+/// The SavedSearches part.
+fn import_saved_searches(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
+    let searches: Vec<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
+        is_str(v, "query") && is_str(v, "folder")
+    });
+    state.saved_searches = merged(&state.saved_searches, replace, &searches, |kept, n| {
+        !kept
+            .iter()
+            .any(|o| o.query == n.query && o.folder.to_lowercase() == n.folder.to_lowercase())
+    });
+    format!("{} saved searches", searches.len())
+}
+
+/// The Remotes part.
+fn import_remotes(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
+    // A connection of a kind Glint no longer has reads as one with no id: it's left out.
+    let remotes: Vec<RemoteConnection> = list(file.part_value(Part::Remotes), |v| {
+        is_str(v, "id") && is_str(v, "name") && is_str(v, "kind")
+    })
+    .into_iter()
+    .filter(|r: &RemoteConnection| !r.id.is_empty())
+    .collect();
+    state.remotes = merged(&state.remotes, replace, &remotes, |kept, n| {
+        !kept.iter().any(|k| k.id == n.id)
+    });
+    format!("{} connections", remotes.len())
+}
+
+/// The History part: newest first, one entry per query and folder, at most `max_history`.
+fn import_history(state: &mut AppState, file: &SettingsFile, replace: bool, max_history: usize) -> String {
+    let history: Vec<HistoryItem> = list(file.part_value(Part::History), |v| {
+        is_str(v, "query") && is_str(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
+    });
+    let mut all: Vec<HistoryItem> = if replace { Vec::new() } else { state.history.clone() };
+    all.extend(history.iter().cloned());
+    // A stable sort, newest first.
+    all.sort_by_key(|h| std::cmp::Reverse(h.timestamp));
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|h| seen.insert((h.query.clone(), h.path.clone())));
+    all.truncate(max_history);
+    state.history = all;
+    format!("{} searches in the history", history.len())
+}
+
+/// The Visits part (the ranked folders), when the file has it as an object.
+fn import_visits(state: &mut AppState, file: &SettingsFile, replace: bool) -> Option<String> {
+    let Some(Value::Object(given)) = file.part_value(Part::Visits) else {
+        return None;
+    };
+    let mut visits: OrderedMap<Visit> = if replace {
+        OrderedMap::new()
+    } else {
+        state.visits.clone()
+    };
+    for (path, v) in given {
+        let Value::Object(v) = v else { continue };
+        let (Some(count), Some(last)) = (
+            v.get("count").and_then(Value::as_f64),
+            v.get("last").and_then(Value::as_f64),
+        ) else {
+            continue;
+        };
+        // Saturating conversions: no value in a file can panic here.
+        let (count, last) = (saturating_u64(count.max(0.0)), saturating_i64(last));
+        let merged = match visits.get(path) {
+            Some(here) => Visit {
+                count: here.count.max(count),
+                last: here.last.max(last),
+            },
+            None => Visit { count, last },
+        };
+        visits.insert(path.clone(), merged);
+    }
+    state.visits = visits;
+    Some(format!("{} ranked folders", given.len()))
+}
+
+/// The FolderViews part, when the file has it as an object: a folder this PC already has a view for keeps it.
+fn import_folder_views(state: &mut AppState, file: &SettingsFile, replace: bool) -> Option<String> {
+    let Some(Value::Object(given)) = file.part_value(Part::FolderViews) else {
+        return None;
+    };
+    let mut views: OrderedMap<FolderView> = if replace {
+        OrderedMap::new()
+    } else {
+        state.folder_views.clone()
+    };
+    let before = views.clone();
+    for (path, v) in given {
+        let Value::Object(map) = v else { continue };
+        if !map.get("at").is_some_and(Value::is_number) {
+            continue;
+        }
+        let key = path.to_lowercase();
+        if before.contains_key(&key) {
+            continue;
+        }
+        if let Ok(view) = serde_json::from_value::<FolderView>(v.clone()) {
+            views.insert(key, view);
+        }
+    }
+    state.folder_views = views;
+    Some(format!("{} folders' views", given.len()))
 }
 
 #[cfg(test)]

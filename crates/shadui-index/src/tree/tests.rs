@@ -999,12 +999,8 @@ fn builder_links_names_once_all_records_are_known() {
     assert_eq!(find(&tree, "folder:", ROOT, true, &[]), ["Folder"]);
 }
 
-/// 1.8 million files in 22,200 folders three deep, searched for common words with forty name exclusions, as
-/// Quick Search asks: what each match's walk up to the scope, checking every folder on the way, costs. Run
-/// with --ignored --nocapture, in release.
-#[test]
-#[ignore = "a timing measurement, not a check"]
-fn common_words_under_many_exclusions_cost_little() {
+/// 1.8 million files in 22,200 folders three deep, named from common words.
+fn common_words_tree() -> Tree {
     const WORDS: &[&str] = &[
         "report", "invoice", "budget", "photo", "download", "setup", "backup", "notes", "draft", "final", "project",
         "meeting", "summary", "scan", "image", "video", "music", "readme", "config", "data", "cache", "temp", "log",
@@ -1055,8 +1051,12 @@ fn common_words_under_many_exclusions_cost_little() {
             builder.name(f, make_ref(leaf, 1), &name);
         }
     }
-    let tree = builder.finish();
-    let globs: Vec<String> = [
+    builder.finish()
+}
+
+/// The forty name exclusions of a Quick Search.
+fn forty_exclusions() -> Vec<String> {
+    [
         "node_modules",
         ".git",
         ".svn",
@@ -1099,7 +1099,17 @@ fn common_words_under_many_exclusions_cost_little() {
         "*.cab",
     ]
     .map(String::from)
-    .into();
+    .into()
+}
+
+/// 1.8 million files in 22,200 folders three deep, searched for common words with forty name exclusions, as
+/// Quick Search asks: what each match's walk up to the scope, checking every folder on the way, costs. Run
+/// with --ignored --nocapture, in release.
+#[test]
+#[ignore = "a timing measurement, not a check"]
+fn common_words_under_many_exclusions_cost_little() {
+    let tree = common_words_tree();
+    let globs = forty_exclusions();
     let excludes = Excludes::new(&globs);
     for query in ["report", "photo 12", "notes.txt", "zzzz"] {
         let matcher = NameMatcher::from_terms(crate::query::terms(query));
@@ -1310,29 +1320,22 @@ fn real_names_close_matches() {
     }
 }
 
-/// Real names (NAMES, as for `real_names_close_matches`) searched as typed under the conditions the
-/// service may run in: QOS=high|eco tags the process (`SetProcessInformation`'s power throttling),
-/// `THREAD_QOS=high` tags the pool's threads as the service does (`win::high_qos`), MASK=<hex> keeps
-/// the process to some processors, THREADS sizes the pool, `GAP_MS` idles before each search, OUT
-/// appends the numbers to a file (for a run with no console, such as one started as a service).
-/// Prints each query's times and the processor time a search took. Run with --ignored --nocapture,
-/// in release.
-#[test]
-#[ignore = "a timing measurement, not a check"]
+/// A set environment variable that isn't empty.
 #[cfg(windows)]
-fn plain_search_conditions() {
-    use std::fmt::Write as _;
-    use windows::Win32::Foundation::FILETIME;
+fn env_var(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|v| !v.is_empty())
+}
+
+/// Applies the `QOS` and `MASK` conditions of `plain_search_conditions` to this process.
+#[cfg(windows)]
+fn apply_process_conditions() {
     use windows::Win32::System::Threading::{
-        GetCurrentProcess, GetProcessTimes, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-        PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling,
-        SetProcessAffinityMask, SetProcessInformation,
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessAffinityMask, SetProcessInformation,
     };
-    let Ok(file) = std::env::var("NAMES") else { return };
-    let env = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
     // SAFETY: the call takes nothing and returns this process's pseudo-handle, which needs no closing.
     let process = unsafe { GetCurrentProcess() };
-    if let Some(qos) = env("QOS") {
+    if let Some(qos) = env_var("QOS") {
         let state = PROCESS_POWER_THROTTLING_STATE {
             Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
             ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
@@ -1353,7 +1356,7 @@ fn plain_search_conditions() {
         }
         .unwrap();
     }
-    if let Some(mask) = env("MASK") {
+    if let Some(mask) = env_var("MASK") {
         // SAFETY: `process` is this process's pseudo-handle; the mask goes by value.
         unsafe {
             SetProcessAffinityMask(
@@ -1363,6 +1366,39 @@ fn plain_search_conditions() {
         }
         .unwrap();
     }
+}
+
+/// Appends a report to the file `path`.
+#[cfg(windows)]
+fn append_report(path: &str, report: &str) {
+    use std::io::Write as _;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(report.as_bytes())
+        .unwrap();
+}
+
+/// Real names (NAMES, as for `real_names_close_matches`) searched as typed under the conditions the
+/// service may run in: QOS=high|eco tags the process (`SetProcessInformation`'s power throttling),
+/// `THREAD_QOS=high` tags the pool's threads as the service does (`win::high_qos`), MASK=<hex> keeps
+/// the process to some processors, THREADS sizes the pool, `GAP_MS` idles before each search, OUT
+/// appends the numbers to a file (for a run with no console, such as one started as a service).
+/// Prints each query's times and the processor time a search took. Run with --ignored --nocapture,
+/// in release.
+#[test]
+#[ignore = "a timing measurement, not a check"]
+#[cfg(windows)]
+fn plain_search_conditions() {
+    use std::fmt::Write as _;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let Ok(file) = std::env::var("NAMES") else { return };
+    apply_process_conditions();
+    // SAFETY: the call takes nothing and returns this process's pseudo-handle, which needs no closing.
+    let process = unsafe { GetCurrentProcess() };
     let text = std::fs::read_to_string(file).unwrap();
     let names: Vec<&str> = text.lines().filter(|l| !l.is_empty() && l.len() < 250).collect();
     let mut builder = Builder::new(names.len() + 32);
@@ -1376,13 +1412,13 @@ fn plain_search_conditions() {
     }
     let tree = builder.finish();
     let mut pool =
-        rayon::ThreadPoolBuilder::new().num_threads(env("THREADS").and_then(|t| t.parse().ok()).unwrap_or(0));
-    if env("THREAD_QOS").is_some() {
+        rayon::ThreadPoolBuilder::new().num_threads(env_var("THREADS").and_then(|t| t.parse().ok()).unwrap_or(0));
+    if env_var("THREAD_QOS").is_some() {
         pool = pool.start_handler(|_| crate::win::high_qos());
     }
     let pool = pool.build().unwrap();
-    let runs: usize = env("RUNS").and_then(|r| r.parse().ok()).unwrap_or(30);
-    let gap = std::time::Duration::from_millis(env("GAP_MS").and_then(|g| g.parse().ok()).unwrap_or(0));
+    let runs: usize = env_var("RUNS").and_then(|r| r.parse().ok()).unwrap_or(30);
+    let gap = std::time::Duration::from_millis(env_var("GAP_MS").and_then(|g| g.parse().ok()).unwrap_or(0));
     let cpu_ms = || {
         let mut times = [FILETIME::default(); 4];
         let [created, exited, kernel, user] = &mut times;
@@ -1394,9 +1430,9 @@ fn plain_search_conditions() {
     let mut report = format!(
         "{} names; QOS={} THREAD_QOS={} MASK={} THREADS={} GAP_MS={} RUNS={runs}\n",
         names.len(),
-        env("QOS").unwrap_or("-".into()),
-        env("THREAD_QOS").unwrap_or("-".into()),
-        env("MASK").unwrap_or("-".into()),
+        env_var("QOS").unwrap_or("-".into()),
+        env_var("THREAD_QOS").unwrap_or("-".into()),
+        env_var("MASK").unwrap_or("-".into()),
         pool.current_num_threads(),
         gap.as_millis()
     );
@@ -1444,15 +1480,8 @@ fn plain_search_conditions() {
         .unwrap();
     }
     print!("{report}");
-    if let Some(out) = env("OUT") {
-        use std::io::Write as _;
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(out)
-            .unwrap()
-            .write_all(report.as_bytes())
-            .unwrap();
+    if let Some(out) = env_var("OUT") {
+        append_report(&out, &report);
     }
 }
 

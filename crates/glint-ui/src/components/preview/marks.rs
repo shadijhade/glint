@@ -394,17 +394,12 @@ impl MarksBlock {
     }
 }
 
-impl Render for MarksBlock {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(facts) = self.facts(cx) else {
-            return div().into_any_element();
-        };
-        let t = theme::tokens(cx).clone();
-        let prefix = self.prefix.clone();
-        let id = |part: &str| SharedString::from(format!("{prefix}-marks-{part}"));
+impl MarksBlock {
+    /// The label dots: one per label, ringed when it is the items' label.
+    fn label_dots(&self, facts: &Facts, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let id = |part: &str| marks_id(&self.prefix, part);
         let labels = state::settings(cx).labels.clone();
-
-        let dots = row_start()
+        row_start()
             .id(id("labels"))
             .role(Role::Group)
             .aria_label(t!("Label"))
@@ -443,8 +438,12 @@ impl Render for MarksBlock {
                             .border_2()
                             .border_color(ring),
                     )
-            }));
+            }))
+    }
 
+    /// The tags the items share as chips, and the box to add one.
+    fn tag_row(&self, facts: &Facts, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let id = |part: &str| marks_id(&self.prefix, part);
         let chips = facts.tags.iter().enumerate().map(|(i, tag)| {
             let remove = tag.clone();
             align_row(1.)
@@ -470,7 +469,7 @@ impl Render for MarksBlock {
                         .on_click(cx.listener(move |this, _, window, cx| this.remove_tag(&remove, window, cx))),
                 )
         });
-        let tags = row_start()
+        row_start()
             .id(id("tags"))
             .role(Role::Group)
             .aria_label(t!("Tags"))
@@ -484,9 +483,13 @@ impl Render for MarksBlock {
                     .flex_1()
                     .min_w(space(24.))
                     .child(Input::new(&self.tag_box).small().aria_label(t!("Add a tag"))),
-            );
+            )
+    }
 
-        let big = self.too_big.then(|| {
+    /// The note that a comment is over the size limit, while it is.
+    fn too_big_note(&self, t: &theme::Tokens) -> Option<impl IntoElement + use<>> {
+        let id = |part: &str| marks_id(&self.prefix, part);
+        self.too_big.then(|| {
             let said = t!("A comment can be 64 KB at most");
             div()
                 .id(id("too-big"))
@@ -495,8 +498,13 @@ impl Render for MarksBlock {
                 .test_support()
                 .text_color(t.destructive)
                 .child(said)
-        });
-        let kept = facts
+        })
+    }
+
+    /// The note on where the marks are kept, once there are some.
+    fn kept_note(&self, facts: &Facts, t: &theme::Tokens) -> Option<impl IntoElement + use<>> {
+        let id = |part: &str| marks_id(&self.prefix, part);
+        facts
             .marked
             .then(|| match self.home {
                 Some(Home::Beside) => Some(t!("Kept beside the file")),
@@ -512,7 +520,22 @@ impl Render for MarksBlock {
                     .test_support()
                     .text_color(t.muted_foreground)
                     .child(said)
-            });
+            })
+    }
+}
+
+/// The id of one part of the block, under the place's prefix.
+fn marks_id(prefix: &str, part: &str) -> SharedString {
+    SharedString::from(format!("{prefix}-marks-{part}"))
+}
+
+impl Render for MarksBlock {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(facts) = self.facts(cx) else {
+            return div().into_any_element();
+        };
+        let t = theme::tokens(cx).clone();
+        let id = |part: &str| marks_id(&self.prefix, part);
 
         col()
             .id(id("block"))
@@ -534,15 +557,15 @@ impl Render for MarksBlock {
                 }
             }))
             .on_action(cx.listener(|this, _: &PutBack, window, cx| this.escape(window, cx)))
-            .child(dots)
-            .child(tags)
+            .child(self.label_dots(&facts, &t, cx))
+            .child(self.tag_row(&facts, &t, cx))
             .child(
                 div()
                     .w_full()
                     .child(Textarea::new(&self.comment).aria_label(t!("Comment"))),
             )
-            .children(big)
-            .children(kept)
+            .children(self.too_big_note(&t))
+            .children(self.kept_note(&facts, &t))
             .into_any_element()
     }
 }

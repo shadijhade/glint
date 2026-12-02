@@ -272,35 +272,7 @@ impl Workspace {
             this.sync_preview(window, cx);
             this.sync_dual_split(cx);
         }));
-        subscriptions.push(
-            cx.subscribe_in(&explorer, window, |this, _, event, window, cx| match event {
-                ExplorerEvent::PaneFocused => this.focus_files(window, cx),
-                // A folder read ahead: the window draws again (its row, its tile, a tab's or a crumb's card), and
-                // nothing else is worked out again.
-                ExplorerEvent::PrefetchReady => cx.notify(),
-                // What the file operations tell the person, and ask first.
-                ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
-                ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
-                ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
-                ExplorerEvent::QueueOpened => this.queue.update(cx, CopyQueue::show),
-                ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths),
-                ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
-                // Out of an archive to the other pane or the clipboard: extracted first, then copied.
-                ExplorerEvent::FromArchive(job) => {
-                    let job = job.clone();
-                    Self::explorer(cx, |_, cx| explorer::Explorer::run_archive_job(job, cx).detach());
-                }
-                ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
-                // The menus' other actions say how they went; a few ask the window for something.
-                ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
-                ExplorerEvent::Request(request) => Self::on_request(request.clone(), window, cx),
-                // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
-                ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
-                    preview::quick_look::sync(window, cx);
-                }
-                _ => {}
-            }),
-        );
+        subscriptions.push(cx.subscribe_in(&explorer, window, Self::on_explorer_event));
         // The file view has the keyboard from the start, so the arrows work at once.
         cx.defer_in(window, Workspace::focus_files);
 
@@ -338,6 +310,43 @@ impl Workspace {
             this.ensure_pane(1, window, cx);
         }
         this
+    }
+
+    /// What the explorer tells the window.
+    fn on_explorer_event(
+        &mut self,
+        _: &Entity<explorer::Explorer>,
+        event: &ExplorerEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            ExplorerEvent::PaneFocused => self.focus_files(window, cx),
+            // A folder read ahead: the window draws again (its row, its tile, a tab's or a crumb's card), and
+            // nothing else is worked out again.
+            ExplorerEvent::PrefetchReady => cx.notify(),
+            // What the file operations tell the person, and ask first.
+            ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
+            ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
+            ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
+            ExplorerEvent::QueueOpened => self.queue.update(cx, CopyQueue::show),
+            ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths),
+            ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
+            // Out of an archive to the other pane or the clipboard: extracted first, then copied.
+            ExplorerEvent::FromArchive(job) => {
+                let job = job.clone();
+                Self::explorer(cx, |_, cx| explorer::Explorer::run_archive_job(job, cx).detach());
+            }
+            ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
+            // The menus' other actions say how they went; a few ask the window for something.
+            ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
+            ExplorerEvent::Request(request) => Self::on_request(request.clone(), window, cx),
+            // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
+            ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
+                preview::quick_look::sync(window, cx);
+            }
+            _ => {}
+        }
     }
 
     /// Pane `pane`'s views, and what the window hears from them.

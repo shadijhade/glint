@@ -184,135 +184,93 @@ impl ExportDialog {
     }
 }
 
-impl Render for ExportDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let (running, finished) = (
-            self.run == Run::Running,
-            matches!(self.run, Run::Done(_) | Run::Failed(_)),
-        );
-        // Enter is the footer's main button.
-        if finished {
-            super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
-        } else {
-            super::main_action(cx, !running, |this, _, cx| this.start(cx));
-        }
-        let name = isolate(self.name.clone());
-        let status = |id: &'static str, role: Role, line: SharedString, color: Hsla| {
-            div()
-                .id(id)
-                .role(role)
-                .aria_label(line.clone())
-                .test_support()
-                .py(space(4.))
-                .text_color(color)
-                .child(line)
-        };
+impl ExportDialog {
+    /// A line that says how the export ended.
+    fn status(id: &'static str, role: Role, line: SharedString, color: Hsla) -> impl IntoElement {
+        div()
+            .id(id)
+            .role(role)
+            .aria_label(line.clone())
+            .test_support()
+            .py(space(4.))
+            .text_color(color)
+            .child(line)
+    }
 
-        let body = match &self.run {
-            Run::Setup => col()
-                .gap(space(4.))
-                .child({
-                    let line = t!(
-                        "Everything marked in “{name}” and below it, into one file.",
-                        name = name.clone()
-                    );
-                    div()
-                        .id("marks-export-about")
-                        .role(Role::Group)
-                        .aria_label(line.clone())
-                        .test_support()
-                        .child(line)
-                })
-                .child(choices::<Self, Format>(
-                    "marks-export-format",
-                    t!("Format"),
-                    self.format,
-                    vec![
-                        Choice::new(Format::Glint, t!("Glint")).hint(t!("Text that Import marks… reads on any PC")),
-                        Choice::new(Format::Xyplorer, t!("XYplorer")).hint(t!("A file XYplorer's tagload brings in")),
-                    ],
-                    2,
-                    |this, format, _, _| this.set_format(format),
-                    &t,
-                    cx,
-                ))
-                .child(
-                    align_row(2.)
-                        .child(
-                            div()
-                                .id("marks-export-path")
-                                .role(Role::Group)
-                                .aria_label(self.to.clone())
-                                .test_support()
-                                .flex_1()
-                                .min_w_0()
-                                // A long path is cut in its middle: the drive and the file's name stay.
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis_middle()
-                                .text_size(theme::size::XS)
-                                .text_color(t.muted_foreground)
-                                .child(isolate(self.to.clone())),
-                        )
-                        .child(
-                            Button::new("marks-export-choose")
-                                .outline()
-                                .label(t!("Choose…"))
-                                .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
-                        ),
-                )
-                .children(self.refused.then(|| {
-                    let line = t!(
-                        "Keep the file in “{name}” or a folder above it: the paths in it are written from where it is",
-                        name = name.clone()
-                    );
-                    div()
-                        .id("marks-export-refused")
-                        .role(Role::Alert)
-                        .aria_label(line.clone())
-                        .test_support()
-                        .text_size(theme::size::XS)
-                        .text_color(t.destructive)
-                        .child(line)
-                }))
-                .into_any_element(),
-            Run::Running => align_row(2.)
-                .py(space(4.))
-                .text_color(t.muted_foreground)
-                .child(Spinner::new())
-                .child(
-                    div()
-                        .id("marks-export-running")
-                        .role(Role::Status)
-                        .aria_label(t!("Exporting…"))
-                        .test_support()
-                        .child(t!("Exporting…")),
-                )
-                .into_any_element(),
-            Run::Done(0) => status(
-                "marks-export-done",
-                Role::Status,
-                t!("Nothing below “{name}” is marked", name = name),
-                t.foreground,
+    /// The form before the export starts: the format, where the file goes and why a place was refused.
+    fn setup_form(&self, name: &SharedString, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        col()
+            .gap(space(4.))
+            .child({
+                let line = t!(
+                    "Everything marked in “{name}” and below it, into one file.",
+                    name = name.clone()
+                );
+                div()
+                    .id("marks-export-about")
+                    .role(Role::Group)
+                    .aria_label(line.clone())
+                    .test_support()
+                    .child(line)
+            })
+            .child(choices::<Self, Format>(
+                "marks-export-format",
+                t!("Format"),
+                self.format,
+                vec![
+                    Choice::new(Format::Glint, t!("Glint")).hint(t!("Text that Import marks… reads on any PC")),
+                    Choice::new(Format::Xyplorer, t!("XYplorer")).hint(t!("A file XYplorer's tagload brings in")),
+                ],
+                2,
+                |this, format, _, _| this.set_format(format),
+                t,
+                cx,
+            ))
+            .child(
+                align_row(2.)
+                    .child(
+                        div()
+                            .id("marks-export-path")
+                            .role(Role::Group)
+                            .aria_label(self.to.clone())
+                            .test_support()
+                            .flex_1()
+                            .min_w_0()
+                            // A long path is cut in its middle: the drive and the file's name stay.
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis_middle()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(isolate(self.to.clone())),
+                    )
+                    .child(
+                        Button::new("marks-export-choose")
+                            .outline()
+                            .label(t!("Choose…"))
+                            .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
+                    ),
             )
-            .into_any_element(),
-            Run::Done(n) => status(
-                "marks-export-done",
-                Role::Status,
-                t!(
-                    "Exported the marks of {n}",
-                    n = plural(usize::try_from(*n).unwrap_or(usize::MAX), "item")
-                ),
-                t.foreground,
-            )
-            .into_any_element(),
-            Run::Failed(reason) => {
-                status("marks-export-error", Role::Alert, reason.clone(), t.destructive).into_any_element()
-            }
-        };
+            .children(self.refused.then(|| {
+                let line = t!(
+                    "Keep the file in “{name}” or a folder above it: the paths in it are written from where it is",
+                    name = name.clone()
+                );
+                div()
+                    .id("marks-export-refused")
+                    .role(Role::Alert)
+                    .aria_label(line.clone())
+                    .test_support()
+                    .text_size(theme::size::XS)
+                    .text_color(t.destructive)
+                    .child(line)
+            }))
+            .into_any_element()
+    }
 
-        let footer = row_start()
+    /// The buttons: Stop while it runs, Close when it is done, else Cancel and Export.
+    fn footer(running: bool, finished: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        row_start()
             .justify_end()
             .gap(space(2.))
             .pt(space(3.))
@@ -348,7 +306,63 @@ impl Render for ExportDialog {
                         .label(t!("Export"))
                         .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
                 )
-            });
+            })
+    }
+}
+
+impl Render for ExportDialog {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let (running, finished) = (
+            self.run == Run::Running,
+            matches!(self.run, Run::Done(_) | Run::Failed(_)),
+        );
+        // Enter is the footer's main button.
+        if finished {
+            super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
+        } else {
+            super::main_action(cx, !running, |this, _, cx| this.start(cx));
+        }
+        let name = isolate(self.name.clone());
+
+        let body = match &self.run {
+            Run::Setup => self.setup_form(&name, &t, cx),
+            Run::Running => align_row(2.)
+                .py(space(4.))
+                .text_color(t.muted_foreground)
+                .child(Spinner::new())
+                .child(
+                    div()
+                        .id("marks-export-running")
+                        .role(Role::Status)
+                        .aria_label(t!("Exporting…"))
+                        .test_support()
+                        .child(t!("Exporting…")),
+                )
+                .into_any_element(),
+            Run::Done(0) => Self::status(
+                "marks-export-done",
+                Role::Status,
+                t!("Nothing below “{name}” is marked", name = name),
+                t.foreground,
+            )
+            .into_any_element(),
+            Run::Done(n) => Self::status(
+                "marks-export-done",
+                Role::Status,
+                t!(
+                    "Exported the marks of {n}",
+                    n = plural(usize::try_from(*n).unwrap_or(usize::MAX), "item")
+                ),
+                t.foreground,
+            )
+            .into_any_element(),
+            Run::Failed(reason) => {
+                Self::status("marks-export-error", Role::Alert, reason.clone(), t.destructive).into_any_element()
+            }
+        };
+
+        let footer = Self::footer(running, finished, &t, cx);
 
         col()
             .id("marks-export")

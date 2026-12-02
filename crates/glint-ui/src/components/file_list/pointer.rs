@@ -7,6 +7,7 @@
 
 use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
 use crate::explorer::Rows;
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
@@ -56,7 +57,7 @@ pub(super) struct Marquee {
     /// What the rectangle covered last: a move that changes neither of its lines changes nothing.
     last: Covered,
     /// The task scrolling the list while the pointer is held beyond its top or bottom.
-    _scroller: Option<Task<()>>,
+    scroller: Keep<Task<()>>,
 }
 
 /// The window-level mouse listeners a canvas under the list registers each frame: they do nothing unless a
@@ -305,7 +306,7 @@ impl FileList {
             base,
             drawn: false,
             last: Covered::Unread,
-            _scroller: None,
+            scroller: Keep::default(),
         });
         self.tracking.set(true);
     }
@@ -337,7 +338,7 @@ impl FileList {
                 }
             });
             if let Some(marquee) = self.marquee.as_mut() {
-                marquee._scroller = Some(scroller);
+                marquee.scroller.hold(scroller);
             }
         }
         cx.notify();

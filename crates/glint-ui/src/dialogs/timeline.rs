@@ -410,6 +410,88 @@ impl TimelineDialog {
             )
     }
 
+    /// The chip that names the subfolder the history is narrowed to, and clears it.
+    fn folder_chip(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.folder_filter
+            .as_ref()
+            .filter(|_| self.tab == Tab::History)
+            .map(|folder| {
+                let name = {
+                    let base = base_name(folder);
+                    if base.is_empty() { folder.as_str() } else { base }
+                };
+                let label = t!("In: {name}", name = name);
+                Button::new("timeline-clear-folder")
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .color(t.warning.opacity(0.15))
+                            .foreground(t.warning)
+                            .hover(t.warning.opacity(0.25))
+                            .active(t.warning.opacity(0.3)),
+                    )
+                    .xsmall()
+                    .tooltip(t!("Clear subfolder filter"))
+                    .accessibility_label(t!("Clear subfolder filter: {label}", label = label.clone()))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_folder_filter(None, cx)))
+                    .child(align_row(1.).child(isolate(label)).child(icon(IconName::X).size_3()))
+            })
+    }
+
+    /// The count of what the tab shows, and Close. The count is empty until the scan is `ready`.
+    fn footer(&self, ready: bool, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let footer_text = if ready {
+            match self.tab {
+                Tab::History => plural(self.entries.len(), "file"),
+                Tab::Live => plural(self.live.len(), "change"),
+            }
+        } else {
+            String::new()
+        };
+        row_start()
+            .items_center()
+            .justify_between()
+            .pt(space(2.))
+            .border_t_1()
+            .border_color(t.border)
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(
+                div()
+                    .id("timeline-count")
+                    .role(Role::Status)
+                    .aria_label(footer_text.clone())
+                    .test_support()
+                    .child(footer_text),
+            )
+            .child(
+                Button::new("timeline-close")
+                    .primary()
+                    .small()
+                    .label(t!("Close"))
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            )
+    }
+
+    /// The message for a scan that failed.
+    fn failed_message(reason: &str, t: &theme::Tokens) -> AnyElement {
+        let headline = t!("Couldn't scan folder timeline");
+        Self::message("timeline-error", Role::Alert, headline.clone(), 64.)
+            .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+            .child(div().font_weight(FontWeight::MEDIUM).child(headline))
+            .child(
+                div()
+                    .id("timeline-error-reason")
+                    .role(Role::Status)
+                    .aria_label(reason.to_string())
+                    .test_support()
+                    .max_w(space(112.))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(reason.to_string()),
+            )
+            .into_any_element()
+    }
+
     /// The tabs, the subfolder chip and the filter box.
     fn toolbar(&self, report: Option<&TimelineReport>, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let tab_button = |id: &'static str,
@@ -474,30 +556,7 @@ impl TimelineDialog {
             t.success,
             cx,
         );
-        let chip = self
-            .folder_filter
-            .as_ref()
-            .filter(|_| self.tab == Tab::History)
-            .map(|folder| {
-                let name = {
-                    let base = base_name(folder);
-                    if base.is_empty() { folder.as_str() } else { base }
-                };
-                let label = t!("In: {name}", name = name);
-                Button::new("timeline-clear-folder")
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(t.warning.opacity(0.15))
-                            .foreground(t.warning)
-                            .hover(t.warning.opacity(0.25))
-                            .active(t.warning.opacity(0.3)),
-                    )
-                    .xsmall()
-                    .tooltip(t!("Clear subfolder filter"))
-                    .accessibility_label(t!("Clear subfolder filter: {label}", label = label.clone()))
-                    .on_click(cx.listener(|this, _, _, cx| this.set_folder_filter(None, cx)))
-                    .child(align_row(1.).child(isolate(label)).child(icon(IconName::X).size_3()))
-            });
+        let chip = self.folder_chip(t, cx);
 
         row_start()
             .gap(space(2.))
@@ -1136,24 +1195,7 @@ impl Render for TimelineDialog {
                 name = isolate(name.clone())
             )))
             .into_any_element(),
-            (State::Failed(reason), _) => {
-                let headline = t!("Couldn't scan folder timeline");
-                Self::message("timeline-error", Role::Alert, headline.clone(), 64.)
-                    .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-                    .child(div().font_weight(FontWeight::MEDIUM).child(headline))
-                    .child(
-                        div()
-                            .id("timeline-error-reason")
-                            .role(Role::Status)
-                            .aria_label(reason.clone())
-                            .test_support()
-                            .max_w(space(112.))
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(reason.clone()),
-                    )
-                    .into_any_element()
-            }
+            (State::Failed(reason), _) => Self::failed_message(reason, &t),
             (State::Ready, Some(report)) => match self.tab {
                 Tab::History => self.history_body(report, &t, cx),
                 Tab::Live => self.live_body(report, &t, cx),
@@ -1161,36 +1203,7 @@ impl Render for TimelineDialog {
             (State::Ready, None) => div().into_any_element(),
         };
 
-        let footer_text = match (&report, state == State::Ready) {
-            (Some(_), true) => match self.tab {
-                Tab::History => plural(self.entries.len(), "file"),
-                Tab::Live => plural(self.live.len(), "change"),
-            },
-            _ => String::new(),
-        };
-        let footer = row_start()
-            .items_center()
-            .justify_between()
-            .pt(space(2.))
-            .border_t_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .text_color(t.muted_foreground)
-            .child(
-                div()
-                    .id("timeline-count")
-                    .role(Role::Status)
-                    .aria_label(footer_text.clone())
-                    .test_support()
-                    .child(footer_text),
-            )
-            .child(
-                Button::new("timeline-close")
-                    .primary()
-                    .small()
-                    .label(t!("Close"))
-                    .on_click(|_, window, cx| window.close_dialog(cx)),
-            );
+        let footer = self.footer(report.is_some() && state == State::Ready, &t);
 
         col()
             .id("timeline")

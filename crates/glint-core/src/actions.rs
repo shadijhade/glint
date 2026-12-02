@@ -227,6 +227,45 @@ where
     if jobs.iter().any(|j| j.inputs.is_empty()) {
         return Err(Error::NoFiles);
     }
+    let results = make_all(tag, jobs, at_once, stop, progress, make);
+    let mut report = Report {
+        stopped: stop.load(Ordering::SeqCst),
+        ..Report::default()
+    };
+    let kept = if *output == Output::Replace {
+        recycle_originals(owner, jobs, &results, &mut report)
+    } else {
+        Vec::new()
+    };
+    place_results(jobs, results, output, &kept, &mut report);
+    // Sizes of what was replaced come from the Recycle Bin's copies.
+    if *output == Output::Replace {
+        report.before = report
+            .recycled
+            .iter()
+            .map(|r| fs::metadata(&r.bin).map_or(0, |m| m.len()))
+            .sum();
+    }
+    for work in jobs.iter().map(|j| work_of(j.first(), tag)).collect::<BTreeSet<_>>() {
+        let _ = fs::remove_dir_all(work);
+    }
+    report.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+    Ok(report)
+}
+
+/// Makes every job on up to `at_once` threads and returns the results in job order.
+fn make_all<E, F>(
+    tag: &str,
+    jobs: &[Job],
+    at_once: usize,
+    stop: &AtomicBool,
+    progress: &(dyn Fn(Progress) + Sync),
+    make: F,
+) -> Vec<Made<E>>
+where
+    E: Display + Send,
+    F: Fn(&Job, &(dyn Fn(f32) + Sync), &Path) -> Result<Vec<PathBuf>, E> + Sync,
+{
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let results: Mutex<Vec<Made<E>>> = Mutex::new(Vec::new());
@@ -257,7 +296,7 @@ where
                             part: p.clamp(0.0, 1.0),
                         });
                     };
-                    let made = fs::create_dir_all(&own)
+                    let outcome = fs::create_dir_all(&own)
                         .map_err(JobError::Folder)
                         .and_then(|()| make(job, &part, &own).map_err(JobError::Make))
                         .and_then(|files| {
@@ -267,7 +306,10 @@ where
                                 Ok(files)
                             }
                         });
-                    results.lock().unwrap_or_else(PoisonError::into_inner).push((i, made));
+                    results
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push((i, outcome));
                     progress(Progress {
                         done: done.fetch_add(1, Ordering::SeqCst) + 1,
                         total: jobs.len(),
@@ -278,47 +320,60 @@ where
             });
         }
     });
-    let stopped = stop.load(Ordering::SeqCst);
     let mut results = results.into_inner().unwrap_or_else(PoisonError::into_inner);
     results.sort_by_key(|(i, _)| *i);
+    results
+}
 
-    let mut report = Report {
-        stopped,
-        ..Report::default()
-    };
-    // The marks of an original that is about to be recycled, for the file that takes its place.
-    let mut kept: Vec<(usize, glint_model::marks::Marks)> = Vec::new();
-    // In their place: the files of the jobs that worked are recycled together first, so their names are free.
-    if *output == Output::Replace {
-        let originals: Vec<String> = results
-            .iter()
-            .filter(|(_, made)| made.is_ok())
-            .flat_map(|(i, _)| jobs[*i].inputs.iter().map(|p| p.to_string_lossy().into_owned()))
-            .collect();
-        if !originals.is_empty() {
-            for (i, made) in &results {
-                if let (true, [only]) = (made.is_ok(), jobs[*i].inputs.as_slice()) {
-                    let marks = crate::marks::carry::taken(&only.to_string_lossy());
-                    if !marks.is_empty() {
-                        kept.push((*i, marks));
-                    }
-                }
-            }
-            crate::host::previews::release(&originals);
-            if let Ok(performed) = crate::shell::recycle(owner, originals) {
-                report.recycled = performed
-                    .items
-                    .into_iter()
-                    .filter_map(|item| {
-                        Some(Recycled {
-                            path: item.from,
-                            bin: item.to?,
-                        })
-                    })
-                    .collect();
+/// Recycles the originals of the jobs that worked together first, so their names are free. Returns the
+/// marks of each single original, for the file that takes its place.
+fn recycle_originals<E>(
+    owner: isize,
+    jobs: &[Job],
+    results: &[Made<E>],
+    report: &mut Report,
+) -> Vec<(usize, glint_model::marks::Marks)> {
+    let mut kept = Vec::new();
+    let originals: Vec<String> = results
+        .iter()
+        .filter(|(_, made)| made.is_ok())
+        .flat_map(|(i, _)| jobs[*i].inputs.iter().map(|p| p.to_string_lossy().into_owned()))
+        .collect();
+    if originals.is_empty() {
+        return kept;
+    }
+    for (i, made) in results {
+        if let (true, [only]) = (made.is_ok(), jobs[*i].inputs.as_slice()) {
+            let marks = crate::marks::carry::taken(&only.to_string_lossy());
+            if !marks.is_empty() {
+                kept.push((*i, marks));
             }
         }
     }
+    crate::host::previews::release(&originals);
+    if let Ok(performed) = crate::shell::recycle(owner, originals) {
+        report.recycled = performed
+            .items
+            .into_iter()
+            .filter_map(|item| {
+                Some(Recycled {
+                    path: item.from,
+                    bin: item.to?,
+                })
+            })
+            .collect();
+    }
+    kept
+}
+
+/// Moves what each job made to where `output` says, and records the outcome in `report`.
+fn place_results<E: Display>(
+    jobs: &[Job],
+    results: Vec<Made<E>>,
+    output: &Output,
+    kept: &[(usize, glint_model::marks::Marks)],
+    report: &mut Report,
+) {
     for (i, made) in results {
         let job = &jobs[i];
         let first = job.first().to_string_lossy().into_owned();
@@ -359,19 +414,6 @@ where
             Err(why) => report.failed.push((first, why.to_string())),
         }
     }
-    // Sizes of what was replaced come from the Recycle Bin's copies.
-    if *output == Output::Replace {
-        report.before = report
-            .recycled
-            .iter()
-            .map(|r| fs::metadata(&r.bin).map_or(0, |m| m.len()))
-            .sum();
-    }
-    for work in jobs.iter().map(|j| work_of(j.first(), tag)).collect::<BTreeSet<_>>() {
-        let _ = fs::remove_dir_all(work);
-    }
-    report.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-    Ok(report)
 }
 
 /// What a tool's run said: its standard output (when not handed to `on_line`) and its error output.

@@ -640,18 +640,7 @@ impl Work<'_> {
         let stopped = AtomicBool::new(false);
         let started = Instant::now();
         let next = std::sync::atomic::AtomicUsize::new(0);
-        let workers = if small.len() >= 16 {
-            std::thread::available_parallelism()
-                .map_or(4, NonZero::get)
-                .clamp(2, SMALL_WORKERS)
-        } else {
-            1
-        };
-        #[cfg(test)]
-        let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
-            0 => workers,
-            n => n,
-        };
+        let workers = small_workers(small.len());
         // The workers count what they do with atomics and keep what they made in a list of their own; the job's view is
         // brought up to date every `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
         let (small_done, small_checked) = (AtomicU64::new(0), AtomicU64::new(0));
@@ -1054,6 +1043,23 @@ const SMALL_WORKERS: usize = 8;
 /// Tests: how many workers the small files get (0: as usual).
 #[cfg(test)]
 static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many threads copy `count` small files: one for a few files, else up to `SMALL_WORKERS`.
+fn small_workers(count: usize) -> usize {
+    let workers = if count >= 16 {
+        std::thread::available_parallelism()
+            .map_or(4, NonZero::get)
+            .clamp(2, SMALL_WORKERS)
+    } else {
+        1
+    };
+    #[cfg(test)]
+    let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
+        0 => workers,
+        n => n,
+    };
+    workers
+}
 
 /// Copies one small file with Windows' `CopyFileEx`, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).

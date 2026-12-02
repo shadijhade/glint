@@ -1051,31 +1051,8 @@ impl MenuHost {
                 let work = glint_core::openers::open_in(opener, path.into());
                 Self::report(t!("Couldn't open it in {name}", name = name), work, window, cx);
             }
-            Task::SortBy(key) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| {
-                        let Some(current) = e.active_tab().map(|tab| tab.sort) else {
-                            return;
-                        };
-                        if current.key != key {
-                            let desc = glint_model::columns::DESCENDING.contains(&key);
-                            e.set_sort(glint_model::entries::Sort { key, desc }, cx);
-                        }
-                    });
-                }
-            }
-            Task::SortOrder { desc } => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| {
-                        let Some(current) = e.active_tab().map(|tab| tab.sort) else {
-                            return;
-                        };
-                        if current.desc != desc {
-                            e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
-                        }
-                    });
-                }
-            }
+            Task::SortBy(key) => Self::sort_by(explorer, key, cx),
+            Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
             Task::GroupBy(by) => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |_, cx| Explorer::set_group(by, cx));
@@ -1093,6 +1070,37 @@ impl MenuHost {
                     .detach();
             }
         }
+    }
+
+    /// Sorts the open folder by `key`, in that key's usual order, unless it is sorted by it already.
+    fn sort_by(explorer: Option<Entity<Explorer>>, key: glint_model::entries::SortKey, cx: &mut App) {
+        let Some(explorer) = explorer else {
+            return;
+        };
+        explorer.update(cx, |e, cx| {
+            let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                return;
+            };
+            if current.key != key {
+                let desc = glint_model::columns::DESCENDING.contains(&key);
+                e.set_sort(glint_model::entries::Sort { key, desc }, cx);
+            }
+        });
+    }
+
+    /// Sorts the open folder up or down, by the key it is sorted by.
+    fn sort_order(explorer: Option<Entity<Explorer>>, desc: bool, cx: &mut App) {
+        let Some(explorer) = explorer else {
+            return;
+        };
+        explorer.update(cx, |e, cx| {
+            let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                return;
+            };
+            if current.desc != desc {
+                e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
+            }
+        });
     }
 
     /// Runs a core call without waiting, and tells the person `what` failed if it did.

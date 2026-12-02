@@ -11,7 +11,7 @@
 //! row's first word is on its right; and the hit testing (`index_for_position`,
 //! `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
 
-use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, point, px};
+use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, WrappedLine, point, px};
 use std::sync::OnceLock;
 
 const LINE_HEIGHT: f32 = 20.;
@@ -55,6 +55,12 @@ struct Row {
 /// Where a click lands: `index_for_position`'s or `closest_index_for_position`'s answer.
 type Hit = Result<usize, usize>;
 
+/// A click on the middle of a glyph: (row, glyph's index, `index_for_position`, `closest_index_for_position`).
+type Click = (usize, usize, Hit, Hit);
+
+/// A click 5 px past each end of a row: (row, left, right), each `closest_index_for_position`.
+type EdgeClick = (usize, Hit, Hit);
+
 /// What a test wants to know about a shaped paragraph; plain numbers.
 #[derive(Debug)]
 struct Shaped {
@@ -68,11 +74,10 @@ struct Shaped {
     unwrapped: Vec<Glyph>,
     /// `position_for_index` for every character boundary and the end.
     positions: Vec<(usize, Option<(f32, f32)>)>,
-    /// A click on the middle of each glyph of each row: (row, glyph's index, `index_for_position`,
-    /// `closest_index_for_position`).
-    clicks: Vec<(usize, usize, Hit, Hit)>,
-    /// A click 5 px past each end of each row: (row, left, right), each `closest_index_for_position`.
-    edge_clicks: Vec<(usize, Hit, Hit)>,
+    /// A click on the middle of each glyph of each row.
+    clicks: Vec<Click>,
+    /// A click 5 px past each end of each row.
+    edge_clicks: Vec<EdgeClick>,
 }
 
 impl Shaped {
@@ -104,47 +109,29 @@ fn run(font_weight: FontWeight, len: usize) -> TextRun {
     }
 }
 
-/// Shapes `text` wrapped at `wrap_width` (in one run, or with the middle of it in bold) and keeps what
-/// the tests need.
-fn shape(
-    system: &WindowTextSystem,
-    text: &'static str,
-    wrap_width: f32,
-    line_clamp: Option<usize>,
-    bold_middle: bool,
-) -> Shaped {
-    let runs = if bold_middle {
-        let mut a = text.len() / 3;
-        while !text.is_char_boundary(a) {
-            a += 1;
-        }
-        let mut b = 2 * text.len() / 3;
-        while !text.is_char_boundary(b) {
-            b += 1;
-        }
-        vec![
-            run(FontWeight::NORMAL, a),
-            run(FontWeight::BOLD, b - a),
-            run(FontWeight::NORMAL, text.len() - b),
-        ]
-    } else {
-        vec![run(FontWeight::NORMAL, text.len())]
-    };
-    let lines = system
-        .shape_text(
-            SharedString::from(text),
-            px(FONT_SIZE),
-            &runs,
-            Some(px(wrap_width)),
-            line_clamp,
-        )
-        .expect("the paragraph shapes");
-    assert_eq!(lines.len(), 1, "one paragraph is one line of text");
-    let line = &lines[0];
-    let layout = &line.unwrapped_layout;
-    let line_height = px(LINE_HEIGHT);
+/// The text runs of a paragraph: one, or with the middle third in bold.
+fn text_runs(text: &str, bold_middle: bool) -> Vec<TextRun> {
+    if !bold_middle {
+        return vec![run(FontWeight::NORMAL, text.len())];
+    }
+    let mut start = text.len() / 3;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    let mut end = 2 * text.len() / 3;
+    while !text.is_char_boundary(end) {
+        end += 1;
+    }
+    vec![
+        run(FontWeight::NORMAL, start),
+        run(FontWeight::BOLD, end - start),
+        run(FontWeight::NORMAL, text.len() - end),
+    ]
+}
 
-    // The rows: the glyphs between wrap boundaries.
+/// The rows of a wrapped line: the glyphs between wrap boundaries, with where each row sits and what it shows.
+fn shaped_rows(line: &WrappedLine, text_len: usize) -> Vec<Row> {
+    let layout = &line.unwrapped_layout;
     let mut rows: Vec<Row> = Vec::new();
     let mut boundaries = line.wrap_boundaries.iter().peekable();
     let mut glyphs: Vec<Glyph> = Vec::new();
@@ -193,30 +180,35 @@ fn shape(
             }
         })
         .collect();
-    let row_count = rows.len();
     for (ix, row) in rows.iter_mut().enumerate() {
         row.left = lefts[ix];
         row.right = lefts.get(ix + 1).copied().unwrap_or(total);
         row.start = starts[ix];
-        row.end = starts.get(ix + 1).copied().unwrap_or(text.len());
+        row.end = starts.get(ix + 1).copied().unwrap_or(text_len);
     }
+    rows
+}
 
-    let unwrapped = {
-        let lines = system
-            .shape_text(SharedString::from(text), px(FONT_SIZE), &runs, None, None)
-            .expect("the paragraph shapes unwrapped");
-        lines[0]
-            .unwrapped_layout
-            .runs
-            .iter()
-            .flat_map(|run| run.glyphs.iter())
-            .map(|glyph| Glyph {
-                index: glyph.index,
-                x: f32::from(glyph.position.x),
-            })
-            .collect()
-    };
+/// Every glyph of the paragraph shaped as one unwrapped line.
+fn unwrapped_glyphs(system: &WindowTextSystem, text: &'static str, runs: &[TextRun]) -> Vec<Glyph> {
+    let lines = system
+        .shape_text(SharedString::from(text), px(FONT_SIZE), runs, None, None)
+        .expect("the paragraph shapes unwrapped");
+    lines[0]
+        .unwrapped_layout
+        .runs
+        .iter()
+        .flat_map(|run| run.glyphs.iter())
+        .map(|glyph| Glyph {
+            index: glyph.index,
+            x: f32::from(glyph.position.x),
+        })
+        .collect()
+}
 
+/// `position_for_index` for every character boundary of `text` and its end.
+fn index_positions(line: &WrappedLine, text: &str) -> Vec<(usize, Option<(f32, f32)>)> {
+    let line_height = px(LINE_HEIGHT);
     let mut positions = Vec::new();
     for (ix, _) in text.char_indices() {
         positions.push((
@@ -230,7 +222,12 @@ fn shape(
         line.position_for_index(text.len(), line_height)
             .map(|p| (f32::from(p.x), f32::from(p.y))),
     ));
+    positions
+}
 
+/// A click on the middle of each glyph of each row, and one 5 px past each end of each row.
+fn row_clicks(line: &WrappedLine, rows: &[Row]) -> (Vec<Click>, Vec<EdgeClick>) {
+    let line_height = px(LINE_HEIGHT);
     let mut clicks = Vec::new();
     let mut edge_clicks = Vec::new();
     for (row_ix, row) in rows.iter().enumerate() {
@@ -259,16 +256,41 @@ fn shape(
             line.closest_index_for_position(point(px(width + 5.), y), line_height),
         ));
     }
-    assert_eq!(rows.len(), row_count);
+    (clicks, edge_clicks)
+}
+
+/// Shapes `text` wrapped at `wrap_width` (in one run, or with the middle of it in bold) and keeps what
+/// the tests need.
+fn shape(
+    system: &WindowTextSystem,
+    text: &'static str,
+    wrap_width: f32,
+    line_clamp: Option<usize>,
+    bold_middle: bool,
+) -> Shaped {
+    let runs = text_runs(text, bold_middle);
+    let lines = system
+        .shape_text(
+            SharedString::from(text),
+            px(FONT_SIZE),
+            &runs,
+            Some(px(wrap_width)),
+            line_clamp,
+        )
+        .expect("the paragraph shapes");
+    assert_eq!(lines.len(), 1, "one paragraph is one line of text");
+    let line = &lines[0];
+    let rows = shaped_rows(line, text.len());
+    let (clicks, edge_clicks) = row_clicks(line, &rows);
 
     Shaped {
         text,
         wrap_width,
         rows,
         width: f32::from(line.width()),
-        height: f32::from(line.size(line_height).height),
-        unwrapped,
-        positions,
+        height: f32::from(line.size(px(LINE_HEIGHT)).height),
+        unwrapped: unwrapped_glyphs(system, text, &runs),
+        positions: index_positions(line, text),
         clicks,
         edge_clicks,
     }

@@ -547,8 +547,25 @@ impl Workspace {
         } else {
             0.
         };
+        let files = self.panes(window, preview_w, rtl, cx);
+        let files = self.with_preview(files, window, rtl, cx);
+        let sheet = Self::sheet(t, rtl, files, self.dock(cx));
+        row_start()
+            .relative()
+            .size_full()
+            .child(self.rail())
+            .child(sheet)
+            .child(self.sidebar_handle(t, rtl, cx))
+            // While the edge is held, a layer over the window takes the pointer.
+            .when(self.sidebar_drag.is_some(), |body| {
+                body.child(Self::sidebar_drag_layer(rtl, cx))
+            })
+    }
+
+    /// The pane or the two panes side by side, which the sheet shows.
+    fn panes(&self, window: &Window, preview_w: f32, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
         let dual = explorer::explorer(cx).read(cx).is_dual();
-        let files = if dual {
+        if dual {
             // The first pane at the start edge, the second beside it, the divider between them draggable.
             let container = (f32::from(window.viewport_size().width)
                 - f32::from(self.sidebar_width)
@@ -593,8 +610,12 @@ impl Workspace {
             div().size_full().child(group).into_any_element()
         } else {
             self.pane(0, cx)
-        };
-        let files = match &self.preview {
+        }
+    }
+
+    /// `files` with the preview pane at the end edge, its width kept in the settings.
+    fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
+        match &self.preview {
             None => files,
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
@@ -621,10 +642,13 @@ impl Workspace {
                 };
                 div().size_full().child(group).into_any_element()
             }
-        };
-        // The rail on the chrome, at the start edge (left in English, right in Arabic): the open tabs, then the
-        // places under them.
-        let sidebar = col()
+        }
+    }
+
+    /// The rail on the chrome, at the start edge (left in English, right in Arabic): the open tabs, then the
+    /// places under them.
+    fn rail(&self) -> impl IntoElement {
+        col()
             .id("sidebar")
             .test_support()
             .flex_none()
@@ -632,10 +656,13 @@ impl Workspace {
             .w(self.sidebar_width)
             .pb(RAIL_FOOT)
             .child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
-            .child(div().flex_1().min_h_0().child(self.sidebar.clone()));
-        // The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
-        // over its middle. Each end is told the room it has beside the island (as last drawn), so it says what
-        // fits there and nothing of it runs under the island.
+            .child(div().flex_1().min_h_0().child(self.sidebar.clone()))
+    }
+
+    /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
+    /// over its middle. Each end is told the room it has beside the island (as last drawn), so it says what
+    /// fits there and nothing of it runs under the island.
+    fn dock(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let rem = f32::from(theme::rem_size(cx));
         let (dock_width, island) = self.command_bar.read(cx).widths(rem);
         let beside = if dock_width > 0. && island > 0. {
@@ -644,7 +671,7 @@ impl Workspace {
             0.
         };
         self.status.read(cx).beside().set(beside);
-        let dock = div()
+        div()
             .id("dock")
             .test_support()
             .relative()
@@ -652,10 +679,13 @@ impl Workspace {
             .w_full()
             .h(DOCK_HEIGHT)
             .child(self.status.clone())
-            .child(div().absolute().inset_0().child(self.command_bar.clone()));
-        // The sheet: the files and the dock, a step forward of the chrome and part of the window: it runs to
-        // the window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one
-        // rounded corner. No shadow and no gap round it: it is the window's own floor, not a card lying on it.
+            .child(div().absolute().inset_0().child(self.command_bar.clone()))
+    }
+
+    /// The sheet: the files and the dock, a step forward of the chrome and part of the window: it runs to
+    /// the window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one
+    /// rounded corner. No shadow and no gap round it: it is the window's own floor, not a card lying on it.
+    fn sheet(t: &theme::Tokens, rtl: bool, files: AnyElement, dock: impl IntoElement) -> impl IntoElement {
         let sheet = div()
             .id("content")
             .role(Role::Main)
@@ -680,8 +710,11 @@ impl Workspace {
                     .child(div().flex_1().min_h_0().child(files))
                     .child(dock),
             );
-        let sheet = div().flex_1().min_w_0().h_full().child(sheet);
-        // The sidebar's edge: a strip over the seam that drags its width (a double-click puts it back).
+        div().flex_1().min_w_0().h_full().child(sheet)
+    }
+
+    /// The sidebar's edge: a strip over the seam that drags its width (a double-click puts it back).
+    fn sidebar_handle(&self, t: &theme::Tokens, rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let grip = px(8.);
         let at = self.sidebar_width - grip / 2.;
         let dragging_sidebar = self.sidebar_drag.is_some();
@@ -694,7 +727,7 @@ impl Workspace {
                 p.bg(t.muted_foreground.opacity(0.))
                     .group_hover("sidebar-grip", |p| p.bg(t.muted_foreground.opacity(0.35)))
             });
-        let handle = div()
+        div()
             .id("sidebar-resize")
             .group("sidebar-grip")
             .role(Role::Splitter)
@@ -722,49 +755,42 @@ impl Workspace {
                     cx.notify();
                 }),
             )
-            .child(pill);
-        row_start()
-            .relative()
-            .size_full()
-            .child(sidebar)
-            .child(sheet)
-            .child(handle)
-            // While the edge is held, a layer over the window takes the pointer: the drag follows it wherever it
-            // goes and ends when the button is let go.
-            .when(self.sidebar_drag.is_some(), |body| {
-                body.child(
-                    div()
-                        .id("sidebar-resizing")
-                        .absolute()
-                        .inset_0()
-                        .cursor_col_resize()
-                        .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-                            if let Some((from, width)) = this.sidebar_drag {
-                                let moved = event.position.x - from;
-                                let wanted = if rtl { width - moved } else { width + moved };
-                                let next = wanted.clamp(SIDEBAR.start, SIDEBAR.end);
-                                if next != this.sidebar_width {
-                                    this.sidebar_width = next;
-                                    cx.notify();
-                                }
-                            }
-                        }))
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                                this.sidebar_drag = None;
-                                cx.notify();
-                            }),
-                        )
-                        .on_mouse_up_out(
-                            MouseButton::Left,
-                            cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                                this.sidebar_drag = None;
-                                cx.notify();
-                            }),
-                        ),
-                )
-            })
+            .child(pill)
+    }
+
+    /// While the edge is held, a layer over the window takes the pointer: the drag follows it wherever it
+    /// goes and ends when the button is let go.
+    fn sidebar_drag_layer(rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("sidebar-resizing")
+            .absolute()
+            .inset_0()
+            .cursor_col_resize()
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+                if let Some((from, width)) = this.sidebar_drag {
+                    let moved = event.position.x - from;
+                    let wanted = if rtl { width - moved } else { width + moved };
+                    let next = wanted.clamp(SIDEBAR.start, SIDEBAR.end);
+                    if next != this.sidebar_width {
+                        this.sidebar_width = next;
+                        cx.notify();
+                    }
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.sidebar_drag = None;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.sidebar_drag = None;
+                    cx.notify();
+                }),
+            )
     }
 }
 
@@ -802,8 +828,54 @@ impl Render for Workspace {
             // Text starts at the reading direction's start edge (text alignment is inherited by everything below).
             .text_start()
             // Under everything: the light, in the color of the place shown.
-            .child(self.light(window, cx))
-            .on_action(cx.listener(|_, _: &actions::ShowShortcuts, window, cx| dialogs::shortcuts::open(window, cx)))
+            .child(self.light(window, cx));
+        let root = Self::window_actions(root, cx);
+        let root = Self::tab_actions(root, cx);
+        let root = Self::moving_actions(root, cx);
+        let root = Self::view_actions(root, cx);
+        let root = Self::file_actions(root, cx);
+        let root = Self::mark_actions(root, cx);
+        root
+            // The bar: the mark at the start edge (before the address in English, after it in Arabic), the
+            // address, then what the window has to say at the end.
+            // They are laid over the title bar's drag area, not in it: the kit's area is as wide as what is in it
+            // asks, and a long path asked for more than the window, pushing the window's own buttons out of it.
+            .child({
+                let over = div().absolute().inset_0().flex().flex_row().items_center();
+                Self::title_bar().child(if crate::i18n::is_rtl() {
+                    over.child(Self::bar_end(cx))
+                        .child(self.address.clone())
+                        .child(self.mark(cx))
+                } else {
+                    over.child(self.mark(cx))
+                        .child(self.address.clone())
+                        .child(Self::bar_end(cx))
+                })
+            })
+            // The window's content stands back while a dialog, the palette or Quick Look is over it.
+            .child({
+                let behind = window.has_active_dialog(cx);
+                div().flex_1().min_h_0().child(self.body(&t, window, cx)).with_spring(
+                    "workspace-depth",
+                    gpui_kit::SpringAnimation::new(theme::motion::DEPTH_SPRING)
+                        .to(if behind { theme::motion::RECEDE } else { 1. })
+                        .with_epsilon(0.0005),
+                    |body, scale: f32| body.paint_scale(scale),
+                )
+            })
+            // Over everything: the copy queue, then any open menu above it.
+            .child(self.queue.clone())
+            .child(self.menus.clone())
+            .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
+            // Above all of it: hop mode's badges, while the mode is on.
+            .child(self.hop.clone())
+    }
+}
+
+impl Workspace {
+    /// The actions of the window itself: dialogs, the palette and new windows.
+    fn window_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|_, _: &actions::ShowShortcuts, window, cx| dialogs::shortcuts::open(window, cx)))
             .on_action(cx.listener(|_, action: &actions::ShowHistory, window, cx| {
                 dialogs::history::open(window, cx, &action.query);
             }))
@@ -813,7 +885,11 @@ impl Render for Workspace {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::CommandPalette, window, cx| palette::toggle(window, cx)))
-            .on_action(cx.listener(|this, _: &actions::HopMode, window, cx| hop::toggle(&this.hop, window, cx)));
+            .on_action(cx.listener(|this, _: &actions::HopMode, window, cx| hop::toggle(&this.hop, window, cx)))
+    }
+
+    /// The mouse's side buttons, and the actions on tabs and panes.
+    fn tab_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root
             // The mouse's side buttons anywhere outside a pane (the panes answer for themselves).
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), |_, _, cx| {
@@ -839,6 +915,11 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
             .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
             .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
+    }
+
+    /// The actions that move around: back, forward, up, the address and the search box.
+    fn moving_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
             // Moving around.
             .on_action(cx.listener(|_, _: &actions::Back, _, cx| Self::explorer(cx, |e, cx| e.go_back(cx).detach())))
             .on_action(
@@ -855,6 +936,11 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &actions::SearchHere, window, cx| {
                 this.address.update(cx, |bar, cx| bar.focus_search(window, cx));
             }))
+    }
+
+    /// The actions that change the view: its kind, the grid's size, hidden items and the tools.
+    fn view_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
             // The view.
             .on_action(cx.listener(|_, _: &actions::ListView, _, cx| Self::choose_view(ViewMode::List, cx)))
             .on_action(cx.listener(|_, _: &actions::GridView, _, cx| Self::choose_view(ViewMode::Grid, cx)))
@@ -883,6 +969,11 @@ impl Render for Workspace {
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )
+    }
+
+    /// File operations, on the active tab's selection.
+    fn file_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
             // File operations, on the active tab's selection.
             .on_action(cx.listener(|_, _: &actions::Copy, _, cx| {
                 let paths = Self::selection(cx);
@@ -923,35 +1014,14 @@ impl Render for Workspace {
                 Self::explorer(cx, |e, cx| e.new_item(true, cx).detach());
             }))
             .on_action(cx.listener(|_, _: &actions::Properties, window, cx| {
-                // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
-                // pane, and the Recycle Bin says what its items can do.
-                let (archived, in_bin) = {
-                    let explorer = explorer::explorer(cx).read(cx);
-                    (
-                        explorer.archive_of(None).is_some(),
-                        explorer.active_tab().is_some_and(Tab::is_recycle_bin),
-                    )
-                };
-                if archived {
-                    window.push_notification(
-                        Notification::info(t!(
-                            "For something inside an archive, the preview pane (Alt+P) shows its details."
-                        ))
-                        .title(t!("Properties are for files on disk"))
-                        .id::<ArchivePropertiesToast>(),
-                        cx,
-                    );
-                } else if in_bin {
-                    Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
-                } else {
-                    let path = Self::selection(cx)
-                        .into_iter()
-                        .next()
-                        .unwrap_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string());
-                    Self::show_properties(path, cx);
-                }
+                Self::properties_of_selection(window, cx);
             }))
             .on_action(cx.listener(|_, _: &actions::QuickLook, window, cx| preview::quick_look::toggle(window, cx)))
+    }
+
+    /// Marks: the keys act on the selection of the pane the keyboard is in.
+    fn mark_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
             // Marks: the keys act on the selection of the pane the keyboard is in.
             .on_action(cx.listener(|_, label: &actions::LabelSelection, window, cx| {
                 crate::marking::label_selection(label.index, window, cx);
@@ -960,39 +1030,37 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &actions::EditTags, window, cx| crate::marking::edit_tags(window, cx)))
             .on_action(cx.listener(|_, _: &actions::EditComment, window, cx| crate::marking::edit_comment(window, cx)))
             .on_action(cx.listener(|_, _: &actions::TogglePreview, _, cx| preview::toggle_pane(cx)))
-            // The bar: the mark at the start edge (before the address in English, after it in Arabic), the
-            // address, then what the window has to say at the end.
-            // They are laid over the title bar's drag area, not in it: the kit's area is as wide as what is in it
-            // asks, and a long path asked for more than the window, pushing the window's own buttons out of it.
-            .child({
-                let over = div().absolute().inset_0().flex().flex_row().items_center();
-                Self::title_bar().child(if crate::i18n::is_rtl() {
-                    over.child(Self::bar_end(cx))
-                        .child(self.address.clone())
-                        .child(self.mark(cx))
-                } else {
-                    over.child(self.mark(cx))
-                        .child(self.address.clone())
-                        .child(Self::bar_end(cx))
-                })
-            })
-            // The window's content stands back while a dialog, the palette or Quick Look is over it.
-            .child({
-                let behind = window.has_active_dialog(cx);
-                div().flex_1().min_h_0().child(self.body(&t, window, cx)).with_spring(
-                    "workspace-depth",
-                    gpui_kit::SpringAnimation::new(theme::motion::DEPTH_SPRING)
-                        .to(if behind { theme::motion::RECEDE } else { 1. })
-                        .with_epsilon(0.0005),
-                    |body, scale: f32| body.paint_scale(scale),
-                )
-            })
-            // Over everything: the copy queue, then any open menu above it.
-            .child(self.queue.clone())
-            .child(self.menus.clone())
-            .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
-            // Above all of it: hop mode's badges, while the mode is on.
-            .child(self.hop.clone())
+    }
+
+    /// Properties of the first selected item, or of the folder shown.
+    fn properties_of_selection(window: &mut Window, cx: &mut App) {
+        // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
+        // pane, and the Recycle Bin says what its items can do.
+        let (archived, in_bin) = {
+            let explorer = explorer::explorer(cx).read(cx);
+            (
+                explorer.archive_of(None).is_some(),
+                explorer.active_tab().is_some_and(Tab::is_recycle_bin),
+            )
+        };
+        if archived {
+            window.push_notification(
+                Notification::info(t!(
+                    "For something inside an archive, the preview pane (Alt+P) shows its details."
+                ))
+                .title(t!("Properties are for files on disk"))
+                .id::<ArchivePropertiesToast>(),
+                cx,
+            );
+        } else if in_bin {
+            Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
+        } else {
+            let path = Self::selection(cx)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string());
+            Self::show_properties(path, cx);
+        }
     }
 }
 

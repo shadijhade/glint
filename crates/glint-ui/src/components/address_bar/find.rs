@@ -43,6 +43,53 @@ fn plain_for(text: &str, cx: &App) -> Option<glint_model::plain::Plain> {
     plain_query_with(text, &names)
 }
 
+/// The search field's width. It takes more of the field while it is used; in a narrow window it is just its magnifier
+/// until then.
+fn field_width(viewport_width: Pixels, rem: Pixels, open: bool) -> Pixels {
+    if viewport_width >= rem * 40. {
+        if open {
+            (viewport_width * 0.3).max(rem * 12.).min(rem * 26.)
+        } else {
+            (viewport_width * 0.2).max(rem * 9.).min(rem * 16.)
+        }
+    } else if open {
+        (rem * 16.).min(viewport_width * 0.5)
+    } else {
+        rem * 2. + px(2.)
+    }
+}
+
+/// A panel under the search field, over everything, growing in unless motion is reduced.
+fn hint_overlay(id: &'static str, content: AnyElement, reduce_motion: bool, rtl: bool) -> impl IntoElement {
+    let content = if reduce_motion {
+        content
+    } else {
+        div()
+            .with_animation(
+                id,
+                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
+                |el, delta| {
+                    el.opacity(0.35 + 0.65 * delta)
+                        .paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta)
+                },
+            )
+            .child(content)
+            .into_any_element()
+    };
+    deferred(
+        div()
+            .absolute()
+            .top_full()
+            .mt(space(1.))
+            .when(rtl, Styled::left_0)
+            .when(!rtl, Styled::right_0)
+            .w_full()
+            .min_w(rems(19.))
+            .child(content),
+    )
+    .with_priority(Z_HINTS)
+}
+
 impl AddressBar {
     /// Puts the tab's filter in the box when something else changed it (clearing a search, another tab), and
     /// says what the box searches.
@@ -111,7 +158,7 @@ impl AddressBar {
             .update(cx, |explorer, cx| explorer.set_filter(&value, None, cx));
         let trimmed = trim(&value);
         if trimmed.is_empty() {
-            if self.seen.has_find {
+            if self.seen.tab_state.has_find {
                 cx.emit(AddressBarEvent::LeaveFind);
             }
             cx.notify();
@@ -179,7 +226,7 @@ impl AddressBar {
             SearchOptionKey::Ocr => o.ocr,
         };
         crate::persistence::update_app(cx, |app| app.set_option(key, !on));
-        if self.seen.has_find {
+        if self.seen.tab_state.has_find {
             cx.emit(AddressBarEvent::RerunFind {
                 query: self.seen.filter.clone(),
                 scope: String::new(),
@@ -197,7 +244,7 @@ impl AddressBar {
 
     /// Whether the empty box's hints are showing.
     fn hints_open(&self) -> bool {
-        self.find_focused && self.seen.filter.is_empty() && !self.seen.has_find
+        self.find_focused && self.seen.filter.is_empty() && !self.seen.tab_state.has_find
     }
 
     /// The last searches the empty box offers (query and folder), newest first.
@@ -300,7 +347,7 @@ impl AddressBar {
     fn leave_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.find_timer = None;
         self.hint_at = None;
-        if !self.search.read(cx).value().is_empty() || self.seen.has_find {
+        if !self.search.read(cx).value().is_empty() || self.seen.tab_state.has_find {
             self.clear_search(window, cx);
         }
         window.focus(&self.focus, cx);
@@ -329,20 +376,9 @@ impl AddressBar {
         let seen = self.seen.clone();
         let rem = window.rem_size();
         let viewport = window.viewport_size();
-        let has_text = !seen.filter.is_empty() || seen.has_find;
+        let has_text = !seen.filter.is_empty() || seen.tab_state.has_find;
         let open = self.find_focused || has_text;
-        // It takes more of the field while it is used. In a narrow window, just its magnifier until then.
-        let width = if viewport.width >= rem * 40. {
-            if open {
-                (viewport.width * 0.3).max(rem * 12.).min(rem * 26.)
-            } else {
-                (viewport.width * 0.2).max(rem * 9.).min(rem * 16.)
-            }
-        } else if open {
-            (rem * 16.).min(viewport.width * 0.5)
-        } else {
-            rem * 2. + px(2.)
-        };
+        let width = field_width(viewport.width, rem, open);
         if let Some((was_open, prev_w)) = self.find_was_open
             && was_open != open
         {
@@ -363,36 +399,6 @@ impl AddressBar {
             .then(|| Self::hints_panel(t, current_hint, viewport, rem, options, cx));
 
         let reduce_motion = cx.reduce_motion();
-        let overlay = |id: &'static str, content: AnyElement| {
-            let content = if reduce_motion {
-                content
-            } else {
-                div()
-                    .with_animation(
-                        id,
-                        Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                        |el, delta| {
-                            el.opacity(0.35 + 0.65 * delta)
-                                .paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta)
-                        },
-                    )
-                    .child(content)
-                    .into_any_element()
-            };
-            deferred(
-                div()
-                    .absolute()
-                    .top_full()
-                    .mt(space(1.))
-                    .when(rtl, Styled::left_0)
-                    .when(!rtl, Styled::right_0)
-                    .w_full()
-                    .min_w(rems(19.))
-                    .child(content),
-            )
-            .with_priority(Z_HINTS)
-        };
-
         let search_div = div()
             .id("address-search")
             .test_support()
@@ -420,8 +426,8 @@ impl AddressBar {
                 )))
             })
             .child(input)
-            .children(plain.map(|p| overlay("address-plain-in", p.into_any_element())))
-            .children(hints.map(|h| overlay("address-hints-in", h.into_any_element())));
+            .children(plain.map(|p| hint_overlay("address-plain-in", p.into_any_element(), reduce_motion, rtl)))
+            .children(hints.map(|h| hint_overlay("address-hints-in", h.into_any_element(), reduce_motion, rtl)));
         if self.find_width_turn > 0 && !reduce_motion {
             let from = self.find_prev_width;
             search_div

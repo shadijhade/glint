@@ -203,15 +203,9 @@ impl XRayDialog {
             .child(text)
     }
 
-    /// A [`Self::pill`] a screen reader reads as a status.
-    fn checksums(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let complete = report.hashes_complete;
-        let pasted = self.expected.read(cx).value().to_string();
-        let matched = matched_algo(report, &pasted);
-        let mono = theme::mono_font(cx);
-        let label = t!("Checksums");
-
-        let verdict: Option<AnyElement> = (!pasted.trim().is_empty()).then(|| match matched {
+    /// Whether the pasted checksum matches, doesn't, or couldn't be checked.
+    fn verdict(matched: Option<&'static str>, complete: bool, t: &theme::Tokens) -> AnyElement {
+        match matched {
             Some(algo) => {
                 let text = t!("{algo} matches", algo = algo);
                 div()
@@ -242,14 +236,22 @@ impl XRayDialog {
                     .child(Self::pill(text, t.warning.opacity(0.15), t.warning))
                     .into_any_element()
             }
-        });
+        }
+    }
 
+    /// The three hashes, each with a button that copies it; the one that matches the pasted checksum stands out.
+    fn hash_table(
+        report: &FileXRayReport,
+        matched: Option<&'static str>,
+        mono: &SharedString,
+        t: &theme::Tokens,
+    ) -> Div {
         let rows = [
             ("SHA-256", report.sha256.clone()),
             ("BLAKE3", report.blake3.clone()),
             ("CRC32", report.crc32.clone()),
         ];
-        let table = col()
+        col()
             .rounded(theme::size::RADIUS)
             .border_1()
             .border_color(t.border)
@@ -298,7 +300,151 @@ impl XRayDialog {
                                 window.push_notification(Notification::success(t!("Copied {name}", name = name)), cx);
                             }),
                     )
-            }));
+            }))
+    }
+
+    /// The note that the hashes cover only the start of the file, with the button that hashes all of it.
+    fn hash_all_note(t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        align_row(1.)
+            .px(space(1.5))
+            .py(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .bg(t.warning.opacity(0.15))
+            .text_color(t.warning)
+            .text_size(theme::size::XXS)
+            .child(t!("Of the first 256 MB ·"))
+            .child(
+                Button::new("xray-hash-all")
+                    .link()
+                    .xsmall()
+                    .label(t!("Hash the whole file"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.xray.update(cx, |xray, cx| xray.inspect(true, cx));
+                    })),
+            )
+    }
+
+    /// The path, how long the X-Ray took, and Refresh.
+    fn header(
+        path: &str,
+        report: Option<&FileXRayReport>,
+        loading: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        row_start()
+            .items_center()
+            .gap(space(3.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(isolate(path.to_string())),
+            )
+            .children(report.as_ref().map(|r| {
+                div()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(t!("{ms} ms", ms = format!("{:.1}", r.elapsed_ms)))
+            }))
+            .child(
+                Button::new("xray-refresh")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::RefreshCw)
+                    .loading(loading)
+                    .tooltip(t!("Refresh (F5)"))
+                    .accessibility_label(t!("Refresh"))
+                    .on_click(cx.listener(|this, _, _, cx| this.xray.update(cx, |xray, cx| xray.inspect(false, cx)))),
+            )
+    }
+
+    /// The spinner while the file is read or hashed.
+    fn loading_body(full: bool, t: &theme::Tokens) -> AnyElement {
+        let words = if full {
+            t!("Hashing the whole file…")
+        } else {
+            t!("Reading the file…")
+        };
+        col()
+            .id("xray-loading")
+            .role(Role::Status)
+            .aria_label(words.clone())
+            .test_support()
+            .items_center()
+            .gap(space(2.5))
+            .py(space(16.))
+            .text_color(t.muted_foreground)
+            .child(Spinner::new().color(t.primary))
+            .child(words)
+            .into_any_element()
+    }
+
+    /// The message for an item that couldn't be X-Rayed.
+    fn failed_body(reason: &str, t: &theme::Tokens) -> AnyElement {
+        col()
+            .id("xray-error")
+            .role(Role::Alert)
+            .aria_label(format!("{}. {}", t!("Couldn't X-Ray this item"), reason))
+            .test_support()
+            .items_center()
+            .gap(space(2.))
+            .py(space(14.))
+            .text_center()
+            .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t!("Couldn't X-Ray this item")),
+            )
+            .child(
+                div()
+                    .max_w(rems(28.))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(reason.to_string()),
+            )
+            .into_any_element()
+    }
+
+    /// What the hashes cover, and Close.
+    fn footer(report: Option<&FileXRayReport>, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let footer_note: SharedString = match report {
+            Some(r) if r.hashes_complete => t!("SHA-256, BLAKE3 and CRC32 of the whole file"),
+            Some(_) => t!("SHA-256, BLAKE3 and CRC32 of the first 256 MB"),
+            None => "".into(),
+        };
+        row_start()
+            .items_center()
+            .justify_between()
+            .pt(space(2.))
+            .border_t_1()
+            .border_color(t.border)
+            .text_color(t.muted_foreground)
+            .child(div().child(footer_note))
+            .child(
+                Button::new("xray-close")
+                    .primary()
+                    .small()
+                    .label(t!("Close"))
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            )
+    }
+
+    /// A [`Self::pill`] a screen reader reads as a status.
+    fn checksums(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let complete = report.hashes_complete;
+        let pasted = self.expected.read(cx).value().to_string();
+        let matched = matched_algo(report, &pasted);
+        let mono = theme::mono_font(cx);
+        let label = t!("Checksums");
+
+        let verdict = (!pasted.trim().is_empty()).then(|| Self::verdict(matched, complete, t));
+
+        let table = Self::hash_table(report, matched, &mono, t);
 
         Self::section("xray-checksums", label.clone(), t)
             .child(
@@ -310,25 +456,7 @@ impl XRayDialog {
                     .child(
                         align_row(1.5)
                             .child(Self::card_title(IconName::FingerprintPattern, label, t))
-                            .children((!complete).then(|| {
-                                align_row(1.)
-                                    .px(space(1.5))
-                                    .py(space(0.5))
-                                    .rounded(theme::size::RADIUS_SM)
-                                    .bg(t.warning.opacity(0.15))
-                                    .text_color(t.warning)
-                                    .text_size(theme::size::XXS)
-                                    .child(t!("Of the first 256 MB ·"))
-                                    .child(
-                                        Button::new("xray-hash-all")
-                                            .link()
-                                            .xsmall()
-                                            .label(t!("Hash the whole file"))
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.xray.update(cx, |xray, cx| xray.inspect(true, cx));
-                                            })),
-                                    )
-                            })),
+                            .children((!complete).then(|| Self::hash_all_note(t, cx))),
                     )
                     .child(
                         align_row(2.)
@@ -372,86 +500,13 @@ impl Render for XRayDialog {
         };
         let title = t!("File X-Ray: {name}", name = name);
 
-        let header = row_start()
-            .items_center()
-            .gap(space(3.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(isolate(path.clone())),
-            )
-            .children(report.as_ref().map(|r| {
-                div()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("{ms} ms", ms = format!("{:.1}", r.elapsed_ms)))
-            }))
-            .child(
-                Button::new("xray-refresh")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::RefreshCw)
-                    .loading(load == Load::Loading)
-                    .tooltip(t!("Refresh (F5)"))
-                    .accessibility_label(t!("Refresh"))
-                    .on_click(cx.listener(|this, _, _, cx| this.xray.update(cx, |xray, cx| xray.inspect(false, cx)))),
-            );
+        let header = Self::header(&path, report.as_ref(), load == Load::Loading, &t, cx);
 
         let body: AnyElement = match (&load, &report) {
-            (Load::Loading, _) => {
-                let words = if full {
-                    t!("Hashing the whole file…")
-                } else {
-                    t!("Reading the file…")
-                };
-                col()
-                    .id("xray-loading")
-                    .role(Role::Status)
-                    .aria_label(words.clone())
-                    .test_support()
-                    .items_center()
-                    .gap(space(2.5))
-                    .py(space(16.))
-                    .text_color(t.muted_foreground)
-                    .child(Spinner::new().color(t.primary))
-                    .child(words)
-                    .into_any_element()
-            }
-            (Load::Failed(reason), _) => col()
-                .id("xray-error")
-                .role(Role::Alert)
-                .aria_label(format!("{}. {}", t!("Couldn't X-Ray this item"), reason))
-                .test_support()
-                .items_center()
-                .gap(space(2.))
-                .py(space(14.))
-                .text_center()
-                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(t!("Couldn't X-Ray this item")),
-                )
-                .child(
-                    div()
-                        .max_w(rems(28.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(reason.clone()),
-                )
-                .into_any_element(),
+            (Load::Loading, _) => Self::loading_body(full, &t),
+            (Load::Failed(reason), _) => Self::failed_body(reason, &t),
             (Load::Ready, Some(report)) => self.checksums(report, &t, cx).into_any_element(),
             _ => div().into_any_element(),
-        };
-
-        let footer_note: SharedString = match &report {
-            Some(r) if r.hashes_complete => t!("SHA-256, BLAKE3 and CRC32 of the whole file"),
-            Some(_) => t!("SHA-256, BLAKE3 and CRC32 of the first 256 MB"),
-            None => "".into(),
         };
 
         col()
@@ -473,23 +528,7 @@ impl Render for XRayDialog {
                     .overflow_y_scroll()
                     .child(body),
             )
-            .child(
-                row_start()
-                    .items_center()
-                    .justify_between()
-                    .pt(space(2.))
-                    .border_t_1()
-                    .border_color(t.border)
-                    .text_color(t.muted_foreground)
-                    .child(div().child(footer_note))
-                    .child(
-                        Button::new("xray-close")
-                            .primary()
-                            .small()
-                            .label(t!("Close"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    ),
-            )
+            .child(Self::footer(report.as_ref(), &t))
     }
 }
 

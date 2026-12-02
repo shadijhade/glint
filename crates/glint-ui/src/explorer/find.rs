@@ -41,7 +41,7 @@ use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};
 use glint_model::store::SavedSearch;
-use gpui_kit::{App, Context, Task};
+use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -80,6 +80,16 @@ struct Progress {
     pending: Vec<FileEntry>,
     /// What the index found by a comment or a tag (`in_comments.rs`).
     flagged: super::in_comments::Flagged,
+}
+
+/// The search a stream brings the results of.
+#[derive(Clone, Copy)]
+struct Streaming {
+    tab: TabId,
+    id: u64,
+    started: Instant,
+    /// The run still shows the older search's results (see [`Progress::kept`]).
+    kept: bool,
 }
 
 /// Which search a tab runs in core: the tab's own lane.
@@ -123,6 +133,45 @@ pub(super) fn find_scope(query: &str, path: &str) -> String {
     // The drive letter was checked above, so the first character is a letter.
     let letter = typed.chars().next().map_or('C', |c| c.to_ascii_uppercase());
     format!("{letter}:\\")
+}
+
+/// What the engine is asked for a search: every file for a flat view, typos and ranking for words.
+fn find_options(prefs: &Prefs, wider: &Wider, query: &str) -> FindOptions {
+    let flat = wider.flat;
+    FindOptions {
+        hidden: prefs.show_hidden,
+        respect_ignore: prefs.find_respect_ignore && !wider.skip_nothing,
+        max_results: if wider.unlimited {
+            None
+        } else {
+            prefs.find_max_results.and_then(|max| usize::try_from(max).ok())
+        },
+        // Typos allowed when nothing matches as typed; past the limit, the best matches are what's kept. A flat
+        // view has nothing to rank or to mistype: past the limit it keeps the first files the engine comes to.
+        fuzzy: !flat,
+        rank: !flat,
+        exclude: if wider.skip_nothing {
+            Vec::new()
+        } else {
+            prefs.find_exclusions.clone()
+        },
+        // Plain words also look in tags and comments, as they are typed too: the index answers from memory.
+        marks: !flat && !super::inside::inside_words(query).is_empty(),
+    }
+}
+
+/// What is inside the files: searched too when the search has words for it, unasked below a drive's top. Also
+/// whether that search starts with this one.
+fn inside_plan(query: &str, scope: &str, wider: &Wider) -> (Inside, bool) {
+    let words = super::inside::inside_words(query);
+    let can_inside = !words.is_empty() && super::inside::can_search_inside(scope);
+    let inside_now = can_inside && !wider.names_only && (wider.inside || super::inside::inside_unasked(scope));
+    let inside = Inside {
+        words: if can_inside { words } else { String::new() },
+        offered: can_inside && !inside_now && !wider.names_only,
+        ..Default::default()
+    };
+    (inside, inside_now)
 }
 
 impl Explorer {
@@ -313,30 +362,9 @@ impl Explorer {
         } else {
             vec![scope.clone()]
         };
-        let respect_ignore = prefs.find_respect_ignore && !wider.skip_nothing;
-        let exclude = if wider.skip_nothing {
-            Vec::new()
-        } else {
-            prefs.find_exclusions.clone()
-        };
-        let options = FindOptions {
-            hidden: prefs.show_hidden,
-            respect_ignore,
-            max_results: if wider.unlimited {
-                None
-            } else {
-                prefs.find_max_results.and_then(|max| usize::try_from(max).ok())
-            },
-            // Typos allowed when nothing matches as typed; past the limit, the best matches are what's kept. A flat
-            // view has nothing to rank or to mistype: past the limit it keeps the first files the engine comes to.
-            fuzzy: !flat,
-            rank: !flat,
-            exclude: exclude.clone(),
-            // Plain words also look in tags and comments, as they are typed too: the index answers from memory.
-            marks: !flat && !super::inside::inside_words(query).is_empty(),
-        };
-        let mut skipped = exclude;
-        if respect_ignore {
+        let options = find_options(&prefs, wider, query);
+        let mut skipped = options.exclude.clone();
+        if options.respect_ignore {
             skipped.push("what .gitignore files list".to_string());
         }
         // The same folder searched again keeps showing the last results until the first new ones come.
@@ -346,15 +374,7 @@ impl Explorer {
         let kept = !entries.is_empty();
         // The folder, as it was before the search: Back from the results goes there.
         let folder = (history && t.ready && t.find.is_none()).then(|| t.folder_visit());
-        // What is inside the files: searched too when the search has words for it, unasked below a drive's top.
-        let words = super::inside::inside_words(query);
-        let can_inside = !words.is_empty() && super::inside::can_search_inside(&scope);
-        let inside_now = can_inside && !wider.names_only && (wider.inside || super::inside::inside_unasked(&scope));
-        let inside = Inside {
-            words: if can_inside { words } else { String::new() },
-            offered: can_inside && !inside_now && !wider.names_only,
-            ..Default::default()
-        };
+        let (inside, inside_now) = inside_plan(query, &scope, wider);
         // The older search's content search (this tab's) ends with it.
         self.inside_left(tab);
         self.update_tab(tab, |t| {
@@ -399,32 +419,7 @@ impl Explorer {
                     return;
                 }
             };
-            let mut progress = Progress {
-                kept,
-                pending: Vec::new(),
-                flagged: Flagged::default(),
-            };
-            while let Ok(first) = stream.recv().await {
-                let mut batch = vec![first];
-                while let Ok(more) = stream.try_recv() {
-                    batch.push(more);
-                }
-                let ended = this
-                    .update(cx, |this, cx| this.found(tab, id, started, batch, &mut progress, cx))
-                    .unwrap_or(true);
-                if ended {
-                    return;
-                }
-            }
-            // The stream closed without saying it finished (core's search thread went): what came is what there is.
-            let closed = vec![Found::Finished {
-                count: 0,
-                elapsed: 0.0,
-                limited: false,
-                fuzzy: false,
-            }];
-            this.update(cx, |this, cx| this.found(tab, id, started, closed, &mut progress, cx))
-                .ok();
+            Self::read_stream(&this, cx, &stream, Streaming { tab, id, started, kept }).await;
         });
         // A newer search in the tab replaces this job, which stops reading; core ends the older search itself.
         self.searching.jobs.insert(tab, reading);
@@ -543,6 +538,42 @@ impl Explorer {
         self.rebuild_rows(tab, cx);
         cx.emit(ExplorerEvent::TabChanged(tab));
         cx.notify();
+    }
+
+    /// Applies what `stream` brings to the run, batch by batch, until the search is done or is no longer the tab's.
+    async fn read_stream(
+        this: &WeakEntity<Self>,
+        cx: &mut AsyncApp,
+        stream: &async_channel::Receiver<Found>,
+        of: Streaming,
+    ) {
+        let Streaming { tab, id, started, kept } = of;
+        let mut progress = Progress {
+            kept,
+            pending: Vec::new(),
+            flagged: Flagged::default(),
+        };
+        while let Ok(first) = stream.recv().await {
+            let mut batch = vec![first];
+            while let Ok(more) = stream.try_recv() {
+                batch.push(more);
+            }
+            let ended = this
+                .update(cx, |this, cx| this.found(tab, id, started, batch, &mut progress, cx))
+                .unwrap_or(true);
+            if ended {
+                return;
+            }
+        }
+        // The stream closed without saying it finished (core's search thread went): what came is what there is.
+        let closed = vec![Found::Finished {
+            count: 0,
+            elapsed: 0.0,
+            limited: false,
+            fuzzy: false,
+        }];
+        this.update(cx, |this, cx| this.found(tab, id, started, closed, &mut progress, cx))
+            .ok();
     }
 
     /// Applies what a search said to its run, if the run is still the tab's. Returns whether the stream is done:

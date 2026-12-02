@@ -213,6 +213,25 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
     entries.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| b.size.cmp(&a.size)));
     entries.truncate(MAX_TIMELINE_ITEMS);
 
+    let hot_folders = hot_folders(by_folder);
+    let live_events = live_events(&root_lower);
+
+    Ok(TimelineReport {
+        root: root.to_string_lossy().into_owned(),
+        window_ms,
+        entries,
+        hot_folders,
+        live_events,
+        total_bytes_changed,
+        total_files_changed,
+        files_scanned,
+        stopped_early: files_scanned >= MAX_SCAN_FILES,
+        elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+/// The eight folders with the most bytes changed.
+fn hot_folders(by_folder: HashMap<String, (String, u64, usize)>) -> Vec<HotSubfolder> {
     let mut hot_folders: Vec<HotSubfolder> = by_folder
         .into_values()
         .map(|(path, bytes_changed, files_changed)| {
@@ -233,7 +252,11 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
             .then_with(|| b.files_changed.cmp(&a.files_changed))
     });
     hot_folders.truncate(8);
+    hot_folders
+}
 
+/// The latest events of the flight recorder in the folder or below it, sized as they are now.
+fn live_events(root_lower: &str) -> Vec<LiveFsEvent> {
     let mut live_events: Vec<LiveFsEvent> = FLIGHT_RECORDER
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -241,7 +264,7 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
         .filter(|ev| {
             // In the folder or below it: C:\foo, not C:\foobar.
             let path = ev.path.to_lowercase();
-            path.strip_prefix(&root_lower)
+            path.strip_prefix(root_lower)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
         })
         .take(100)
@@ -253,19 +276,7 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
             (ev.size, ev.dir) = ((!found.dir).then_some(found.size), found.dir);
         }
     }
-
-    Ok(TimelineReport {
-        root: root.to_string_lossy().into_owned(),
-        window_ms,
-        entries,
-        hot_folders,
-        live_events,
-        total_bytes_changed,
-        total_files_changed,
-        files_scanned,
-        stopped_early: files_scanned >= MAX_SCAN_FILES,
-        elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-    })
+    live_events
 }
 
 #[cfg(test)]

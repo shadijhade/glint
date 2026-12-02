@@ -349,19 +349,44 @@ pub fn reads_files(query: &str) -> bool {
 /// below them), then what finds things (the labels, the tags, the saved searches), then what is mounted and
 /// connected. A folded section is its title.
 pub fn build_rows(i: &Inputs) -> Vec<Row> {
-    let here = |p: &str| i.path != THIS_PC && same_path(p, i.path);
-    let tree_of = |path: &str| -> Option<Opens> {
-        (i.folder_tree && opens(path)).then(|| Opens {
-            open: i.tree.is_open(path),
-            loading: i.tree.is_loading(path),
-        })
-    };
-    let is_folded = |title: &str| i.folded.iter().any(|f| f == title);
     let mut rows: Vec<Row> = Vec::new();
+    push_quick_access(&mut rows, i);
 
-    // Quick access: Recent, Gallery, then the known folders. As tiles they are two to a line and have no tree
-    // (a tile has no room to hang folders from); as a list each opens its folders as a drive does.
-    let quick_folded = is_folded("Quick access");
+    // Pinned: the folders on this PC. A place pinned on another computer sits with the drives instead.
+    let (shares, pinned): (Vec<&String>, Vec<&String>) = i.pinned.iter().partition(|p| is_network_path(p));
+    push_pinned(&mut rows, i, &pinned);
+    push_this_pc(&mut rows, i, shares);
+    push_finders(&mut rows, i);
+
+    // The way to add a connection (a Windows share, drawn with the drives) is always the last row.
+    rows.push(Row::AddConnection);
+    rows
+}
+
+impl Inputs<'_> {
+    /// Whether `path` is the folder shown.
+    fn here(&self, path: &str) -> bool {
+        self.path != THIS_PC && same_path(path, self.path)
+    }
+
+    /// The tree arrow of `path`, when the folder tree is on and the place can be opened.
+    fn tree_of(&self, path: &str) -> Option<Opens> {
+        (self.folder_tree && opens(path)).then(|| Opens {
+            open: self.tree.is_open(path),
+            loading: self.tree.is_loading(path),
+        })
+    }
+
+    /// Whether the section called `title` is folded to its title.
+    fn is_folded(&self, title: &str) -> bool {
+        self.folded.iter().any(|f| f == title)
+    }
+}
+
+/// Quick access: Recent, Gallery, then the known folders. As tiles they are two to a line and have no tree
+/// (a tile has no room to hang folders from); as a list each opens its folders as a drive does.
+fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
+    let quick_folded = i.is_folded("Quick access");
     rows.push(Row::Heading {
         title: glint_model::english!("Quick access"),
         link: None,
@@ -370,85 +395,90 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
         folded: Some(quick_folded),
         tiles: Some(i.tiles),
     });
-    if !quick_folded {
-        let view = |glyph: Glyph, name: &'static str, path: &str, active: bool, detail: &'static str| {
-            Row::Place(Place {
-                glyph,
-                label: Label::Fixed(name),
-                path: path.to_string(),
-                active,
-                detail: detail.into(),
-                tree: None,
-                capacity: None,
-                eject: None,
-                remote: None,
-                gutter: i.folder_tree && !i.tiles,
-                tile: i.tiles,
-            })
-        };
-        rows.push(view(
-            Glyph::Recent,
-            "Recent",
-            RECENT,
-            is_recent(i.path),
-            "The files you opened lately, here or in any app, newest first",
-        ));
-        rows.push(view(
-            Glyph::Gallery,
-            "Gallery",
-            GALLERY,
-            is_gallery(i.path),
-            "Your photos and videos, newest first by when each was taken",
-        ));
-        for k in i.known {
-            let tree = if i.tiles { None } else { tree_of(&k.path) };
-            rows.push(Row::Place(Place {
-                glyph: Glyph::Known(k.id),
-                label: Label::Fixed(k.name),
-                path: k.path.clone(),
-                active: here(&k.path),
-                detail: k.path.clone().into(),
-                tree,
-                capacity: None,
-                eject: None,
-                remote: None,
-                gutter: i.folder_tree && !i.tiles,
-                tile: i.tiles,
-            }));
-            if tree.is_some() {
-                push_kids(&mut rows, i, &k.path, 0);
-            }
+    if quick_folded {
+        return;
+    }
+    let view = |glyph: Glyph, name: &'static str, path: &str, active: bool, detail: &'static str| {
+        Row::Place(Place {
+            glyph,
+            label: Label::Fixed(name),
+            path: path.to_string(),
+            active,
+            detail: detail.into(),
+            tree: None,
+            capacity: None,
+            eject: None,
+            remote: None,
+            gutter: i.folder_tree && !i.tiles,
+            tile: i.tiles,
+        })
+    };
+    rows.push(view(
+        Glyph::Recent,
+        "Recent",
+        RECENT,
+        is_recent(i.path),
+        "The files you opened lately, here or in any app, newest first",
+    ));
+    rows.push(view(
+        Glyph::Gallery,
+        "Gallery",
+        GALLERY,
+        is_gallery(i.path),
+        "Your photos and videos, newest first by when each was taken",
+    ));
+    for k in i.known {
+        let tree = if i.tiles { None } else { i.tree_of(&k.path) };
+        rows.push(Row::Place(Place {
+            glyph: Glyph::Known(k.id),
+            label: Label::Fixed(k.name),
+            path: k.path.clone(),
+            active: i.here(&k.path),
+            detail: k.path.clone().into(),
+            tree,
+            capacity: None,
+            eject: None,
+            remote: None,
+            gutter: i.folder_tree && !i.tiles,
+            tile: i.tiles,
+        }));
+        if tree.is_some() {
+            push_kids(rows, i, &k.path, 0);
         }
     }
+}
 
-    // Pinned: the folders on this PC. A place pinned on another computer sits with the drives instead.
-    let (shares, pinned): (Vec<&String>, Vec<&String>) = i.pinned.iter().partition(|p| is_network_path(p));
-    if !pinned.is_empty() {
-        let folded = is_folded("Pinned");
-        rows.push(heading(glint_model::english!("Pinned"), Some(folded)));
-        for p in pinned.into_iter().filter(|_| !folded) {
-            rows.push(Row::Place(Place {
-                glyph: Glyph::Folder,
-                label: Label::Plain(pinned_name(p, i.pin_names).into()),
-                path: p.clone(),
-                active: here(p),
-                detail: p.clone().into(),
-                tree: tree_of(p),
-                capacity: None,
-                eject: None,
-                remote: None,
-                gutter: i.folder_tree,
-                tile: false,
-            }));
-            if tree_of(p).is_some() {
-                push_kids(&mut rows, i, p, 0);
-            }
+/// The pinned folders on this PC.
+fn push_pinned(rows: &mut Vec<Row>, i: &Inputs, pinned: &[&String]) {
+    if pinned.is_empty() {
+        return;
+    }
+    let folded = i.is_folded("Pinned");
+    rows.push(heading(glint_model::english!("Pinned"), Some(folded)));
+    for p in pinned.iter().filter(|_| !folded) {
+        rows.push(Row::Place(Place {
+            glyph: Glyph::Folder,
+            label: Label::Plain(pinned_name(p, i.pin_names).into()),
+            path: (*p).clone(),
+            active: i.here(p),
+            detail: (*p).clone().into(),
+            tree: i.tree_of(p),
+            capacity: None,
+            eject: None,
+            remote: None,
+            gutter: i.folder_tree,
+            tile: false,
+        }));
+        if i.tree_of(p).is_some() {
+            push_kids(rows, i, p, 0);
         }
     }
+}
 
-    // This PC: its title opens it; the drives; the Recycle Bin. Above what finds things, so the drives are in
-    // sight without a scroll.
-    let pc_folded = is_folded("This PC");
+/// This PC: its title opens it; the drives; the Recycle Bin. Above what finds things, so the drives are in
+/// sight without a scroll.
+fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
+    let pc_folded = i.is_folded("This PC");
     rows.push(Row::Heading {
         title: glint_model::english!("This PC"),
         link: Some(THIS_PC.to_string()),
@@ -457,7 +487,29 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
         folded: Some(pc_folded),
         tiles: None,
     });
-    for d in i.drives.iter().filter(|_| !pc_folded) {
+    if pc_folded {
+        return;
+    }
+    push_drives(rows, i);
+    rows.push(Row::Place(Place {
+        glyph: Glyph::RecycleBin,
+        label: Label::Fixed(glint_model::english!("Recycle Bin")),
+        path: RECYCLE_BIN.to_string(),
+        active: i.here(RECYCLE_BIN),
+        detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
+        tree: None,
+        capacity: None,
+        eject: None,
+        remote: None,
+        gutter: i.folder_tree,
+        tile: false,
+    }));
+    push_network_places(rows, i, shares);
+}
+
+/// The drives, each with the folders open in its tree.
+fn push_drives(rows: &mut Vec<Row>, i: &Inputs) {
+    for d in i.drives {
         let name = drive_name(d);
         let free = crate::kit::free_of(d.total, d.free);
         let ejectable = matches!(d.kind, DriveKind::Removable | DriveKind::Cdrom);
@@ -465,12 +517,12 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
             glyph: Glyph::Drive(d.kind),
             label: Label::Plain(name.clone().into()),
             path: d.path.clone(),
-            active: here(&d.path),
+            active: i.here(&d.path),
             detail: if free.is_empty() { d.path.clone().into() } else { free },
             tree: if d.kind == DriveKind::Wsl {
                 None
             } else {
-                tree_of(&d.path)
+                i.tree_of(&d.path)
             },
             capacity: (d.total != 0).then_some((d.total, d.free)),
             eject: ejectable.then(|| name.clone()),
@@ -478,73 +530,62 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
             gutter: i.folder_tree,
             tile: false,
         }));
-        if d.kind != DriveKind::Wsl && tree_of(&d.path).is_some() {
-            push_kids(&mut rows, i, &d.path, 0);
+        if d.kind != DriveKind::Wsl && i.tree_of(&d.path).is_some() {
+            push_kids(rows, i, &d.path, 0);
         }
     }
-    if !pc_folded {
+}
+
+/// Windows shares with a connection (a user name and password Glint signs in with): below the Recycle Bin, as a
+/// network drive is drawn, by their name, the path in the tooltip; their menu edits and removes them. Then the
+/// shares and folders on other computers that were pinned (`\\nas\photos`): there too, by the name they were given
+/// or the share's, with the path in the tooltip. One a connection opens already is there once.
+fn push_network_places(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
+    for r in i.remotes {
+        let place = r.endpoint.clone();
+        let tree = i.tree_of(&place);
         rows.push(Row::Place(Place {
-            glyph: Glyph::RecycleBin,
-            label: Label::Fixed(glint_model::english!("Recycle Bin")),
-            path: RECYCLE_BIN.to_string(),
-            active: here(RECYCLE_BIN),
-            detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
-            tree: None,
+            glyph: Glyph::Drive(DriveKind::Network),
+            label: Label::Plain(r.name.clone().into()),
+            path: place.clone(),
+            active: i.here(&place),
+            detail: r.endpoint.clone().into(),
+            tree,
+            capacity: None,
+            eject: None,
+            remote: Some(r.id.clone()),
+            gutter: i.folder_tree,
+            tile: false,
+        }));
+        if tree.is_some() {
+            push_kids(rows, i, &place, 0);
+        }
+    }
+    for p in shares
+        .into_iter()
+        .filter(|p| !i.remotes.iter().any(|r| same_path(&r.endpoint, p)))
+    {
+        rows.push(Row::Place(Place {
+            glyph: Glyph::Drive(DriveKind::Network),
+            label: Label::Plain(pinned_name(p, i.pin_names).into()),
+            path: p.clone(),
+            active: i.here(p),
+            detail: p.clone().into(),
+            tree: i.tree_of(p),
             capacity: None,
             eject: None,
             remote: None,
             gutter: i.folder_tree,
             tile: false,
         }));
-        // Windows shares with a connection (a user name and password Glint signs in with): below the Recycle Bin, as a
-        // network drive is drawn, by their name, the path in the tooltip; their menu edits and removes them.
-        let connected: Vec<&RemoteConnection> = i.remotes.iter().collect();
-        for r in &connected {
-            let place = r.endpoint.clone();
-            let tree = tree_of(&place);
-            let has_tree = tree.is_some();
-            rows.push(Row::Place(Place {
-                glyph: Glyph::Drive(DriveKind::Network),
-                label: Label::Plain(r.name.clone().into()),
-                path: place.clone(),
-                active: here(&place),
-                detail: r.endpoint.clone().into(),
-                tree,
-                capacity: None,
-                eject: None,
-                remote: Some(r.id.clone()),
-                gutter: i.folder_tree,
-                tile: false,
-            }));
-            if has_tree {
-                push_kids(&mut rows, i, &place, 0);
-            }
-        }
-        // The shares and folders on other computers that were pinned (`\\nas\photos`): there too, by the name they
-        // were given or the share's, with the path in the tooltip. One a connection opens already is there once.
-        for p in shares
-            .into_iter()
-            .filter(|p| !connected.iter().any(|r| same_path(&r.endpoint, p)))
-        {
-            rows.push(Row::Place(Place {
-                glyph: Glyph::Drive(DriveKind::Network),
-                label: Label::Plain(pinned_name(p, i.pin_names).into()),
-                path: p.clone(),
-                active: here(p),
-                detail: p.clone().into(),
-                tree: tree_of(p),
-                capacity: None,
-                eject: None,
-                remote: None,
-                gutter: i.folder_tree,
-                tile: false,
-            }));
-            if tree_of(p).is_some() {
-                push_kids(&mut rows, i, p, 0);
-            }
+        if i.tree_of(p).is_some() {
+            push_kids(rows, i, p, 0);
         }
     }
+}
 
+/// What finds things: the labels, the tags and the saved searches.
+fn push_finders(rows: &mut Vec<Row>, i: &Inputs) {
     // The labels are one line of dots under their title (the view lays them so), so there is nothing to fold.
     if !i.labels.is_empty() {
         rows.push(heading(glint_model::english!("Labels"), None));
@@ -552,7 +593,7 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
     }
 
     if !i.tags.is_empty() {
-        let folded = is_folded("Tags");
+        let folded = i.is_folded("Tags");
         rows.push(heading(glint_model::english!("Tags"), Some(folded)));
         if !folded {
             rows.extend(i.tags.iter().cloned().map(Row::Tag));
@@ -560,7 +601,7 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
     }
 
     if !i.saved.is_empty() {
-        let folded = is_folded("Searches");
+        let folded = i.is_folded("Searches");
         rows.push(heading(glint_model::english!("Searches"), Some(folded)));
         for s in i.saved.iter().filter(|_| !folded) {
             rows.push(Row::Search(Search {
@@ -570,10 +611,6 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
             }));
         }
     }
-
-    // The way to add a connection (a Windows share, drawn with the drives) is always the last row.
-    rows.push(Row::AddConnection);
-    rows
 }
 
 /// One line of the sidebar's list: the rows it draws, by their places in the rows. Most rows are a line each;

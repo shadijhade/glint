@@ -354,165 +354,122 @@ pub fn group_order<E: std::borrow::Borrow<FileEntry>>(
     group_order_marked(rows, by, now, size_of, None)
 }
 
-/// [`group_order`], with the rows' marks for `GroupBy::Label`.
-pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
-    rows: &[E],
-    by: GroupBy,
-    now: i64,
-    size_of: Option<&SizeOf>,
-    marks: Option<MarkReads>,
-) -> GroupedOrder {
-    struct Bucket {
-        group: Group,
-        indices: Vec<usize>,
-        size: u64,
-    }
+/// The rows of one group, as their indexes and their total size.
+struct Bucket {
+    group: Group,
+    indices: Vec<usize>,
+    size: u64,
+}
 
-    // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
-    if by == GroupBy::None || (by == GroupBy::Label && marks.is_none()) {
-        if rows.is_empty() {
-            return GroupedOrder {
-                order: Vec::new(),
-                headers: Vec::new(),
-                lines: Vec::new(),
-                line_of: Vec::new(),
-            };
-        }
-        let mut total_size = 0u64;
-        let mut order = Vec::with_capacity(rows.len());
-        let mut lines = Vec::with_capacity(rows.len() + 1);
-        let mut line_of = Vec::with_capacity(rows.len());
-        lines.push(-1);
-        for (i, entry) in rows.iter().enumerate() {
-            let entry = entry.borrow();
-            total_size += if entry.dir {
-                size_of.and_then(|f| f(entry)).unwrap_or(0)
-            } else {
-                entry.size
-            };
-            line_of.push(line_number(lines.len()));
-            lines.push(line_number(i));
-            order.push(i);
-        }
+/// What `group_order_marked` remembers between rows, so each label is made once.
+#[derive(Default)]
+struct GroupLabels<'a> {
+    /// Type labels by extension: 100k `.jpg` rows format their label once.
+    types: HashMap<&'a str, Cow<'static, str>>,
+    /// Prior-year labels: older-year dates don't reallocate `year.to_string()` per row.
+    years: HashMap<i32, Cow<'static, str>>,
+}
+
+/// One group holding every row, in order: the list when nothing is grouped.
+fn ungrouped_order<E: std::borrow::Borrow<FileEntry>>(rows: &[E], size_of: Option<&SizeOf>) -> GroupedOrder {
+    if rows.is_empty() {
         return GroupedOrder {
-            order,
-            headers: vec![GroupHeader {
-                label: String::new(),
-                count: rows.len(),
-                size: total_size,
-                first: 0,
-            }],
-            lines,
-            line_of,
+            order: Vec::new(),
+            headers: Vec::new(),
+            lines: Vec::new(),
+            line_of: Vec::new(),
         };
     }
-
-    let bounds = if by == GroupBy::Date {
-        DateBounds::new(now)
-    } else {
-        None
-    };
-
-    // Single-pass O(N) bucketing preserves intra-group order without sorting all N rows; only the K
-    // unique group headers are sorted afterwards (O(K log K)).
-    let mut buckets: Vec<Bucket> = Vec::new();
-    let mut by_key: HashMap<(i64, Cow<'static, str>), usize> = HashMap::new();
-    // Cache `type_label` by extension so 100k `.jpg` rows format their label once.
-    let mut type_labels: HashMap<&str, Cow<'static, str>> = HashMap::new();
-    // Cache prior-year labels so older-year dates don't reallocate `year.to_string()` per row.
-    let mut year_labels: HashMap<i32, Cow<'static, str>> = HashMap::new();
-
-    for (i, raw) in rows.iter().enumerate() {
-        let entry = raw.borrow();
-        let mut computed_dir_size: Option<Option<u64>> = None;
-        let grp = match by {
-            GroupBy::Type if !entry.dir => {
-                let ext = entry.ext();
-                let label = if let Some(cached) = type_labels.get(ext) {
-                    cached.clone()
-                } else {
-                    let made: Cow<'static, str> = Cow::Owned(type_label(entry));
-                    type_labels.insert(ext, made.clone());
-                    made
-                };
-                Group { rank: 0, label }
-            }
-            GroupBy::Size if entry.dir => {
-                let measured = size_of.and_then(|f| f(entry));
-                computed_dir_size = Some(measured);
-                match measured {
-                    Some(sz) => size_group(sz),
-                    None => group(-1, crate::english!("Folders")),
-                }
-            }
-            GroupBy::Label => {
-                let m = marks.expect("grouping by label without the marks returned its one group above");
-                let none = Marks::default();
-                let (label, place) = crate::marks::shown_label(m.labels, (m.of)(entry).unwrap_or(&none));
-                match (label, place) {
-                    (Some(name), Some(at)) => Group {
-                        rank: i64::try_from(at).unwrap_or(i64::MAX - 2),
-                        label: Cow::Owned(name.to_owned()),
-                    },
-                    (Some(name), None) => Group {
-                        rank: i64::try_from(m.labels.len()).unwrap_or(i64::MAX - 2),
-                        label: Cow::Owned(name.to_owned()),
-                    },
-                    _ => Group {
-                        rank: i64::try_from(m.labels.len()).map_or(i64::MAX, |n| n + 1),
-                        label: Cow::Borrowed("No label"),
-                    },
-                }
-            }
-            GroupBy::Date => {
-                if entry.modified == 0 {
-                    group(99, crate::english!("Unknown"))
-                } else if let Some(b) = bounds.as_ref() {
-                    if entry.modified >= b.year_start {
-                        b.group(entry.modified)
-                    } else if let Some(year) = Local.timestamp_millis_opt(entry.modified).earliest().map(|d| d.year()) {
-                        let label = year_labels
-                            .entry(year)
-                            .or_insert_with(|| Cow::Owned(year.to_string()))
-                            .clone();
-                        Group {
-                            rank: 8 + i64::from(b.year) - i64::from(year),
-                            label,
-                        }
-                    } else {
-                        group(99, crate::english!("Unknown"))
-                    }
-                } else {
-                    group(99, crate::english!("Unknown"))
-                }
-            }
-            _ => group_in(entry, by, bounds.as_ref(), size_of, marks),
-        };
-        let entry_size = if entry.dir {
-            match computed_dir_size {
-                Some(measured) => measured.unwrap_or(0),
-                None => size_of.and_then(|f| f(entry)).unwrap_or(0),
-            }
+    let mut total_size = 0u64;
+    let mut order = Vec::with_capacity(rows.len());
+    let mut lines = Vec::with_capacity(rows.len() + 1);
+    let mut line_of = Vec::with_capacity(rows.len());
+    lines.push(-1);
+    for (i, entry) in rows.iter().enumerate() {
+        let entry = entry.borrow();
+        total_size += if entry.dir {
+            size_of.and_then(|f| f(entry)).unwrap_or(0)
         } else {
             entry.size
         };
-        let bucket_idx = if let Some(&idx) = by_key.get(&(grp.rank, grp.label.clone())) {
-            idx
-        } else {
-            let idx = buckets.len();
-            by_key.insert((grp.rank, grp.label.clone()), idx);
-            buckets.push(Bucket {
-                group: grp,
-                indices: Vec::new(),
-                size: 0,
-            });
-            idx
-        };
-        let bucket = &mut buckets[bucket_idx];
-        bucket.indices.push(i);
-        bucket.size += entry_size;
+        line_of.push(line_number(lines.len()));
+        lines.push(line_number(i));
+        order.push(i);
     }
+    GroupedOrder {
+        order,
+        headers: vec![GroupHeader {
+            label: String::new(),
+            count: rows.len(),
+            size: total_size,
+            first: 0,
+        }],
+        lines,
+        line_of,
+    }
+}
 
+/// A file's group by its type, through the labels already made.
+fn type_group<'a>(entry: &'a FileEntry, labels: &mut GroupLabels<'a>) -> Group {
+    let ext = entry.ext();
+    let label = if let Some(cached) = labels.types.get(ext) {
+        cached.clone()
+    } else {
+        let made: Cow<'static, str> = Cow::Owned(type_label(entry));
+        labels.types.insert(ext, made.clone());
+        made
+    };
+    Group { rank: 0, label }
+}
+
+/// An entry's group by its label: labels in the order the user keeps them, then those not kept, then none.
+fn label_group(entry: &FileEntry, marks: MarkReads) -> Group {
+    let none = Marks::default();
+    let (label, place) = crate::marks::shown_label(marks.labels, (marks.of)(entry).unwrap_or(&none));
+    match (label, place) {
+        (Some(name), Some(at)) => Group {
+            rank: i64::try_from(at).unwrap_or(i64::MAX - 2),
+            label: Cow::Owned(name.to_owned()),
+        },
+        (Some(name), None) => Group {
+            rank: i64::try_from(marks.labels.len()).unwrap_or(i64::MAX - 2),
+            label: Cow::Owned(name.to_owned()),
+        },
+        _ => Group {
+            rank: i64::try_from(marks.labels.len()).map_or(i64::MAX, |n| n + 1),
+            label: Cow::Borrowed("No label"),
+        },
+    }
+}
+
+/// An entry's group by its modified time, with a group per year before this one.
+fn date_group(entry: &FileEntry, bounds: Option<&DateBounds>, labels: &mut GroupLabels) -> Group {
+    let unknown = || group(99, crate::english!("Unknown"));
+    if entry.modified == 0 {
+        return unknown();
+    }
+    let Some(b) = bounds else {
+        return unknown();
+    };
+    if entry.modified >= b.year_start {
+        return b.group(entry.modified);
+    }
+    let Some(year) = Local.timestamp_millis_opt(entry.modified).earliest().map(|d| d.year()) else {
+        return unknown();
+    };
+    let label = labels
+        .years
+        .entry(year)
+        .or_insert_with(|| Cow::Owned(year.to_string()))
+        .clone();
+    Group {
+        rank: 8 + i64::from(b.year) - i64::from(year),
+        label,
+    }
+}
+
+/// The buckets in group order, with the headers and lines of the list they make.
+fn order_buckets(mut buckets: Vec<Bucket>, row_count: usize) -> GroupedOrder {
     buckets.sort_by(|a, b| {
         a.group
             .rank
@@ -520,10 +477,10 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
             .then_with(|| js_label_order(&a.group.label, &b.group.label))
     });
 
-    let mut order: Vec<usize> = Vec::with_capacity(rows.len());
+    let mut order: Vec<usize> = Vec::with_capacity(row_count);
     let mut headers: Vec<GroupHeader> = Vec::with_capacity(buckets.len());
-    let mut lines: Vec<i32> = Vec::with_capacity(rows.len() + buckets.len());
-    let mut line_of: Vec<i32> = vec![0; rows.len()];
+    let mut lines: Vec<i32> = Vec::with_capacity(row_count + buckets.len());
+    let mut line_of: Vec<i32> = vec![0; row_count];
     let mut current: Option<String> = None;
 
     for bucket in buckets {
@@ -557,6 +514,76 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
         lines,
         line_of,
     }
+}
+
+/// [`group_order`], with the rows' marks for `GroupBy::Label`.
+pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
+    rows: &[E],
+    by: GroupBy,
+    now: i64,
+    size_of: Option<&SizeOf>,
+    marks: Option<MarkReads>,
+) -> GroupedOrder {
+    // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
+    if by == GroupBy::None || (by == GroupBy::Label && marks.is_none()) {
+        return ungrouped_order(rows, size_of);
+    }
+
+    let bounds = if by == GroupBy::Date {
+        DateBounds::new(now)
+    } else {
+        None
+    };
+
+    // Single-pass O(N) bucketing preserves intra-group order without sorting all N rows; only the K
+    // unique group headers are sorted afterwards (O(K log K)).
+    let mut buckets: Vec<Bucket> = Vec::new();
+    let mut by_key: HashMap<(i64, Cow<'static, str>), usize> = HashMap::new();
+    let mut labels = GroupLabels::default();
+
+    for (i, raw) in rows.iter().enumerate() {
+        let entry = raw.borrow();
+        let mut computed_dir_size: Option<Option<u64>> = None;
+        let grp = match (by, marks) {
+            (GroupBy::Type, _) if !entry.dir => type_group(entry, &mut labels),
+            (GroupBy::Size, _) if entry.dir => {
+                let measured = size_of.and_then(|f| f(entry));
+                computed_dir_size = Some(measured);
+                match measured {
+                    Some(sz) => size_group(sz),
+                    None => group(-1, crate::english!("Folders")),
+                }
+            }
+            (GroupBy::Label, Some(m)) => label_group(entry, m),
+            (GroupBy::Date, _) => date_group(entry, bounds.as_ref(), &mut labels),
+            _ => group_in(entry, by, bounds.as_ref(), size_of, marks),
+        };
+        let entry_size = if entry.dir {
+            match computed_dir_size {
+                Some(measured) => measured.unwrap_or(0),
+                None => size_of.and_then(|f| f(entry)).unwrap_or(0),
+            }
+        } else {
+            entry.size
+        };
+        let bucket_idx = if let Some(&idx) = by_key.get(&(grp.rank, grp.label.clone())) {
+            idx
+        } else {
+            let idx = buckets.len();
+            by_key.insert((grp.rank, grp.label.clone()), idx);
+            buckets.push(Bucket {
+                group: grp,
+                indices: Vec::new(),
+                size: 0,
+            });
+            idx
+        };
+        let bucket = &mut buckets[bucket_idx];
+        bucket.indices.push(i);
+        bucket.size += entry_size;
+    }
+
+    order_buckets(buckets, rows.len())
 }
 
 #[cfg(test)]

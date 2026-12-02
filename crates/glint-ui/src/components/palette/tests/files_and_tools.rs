@@ -1,7 +1,7 @@
 //! The commands that do things to files, the tools, and the saved searches: each is listed exactly when it
 //! applies, and choosing it gives the run its menu item would.
 
-use super::super::commands::{Command, Inputs, Run, actions, all};
+use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, all};
 use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::{file, folder};
@@ -22,7 +22,10 @@ fn with_selected(names: &[&str]) -> Inputs {
     Inputs {
         path: HERE.into(),
         tabs: 1,
-        chosen: !entries.is_empty(),
+        selection: Selection {
+            chosen: !entries.is_empty(),
+            ..Selection::default()
+        },
         selected: entries.iter().map(|e| e.path.clone()).collect(),
         chosen_entries: entries,
         ..Inputs::default()
@@ -113,7 +116,7 @@ fn an_archive_extracts_by_name_and_inside_one_nothing_is_compressed() {
             path: path("bundle.zip")
         }
     );
-    inputs.in_archive = true;
+    inputs.listing.in_archive = true;
     inputs.archive_outer = Some("C:\\work\\bundle.zip".into());
     let inside = actions(&inputs);
     assert!(find(&inside, "extract").is_none() && find(&inside, "compress").is_none());
@@ -133,7 +136,7 @@ fn an_archive_extracts_by_name_and_inside_one_nothing_is_compressed() {
 fn the_other_pane_gets_copies_and_moves_of_the_selection() {
     let mut inputs = with_selected(&["a.txt", "b.txt"]);
     assert!(find(&actions(&inputs), "copy-other").is_none(), "one pane only");
-    inputs.dual = true;
+    inputs.panes.dual = true;
     inputs.other_pane = Some("D:\\Elsewhere".into());
     let commands = actions(&inputs);
     let both = vec![path("a.txt"), path("b.txt")];
@@ -153,14 +156,14 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
     );
     assert!(matches!(&find(&commands, "open-here").unwrap().run, Run::Navigate(p) if p == "D:\\Elsewhere"));
     // Nothing is moved out of an archive or a closed folder.
-    inputs.in_archive = true;
+    inputs.listing.in_archive = true;
     let commands = actions(&inputs);
     assert!(find(&commands, "copy-other").is_some() && find(&commands, "move-other").is_none());
-    inputs.in_archive = false;
-    inputs.shut = true;
+    inputs.listing.in_archive = false;
+    inputs.closed.shut = true;
     assert!(find(&actions(&inputs), "move-other").is_none());
-    inputs.shut = false;
-    inputs.chosen = false;
+    inputs.closed.shut = false;
+    inputs.selection.chosen = false;
     assert!(find(&actions(&inputs), "copy-other").is_none(), "nothing chosen");
 }
 
@@ -200,18 +203,18 @@ fn the_tools_of_a_folder_you_can_change_are_offered() {
 #[test]
 fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     let mut shut = tools_inputs();
-    shut.shut = true;
+    shut.closed.shut = true;
     let commands = actions(&shut);
     for id in ["terminal", "open-in-vscode", "timeline", "cleanup"] {
         assert!(find(&commands, id).is_none(), "{id} in a closed folder");
     }
     assert!(find(&commands, "history").is_some());
     let mut finding = tools_inputs();
-    finding.finding = true;
+    finding.listing.finding = true;
     let commands = actions(&finding);
     assert!(find(&commands, "paste-queued").is_none());
     let mut archive = tools_inputs();
-    archive.in_archive = true;
+    archive.listing.in_archive = true;
     let commands = actions(&archive);
     for id in [
         "terminal",
@@ -237,7 +240,10 @@ fn paste_as_link_is_listed_only_while_files_are_on_the_clipboard() {
     assert_eq!(menu_event(command), MenuEvent::PasteAsLink { folder: HERE.into() });
     // Not into a search's results.
     let finding = Inputs {
-        finding: true,
+        listing: Listing {
+            finding: true,
+            ..Listing::default()
+        },
         ..inputs
     };
     assert!(find(&actions(&finding), "paste-as-link").is_none());
@@ -332,7 +338,7 @@ fn converting_to_utf8_is_offered_for_a_selection_of_text_files_only() {
     entry.attrs |= glint_model::entries::attr::IN_ARCHIVE;
     inside.selected = vec![entry.path.clone()];
     inside.chosen_entries = vec![entry];
-    inside.chosen = true;
+    inside.selection.chosen = true;
     assert!(find(&actions(&inside), "to-utf8").is_none());
 }
 
@@ -349,7 +355,10 @@ fn add_to_basket_is_listed_for_a_selection_and_carries_its_paths() {
         }
     );
     let archive = Inputs {
-        in_archive: true,
+        listing: Listing {
+            in_archive: true,
+            ..Listing::default()
+        },
         ..inputs
     };
     assert!(find(&actions(&archive), "add-to-basket").is_none());

@@ -300,129 +300,147 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
     let mut parser = MediaParser::new();
     let mut out = MediaDetails::default();
     match source.kind() {
-        MediaKind::Image => {
-            let exif: nom_exif::Exif = parser.parse_exif(source).ok()?.into();
-            let get = |tag| exif.get(tag);
-            if let Some((shown, ms)) = [ExifTag::DateTimeOriginal, ExifTag::CreateDate]
-                .into_iter()
-                .find_map(|t| get(t).and_then(date_of))
-            {
-                out.rows.push(["Taken".into(), shown]);
-                out.taken = ms;
-            }
-            out.camera = camera_name(text(get(ExifTag::Make)), text(get(ExifTag::Model)));
-            if let Some(camera) = &out.camera {
-                out.rows.push(["Camera".into(), camera.clone()]);
-            }
-            if let Some(lens) = text(get(ExifTag::LensModel)) {
-                out.rows.push(["Lens".into(), lens]);
-            }
-            let rational = |tag| {
-                get(tag)
-                    .and_then(nom_exif::EntryValue::as_urational)
-                    .and_then(|r| r.to_f64())
-                    .filter(|f| *f > 0.0)
-            };
-            let mut settings = Vec::new();
-            if let Some(t) = rational(ExifTag::ExposureTime) {
-                settings.push(exposure(t));
-            }
-            if let Some(f) = rational(ExifTag::FNumber) {
-                settings.push(format!("f/{}", (f * 10.0).round() / 10.0));
-            }
-            if let Some(iso) = get(ExifTag::ISOSpeedRatings)
-                .and_then(nom_exif::EntryValue::try_as_integer)
-                .filter(|i| *i > 0)
-            {
-                settings.push(format!("ISO {iso}"));
-            }
-            if let Some(mm) = rational(ExifTag::FocalLength) {
-                let full = get(ExifTag::FocalLengthIn35mmFilm)
-                    .and_then(nom_exif::EntryValue::try_as_integer)
-                    .filter(|i| *i > 0 && (*i as f64 - mm).abs() > 1.0);
-                settings.push(match full {
-                    Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
-                    None => format!("{} mm", mm.round()),
-                });
-            }
-            if !settings.is_empty() {
-                out.rows.push(["Exposure".into(), settings.join(" · ")]);
-            }
-            if let Some(g) = exif.gps_info()
-                && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
-                && (lat != 0.0 || lon != 0.0)
-            {
-                out.place = Some([lat, lon]);
-            }
-            // Its size as its EXIF says it (the header's is preferred, in `details`), turned as it shows.
-            out.turned = get(ExifTag::Orientation)
-                .and_then(nom_exif::EntryValue::try_as_integer)
-                .is_some_and(|o| (5..=8).contains(&o));
-            let pixels = |tags: [ExifTag; 2]| {
-                tags.into_iter().find_map(|t| {
-                    get(t)
-                        .and_then(nom_exif::EntryValue::try_as_integer)
-                        .and_then(|n| u32::try_from(n).ok())
-                        .filter(|n| *n > 0)
-                })
-            };
-            if let (Some(w), Some(h)) = (
-                pixels([ExifTag::ExifImageWidth, ExifTag::ImageWidth]),
-                pixels([ExifTag::ExifImageHeight, ExifTag::ImageHeight]),
-            ) {
-                (out.width, out.height) = if out.turned {
-                    (Some(h), Some(w))
-                } else {
-                    (Some(w), Some(h))
-                };
-            }
-        }
-        MediaKind::Track => {
-            let track = parser.parse_track(source).ok()?;
-            if let Some((shown, ms)) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
-                // An unset date reads as 1904 (QuickTime's zero).
-                if !shown.starts_with("1904") && !shown.starts_with("1970") {
-                    out.rows.push(["Recorded".into(), shown]);
-                    out.taken = ms;
-                }
-            }
-            if let Some(ms) = track
-                .get(TrackInfoTag::DurationMs)
-                .and_then(nom_exif::EntryValue::try_as_integer)
-                .filter(|ms| *ms > 0)
-            {
-                out.duration = Some(ms as f64 / 1000.0);
-                out.rows.push(["Length".into(), duration(ms as f64 / 1000.0)]);
-            }
-            let pixels = |tag| {
-                track
-                    .get(tag)
-                    .and_then(nom_exif::EntryValue::try_as_integer)
-                    .and_then(|n| u32::try_from(n).ok())
-                    .filter(|n| *n > 0)
-            };
-            if let (Some(w), Some(h)) = (pixels(TrackInfoTag::Width), pixels(TrackInfoTag::Height)) {
-                (out.width, out.height) = (Some(w), Some(h));
-                out.rows.push(["Dimensions".into(), format!("{w} × {h}")]);
-            }
-            out.camera = camera_name(
-                text(track.get(TrackInfoTag::Make)),
-                text(track.get(TrackInfoTag::Model)),
-            );
-            if let Some(camera) = &out.camera {
-                out.rows.push(["Camera".into(), camera.clone()]);
-            }
-            if let Some(g) = track.gps_info()
-                && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
-            {
-                out.place = Some([lat, lon]);
-            }
-        }
+        MediaKind::Image => picture_details(&mut parser, source, &mut out)?,
+        MediaKind::Track => video_details(&mut parser, source, &mut out)?,
     }
     if let Some([lat, lon]) = out.place {
         out.rows.push(["Place".into(), format!("{lat:.5}, {lon:.5}")]);
     }
     Some(out)
+}
+
+/// A photo's EXIF: when and with what it was taken, where, and its size.
+fn picture_details<R: std::io::Read + std::io::Seek>(
+    parser: &mut MediaParser,
+    source: MediaSource<R>,
+    out: &mut MediaDetails,
+) -> Option<()> {
+    let exif: nom_exif::Exif = parser.parse_exif(source).ok()?.into();
+    let get = |tag| exif.get(tag);
+    if let Some((shown, ms)) = [ExifTag::DateTimeOriginal, ExifTag::CreateDate]
+        .into_iter()
+        .find_map(|t| get(t).and_then(date_of))
+    {
+        out.rows.push(["Taken".into(), shown]);
+        out.taken = ms;
+    }
+    out.camera = camera_name(text(get(ExifTag::Make)), text(get(ExifTag::Model)));
+    if let Some(camera) = &out.camera {
+        out.rows.push(["Camera".into(), camera.clone()]);
+    }
+    if let Some(lens) = text(get(ExifTag::LensModel)) {
+        out.rows.push(["Lens".into(), lens]);
+    }
+    let rational = |tag| {
+        get(tag)
+            .and_then(nom_exif::EntryValue::as_urational)
+            .and_then(|r| r.to_f64())
+            .filter(|f| *f > 0.0)
+    };
+    let mut settings = Vec::new();
+    if let Some(t) = rational(ExifTag::ExposureTime) {
+        settings.push(exposure(t));
+    }
+    if let Some(f) = rational(ExifTag::FNumber) {
+        settings.push(format!("f/{}", (f * 10.0).round() / 10.0));
+    }
+    if let Some(iso) = get(ExifTag::ISOSpeedRatings)
+        .and_then(nom_exif::EntryValue::try_as_integer)
+        .filter(|i| *i > 0)
+    {
+        settings.push(format!("ISO {iso}"));
+    }
+    if let Some(mm) = rational(ExifTag::FocalLength) {
+        let full = get(ExifTag::FocalLengthIn35mmFilm)
+            .and_then(nom_exif::EntryValue::try_as_integer)
+            .filter(|i| *i > 0 && (*i as f64 - mm).abs() > 1.0);
+        settings.push(match full {
+            Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
+            None => format!("{} mm", mm.round()),
+        });
+    }
+    if !settings.is_empty() {
+        out.rows.push(["Exposure".into(), settings.join(" · ")]);
+    }
+    if let Some(g) = exif.gps_info()
+        && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
+        && (lat != 0.0 || lon != 0.0)
+    {
+        out.place = Some([lat, lon]);
+    }
+    // Its size as its EXIF says it (the header's is preferred, in `details`), turned as it shows.
+    out.turned = get(ExifTag::Orientation)
+        .and_then(nom_exif::EntryValue::try_as_integer)
+        .is_some_and(|o| (5..=8).contains(&o));
+    let pixels = |tags: [ExifTag; 2]| {
+        tags.into_iter().find_map(|t| {
+            get(t)
+                .and_then(nom_exif::EntryValue::try_as_integer)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n > 0)
+        })
+    };
+    if let (Some(w), Some(h)) = (
+        pixels([ExifTag::ExifImageWidth, ExifTag::ImageWidth]),
+        pixels([ExifTag::ExifImageHeight, ExifTag::ImageHeight]),
+    ) {
+        (out.width, out.height) = if out.turned {
+            (Some(h), Some(w))
+        } else {
+            (Some(w), Some(h))
+        };
+    }
+
+    Some(())
+}
+
+/// A video's or sound's tags: when it was recorded, its length and size, and the device.
+fn video_details<R: std::io::Read + std::io::Seek>(
+    parser: &mut MediaParser,
+    source: MediaSource<R>,
+    out: &mut MediaDetails,
+) -> Option<()> {
+    let track = parser.parse_track(source).ok()?;
+    if let Some((shown, ms)) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
+        // An unset date reads as 1904 (QuickTime's zero).
+        if !shown.starts_with("1904") && !shown.starts_with("1970") {
+            out.rows.push(["Recorded".into(), shown]);
+            out.taken = ms;
+        }
+    }
+    if let Some(ms) = track
+        .get(TrackInfoTag::DurationMs)
+        .and_then(nom_exif::EntryValue::try_as_integer)
+        .filter(|ms| *ms > 0)
+    {
+        out.duration = Some(ms as f64 / 1000.0);
+        out.rows.push(["Length".into(), duration(ms as f64 / 1000.0)]);
+    }
+    let pixels = |tag| {
+        track
+            .get(tag)
+            .and_then(nom_exif::EntryValue::try_as_integer)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| *n > 0)
+    };
+    if let (Some(w), Some(h)) = (pixels(TrackInfoTag::Width), pixels(TrackInfoTag::Height)) {
+        (out.width, out.height) = (Some(w), Some(h));
+        out.rows.push(["Dimensions".into(), format!("{w} × {h}")]);
+    }
+    out.camera = camera_name(
+        text(track.get(TrackInfoTag::Make)),
+        text(track.get(TrackInfoTag::Model)),
+    );
+    if let Some(camera) = &out.camera {
+        out.rows.push(["Camera".into(), camera.clone()]);
+    }
+    if let Some(g) = track.gps_info()
+        && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
+    {
+        out.place = Some([lat, lon]);
+    }
+
+    Some(())
 }
 
 /// 3:07, or 1:02:03 past an hour.
