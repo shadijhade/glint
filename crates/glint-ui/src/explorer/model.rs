@@ -48,51 +48,75 @@ pub(super) struct ClosedTab {
 /// early start hasn't made: without `UiState` the defaults apply).
 #[derive(Clone, Debug)]
 pub(super) struct Prefs {
-    pub folders_first: bool,
-    pub show_hidden: bool,
-    pub group_by: GroupBy,
-    pub per_folder_views: bool,
-    pub sort: Sort,
+    pub list: ListPrefs,
     pub list_columns: Vec<ColumnId>,
     pub restore_tabs: bool,
     pub start_folder: StartFolder,
     /// Copies and moves go to Glint's copy queue rather than Windows' dialog.
     pub copy_queue: bool,
-    /// Searches by name follow .gitignore files (fd's alone).
-    pub find_respect_ignore: bool,
-    /// Names and globs a search skips.
-    pub find_exclusions: Vec<String>,
-    /// The most results a search keeps; none for no limit.
-    pub find_max_results: Option<u64>,
+    pub find: FindPrefs,
     /// Names and globs a search inside files skips.
     pub inside_exclusions: Vec<String>,
     /// The most matching lines a search inside files keeps; none for no limit.
     pub inside_max_results: Option<u64>,
+    pub compare: ComparePrefs,
+}
+
+/// How a folder's items are arranged and which are shown.
+#[derive(Clone, Debug)]
+pub(super) struct ListPrefs {
+    pub folders_first: bool,
+    pub show_hidden: bool,
+    pub per_folder_views: bool,
+    pub group_by: GroupBy,
+    pub sort: Sort,
+}
+
+/// How searches by name go about it.
+#[derive(Clone, Debug)]
+pub(super) struct FindPrefs {
+    /// Searches by name follow .gitignore files (fd's alone).
+    pub respect_ignore: bool,
+    /// Names and globs a search skips.
+    pub exclusions: Vec<String>,
+    /// The most results a search keeps; none for no limit.
+    pub max_results: Option<u64>,
+}
+
+/// What Compare panes looks at beyond names.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ComparePrefs {
     /// Compare panes goes into the subfolders too (the compare bar's options).
-    pub compare_subfolders: bool,
+    pub subfolders: bool,
     /// Compare panes reads the files' contents, not only their sizes and dates.
-    pub compare_contents: bool,
+    pub contents: bool,
 }
 
 impl Prefs {
     fn of(settings: &Settings) -> Prefs {
         Prefs {
-            folders_first: settings.folders_first,
-            show_hidden: settings.show_hidden,
-            group_by: settings.group_by,
-            per_folder_views: settings.per_folder_views,
-            sort: settings.sort,
+            list: ListPrefs {
+                folders_first: settings.folders_first,
+                show_hidden: settings.show_hidden,
+                per_folder_views: settings.per_folder_views,
+                group_by: settings.group_by,
+                sort: settings.sort,
+            },
             list_columns: settings.list_columns.clone(),
             restore_tabs: settings.restore_tabs,
             start_folder: settings.start_folder,
             copy_queue: settings.copy_queue,
-            find_respect_ignore: settings.find_respect_ignore,
-            find_exclusions: settings.find_exclusions.clone(),
-            find_max_results: settings.find_max_results,
+            find: FindPrefs {
+                respect_ignore: settings.find_respect_ignore,
+                exclusions: settings.find_exclusions.clone(),
+                max_results: settings.find_max_results,
+            },
             inside_exclusions: settings.exclusions.clone(),
             inside_max_results: settings.max_results,
-            compare_subfolders: settings.compare_subfolders,
-            compare_contents: settings.compare_contents,
+            compare: ComparePrefs {
+                subfolders: settings.compare_subfolders,
+                contents: settings.compare_contents,
+            },
         }
     }
 
@@ -465,7 +489,7 @@ impl Explorer {
         let own = self
             .tabs
             .get(&id)
-            .filter(|t| prefs.per_folder_views && t.find.is_none() && t.path != THIS_PC);
+            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && t.path != THIS_PC);
         if let Some(tab) = own {
             let path = tab.path.clone();
             self.memory.set_folder_view(
@@ -544,7 +568,7 @@ impl Explorer {
     /// Called once a tab's new list is on screen, to time the whole navigation: from the click to the list
     /// painted. Sets [`Tab::shown_in`].
     pub fn mark_shown(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        let Some(started) = self.tabs.get_mut(&tab).and_then(|t| t.nav_started.take()) else {
+        let Some(started) = self.tabs.get_mut(&tab).and_then(|t| t.nav.started.take()) else {
             return;
         };
         let ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -610,7 +634,7 @@ impl Explorer {
             return false;
         };
         let find = tab.find.is_some();
-        let per_folder = prefs.per_folder_views;
+        let per_folder = prefs.list.per_folder_views;
         // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
         let own = (per_folder && !find && tab.path != THIS_PC)
             .then(|| self.memory.folder_view(&tab.path))
@@ -629,8 +653,8 @@ impl Explorer {
         let sort = (!find && per_folder)
             .then(|| own.and_then(|v| v.sort).or(tab.kind.def().sort))
             .flatten()
-            .unwrap_or(prefs.sort);
-        let group = prefs.group_by;
+            .unwrap_or(prefs.list.sort);
+        let group = prefs.list.group_by;
         let changed = tab.sort != sort || tab.group != group || tab.columns != columns;
         self.update_tab(id, |t| {
             t.sort = sort;
@@ -691,8 +715,8 @@ impl Explorer {
         };
         Some(RowSpec {
             sort,
-            folders_first: held || prefs.folders_first,
-            show_hidden: prefs.show_hidden,
+            folders_first: held || prefs.list.folders_first,
+            show_hidden: prefs.list.show_hidden,
             filter: tab.filter.clone(),
             group,
             // A listing arrives sorted; a search's results are sorted here.

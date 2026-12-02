@@ -288,10 +288,9 @@ struct Arrival {
     selected: Vec<String>,
     restored_run: Option<FindRun>,
     rerun: Option<(String, String)>,
-    check_restored: bool,
     asleep: bool,
-    dropped_find: bool,
-    was_running: bool,
+    /// A search of the folder left was ended, and whether it was still running.
+    dropped_find: Option<bool>,
     left: Option<super::history::Visit>,
     visible: bool,
 }
@@ -361,8 +360,8 @@ impl Explorer {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::ready(Landed::Superseded);
         };
-        tab.nav_seq += 1;
-        let seq = tab.nav_seq;
+        tab.nav.seq += 1;
+        let seq = tab.nav.seq;
         let started = Instant::now();
         if !options.quiet {
             tab.loading = true;
@@ -373,7 +372,7 @@ impl Explorer {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(LOADING_SAID_AFTER).await;
                 this.update(cx, |this, cx| {
-                    if this.tabs.get(&id).is_some_and(|tab| tab.nav_seq == seq && tab.loading) {
+                    if this.tabs.get(&id).is_some_and(|tab| tab.nav.seq == seq && tab.loading) {
                         cx.emit(ExplorerEvent::TabChanged(id));
                         cx.notify();
                     }
@@ -522,12 +521,12 @@ impl Explorer {
         failure: ListFailure,
         cx: &mut Context<Self>,
     ) -> Landed {
-        if !self.tabs.get(&id).is_some_and(|t| t.nav_seq == seq) {
+        if !self.tabs.get(&id).is_some_and(|t| t.nav.seq == seq) {
             return Landed::Superseded;
         }
         self.update_tab(id, |t| {
             t.loading = false;
-            t.walking = None;
+            t.nav.walking = None;
             if !t.ready {
                 t.load = LoadState::Failed(failure.message.clone());
             }
@@ -554,7 +553,7 @@ impl Explorer {
         denied: Option<ListFailure>,
         cx: &mut Context<Self>,
     ) -> Option<Arrival> {
-        let state = self.tabs.get(&id).filter(|t| t.nav_seq == seq)?;
+        let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
@@ -605,7 +604,6 @@ impl Explorer {
         // A place brought back shows its search's results, if they were kept (else the search runs again once it is
         // back), and what was selected there, as far as it is still there.
         let (restored_run, rerun) = restore.map(Self::restored_run).unwrap_or_default();
-        let check_restored = restored_run.is_some() && rerun.is_none();
         if let Some(visit) = restore.filter(|v| !v.selection.is_empty()) {
             let empty: &[glint_model::entries::FileEntry] = &[];
             let shown = match (&restored_run, &listing) {
@@ -618,7 +616,7 @@ impl Explorer {
         // Going to another folder ends the search shown; so does a place brought back, which shows its own.
         let leaving_find = !same || restore.is_some();
         let was_running = leaving_find && state.find.as_ref().is_some_and(|f| f.running);
-        let dropped_find = leaving_find && state.find.is_some();
+        let dropped_find = (leaving_find && state.find.is_some()).then_some(was_running);
         let was_ready = state.ready;
 
         let load = match (&no_access, &listing) {
@@ -646,10 +644,8 @@ impl Explorer {
             selected,
             restored_run,
             rerun,
-            check_restored,
             asleep,
             dropped_find,
-            was_running,
             left,
             // Timed from the click to the list on screen; a tab out of sight is timed when it's shown.
             visible: self.visible_tabs().contains(&id),
@@ -674,13 +670,12 @@ impl Explorer {
             selected,
             restored_run,
             rerun,
-            check_restored,
             asleep,
             dropped_find,
-            was_running,
             left,
             visible,
         } = arrival;
+        let check_restored = restored_run.is_some() && rerun.is_none();
         let restore = options.restore.as_deref();
         self.update_tab(id, |tab| {
             tab.ready = true;
@@ -688,7 +683,7 @@ impl Explorer {
             tab.listing = listing;
             tab.load = load;
             tab.loading = false;
-            tab.walking = None;
+            tab.nav.walking = None;
             tab.selection = selection;
             if !same {
                 tab.filter.clear();
@@ -709,9 +704,9 @@ impl Explorer {
                 (None, Some(left)) => tab.leave_for_new(left),
                 (None, None) => {}
             }
-            tab.nav_started = visible.then_some(started);
+            tab.nav.started = visible.then_some(started);
         });
-        if dropped_find {
+        if let Some(was_running) = dropped_find {
             // Going to another folder ends the search.
             self.stop_find_job(id, was_running);
             cx.emit(ExplorerEvent::FindDropped { tab: id, was_running });
@@ -777,7 +772,7 @@ impl Explorer {
         let waiting = self
             .tabs
             .get_mut(&id)
-            .is_some_and(|tab| std::mem::take(&mut tab.reload_waiting));
+            .is_some_and(|tab| std::mem::take(&mut tab.nav.reload_waiting));
         if waiting && still {
             self.reload(Some(id), cx).detach();
         }
@@ -841,12 +836,12 @@ impl Explorer {
         // took the tab back. The read waits for the navigation instead: `finish_navigation` does it if the tab
         // still shows this folder then.
         if t.loading {
-            t.reload_waiting = true;
+            t.nav.reload_waiting = true;
             return Task::ready(());
         }
         let (path, was_archive) = (t.path.clone(), t.archive().is_some());
         // A false result from a navigation that was overtaken by a newer one isn't a missing folder.
-        let seq = t.nav_seq + 1;
+        let seq = t.nav.seq + 1;
         let navigation = self.navigate_task(
             path.clone(),
             NavOptions {
@@ -863,7 +858,7 @@ impl Explorer {
                 return;
             }
             let still_there = this
-                .update(cx, |this, _| this.tabs.get(&id).is_some_and(|t| t.nav_seq == seq))
+                .update(cx, |this, _| this.tabs.get(&id).is_some_and(|t| t.nav.seq == seq))
                 .unwrap_or(false);
             if !still_there {
                 return;
@@ -1265,7 +1260,7 @@ impl Walking {
         }
         // A walk up to the parent folder stops when the tab's newest navigation isn't its own: the person has meanwhile
         // opened something else in the tab, and the walk would take the tab away from them.
-        match this.update(cx, |this, _| this.tabs.get(&self.id).map(|t| t.nav_seq)) {
+        match this.update(cx, |this, _| this.tabs.get(&self.id).map(|t| t.nav.seq)) {
             Ok(now) if now == self.seq => Walk::Failed,
             Ok(_) => Walk::Superseded,
             Err(_) => Walk::Failed,
@@ -1291,7 +1286,7 @@ impl Explorer {
         Walking {
             task,
             id,
-            seq: self.tabs.get(&id).map(|t| t.nav_seq),
+            seq: self.tabs.get(&id).map(|t| t.nav.seq),
         }
     }
 }

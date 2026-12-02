@@ -31,6 +31,7 @@ use super::text::{
 };
 use crate::components::settings::tools::{Tools, needed};
 use crate::dialogs::action_run::tools_model;
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_core::data_lens::TablePreview;
@@ -433,13 +434,13 @@ pub struct DataTree {
     height: std::rc::Rc<std::cell::Cell<Pixels>>,
     started: Instant,
     generation: u64,
-    _task: Task<()>,
+    task: Keep<Task<()>>,
     _typed_events: Subscription,
     /// What looks for jaq and installs it: none before a filter needs jaq, or without core.
     tools: Option<Entity<Tools>>,
     /// Whether jaq was missing when the tools were last looked for.
     jaq_missing: bool,
-    _tools_watch: Option<Subscription>,
+    tools_watch: Keep<Subscription>,
 }
 
 impl DataTree {
@@ -447,7 +448,8 @@ impl DataTree {
     fn look_for_jaq(&mut self, cx: &mut Context<Self>) {
         if self.tools.is_none() {
             self.tools = (self.source.tools)(cx);
-            self._tools_watch = self.tools.as_ref().map(|tools| cx.observe(tools, Self::on_tools));
+            self.tools_watch
+                .hold(self.tools.as_ref().map(|tools| cx.observe(tools, Self::on_tools)));
         }
     }
 
@@ -508,11 +510,11 @@ impl DataTree {
             height: std::rc::Rc::default(),
             started: Instant::now(),
             generation: 0,
-            _task: Task::ready(()),
+            task: Keep::default(),
             _typed_events: events,
             tools: None,
             jaq_missing: false,
-            _tools_watch: None,
+            tools_watch: Keep::default(),
         };
         this.query(cx);
         this
@@ -551,7 +553,7 @@ impl DataTree {
         let (path, format, filter) = (self.path.clone(), self.format, self.filter.clone());
         let source = self.source.clone();
         let archived = is_archived_path(&self.path);
-        self._task = cx.spawn(async move |this, cx| {
+        self.task.hold(cx.spawn(async move |this, cx| {
             let result = core_bridge::run(async move {
                 let path = if archived { (source.copy)(path).await? } else { path };
                 (source.query)(path, format, filter).await
@@ -586,7 +588,7 @@ impl DataTree {
                 cx.notify();
             })
             .ok();
-        });
+        }));
         cx.notify();
     }
 
@@ -1244,7 +1246,7 @@ pub struct TableViewer {
     showing_raw: bool,
     started: Instant,
     generation: u64,
-    _task: Task<()>,
+    task: Keep<Task<()>>,
     _filter_events: Subscription,
 }
 
@@ -1266,7 +1268,7 @@ impl TableViewer {
             showing_raw: false,
             started: Instant::now(),
             generation: 0,
-            _task: Task::ready(()),
+            task: Keep::default(),
             _filter_events: events,
         };
         this.read(window, cx);
@@ -1291,7 +1293,7 @@ impl TableViewer {
         self.load = TableLoad::Waiting;
         self.started = Instant::now();
         let read = (self.source.table)(self.path.clone());
-        self._task = cx.spawn_in(window, async move |this, cx| {
+        self.task.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::run(read).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
                 if this.generation != generation {
@@ -1314,7 +1316,7 @@ impl TableViewer {
                 cx.notify();
             })
             .ok();
-        });
+        }));
         redraw_after_delay(cx);
         cx.notify();
     }

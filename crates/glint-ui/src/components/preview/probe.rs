@@ -11,6 +11,7 @@ use super::sources::{Probe, sources};
 use super::states::{Waiting, big_icon, empty};
 use super::text::TextPreview;
 use crate::dialogs::password::PasswordForm;
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use glint_model::archives::needs_password;
 use glint_model::entries::{FileEntry, is_archived};
@@ -43,7 +44,7 @@ pub struct TextProbe {
     waiting: Entity<Waiting>,
     state: Probed,
     /// The text previewer's own reading tells this view when it is in.
-    _inner: Option<gpui_kit::Subscription>,
+    inner: Keep<gpui_kit::Subscription>,
     _task: Task<()>,
 }
 
@@ -62,7 +63,7 @@ impl TextProbe {
             entry: shown,
             waiting,
             state: Probed::Reading,
-            _inner: None,
+            inner: Keep::default(),
             _task: task,
         }
     }
@@ -117,7 +118,7 @@ impl TextProbe {
             Ok(_) => match kind {
                 As::Text => {
                     let text = cx.new(|cx| TextPreview::new(path, window, cx));
-                    self._inner = Some(cx.observe(&text, |_, _, cx| cx.notify()));
+                    self.inner.hold(cx.observe(&text, |_, _, cx| cx.notify()));
                     Probed::Text(text.into())
                 }
                 As::Markdown => Probed::Text(cx.new(|cx| MarkdownPreview::new(path, window, cx)).into()),

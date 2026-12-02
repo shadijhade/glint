@@ -3,7 +3,7 @@
 //! a search says, when it says it.
 
 use super::fake::*;
-use super::find_types::FindOptions;
+use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
 use glint_model::store::SavedSearch;
@@ -166,9 +166,11 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
             respect_ignore: false,
             exclude: vec!["node_modules".into(), ".git".into()],
             max_results: Some(50_000),
-            fuzzy: true,
-            rank: true,
-            marks: true
+            matching: Matching {
+                fuzzy: true,
+                rank: true,
+                marks: true,
+            },
         }
     );
     // The tab shows the search, not the folder: its columns are the search's, nothing is selected.
@@ -1095,7 +1097,7 @@ mod in_comments {
         );
         // The service was asked for marks as the words were typed.
         let call = r.disk.finds().pop().expect("a search was started");
-        assert!(call.options.marks);
+        assert!(call.options.matching.marks);
         assert_eq!(fake.calls(), [vec![BOND.to_string()]]);
     }
 

@@ -53,6 +53,7 @@ pub use sources::{PlayerSources, player_sources};
 use super::picture::{release_retired, retire};
 use super::states::{Waiting, centered};
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use engine::{across, clock, next_speed, speed_label};
@@ -145,6 +146,23 @@ enum Drag {
     Volume,
 }
 
+/// Where playback is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Playback {
+    Paused,
+    Playing,
+    /// It reached the end and has not been started again.
+    Ended,
+}
+
+/// The sound level, and whether it is switched off.
+#[derive(Clone, Copy)]
+struct Volume {
+    /// 0 to 1.
+    level: f64,
+    muted: bool,
+}
+
 /// A video or a recording, playing.
 pub struct PlayerView {
     entry: FileEntry,
@@ -159,11 +177,9 @@ pub struct PlayerView {
     facts: Facts,
     loaded: bool,
     position: f64,
-    playing: bool,
-    ended: bool,
+    playback: Playback,
     waiting: bool,
-    volume: f64,
-    muted: bool,
+    volume: Volume,
     rate: f64,
     frame: Option<Frame>,
     cover: Option<Arc<RenderImage>>,
@@ -185,8 +201,8 @@ pub struct PlayerView {
     /// The spinner for what takes a moment (copying out of an archive, the first frame).
     waiting_card: Entity<Waiting>,
     tasks: Vec<Task<()>>,
-    _events: Option<Task<()>>,
-    _card: Option<Subscription>,
+    events: Keep<Task<()>>,
+    card_watch: Keep<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -211,11 +227,12 @@ impl PlayerView {
             facts: Facts::default(),
             loaded: false,
             position: 0.,
-            playing: false,
-            ended: false,
+            playback: Playback::Paused,
             waiting: false,
-            volume: 1.,
-            muted: false,
+            volume: Volume {
+                level: 1.,
+                muted: false,
+            },
             rate: 1.,
             frame: None,
             cover: None,
@@ -233,8 +250,8 @@ impl PlayerView {
             wave_focus: cx.focus_handle(),
             waiting_card,
             tasks: Vec::new(),
-            _events: None,
-            _card: None,
+            events: Keep::default(),
+            card_watch: Keep::default(),
             _subscriptions: subscriptions,
             entry,
         };
@@ -262,19 +279,19 @@ impl PlayerView {
     /// Whether it plays.
     #[cfg(test)]
     pub fn is_playing(&self) -> bool {
-        self.playing
+        self.playback == Playback::Playing
     }
 
     /// Whether it reached the end.
     #[cfg(test)]
     pub fn is_ended(&self) -> bool {
-        self.ended
+        self.playback == Playback::Ended
     }
 
     /// Whether it is muted.
     #[cfg(test)]
     pub fn is_muted(&self) -> bool {
-        self.muted
+        self.volume.muted
     }
 
     /// The speed.
@@ -363,7 +380,7 @@ impl PlayerView {
         let Opened { engine, events } = (self.sources.open)(path, self.kind);
         self.engine = Some(engine);
         self.phase = Phase::Playing;
-        self._events = Some(cx.spawn_in(window, async move |this, cx| {
+        self.events.hold(cx.spawn_in(window, async move |this, cx| {
             while let Ok(first) = events.recv().await {
                 // Everything that arrived together is applied together, and drawn once.
                 let mut batch = vec![first];
@@ -390,13 +407,21 @@ impl PlayerView {
         self.facts = Facts::default();
         self.loaded = false;
         self.position = 0.;
-        self.playing = false;
-        self.ended = false;
+        self.playback = Playback::Paused;
         self.waiting = false;
         self.asked = (0, 0);
-        self.volume = 1.;
-        self.muted = false;
+        self.volume = Volume {
+            level: 1.,
+            muted: false,
+        };
         self.rate = 1.;
+    }
+
+    /// It stopped playing; one that had ended has still ended.
+    fn pause_state(&mut self) {
+        if self.playback == Playback::Playing {
+            self.playback = Playback::Paused;
+        }
     }
 
     fn retire_frame(&mut self) {
@@ -417,16 +442,9 @@ impl PlayerView {
                     self.position = seconds;
                 }
             }
-            Event::Playing(playing) => {
-                self.playing = playing;
-                if playing {
-                    self.ended = false;
-                }
-            }
-            Event::Ended => {
-                self.ended = true;
-                self.playing = false;
-            }
+            Event::Playing(true) => self.playback = Playback::Playing,
+            Event::Playing(false) => self.pause_state(),
+            Event::Ended => self.playback = Playback::Ended,
             Event::Waiting(waiting) => self.waiting = waiting,
             Event::Frame => {
                 if let Some(frame) = self.engine.as_ref().and_then(|engine| engine.take_frame())
@@ -443,15 +461,15 @@ impl PlayerView {
     /// says so.
     fn failed(&mut self, _why: String, window: &mut Window, cx: &mut Context<Self>) {
         self.engine = None;
-        self.playing = false;
+        self.pause_state();
         self.retire_frame();
         if self.kind == Kind::Video && self.local && self.copy.is_none() {
             let card = media_tools::cant_play(cx, self.entry.path.clone(), self.entry.size);
-            self._card = Some(
+            self.card_watch.hold(
                 cx.subscribe_in(&card, window, |this, _, event: &CantPlayEvent, window, cx| {
                     let CantPlayEvent::Ready(path) = event;
                     this.copy = Some(path.clone());
-                    this._card = None;
+                    this.card_watch.hold(None);
                     this.start(path, window, cx);
                     cx.notify();
                 }),
@@ -489,7 +507,7 @@ impl PlayerView {
         if self.engine.is_none() {
             return;
         }
-        if self.ended {
+        if self.playback == Playback::Ended {
             self.position = 0.;
             self.send(Command::Seek(0.));
         }
@@ -505,7 +523,7 @@ impl PlayerView {
 
     /// Space, K and the play button.
     pub fn toggle_play(&mut self, cx: &mut Context<Self>) {
-        if self.playing {
+        if self.playback == Playback::Playing {
             self.pause(cx);
         } else {
             self.play(cx);
@@ -524,7 +542,9 @@ impl PlayerView {
         };
         let seconds = seconds.clamp(0., top);
         self.position = seconds;
-        self.ended = false;
+        if self.playback == Playback::Ended {
+            self.playback = Playback::Paused;
+        }
         self.send(Command::Seek(seconds));
         cx.notify();
     }
@@ -537,10 +557,10 @@ impl PlayerView {
     /// Sets the volume, 0 to 1; raising it from nothing unmutes.
     pub fn set_volume(&mut self, volume: f64, cx: &mut Context<Self>) {
         let volume = volume.clamp(0., 1.);
-        self.volume = volume;
+        self.volume.level = volume;
         self.send(Command::Volume(volume));
-        if self.muted && volume > 0. {
-            self.muted = false;
+        if self.volume.muted && volume > 0. {
+            self.volume.muted = false;
             self.send(Command::Muted(false));
         }
         cx.notify();
@@ -548,8 +568,8 @@ impl PlayerView {
 
     /// The mute button and M.
     pub fn toggle_mute(&mut self, cx: &mut Context<Self>) {
-        self.muted = !self.muted;
-        self.send(Command::Muted(self.muted));
+        self.volume.muted = !self.volume.muted;
+        self.send(Command::Muted(self.volume.muted));
         cx.notify();
     }
 
@@ -711,15 +731,15 @@ impl Render for PlayerView {
             }))
             .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.seek_by(-SEEK_BIG, cx)))
             .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.seek_by(SEEK_BIG, cx)))
-            .on_action(cx.listener(|this, _: &VolumeUp, _, cx| this.set_volume(this.volume + VOLUME_STEP, cx)))
-            .on_action(cx.listener(|this, _: &VolumeDown, _, cx| this.set_volume(this.volume - VOLUME_STEP, cx)))
+            .on_action(cx.listener(|this, _: &VolumeUp, _, cx| this.set_volume(this.volume.level + VOLUME_STEP, cx)))
+            .on_action(cx.listener(|this, _: &VolumeDown, _, cx| this.set_volume(this.volume.level - VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeLeft, _, cx| {
                 let step = if i18n::is_rtl() { VOLUME_STEP } else { -VOLUME_STEP };
-                this.set_volume(this.volume + step, cx);
+                this.set_volume(this.volume.level + step, cx);
             }))
             .on_action(cx.listener(|this, _: &VolumeRight, _, cx| {
                 let step = if i18n::is_rtl() { -VOLUME_STEP } else { VOLUME_STEP };
-                this.set_volume(this.volume + step, cx);
+                this.set_volume(this.volume.level + step, cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleMute, _, cx| this.toggle_mute(cx)))
             .on_action(cx.listener(|this, _: &ToStart, _, cx| this.seek(0., cx)))
@@ -938,22 +958,26 @@ impl PlayerView {
         };
         let play = small(
             "player-play",
-            if self.waiting && self.playing {
+            if self.waiting && self.playback == Playback::Playing {
                 IconName::LoaderCircle
-            } else if self.playing {
+            } else if self.playback == Playback::Playing {
                 IconName::Pause
             } else {
                 IconName::Play
             },
-            if self.playing { t!("Pause") } else { t!("Play") },
+            if self.playback == Playback::Playing {
+                t!("Pause")
+            } else {
+                t!("Play")
+            },
         )
         .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx)));
-        let silent = self.muted || self.volume <= 0.;
+        let silent = self.volume.muted || self.volume.level <= 0.;
         let mute = small(
             "player-mute",
             if silent {
                 IconName::VolumeX
-            } else if self.volume < 0.5 {
+            } else if self.volume.level < 0.5 {
                 IconName::Volume1
             } else {
                 IconName::Volume2
@@ -1033,7 +1057,7 @@ impl PlayerView {
 
     /// The volume slider (`w-16`).
     fn volume_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let shown = if self.muted { 0. } else { self.volume };
+        let shown = if self.volume.muted { 0. } else { self.volume.level };
         slider(
             "player-volume",
             self.volume_track.clone(),

@@ -5,6 +5,7 @@ use super::engine::{
     wants_marks,
 };
 use crate::explorer::{BatchPair, UndoAction, UndoId, try_explorer};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
@@ -207,8 +208,8 @@ pub struct BatchRename {
     simulation: Arc<Simulation>,
     pub(super) source: Source,
     running: bool,
-    _reading: Option<Task<()>>,
-    _reading_marks: Option<Task<()>>,
+    details_task: Keep<Task<()>>,
+    marks_task: Keep<Task<()>>,
 }
 
 impl BatchRename {
@@ -231,8 +232,8 @@ impl BatchRename {
             simulation,
             source,
             running: false,
-            _reading: None,
-            _reading_marks: None,
+            details_task: Keep::default(),
+            marks_task: Keep::default(),
         }
     }
 
@@ -465,7 +466,7 @@ impl BatchRename {
         self.details = Details::Reading;
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
         let reading = (self.source.details)(paths.clone());
-        self._reading = Some(cx.spawn(async move |this, cx| {
+        self.details_task.hold(cx.spawn(async move |this, cx| {
             let found = core_bridge::run(reading)
                 .await
                 .and_then(|inner| inner)
@@ -493,7 +494,7 @@ impl BatchRename {
             .read(cx)
             .backend()
             .read_marks(paths.clone());
-        self._reading_marks = Some(cx.spawn(async move |this, cx| {
+        self.marks_task.hold(cx.spawn(async move |this, cx| {
             let found = core_bridge::run(reading)
                 .await
                 .and_then(|inner| inner)

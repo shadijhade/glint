@@ -54,6 +54,7 @@
 
 use super::sources::{Ask, sources};
 use super::states::{Waiting, big_icon, centered, sentence};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::entries::{FileEntry, is_archived};
@@ -786,8 +787,8 @@ pub struct PdfView {
     finding: bool,
     find: Entity<InputState>,
     matches: Vec<usize>,
-    _task: Option<Task<()>>,
-    _pump: Option<Task<()>>,
+    task: Keep<Task<()>>,
+    pump: Keep<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -867,8 +868,8 @@ impl PdfView {
             finding: false,
             find,
             matches: Vec::new(),
-            _task: None,
-            _pump: None,
+            task: Keep::default(),
+            pump: Keep::default(),
             _subscriptions: subscriptions,
         };
         view.start(window, cx);
@@ -946,7 +947,7 @@ impl PdfView {
         match self.extract.clone() {
             Some(extract) => {
                 let running = extract(&self.entry.path);
-                self._task = Some(cx.spawn_in(window, async move |this, cx| {
+                self.task.hold(cx.spawn_in(window, async move |this, cx| {
                     let copy = running.await;
                     this.update_in(cx, |this, window, cx| match copy {
                         Ok(path) => {
@@ -967,7 +968,7 @@ impl PdfView {
         let (session, replies) = Session::start(self.engine.clone(), self.path.clone(), password);
         self.session = Some(session);
         self.asked.clear();
-        self._pump = Some(cx.spawn_in(window, async move |this, cx| {
+        self.pump.hold(cx.spawn_in(window, async move |this, cx| {
             while let Ok(reply) = replies.recv().await {
                 if this
                     .update_in(cx, |this, window, cx| this.heard(reply, window, cx))

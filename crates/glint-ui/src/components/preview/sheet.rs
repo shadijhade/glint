@@ -22,6 +22,7 @@
 
 use super::table::{Grid, shown_rows};
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
@@ -93,7 +94,7 @@ pub struct SheetPreview {
     filter: Entity<InputState>,
     started: Instant,
     generation: u64,
-    _read: Task<()>,
+    read: Keep<Task<()>>,
     _filter_events: Subscription,
 }
 
@@ -119,7 +120,7 @@ impl SheetPreview {
             filter,
             started: Instant::now(),
             generation: 0,
-            _read: Task::ready(()),
+            read: Keep::default(),
             _filter_events: events,
         };
         this.read(window, cx);
@@ -190,7 +191,7 @@ impl SheetPreview {
             self.load = Load::Waiting;
         }
         let read = (self.source)(self.path.clone(), self.wanted);
-        self._read = cx.spawn_in(window, async move |this, cx| {
+        self.read.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::run(read).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
                 if this.generation != generation {
@@ -215,7 +216,7 @@ impl SheetPreview {
                 cx.notify();
             })
             .ok();
-        });
+        }));
         redraw_after_delay(cx);
         cx.notify();
     }

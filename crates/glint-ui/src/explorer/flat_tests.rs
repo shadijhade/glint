@@ -112,7 +112,7 @@ fn the_flat_view_lists_every_file_below_the_folder_and_no_folder(cx: &mut TestAp
     let call = r.disk.finds().pop().expect("a listing was asked for");
     assert_eq!(call.query, "files:");
     assert_eq!(call.roots, ["C:\\".to_string()]);
-    assert!(!call.options.rank && !call.options.fuzzy);
+    assert!(!call.options.matching.rank && !call.options.matching.fuzzy);
     // The tab is a search's: the file list gives it the Folder column, which says where each file is.
     r.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");

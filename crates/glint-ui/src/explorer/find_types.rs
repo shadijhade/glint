@@ -16,6 +16,13 @@ pub struct FindOptions {
     pub exclude: Vec<String>,
     /// The most results to keep; `None` for no limit.
     pub max_results: Option<usize>,
+    /// How the words are matched.
+    pub matching: Matching,
+}
+
+/// How a search matches its words and orders what it finds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Matching {
     /// When nothing matches as typed, the index looks again with typos allowed (fd doesn't).
     pub fuzzy: bool,
     /// The index sends the best `max_results` of every drive's matches, best first.
@@ -46,6 +53,18 @@ pub enum Found {
     },
 }
 
+/// Whether a search looks inside the files as well as at their names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InsideFiles {
+    /// Where that is done unasked (a folder, not a whole drive), when the words are for it.
+    #[default]
+    Unasked,
+    /// Names alone: what is inside the files isn't searched (a search as it is typed, which must answer at once).
+    NamesOnly,
+    /// What is inside the files too, even where that isn't done unasked (a whole drive).
+    Also,
+}
+
 /// Searching again more widely than Settings say, once: elsewhere, without the limit, or skipping nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wider {
@@ -55,10 +74,8 @@ pub struct Wider {
     pub unlimited: bool,
     /// Look in the folders Settings skip, and in what .gitignore files list.
     pub skip_nothing: bool,
-    /// Names alone: what is inside the files isn't searched (a search as it is typed, which must answer at once).
-    pub names_only: bool,
-    /// What is inside the files too, even where that isn't done unasked (a whole drive).
-    pub inside: bool,
+    /// Whether what is inside the files is searched too.
+    pub inside: InsideFiles,
     /// Every file below the folder, with no words to match (the flat view, Ctrl+B).
     pub flat: bool,
 }
@@ -98,13 +115,13 @@ impl Wider {
 
     /// Names alone.
     pub fn names_only(mut self) -> Wider {
-        self.names_only = true;
+        self.inside = InsideFiles::NamesOnly;
         self
     }
 
     /// Inside the files too, wherever the search is.
     pub fn inside_too(mut self) -> Wider {
-        self.inside = true;
+        self.inside = InsideFiles::Also;
         self
     }
 }

@@ -50,8 +50,8 @@ pub struct QuickLook {
     maximized: Rc<Cell<bool>>,
     /// When the item shown last changed (the executor's clock), and the change waiting for `SETTLE` to pass.
     shown_at: Option<Instant>,
-    _settling: Option<Task<()>>,
-    _subscriptions: Vec<Subscription>,
+    settling: Option<Task<()>>,
+    subscriptions: Vec<Subscription>,
 }
 
 /// The item the keyboard is on in the active tab, else the first selected: Quick Look's item (`looked`).
@@ -100,8 +100,8 @@ impl QuickLook {
             focus: cx.focus_handle(),
             maximized,
             shown_at: None,
-            _settling: None,
-            _subscriptions: subscriptions,
+            settling: None,
+            subscriptions,
         }
     }
 
@@ -151,7 +151,7 @@ impl QuickLook {
             Some(entry) => {
                 let shown = self.view.read(cx).entry();
                 if shown.path == entry.path && shown.modified == entry.modified {
-                    self._settling = None;
+                    self.settling = None;
                     return;
                 }
                 let now = cx.background_executor().now();
@@ -159,14 +159,14 @@ impl QuickLook {
                     SETTLE.saturating_sub(now.saturating_duration_since(at))
                 });
                 if wait.is_zero() {
-                    self._settling = None;
+                    self.settling = None;
                     self.show(entry, window, cx);
-                } else if self._settling.is_none() {
+                } else if self.settling.is_none() {
                     // The item the keyboard is on when the wait is over is the one shown.
-                    self._settling = Some(cx.spawn_in(window, async move |this, cx| {
+                    self.settling = Some(cx.spawn_in(window, async move |this, cx| {
                         cx.background_executor().timer(wait).await;
                         this.update_in(cx, |this, window, cx| {
-                            this._settling = None;
+                            this.settling = None;
                             if let Some(entry) = looked(this.explorer.read(cx)) {
                                 this.show(entry, window, cx);
                             }
@@ -188,8 +188,8 @@ impl QuickLook {
         let maximized = self.maximized.get();
         let view = cx.new(|cx| EntryView::new(entry, Place::QuickLook, window, cx));
         view.update(cx, |view, cx| view.set_maximized(maximized, cx));
-        self._subscriptions.truncate(1);
-        self._subscriptions.push(
+        self.subscriptions.truncate(1);
+        self.subscriptions.push(
             cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| {
                 this.on_header(event, window, cx);
             }),

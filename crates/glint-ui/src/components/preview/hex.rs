@@ -846,9 +846,9 @@ mod tests {
         reason = "a test helper returning the fake and its two logs"
     )]
     fn fake(size: u64, pattern: fn(u64) -> u8) -> (HexSource, Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<String>>>) {
-        let read_paths = Arc::new(Mutex::new(Vec::new()));
-        let copied = Arc::new(Mutex::new(Vec::new()));
-        let (reads, copies) = (read_paths.clone(), copied.clone());
+        let read_log = Arc::new(Mutex::new(Vec::new()));
+        let copy_log = Arc::new(Mutex::new(Vec::new()));
+        let (reads, copies) = (read_log.clone(), copy_log.clone());
         let source = HexSource {
             bytes: Arc::new(move |path, offset, len| {
                 if let Ok(mut log) = reads.lock() {
@@ -865,7 +865,7 @@ mod tests {
                 Box::pin(async move { Ok(format!("C:\\temp\\copy-of-{}", glint_model::paths::base_name(&path))) })
             }),
         };
-        (source, read_paths, copied)
+        (source, read_log, copy_log)
     }
 
     fn counting(i: u64) -> u8 {

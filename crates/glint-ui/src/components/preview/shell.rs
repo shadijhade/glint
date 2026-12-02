@@ -16,6 +16,7 @@
 //! The host's reason for not previewing is shown under it unless `quiet`.
 
 use super::sources::{Native, sources};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::platform::preview_host::Event;
 use crate::theme;
@@ -91,7 +92,7 @@ pub struct ShellHost {
     taken: u64,
     /// The box, as drawn last.
     bounds: Cell<Option<Bounds<Pixels>>>,
-    _events: Option<Task<()>>,
+    events: Keep<Task<()>>,
 }
 
 impl ShellHost {
@@ -112,7 +113,7 @@ impl ShellHost {
             hidden: false,
             taken: taken(),
             bounds: Cell::new(None),
-            _events: None,
+            events: Keep::default(),
         }
     }
 
@@ -156,7 +157,7 @@ impl ShellHost {
         self.shown = true;
         if let Ok(events) = (self.native.show)(window, self.claimant, Some(bounds), &self.path, dark) {
             self.state = State::Starting;
-            self._events = Some(cx.spawn(async move |this, cx| {
+            self.events.hold(cx.spawn(async move |this, cx| {
                 while let Ok(event) = events.recv().await {
                     if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
                         break;

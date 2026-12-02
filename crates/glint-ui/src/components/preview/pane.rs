@@ -19,6 +19,7 @@ use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
@@ -228,10 +229,10 @@ pub struct PreviewPane {
     /// The scan of the listing shown, with the listing's address and the path it is for.
     scanned: Option<(usize, String, Scan)>,
     generation: u64,
-    _settling: Option<Task<()>>,
+    settling: Keep<Task<()>>,
     /// The wait for [`PreviewPane::incoming`]: it ends when the new preview is ready or [`HOLD`] is up.
-    _hold: Option<Task<()>>,
-    _arrival: Option<Subscription>,
+    hold: Keep<Task<()>>,
+    arrival: Keep<Subscription>,
     deck_watch: Option<Subscription>,
     /// The Marks block of the several items shown, with the paths it is about.
     marks: Option<(Vec<String>, Entity<MarksBlock>)>,
@@ -268,9 +269,9 @@ impl PreviewPane {
             seen: None,
             scanned: None,
             generation: 0,
-            _settling: None,
-            _hold: None,
-            _arrival: None,
+            settling: Keep::default(),
+            hold: Keep::default(),
+            arrival: Keep::default(),
             deck_watch: None,
             marks: None,
             _subscriptions: subscriptions,
@@ -341,11 +342,11 @@ impl PreviewPane {
         self.generation += 1;
         let generation = self.generation;
         if count == 0 {
-            self._settling = None;
+            self.settling.hold(None);
             self.set_shown(Shown::Nothing, window, cx);
             return;
         }
-        self._settling = Some(cx.spawn_in(window, async move |this, cx| {
+        self.settling.hold(cx.spawn_in(window, async move |this, cx| {
             // One item waits for the selection to rest; several are shown at once.
             if count == 1 {
                 cx.background_executor().timer(SETTLE).await;
@@ -431,12 +432,13 @@ impl PreviewPane {
 impl PreviewPane {
     /// Keeps the old preview up while `fresh` gets ready.
     fn hold(&mut self, fresh: Entity<EntryView>, window: &mut Window, cx: &mut Context<Self>) {
-        self._arrival = Some(cx.observe_in(&fresh, window, |this, fresh, window, cx| {
-            if fresh.read(cx).ready(cx) {
-                this.arrive(window, cx);
-            }
-        }));
-        self._hold = Some(cx.spawn_in(window, async move |this, cx| {
+        self.arrival
+            .hold(cx.observe_in(&fresh, window, |this, fresh, window, cx| {
+                if fresh.read(cx).ready(cx) {
+                    this.arrive(window, cx);
+                }
+            }));
+        self.hold.hold(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
             this.update_in(cx, PreviewPane::arrive).ok();
         }));
@@ -448,16 +450,16 @@ impl PreviewPane {
         if let Some(fresh) = self.incoming.take() {
             self.view = Some(fresh);
         }
-        self._arrival = None;
-        self._hold = None;
+        self.arrival.hold(None);
+        self.hold.hold(None);
         cx.notify();
     }
 
     /// Lets go of a preview that was coming.
     fn drop_incoming(&mut self) {
         self.incoming = None;
-        self._arrival = None;
-        self._hold = None;
+        self.arrival.hold(None);
+        self.hold.hold(None);
     }
 }
 

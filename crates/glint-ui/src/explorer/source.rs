@@ -647,9 +647,9 @@ impl Source for CoreSource {
                 respect_ignore: options.respect_ignore,
                 exclude: options.exclude,
                 max_results: options.max_results,
-                fuzzy: options.fuzzy,
-                rank: options.rank,
-                marks: options.marks,
+                fuzzy: options.matching.fuzzy,
+                rank: options.matching.rank,
+                marks: options.matching.marks,
             };
             glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(|e| e.to_string())
         });

@@ -17,6 +17,7 @@
 
 use crate::components::row_facts;
 use crate::dialogs::tags::{self, TagsChanged, set_marks, shared_tags, tag_color};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, state, t, theme};
@@ -125,8 +126,8 @@ pub struct MarksBlock {
     comment: Entity<TextareaState>,
     /// Where Escape leaves the keyboard: in the block, so it stays in the pane.
     focus: FocusHandle,
-    _reading: Option<Task<()>>,
-    _homing: Option<Task<()>>,
+    reading: Keep<Task<()>>,
+    homing: Keep<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -175,8 +176,8 @@ impl MarksBlock {
             tag_box,
             comment,
             focus: cx.focus_handle(),
-            _reading: None,
-            _homing: None,
+            reading: Keep::default(),
+            homing: Keep::default(),
             _subscriptions: subscriptions,
         };
         block.refresh(false, window, cx);
@@ -204,13 +205,13 @@ impl MarksBlock {
             }
         }
         if missing.is_empty() {
-            self._reading = None;
+            self.reading.hold(None);
             self.settled(window, cx);
             return;
         }
         let backend = tags::hub(cx).read(cx).backend();
         let call = backend.read_marks(missing.clone());
-        self._reading = Some(cx.spawn_in(window, async move |this, cx| {
+        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::run(call).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
                 if let Ok(list) = result {
@@ -290,7 +291,7 @@ impl MarksBlock {
             None => self.home = None,
             Some(path) => {
                 let ask = (self.home_of)(path);
-                self._homing = Some(cx.spawn(async move |this, cx| {
+                self.homing.hold(cx.spawn(async move |this, cx| {
                     let home = ask.await;
                     this.update(cx, |this, cx| {
                         this.home = home;

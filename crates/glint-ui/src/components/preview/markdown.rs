@@ -18,6 +18,7 @@
 
 use super::hex::HexPreview;
 use super::text::{TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, waiting};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
 use crate::{actions, core_bridge, t, theme};
@@ -342,7 +343,7 @@ pub struct MarkdownPreview {
     load: Load,
     started: Instant,
     generation: u64,
-    _read: Task<()>,
+    read: Keep<Task<()>>,
 }
 
 impl MarkdownPreview {
@@ -360,7 +361,7 @@ impl MarkdownPreview {
             load: Load::Waiting,
             started: Instant::now(),
             generation: 0,
-            _read: Task::ready(()),
+            read: Keep::default(),
         };
         this.read(window, cx);
         this
@@ -395,7 +396,7 @@ impl MarkdownPreview {
         self.load = Load::Waiting;
         self.started = Instant::now();
         let read = (self.source)(self.path.clone(), None);
-        self._read = cx.spawn_in(window, async move |this, cx| {
+        self.read.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::run(read).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
                 if this.generation == generation {
@@ -403,7 +404,7 @@ impl MarkdownPreview {
                 }
             })
             .ok();
-        });
+        }));
         redraw_after_delay(cx);
         cx.notify();
     }

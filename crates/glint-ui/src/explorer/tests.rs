@@ -490,7 +490,7 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
 fn wait_for_a_read_to_wait(h: &Harness, cx: &mut TestAppContext) {
     for _ in 0..50 {
         cx.run_until_parked();
-        if h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.reload_waiting)) {
+        if h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.nav.reload_waiting)) {
             return;
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -524,7 +524,7 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
     assert_eq!(h.history(cx).0, ["C:\\"]);
     h.read(cx, |e| {
         assert!(
-            !e.active_tab().expect("a tab").reload_waiting,
+            !e.active_tab().expect("a tab").nav.reload_waiting,
             "the folder left behind is not read again"
         );
     });

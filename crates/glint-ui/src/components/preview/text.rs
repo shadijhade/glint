@@ -21,6 +21,7 @@ use super::hex::HexPreview;
 use super::more::{self, OpenMore};
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, Fut};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
 use crate::{actions, core_bridge, i18n, state, t, theme};
@@ -471,9 +472,9 @@ pub struct TextPreview {
     menu: Option<OpenMore>,
     /// Which read is current: an answer for an older one is dropped.
     generation: u64,
-    _read: Task<()>,
-    _convert: Task<()>,
-    _copied_reset: Option<Task<()>>,
+    read: Keep<Task<()>>,
+    convert: Keep<Task<()>>,
+    copied_reset: Keep<Task<()>>,
     _settings: Subscription,
     /// A search's line pressed in the list is shown here when it is this file's (`preview::Spot`).
     _spot: Subscription,
@@ -500,9 +501,9 @@ impl TextPreview {
             copied: false,
             menu: None,
             generation: 0,
-            _read: Task::ready(()),
-            _convert: Task::ready(()),
-            _copied_reset: None,
+            read: Keep::default(),
+            convert: Keep::default(),
+            copied_reset: Keep::default(),
             _settings: settings,
             _spot: spot,
         };
@@ -597,12 +598,12 @@ impl TextPreview {
     fn convert(&mut self, read_as: String, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         let task = convert_to_utf8(vec![self.path.clone()], Some(read_as), window, cx);
-        self._convert = cx.spawn_in(window, async move |this, cx| {
+        self.convert.hold(cx.spawn_in(window, async move |this, cx| {
             if task.await {
                 this.update_in(cx, |this, window, cx| this.set_encoding(None, window, cx))
                     .ok();
             }
-        });
+        }));
         cx.notify();
     }
 
@@ -612,7 +613,7 @@ impl TextPreview {
         self.state = Load::Waiting;
         self.started = Instant::now();
         let read = (self.source)(self.path.clone(), self.encoding.clone());
-        self._read = cx.spawn_in(window, async move |this, cx| {
+        self.read.hold(cx.spawn_in(window, async move |this, cx| {
             // Two layers: the core task may panic (outer Err), the file may not read (inner Err).
             let result = core_bridge::run(read).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
@@ -621,7 +622,7 @@ impl TextPreview {
                 }
             })
             .ok();
-        });
+        }));
         redraw_after_delay(cx);
         cx.notify();
     }
@@ -699,7 +700,7 @@ impl TextPreview {
             // Tests: no timer; the mark stays so it can be looked at.
             return;
         }
-        self._copied_reset = Some(cx.spawn(async move |this, cx| {
+        self.copied_reset.hold(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1400)).await;
             this.update(cx, |this, cx| {
                 this.copied = false;

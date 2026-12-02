@@ -197,6 +197,13 @@ struct Side {
     ready: bool,
     /// A search's results are shown (`find`).
     searching: bool,
+    /// Why nothing can be copied into the folder.
+    barred: Barred,
+}
+
+/// What keeps a folder from taking files.
+#[derive(Clone, Copy)]
+struct Barred {
     /// The folder is inside an archive, which can't be written to.
     archive: bool,
     /// Windows keeps the folder closed to this account.
@@ -334,7 +341,7 @@ impl Explorer {
             return;
         }
         let prefs = Prefs::read(cx);
-        let show_hidden = prefs.show_hidden;
+        let show_hidden = prefs.list.show_hidden;
         let sides: Vec<Side> = self.panes.iter().take(2).map(|p| self.side_of(p.active)).collect();
         if sides.len() < 2 {
             self.stop_deep();
@@ -433,8 +440,10 @@ impl Explorer {
             path,
             ready: t.is_some_and(|t| t.ready),
             searching,
-            archive: t.is_some_and(|t| t.archive().is_some()),
-            closed: t.is_some_and(Tab::is_closed),
+            barred: Barred {
+                archive: t.is_some_and(|t| t.archive().is_some()),
+                closed: t.is_some_and(Tab::is_closed),
+            },
         }
     }
 
@@ -768,22 +777,21 @@ impl Explorer {
     /// Contents is on, the left pane shows a folder on disk and the right one a folder it can copy into, and they
     /// aren't the same folder.
     fn deep_request(sides: &[Side], prefs: &Prefs) -> Option<DeepRequest> {
-        if !(prefs.compare_subfolders || prefs.compare_contents) {
+        if !(prefs.compare.subfolders || prefs.compare.contents) {
             return None;
         }
         let (own, other) = (sides.first()?, sides.get(1)?);
         let other_ready = other.ready && is_folder_path(&other.path) && !other.searching;
-        let own_ok = !own.searching && is_folder_path(&own.path) && own.listed.is_some() && !own.archive;
-        (other_ready && !other.archive && !other.closed && own_ok && !same_path(&own.path, &other.path)).then(|| {
-            DeepRequest {
+        let own_ok = !own.searching && is_folder_path(&own.path) && own.listed.is_some() && !own.barred.archive;
+        (other_ready && !other.barred.archive && !other.barred.closed && own_ok && !same_path(&own.path, &other.path))
+            .then(|| DeepRequest {
                 left: own.path.clone(),
                 right: other.path.clone(),
-                subfolders: prefs.compare_subfolders,
-                contents: prefs.compare_contents,
-                hidden: prefs.show_hidden,
-                exclude: prefs.find_exclusions.clone(),
-            }
-        })
+                subfolders: prefs.compare.subfolders,
+                contents: prefs.compare.contents,
+                hidden: prefs.list.show_hidden,
+                exclude: prefs.find.exclusions.clone(),
+            })
     }
 
     /// The key of the folders pane `i` would read a deeper answer for: the left pane's folder and the right pane's,
@@ -797,10 +805,10 @@ impl Explorer {
             DeepRequest {
                 left: sides.first()?.path.clone(),
                 right: sides.get(1)?.path.clone(),
-                subfolders: prefs.compare_subfolders,
-                contents: prefs.compare_contents,
-                hidden: prefs.show_hidden,
-                exclude: prefs.find_exclusions.clone(),
+                subfolders: prefs.compare.subfolders,
+                contents: prefs.compare.contents,
+                hidden: prefs.list.show_hidden,
+                exclude: prefs.find.exclusions.clone(),
             }
             .key(),
         )

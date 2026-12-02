@@ -32,7 +32,7 @@
 //! offers are saved by the address bar.
 
 use super::Tab;
-use super::find_types::{FLAT_QUERY, FindNotice, FindOptions, Found, SearchIndex, Wider};
+use super::find_types::{FLAT_QUERY, FindNotice, FindOptions, Found, InsideFiles, Matching, SearchIndex, Wider};
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
@@ -139,24 +139,26 @@ pub(super) fn find_scope(query: &str, path: &str) -> String {
 fn find_options(prefs: &Prefs, wider: &Wider, query: &str) -> FindOptions {
     let flat = wider.flat;
     FindOptions {
-        hidden: prefs.show_hidden,
-        respect_ignore: prefs.find_respect_ignore && !wider.skip_nothing,
+        hidden: prefs.list.show_hidden,
+        respect_ignore: prefs.find.respect_ignore && !wider.skip_nothing,
         max_results: if wider.unlimited {
             None
         } else {
-            prefs.find_max_results.and_then(|max| usize::try_from(max).ok())
+            prefs.find.max_results.and_then(|max| usize::try_from(max).ok())
         },
         // Typos allowed when nothing matches as typed; past the limit, the best matches are what's kept. A flat
         // view has nothing to rank or to mistype: past the limit it keeps the first files the engine comes to.
-        fuzzy: !flat,
-        rank: !flat,
+        matching: Matching {
+            fuzzy: !flat,
+            rank: !flat,
+            // Plain words also look in tags and comments, as they are typed too: the index answers from memory.
+            marks: !flat && !super::inside::inside_words(query).is_empty(),
+        },
         exclude: if wider.skip_nothing {
             Vec::new()
         } else {
-            prefs.find_exclusions.clone()
+            prefs.find.exclusions.clone()
         },
-        // Plain words also look in tags and comments, as they are typed too: the index answers from memory.
-        marks: !flat && !super::inside::inside_words(query).is_empty(),
     }
 }
 
@@ -165,10 +167,12 @@ fn find_options(prefs: &Prefs, wider: &Wider, query: &str) -> FindOptions {
 fn inside_plan(query: &str, scope: &str, wider: &Wider) -> (Inside, bool) {
     let words = super::inside::inside_words(query);
     let can_inside = !words.is_empty() && super::inside::can_search_inside(scope);
-    let inside_now = can_inside && !wider.names_only && (wider.inside || super::inside::inside_unasked(scope));
+    let inside_now = can_inside
+        && wider.inside != InsideFiles::NamesOnly
+        && (wider.inside == InsideFiles::Also || super::inside::inside_unasked(scope));
     let inside = Inside {
         words: if can_inside { words } else { String::new() },
-        offered: can_inside && !inside_now && !wider.names_only,
+        offered: can_inside && !inside_now && wider.inside != InsideFiles::NamesOnly,
         ..Default::default()
     };
     (inside, inside_now)

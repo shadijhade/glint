@@ -397,6 +397,7 @@ impl Explorer {
                 Aim::Steps(steps) => {
                     // Pressed again while the last press's place still opens (a held Backspace): on from that place.
                     let opening = tab
+                        .nav
                         .walking
                         .filter(|(way, _)| tab.loading && *way == backwards)
                         .and_then(|(_, number)| list.iter().position(|v| v.id == number));
@@ -437,7 +438,7 @@ impl Explorer {
                 ..Default::default()
             };
             let landing = self.navigate_landing(path.clone(), options, cx);
-            self.update_tab(id, |t| t.walking = Some((backwards, number)));
+            self.update_tab(id, |t| t.nav.walking = Some((backwards, number)));
             landing
         };
         Some((number, path, landing))
@@ -467,7 +468,7 @@ impl Explorer {
             t.filter = visit.filter.clone();
             t.selection = selection;
             t.renaming = None;
-            t.walking = None;
+            t.nav.walking = None;
             if visit.scroll.is_some() {
                 t.scroll = visit.scroll.clone();
             }

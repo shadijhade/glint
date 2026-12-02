@@ -163,6 +163,21 @@ pub(super) enum Rereading {
     Changed(String),
 }
 
+/// What a tab keeps of its newest navigation.
+#[derive(Default)]
+pub(super) struct NavState {
+    /// The newest navigation's number: a result that comes back with an older one is stale and dropped.
+    pub seq: u64,
+    /// When the navigation that is showing began, until `mark_shown` times it.
+    pub started: Option<Instant>,
+    /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
+    /// the tab still shows it (see `Explorer::reload`).
+    pub reload_waiting: bool,
+    /// The place in the history a walk is opening (Back if `true`, and the visit's number), until it lands: Back
+    /// pressed again meanwhile (a held Backspace) goes on from there.
+    pub walking: Option<(bool, u64)>,
+}
+
 /// One tab: a folder (or This PC, or search results) with its own history, selection and search.
 pub struct Tab {
     pub id: TabId,
@@ -211,18 +226,10 @@ pub struct Tab {
     /// is no longer the newest.
     pub(super) rows_seq: Arc<std::sync::atomic::AtomicU64>,
     pub(super) scroll: Option<ScrollMemo>,
-    /// The newest navigation's number: a result that comes back with an older one is stale and dropped.
-    pub(super) nav_seq: u64,
-    /// When the navigation that is showing began, until `mark_shown` times it.
-    pub(super) nav_started: Option<Instant>,
+    /// Where the newest navigation stands.
+    pub(super) nav: NavState,
     /// Re-reading for a change on disk.
     pub(super) rereading: Rereading,
-    /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
-    /// the tab still shows it (see `Explorer::reload`).
-    pub(super) reload_waiting: bool,
-    /// The place in the history a walk is opening (Back if `true`, and the visit's number), until it lands: Back
-    /// pressed again meanwhile (a held Backspace) goes on from there.
-    pub(super) walking: Option<(bool, u64)>,
 }
 
 impl Tab {
@@ -266,11 +273,8 @@ impl Tab {
             rows_for: None,
             rows_seq: Arc::default(),
             scroll: None,
-            nav_seq: 0,
-            nav_started: None,
+            nav: NavState::default(),
             rereading: Rereading::Idle,
-            reload_waiting: false,
-            walking: None,
         }
     }
 

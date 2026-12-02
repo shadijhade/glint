@@ -77,7 +77,7 @@ impl Explorer {
         let own = self
             .tabs
             .get(&id)
-            .filter(|t| prefs.per_folder_views && t.find.is_none() && t.path != THIS_PC);
+            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && t.path != THIS_PC);
         if let Some(tab) = own {
             let path = tab.path.clone();
             self.memory.set_folder_view(

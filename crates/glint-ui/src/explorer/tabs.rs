@@ -103,7 +103,7 @@ impl Explorer {
             self.open_tab(id, cx).detach();
             return;
         }
-        tab.nav_started = Some(Instant::now());
+        tab.nav.started = Some(Instant::now());
         if tab.find.is_none() {
             self.reload(Some(id), cx).detach();
         }

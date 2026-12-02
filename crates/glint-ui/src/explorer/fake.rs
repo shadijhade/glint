@@ -66,6 +66,17 @@ struct Folder {
     trouble: Option<glint_core::remote::smb::Trouble>,
 }
 
+/// What a test makes the file operations do.
+#[derive(Default)]
+struct OpAnswers {
+    /// Whether a delete goes to the Recycle Bin when asked to.
+    recycle: bool,
+    /// A New menu file whose app has not made it yet.
+    new_pending: bool,
+    /// The next operation is cancelled by the person.
+    cancel: bool,
+}
+
 #[derive(Default)]
 struct State {
     folders: HashMap<String, Folder>,
@@ -88,16 +99,14 @@ struct State {
     linked: Vec<(Vec<String>, String)>,
     /// What Paste as link makes of a file: a hardlink unless a test says otherwise (a clone, on a ReFS drive).
     link_kind: Option<glint_core::links::Kind>,
-    recycle_answer: bool,
     new_kinds: Vec<NewKind>,
-    /// A New menu file whose app has not made it yet.
-    new_pending: bool,
     ops: Vec<FileOp>,
     queued: Vec<(QueueKind, Vec<String>, String, bool)>,
     queue_error: Option<String>,
     ejected: Vec<String>,
     fail: Option<String>,
-    cancel: bool,
+    /// How the file operations answer.
+    answers: OpAnswers,
     clipboard_fail: Option<String>,
     /// File operations wait here until released (slow work).
     op_gate: Option<async_channel::Receiver<()>>,
@@ -258,7 +267,7 @@ impl FakeDisk {
         {
             let mut state = disk.state.borrow_mut();
             state.window = true;
-            state.recycle_answer = true;
+            state.answers.recycle = true;
             // The Recycle Bin and where its items really are start empty.
             state.folders.insert(key(RECYCLE_BIN), empty_folder());
             state.folders.insert(key(BIN_STORE), empty_folder());
@@ -451,7 +460,7 @@ impl FakeDisk {
 
     /// What Windows' "Empty the Recycle Bin" question is answered (default yes).
     pub fn set_recycle_answer(&self, yes: bool) {
-        self.state.borrow_mut().recycle_answer = yes;
+        self.state.borrow_mut().answers.recycle = yes;
     }
 
     /// The kinds the New menu has.
@@ -461,7 +470,7 @@ impl FakeDisk {
 
     /// The next New menu file isn't made within the few seconds the app is given.
     pub fn set_new_pending(&self, pending: bool) {
-        self.state.borrow_mut().new_pending = pending;
+        self.state.borrow_mut().answers.new_pending = pending;
     }
 
     /// The next use of the clipboard fails with this message (another program holds it).
@@ -477,7 +486,7 @@ impl FakeDisk {
     /// The next file operation is cancelled by the person in one of Windows' dialogs: nothing is done and it
     /// says it did not complete.
     pub fn cancel_next(&self) {
-        self.state.borrow_mut().cancel = true;
+        self.state.borrow_mut().answers.cancel = true;
     }
 
     /// Holds file operations back until the returned sender sends (or is dropped): slow work.
@@ -903,7 +912,7 @@ fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
     if let Some(message) = state.fail.take() {
         return Err(message);
     }
-    if std::mem::take(&mut state.cancel) {
+    if std::mem::take(&mut state.answers.cancel) {
         return Ok(Performed {
             completed: false,
             items: Vec::new(),
@@ -1315,7 +1324,7 @@ impl Source for FakeDisk {
             if let Some(message) = state.fail.take() {
                 return Err(message);
             }
-            if !state.recycle_answer {
+            if !state.answers.recycle {
                 return Ok(false);
             }
             state.folders.insert(key(RECYCLE_BIN), empty_folder());
@@ -1358,7 +1367,7 @@ impl Source for FakeDisk {
                 .find(|k| k.ext == ext)
                 .map(|k| k.name.clone())
                 .ok_or_else(|| format!("This PC has no {ext} in its New menu"))?;
-            if state.new_pending {
+            if state.answers.new_pending {
                 return Ok(None);
             }
             make_numbered(&mut state, &folder, &format!("New {kind}{ext}"), false).map(Some)
