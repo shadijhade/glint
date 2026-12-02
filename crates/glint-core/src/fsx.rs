@@ -155,14 +155,14 @@ where
         if let Some(warm) = crate::startup::take(path.trim()) {
             return Ok(shape(warm));
         }
-        read_listing(path).map(shape)
+        read_listing(&path).map(shape)
     })
     .await
     .map_err(|e| ListError::other(&asked, e.to_string()))?
 }
 
 /// The blocking part of `list_folder`.
-fn read_listing(path: String) -> Result<Listing, ListError> {
+fn read_listing(path: &str) -> Result<Listing, ListError> {
     let started = Instant::now();
     if crate::recycle::is_place(path.trim()) {
         return crate::recycle::listing(started).map_err(|e| ListError::other(crate::recycle::PLACE, e.to_string()));
@@ -173,7 +173,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     if crate::gallery::is_place(path.trim()) {
         return Ok(crate::gallery::listing(started));
     }
-    let path = normalize(&path).map_err(|e| ListError::of(&path, &e))?;
+    let path = normalize(path).map_err(|e| ListError::of(path, &e))?;
     if let Some(listing) = crate::archive::list(&path, started) {
         return listing.map_err(|e| ListError::of(&path, &e));
     }
@@ -278,8 +278,8 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
 
 /// A folder's own last-write time, in ms: every add, delete and rename in it changes it. Prefetched
 /// listings are used only while it's as it was when they were read.
-pub fn folder_stamp(path: String) -> Result<f64, Error> {
-    let modified = std::fs::metadata(normalize(&path)?)?.modified()?;
+pub fn folder_stamp(path: &str) -> Result<f64, Error> {
+    let modified = std::fs::metadata(normalize(path)?)?.modified()?;
     Ok(modified
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0))
@@ -776,6 +776,10 @@ mod win {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "passed to `map_err`, which hands over the error by value"
+    )]
     pub fn io_error(e: windows::core::Error) -> io::Error {
         let code = e.code().0.cast_unsigned();
         if code & 0xFFFF_0000 == 0x8007_0000 {
@@ -1867,7 +1871,7 @@ mod tests {
             from_index,
             archive,
             ..
-        }) = read_listing(path.clone())
+        }) = read_listing(&path)
         else {
             panic!("a folder on disk comes as its entries");
         };
@@ -1879,7 +1883,7 @@ mod tests {
             ["sub", "a2.txt", "a10.txt", "b.txt"]
         );
         // A folder that isn't there is an error that says so.
-        let missing = read_listing(dir.join("missing").to_string_lossy().into_owned());
+        let missing = read_listing(&dir.join("missing").to_string_lossy());
         assert!(matches!(missing, Err(ref e) if e.kind == "other" && !e.message.is_empty()));
         std::fs::remove_dir_all(&dir).unwrap();
     }

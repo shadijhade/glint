@@ -40,12 +40,12 @@ impl Explorer {
 
     /// Says what's in the Recycle Bin is restored, or deleted for good, when something would open, copy or
     /// change it there.
-    pub fn recycled_notice(&mut self, cx: &mut Context<Self>) {
+    pub fn recycled_notice(cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Notice(Notice::InRecycleBin));
     }
 
     /// Archives open read-only: says so when something would change one.
-    pub fn read_only_notice(&mut self, _tab: Option<TabId>, cx: &mut Context<Self>) {
+    pub fn read_only_notice(cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Notice(Notice::ReadOnly));
     }
 

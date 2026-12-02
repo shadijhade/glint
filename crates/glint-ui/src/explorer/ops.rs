@@ -121,7 +121,7 @@ impl Explorer {
     /// and moves through the copy queue; Undo is offered for what was done). Resolves `Ok(false)` if the person
     /// cancelled in one of Windows' dialogs. No toast of its own: the operations below wrap it in one.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn file_op(&mut self, op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, String>> {
+    pub fn file_op(op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, String>> {
         cx.spawn(async move |this, cx| run_op(&this, cx, op).await)
     }
 
@@ -267,12 +267,12 @@ impl Explorer {
             return Task::ready(());
         }
         if self.recycle_bin_of(Some(tab_id)) {
-            self.recycled_notice(cx);
+            Self::recycled_notice(cx);
             return Task::ready(());
         }
         if self.archive_of(Some(tab_id)).is_some() {
             if move_ {
-                self.read_only_notice(Some(tab_id), cx);
+                Self::read_only_notice(cx);
             } else if !paths.is_empty() {
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::CopyTo {
                     paths,
@@ -319,7 +319,7 @@ impl Explorer {
     /// (Shift was held, as the drag's picture said); on the Recycle Bin, recycled. Which folder is under the pointer,
     /// and the drag's picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn drop_files(&mut self, paths: Vec<String>, dest: &str, move_: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn drop_files(paths: Vec<String>, dest: &str, move_: bool, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.to_string();
         if is_recycle_bin(&dest) {
             let count = paths.len();
@@ -410,7 +410,7 @@ impl Explorer {
         }
         let tab = self.active_tab_id();
         if self.archive_of(Some(tab)).is_some() {
-            self.read_only_notice(Some(tab), cx);
+            Self::read_only_notice(cx);
             return Task::ready(());
         }
         if self.closed_of(Some(tab)) {

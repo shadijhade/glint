@@ -203,7 +203,7 @@ impl AddressBar {
     pub(super) fn open_flyout(
         &mut self,
         at: At,
-        folder: String,
+        folder: &str,
         active_child: Option<String>,
         given: Option<Vec<Suggestion>>,
         window: &mut Window,
@@ -233,7 +233,7 @@ impl AddressBar {
             self.roots(cx)
         } else {
             // The folder open now is already listed: no trip to the disk.
-            let listed = if same_path(&folder, &self.seen.path) {
+            let listed = if same_path(folder, &self.seen.path) {
                 self.explorer
                     .read(cx)
                     .active_tab()
@@ -245,7 +245,7 @@ impl AddressBar {
                 folder_items(&entries, show_hidden)
             } else {
                 loading = true;
-                reading = Some(self.source.list(&folder));
+                reading = Some(self.source.list(folder));
                 Vec::new()
             }
         };
@@ -429,7 +429,7 @@ impl AddressBar {
                 .seen
                 .crumbs
                 .get(i)
-                .and_then(|crumb| self.crumb_peek(crumb, Some(t!("Subfolders of {name}", name = crumb.name)))),
+                .and_then(|crumb| Self::crumb_peek(crumb, Some(t!("Subfolders of {name}", name = crumb.name)))),
             _ => None,
         };
         div()
@@ -464,7 +464,7 @@ impl AddressBar {
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.peek.update(cx, PeekHost::hide);
-                        this.open_flyout(at, folder.clone(), active_child.clone(), None, window, cx);
+                        this.open_flyout(at, &folder, active_child.clone(), None, window, cx);
                     }))
                     // It points along the path: right in English, left in Arabic.
                     .child(

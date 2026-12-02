@@ -26,12 +26,12 @@ pub(super) struct ActionState {
 }
 
 impl Explorer {
-    fn say(&mut self, notice: ActionNotice, cx: &mut Context<Self>) {
+    fn say(notice: ActionNotice, cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Action(notice));
     }
 
-    fn failed(&mut self, what: ActionFailure, message: String, cx: &mut Context<Self>) {
-        self.say(ActionNotice::Failed { what, message }, cx);
+    fn failed(what: ActionFailure, message: String, cx: &mut Context<Self>) {
+        Self::say(ActionNotice::Failed { what, message }, cx);
     }
 
     // ---- Opening ------------------------------------------------------------------------------------------
@@ -42,8 +42,8 @@ impl Explorer {
     /// Settings, or Windows' app picker. Failing says `Couldn't open the file` (the editor) or `Couldn't open the
     /// app picker`. (A file in an archive goes through [`Explorer::open_archived_with`].)
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_on_disk(&mut self, path: &str, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
-        let failure = match &how {
+    pub fn open_on_disk(&mut self, path: &str, how: &OpenHow, cx: &mut Context<Self>) -> Task<()> {
+        let failure = match how {
             OpenHow::Default => {
                 let opening = self.open_file(path, None, cx);
                 return cx.spawn(async move |_, _| {
@@ -53,10 +53,10 @@ impl Explorer {
             OpenHow::Editor(_) | OpenHow::EditorAt { .. } => ActionFailure::OpenFile,
             OpenHow::Picker => ActionFailure::AppPicker,
         };
-        let opening = self.source.open_with(path, &how);
+        let opening = self.source.open_with(path, how);
         cx.spawn(async move |this, cx| {
             if let Err(message) = opening.await {
-                this.update(cx, |this, cx| this.failed(failure, message, cx)).ok();
+                this.update(cx, |_, cx| Self::failed(failure, message, cx)).ok();
             }
         })
     }
@@ -100,7 +100,7 @@ impl Explorer {
         let showing = self.source.reveal(paths);
         cx.spawn(async move |this, cx| {
             if let Err(message) = showing.await {
-                this.update(cx, |this, cx| this.failed(ActionFailure::FileExplorer, message, cx))
+                this.update(cx, |_, cx| Self::failed(ActionFailure::FileExplorer, message, cx))
                     .ok();
             }
         })
@@ -129,7 +129,7 @@ impl Explorer {
     pub fn batch_rename_folder(&mut self, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         if self.archive_of(Some(id)).is_some() {
-            self.read_only_notice(Some(id), cx);
+            Self::read_only_notice(cx);
             return;
         }
         if self.closed_of(Some(id)) {
@@ -137,7 +137,7 @@ impl Explorer {
             return;
         }
         if self.recycle_bin_of(Some(id)) {
-            self.recycled_notice(cx);
+            Self::recycled_notice(cx);
             return;
         }
         let paths: Vec<String> = self
@@ -164,7 +164,7 @@ impl Explorer {
                     message,
                 },
             };
-            this.update(cx, |this, cx| this.say(notice, cx)).ok();
+            this.update(cx, |_, cx| Self::say(notice, cx)).ok();
         })
     }
 
@@ -215,7 +215,7 @@ impl Explorer {
                 reload_after(&this, cx, tab, notice).await;
             } else {
                 // A failure is told, and the folder is not read again (it did not change).
-                this.update(cx, |this, cx| this.say(notice, cx)).ok();
+                this.update(cx, |_, cx| Self::say(notice, cx)).ok();
             }
         })
     }
@@ -223,7 +223,7 @@ impl Explorer {
 
 /// Says `notice`, then reads the tab's folder again (`void reload(tab)` after the toast).
 async fn reload_after(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, tab: TabId, notice: ActionNotice) {
-    this.update(cx, |this, cx| this.say(notice, cx)).ok();
+    this.update(cx, |_, cx| Explorer::say(notice, cx)).ok();
     reload_tab(this, cx, tab).await;
 }
 

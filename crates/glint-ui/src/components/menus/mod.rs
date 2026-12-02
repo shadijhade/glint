@@ -89,7 +89,7 @@ pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_it
 pub use view::{MenuView, MenuViewEvent};
 
 use crate::core_bridge::{self, main_window};
-use crate::explorer::{NavOptions, try_explorer};
+use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::Probed;
@@ -454,7 +454,7 @@ impl MenuHost {
         cx: &mut Context<Self>,
     ) {
         let at = Self::anchor(at, window);
-        let chosen = self.chosen(pane, target, cx);
+        let chosen = Self::chosen(pane, target, cx);
         if chosen.is_empty() {
             return self.open_background_menu(pane, Some(at), window, cx);
         }
@@ -789,7 +789,7 @@ impl MenuHost {
 
     /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't part of the
     /// selection.
-    fn chosen(&self, pane: usize, target: Option<&str>, cx: &App) -> Vec<FileEntry> {
+    fn chosen(pane: usize, target: Option<&str>, cx: &App) -> Vec<FileEntry> {
         let Some(explorer) = try_explorer(cx) else {
             return Vec::new();
         };
@@ -1078,7 +1078,7 @@ impl MenuHost {
             }
             Task::GroupBy(by) => {
                 if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.set_group(by, cx));
+                    explorer.update(cx, |_, cx| Explorer::set_group(by, cx));
                 }
             }
             Task::TileSize(size) => {

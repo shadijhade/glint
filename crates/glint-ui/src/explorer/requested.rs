@@ -14,8 +14,8 @@ impl Explorer {
     /// Call it once start-up has opened the first folders (the launch hub starts delivering after
     /// [`Explorer::init_explorer`]'s task): tabs placed earlier would be replaced by the restored session. Switching
     /// back to the files mode and closing the palette belong to the views that own them.
-    pub fn open_requested(&mut self, targets: Vec<LaunchTarget>, cx: &mut Context<Self>) -> bool {
-        let Some(last) = self.place_outside_tabs(&targets, false) else {
+    pub fn open_requested(&mut self, targets: &[LaunchTarget], cx: &mut Context<Self>) -> bool {
+        let Some(last) = self.place_outside_tabs(targets, false) else {
             return false;
         };
         self.activate_tab(last, cx);

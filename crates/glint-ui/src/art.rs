@@ -43,6 +43,15 @@ struct Key {
     mark: Option<IconName>,
 }
 
+/// What the cache holds for a key.
+enum Held {
+    /// Nothing yet.
+    Nothing,
+    /// A picture that couldn't be drawn, so it isn't tried every frame.
+    Undrawable,
+    Picture(Arc<RenderImage>),
+}
+
 struct MadeCache {
     entries: HashMap<Key, (u64, Option<Arc<RenderImage>>)>,
     tick: u64,
@@ -56,11 +65,13 @@ impl MadeCache {
         }
     }
 
-    fn get(&mut self, key: &Key) -> Option<Option<Arc<RenderImage>>> {
-        let entry = self.entries.get_mut(key)?;
+    fn get(&mut self, key: Key) -> Held {
+        let Some(entry) = self.entries.get_mut(&key) else {
+            return Held::Nothing;
+        };
         self.tick += 1;
         entry.0 = self.tick;
-        Some(entry.1.clone())
+        entry.1.clone().map_or(Held::Undrawable, Held::Picture)
     }
 
     fn insert(&mut self, key: Key, image: Option<Arc<RenderImage>>, evicted: &mut Vec<Arc<RenderImage>>) {
@@ -242,8 +253,10 @@ fn chip_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
 
 /// The picture for `key`, made on first use.
 fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
-    if let Some(kept) = MADE.with(|made| made.borrow_mut().get(&key)) {
-        return kept;
+    match MADE.with(|made| made.borrow_mut().get(key)) {
+        Held::Picture(kept) => return Some(kept),
+        Held::Undrawable => return None,
+        Held::Nothing => {}
     }
     let inside = key.mark.and_then(|mark| glyph(mark, cx));
     let svg = match key.shape {

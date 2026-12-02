@@ -173,15 +173,15 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
     // How the folder is shown, sorted and grouped: the dock's and the header's choices, by the same actions.
     if let Some(look) = &look {
         m.push(Some(view_menu(look)));
-        m.push(Some(sort_menu(&look.sort)));
+        m.push(Some(sort_menu(look.sort)));
         m.push(Some(group_menu(look.group)));
-        m.push(separator());
+        m.push(Some(separator()));
     }
     f.place_rows(&mut m);
 
     let more = f.more_rows();
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
-    m.push(separator());
+    m.push(Some(separator()));
     f.end_rows(&mut m);
     visible_items(m.into_iter().flatten().collect())
 }
@@ -228,12 +228,12 @@ fn refresh_entry() -> Entry {
 
 fn select_all_entry(disabled: bool) -> Entry {
     Entry::command(t!("Select all"), IconName::ListChecks, Command::SelectAll)
-        .disabled_because(disabled, &why_not(false, true, false))
+        .disabled_because(disabled, why_not(false, true, false).as_ref())
 }
 
 fn undo_entry(c: &FolderCtx) -> Entry {
     Entry::command(undo_label(&c.data), IconName::Undo2, Command::Undo)
-        .disabled_because(c.data.undo.is_none(), &Some(t!("Nothing to undo")))
+        .disabled_because(c.data.undo.is_none(), Some(&t!("Nothing to undo")))
 }
 
 /// A Windows share's connection (at its own path, read and write): edited and removed from its top's menu.
@@ -259,7 +259,7 @@ fn recycle_bin_menu(folder: &str, current: bool, c: &FolderCtx, view: Option<&Fo
         when(current && view.is_some(), || Node::Item(select_all_entry(false))),
         when(current, || Node::Item(undo_entry(c))),
         when(current, || Node::Item(refresh_entry())),
-        separator(),
+        Some(separator()),
         Entry::ask(t!("Empty the Recycle Bin"), IconName::Trash, MenuEvent::EmptyRecycleBin)
             .danger(true)
             .node(),
@@ -295,7 +295,7 @@ impl Facts<'_> {
             }
             .disabled_because(
                 (current && find) || in_archive || shut,
-                &why_not(in_archive, shut, current && find),
+                why_not(in_archive, shut, current && find).as_ref(),
             ),
         );
         if current {
@@ -357,7 +357,7 @@ impl Facts<'_> {
                 Node::Item(
                     Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder).disabled_because(
                         find || archive.is_some() || shut,
-                        &why_not(archive.is_some(), shut, find),
+                        why_not(archive.is_some(), shut, find).as_ref(),
                     ),
                 )
             }),
@@ -365,11 +365,11 @@ impl Facts<'_> {
             when(current && c.files_on_clipboard, || {
                 Node::Item(
                     Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-                        .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
+                        .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
                 )
             }),
             when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
-            separator(),
+            Some(separator()),
         ]
     }
 
@@ -402,10 +402,10 @@ impl Facts<'_> {
         m.push(when(current, || {
             Node::Item(
                 Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
-                    .disabled_because(find || unlisted, &why_not(false, unlisted, find)),
+                    .disabled_because(find || unlisted, why_not(false, unlisted, find).as_ref()),
             )
         }));
-        m.push(separator());
+        m.push(Some(separator()));
     }
 
     /// What the More submenu holds.
@@ -438,12 +438,12 @@ impl Facts<'_> {
                 ),
             }
             .node(),
-            separator(),
+            Some(separator()),
         ];
         more.push(when(reads && !c.data.openers.is_empty(), || {
             open_in_menu(folder, &c.data)
         }));
-        more.push(separator());
+        more.push(Some(separator()));
         more.push(when(current, || {
             Node::Item(
                 Entry::ask(
@@ -453,7 +453,7 @@ impl Facts<'_> {
                         folder: folder.to_string(),
                     },
                 )
-                .disabled_because(find || in_archive || shut, &why_not(in_archive, shut, find)),
+                .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
             )
         }));
         more.push(when(c.files_on_clipboard, || {
@@ -467,11 +467,11 @@ impl Facts<'_> {
                 )
                 .disabled_because(
                     (current && find) || in_archive || shut,
-                    &why_not(in_archive, shut, current && find),
+                    why_not(in_archive, shut, current && find).as_ref(),
                 ),
             )
         }));
-        more.push(separator());
+        more.push(Some(separator()));
         more.push(when(reads && folder_path, || {
             Node::Item(Entry::ask(
                 t!("Time Machine scrubber"),
@@ -499,7 +499,7 @@ impl Facts<'_> {
                 },
             ))
         }));
-        more.push(separator());
+        more.push(Some(separator()));
         more.push(Some(Node::menu(
             t!("Inspect & check"),
             IconName::ScanSearch,
@@ -557,7 +557,7 @@ impl Facts<'_> {
         );
         let from_index = view.is_some_and(|v| v.from_index);
         if archive.is_some() || from_index {
-            m.push(separator());
+            m.push(Some(separator()));
         }
         if archive.is_some() {
             m.push(read_only_note());
@@ -605,14 +605,14 @@ fn view_menu(look: &Look) -> Node {
             items.push(Some(Node::Item(entry)));
         }
     }
-    items.push(separator());
+    items.push(Some(separator()));
     items.push(choice(t!("Show hidden files"), Command::ToggleHidden, look.hidden));
     items.push(choice(t!("Preview pane"), Command::TogglePreview, look.preview));
     Node::menu(t!("View"), IconName::LayoutGrid, items)
 }
 
 /// Sort by: the columns the list's header sorts by, then which way.
-fn sort_menu(sort: &Sort) -> Node {
+fn sort_menu(sort: Sort) -> Node {
     let mut items: Vec<Option<Node>> = Vec::new();
     for (key, label) in [
         (SortKey::Name, t!("Name")),
@@ -625,7 +625,7 @@ fn sort_menu(sort: &Sort) -> Node {
         entry.icon = None;
         items.push(Some(Node::Item(entry)));
     }
-    items.push(separator());
+    items.push(Some(separator()));
     for (desc, label) in [(false, t!("Ascending")), (true, t!("Descending"))] {
         let mut entry = Entry::task(label, IconName::Check, Task::SortOrder { desc }).checked(sort.desc == desc);
         entry.icon = None;

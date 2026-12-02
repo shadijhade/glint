@@ -145,7 +145,7 @@ impl Source for CoreUsage {
         // Ending the run kills pdu's process: not on the UI thread.
         glint_core::host::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::usage::cancel_disk_usage(state, lane);
+                glint_core::usage::cancel_disk_usage(&state, &lane);
             }
         });
     }
@@ -570,7 +570,7 @@ impl Usage {
     }
 
     /// F5 on a map: reads the folder again and maps it again (measures it again when pdu drew it).
-    pub fn refresh(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    pub fn refresh(tab: TabId, cx: &mut Context<Self>) {
         let explorer = explorer(cx);
         let reload = explorer.update(cx, |e, cx| e.reload(Some(tab), cx));
         cx.spawn(async move |this, cx| {

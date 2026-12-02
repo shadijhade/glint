@@ -160,14 +160,7 @@ pub(super) fn mark_rows(run: &mut FindRun, added: Vec<String>) {
 impl Explorer {
     /// Reads the marks of `asked` (the files a batch of the search was flagged for) and, when they come, puts each
     /// one's line in the tab's search `id`. Off the UI thread; one call.
-    pub(super) fn read_flagged(
-        &mut self,
-        tab: TabId,
-        id: u64,
-        phrase: String,
-        asked: Vec<(String, u8)>,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn read_flagged(tab: TabId, id: u64, phrase: String, asked: Vec<(String, u8)>, cx: &mut Context<Self>) {
         if asked.is_empty() || phrase.is_empty() {
             return;
         }

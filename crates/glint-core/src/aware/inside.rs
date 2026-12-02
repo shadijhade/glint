@@ -212,11 +212,11 @@ fn is_link(meta: &std::fs::Metadata) -> bool {
 
 /// Counts what is in `dir`, one task for each folder below it. `in_junk`: `dir` is inside a junk folder;
 /// `top`: `dir` is the folder asked about, whose own subfolders are the ones that can be junk.
-fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: std::path::PathBuf, walk: &'s Walk<'a>, in_junk: bool, top: bool) {
+fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: &Path, walk: &'s Walk<'a>, in_junk: bool, top: bool) {
     if walk.halted() {
         return;
     }
-    let Ok(read) = std::fs::read_dir(&dir) else { return };
+    let Ok(read) = std::fs::read_dir(dir) else { return };
     let (mut files, mut folders, mut bytes, mut junk) = (0u64, 0u64, 0u64, 0u64);
     for entry in read.flatten() {
         let Ok(meta) = entry.metadata() else { continue };
@@ -225,9 +225,9 @@ fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: std::path::PathBuf, walk: &'
         }
         if meta.is_dir() {
             folders += 1;
-            let child_in_junk = in_junk || (top && is_junk(&dir, &entry.file_name().to_string_lossy()));
+            let child_in_junk = in_junk || (top && is_junk(dir, &entry.file_name().to_string_lossy()));
             let child = entry.path();
-            scope.spawn(move |scope| visit(scope, child, walk, child_in_junk, false));
+            scope.spawn(move |scope| visit(scope, &child, walk, child_in_junk, false));
         } else {
             let size = meta.len();
             files += 1;
@@ -262,7 +262,7 @@ fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) 
         threads.spawn(|| {
             let _notify = NotifyOnDrop(&done);
             pool::install(lane, || {
-                rayon::scope(|scope| visit(scope, root.to_path_buf(), &counts, false, true));
+                rayon::scope(|scope| visit(scope, root, &counts, false, true));
             });
         });
         let mut last = Instant::now();

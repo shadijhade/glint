@@ -22,7 +22,7 @@ const HEADER: u32 = 65_536;
 
 /// Asks about every path at once and returns at once: each answer is sent as it is known, in no order. Setting
 /// `stop` ends what hasn't started and makes walks and hashes give up. A part that can't be known sends nothing.
-pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Answer>) {
+pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<Answer>) {
     let mut pictures: Vec<String> = Vec::new();
     let mut maybe_open: Vec<String> = Vec::new();
     for ask in asks {
@@ -31,45 +31,45 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
             if is_picture(&path) {
                 pictures.push(path.clone());
             } else {
-                job(lane, &stop, &out, &path, file::media, Part::Media);
+                job(lane, stop, out, &path, file::media, Part::Media);
             }
         }
         if want.locked_by {
             maybe_open.push(path.clone());
         }
         if want.origin {
-            job(lane, &stop, &out, &path, file::origin, Part::Origin);
+            job(lane, stop, out, &path, file::origin, Part::Origin);
         }
         if want.signer {
-            job(lane, &stop, &out, &path, file::signer, Part::Signer);
+            job(lane, stop, out, &path, file::signer, Part::Signer);
         }
         if want.text {
             let stopped = stop.clone();
-            job(lane, &stop, &out, &path, move |p| file::text(p, &stopped), Part::Text);
+            job(lane, stop, out, &path, move |p| file::text(p, &stopped), Part::Text);
         }
         if want.pages {
-            job(lane, &stop, &out, &path, file::pages, Part::Pages);
+            job(lane, stop, out, &path, file::pages, Part::Pages);
         }
         if want.target {
-            job(lane, &stop, &out, &path, file::target, Part::Target);
+            job(lane, stop, out, &path, file::target, Part::Target);
         }
         if want.opens_with {
-            job(lane, &stop, &out, &path, file::opens_with, Part::OpensWith);
+            job(lane, stop, out, &path, file::opens_with, Part::OpensWith);
         }
         if !want.sums.is_empty() {
             // Quiet, and only up to the cap: a file is read for this because somebody pointed at it.
             let (stopped, sums) = (stop.clone(), want.sums);
             job(
                 lane,
-                &stop,
-                &out,
+                stop,
+                out,
                 &path,
                 move |p| file::sums(p, sums, glint_model::aware::HASH_CAP, &stopped),
                 Part::Sums,
             );
         }
         if want.extracted {
-            job(lane, &stop, &out, &path, file::extracted, Part::Extracted);
+            job(lane, stop, out, &path, file::extracted, Part::Extracted);
         }
         if want.inside {
             let (stop, out, path) = (stop.clone(), out.clone(), path.clone());
@@ -85,8 +85,8 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
             let stopped = stop.clone();
             job(
                 lane,
-                &stop,
-                &out,
+                stop,
+                out,
                 &path,
                 move |p| twins::twins(p, size, &stopped),
                 Part::Twins,
@@ -97,7 +97,7 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
         let (stop, out) = (stop.clone(), out.clone());
         pool::spawn(lane, move || {
             if !stop.load(Ordering::Relaxed) {
-                picture_sizes(pictures, &stop, &out);
+                picture_sizes(&pictures, &stop, &out);
             }
         });
     }
@@ -105,7 +105,7 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
         let (stop, out) = (stop.clone(), out.clone());
         pool::spawn(lane, move || {
             if !stop.load(Ordering::Relaxed) {
-                locked_by(maybe_open, lane, &stop, &out);
+                locked_by(&maybe_open, lane, &stop, &out);
             }
         });
     }
@@ -115,16 +115,16 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
 /// many files it is about (200 files: 1.6 s asked one by one, 32 ms asked together, measured), so they are asked
 /// about together first: nobody having any of them open, the usual answer, is one question. Only when somebody has
 /// one open is each asked about alone, to say whose it is.
-fn locked_by(paths: Vec<String>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<Answer>) {
+fn locked_by(paths: &[String], lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<Answer>) {
     if paths.len() > 1 && file::any_locked(&paths.iter().map(PathBuf::from).collect::<Vec<_>>()) == Some(false) {
-        for path in &paths {
+        for path in paths {
             send(out, path, Part::LockedBy(Vec::new()));
         }
         return;
     }
     // Known limit: one open file among many has every one of them asked about alone. Halving the list and asking again
     // would be quicker, if selections with an open file in them turn out to be common.
-    for path in &paths {
+    for path in paths {
         job(lane, stop, out, path, file::locked_by, Part::LockedBy);
     }
 }
@@ -169,7 +169,7 @@ fn job<T: Send + 'static>(
 /// The pictures' sizes: headers read in bounded chunks through the I/O ring (keeping peak memory small and
 /// checking `stop` between chunks), the size told from each, and the slower way for any that the ring or header
 /// didn't give.
-fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
+fn picture_sizes(paths: &[String], stop: &AtomicBool, out: &Channel<Answer>) {
     let mut ring_ok = true;
     for chunk in paths.chunks(64) {
         if stop.load(Ordering::Relaxed) {
@@ -282,7 +282,7 @@ mod tests {
         let asks = || paths.iter().map(|p| ask(p, want)).collect::<Vec<_>>();
 
         let (out, seen) = collector();
-        probe(asks(), Lane::Now, Arc::new(AtomicBool::new(false)), out);
+        probe(asks(), Lane::Now, &Arc::new(AtomicBool::new(false)), &out);
         let got = wait_for(&seen, 3);
         assert_eq!(got.len(), 3);
         assert!(got.iter().all(|a| matches!(a.part, Part::Text(_))));
@@ -296,7 +296,7 @@ mod tests {
         }
 
         let (out, seen) = collector();
-        probe(asks(), Lane::Now, Arc::new(AtomicBool::new(true)), out);
+        probe(asks(), Lane::Now, &Arc::new(AtomicBool::new(true)), &out);
         std::thread::sleep(Duration::from_millis(200));
         assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -317,8 +317,8 @@ mod tests {
         probe(
             paths.iter().map(|p| ask(p, want)).collect(),
             Lane::Now,
-            Arc::new(AtomicBool::new(false)),
-            out,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
         );
         let got = wait_for(&seen, 3);
         assert_eq!(got.len(), 3, "{got:?}");
@@ -355,8 +355,8 @@ mod tests {
         probe(
             vec![ask(&path, want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(false)),
-            out,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
         );
         let got = wait_for(&seen, 1);
         assert_eq!(got.len(), 1);
@@ -384,8 +384,8 @@ mod tests {
         probe(
             vec![ask(&zip, want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(false)),
-            out,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
         );
         assert_eq!(wait_for(&seen, 1)[0].part, Part::Extracted(None));
         let _ = std::fs::create_dir_all(dir.join("pack"));
@@ -393,8 +393,8 @@ mod tests {
         probe(
             vec![ask(&zip, want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(false)),
-            out,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
         );
         let folder = dir.join("pack").to_string_lossy().into_owned();
         assert_eq!(wait_for(&seen, 1)[0].part, Part::Extracted(Some(folder)));
@@ -419,8 +419,8 @@ mod tests {
         probe(
             vec![ask(&file, want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(false)),
-            out,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
         );
         let got = wait_for(&seen, 1);
         assert_eq!(got.len(), 1);
@@ -436,14 +436,14 @@ mod tests {
         probe(
             vec![ask(&file, want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(true)),
-            out,
+            &Arc::new(AtomicBool::new(true)),
+            &out,
         );
         probe(
             vec![ask(&dir.join("gone.txt"), want)],
             Lane::Quiet,
-            Arc::new(AtomicBool::new(false)),
-            out_none(),
+            &Arc::new(AtomicBool::new(false)),
+            &out_none(),
         );
         std::thread::sleep(Duration::from_millis(200));
         assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
@@ -465,7 +465,12 @@ mod tests {
             origin: true,
             ..Want::default()
         };
-        probe(vec![ask(&path, want)], Lane::Now, Arc::new(AtomicBool::new(false)), out);
+        probe(
+            vec![ask(&path, want)],
+            Lane::Now,
+            &Arc::new(AtomicBool::new(false)),
+            &out,
+        );
         std::thread::sleep(Duration::from_millis(300));
         assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
         let _ = std::fs::remove_dir_all(&dir);

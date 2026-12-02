@@ -485,7 +485,7 @@ impl HexPreview {
         let cols = i128::from(self.cols());
         // With nothing selected the keys move from byte 0, so a first Right lands on byte 1.
         let from = i128::from(self.at.unwrap_or(0));
-        let rows = (f32::from(self.measured.get().height) / (LINE.0 * f32::from(self.rem(cx)))).floor();
+        let rows = (f32::from(self.measured.get().height) / (LINE.0 * f32::from(theme::rem_size(cx)))).floor();
         let page = if rows.is_finite() && rows >= 1. {
             i128::from(glint_model::num::saturating_i64(rows)) - 1
         } else {
@@ -510,11 +510,6 @@ impl HexPreview {
         };
         self.select_at(to, cx);
         cx.stop_propagation();
-    }
-
-    /// The size of a rem in pixels, the unit rows are laid out in.
-    fn rem(&self, cx: &App) -> Pixels {
-        theme::rem_size(cx)
     }
 
     /// The header: the "Go to" box, the size, and the buttons between pages (when the file is big).

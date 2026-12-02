@@ -690,7 +690,7 @@ impl Skips {
 /// to keep binary files out of text searches) don't apply to documents; their exact names do. Cloud
 /// placeholders are left, so the search downloads nothing. Other files cost a name check each. Four
 /// threads read folders, as fd does (a single one takes three times as long on a big folder).
-fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<PathBuf>) {
+fn walk(folder: &Path, search: &DocSearch, run: u64, paths: &mpsc::SyncSender<PathBuf>) {
     let skips = Skips::of(search);
     if folder.is_file() {
         if folder
@@ -883,7 +883,7 @@ struct Document {
 
 /// Reads the documents coming from `queue` (from memory, or with up to four workers), sending each to
 /// `found` as it's read, until there are no more or `run` stops; how many couldn't be read.
-fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: mpsc::Sender<Document>) -> usize {
+fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::Sender<Document>) -> usize {
     let queue = Mutex::new(queue);
     let failed = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
@@ -980,8 +980,8 @@ pub fn search(
     let mut batch = Vec::new();
     let mut matches = 0usize;
     std::thread::scope(|scope| {
-        scope.spawn(move || walk(folder, request, run, paths));
-        let readers = scope.spawn(move || read_all(queue, run, found));
+        scope.spawn(move || walk(folder, request, run, &paths));
+        let readers = scope.spawn(move || read_all(queue, run, &found));
         let mut sent = Instant::now();
         for document in documents {
             if !current(run) {
@@ -1268,7 +1268,8 @@ mod tests {
         let found = |everything| {
             let run = begin();
             let (tx, rx) = mpsc::sync_channel(64);
-            walk(&dir, &request(everything), run, tx);
+            walk(&dir, &request(everything), run, &tx);
+            drop(tx);
             let mut names: Vec<String> = rx
                 .iter()
                 .map(|p| p.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/"))

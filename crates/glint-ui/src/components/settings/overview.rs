@@ -32,7 +32,7 @@ enum Tone {
 impl SettingsView {
     /// The Overview page's body.
     pub(super) fn overview(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let tiles = vec![self.instant_tile(t, cx), self.tools_tile(cx), self.theme_tile(cx)];
+        let tiles = vec![self.instant_tile(t, cx), self.tools_tile(cx), Self::theme_tile(cx)];
         let _ = window;
         col()
             .id("settings-overview")
@@ -46,7 +46,7 @@ impl SettingsView {
                     .grid()
                     .grid_cols(2)
                     .gap(space(3.))
-                    .children(tiles.into_iter().map(|tile| self.tile(tile, t, cx))),
+                    .children(tiles.into_iter().map(|tile| Self::tile(tile, t, cx))),
             )
             .into_any_element()
     }
@@ -127,7 +127,7 @@ impl SettingsView {
         }
     }
 
-    fn theme_tile(&self, cx: &mut Context<Self>) -> Tile {
+    fn theme_tile(cx: &mut Context<Self>) -> Tile {
         let current = state::settings(cx).theme;
         let choice = widgets::segmented(
             "overview-theme",
@@ -154,7 +154,7 @@ impl SettingsView {
     }
 
     /// One tile: its page's sign and name (which open the page), the value line, and its button.
-    fn tile(&self, tile: Tile, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn tile(tile: Tile, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let page = tile.page;
         let dot = match tile.tone {
             Tone::Good => Some(t.success),

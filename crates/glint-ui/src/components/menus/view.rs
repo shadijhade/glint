@@ -537,7 +537,7 @@ impl MenuView {
         let Some(level) = self.levels.get(lv) else { return };
         match level.stop() {
             Some(Stop::Row(i)) => match level.nodes.get(i) {
-                Some(Node::Item(entry)) => self.choose(entry.clone(), cx),
+                Some(Node::Item(entry)) => Self::choose(entry, cx),
                 Some(Node::Menu { .. }) => self.enter(lv, i, cx),
                 _ => {}
             },
@@ -545,18 +545,18 @@ impl MenuView {
                 if let Some(Node::Strip(entries) | Node::Swatches(entries)) = level.nodes.get(i)
                     && let Some(entry) = entries.get(j)
                 {
-                    self.choose(entry.clone(), cx);
+                    Self::choose(entry, cx);
                 }
             }
             None => {}
         }
     }
 
-    fn choose(&mut self, entry: Entry, cx: &mut Context<Self>) {
+    fn choose(entry: &Entry, cx: &mut Context<Self>) {
         if entry.disabled || entry.run == Run::Nothing {
             return;
         }
-        cx.emit(MenuViewEvent::Chose(entry.run));
+        cx.emit(MenuViewEvent::Chose(entry.run.clone()));
     }
 
     /// The keyboard.
@@ -686,8 +686,7 @@ impl MenuView {
     /// Chooses the found row the keyboard is on (nothing when nothing was found).
     fn choose_found(&mut self, cx: &mut Context<Self>) {
         if let Some(found) = self.found.get(self.found_at) {
-            let entry = found.entry.clone();
-            self.choose(entry, cx);
+            Self::choose(&found.entry, cx);
         }
     }
 
@@ -946,7 +945,7 @@ impl MenuView {
     // ---- The head -----------------------------------------------------------------------------------------
 
     /// One badge of a head: a pill, pressed with the mouse when it has something behind it.
-    fn render_badge(&self, ix: usize, badge: &Badge, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn render_badge(ix: usize, badge: &Badge, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (fg, bg) = match badge.tone {
             Tone::Plain => (t.foreground, t.accent),
             Tone::Warn => (t.warning, t.warning.opacity(0.13)),
@@ -1029,7 +1028,7 @@ impl MenuView {
             shown
                 .iter()
                 .enumerate()
-                .map(|(i, badge)| self.render_badge(i, badge, t, cx))
+                .map(|(i, badge)| Self::render_badge(i, badge, t, cx))
                 .collect()
         } else {
             Vec::new()

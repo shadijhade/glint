@@ -360,7 +360,7 @@ impl CompareBar {
         self.menu.as_ref().map(|open| &open.view)
     }
 
-    fn compare_files(&self, pair: &Pair, window: &mut Window, cx: &mut Context<Self>) {
+    fn compare_files(pair: &Pair, window: &mut Window, cx: &mut Context<Self>) {
         crate::dialogs::compare_files::open(window, cx, pair.left.path.clone(), pair.right.path.clone());
     }
 
@@ -593,7 +593,7 @@ impl CompareBar {
                             "Compare the two files selected across both panes ({0})",
                             &[&actions::CompareFiles],
                         ))
-                        .on_click(cx.listener(move |this, _, window, cx| this.compare_files(&chosen, window, cx))),
+                        .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx))),
                 ),
             )
             .into_any_element()
@@ -619,7 +619,7 @@ impl CompareBar {
                 .icon(IconName::GitCompareArrows)
                 .label(label)
                 .tooltip(tip)
-                .on_click(cx.listener(move |this, _, window, cx| this.compare_files(&chosen, window, cx)))
+                .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx)))
         });
         let stop = pill(cx, &t, ("compare-stop", pane), false)
             .icon(IconName::X)
@@ -651,7 +651,7 @@ impl CompareBar {
                     .icon(IconName::GitCompareArrows)
                     .label(t!("Compare files"))
                     .tooltip(pair_words(pair).1)
-                    .on_click(cx.listener(move |this, _, window, cx| this.compare_files(&chosen, window, cx)))
+                    .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx)))
             });
             return bar
                 .children(words.map(|words| {

@@ -168,7 +168,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
     let board = Board::default();
     let (state_file, sources) = (dir.join("state.json"), board.sources());
     cx.update(|cx| {
-        crate::persistence::init_at(cx, state_file);
+        crate::persistence::init_at(cx, &state_file);
         aware::init_with(cx, sources);
     });
     let (mut visual, shell) = testing::open_window(cx, move |window, cx| {

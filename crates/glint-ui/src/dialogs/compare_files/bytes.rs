@@ -23,6 +23,27 @@ enum Slot {
     Ready(Arc<BytesWindow>),
 }
 
+/// Where the first difference between the files is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum First {
+    /// Still looking.
+    Looking,
+    /// The files are the same.
+    Same,
+    /// At this offset.
+    At(u64),
+}
+
+impl First {
+    /// The offset, if there is a difference.
+    fn at(self) -> Option<u64> {
+        match self {
+            Self::At(at) => Some(at),
+            Self::Looking | Self::Same => None,
+        }
+    }
+}
+
 /// Both files' bytes side by side in hex, 16 to a row, with the next and previous place they
 /// differ. The bytes are read 64 KB at a time as rows are drawn.
 pub struct BytesPane {
@@ -35,8 +56,7 @@ pub struct BytesPane {
     error: Option<SharedString>,
     /// The difference the list is at (`shown`).
     shown: Option<u64>,
-    /// Where the first difference is: `None` while looking, `Some(None)` when there is none.
-    first: Option<Option<u64>>,
+    first: First,
     busy: bool,
     /// Which page of rows the list holds (a page is [`PAGE_ROWS`] rows).
     page: u64,
@@ -73,7 +93,7 @@ impl BytesPane {
             sizes: None,
             error: None,
             shown: None,
-            first: None,
+            first: First::Looking,
             busy: false,
             page: 0,
             offset,
@@ -88,7 +108,7 @@ impl BytesPane {
             let _ = this.update(cx, |this, cx| {
                 match found {
                     Ok(at) => {
-                        this.first = Some(at);
+                        this.first = at.map_or(First::Same, First::At);
                         if let Some(at) = at {
                             this.show(at, cx);
                         }
@@ -108,9 +128,9 @@ impl BytesPane {
         self.shown
     }
 
-    /// Where the first difference is: `None` while looking, `Some(None)` when the files are the same.
+    /// Where the first difference is.
     #[cfg(test)]
-    pub fn first_difference(&self) -> Option<Option<u64>> {
+    pub fn first_difference(&self) -> First {
         self.first
     }
 
@@ -358,19 +378,19 @@ impl Render for BytesPane {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         if let Some(reason) = self.error.clone() {
-            return TextPane::centered("compare-bytes-error", Role::Alert, reason.clone(), &t)
+            return TextPane::centered("compare-bytes-error", Role::Alert, &reason, &t)
                 .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
                 .child(reason)
                 .into_any_element();
         }
         let Some((left_size, right_size)) = self.sizes else {
-            return TextPane::centered("compare-bytes-loading", Role::Status, t!("Reading the files…"), &t)
+            return TextPane::centered("compare-bytes-loading", Role::Status, &t!("Reading the files…"), &t)
                 .child(Spinner::new().color(t.primary))
                 .into_any_element();
         };
 
         let verdict: AnyElement = match (self.first, self.shown) {
-            (None, _) => row()
+            (First::Looking, _) => row()
                 .id("compare-bytes-verdict")
                 .role(Role::Status)
                 .aria_label(t!("Looking for where they differ…"))
@@ -379,7 +399,7 @@ impl Render for BytesPane {
                 .child(Spinner::new().xsmall())
                 .child(t!("Looking for where they differ…"))
                 .into_any_element(),
-            (Some(None), _) => {
+            (First::Same, _) => {
                 let text = t!("The same, byte for byte");
                 row()
                     .id("compare-bytes-verdict")
@@ -393,7 +413,7 @@ impl Render for BytesPane {
                     .child(text)
                     .into_any_element()
             }
-            (Some(Some(first)), shown) => {
+            (First::At(first), shown) => {
                 let text = match shown {
                     Some(at) => t!("At 0x{offset}", offset = hex(at, 8)),
                     None => t!("First difference at 0x{offset}", offset = hex(first, 8)),
@@ -422,10 +442,10 @@ impl Render for BytesPane {
             left = format_size(left_size),
             right = format_size(right_size)
         );
-        let can_move = matches!(self.first, Some(Some(_))) && !self.busy;
+        let can_move = matches!(self.first, First::At(_)) && !self.busy;
         let at_first = self
             .shown
-            .zip(self.first.flatten())
+            .zip(self.first.at())
             .is_some_and(|(shown, first)| shown <= first);
         let pages = self.pages();
         let page_buttons = (pages > 1).then(|| {

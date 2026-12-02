@@ -477,7 +477,7 @@ pub fn watch_file(file: &Path, changed: impl Fn() + Send + 'static) -> Option<Fi
     let flag = stop.clone();
     std::thread::Builder::new()
         .name("glint-follow".into())
-        .spawn(move || watch_folder(&folder, &file, &flag, &changed, ready_in))
+        .spawn(move || watch_folder(&folder, &file, &flag, &changed, &ready_in))
         .ok()?;
     if let Ok(true) = ready.recv_timeout(Duration::from_secs(5)) {
         Some(FileWatch { stop })
@@ -492,7 +492,7 @@ fn watch_folder(
     file: &Path,
     stop: &AtomicBool,
     changed: &dyn Fn(),
-    ready: std::sync::mpsc::Sender<bool>,
+    ready: &std::sync::mpsc::Sender<bool>,
 ) {
     use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
     use windows::Win32::Storage::FileSystem::{

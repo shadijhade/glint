@@ -270,7 +270,7 @@ impl PaneBars {
         let (tab, query) = (info.tab, info.query.clone());
         let wider = info.again().inside_too();
         self.explorer.update(cx, |explorer, cx| {
-            explorer.run_find_in(tab, &query, wider, cx).detach();
+            explorer.run_find_in(tab, &query, &wider, cx).detach();
         });
     }
 
@@ -284,12 +284,12 @@ impl PaneBars {
         let (tab, query) = (info.tab, info.query.clone());
         let wider = info.again().without_limit();
         self.explorer.update(cx, |explorer, cx| {
-            explorer.run_find_in(tab, &query, wider, cx).detach();
+            explorer.run_find_in(tab, &query, &wider, cx).detach();
         });
     }
 
     /// Save: keeps the search in the sidebar, or takes it out if it is there.
-    fn save(&self, info: &SearchInfo, cx: &mut Context<Self>) {
+    fn save(info: &SearchInfo, cx: &mut Context<Self>) {
         let search = SavedSearch {
             query: info.query.clone(),
             folder: info.scope.clone(),
@@ -467,7 +467,7 @@ impl PaneBars {
                 } else {
                     t!("Keep this search in the sidebar, to run it again with one click")
                 })
-                .on_click(cx.listener(move |this, _, _, cx| this.save(&chosen, cx)))
+                .on_click(cx.listener(move |_, _, _, cx| Self::save(&chosen, cx)))
         });
         let stop = info.running.then(|| {
             let button = ghost("pane-search-stop", pane, false, cx)
@@ -507,7 +507,7 @@ impl PaneBars {
     }
 
     /// The bar over a folder listed from instant search's index.
-    fn closed_bar(&self, info: &ClosedInfo, cx: &mut Context<Self>) -> AnyElement {
+    fn closed_bar(&self, info: ClosedInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
         let pane = self.pane;
         let ink = Tone::Amber.bar_text(t.dark);
@@ -568,7 +568,7 @@ impl Render for PaneBars {
         match self.bar(cx) {
             Bar::Hidden => div().into_any_element(),
             Bar::Search(info) => self.search_bar(&info, cx),
-            Bar::Closed(info) => self.closed_bar(&info, cx),
+            Bar::Closed(info) => self.closed_bar(info, cx),
         }
     }
 }

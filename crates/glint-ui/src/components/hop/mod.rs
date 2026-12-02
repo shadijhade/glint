@@ -315,7 +315,7 @@ impl HopOverlay {
     }
 
     /// Whether the mode is on in this window.
-    pub fn is_on(&self, cx: &App) -> bool {
+    pub fn is_on(cx: &App) -> bool {
         active()
             && cx
                 .try_global::<Hop>()
@@ -324,7 +324,7 @@ impl HopOverlay {
 
     /// Alt+J: on when off, off when on.
     pub fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_on(cx) {
+        if Self::is_on(cx) {
             self.end(true, window, cx);
         } else {
             self.begin(window, cx);
@@ -381,7 +381,7 @@ impl HopOverlay {
     /// Turns the mode off; the keyboard goes back to where it was when `restore` is set (not when something else
     /// has already taken it).
     fn end(&mut self, restore: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.is_on(cx) {
+        if !Self::is_on(cx) {
             return;
         }
         ON.store(false, Ordering::Relaxed);
@@ -526,7 +526,7 @@ impl Render for HopOverlay {
             .absolute()
             .top_0()
             .left_0();
-        if !self.is_on(cx) {
+        if !Self::is_on(cx) {
             return base.size_0().into_any_element();
         }
         let phase_collecting = matches!(cx.global::<Hop>().phase, Phase::Collecting);

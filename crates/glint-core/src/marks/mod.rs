@@ -354,7 +354,7 @@ pub fn matches(path: &str, wanted: &Wanted) -> bool {
 
 /// The index's counts with the ledger's lines added: labels and tags alike in any case are one, shown as first
 /// met, most used first and then by name.
-fn merge(index: Counts, lines: impl Iterator<Item = Line>) -> Counts {
+fn merge(index: &Counts, lines: impl Iterator<Item = Line>) -> Counts {
     fn add(into: &mut Vec<(String, u64)>, seen: &mut HashMap<String, usize>, name: &str, n: u64) {
         if let Some(&i) = seen.get(&name.to_lowercase()) {
             into[i].1 += n;
@@ -482,7 +482,7 @@ pub async fn marks_all() -> Result<Counts, JoinError> {
                 .cloned()
                 .collect()
         };
-        merge(index, lines.into_iter())
+        merge(&index, lines.into_iter())
     })
     .await
 }
@@ -539,7 +539,7 @@ mod tests {
         }
     }
 
-    fn set(paths: &[&String], change: Change, w: &World) -> Vec<Outcome> {
+    fn set(paths: &[&String], change: &Change, w: &World) -> Vec<Outcome> {
         work(paths.iter().map(|p| ((*p).clone(), change.clone())).collect(), w)
     }
 
@@ -680,7 +680,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let (beside, both) = (file(&dir, "beside.txt"), file(&dir, "both.txt"));
-        set(&[&beside, &both], label("Blue"), &w);
+        set(&[&beside, &both], &label("Blue"), &w);
         let gone = dir.join("gone.txt").to_string_lossy().into_owned();
         work(vec![(gone, Change::Comment(Some("kept on this PC".into())))], &w);
         // The index lists both.txt, whose own stream says Red, and nothing else.
@@ -727,7 +727,7 @@ mod tests {
         let path = file(&dir, "a.txt");
         let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        let out = set(&[&path], label("Red"), &w);
+        let out = set(&[&path], &label("Red"), &w);
         assert_eq!(out[0].before, Marks::default());
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Stream)));
         assert_eq!(streams::read(Path::new(&path)), Some(marked("Red")));
@@ -745,7 +745,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let path = file(&dir, "a.txt");
-        let out = set(&[&path], label("Red"), &w);
+        let out = set(&[&path], &label("Red"), &w);
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Beside)));
         let text = sidecar_text(&dir);
         let mut lines = text.lines();
@@ -781,7 +781,7 @@ mod tests {
             file(&dir, "d.txt"),
         );
         let gone = dir.join("e.txt").to_string_lossy().into_owned();
-        let out = set(&[&c, &a, &b], label("Red"), &w);
+        let out = set(&[&c, &a, &b], &label("Red"), &w);
         assert_eq!(out.iter().map(|o| o.path.as_str()).collect::<Vec<_>>(), [&c, &a, &b]);
         assert!(out.iter().all(|o| o.after == Ok((marked("Red"), Home::Beside))));
         let names: Vec<String> = sidecar_text(&dir)
@@ -810,9 +810,9 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
-        set(&[&a], label("Red"), &w);
+        set(&[&a], &label("Red"), &w);
         assert!(dir.join(".glint-marks").exists());
-        let out = set(&[&a], Change::Clear, &w);
+        let out = set(&[&a], &Change::Clear, &w);
         assert_eq!(out[0].before, marked("Red"));
         assert!(!dir.join(".glint-marks").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -824,10 +824,10 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
-        set(&[&a, &b], label("Red"), &w);
+        set(&[&a, &b], &label("Red"), &w);
         std::fs::remove_file(&a).unwrap();
         assert!(sidecar_text(&dir).contains("a.txt"));
-        set(&[&b], label("Blue"), &w);
+        set(&[&b], &label("Blue"), &w);
         let text = sidecar_text(&dir);
         assert!(!text.contains("a.txt") && text.contains("b.txt"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -844,7 +844,7 @@ mod tests {
         );
         std::fs::copy(fixture, dir.join(".glint-marks")).unwrap();
         let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
-        let out = set(&[&b], label("Blue"), &w);
+        let out = set(&[&b], &label("Blue"), &w);
         assert_eq!(out[0].after.as_ref().map(|(_, h)| *h), Ok(Home::Beside));
         let text = sidecar_text(&dir);
         assert_eq!(text.lines().next(), Some("{\"glint-marks\":2}"));
@@ -864,7 +864,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
-        let out = set(&[&a], label("Red"), &w);
+        let out = set(&[&a], &label("Red"), &w);
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Ledger)));
         let text = std::fs::read_to_string(dir.join("marks.jsonl")).unwrap();
         assert!(text.starts_with("{\"glint-ledger\":1}\n"), "{text}");
@@ -886,7 +886,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &caps::has_streams);
         let gone = dir.join("gone.txt").to_string_lossy().into_owned();
-        let out = set(&[&gone], label("Red"), &w);
+        let out = set(&[&gone], &label("Red"), &w);
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Ledger)));
         assert!(!Path::new(&gone).exists());
         assert_eq!(read_all(std::slice::from_ref(&gone), &w), vec![marked("Red")]);
@@ -901,11 +901,11 @@ mod tests {
         }
         let l = ledger_in(&dir);
         let a = file(&dir, "a.txt");
-        set(&[&a], label("Beside"), &world(&l, &none));
+        set(&[&a], &label("Beside"), &world(&l, &none));
         l.lock().unwrap().put(&a, &marked("Ledger"), Why::Shut, 1);
         assert!(sidecar_text(&dir).contains("Beside"));
         let w = world(&l, &caps::has_streams);
-        let out = set(&[&a], label("Stream"), &w);
+        let out = set(&[&a], &label("Stream"), &w);
         assert_eq!(out[0].after, Ok((marked("Stream"), Home::Stream)));
         assert!(!dir.join(".glint-marks").exists());
         assert!(l.lock().unwrap().get(&a).is_none());
@@ -924,11 +924,11 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &caps::has_streams);
         let a = file(&dir, "a.txt");
-        set(&[&a], label("Red"), &w);
+        set(&[&a], &label("Red"), &w);
         let mut perms = std::fs::metadata(&a).unwrap().permissions();
         perms.set_readonly(true);
         std::fs::set_permissions(&a, perms.clone()).unwrap();
-        let out = set(&[&a], label("Blue"), &w);
+        let out = set(&[&a], &label("Blue"), &w);
         #[expect(
             clippy::permissions_set_readonly_false,
             reason = "so the test's folder can be removed; on Windows only the read-only attribute goes"
@@ -976,7 +976,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
-        let out = set(&[&a], Change::Comment(Some("x".repeat(COMMENT_CAP + 1))), &w);
+        let out = set(&[&a], &Change::Comment(Some("x".repeat(COMMENT_CAP + 1))), &w);
         assert!(
             out[0].after.as_ref().is_err_and(|e| e.contains("64 KB")),
             "{:?}",
@@ -991,7 +991,7 @@ mod tests {
     fn a_drive_itself_cannot_be_marked() {
         let dir = folder();
         let l = ledger_in(&dir);
-        let out = set(&[&"C:\\".to_string()], label("Red"), &world(&l, &none));
+        let out = set(&[&"C:\\".to_string()], &label("Red"), &world(&l, &none));
         assert!(
             out[0]
                 .after
@@ -1037,10 +1037,10 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &caps::has_streams);
         let a = file(&dir, "a.txt");
-        set(&[&a], label("Red"), &w);
+        set(&[&a], &label("Red"), &w);
         let stream = format!("{a}:glint.label");
         let bytes = std::fs::read(&stream).unwrap();
-        let out = set(&[&a], label("Red"), &w);
+        let out = set(&[&a], &label("Red"), &w);
         assert_eq!(std::fs::read(&stream).unwrap(), bytes);
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Stream)));
         assert_eq!(out[0].before, marked("Red"));
@@ -1053,7 +1053,7 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
-        set(&[&a], label("Red"), &w);
+        set(&[&a], &label("Red"), &w);
         let mut paths: Vec<String> = (0..599)
             .map(|i| dir.join(format!("missing-{i}.txt")).to_string_lossy().into_owned())
             .collect();
@@ -1097,7 +1097,7 @@ mod tests {
             line("red", &["work"], false),
             line("Blue", &["B", "a"], true),
         ];
-        let counts = merge(Counts::default(), lines.into_iter());
+        let counts = merge(&Counts::default(), lines.into_iter());
         assert_eq!(counts.labels, [("Red".to_string(), 2), ("Blue".to_string(), 1)]);
         assert_eq!(
             counts.tags,
@@ -1109,7 +1109,7 @@ mod tests {
             tags: vec![],
             comments: 3,
         };
-        let joined = merge(index, [line("Blue", &[], false)].into_iter());
+        let joined = merge(&index, [line("Blue", &[], false)].into_iter());
         assert_eq!((joined.labels, joined.comments), (vec![("blue".to_string(), 6)], 3));
     }
 

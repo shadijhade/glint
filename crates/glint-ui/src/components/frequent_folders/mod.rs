@@ -28,7 +28,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{NavOptions, Tab, explorer};
+use crate::explorer::{Explorer, NavOptions, Tab, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
@@ -229,7 +229,7 @@ impl FrequentFolders {
             return;
         }
         let moves = drops::effect(cx) == DropEffect::Move;
-        explorer(cx).update(cx, |explorer, cx| explorer.drop_files(paths, &dest, moves, cx).detach());
+        explorer(cx).update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
     }
 
     /// Keys on the tiles: the arrows move (left and right along the reading direction), Home and End jump, Enter

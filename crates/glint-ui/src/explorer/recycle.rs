@@ -25,7 +25,7 @@ impl Explorer {
     /// Restore in the Recycle Bin: each item back into the folder it was deleted from (made again if it's gone),
     /// with Undo.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn restore_recycled(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) -> Task<()> {
+    pub fn restore_recycled(entries: &[FileEntry], cx: &mut Context<Self>) -> Task<()> {
         let items: Vec<MoveItem> = entries
             .iter()
             .filter(|e| is_recycled(e))
@@ -67,7 +67,7 @@ impl Explorer {
     /// The question of [`Ask::Purge`] was answered yes: deletes the items for good, then selects the next one
     /// like Explorer does.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn confirm_purge(&mut self, ask: PurgeAsk, cx: &mut Context<Self>) -> Task<()> {
+    pub fn confirm_purge(ask: PurgeAsk, cx: &mut Context<Self>) -> Task<()> {
         if ask.paths.is_empty() {
             return Task::ready(());
         }

@@ -196,7 +196,7 @@ impl Kind {
     }
 
     /// What the empty result says.
-    pub fn nothing_found(self, options: &Options) -> SharedString {
+    pub fn nothing_found(self, options: Options) -> SharedString {
         match self {
             Kind::Junk => t!("No developer junk here"),
             Kind::Empty => t!("No empty folders here"),
@@ -300,7 +300,7 @@ impl Default for Options {
 }
 
 /// What to ask glint-core for `kind` with these options.
-pub fn request_for(kind: Kind, options: &Options) -> Mode {
+pub fn request_for(kind: Kind, options: Options) -> Mode {
     match kind {
         Kind::Junk => Mode::Junk,
         Kind::Empty => Mode::Empty,

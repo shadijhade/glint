@@ -133,9 +133,9 @@ pub struct Answers {
 }
 
 /// Fake sources that open [`Opening`]s and answer from [`Answers`].
-pub fn sources(opening: Rc<Opening>, answers: Rc<Answers>) -> PlayerSources {
+pub fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
     let open_in = opening.clone();
-    let (peaks, cover, extract, frames) = (answers.clone(), answers.clone(), answers.clone(), answers);
+    let (peaks, cover, extract, frames) = (answers.clone(), answers.clone(), answers.clone(), answers.clone());
     PlayerSources {
         open: Rc::new(move |path, kind| {
             open_in.opened.borrow_mut().push((path.to_string(), kind));

@@ -310,7 +310,7 @@ impl StatusBar {
             .items
             .iter()
             .enumerate()
-            .map(|(i, item)| self.written_row(i, item, now, t, cx))
+            .map(|(i, item)| Self::written_row(i, item, now, t, cx))
             .collect();
         let body = if rows.is_empty() {
             div()
@@ -445,7 +445,7 @@ impl StatusBar {
     }
 
     /// One file in the list: its name and where it is, how big it is now, and how long ago it was written.
-    fn written_row(&self, i: usize, item: &Written, now: i64, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn written_row(i: usize, item: &Written, now: i64, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let size = format_size(item.size);
         let when = ago(now, item.modified);
         let label = format!("{}: {size}, {when}", item.name);

@@ -302,7 +302,7 @@ fn escape_in_a_search_ends_the_search_and_its_results(cx: &mut TestAppContext) {
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let task = ui
         .explorer
-        .update(&mut ui.visual, |e, cx| e.run_find("be", Wider::default(), cx));
+        .update(&mut ui.visual, |e, cx| e.run_find("be", &Wider::default(), cx));
     cx.foreground_executor().block_test(task);
     ui.frame();
     let searching = |ui: &mut Ui| {

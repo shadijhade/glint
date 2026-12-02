@@ -216,7 +216,7 @@ pub fn write_entry(
                 Ok(0) => break,
                 Ok(n) => n,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(read_failure(e)),
+                Err(e) => return Err(read_failure(&e)),
             };
             written += n as u64;
             if written > declared {
@@ -250,7 +250,7 @@ pub fn write_entry(
 }
 
 /// A read error from a decompressor: a checksum that doesn't match means the data is damaged.
-fn read_failure(e: io::Error) -> Failure {
+fn read_failure(e: &io::Error) -> Failure {
     let text = e.to_string();
     let lower = text.to_lowercase();
     if lower.contains("checksum") || lower.contains("crc") {

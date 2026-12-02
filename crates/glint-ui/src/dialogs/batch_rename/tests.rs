@@ -1273,7 +1273,7 @@ fn escape_closes_the_dialog_without_renaming(cx: &mut TestAppContext) {
 fn nothing_opens_for_no_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    visual.update(|window, cx| open(window, cx, Vec::new()));
+    visual.update(|window, cx| open(window, cx, &[]));
     visual.run_until_parked();
     assert!(!is_open(&mut visual));
 }
@@ -1313,7 +1313,7 @@ fn open_reads_the_items_and_the_other_names_from_the_folder_on_screen(cx: &mut T
     assert_eq!(items[0].name, "one.txt");
     assert_eq!(existing, HashSet::from(["two.txt".to_string()]));
 
-    visual.update(|window, cx| open(window, cx, paths));
+    visual.update(|window, cx| open(window, cx, &paths));
     visual.run_until_parked();
     assert!(is_open(&mut visual));
     assert_eq!(role_of(&mut visual, "sub → sub"), Some(Role::ListItem));

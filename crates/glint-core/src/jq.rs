@@ -259,7 +259,7 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     rx
 }
 
-fn query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
+fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
@@ -360,7 +360,7 @@ fn query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
 pub async fn jq_query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
-    spawn_blocking(move || query(path, format, filter)).await?
+    spawn_blocking(move || query(path, format, &filter)).await?
 }
 
 /// Stops the query running, if any (its answer is "stopped").

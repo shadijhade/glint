@@ -307,7 +307,7 @@ impl Source for CoreSource {
 
     fn stamp(&self, path: &str) -> Fut<Option<f64>> {
         let path = path.to_string();
-        let running = core_bridge::run(async move { glint_core::fsx::folder_stamp(path).ok() });
+        let running = core_bridge::run(async move { glint_core::fsx::folder_stamp(&path).ok() });
         Box::pin(async move { running.await.ok().flatten() })
     }
 
@@ -528,7 +528,7 @@ impl Source for CoreSource {
     }
 
     fn cancel_stage(&self, lane: &str) {
-        glint_core::archive::cancel_archive_stage(lane.to_string());
+        glint_core::archive::cancel_archive_stage(lane);
     }
 
     fn unstage(&self, folder: &str) -> Fut<Result<(), String>> {
@@ -651,9 +651,7 @@ impl Source for CoreSource {
                 rank: options.rank,
                 marks: options.marks,
             };
-            glint_core::find::find_files(state, roots, query, options, channel, lane)
-                .await
-                .map_err(|e| e.to_string())
+            glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(|e| e.to_string())
         });
         Box::pin(async move { running.await.and_then(|started| started).map(|()| receiver) })
     }
@@ -669,7 +667,7 @@ impl Source for CoreSource {
         // Ending a search kills fd's process: not on the UI thread.
         glint_core::host::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::find::cancel_find(state, lane);
+                glint_core::find::cancel_find(&state, &lane);
             }
             drop(done);
         });
@@ -720,7 +718,7 @@ impl Source for CoreSource {
         // Ending a search kills its process: not on the UI thread.
         glint_core::host::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::cancel_search(state);
+                glint_core::cancel_search(&state);
             }
         });
     }
@@ -826,7 +824,7 @@ impl Source for CoreSource {
         // Ending the sizing worker's process is not for the UI thread.
         glint_core::host::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::sizes::cancel_folder_sizes(state, lane);
+                glint_core::sizes::cancel_folder_sizes(&state, &lane);
             }
         });
     }
@@ -838,7 +836,7 @@ impl Source for CoreSource {
             Effect::StartupHint(paths) => {
                 glint_core::host::async_runtime::spawn_blocking(move || glint_core::startup::startup_hint(paths));
             }
-            Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(self.app.clone()),
+            Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(&self.app),
         }
     }
 }

@@ -7,6 +7,7 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
+use super::tab::Rereading;
 use super::types::{
     Engine, ExplorerEvent, FailureKind, ListFailure, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
@@ -71,14 +72,14 @@ impl ArchiveProbe {
     fn core() -> Self {
         ArchiveProbe {
             progress: Arc::new(|path| {
-                let found = glint_core::archive::archive_progress(path.to_string())?;
+                let found = glint_core::archive::archive_progress(path)?;
                 Some(ArchiveRead {
                     archive: found.path,
                     done: found.done,
                     total: found.total,
                 })
             }),
-            cancel: Arc::new(|path| glint_core::archive::cancel_archive_read(path.to_string())),
+            cancel: Arc::new(glint_core::archive::cancel_archive_read),
         }
     }
 }
@@ -169,7 +170,7 @@ pub(super) fn failure_notice(
     message: &str,
     target: &str,
     tab: TabId,
-    select: &Option<Vec<String>>,
+    select: Option<&Vec<String>>,
 ) -> Option<Notice> {
     if kind == FailureKind::Cancelled {
         // Stopped reading an archive: nothing to report.
@@ -180,7 +181,7 @@ pub(super) fn failure_notice(
         return Some(Notice::ArchivePassword {
             path: target.to_string(),
             tab,
-            select: select.clone(),
+            select: select.cloned(),
             message: message.to_string(),
         });
     }
@@ -189,7 +190,7 @@ pub(super) fn failure_notice(
         return Some(Notice::NeedsSevenZip {
             path: target.to_string(),
             tab,
-            select: select.clone(),
+            select: select.cloned(),
         });
     }
     Some(Notice::CannotOpen {
@@ -334,7 +335,7 @@ impl Explorer {
         let claim = (target != THIS_PC).then(|| self.claim_prefetch(&target)).flatten();
         let source = self.source.clone();
         // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop.
-        let watch = (target != THIS_PC).then(|| self.watch_archive_reading(&target, cx));
+        let watch = (target != THIS_PC).then(|| Self::watch_archive_reading(&target, cx));
         cx.spawn(async move |this, cx| {
             let outcome = if target == THIS_PC {
                 None
@@ -357,7 +358,7 @@ impl Explorer {
             let landed = this
                 .update(cx, |this, cx| {
                     let applying = Instant::now();
-                    let landed = this.finish_navigation(id, seq, started, target, options, outcome, cx);
+                    let landed = this.finish_navigation(id, seq, started, &target, &options, outcome, cx);
                     crate::perf::say(|| {
                         format!(
                             "nav applied at={:.2} took={:.2}",
@@ -376,7 +377,7 @@ impl Explorer {
 
     /// Looks, after a moment and then every so often, whether `target` is an archive being read whole, and says
     /// how far along that is ([`ReadingNote`]) until the returned watch is finished.
-    fn watch_archive_reading(&mut self, target: &str, cx: &mut Context<Self>) -> ReadingWatch {
+    fn watch_archive_reading(target: &str, cx: &mut Context<Self>) -> ReadingWatch {
         let shown = Rc::new(Cell::new(false));
         let seen = shown.clone();
         let asked = target.to_string();
@@ -417,7 +418,7 @@ impl Explorer {
     /// Stop on the archive-reading notice: the first read of the archive `target` is in is cancelled (its
     /// listing then fails as cancelled, which says nothing), and the notice isn't shown again meanwhile. The
     /// caller takes the notice down ([`crate::startup`] does) once this has returned.
-    pub fn stop_archive_reading(&mut self, target: &str, cx: &mut Context<Self>) {
+    pub fn stop_archive_reading(target: &str, cx: &mut Context<Self>) {
         cx.default_global::<ReadingStops>().0.insert(stop_key(target));
         let probe = archive_probe(cx);
         let target = target.to_string();
@@ -439,8 +440,8 @@ impl Explorer {
         id: TabId,
         seq: u64,
         started: Instant,
-        target: String,
-        options: NavOptions,
+        target: &str,
+        options: &NavOptions,
         outcome: Option<Result<Listed, ListFailure>>,
         cx: &mut Context<Self>,
     ) -> Landed {
@@ -463,7 +464,7 @@ impl Explorer {
                     });
                     if !options.silent
                         && let Some(notice) =
-                            failure_notice(failure.kind, &failure.message, &target, id, &options.select)
+                            failure_notice(failure.kind, &failure.message, target, id, options.select.as_ref())
                     {
                         cx.emit(ExplorerEvent::Notice(notice));
                     }
@@ -621,7 +622,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::FindDropped { tab: id, was_running });
         }
         if asleep {
-            self.watch_server(id, path.clone(), cx);
+            Self::watch_server(id, path.clone(), cx);
         }
         if options.select.is_some() && !selected.is_empty() {
             self.flash_paths(selected.clone(), cx);
@@ -819,11 +820,11 @@ impl Explorer {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return;
         };
-        if let Some(waiting) = tab.rereading.as_mut() {
-            *waiting = Some(folder.to_string());
+        if !matches!(tab.rereading, Rereading::Idle) {
+            tab.rereading = Rereading::Changed(folder.to_string());
             return;
         }
-        tab.rereading = Some(None);
+        tab.rereading = Rereading::Reading;
         let reading = self.reload(Some(id), cx);
         let started = Instant::now();
         cx.spawn(async move |this, cx| {
@@ -836,15 +837,20 @@ impl Explorer {
                 .read_with(cx, |this, _| {
                     this.tabs
                         .get(&id)
-                        .and_then(|t| t.rereading.as_ref())
-                        .is_some_and(Option::is_some)
+                        .is_some_and(|t| matches!(t.rereading, Rereading::Changed(_)))
                 })
                 .unwrap_or(false);
             if again && took >= REREAD_SLOW {
                 cx.background_executor().timer((took * 10).min(REREAD_PAUSE_MAX)).await;
             }
             this.update(cx, |this, cx| {
-                let again = this.tabs.get_mut(&id).and_then(|t| t.rereading.take()).flatten();
+                let again = this
+                    .tabs
+                    .get_mut(&id)
+                    .and_then(|t| match std::mem::take(&mut t.rereading) {
+                        Rereading::Changed(folder) => Some(folder),
+                        Rereading::Idle | Rereading::Reading => None,
+                    });
                 let wanted = again.filter(|again| {
                     this.tabs
                         .get(&id)
@@ -881,7 +887,7 @@ impl Explorer {
 
     /// A share whose server doesn't answer: knocked on every few seconds while the tab shows it so, and read again as
     /// soon as it answers (asleep, it may take a minute or two to wake). Gives up after ten minutes.
-    pub fn watch_server(&mut self, id: TabId, path: String, cx: &mut Context<Self>) {
+    pub fn watch_server(id: TabId, path: String, cx: &mut Context<Self>) {
         thread_local! {
             /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough).
             static WATCHED: std::cell::RefCell<HashSet<TabId>> = std::cell::RefCell::default();
@@ -1244,19 +1250,31 @@ mod tests {
         let select = None;
         let other = FailureKind::Other;
         assert_eq!(
-            failure_notice(FailureKind::Cancelled, "cancelled", "C:\\a.zip", TabId(1), &select),
+            failure_notice(
+                FailureKind::Cancelled,
+                "cancelled",
+                "C:\\a.zip",
+                TabId(1),
+                select.as_ref()
+            ),
             None
         );
         assert!(matches!(
-            failure_notice(other, "It is password-protected", "C:\\a.zip", TabId(1), &select),
+            failure_notice(
+                other,
+                "It is password-protected",
+                "C:\\a.zip",
+                TabId(1),
+                select.as_ref()
+            ),
             Some(Notice::ArchivePassword { .. })
         ));
         assert!(matches!(
-            failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), &select),
+            failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), select.as_ref()),
             Some(Notice::NeedsSevenZip { .. })
         ));
         assert!(matches!(
-            failure_notice(other, "Access is denied", "C:\\x", TabId(1), &select),
+            failure_notice(other, "Access is denied", "C:\\x", TabId(1), select.as_ref()),
             Some(Notice::CannotOpen { .. })
         ));
     }
@@ -1318,7 +1336,7 @@ mod reading_tests {
                 .update(cx, |e, cx| e.navigate_task(ARCHIVE, NavOptions::default(), cx))
         }
 
-        fn wait(&self, cx: &mut TestAppContext, millis: u64) {
+        fn wait(cx: &mut TestAppContext, millis: u64) {
             cx.executor().advance_clock(Duration::from_millis(millis));
             cx.run_until_parked();
         }
@@ -1348,13 +1366,13 @@ mod reading_tests {
         let opening = rig.navigate(cx);
         // Not before 400 ms: a quick folder never shows it.
         rig.reading(10, 100);
-        rig.wait(cx, 300);
+        Rig::wait(cx, 300);
         assert!(rig.notes.borrow().is_empty());
-        rig.wait(cx, 150);
+        Rig::wait(cx, 150);
         assert_eq!(*rig.notes.borrow(), [progress(10, 100)]);
         // Then every 250 ms, with where it has got to.
         rig.reading(60, 100);
-        rig.wait(cx, 250);
+        Rig::wait(cx, 250);
         assert_eq!(rig.notes.borrow().last(), Some(&progress(60, 100)));
         // The folder arrives: the notice goes.
         rig.gate.close();
@@ -1368,7 +1386,7 @@ mod reading_tests {
         );
         // And nothing is looked at afterwards.
         let told = rig.notes.borrow().len();
-        rig.wait(cx, 1000);
+        Rig::wait(cx, 1000);
         assert_eq!(rig.notes.borrow().len(), told);
     }
 
@@ -1378,7 +1396,7 @@ mod reading_tests {
         let rig = rig(cx);
         let opening = rig.navigate(cx);
         // Core has no read of an archive going: nothing to say, however long it takes.
-        rig.wait(cx, 2000);
+        Rig::wait(cx, 2000);
         rig.gate.close();
         assert!(cx.foreground_executor().block_test(opening));
         assert!(rig.notes.borrow().is_empty());
@@ -1390,16 +1408,16 @@ mod reading_tests {
         let rig = rig(cx);
         let opening = rig.navigate(cx);
         rig.reading(10, 100);
-        rig.wait(cx, 450);
+        Rig::wait(cx, 450);
         assert_eq!(rig.notes.borrow().len(), 1);
         // Stop (the notice's button): core is asked to stop reading, whatever case the path is in.
         rig.explorer
-            .update(cx, |e, cx| e.stop_archive_reading(r"C:\BIG.tar.gz", cx));
+            .update(cx, |_, cx| Explorer::stop_archive_reading(r"C:\BIG.tar.gz", cx));
         cx.run_until_parked();
         assert_eq!(*rig.cancelled.lock().unwrap(), [r"C:\BIG.tar.gz"]);
         // The read winds down slowly; the notice does not come back.
         rig.reading(20, 100);
-        rig.wait(cx, 1000);
+        Rig::wait(cx, 1000);
         assert_eq!(rig.notes.borrow().len(), 1);
         // Its listing then fails as cancelled, which says nothing, and the next time starts clean.
         rig.gate.close();

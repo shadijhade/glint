@@ -347,7 +347,7 @@ fn sheet_section(group: Group, rows: &[Row], t: &theme::Tokens) -> impl IntoElem
 }
 
 /// A column of sections, with space between them.
-fn sheet_column(groups: Vec<(Group, Vec<Row>)>, t: &theme::Tokens) -> Div {
+fn sheet_column(groups: &[(Group, Vec<Row>)], t: &theme::Tokens) -> Div {
     col()
         .flex_1()
         .min_w_0()
@@ -372,8 +372,8 @@ impl Render for Shortcuts {
                 row_start()
                     .items_start()
                     .gap(space(6.))
-                    .child(sheet_column(left, &t))
-                    .child(sheet_column(right, &t)),
+                    .child(sheet_column(&left, &t))
+                    .child(sheet_column(&right, &t)),
             );
 
         col()

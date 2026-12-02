@@ -139,10 +139,10 @@ impl FileList {
             Line::Row(i) => self.row_element(frame, t, i, cx),
             Line::Header(index, header) => match frame.rows.sections() {
                 // A search's two parts: what it found by name, and inside files.
-                Some(sections) => self.section_header(frame, header, index, index == sections.inside, t, cx),
+                Some(sections) => Self::section_header(frame, header, index, index == sections.inside, t, cx),
                 None => group_header(header, index, t),
             },
-            Line::Hit(at) => self.hit_element(frame, t, line, at, cx),
+            Line::Hit(at) => Self::hit_element(frame, t, line, at, cx),
             Line::Blank => div().h(ROW_HEIGHT).into_any_element(),
         }
     }
@@ -150,7 +150,7 @@ impl FileList {
     /// A line under a file's row: a line of the file that matched the search (its number, or where it is in a
     /// document, then the line with the matches marked), or the count of the matching lines that aren't shown.
     /// Pressing it is pressing its file's row.
-    fn hit_element(&self, frame: &Frame, t: &Tokens, line: usize, at: HitLine, cx: &mut Context<Self>) -> AnyElement {
+    fn hit_element(frame: &Frame, t: &Tokens, line: usize, at: HitLine, cx: &mut Context<Self>) -> AnyElement {
         let Some((entry, hit)) = frame.rows.hit(at) else {
             return div().h(ROW_HEIGHT).into_any_element();
         };
@@ -269,7 +269,6 @@ impl FileList {
     /// by a comment or a tag), or "Inside files" with how many lines matched in how many files, a spinner and Stop
     /// while that is still being searched.
     fn section_header(
-        &self,
         frame: &Frame,
         header: &GroupHeader,
         index: usize,
@@ -440,7 +439,7 @@ impl FileList {
             .child(mark)
             .tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx));
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
-            Some(rename) => name_cell.child(self.rename_input(rename, cx)),
+            Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
             None => name_cell.child(div().min_w_0().truncate().child(name_text)),
         };
         // A comment: a small note mark after the name, which gives way before the name does.

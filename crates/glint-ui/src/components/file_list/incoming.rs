@@ -14,6 +14,7 @@ use super::lego;
 use super::pointer::layout_rows;
 use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::drops;
+use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use glint_model::file_lego::{LegoRecipe, classify_drop};
@@ -52,13 +53,6 @@ impl LegoHover {
     /// What the pill says now.
     pub fn words(&self) -> SharedString {
         lego::pill_text(&self.recipe)
-    }
-}
-
-impl FileList {
-    /// What the pill says for `recipe`.
-    pub(super) fn lego_words(&self, recipe: &LegoRecipe) -> SharedString {
-        lego::pill_text(recipe)
     }
 }
 
@@ -229,7 +223,7 @@ impl FileList {
         }
 
         if let Some((path, name, recipe)) = active_lego {
-            let words = self.lego_words(&recipe).to_string();
+            let words = lego::pill_text(&recipe).to_string();
             drops::answer(
                 cx,
                 Answer::Accept(Under {
@@ -292,6 +286,6 @@ impl FileList {
             return;
         };
         self.explorer
-            .update(cx, |explorer, cx| explorer.drop_files(paths, &dest, move_, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, move_, cx).detach());
     }
 }

@@ -210,7 +210,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     let fakes = Arc::new(Fakes::default());
     cx.update(|cx| {
         init_with(cx, disk.source());
-        persistence::init_at(cx, state_file(name));
+        persistence::init_at(cx, &state_file(name));
         tags::init_with(cx, Arc::new(NoTags(fakes.clone())));
         // Settings start with the seven labels, which would add a section to every list below: the tests of
         // labels set their own. And Quick access is a list here, each place with its tree, as these tests were
@@ -942,7 +942,7 @@ impl World {
     /// The keyboard on the tag's row, and its menu opened with the menu key.
     fn open_tag_menu_by_key(&mut self, tag: &str) {
         self.focus();
-        let ix = self.row_of(format!("t:{tag}"));
+        let ix = self.row_of(&format!("t:{tag}"));
         self.sidebar.update(&mut self.cx, |s, cx| s.set_cursor(Some(ix), cx));
         self.press("menu");
         self.frame();
@@ -1053,7 +1053,7 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
     // The keyboard walks the line of labels as it walks the tags' chips: Right from one lands on the next, Enter
     // finds it.
     w.focus();
-    let first = w.row_of("l:Important".to_string());
+    let first = w.row_of("l:Important");
     w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(first), cx));
     w.press("right");
     assert_eq!(w.cursor_row().as_deref(), Some("l:Later"));
@@ -1074,8 +1074,8 @@ fn the_mirrored_rows_of_a_label_and_a_tag_with_arabic_names_still_fill_the_sideb
     w.set_labels(vec![mark_label("مهم", 0x00ef_4444, &[])]);
     w.count_marks(&[("مهم", 2)], &[("ضريبة", 4)]);
     w.settle(|w| w.label_rows() == [("مهم".to_string(), Some(2))] && w.tag_rows().len() == 1);
-    let label_ix = w.row_of("l:مهم".to_string());
-    let tag_ix = w.row_of("t:ضريبة".to_string());
+    let label_ix = w.row_of("l:مهم");
+    let tag_ix = w.row_of("t:ضريبة");
     let english = (w.bounds_of(("label", label_ix)), w.bounds_of(("tag", tag_ix)));
     testing::set_rtl(true);
     w.frame();
@@ -1348,7 +1348,7 @@ fn arabic_names_draw_and_the_arabic_interface_mirrors(cx: &mut TestAppContext) {
 }
 
 impl World {
-    fn row_of(&mut self, key: String) -> usize {
+    fn row_of(&mut self, key: &str) -> usize {
         self.rows().iter().position(|r| r.key() == key).expect("a row")
     }
 
@@ -1400,7 +1400,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
     let mut w = world(cx, "menu-key");
     w.focus();
     assert_eq!(w.cursor_row().as_deref(), Some(&*format!("p:{HOME}")));
-    let ix = w.row_of(format!("p:{HOME}"));
+    let ix = w.row_of(&format!("p:{HOME}"));
     let row = w.bounds_of(("place", ix));
     w.press("menu");
     let asked = |w: &World| w.requests.borrow().clone();
@@ -1478,7 +1478,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     );
     let files = vec!["D:\\Inbox\\a.txt".to_string(), "D:\\Inbox\\ملف.txt".to_string()];
     let answers = DropAnswers::default();
-    let docs = w.row_of(format!("p:{DOCS}"));
+    let docs = w.row_of(&format!("p:{DOCS}"));
     // Over Documents: the drag says where it goes, and the row is lit.
     w.drag_over(&answers, &files, ("place", docs), DropEffect::Copy);
     match answers.get() {
@@ -1507,11 +1507,11 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     w.focus();
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
-    let pictures = w.row_of(format!("f:{HOME}\\Pictures"));
+    let pictures = w.row_of(&format!("f:{HOME}\\Pictures"));
     w.drag_over(&answers, &files, ("folder", pictures), DropEffect::Copy);
     assert!(matches!(answers.get(), Answer::Accept(u) if u.name == "Pictures"));
     let home_files = vec![format!("{HOME}\\readme.txt")];
-    let home = w.row_of(format!("p:{HOME}"));
+    let home = w.row_of(&format!("p:{HOME}"));
     w.drag_over(&answers, &home_files, ("place", home), DropEffect::Copy);
     assert_eq!(answers.get(), Answer::Refuse, "already in Home");
     assert_eq!(w.lit(), None);
@@ -1530,13 +1530,13 @@ fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext)
         ("p:shell:Gallery", "place"),
         ("h:This PC", "heading"),
     ] {
-        let ix = w.row_of(key.to_string());
+        let ix = w.row_of(key);
         w.drag_over(&answers, &files, (id, ix), DropEffect::Copy);
         assert_eq!(answers.get(), Answer::Refuse, "{key}");
         assert_eq!(w.lit(), None, "{key}");
     }
     // The Recycle Bin always moves.
-    let bin = w.row_of(format!("p:{}", glint_model::paths::RECYCLE_BIN));
+    let bin = w.row_of(&format!("p:{}", glint_model::paths::RECYCLE_BIN));
     w.drag_over(&answers, &files, ("place", bin), DropEffect::Copy);
     assert!(matches!(answers.get(), Answer::Accept(u) if u.always_move && u.name == "Recycle Bin"));
     // A drop on the Recycle Bin recycles them.
@@ -1905,13 +1905,13 @@ impl World {
 
     /// Where the element `kind` of the row with `key` is drawn.
     fn drawn(&mut self, kind: &'static str, key: &str) -> Bounds<Pixels> {
-        let ix = self.row_of(key.to_string());
+        let ix = self.row_of(key);
         self.bounds_of((kind, ix))
     }
 
     fn cursor_on(&mut self, key: &str) {
         self.focus();
-        let ix = self.row_of(key.to_string());
+        let ix = self.row_of(key);
         self.sidebar.update(&mut self.cx, |s, cx| s.set_cursor(Some(ix), cx));
     }
 }

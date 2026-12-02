@@ -10,8 +10,8 @@
 //!    `folder` is any string that names what the view shows (the explorer tab's `view_key()`); `want` says what
 //!    to read ([`Want`]). Asking again for what is read, or being read, costs a lookup and nothing else, and the
 //!    reads of one frame go out together (a batch of tags, a batch of media details).
-//! 3. Draw from what is kept: [`RowFacts::tags_of`], [`RowFacts::media_of`] (`None` while unread: draw nothing) and,
-//!    for a media column, [`media_cells`].
+//! 3. Draw from what is kept: [`RowFacts::tags_of`], [`RowFacts::media_of`] (`MediaState::Unread` while unread: draw
+//!    nothing) and, for a media column, [`media_cells`].
 //!
 //! The list uses it first; the grid will use it for its tiles' dots, and needs nothing from the list.
 //!
@@ -658,11 +658,15 @@ impl RowFacts {
         self.queue(Vec::new(), whole, Vec::new(), cx);
     }
 
-    /// What `entry` says of itself, as read for its current version: None while unread (draw nothing), Some(None)
-    /// for a file that says nothing.
-    pub fn media_of(&self, folder: &str, entry: &FileEntry) -> Option<Option<&MediaFacts>> {
-        let read = self.stores.get(folder)?.media.get(&entry.path)?;
-        (read.modified == entry.modified).then_some(read.facts.as_ref())
+    /// What `entry` says of itself, as read for its current version.
+    pub fn media_of(&self, folder: &str, entry: &FileEntry) -> MediaState<'_> {
+        let Some(read) = self.stores.get(folder).and_then(|store| store.media.get(&entry.path)) else {
+            return MediaState::Unread;
+        };
+        if read.modified != entry.modified {
+            return MediaState::Unread;
+        }
+        read.facts.as_ref().map_or(MediaState::Silent, MediaState::Said)
     }
 
     /// The marks read for these paths in any folder, by path in lower case. Paths not read are left out.
@@ -828,6 +832,24 @@ pub fn try_shared(cx: &App) -> Option<Entity<RowFacts>> {
 
 // ---- What the media columns say ---------------------------------------------------------------------------
 
+/// What reading a file's media facts came to.
+#[derive(Clone, Copy, Debug)]
+pub enum MediaState<'a> {
+    /// Not read yet, or read for an older version of the file: draw nothing.
+    Unread,
+    /// Read, and the file says nothing.
+    Silent,
+    /// Read, and this is what it says.
+    Said(&'a MediaFacts),
+}
+
+impl MediaState<'_> {
+    /// Whether the file has been read.
+    pub fn is_read(self) -> bool {
+        !matches!(self, Self::Unread)
+    }
+}
+
 /// What a row's media cells say, all empty while unread.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MediaCells {
@@ -862,17 +884,20 @@ pub fn duration_text(facts: &MediaFacts) -> String {
     }
 }
 
-/// What the media cells of `entry` say, given what was read of it (`media_of`): empty while `read` is None and
+/// What the media cells of `entry` say, given what was read of it (`media_of`): empty while `read` is `Unread` and
 /// for folders. The date is written in the interface's language.
-pub fn media_cells(entry: &FileEntry, read: Option<Option<&MediaFacts>>) -> MediaCells {
+pub fn media_cells(entry: &FileEntry, read: MediaState<'_>) -> MediaCells {
     if entry.dir {
         return MediaCells::default();
     }
-    let facts = read.flatten();
+    let facts = match read {
+        MediaState::Said(facts) => Some(facts),
+        MediaState::Unread | MediaState::Silent => None,
+    };
     let says = facts.and_then(|facts| facts.taken).filter(|&ms| ms != 0);
     // A picture that doesn't say shows when it was modified, once its file has been read.
     let shown =
-        says.or_else(|| (read.is_some() && can_be_taken(entry) && entry.modified != 0).then_some(entry.modified));
+        says.or_else(|| (read.is_read() && can_be_taken(entry) && entry.modified != 0).then_some(entry.modified));
     let taken_title = match (says, shown) {
         (Some(ms), _) => Some(t!("Taken {date}", date = format_full_date(ms)).to_string()),
         (None, Some(ms)) => Some(
@@ -1189,9 +1214,13 @@ mod tests {
     #[test]
     fn cells_are_empty_until_read_and_a_picture_falls_back_to_its_modified_date() {
         let picture = file("C:\\p", "a.jpg", 1, 1_700_000_000_000);
-        assert_eq!(media_cells(&picture, None), MediaCells::default(), "unread");
+        assert_eq!(
+            media_cells(&picture, MediaState::Unread),
+            MediaCells::default(),
+            "unread"
+        );
         // Read, and the file says nothing: the modified date, muted, with the reason as its title.
-        let silent = media_cells(&picture, Some(None));
+        let silent = media_cells(&picture, MediaState::Silent);
         assert_eq!(silent.taken, format_date(1_700_000_000_000, None, i18n::language()));
         assert!(!silent.taken_says);
         assert!(
@@ -1210,7 +1239,7 @@ mod tests {
             album: Some("Dawn".into()),
             ..MediaFacts::default()
         };
-        let cells = media_cells(&picture, Some(Some(&said)));
+        let cells = media_cells(&picture, MediaState::Said(&said));
         assert_eq!(cells.taken, format_date(1_600_000_000_000, None, i18n::language()));
         assert!(cells.taken_says);
         assert!(cells.taken_title.as_deref().is_some_and(|t| t.starts_with("Taken ")));
@@ -1220,9 +1249,9 @@ mod tests {
         );
         // A song has no date to fall back to; a folder says nothing at all.
         let song = file("C:\\p", "a.mp3", 1, 1_700_000_000_000);
-        assert_eq!(media_cells(&song, Some(None)).taken, "");
+        assert_eq!(media_cells(&song, MediaState::Silent).taken, "");
         assert_eq!(
-            media_cells(&folder("C:\\p", "d"), Some(Some(&said))),
+            media_cells(&folder("C:\\p", "d"), MediaState::Said(&said)),
             MediaCells::default()
         );
     }
@@ -1307,7 +1336,7 @@ mod tests {
             f.ask(DIR, list.iter(), want_all(), cx);
         });
         fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0004.jpg", &[]));
-        fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.media_of(DIR, &list[4]).is_some()));
+        fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.media_of(DIR, &list[4]).is_read()));
         assert_eq!(tags.calls().len(), 1, "one call for the five");
         assert_eq!(tags.calls()[0].len(), 5);
         assert_eq!(media.calls().len(), 1);
@@ -1315,7 +1344,7 @@ mod tests {
         facts.read_with(cx, |f, _| {
             assert_eq!(f.tags_of(DIR, "C:\\x\\nope.jpg"), None, "never asked for");
             assert!(
-                f.media_of(DIR, &list[0]).is_some_and(|facts| facts.is_none()),
+                matches!(f.media_of(DIR, &list[0]), MediaState::Silent),
                 "read: says nothing"
             );
         });
@@ -1414,10 +1443,10 @@ mod tests {
             media: Media::All,
         };
         facts.update(cx, |f, cx| f.ask(DIR, list.iter(), want, cx));
-        fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.media_of(DIR, &list[0]).is_some()));
+        fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.media_of(DIR, &list[0]).is_read()));
         // Saved again: the read is for the old version, so it is unread until the new one is.
         list[0].modified += 5;
-        facts.read_with(cx, |f, _| assert!(f.media_of(DIR, &list[0]).is_none()));
+        facts.read_with(cx, |f, _| assert!(!f.media_of(DIR, &list[0]).is_read()));
         facts.update(cx, |f, cx| f.ask(DIR, list.iter(), want, cx));
         fake::settle(cx, |_| media.paths_read() == 2);
         assert_eq!(tags.calls().len(), 0, "tags were not wanted");

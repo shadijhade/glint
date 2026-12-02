@@ -4,6 +4,7 @@
 use super::{FileList, FileListEvent, Frame, Resize, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
 use crate::components::preview;
+use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
@@ -26,13 +27,13 @@ const EDGE_OUTSET: f32 = 2.5;
 impl FileList {
     /// The header row: the Name button, where each item is (in a list of items from many folders), and a
     /// button for each column, in the widths the rows use.
-    pub(super) fn header_row(&self, frame: &Frame, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn header_row(frame: &Frame, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let sort = view.sort;
         let mut cells: Vec<AnyElement> = Vec::new();
         for track in &frame.tracks {
             match *track {
                 Track::Name => cells.push(
-                    self.sort_cell(SortKey::Name, t!("Name"), sort, None, None, t, cx)
+                    Self::sort_cell(SortKey::Name, &t!("Name"), sort, None, None, t, cx)
                         .flex_1()
                         .min_w_0()
                         .test_support()
@@ -68,7 +69,7 @@ impl FileList {
                         i18n::translate(def.label)
                     };
                     cells.push(
-                        self.sort_cell(def.sort, label, sort, Some((id, def.width)), Some(width), t, cx)
+                        Self::sort_cell(def.sort, &label, sort, Some((id, def.width)), Some(width), t, cx)
                             .when(def.end, Styled::justify_end)
                             .test_support()
                             .into_any_element(),
@@ -103,14 +104,9 @@ impl FileList {
 
     /// A header cell: a button that sorts by `key`, with the arrow when it is the sort, and the edge that
     /// resizes the column when it is one.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "independent properties of one header cell: key, label, sort state, column and width"
-    )]
     fn sort_cell(
-        &self,
         key: SortKey,
-        label: SharedString,
+        label: &SharedString,
         sort: Sort,
         column: Option<(ColumnId, Column)>,
         width: Option<Pixels>,
@@ -145,7 +141,7 @@ impl FileList {
             cell = cell.w(width).flex_none();
         }
         if let Some((id, name)) = column {
-            cell = cell.child(self.column_edge(id, name, label, t, cx));
+            cell = cell.child(Self::column_edge(id, name, label, t, cx));
         }
         cell
     }
@@ -153,10 +149,9 @@ impl FileList {
     /// The edge between a column and the one before it: dragged towards the start edge the column widens, a
     /// double-click gives it its usual width back.
     fn column_edge(
-        &self,
         id: ColumnId,
         name: Column,
-        label: SharedString,
+        label: &SharedString,
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -267,7 +262,7 @@ impl FileList {
     }
 
     /// What the header's menu is made of, taken now so the menu can be built later.
-    fn header_menu_data(&self, view: &TabView) -> HeaderMenu {
+    fn header_menu_data(view: &TabView) -> HeaderMenu {
         HeaderMenu {
             columns: view.columns.clone(),
             sort: view.sort,
@@ -298,7 +293,7 @@ impl FileList {
         }
         let Some(view) = self.read_tab(cx) else { return };
         self.close_header_menu(false, window, cx);
-        let data = self.header_menu_data(&view);
+        let data = Self::header_menu_data(&view);
         let (nodes, picks) = data.nodes();
         let nodes = visible_items(nodes);
         let focus = window.focused(cx);
@@ -381,7 +376,7 @@ impl FileList {
             }
             HeaderPick::LikeOthers => cx.emit(FileListEvent::ResetFolderView),
             HeaderPick::Group(by) => {
-                self.explorer.update(cx, |explorer, cx| explorer.set_group(by, cx));
+                self.explorer.update(cx, |_, cx| Explorer::set_group(by, cx));
             }
             HeaderPick::Sort { key, column } => {
                 if data.sort.key != key {

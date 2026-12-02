@@ -36,20 +36,20 @@ pub fn listed(cx: &App) -> Vec<Listed> {
         .map(|w| Listed {
             id: w.id.clone(),
             name: w.name.clone(),
-            current: layout.as_ref().is_some_and(|now| same_layout(w, now)),
+            current: same_layout(w, &layout),
         })
         .collect()
 }
 
 /// The window's layout now, as a workspace without a name.
-fn layout_now(cx: &App) -> Option<Workspace> {
+fn layout_now(cx: &App) -> Workspace {
     let (session, scrolls) = explorer(cx).read(cx).workspace_layout();
-    Some(Workspace {
+    Workspace {
         session,
         scrolls,
         dual_split: state::settings(cx).dual_split,
         ..Default::default()
-    })
+    }
 }
 
 /// Whether `saved` is what `now` shows: the same tabs, folders, views, panes and split. Where lists were
@@ -61,7 +61,7 @@ fn same_layout(saved: &Workspace, now: &Workspace) -> bool {
 /// Keeps the window's layout under `name` (a name already used is replaced). The id, or `None` for a name with
 /// nothing in it or when there are too many already.
 pub fn save_as(name: &str, cx: &mut App) -> Option<String> {
-    let layout = layout_now(cx)?;
+    let layout = layout_now(cx);
     let mut saved = None;
     persistence::update_app(cx, |app| saved = app.save_workspace(name, layout));
     saved

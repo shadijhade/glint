@@ -549,9 +549,9 @@ fn batch(
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
-pub fn apply(plan: ImportPlan, progress: &Channel<Progress>) -> ImportReport {
+pub fn apply(plan: &ImportPlan, progress: &Channel<Progress>) -> ImportReport {
     let data = crate::tools::data_dir();
-    real(|w| import_in(&plan, Some(progress), data.as_deref(), w))
+    real(|w| import_in(plan, Some(progress), data.as_deref(), w))
 }
 
 fn import_in(plan: &ImportPlan, progress: Option<&Channel<Progress>>, data: Option<&Path>, w: &World) -> ImportReport {

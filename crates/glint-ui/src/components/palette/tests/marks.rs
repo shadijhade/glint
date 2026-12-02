@@ -172,8 +172,8 @@ fn each_command_runs_what_it_names_on_the_selected_paths() {
 }
 
 /// Opens the palette over `inputs` (as `open_with` does over what it reads).
-fn open_over(w: &mut World, inputs: Inputs, labels: Vec<String>) {
-    let sources: Sources = w.sources();
+fn open_over(w: &mut World, inputs: Inputs, labels: &[String]) {
+    let sources: Sources = World::sources();
     w.cx.update(|window, cx| {
         super::super::keys::ensure_bound(cx);
         let view = cx.new(|cx| Palette::new(inputs, sources, window, cx));
@@ -182,7 +182,7 @@ fn open_over(w: &mut World, inputs: Inputs, labels: Vec<String>) {
     });
     w.cx.run_until_parked();
     // What came back from the background (the tools) listed the commands again, without the labels.
-    w.give_labels(&labels);
+    w.give_labels(labels);
 }
 
 impl World {
@@ -205,7 +205,7 @@ fn an_arabic_label_is_listed_found_by_typing_it_and_mirrors_like_the_other_rows(
     let _guard = testing::lock();
     let mut w = world(cx, "marks-arabic");
     testing::set_rtl(true);
-    open_over(&mut w, inputs(), names(&["عاجل", "Orange"]));
+    open_over(&mut w, inputs(), &names(&["عاجل", "Orange"]));
     let data = commands::rank(&commands::all_with(&inputs(), &names(&["عاجل", "Orange"])), "عاجل");
     assert_eq!(data[0].label.as_ref(), "Label: عاجل", "data level");
     w.give_labels(&names(&["عاجل", "Orange"]));

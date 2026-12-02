@@ -572,7 +572,7 @@ impl TextPane {
     // ---- Drawing: the rows -------------------------------------------------------------------------------
 
     /// The list's line `vix`.
-    fn row(&mut self, vix: usize, frame: &Frame, cx: &mut Context<Self>) -> AnyElement {
+    fn row(vix: usize, frame: &Frame, cx: &mut Context<Self>) -> AnyElement {
         let t = &frame.t;
         match frame.items.get(vix).copied() {
             None => div().into_any_element(),
@@ -603,8 +603,8 @@ impl TextPane {
             Some(Item::Row { row: row_ix, block }) => {
                 let [l, r] = frame.analysis.compare.rows.get(row_ix).copied().unwrap_or([None, None]);
                 let current = block.is_some() && block == frame.at;
-                let left = self.half(vix, 0, l, block, frame, cx);
-                let right = self.half(vix, 1, r, block, frame, cx);
+                let left = Self::half(vix, 0, l, block, frame, cx);
+                let right = Self::half(vix, 1, r, block, frame, cx);
                 let describe = |side: usize, line: Option<u32>| -> String {
                     match line.and_then(|n| frame.analysis.lines(side).get(n as usize).map(|text| (n, text))) {
                         Some((n, text)) => format!("{}: {}", n + 1, clipped(text, 120)),
@@ -649,7 +649,6 @@ impl TextPane {
 
     /// One half of a row: the line number and the line, tinted when it changed, with its changed words marked.
     fn half(
-        &mut self,
         vix: usize,
         side: usize,
         line: Option<u32>,
@@ -733,9 +732,9 @@ impl TextPane {
     pub(super) fn centered(
         id: &'static str,
         role: Role,
-        text: SharedString,
+        text: &SharedString,
         t: &theme::Tokens,
-    ) -> impl IntoElement + ParentElement {
+    ) -> impl IntoElement + ParentElement + use<> {
         col()
             .id(id)
             .role(role)
@@ -1227,11 +1226,11 @@ impl Render for TextPane {
         let analysis = self.analysis.clone();
 
         let body: AnyElement = match (state, analysis) {
-            (State::Failed(reason), _) => Self::centered("compare-error", Role::Alert, reason.clone(), &t)
+            (State::Failed(reason), _) => Self::centered("compare-error", Role::Alert, &reason, &t)
                 .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
                 .child(reason)
                 .into_any_element(),
-            (_, None) => Self::centered("compare-loading", Role::Status, t!("Comparing the files…"), &t)
+            (_, None) => Self::centered("compare-loading", Role::Status, &t!("Comparing the files…"), &t)
                 .child(Spinner::new().color(t.primary))
                 .into_any_element(),
             (_, Some(analysis)) if analysis.compare.binary || analysis.compare.too_big => {
@@ -1240,7 +1239,7 @@ impl Render for TextPane {
                 } else {
                     t!("Too big to compare as text here (over 8 MB).")
                 };
-                Self::centered("compare-binary", Role::Status, text.clone(), &t)
+                Self::centered("compare-binary", Role::Status, &text, &t)
                     .child(icon(IconName::Binary).size_10())
                     .child(text)
                     .child(
@@ -1266,8 +1265,8 @@ impl Render for TextPane {
                 let list = uniform_list(
                     "compare-rows",
                     frame.items.len(),
-                    cx.processor(move |this, range: Range<usize>, _, cx| {
-                        range.map(|vix| this.row(vix, &list_frame, cx)).collect::<Vec<_>>()
+                    cx.processor(move |_, range: Range<usize>, _, cx| {
+                        range.map(|vix| Self::row(vix, &list_frame, cx)).collect::<Vec<_>>()
                     }),
                 )
                 .track_scroll(&self.scroll)

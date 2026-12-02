@@ -31,6 +31,14 @@ pub fn clean_name(name: &str) -> Option<Result<&str, ()>> {
     Some(Ok(trimmed))
 }
 
+/// What follows a rename.
+enum AfterRename {
+    /// Nothing: Enter closed the box.
+    Nothing,
+    /// A Tab rename: the box opens on the next item (`Some`), or closes (`None`).
+    Step(Option<String>),
+}
+
 impl Explorer {
     /// Puts `path` in the rename box, and makes it the whole selection, the focus and the anchor.
     fn start_renaming(&mut self, tab: TabId, path: &str, cx: &mut Context<Self>) {
@@ -61,7 +69,7 @@ impl Explorer {
             return;
         };
         if tab.archive().is_some() {
-            self.read_only_notice(Some(id), cx);
+            Self::read_only_notice(cx);
             return;
         }
         if tab.is_closed() {
@@ -69,7 +77,7 @@ impl Explorer {
             return;
         }
         if tab.is_recycle_bin() {
-            self.recycled_notice(cx);
+            Self::recycled_notice(cx);
             return;
         }
         if path.is_none() {
@@ -134,7 +142,7 @@ impl Explorer {
             return Task::ready(false);
         };
         self.tab_changed(tab, cx);
-        self.rename_to(tab, renaming, name, None, cx)
+        self.rename_to(tab, &renaming, name, AfterRename::Nothing, cx)
     }
 
     /// Whether a rename started with Tab is still being done in the tab (the box has nothing more to say).
@@ -162,7 +170,7 @@ impl Explorer {
             .and_then(|at| t.rows.get(at))
             .map(|e| e.path.clone());
         self.update_tab(tab, |t| t.rename_busy = true);
-        self.rename_to(tab, renaming, name, Some(next), cx)
+        self.rename_to(tab, &renaming, name, AfterRename::Step(next), cx)
     }
 
     /// Opens the box on `next` (when it is still shown), or closes it, once a Tab rename is over. Escape pressed
@@ -187,9 +195,9 @@ impl Explorer {
     fn rename_to(
         &mut self,
         tab: TabId,
-        renaming: String,
+        renaming: &str,
         name: &str,
-        then: Option<Option<String>>,
+        then: AfterRename,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         let entry = self.tabs.get(&tab).and_then(|t| {
@@ -200,7 +208,7 @@ impl Explorer {
             entries.iter().find(|e| e.path == renaming).cloned()
         });
         let Some(entry) = entry else {
-            if then.is_some() {
+            if matches!(then, AfterRename::Step(_)) {
                 self.update_tab(tab, |t| {
                     t.renaming = None;
                     t.rename_busy = false;
@@ -211,13 +219,13 @@ impl Explorer {
         };
         // A Tab rename that can't happen leaves the box as it is, to be fixed or escaped.
         let refused = |this: &mut Self| {
-            if then.is_some() {
+            if matches!(then, AfterRename::Step(_)) {
                 this.update_tab(tab, |t| t.rename_busy = false);
             }
             Task::ready(false)
         };
         if is_archived(&entry) {
-            self.read_only_notice(Some(tab), cx);
+            Self::read_only_notice(cx);
             return refused(self);
         }
         if is_closed(&entry) {
@@ -225,7 +233,7 @@ impl Explorer {
             return refused(self);
         }
         if is_recycled(&entry) {
-            self.recycled_notice(cx);
+            Self::recycled_notice(cx);
             return refused(self);
         }
         let trimmed = match clean_name(name) {
@@ -237,11 +245,11 @@ impl Explorer {
             // Nothing to rename to (empty, or the name it has): a Tab goes on to the next item.
             _ => {
                 return match then {
-                    Some(next) => {
+                    AfterRename::Step(next) => {
                         self.finish_step(tab, next, cx);
                         Task::ready(true)
                     }
-                    None => Task::ready(false),
+                    AfterRename::Nothing => Task::ready(false),
                 };
             }
         };
@@ -251,7 +259,7 @@ impl Explorer {
                 name: trimmed.clone(),
             };
             let failed = |this: &gpui_kit::WeakEntity<Self>, cx: &mut gpui_kit::AsyncApp| {
-                if then.is_some() {
+                if matches!(then, AfterRename::Step(_)) {
                     this.update(cx, |this, _| this.update_tab(tab, |t| t.rename_busy = false))
                         .ok();
                 }
@@ -279,7 +287,7 @@ impl Explorer {
                     if let Some(navigation) = shown {
                         navigation.await;
                     }
-                    if let Some(next) = then {
+                    if let AfterRename::Step(next) = then {
                         this.update(cx, |this, cx| this.finish_step(tab, next, cx)).ok();
                     }
                     true

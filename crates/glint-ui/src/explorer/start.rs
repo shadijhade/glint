@@ -53,7 +53,7 @@ impl Explorer {
                 this.known = known.into();
                 this.push_gallery_folders(cx);
                 cx.emit(ExplorerEvent::KnownFoldersChanged);
-                this.begin(launch, cx)
+                this.begin(&launch, cx)
             });
             let Ok(opened) = opened else {
                 return;
@@ -94,7 +94,7 @@ impl Explorer {
     }
 
     /// Sets up the tabs the app starts with, and says which folders to open (the first half of `init`).
-    fn begin(&mut self, launch: Vec<LaunchTarget>, cx: &mut Context<Self>) -> Start {
+    fn begin(&mut self, launch: &[LaunchTarget], cx: &mut Context<Self>) -> Start {
         let prefs = Prefs::read(cx);
         let home = self.home_folder().to_string();
         let session = self.memory.session().cloned();
@@ -103,7 +103,7 @@ impl Explorer {
             _ => false,
         };
         let start = if restored {
-            let last = self.place_outside_tabs(&launch, true);
+            let last = self.place_outside_tabs(launch, true);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())
         } else if let Some((first, rest)) = launch.split_first() {

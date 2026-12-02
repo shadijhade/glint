@@ -6,7 +6,7 @@ use super::analysis::{
     marks, matching_rows, visible_index_of, visible_items,
 };
 use super::backend::{Backend, BytesWindow, Fut, Side, is_picture};
-use super::bytes::BytesPane;
+use super::bytes::{BytesPane, First};
 use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
@@ -996,7 +996,7 @@ fn the_bytes_view_goes_to_each_difference_in_turn(cx: &mut TestAppContext) {
     settle(&mut visual, "the first difference", |cx| {
         pane.read_with(cx, |p, _| p.shown_offset().is_some())
     });
-    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), Some(Some(0x20)));
+    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), First::At(0x20));
     assert_eq!(pane.read_with(&visual, |p, _| p.shown_offset()), Some(0x20));
     assert!(has(&mut visual, "At 0x00000020"));
     // The row of it is drawn, labelled with its offset and both sides' bytes.
@@ -1046,7 +1046,7 @@ fn the_bytes_view_says_when_they_are_the_same_and_goes_to_an_offset(cx: &mut Tes
     let (_dialog, pane) = open_bytes(&mut visual, &fake);
     settle(&mut visual, "the verdict", |cx| has(cx, "The same, byte for byte"));
     assert_eq!(role_of(&mut visual, "The same, byte for byte"), Some(Role::Status));
-    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), Some(None));
+    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), First::Same);
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("compare-bytes-next").disabled(), Some(true));

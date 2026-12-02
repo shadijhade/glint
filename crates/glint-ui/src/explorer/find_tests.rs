@@ -66,7 +66,7 @@ impl Rig {
     fn find(&self, cx: &mut TestAppContext, query: &str) {
         let task = self
             .explorer
-            .update(cx, |e, cx| e.run_find(query, Wider::default(), cx));
+            .update(cx, |e, cx| e.run_find(query, &Wider::default(), cx));
         cx.foreground_executor().block_test(task);
     }
 
@@ -74,7 +74,7 @@ impl Rig {
     fn start(&self, cx: &mut TestAppContext, query: &str) -> gpui_kit::Task<()> {
         let task = self
             .explorer
-            .update(cx, |e, cx| e.run_find(query, Wider::default(), cx));
+            .update(cx, |e, cx| e.run_find(query, &Wider::default(), cx));
         cx.run_until_parked();
         task
     }
@@ -377,7 +377,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
 
     // Another scope starts empty.
     r.find(cx, "report");
-    let task = r.run(cx, |e, cx| e.run_find("report", Wider::in_scope("C:\\b"), cx));
+    let task = r.run(cx, |e, cx| e.run_find("report", &Wider::in_scope("C:\\b"), cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.names(cx), ["report2.pdf"]);
     assert_eq!(r.run_of(cx).expect("a search").scope, "C:\\b");
@@ -466,7 +466,7 @@ fn clearing_the_search_cancels_it_and_empties_the_filter(cx: &mut TestAppContext
     assert_eq!(r.disk.cancelled().len(), 1);
     // And an empty query is clearing.
     r.find(cx, "notes");
-    r.run(cx, |e, cx| e.run_find("  ", Wider::default(), cx).detach());
+    r.run(cx, |e, cx| e.run_find("  ", &Wider::default(), cx).detach());
     assert!(r.run_of(cx).is_none());
 }
 
@@ -616,7 +616,7 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     assert_eq!(run.entries.len(), 1);
 
     let wider = Wider::in_scope("C:\\").without_limit().skipping_nothing();
-    let task = r.run(cx, |e, cx| e.run_find("report", wider, cx));
+    let task = r.run(cx, |e, cx| e.run_find("report", &wider, cx));
     cx.foreground_executor().block_test(task);
     let call = r.disk.finds().pop().expect("a search was started");
     assert_eq!(call.options.max_results, None);
@@ -634,7 +634,7 @@ fn nothing_is_searched_below_the_recycle_bin(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, glint_model::paths::RECYCLE_BIN);
-    let task = r.run(cx, |e, cx| e.run_find("report", Wider::default(), cx));
+    let task = r.run(cx, |e, cx| e.run_find("report", &Wider::default(), cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.found_events(), [FindNotice::NothingBelowRecycleBin]);
     assert_eq!(r.disk.finds(), []);
@@ -1005,7 +1005,7 @@ mod in_comments {
         let live = r.disk.live_find(query);
         let task = r.explorer.update(cx, |e, cx| {
             e.set_filter(query, None, cx);
-            e.run_find(query, Wider::default().names_only(), cx)
+            e.run_find(query, &Wider::default().names_only(), cx)
         });
         cx.run_until_parked();
         (live, task)
@@ -1128,7 +1128,7 @@ mod in_comments {
         let live = r.disk.live_find("lacp");
         let waiting = r.explorer.update(cx, |e, cx| {
             e.set_filter("lacp", None, cx);
-            e.run_find("lacp", Wider::default(), cx)
+            e.run_find("lacp", &Wider::default(), cx)
         });
         cx.run_until_parked();
         for event in batch(&[(BOND, 2)], &[NOTES, BOND]) {
@@ -1250,7 +1250,7 @@ mod in_comments {
         live.try_send(finished(2)).expect("open");
         cx.foreground_executor().block_test(waiting);
         settle(cx, |cx| r.lines(cx).iter().any(|line| line == "  LACP rate fast"));
-        r.explorer.update(cx, |e, cx| e.set_group(GroupBy::Type, cx));
+        r.explorer.update(cx, |_, cx| Explorer::set_group(GroupBy::Type, cx));
         cx.run_until_parked();
         let lines = r.lines(cx);
         assert!(

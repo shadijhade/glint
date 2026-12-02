@@ -264,15 +264,15 @@ fn kinds_know_what_they_find() {
 fn requests_follow_the_options() {
     let o = Options::default();
     assert_eq!(o.at_least, GB);
-    assert_eq!(request_for(Kind::Big, &o), Mode::Big { at_least: GB });
+    assert_eq!(request_for(Kind::Big, o), Mode::Big { at_least: GB });
     let bigger = Options { at_least: SIZES[4] };
-    assert_eq!(request_for(Kind::Big, &bigger), Mode::Big { at_least: 10 * GB });
+    assert_eq!(request_for(Kind::Big, bigger), Mode::Big { at_least: 10 * GB });
     for (kind, mode) in [
         (Kind::Junk, Mode::Junk),
         (Kind::Empty, Mode::Empty),
         (Kind::Temporary, Mode::Temporary),
     ] {
-        assert_eq!(request_for(kind, &o), mode);
+        assert_eq!(request_for(kind, o), mode);
     }
 }
 
@@ -403,7 +403,7 @@ fn the_badge_says_it_the_way_each_kind_does() {
     );
     assert_eq!(Kind::Big.badge(&scan), format!("{} in big files", format_size(3 * MB)));
     assert_eq!(
-        Kind::Big.nothing_found(&Options::default()),
+        Kind::Big.nothing_found(Options::default()),
         format!("No files of {} or more here", format_size(GB))
     );
 }

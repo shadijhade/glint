@@ -595,7 +595,7 @@ impl PreviewPane {
                                 .map(crate::components::status_bar::summary::selected_paths)
                                 .unwrap_or_default();
                             if !paths.is_empty() {
-                                batch_rename::open(window, cx, paths);
+                                batch_rename::open(window, cx, &paths);
                             }
                         }),
                 )

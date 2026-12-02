@@ -161,7 +161,7 @@ pub fn quick_dialog() -> bool {
 }
 
 /// Puts the file dialog quick search was summoned over in `folder`; false when there was none.
-pub fn quick_jump(folder: String) -> Result<bool, Error> {
+pub fn quick_jump(folder: &str) -> Result<bool, Error> {
     let dialog = DIALOG.swap(0, Ordering::SeqCst);
     if dialog == 0 {
         return Ok(false);
@@ -170,7 +170,7 @@ pub fn quick_jump(folder: String) -> Result<bool, Error> {
     if !win::is_file_dialog(hwnd) {
         return Ok(false);
     }
-    win::jump(hwnd, &folder)?;
+    win::jump(hwnd, folder)?;
     Ok(true)
 }
 

@@ -291,7 +291,7 @@ impl PicturesPane {
     }
 
     /// A frame the pictures are drawn in, on a muted ground.
-    fn frame(&self, t: &theme::Tokens) -> Div {
+    fn frame(t: &theme::Tokens) -> Div {
         div()
             .relative()
             .flex_1()
@@ -304,11 +304,11 @@ impl PicturesPane {
     /// A picture that isn't there (yet): a spinner, or why not.
     fn missing(&self, n: usize, t: &theme::Tokens) -> AnyElement {
         match &self.pictures[n] {
-            Loaded::Failed(reason) => TextPane::centered("compare-picture-failed", Role::Alert, reason.clone(), t)
+            Loaded::Failed(reason) => TextPane::centered("compare-picture-failed", Role::Alert, reason, t)
                 .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
                 .child(reason.clone())
                 .into_any_element(),
-            _ => TextPane::centered("compare-picture-loading", Role::Status, t!("Loading…"), t)
+            _ => TextPane::centered("compare-picture-loading", Role::Status, &t!("Loading…"), t)
                 .child(Spinner::new().color(t.primary))
                 .into_any_element(),
         }
@@ -317,7 +317,7 @@ impl PicturesPane {
     /// A step button for a percentage.
     fn stepper(
         id: &'static str,
-        label: SharedString,
+        label: &SharedString,
         value: u32,
         max: u32,
         cx: &mut Context<Self>,
@@ -391,7 +391,7 @@ impl Render for PicturesPane {
             PictureMode::Swipe => Some(
                 Self::stepper(
                     "compare-swipe",
-                    t!("Where the swipe is"),
+                    &t!("Where the swipe is"),
                     self.amount,
                     100,
                     cx,
@@ -405,7 +405,7 @@ impl Render for PicturesPane {
             PictureMode::Onion => Some(
                 Self::stepper(
                     "compare-onion",
-                    t!("How much of the second shows"),
+                    &t!("How much of the second shows"),
                     self.amount,
                     100,
                     cx,
@@ -443,7 +443,7 @@ impl Render for PicturesPane {
                 .gap(space(2.))
                 .child(Self::stepper(
                     "compare-tolerance",
-                    t!("Pixel difference tolerance"),
+                    &t!("Pixel difference tolerance"),
                     self.tolerance,
                     50,
                     cx,
@@ -540,9 +540,7 @@ impl Render for PicturesPane {
             (PictureMode::Side, a, b) => row()
                 .size_full()
                 .children([(0, a), (1, b)].map(|(n, image)| {
-                    let frame = self
-                        .frame(&t)
-                        .when(n == 1, |this| this.border_l_1().border_color(t.border));
+                    let frame = Self::frame(&t).when(n == 1, |this| this.border_l_1().border_color(t.border));
                     match image {
                         Some(image) => frame
                             .id(("compare-picture", n))
@@ -556,7 +554,7 @@ impl Render for PicturesPane {
                 }))
                 .into_any_element(),
             (PictureMode::Diff, _, _) => {
-                let frame = self.frame(&t);
+                let frame = Self::frame(&t);
                 match &self.diff {
                     Some(diff) => frame
                         .id("compare-picture-diff")
@@ -567,7 +565,7 @@ impl Render for PicturesPane {
                         .into_any_element(),
                     None => frame
                         .child(
-                            TextPane::centered("compare-picture-working", Role::Status, t!("Loading…"), &t)
+                            TextPane::centered("compare-picture-working", Role::Status, &t!("Loading…"), &t)
                                 .child(Spinner::new().color(t.primary)),
                         )
                         .into_any_element(),
@@ -606,7 +604,7 @@ impl Render for PicturesPane {
                         .child(self.picture(&b))
                         .into_any_element()
                 };
-                self.frame(&t)
+                Self::frame(&t)
                     .id("compare-picture-blend")
                     .role(Role::Image)
                     .aria_label(if mode == PictureMode::Swipe {
@@ -621,7 +619,7 @@ impl Render for PicturesPane {
             }
             (_, a, _) => {
                 let n = usize::from(a.is_some());
-                self.frame(&t).child(self.missing(n, &t)).into_any_element()
+                Self::frame(&t).child(self.missing(n, &t)).into_any_element()
             }
         };
 

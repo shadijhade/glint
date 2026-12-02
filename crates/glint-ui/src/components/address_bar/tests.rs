@@ -91,7 +91,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
         ));
         let _ = std::fs::create_dir_all(&dir);
         cx.update(|cx| {
-            crate::persistence::init_at(cx, dir.join("state.json"));
+            crate::persistence::init_at(cx, &dir.join("state.json"));
             // Oldest first, so the newest ends up on top.
             for (at, (query, folder)) in history.iter().rev().enumerate() {
                 crate::persistence::update_app(cx, |app| {
@@ -343,7 +343,7 @@ fn back_and_forward_say_where_they_go_and_right_click_lists_the_places(cx: &mut 
     rig.visual.update(|_, cx| {
         rig.explorer.update(cx, |e, cx| {
             e.set_filter("me", None, cx);
-            e.run_find("me", explorer::Wider::default(), cx).detach();
+            e.run_find("me", &explorer::Wider::default(), cx).detach();
         });
     });
     rig.settle();

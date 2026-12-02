@@ -63,16 +63,16 @@ impl Backend for CoreBackend {
     }
 
     fn secret_saved(&self, id: String) -> Fut<bool> {
-        core_bridge::call(async move { Ok(glint_core::remote::remote_secret_saved(id)) })
+        core_bridge::call(async move { Ok(glint_core::remote::remote_secret_saved(&id)) })
     }
 
     fn secret_set(&self, id: String, secret: String) -> Fut<()> {
-        core_bridge::call(async move { glint_core::remote::remote_secret_set(id, secret).map_err(|e| e.to_string()) })
+        core_bridge::call(async move { glint_core::remote::remote_secret_set(&id, &secret).map_err(|e| e.to_string()) })
     }
 
     fn secret_delete(&self, id: String) -> Fut<()> {
         core_bridge::call(async move {
-            glint_core::remote::remote_secret_delete(id);
+            glint_core::remote::remote_secret_delete(&id);
             Ok(())
         })
     }
@@ -155,23 +155,18 @@ type Then = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Removes a connection (asking first): its secret leaves Credential Manager, its tabs go to This PC. Nothing on
 /// the share changes.
-pub fn remove_remote(window: &mut Window, cx: &mut App, id: String) {
+pub fn remove_remote(window: &mut Window, cx: &mut App, id: &str) {
     remove_remote_then(window, cx, id, |_, _| {});
 }
 
 /// [`remove_remote`], and `then` runs once the connection is gone (the form closes itself).
-pub fn remove_remote_then(
-    window: &mut Window,
-    cx: &mut App,
-    id: String,
-    then: impl Fn(&mut Window, &mut App) + 'static,
-) {
+pub fn remove_remote_then(window: &mut Window, cx: &mut App, id: &str, then: impl Fn(&mut Window, &mut App) + 'static) {
     let backend = backend(cx);
     remove_with(window, cx, backend, id, Rc::new(then));
 }
 
 /// [`remove_remote_then`] with a backend of your own.
-pub fn remove_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, id: String, then: Then) {
+pub fn remove_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, id: &str, then: Then) {
     let Some(remote) = persistence::app(cx).and_then(|app| app.remotes.iter().find(|r| r.id == id).cloned()) else {
         return;
     };
@@ -276,9 +271,10 @@ impl Form {
             texts[Field::Endpoint as usize].clone_from(&r.endpoint);
             texts[Field::User as usize].clone_from(&r.user);
         }
+        let asking = editing.as_ref().map(|r| backend.secret_saved(r.id.clone()));
         let this = Self {
-            backend: backend.clone(),
-            editing: editing.clone(),
+            backend,
+            editing,
             texts,
             kept: false,
             test: None,
@@ -286,8 +282,7 @@ impl Form {
             taken_ids,
             saving: false,
         };
-        if let Some(r) = editing {
-            let asking = backend.secret_saved(r.id);
+        if let Some(asking) = asking {
             cx.spawn(async move |this, cx| {
                 if let Ok(kept) = asking.await {
                     let _ = this.update(cx, |this, cx| {
@@ -685,7 +680,7 @@ impl Render for RemoteDialog {
                     .label(t!("Remove"))
                     .on_click(move |_, window, cx| {
                         // Gone: the form closes too.
-                        remove_remote_then(window, cx, id.clone(), WindowExt::close_dialog);
+                        remove_remote_then(window, cx, &id, WindowExt::close_dialog);
                     }),
             );
         }
@@ -758,7 +753,7 @@ pub fn open_add(window: &mut Window, cx: &mut App) {
 }
 
 /// Opens the dialog that edits the connection `id`. Nothing opens for an id that isn't saved.
-pub fn open_edit(window: &mut Window, cx: &mut App, id: String) {
+pub fn open_edit(window: &mut Window, cx: &mut App, id: &str) {
     let Some(remote) = persistence::app(cx).and_then(|app| app.remotes.iter().find(|r| r.id == id).cloned()) else {
         return;
     };
@@ -783,19 +778,21 @@ fn share_connection(cx: &App, path: &str) -> Option<RemoteConnection> {
 
 /// "Sign in…" on a share that wants a user name and password (or another one): the dialog of the connection it has,
 /// to type them again, or of a new one made for it. Saved, the share opens.
-pub fn sign_in_to_share(window: &mut Window, cx: &mut App, path: String) {
-    let editing = share_connection(cx, &path);
+pub fn sign_in_to_share(window: &mut Window, cx: &mut App, path: &str) {
+    let editing = share_connection(cx, path);
     let share = editing
         .is_none()
-        .then(|| glint_core::remote::smb::share_of(&path))
+        .then(|| glint_core::remote::smb::share_of(path))
         .flatten();
-    let address = editing.as_ref().map_or_else(|| path.clone(), |r| r.endpoint.clone());
+    let address = editing
+        .as_ref()
+        .map_or_else(|| path.to_string(), |r| r.endpoint.clone());
     let title = t!(
         "Sign in to {server}",
         server = glint_core::remote::smb::server_of(&address)
     );
     let backend = backend(cx);
-    let (_, view) = open_share(window, cx, backend, editing, share, title);
+    let (_, view) = open_share(window, cx, backend, editing, share.as_deref(), title);
     // The user name is what's typed first.
     let user = view.read(cx).input(Field::User).clone();
     window.focus(&user.focus_handle(cx), cx);
@@ -808,13 +805,13 @@ fn open_share(
     cx: &mut App,
     backend: Arc<dyn Backend>,
     editing: Option<RemoteConnection>,
-    share: Option<String>,
+    share: Option<&str>,
     title: SharedString,
 ) -> (Entity<Form>, Entity<RemoteDialog>) {
     let taken = taken_ids(cx);
     let form = cx.new(|cx| {
         let mut form = Form::new(backend, editing, taken, cx);
-        if let Some(share) = &share {
+        if let Some(share) = share {
             form.preset_share(share);
         }
         form
@@ -972,7 +969,7 @@ mod tests {
             let _ = std::fs::create_dir_all(&dir);
             let file = dir.join("state.json");
             let _ = std::fs::remove_file(&file);
-            persistence::init_at(cx, file);
+            persistence::init_at(cx, &file);
             persistence::update_app(cx, |app| app.remotes = remotes);
         });
         testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
@@ -1147,7 +1144,7 @@ mod tests {
                 cx,
                 backend.clone(),
                 None,
-                Some(r"\\nas\photos".into()),
+                Some(r"\\nas\photos"),
                 "Sign in to nas".into(),
             )
         });
@@ -1168,7 +1165,7 @@ mod tests {
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "it closes"));
         // The share has a connection now: signing in again edits that one.
-        visual.update(|window, cx| sign_in_to_share(window, cx, r"\\NAS\Photos\2024".into()));
+        visual.update(|window, cx| sign_in_to_share(window, cx, r"\\NAS\Photos\2024"));
         visual.run_until_parked();
         assert_eq!(role_of(&mut visual, "Edit “photos”"), Some(Role::Group));
     }
@@ -1286,7 +1283,7 @@ mod tests {
         let mut visual = window(cx, vec![saved("nas", "NAS", r"\\nas\photos")]);
         let fake = Fake::new();
         let backend: Arc<dyn Backend> = fake.clone();
-        visual.update(|window, cx| remove_with(window, cx, backend, "nas".into(), Rc::new(|_, _| {})));
+        visual.update(|window, cx| remove_with(window, cx, backend, "nas", Rc::new(|_, _| {})));
         click(&mut visual, "confirm-cancel");
         visual.run_until_parked();
         assert_eq!(stored(&mut visual).len(), 1);
@@ -1300,7 +1297,7 @@ mod tests {
         let fake = Fake::new();
         visual.update(|window, cx| {
             init_with(cx, fake.clone());
-            open_edit(window, cx, "missing".into());
+            open_edit(window, cx, "missing");
             assert!(!window.has_active_dialog(cx), "nothing opens for an unknown id");
         });
         let (_, _) = open(&mut visual, &fake, None);

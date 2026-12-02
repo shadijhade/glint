@@ -451,7 +451,12 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         }
     };
 
-    find_and_view(inputs, bin, in_folder, can_grid, grid, &mut push);
+    let shape = match (can_grid, grid) {
+        (false, _) => Shape::ListOnly,
+        (true, false) => Shape::List,
+        (true, true) => Shape::Grid,
+    };
+    find_and_view(inputs, bin, in_folder, shape, &mut push);
     tile_commands(inputs, can_grid, grid, &mut push);
     toggles_and_navigation(inputs, in_folder, &mut push);
     places_and_windows(inputs, path, bin, &mut push);
@@ -464,15 +469,19 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     out
 }
 
+/// What a tab can be shown as.
+#[derive(Clone, Copy, PartialEq)]
+enum Shape {
+    /// Only as a list: there is no grid to switch to.
+    ListOnly,
+    /// As a list now, and it could be a grid.
+    List,
+    /// As the grid.
+    Grid,
+}
+
 /// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
-fn find_and_view(
-    inputs: &Inputs,
-    bin: bool,
-    in_folder: bool,
-    can_grid: bool,
-    grid: bool,
-    push: &mut impl FnMut(bool, Command),
-) {
+fn find_and_view(inputs: &Inputs, bin: bool, in_folder: bool, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     if let Some(tab) = inputs.tab {
         push(
@@ -525,13 +534,13 @@ fn find_and_view(
         ),
     );
     push(
-        can_grid && grid,
+        shape == Shape::Grid,
         Command::action("view-list", t!("Show as a list"), I::List, || {
             Box::new(actions::ListView)
         }),
     );
     push(
-        can_grid && !grid,
+        shape == Shape::List,
         Command::action(
             "view-grid",
             t!("Show as a grid, with thumbnails"),

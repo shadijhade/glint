@@ -614,14 +614,14 @@ pub struct TagsEdit {
 impl TagsEdit {
     /// Reads the tags of `paths` through `backend`, on core's runtime. It suggests the recent tags.
     #[cfg(test)]
-    pub fn new(paths: Vec<String>, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
+    pub fn new(paths: Vec<String>, backend: &dyn Backend, cx: &mut Context<Self>) -> Self {
         Self::start(paths, backend, None, std::collections::HashSet::default(), cx)
     }
 
     /// [`new`], asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
     pub fn with_source(
         paths: Vec<String>,
-        backend: Arc<dyn Backend>,
+        backend: &dyn Backend,
         source: Source,
         here: std::collections::HashSet<String>,
         cx: &mut Context<Self>,
@@ -631,7 +631,7 @@ impl TagsEdit {
 
     fn start(
         paths: Vec<String>,
-        backend: Arc<dyn Backend>,
+        backend: &dyn Backend,
         source: Option<Source>,
         here: std::collections::HashSet<String>,
         cx: &mut Context<Self>,
@@ -1011,7 +1011,7 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let shown = title(&paths);
     let first = paths.first().cloned().unwrap_or_default();
     let here = tags_here(cx);
-    let model = cx.new(|cx| TagsEdit::with_source(paths, backend, core_source(), here, cx));
+    let model = cx.new(|cx| TagsEdit::with_source(paths, &*backend, core_source(), here, cx));
     let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
     let input = view.read(cx).input().clone();
     super::show_out_of(window, cx, shown, px(448.), view, first);
@@ -1159,7 +1159,7 @@ mod tests {
             let tags = hub(cx);
             let backend = tags.read(cx).backend.clone();
             let shown = title(&paths);
-            let model = cx.new(|cx| TagsEdit::new(paths, backend, cx));
+            let model = cx.new(|cx| TagsEdit::new(paths, &*backend, cx));
             let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
             DIALOG.with(|d| *d.borrow_mut() = Some(view.clone()));
             crate::dialogs::show(window, cx, shown, px(448.), view);
@@ -1305,7 +1305,7 @@ mod tests {
         let path = dir.join("state.json");
         let fake = Fake::new(&[(r"C:\a\one.txt", &[])]);
         cx.update(testing::init);
-        cx.update(|cx| crate::persistence::init_at(cx, path.clone()));
+        cx.update(|cx| crate::persistence::init_at(cx, &path));
         let mut visual = window(cx, &fake);
         visual.update(|window, cx| {
             set_tags(
@@ -1323,7 +1323,7 @@ mod tests {
         cx.update(crate::persistence::save_now);
         assert_eq!(crate::persistence::load_from(&path).state.recent_tags, ["Work", "Blue"]);
         // A restart: the state is read again and the shared model starts from it.
-        cx.update(|cx| crate::persistence::init_at(cx, path.clone()));
+        cx.update(|cx| crate::persistence::init_at(cx, &path));
         let backend: Arc<dyn Backend> = fake.clone();
         cx.update(|cx| init_with(cx, backend));
         let tags = cx.update(hub);
@@ -1450,7 +1450,7 @@ mod tests {
                 Box::pin(async move { answer })
             });
             let here = here.iter().map(|tag| tag.to_lowercase()).collect();
-            let model = cx.new(|cx| TagsEdit::with_source(paths, backend, source, here, cx));
+            let model = cx.new(|cx| TagsEdit::with_source(paths, &*backend, source, here, cx));
             let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
             DIALOG.with(|d| *d.borrow_mut() = Some(view.clone()));
             crate::dialogs::show(window, cx, shown, px(448.), view);

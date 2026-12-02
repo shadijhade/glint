@@ -437,15 +437,15 @@ impl CommandBar {
     fn restore(&self, cx: &mut App) {
         let entries = facts::selected_entries(self.explorer.read(cx));
         self.explorer
-            .update(cx, |e, cx| e.restore_recycled(&entries, cx).detach());
+            .update(cx, |_, cx| Explorer::restore_recycled(&entries, cx).detach());
     }
 
     /// Does what a row of the bar's own menus asked.
-    fn pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick(&mut self, pick: &Pick, window: &mut Window, cx: &mut Context<Self>) {
         let action = |action: Box<dyn Action>, this: &Self, window: &mut Window, cx: &mut Context<Self>| {
             this.dispatch(action, window, cx);
         };
-        match pick {
+        match *pick {
             Pick::Hidden => action(Box::new(actions::ToggleHidden), self, window, cx),
             Pick::Preview => action(Box::new(actions::TogglePreview), self, window, cx),
             Pick::Flat => action(Box::new(actions::FlatView), self, window, cx),
@@ -586,7 +586,7 @@ impl CommandBar {
     /// Does what a chosen row says.
     fn run_chosen(&mut self, run: Run, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(pick) = Pick::of(&run) {
-            return self.pick(pick, window, cx);
+            return self.pick(&pick, window, cx);
         }
         match run {
             Run::Command(command) => self.dispatch(command.action(), window, cx),
@@ -1146,7 +1146,7 @@ impl CommandBar {
                     t!("Copy to the other pane"),
                     None,
                 )
-                .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::CopyToOther, window, cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::CopyToOther, window, cx)))
                 .into_any_element(),
             );
             parts.push(
@@ -1159,7 +1159,7 @@ impl CommandBar {
                     None,
                 )
                 .disabled(f.read_only)
-                .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::MoveToOther, window, cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::MoveToOther, window, cx)))
                 .into_any_element(),
             );
         }
@@ -1469,7 +1469,7 @@ impl CommandBar {
                         },
                         None,
                     )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::FolderSizes, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx))),
                     ),
                     cx,
                 ));
@@ -1502,7 +1502,7 @@ impl CommandBar {
                         keyed("Show hidden items ({0})", &[&actions::ToggleHidden]),
                         Some(f.show_hidden),
                     )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::Hidden, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Hidden, window, cx))),
                 )
                 .children((f.flat || f.can_flat).then(|| {
                     fade(
@@ -1520,7 +1520,7 @@ impl CommandBar {
                                 ),
                                 Some(f.flat),
                             )
-                            .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::Flat, window, cx))),
+                            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Flat, window, cx))),
                         ),
                         cx,
                     )
@@ -1534,7 +1534,7 @@ impl CommandBar {
                         keyed("Preview pane ({0})", &[&actions::TogglePreview]),
                         Some(f.show_preview),
                     )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::Preview, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Preview, window, cx))),
                 )
                 .child(
                     tool(
@@ -1545,7 +1545,7 @@ impl CommandBar {
                         keyed("Dual pane: two folders side by side ({0})", &[&actions::DualPane]),
                         Some(f.dual),
                     )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::Dual, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::Dual, window, cx))),
                 )
                 .child(
                     tool(
@@ -1559,7 +1559,7 @@ impl CommandBar {
                         ),
                         Some(f.compare_panes),
                     )
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(Pick::ComparePanes, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::ComparePanes, window, cx))),
                 );
         } else {
             group = group.child(

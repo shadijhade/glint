@@ -118,12 +118,12 @@ static RIGS: AtomicUsize = AtomicUsize::new(0);
 fn rig(cx: &mut TestAppContext, path: &str) -> Rig {
     let disk = host_disk();
     disk.set_drives(vec![drive("C:\\")]);
-    rig_on(cx, disk, path)
+    rig_on(cx, &disk, path)
 }
 
 /// [`rig`] on a disk of the test's own.
-fn rig_on(cx: &mut TestAppContext, disk: FakeDisk, path: &str) -> Rig {
-    let ui = open(cx, &disk, path);
+fn rig_on(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Rig {
+    let ui = open(cx, disk, path);
     let task = ui.explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
     let dir = std::env::temp_dir().join(format!(
@@ -135,7 +135,7 @@ fn rig_on(cx: &mut TestAppContext, disk: FakeDisk, path: &str) -> Rig {
     let fake = Fake::default();
     let (state_file, sources) = (dir.join("state.json"), fake.sources());
     cx.update(|cx| {
-        persistence::init_at(cx, state_file);
+        persistence::init_at(cx, &state_file);
         aware::init_with(cx, sources);
     });
     Rig { ui, fake, dir }
@@ -303,7 +303,7 @@ fn a_checksum_files_menu_can_check_the_files_it_lists_and_choosing_that_asks_for
         ],
     );
     disk.set_drives(vec![drive("C:\\")]);
-    let mut rig = rig_on(cx, disk, "C:\\sums");
+    let mut rig = rig_on(cx, &disk, "C:\\sums");
     rig.opened_on("C:\\sums\\pack.sha256");
     let nodes = rig.ui.nodes();
     let run = find(&nodes, "Check files in this folder").expect("the row").run.clone();

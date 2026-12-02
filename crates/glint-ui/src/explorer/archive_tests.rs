@@ -398,8 +398,8 @@ fn many_skipped_files_name_three_and_count_the_rest(cx: &mut TestAppContext) {
     paths.push(format!("{ARCHIVE_DIR}\\gone2.txt"));
     h.disk.skip_in_archive(&all[0], "Password-protected");
     h.disk.skip_in_archive(&all[1], "Damaged");
-    h.run(cx, |e, cx| {
-        e.run_archive_job(ArchiveJob::ToClipboard { paths }, cx).detach();
+    h.run(cx, |_, cx| {
+        Explorer::run_archive_job(ArchiveJob::ToClipboard { paths }, cx).detach();
     });
     let skipped = h
         .said()
@@ -613,7 +613,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
         "nothing is extracted until the workspace runs the job"
     );
 
-    h.task(cx, |e, cx| e.run_archive_job(job, cx));
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
     let stages = h.disk.stages();
     assert_eq!(stages.len(), 1);
     assert_eq!(stages[0].purpose, StagePurpose::Copy);
@@ -650,7 +650,7 @@ fn a_folder_in_an_archive_is_copied_out_with_what_is_in_it(cx: &mut TestAppConte
         e.copy_to_other_pane(false, Some(vec![format!("{ARCHIVE_DIR}\\docs")]), cx)
     });
     let job = h.archive_job().expect("the job");
-    h.task(cx, |e, cx| e.run_archive_job(job, cx));
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
     assert!(h.disk.exists("C:\\b\\docs\\deep.md"));
 }
 
@@ -663,8 +663,8 @@ fn copying_out_of_an_archive_that_cannot_be_extracted_copies_nothing_and_says_wh
     let path = format!("{ARCHIVE_DIR}\\inner.txt");
     h.disk
         .fail_archive_next(CallError::Failed("The password doesn't open it.".into()));
-    h.task(cx, |e, cx| {
-        e.run_archive_job(
+    h.task(cx, |_, cx| {
+        Explorer::run_archive_job(
             ArchiveJob::CopyTo {
                 paths: vec![path],
                 target_tab: TabId(2),
@@ -689,8 +689,8 @@ fn a_copy_that_fails_still_removes_the_staged_copies(cx: &mut TestAppContext) {
     assert!(h.go(cx, ARCHIVE_DIR));
     let path = format!("{ARCHIVE_DIR}\\inner.txt");
     h.disk.fail_next("Access is denied");
-    h.task(cx, |e, cx| {
-        e.run_archive_job(
+    h.task(cx, |_, cx| {
+        Explorer::run_archive_job(
             ArchiveJob::CopyTo {
                 paths: vec![path],
                 target_tab: TabId(2),
@@ -717,7 +717,7 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert_eq!(job, ArchiveJob::ToClipboard { paths: paths.clone() });
     assert!(h.disk.clipboard().is_none());
 
-    h.task(cx, |e, cx| e.run_archive_job(job, cx));
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
     assert_eq!(h.disk.stages()[0].purpose, StagePurpose::Out);
     let clipboard = h.disk.clipboard().expect("files on the clipboard");
     assert!(!clipboard.cut);
@@ -825,7 +825,7 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
         }
     )));
 
-    h.run(cx, |e, cx| e.drag_failed("The drag was refused".into(), cx));
+    h.run(cx, |_, cx| Explorer::drag_failed("The drag was refused".into(), cx));
     assert_eq!(
         h.said().last(),
         Some(&ArchiveNotice::Failed {
@@ -887,10 +887,10 @@ fn a_file_in_an_archive_opens_with_the_editor_or_the_picker_when_asked(cx: &mut 
     let _guard = testing::lock();
     let h = harness(cx);
     let entry = archived(&h, cx, "inner.txt");
-    h.task(cx, |e, cx| {
-        e.open_archived_with(&entry, OpenHow::Editor("C:\\Tools\\Code.exe".into()), cx)
+    h.task(cx, |_, cx| {
+        Explorer::open_archived_with(&entry, OpenHow::Editor("C:\\Tools\\Code.exe".into()), cx)
     });
-    h.task(cx, |e, cx| e.open_archived_with(&entry, OpenHow::Picker, cx));
+    h.task(cx, |_, cx| Explorer::open_archived_with(&entry, OpenHow::Picker, cx));
     let copy = format!("{OPEN_ROOT}\\inner.txt");
     assert_eq!(
         h.disk.opened(),
@@ -911,7 +911,7 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     let entry = archived(&h, cx, "ملف.txt");
     h.disk
         .fail_archive_next(CallError::Failed("The password doesn't open it.".into()));
-    h.task(cx, |e, cx| e.open_archived(&entry, cx));
+    h.task(cx, |_, cx| Explorer::open_archived(&entry, cx));
     assert_eq!(
         h.notices(),
         [Notice::CouldNotOpenFile {
@@ -922,7 +922,7 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     assert_eq!(h.disk.opened(), []);
 
     h.disk.fail_open_next("No app is associated");
-    h.task(cx, |e, cx| e.open_archived(&entry, cx));
+    h.task(cx, |_, cx| Explorer::open_archived(&entry, cx));
     assert_eq!(h.notices().len(), 2);
     assert!(matches!(&h.notices()[1], Notice::CouldNotOpenFile { message, .. } if message == "No app is associated"));
 }
@@ -933,7 +933,7 @@ fn stopping_the_read_of_an_archive_while_a_file_opens_says_nothing(cx: &mut Test
     let h = harness(cx);
     let entry = archived(&h, cx, "ملف.txt");
     h.disk.fail_archive_next(CallError::Cancelled);
-    h.task(cx, |e, cx| e.open_archived(&entry, cx));
+    h.task(cx, |_, cx| Explorer::open_archived(&entry, cx));
     assert!(h.notices().is_empty(), "{:?}", h.notices());
     assert_eq!(h.disk.opened(), []);
 }
@@ -1036,7 +1036,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
 
     h.disk
         .fail_archive_next(CallError::Failed("Couldn't copy it out".into()));
-    h.task(cx, |e, cx| e.open_version_file(version, cx));
+    h.task(cx, |_, cx| Explorer::open_version_file(version, cx));
     assert_eq!(
         h.notices(),
         [Notice::CouldNotOpenFile {

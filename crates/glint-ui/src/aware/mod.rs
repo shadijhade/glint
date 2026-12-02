@@ -63,7 +63,7 @@ impl Sources {
         Sources {
             probe: Rc::new(|asks, lane, stop| {
                 let (channel, receiver) = core_bridge::stream::<Answer>();
-                glint_core::aware::probe(asks, lane, stop, channel);
+                glint_core::aware::probe(asks, lane, &stop, &channel);
                 receiver
             }),
             clip_seq: Rc::new(|| {

@@ -145,7 +145,7 @@ pub fn show(
     core_bridge::post_to_ui(move || {
         serialized(move || {
             let pending = path.clone();
-            open_job(generation, claimant, owner, path, dark, reply);
+            open_job(generation, claimant, owner, &path, dark, &reply);
             let mut paths = lock(&PENDING_PATHS);
             if let Some(i) = paths.iter().position(|p| *p == pending) {
                 paths.swap_remove(i);
@@ -755,9 +755,9 @@ fn open_job(
     generation: u64,
     claimant: u32,
     owner: isize,
-    path: String,
+    path: &str,
     dark: bool,
-    reply: async_channel::Sender<Event>,
+    reply: &async_channel::Sender<Event>,
 ) {
     let unavailable = |reason: String| {
         let _ = reply.try_send(Event::Unavailable { reason });
@@ -769,7 +769,7 @@ fn open_job(
     // The same file for another claimant (Quick Look closing): it moves.
     let same = HOST.with(|host| {
         let mut host = host.borrow_mut();
-        match host.shown.as_mut().filter(|s| s.path.eq_ignore_ascii_case(&path)) {
+        match host.shown.as_mut().filter(|s| s.path.eq_ignore_ascii_case(path)) {
             Some(shown) => {
                 shown.claimant = claimant;
                 shown.reply = reply.clone();
@@ -785,7 +785,7 @@ fn open_job(
     }
     close_current(false);
     let owner = HWND(owner as *mut _);
-    match open(claimant, &path, owner, dark, &reply) {
+    match open(claimant, path, owner, dark, reply) {
         Ok(()) => {
             // A handler can take the keyboard (Office does): the list keeps it.
             // SAFETY: focus moves to our own window on our own thread.

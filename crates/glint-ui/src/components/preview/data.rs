@@ -453,6 +453,7 @@ impl DataTree {
 
     /// The tools were looked for, or jaq is being installed. Once it's installed, the filter that needed it runs
     /// again.
+    #[expect(clippy::needless_pass_by_value, reason = "GPUI passes the observed entity by value")]
     fn on_tools(&mut self, tools: Entity<Tools>, cx: &mut Context<Self>) {
         let missing = tools.read(cx).tool("jaq").is_some_and(|jaq| jaq.origin.is_none());
         if self.jaq_missing && !missing && self.filter != "." {
@@ -691,7 +692,7 @@ impl DataTree {
     }
 
     /// Copies text, saying so.
-    fn copy(text: String, what: SharedString, window: &mut Window, cx: &mut App) {
+    fn copy(text: String, what: &str, window: &mut Window, cx: &mut App) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         window.push_notification(Notification::success(t!("Copied the {what}", what = what)), cx);
     }
@@ -752,7 +753,7 @@ impl DataTree {
             }
             "c" if ctrl => {
                 if let Some(json) = self.selected_json() {
-                    Self::copy(json, t!("value"), window, cx);
+                    Self::copy(json, &t!("value"), window, cx);
                 }
             }
             _ => return,
@@ -870,7 +871,7 @@ impl DataTree {
                     .icon(IconName::ClipboardCopy)
                     .label(t!("Path"))
                     .tooltip(t!("Copy its jq path"))
-                    .on_click(move |_, window, cx| Self::copy(path.clone(), t!("path"), window, cx))
+                    .on_click(move |_, window, cx| Self::copy(path.clone(), &t!("path"), window, cx))
             })
             .child(
                 Button::new("json-copy-value")
@@ -879,7 +880,7 @@ impl DataTree {
                     .icon(IconName::ClipboardCopy)
                     .label(t!("Value"))
                     .tooltip(t!("Copy it as JSON (Ctrl+C)"))
-                    .on_click(move |_, window, cx| Self::copy(json.clone(), t!("value"), window, cx)),
+                    .on_click(move |_, window, cx| Self::copy(json.clone(), &t!("value"), window, cx)),
             )
             .when(filterable, |this| {
                 this.child(

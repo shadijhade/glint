@@ -362,7 +362,7 @@ impl TimelineDialog {
     }
 
     /// The time horizon buttons, then refresh.
-    fn horizons(&self, current: i64, loading: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn horizons(current: i64, loading: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         align_row(2.)
             .items_center()
             .child(
@@ -710,7 +710,6 @@ impl TimelineDialog {
 
     /// A changed file's row.
     fn entry_row(
-        &self,
         slot: usize,
         item: &TimelineEntry,
         root: &str,
@@ -814,7 +813,7 @@ impl TimelineDialog {
     }
 
     /// A live event's row.
-    fn live_row(&self, slot: usize, event: &LiveFsEvent, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn live_row(slot: usize, event: &LiveFsEvent, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mono = theme::mono_font(cx);
         let (word, icon_name, tone) = match event.kind.as_str() {
             "created" => (t!("created"), IconName::FilePlus, t.success),
@@ -972,11 +971,11 @@ impl TimelineDialog {
             let uniform = uniform_list(
                 "timeline-entries",
                 count,
-                cx.processor(move |this, range: Range<usize>, _, cx| {
+                cx.processor(move |_, range: Range<usize>, _, cx| {
                     range
                         .filter_map(|slot| {
                             let item = entries.get(*shown.get(slot)?)?;
-                            Some(this.entry_row(slot, item, &root, &colors, cx))
+                            Some(Self::entry_row(slot, item, &root, &colors, cx))
                         })
                         .collect::<Vec<_>>()
                 }),
@@ -1051,11 +1050,11 @@ impl TimelineDialog {
             let uniform = uniform_list(
                 "timeline-live-events",
                 count,
-                cx.processor(move |this, range: Range<usize>, _, cx| {
+                cx.processor(move |_, range: Range<usize>, _, cx| {
                     range
                         .filter_map(|slot| {
                             let event = events.get(*shown.get(slot)?)?;
-                            Some(this.live_row(slot, event, &colors, cx))
+                            Some(Self::live_row(slot, event, &colors, cx))
                         })
                         .collect::<Vec<_>>()
                 }),
@@ -1122,7 +1121,7 @@ impl Render for TimelineDialog {
                     .text_color(t.muted_foreground)
                     .child(isolate(root.clone())),
             )
-            .child(self.horizons(current, loading, &t, cx));
+            .child(Self::horizons(current, loading, &t, cx));
 
         let body: AnyElement = match (&state, &report) {
             (State::Loading, _) => Self::message(

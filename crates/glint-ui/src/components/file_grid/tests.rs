@@ -158,7 +158,7 @@ impl Env {
         self.visual.read(|cx| state::settings(cx).tile_size)
     }
 
-    fn act(&mut self, action: impl Action) {
+    fn act(&mut self, action: &impl Action) {
         self.visual
             .update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
     }
@@ -419,12 +419,12 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
     let mut env = env(cx, &disk(0), plain());
     assert_eq!(env.tile_size(), TileSize::Medium);
     env.click(0);
-    env.act(GridLarger);
+    env.act(&GridLarger);
     assert_eq!(env.tile_size(), TileSize::Large);
-    env.act(GridSmaller);
-    env.act(GridSmaller);
+    env.act(&GridSmaller);
+    env.act(&GridSmaller);
     assert_eq!(env.tile_size(), TileSize::Small);
-    env.act(GridReset);
+    env.act(&GridReset);
     assert_eq!(env.tile_size(), TileSize::Medium);
 
     // Ctrl+wheel: one notch up is a step bigger; a notch down is a step smaller; without Ctrl it scrolls instead.
@@ -442,7 +442,7 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
         })
     };
     let medium = width(&mut env);
-    env.act(GridLarger);
+    env.act(&GridLarger);
     assert!(width(&mut env) > medium);
 }
 
@@ -524,7 +524,7 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
 
     // Zoomed to Large (128 px), the new size is asked for, and the 96 px picture stands in meanwhile.
     env.click(0);
-    env.act(GridLarger);
+    env.act(&GridLarger);
     env.frame();
     assert!(
         fake.asked
@@ -1499,8 +1499,8 @@ fn the_zoom_ends_at_the_biggest_tiles_and_never_goes_into_the_folder_under_the_p
     let events = events_of(&mut env);
     // One size under the biggest (Medium, Large, Extra large). The grid has the keyboard first.
     env.click(1);
-    env.act(GridLarger);
-    env.act(GridLarger);
+    env.act(&GridLarger);
+    env.act(&GridLarger);
     assert_eq!(env.tile_size(), TileSize::XLarge);
     // A spin over the folder's tile: a notch to the biggest, and there the zoom ends. The pane is told to give,
     // once a spin; the folder under the pointer is not gone into, however far the wheel turns.
@@ -1530,7 +1530,7 @@ fn past_the_smallest_tiles_the_zoom_asks_for_the_list(cx: &mut TestAppContext) {
     let mut env = env(cx, &disk(0), plain());
     let events = events_of(&mut env);
     env.click(0);
-    env.act(GridSmaller);
+    env.act(&GridSmaller);
     assert_eq!(env.tile_size(), TileSize::Small);
     // A notch out over a file's tile: the list is asked for, with that item where the pointer is. The folder
     // and the tiles' size are as they were (a notch back in is these tiles again).

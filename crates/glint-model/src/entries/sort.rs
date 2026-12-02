@@ -171,6 +171,7 @@ pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
 }
 
 /// What a sort reads about an entry besides the entry itself.
+#[derive(Clone, Copy)]
 pub struct Reads<'a, 'f> {
     pub size_of: Option<&'a SizeOf<'a>>,
     pub taken_of: Option<&'a TakenOf<'a>>,

@@ -49,7 +49,7 @@ impl Rig {
     }
 
     /// Searches the active tab; the names are in when this returns, the contents still being searched.
-    fn find(&self, cx: &mut TestAppContext, query: &str, wider: Wider) {
+    fn find(&self, cx: &mut TestAppContext, query: &str, wider: &Wider) {
         // As the app does it: the words are in the box (where they filter what is shown by name), then Enter.
         let task = self.explorer.update(cx, |e, cx| {
             e.set_filter(query, None, cx);
@@ -114,7 +114,7 @@ fn a_search_looks_inside_the_files_too_and_lists_them_with_their_lines(cx: &mut 
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     // The name search is done; ripgrep was asked for the same word in the same folder, and still runs.
     let asked = r.disk.inside_searches();
     assert_eq!(asked.len(), 1);
@@ -172,7 +172,7 @@ fn a_files_lines_are_all_listed_once_asked_for_and_a_new_search_starts_over(cx: 
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     r.say(
         cx,
         glint_core::TextSaid::Matches(
@@ -224,7 +224,7 @@ fn a_files_lines_are_all_listed_once_asked_for_and_a_new_search_starts_over(cx: 
     );
     assert_eq!(inside(cx).len(), 9);
     // Another search lists three lines and a count again.
-    r.find(cx, "needle ", Wider::default());
+    r.find(cx, "needle ", &Wider::default());
     assert!(r.run_of(cx).inside.expanded.is_empty());
 }
 
@@ -233,7 +233,7 @@ fn the_filters_of_the_search_narrow_the_files_found_by_their_contents(cx: &mut T
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "ext:rs needle", Wider::default());
+    r.find(cx, "ext:rs needle", &Wider::default());
     // Only the word is looked for inside the files.
     assert_eq!(r.disk.inside_searches()[0].1.query, "needle");
     r.say(
@@ -253,7 +253,7 @@ fn a_search_with_nothing_to_look_for_inside_files_asks_no_content_search(cx: &mu
     let r = rig(cx);
     r.go(cx, "C:\\proj");
     for query in ["*.rs", "ext:pdf", "src\\main", "folder: notes"] {
-        r.find(cx, query, Wider::default());
+        r.find(cx, query, &Wider::default());
         assert!(r.disk.inside_searches().is_empty(), "{query}");
         assert!(r.run_of(cx).inside.words.is_empty(), "{query}");
     }
@@ -264,7 +264,7 @@ fn a_whole_drive_is_searched_inside_only_when_asked(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     assert!(
         r.disk.inside_searches().is_empty(),
         "a drive's every file isn't read unasked"
@@ -273,7 +273,7 @@ fn a_whole_drive_is_searched_inside_only_when_asked(cx: &mut TestAppContext) {
     assert!(run.inside.offered && !run.inside.running);
 
     // "Inside files too".
-    r.find(cx, "needle", Wider::in_scope("C:\\").inside_too());
+    r.find(cx, "needle", &Wider::in_scope("C:\\").inside_too());
     assert_eq!(r.disk.inside_searches().len(), 1);
     let run = r.run_of(cx);
     assert!(run.inside.running && !run.inside.offered);
@@ -284,10 +284,10 @@ fn a_newer_search_and_leaving_the_results_end_the_content_search(cx: &mut TestAp
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     let first = r.inside_id();
     let stops = r.disk.inside_cancels();
-    r.find(cx, "report", Wider::default());
+    r.find(cx, "report", &Wider::default());
     assert!(
         r.disk.inside_cancels() > stops,
         "the older content search was told to stop"
@@ -338,7 +338,7 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     r.say(cx, glint_core::TextSaid::Error("regex parse error".into()));
     let run = r.run_of(cx);
     assert!(!run.inside.running);
@@ -348,7 +348,7 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     // One that can't start at all says so the same way.
     r.disk
         .refuse_next_inside(CallError::Failed("ripgrep is missing".into()));
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     let run = r.run_of(cx);
     assert!(!run.inside.running);
     assert_eq!(run.inside.error, "ripgrep is missing");
@@ -382,7 +382,7 @@ fn the_rows_keep_a_grouping_and_put_the_lines_under_their_files(cx: &mut TestApp
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\proj");
-    r.find(cx, "needle", Wider::default());
+    r.find(cx, "needle", &Wider::default());
     r.say(
         cx,
         glint_core::TextSaid::Matches(vec![inside_match(
@@ -395,7 +395,7 @@ fn the_rows_keep_a_grouping_and_put_the_lines_under_their_files(cx: &mut TestApp
     );
     r.say(cx, glint_core::TextSaid::Finished);
     r.explorer
-        .update(cx, |e, cx| e.set_group(glint_model::groups::GroupBy::Type, cx));
+        .update(cx, |_, cx| Explorer::set_group(glint_model::groups::GroupBy::Type, cx));
     cx.run_until_parked();
     let lines = r.lines(cx);
     // Grouped by type, there are no "Names" and "Inside files" parts; the line still follows its file.

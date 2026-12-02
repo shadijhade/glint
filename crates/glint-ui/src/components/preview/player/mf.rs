@@ -105,7 +105,7 @@ pub fn open(path: &str, kind: Kind) -> Opened {
     let (path, callbacks) = (path.to_string(), commands.clone());
     let started = std::thread::Builder::new()
         .name("glint-player".into())
-        .spawn(move || run(&path, kind, inbox, callbacks, link));
+        .spawn(move || run(&path, kind, &inbox, callbacks, &link));
     if started.is_err() {
         let _ = events.try_send(Event::Failed("Glint couldn't start the player".into()));
     }
@@ -139,15 +139,15 @@ impl Link {
 }
 
 /// The thread: apartment, Media Foundation, the session, and all of it taken down again.
-fn run(path: &str, kind: Kind, inbox: Receiver<Msg>, callbacks: Sender<Msg>, link: Link) {
+fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
     // SAFETY: COM and Media Foundation are started and stopped on this thread alone, and every object made in
     // between is dropped (the session's `Drop` shuts the engine down) before they are stopped.
     unsafe {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         match MFStartup(MF_VERSION, MFSTARTUP_FULL) {
             Ok(()) => {
-                match Session::open(path, kind, callbacks, &link) {
-                    Ok(mut session) => session.run(&inbox),
+                match Session::open(path, kind, callbacks, link) {
+                    Ok(mut session) => session.run(inbox),
                     Err(why) => link.emit(Event::Failed(why)),
                 }
                 let _ = MFShutdown();
@@ -483,14 +483,14 @@ impl<'a> Session<'a> {
         match msg {
             Msg::Close => self.closing = true,
             Msg::Notify(event, param1) => self.notified(event, param1),
-            Msg::Command(command) => self.command(command),
+            Msg::Command(command) => self.command(&command),
         }
     }
 
-    fn command(&mut self, command: Command) {
+    fn command(&mut self, command: &Command) {
         // SAFETY: the engine is alive (`self` owns it) and used on this thread alone.
         unsafe {
-            match command {
+            match *command {
                 Command::Play => {
                     let _ = self.engine.Play();
                 }

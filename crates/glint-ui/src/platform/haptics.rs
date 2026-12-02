@@ -68,7 +68,7 @@ pub fn trigger(cue: HapticCue, enabled: bool) {
             let (tx, rx) = mpsc::sync_channel::<HapticCue>(4);
             std::thread::Builder::new()
                 .name("glint-haptics".to_string())
-                .spawn(move || win::worker(rx))
+                .spawn(move || win::worker(&rx))
                 .ok();
             tx
         });
@@ -140,7 +140,7 @@ mod win {
         supported.first()
     }
 
-    pub(super) fn worker(rx: Receiver<HapticCue>) {
+    pub(super) fn worker(rx: &Receiver<HapticCue>) {
         // SAFETY: Initialize WinRT MTA apartment once on this dedicated background haptics thread.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);

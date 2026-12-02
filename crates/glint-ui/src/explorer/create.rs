@@ -61,7 +61,7 @@ impl Explorer {
             return None;
         }
         if self.archive_of(Some(tab)).is_some() {
-            self.read_only_notice(Some(tab), cx);
+            Self::read_only_notice(cx);
             return None;
         }
         if self.closed_of(Some(tab)) {

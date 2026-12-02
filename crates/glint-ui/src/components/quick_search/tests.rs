@@ -511,7 +511,7 @@ fn before_anything_is_typed_the_folders_used_most_are_offered(cx: &mut TestAppCo
     let saved = std::env::temp_dir().join(format!("glint-quick-search-test-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&saved);
     rig.visual.update(|window, cx| {
-        persistence::init_at(cx, saved.clone());
+        persistence::init_at(cx, &saved);
         persistence::update_app(cx, |app| {
             let last = glint_model::format::now_ms();
             for (path, count) in [(r"D:\Work", 3), (r"C:\Users\me\Projects", 9)] {

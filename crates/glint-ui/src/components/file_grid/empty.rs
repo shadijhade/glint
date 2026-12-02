@@ -307,7 +307,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                                 if let Some(explorer) = crate::explorer::try_explorer(cx) {
                                     explorer.update(cx, |explorer, cx| {
                                         explorer
-                                            .run_find_in(tab, &query, crate::explorer::Wider::default(), cx)
+                                            .run_find_in(tab, &query, &crate::explorer::Wider::default(), cx)
                                             .detach();
                                     });
                                 }
@@ -394,7 +394,7 @@ fn search_again(tab: TabId, query: &str, wider: Wider, cx: &mut App) {
         ..wider
     };
     if let Some(explorer) = crate::explorer::try_explorer(cx) {
-        explorer.update(cx, |explorer, cx| explorer.run_find_in(tab, query, wider, cx).detach());
+        explorer.update(cx, |explorer, cx| explorer.run_find_in(tab, query, &wider, cx).detach());
     }
 }
 

@@ -210,9 +210,9 @@ impl Entry {
     }
 
     /// Greyed out when `yes`, and saying `why` (its tooltip, and what a screen reader adds).
-    pub fn disabled_because(mut self, yes: bool, why: &Option<SharedString>) -> Entry {
+    pub fn disabled_because(mut self, yes: bool, why: Option<&SharedString>) -> Entry {
         self.disabled = yes;
-        self.why_not = if yes { why.clone() } else { None };
+        self.why_not = if yes { why.cloned() } else { None };
         self
     }
 
@@ -241,6 +241,10 @@ impl Entry {
     }
 
     /// As a node.
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "a menu's rows are Option<Node> so a row can be left out, and `.and_then(Entry::node)` and the row arrays take this as one"
+    )]
     pub fn node(self) -> Option<Node> {
         Some(Node::Item(self))
     }
@@ -252,8 +256,8 @@ pub fn when(condition: bool, node: impl FnOnce() -> Node) -> Option<Node> {
 }
 
 /// A line between sections, for a menu's array.
-pub fn separator() -> Option<Node> {
-    Some(Node::Separator)
+pub fn separator() -> Node {
+    Node::Separator
 }
 
 /// What choosing an item does.

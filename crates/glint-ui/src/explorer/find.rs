@@ -135,11 +135,11 @@ impl Explorer {
 
     /// Tells the explorer where instant search stands (the status bar's poll can hand over what it learns).
     pub fn set_search_index(&mut self, index: Option<SearchIndex>, cx: &mut Context<Self>) {
-        let was = self.search_index().cloned();
+        let changed = self.search_index() != index.as_ref();
         // A folder on screen whose drive just became ready shows its sizes without waiting for a navigation.
         let before = self.indexed_on_screen();
-        self.searching.index = index.clone().map(|index| (index, Instant::now()));
-        if was != index {
+        self.searching.index = index.map(|index| (index, Instant::now()));
+        if changed {
             cx.notify();
             self.sizes_after_index(before, cx);
         }
@@ -214,7 +214,7 @@ impl Explorer {
         }
         if known.is_some() {
             return if self.finds_as_typed(query, &path, cx) {
-                self.run_find_in(tab, query, Wider::default().names_only(), cx)
+                self.run_find_in(tab, query, &Wider::default().names_only(), cx)
             } else {
                 Task::ready(())
             };
@@ -228,7 +228,7 @@ impl Explorer {
                 .update(cx, |this, cx| {
                     let same = this.tabs.get(&tab).is_some_and(|t| t.path == path && t.filter == query);
                     (same && this.finds_as_typed(&query, &path, cx))
-                        .then(|| this.run_find_in(tab, &query, Wider::default().names_only(), cx))
+                        .then(|| this.run_find_in(tab, &query, &Wider::default().names_only(), cx))
                 })
                 .ok()
                 .flatten();
@@ -246,14 +246,14 @@ impl Explorer {
     ///
     /// `wider` searches more widely than Settings say, once: elsewhere, without the limit, or skipping nothing.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
-    pub fn run_find(&mut self, query: &str, wider: Wider, cx: &mut Context<Self>) -> Task<()> {
+    pub fn run_find(&mut self, query: &str, wider: &Wider, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
         self.run_find_in(tab, query, wider, cx)
     }
 
     /// [`Explorer::run_find`] in a particular tab.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
-    pub fn run_find_in(&mut self, tab: TabId, query: &str, wider: Wider, cx: &mut Context<Self>) -> Task<()> {
+    pub fn run_find_in(&mut self, tab: TabId, query: &str, wider: &Wider, cx: &mut Context<Self>) -> Task<()> {
         self.run_find_with(tab, query, wider, true, cx)
     }
 
@@ -272,7 +272,7 @@ impl Explorer {
             flat: query.is_empty(),
             ..Wider::in_scope(scope)
         };
-        self.run_find_with(tab, query, wider, false, cx)
+        self.run_find_with(tab, query, &wider, false, cx)
     }
 
     /// Runs a search in `tab`. With `history`, a search begun where the tab showed its folder is a place of its own
@@ -281,7 +281,7 @@ impl Explorer {
         &mut self,
         tab: TabId,
         query: &str,
-        wider: Wider,
+        wider: &Wider,
         history: bool,
         cx: &mut Context<Self>,
     ) -> Task<()> {
@@ -429,7 +429,7 @@ impl Explorer {
         // A newer search in the tab replaces this job, which stops reading; core ends the older search itself.
         self.searching.jobs.insert(tab, reading);
         if inside_now {
-            self.search_inside(tab, &wider, cx);
+            self.search_inside(tab, wider, cx);
         }
         cx.spawn(async move |_, _| {
             let _ = wait.recv().await;
@@ -447,7 +447,7 @@ impl Explorer {
             flat: find.flat,
             ..Wider::in_scope(scope)
         };
-        self.run_find(&query, wider, cx)
+        self.run_find(&query, &wider, cx)
     }
 
     // ---- The flat view ------------------------------------------------------------------------------------
@@ -492,7 +492,7 @@ impl Explorer {
         let Some(path) = self.tabs.get(&tab).map(|t| t.path.clone()) else {
             return Task::ready(());
         };
-        self.run_find_with(tab, "", Wider::flat_in(path), true, cx)
+        self.run_find_with(tab, "", &Wider::flat_in(path), true, cx)
     }
 
     /// A saved search from the sidebar: its folder opens in this tab, with its query in the box, searched. Does nothing
@@ -509,7 +509,7 @@ impl Explorer {
             let running = this
                 .update(cx, |this, cx| {
                     this.set_filter(&query, Some(tab), cx);
-                    this.run_find_in(tab, &query, Wider::default(), cx)
+                    this.run_find_in(tab, &query, &Wider::default(), cx)
                 })
                 .ok();
             if let Some(running) = running {
@@ -621,7 +621,7 @@ impl Explorer {
         if !changed {
             if !to_read.is_empty() {
                 let words = super::inside::inside_words(&run.query);
-                self.read_flagged(tab, id, words, to_read, cx);
+                Self::read_flagged(tab, id, words, to_read, cx);
             }
             return false;
         }
@@ -632,7 +632,7 @@ impl Explorer {
             super::inside::inside_words(&run.query)
         };
         self.update_tab(tab, |t| t.find = Some(run));
-        self.read_flagged(tab, id, words, to_read, cx);
+        Self::read_flagged(tab, id, words, to_read, cx);
         if failed {
             self.inside_left(tab);
         }

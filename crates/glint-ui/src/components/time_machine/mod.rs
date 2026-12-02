@@ -793,6 +793,10 @@ impl TimeMachineView {
     }
 
     /// One tick of the touchpad's haptic motor: the playhead crossed a stop.
+    #[cfg_attr(
+        not(test),
+        expect(clippy::unused_self, reason = "the test build counts the detents on the view")
+    )]
     fn detent(&mut self, cx: &mut Context<Self>) {
         #[cfg(test)]
         {
@@ -907,7 +911,7 @@ impl TimeMachineView {
         }
     }
 
-    fn restore_entry(&self, folder: String, entry: TimeEntry, cx: &mut Context<Self>) {
+    fn restore_entry(folder: String, entry: TimeEntry, cx: &mut Context<Self>) {
         let source = shared(cx).read(cx).source();
         cx.spawn(async move |this, cx| {
             let res = (source.restore)(folder.clone(), entry).await;
@@ -923,8 +927,8 @@ impl TimeMachineView {
         .detach();
     }
 
-    fn compare_entry(&self, folder: String, entry: TimeEntry, cx: &mut Context<Self>) {
-        let current = join_path(&folder, &entry.name);
+    fn compare_entry(folder: &str, entry: TimeEntry, cx: &mut Context<Self>) {
+        let current = join_path(folder, &entry.name);
         let source = shared(cx).read(cx).source();
         cx.spawn(async move |this, cx| {
             let res = (source.stage)(entry).await;
@@ -1611,12 +1615,8 @@ impl Render for TimeMachineView {
                                                             "Compare {name} with today",
                                                             name = cmp_entry.name.clone()
                                                         ))
-                                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                                            this.compare_entry(
-                                                                cmp_folder.clone(),
-                                                                cmp_entry.clone(),
-                                                                cx,
-                                                            );
+                                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                                            Self::compare_entry(&cmp_folder, cmp_entry.clone(), cx);
                                                         })),
                                                 )
                                             })
@@ -1631,8 +1631,8 @@ impl Render for TimeMachineView {
                                                             "Restore {name}",
                                                             name = row_entry.name.clone()
                                                         ))
-                                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                                            this.restore_entry(
+                                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                                            Self::restore_entry(
                                                                 restore_folder.clone(),
                                                                 row_entry.clone(),
                                                                 cx,

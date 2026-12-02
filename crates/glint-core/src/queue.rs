@@ -338,9 +338,9 @@ pub fn queue_cancel(id: u64) -> Result<(), Error> {
 }
 
 /// Answers a job asking about a name that's taken: "replace", "skip" or "both", for the rest too if `all`.
-pub fn queue_answer(id: u64, answer: String, all: bool) -> Result<(), Error> {
+pub fn queue_answer(id: u64, answer: &str, all: bool) -> Result<(), Error> {
     let job = job(id)?;
-    let answer = match answer.as_str() {
+    let answer = match answer {
         "replace" => Answer::Replace,
         "skip" => Answer::Skip,
         _ => Answer::Both,

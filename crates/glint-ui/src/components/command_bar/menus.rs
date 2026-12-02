@@ -53,7 +53,7 @@ pub fn keyed_with(template: &'static str, actions: &[&dyn Action], vars: &[(&str
 }
 
 /// A row that runs a workspace action by `Pick`, showing the key the action has.
-fn picked(label: SharedString, icon: IconName, pick: Pick, keys: Option<&dyn Action>) -> Entry {
+fn picked(label: SharedString, icon: IconName, pick: &Pick, keys: Option<&dyn Action>) -> Entry {
     let mut entry = Entry::new(label, icon, pick.run());
     entry.hint = keys.and_then(keys_of).map(SharedString::from);
     entry
@@ -195,7 +195,7 @@ pub fn sizes_menu(tile: TileSize) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Larger tiles"),
             IconName::ZoomIn,
-            Pick::Larger,
+            &Pick::Larger,
             Some(&crate::actions::GridLarger),
         )));
     }
@@ -203,7 +203,7 @@ pub fn sizes_menu(tile: TileSize) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Smaller tiles"),
             IconName::ZoomOut,
-            Pick::Smaller,
+            &Pick::Smaller,
             Some(&crate::actions::GridSmaller),
         )));
     }
@@ -222,7 +222,7 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
             let mut entry = picked(
                 SharedString::from(glint_model::i18n::translate(i18n::language(), spec.label).to_string()),
                 IconName::Check,
-                Pick::Tiles(spec.size),
+                &Pick::Tiles(spec.size),
                 (spec.size == TileSize::Medium).then_some(&crate::actions::GridReset as &dyn Action),
             )
             .checked(spec.size == tile);
@@ -258,7 +258,7 @@ pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
             ),
         ] {
             let mut entry =
-                picked(label, IconName::Check, Pick::View(view), maker).checked(!f.mapped && f.view == view);
+                picked(label, IconName::Check, &Pick::View(view), maker).checked(!f.mapped && f.view == view);
             entry.icon = None;
             nodes.push(Node::Item(entry));
         }
@@ -310,7 +310,7 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
         // The flat view is for a folder (and the way back out of it).
         .filter(|(_, pick, _, _)| *pick != Pick::Flat || f.flat || f.can_flat)
         .map(|(label, pick, action, on)| {
-            let mut entry = picked(label, IconName::Check, pick, Some(action)).checked(on);
+            let mut entry = picked(label, IconName::Check, &pick, Some(action)).checked(on);
             entry.icon = None;
             Node::Item(entry)
         })
@@ -358,14 +358,14 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Copy to the other pane"),
             IconName::CopyPlus,
-            Pick::CopyToOther,
+            &Pick::CopyToOther,
             None,
         )));
         nodes.push(Node::Item(
             picked(
                 t!("Move to the other pane"),
                 IconName::FolderOutput,
-                Pick::MoveToOther,
+                &Pick::MoveToOther,
                 None,
             )
             .disabled(f.read_only),
@@ -416,7 +416,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         nodes.push(Node::Item(picked(
             t!("Command palette"),
             IconName::Command,
-            Pick::Palette,
+            &Pick::Palette,
             Some(&crate::actions::CommandPalette),
         )));
         nodes.push(Node::Separator);
@@ -432,7 +432,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
                     t!("Disk usage")
                 },
                 IconName::LayoutDashboard,
-                Pick::DiskUsage,
+                &Pick::DiskUsage,
                 None,
             )));
         }
@@ -444,7 +444,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
                     t!("Folder sizes")
                 },
                 IconName::HardDrive,
-                Pick::FolderSizes,
+                &Pick::FolderSizes,
                 None,
             )));
         }

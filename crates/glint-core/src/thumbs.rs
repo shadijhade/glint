@@ -657,16 +657,16 @@ async fn request(
 
 /// Drops `lane`'s requests up to number `up_to` for `paths` (they scrolled out of view), or all of
 /// them (its folder changed, or the tab closed).
-pub async fn cancel_thumbnails(state: State<'_, Thumbs>, lane: String, paths: Option<Vec<String>>, up_to: u32) {
+pub fn cancel_thumbnails(state: &State<'_, Thumbs>, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
     let paths: Option<HashSet<String>> = paths.map(|p| p.iter().map(|p| p.to_lowercase()).collect());
     // Dropping the replies answers their requests with `Error::Cancelled`.
-    let dropped = state.0.lock().cancel(&lane, paths.as_ref(), up_to);
+    let dropped = state.0.lock().cancel(lane, paths.as_ref(), up_to);
     drop(dropped);
 }
 
 /// Drops the prefetches of `lane` (the grid scrolled the other way, or moved on), and only those.
-pub async fn cancel_prefetches(state: State<'_, Thumbs>, lane: String) {
-    let dropped = state.0.lock().cancel_ahead(&lane);
+pub fn cancel_prefetches(state: &State<'_, Thumbs>, lane: &str) {
+    let dropped = state.0.lock().cancel_ahead(lane);
     drop(dropped);
 }
 

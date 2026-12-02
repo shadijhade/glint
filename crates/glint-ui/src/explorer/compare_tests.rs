@@ -763,7 +763,9 @@ fn a_sync_that_fails_says_so_and_still_reads_the_panes(cx: &mut TestAppContext) 
     assert!(h.go(cx, R));
     h.disk.fail_next("Access is denied");
     let before = h.listed(R);
-    h.task(cx, |e, cx| e.sync_into(vec![copy_of("C:\\left\\newer.txt", R)], cx));
+    h.task(cx, |_, cx| {
+        Explorer::sync_into(vec![copy_of("C:\\left\\newer.txt", R)], cx)
+    });
     assert!(operations(&h).contains(&OpNotice::Failed {
         what: Failing::CopyOrMove {
             moving: false,
@@ -774,7 +776,7 @@ fn a_sync_that_fails_says_so_and_still_reads_the_panes(cx: &mut TestAppContext) 
     assert!(h.listed(R) > before);
     // Nothing to copy is nothing done.
     let ops = h.disk.ops().len();
-    h.task(cx, |e, cx| e.sync_into(Vec::new(), cx));
+    h.task(cx, |_, cx| Explorer::sync_into(Vec::new(), cx));
     assert_eq!(h.disk.ops().len(), ops);
 }
 

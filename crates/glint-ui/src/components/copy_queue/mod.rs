@@ -76,7 +76,7 @@ impl Service for CoreService {
                 Command::Pause(id) => q::queue_pause(id),
                 Command::Resume(id) => q::queue_resume(id),
                 Command::Cancel(id) => q::queue_cancel(id),
-                Command::Answer { id, answer, all } => q::queue_answer(id, answer.to_string(), all),
+                Command::Answer { id, answer, all } => q::queue_answer(id, answer, all),
                 Command::Clear => {
                     q::queue_clear();
                     Ok(())

@@ -467,14 +467,14 @@ impl LabelRows {
                     .on_click(cx.listener(move |this, _, window, cx| this.edit(window, cx, |l| remove(l, i)))),
             );
         if open {
-            line = line.child(self.colors(i, label.color, t, cx));
+            line = line.child(Self::colors(i, label.color, t, cx));
         }
         // The colors open under the row, across its width.
         div().flex_wrap().child(line).into_any_element()
     }
 
     /// The twelve colors, each a button named by its color; the label's own has a ring.
-    fn colors(&self, i: usize, current: u32, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn colors(i: usize, current: u32, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         row_start()
             .id(widgets::id(&["settings-label-colors", &i.to_string()]))
             .role(Role::Group)
@@ -588,12 +588,12 @@ impl MarksRows {
             known: false,
             busy: false,
         };
-        this.ask(cx);
+        Self::ask(cx);
         this
     }
 
     /// Asks the source for the last import, off the UI thread.
-    fn ask(&self, cx: &mut Context<Self>) {
+    fn ask(cx: &mut Context<Self>) {
         let asked = source(cx).last_import();
         cx.spawn(async move |this, cx| {
             let last = asked.await.ok().flatten();
@@ -632,7 +632,7 @@ impl MarksRows {
                             Notification::success(t!("Took back the import of {n}", n = format_count(n))),
                             cx,
                         );
-                        this.ask(cx);
+                        Self::ask(cx);
                     }
                     Err(reason) => window.push_notification(Notification::error(reason), cx),
                 }

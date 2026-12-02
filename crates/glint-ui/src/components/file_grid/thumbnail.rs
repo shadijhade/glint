@@ -162,7 +162,7 @@ impl ThumbSource for CoreThumbs {
         // It only drops the waits (a lock and a few moves), but it is core's, so it runs on core's runtime.
         drop(glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
-            glint_core::thumbs::cancel_thumbnails(state, lane, paths, up_to).await;
+            glint_core::thumbs::cancel_thumbnails(&state, &lane, paths, up_to);
         }));
     }
 
@@ -172,7 +172,7 @@ impl ThumbSource for CoreThumbs {
         let lane = lane.to_string();
         drop(glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
-            glint_core::thumbs::cancel_prefetches(state, lane).await;
+            glint_core::thumbs::cancel_prefetches(&state, &lane);
         }));
     }
 }
@@ -364,7 +364,7 @@ pub fn is_vector(entry: &FileEntry) -> bool {
 /// Draws the SVG file at `path` crisp for a square of `step` device pixels: parsed once, then rasterized at the size
 /// that fits the square with its shape kept. `None` for a file that can't be read or isn't a drawing, which keeps its
 /// icon.
-fn draw_vector(path: &str, step: u32, renderer: SvgRenderer) -> Option<Arc<RenderImage>> {
+fn draw_vector(path: &str, step: u32, renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
     use std::io::Read as _;
     let mut bytes = Vec::new();
     // One byte past the limit tells a file that grew since it was listed.
@@ -752,7 +752,7 @@ impl Thumbnails {
             },
         );
         for (key, want) in to_ask {
-            self.ask(key, want, lane, 0, cx);
+            self.ask(key, &want, lane, 0, cx);
         }
         self.evict();
     }
@@ -769,7 +769,7 @@ impl Thumbnails {
             if self.held.contains(&key) || self.wanted.contains_key(&key) || self.drawing.contains(&key) {
                 continue;
             }
-            self.send(key, want, lane, 0, true, cx);
+            self.send(key, &want, lane, 0, true, cx);
         }
     }
 
@@ -829,16 +829,16 @@ impl Thumbnails {
 
     // ---- Asking and answering ---------------------------------------------------------------------
 
-    fn ask(&mut self, key: Key, want: Want, lane: &str, retries: u8, cx: &mut Context<Self>) {
+    fn ask(&mut self, key: Key, want: &Want, lane: &str, retries: u8, cx: &mut Context<Self>) {
         if want.vector {
-            self.draw(key, &want, cx);
+            self.draw(key, want, cx);
             return;
         }
         self.send(key, want, lane, retries, false, cx);
     }
 
     /// One request out at the source, for real or as a prefetch.
-    fn send(&mut self, key: Key, want: Want, lane: &str, retries: u8, ahead: bool, cx: &mut Context<Self>) {
+    fn send(&mut self, key: Key, want: &Want, lane: &str, retries: u8, ahead: bool, cx: &mut Context<Self>) {
         self.seq = self.seq.wrapping_add(1).max(1);
         let seq = self.seq;
         let run = if ahead {
@@ -898,7 +898,7 @@ impl Thumbnails {
         cx.spawn(async move |this, cx| {
             let drawn = cx
                 .background_executor()
-                .spawn(async move { draw_vector(&path, step, renderer) })
+                .spawn(async move { draw_vector(&path, step, &renderer) })
                 .await;
             this.update(cx, |this, cx| {
                 this.drawing.remove(&key);
@@ -952,7 +952,7 @@ impl Thumbnails {
                             .find(|shown| shown.keys.contains(&key))
                             .map(|shown| shown.lane.clone());
                         if let Some(lane) = lane {
-                            self.ask(key, request.want, &lane, request.retries + 1, cx);
+                            self.ask(key, &request.want, &lane, request.retries + 1, cx);
                         }
                     }
                 } else {

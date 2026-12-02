@@ -9,7 +9,7 @@
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
 //! open for a look (a capture). Release builds ignore the variable.
 
-use crate::explorer::{self, NavOptions, Wider};
+use crate::explorer::{self, Explorer, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
 use std::path::{Path, PathBuf};
@@ -47,7 +47,7 @@ pub(crate) fn start(cx: &mut App) {
             cx.update(|cx| {
                 explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
                     "window" => e.open_in_new_window(Some(&folder), cx),
-                    _ => e.run_find(&query, explorer::Wider::default(), cx).detach(),
+                    _ => e.run_find(&query, &explorer::Wider::default(), cx).detach(),
                 });
             });
         })
@@ -75,7 +75,7 @@ pub(crate) fn start(cx: &mut App) {
             cx.update(|cx| {
                 explorer::explorer(cx).update(cx, |e, cx| {
                     e.set_filter(&query, None, cx);
-                    e.run_find(&query, Wider::default(), cx).detach();
+                    e.run_find(&query, &Wider::default(), cx).detach();
                 });
             });
         })
@@ -244,7 +244,7 @@ fn fly_step(step: &str, cx: &mut App) {
         }
         Some(("group", by)) => {
             if let Some(by) = named(by) {
-                e.set_group(by, cx);
+                Explorer::set_group(by, cx);
             }
         }
         Some(("select", nth)) => {
@@ -270,8 +270,8 @@ fn fly_step(step: &str, cx: &mut App) {
             "thispc" => e.navigate(glint_model::paths::THIS_PC, NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
-            "bigger" => e.zoom_grid(1, cx),
-            "smaller" => e.zoom_grid(-1, cx),
+            "bigger" => Explorer::zoom_grid(1, cx),
+            "smaller" => Explorer::zoom_grid(-1, cx),
             _ => {}
         },
     });
@@ -402,7 +402,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
 
     // 4. A search below the folder (as the address bar's Enter runs it) finds the two copies.
     cx.update(|cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", explorer::Wider::default(), cx).detach());
+        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", &explorer::Wider::default(), cx).detach());
     });
     let found = wait_for(cx, Duration::from_secs(20), |cx| {
         cx.update(|cx| {

@@ -241,7 +241,7 @@ mod track {
 use track::{Track, Track_Impl};
 
 impl Track {
-    fn note(&self, item: Ref<IShellItem>, hr: HRESULT, created: Ref<IShellItem>, name: SIGDN) {
+    fn note(&self, item: &Ref<IShellItem>, hr: HRESULT, created: &Ref<IShellItem>, name: SIGDN) {
         if hr.is_err() {
             return;
         }
@@ -273,7 +273,7 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         hr: HRESULT,
         created: Ref<IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(item, hr, created, SIGDN_FILESYSPATH);
+        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
@@ -288,7 +288,7 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         hr: HRESULT,
         created: Ref<IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(item, hr, created, SIGDN_FILESYSPATH);
+        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
@@ -303,7 +303,7 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         hr: HRESULT,
         created: Ref<IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(item, hr, created, SIGDN_FILESYSPATH);
+        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreDeleteItem(&self, _: u32, _: Ref<IShellItem>) -> windows::core::Result<()> {
@@ -317,7 +317,7 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         created: Ref<IShellItem>,
     ) -> windows::core::Result<()> {
         // A recycled item lives on in the Recycle Bin, which only its shell name reaches.
-        self.note(item, hr, created, SIGDN_DESKTOPABSOLUTEPARSING);
+        self.note(&item, hr, &created, SIGDN_DESKTOPABSOLUTEPARSING);
         Ok(())
     }
     fn PreNewItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {

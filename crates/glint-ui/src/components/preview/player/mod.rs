@@ -581,7 +581,7 @@ impl PlayerView {
 
     // ---- Dragging the bars ------------------------------------------------------------------------------
 
-    fn fraction_in(&self, track: &Cell<Bounds<Pixels>>, x: Pixels) -> f64 {
+    fn fraction_in(track: &Cell<Bounds<Pixels>>, x: Pixels) -> f64 {
         let bounds = track.get();
         across(
             f32::from(x),
@@ -601,7 +601,7 @@ impl PlayerView {
     }
 
     fn drag_seek(&mut self, x: Pixels, cx: &mut Context<Self>) {
-        let to = self.fraction_in(&self.seek_track, x) * self.facts.duration;
+        let to = Self::fraction_in(&self.seek_track, x) * self.facts.duration;
         self.dragged_to = to;
         self.seek(to, cx);
     }
@@ -613,7 +613,7 @@ impl PlayerView {
     }
 
     fn drag_volume(&mut self, x: Pixels, cx: &mut Context<Self>) {
-        let to = self.fraction_in(&self.volume_track, x);
+        let to = Self::fraction_in(&self.volume_track, x);
         self.set_volume(to, cx);
     }
 
@@ -642,7 +642,7 @@ impl PlayerView {
     fn click_wave(&mut self, x: Pixels, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.wave_focus, cx);
         if self.facts.duration > 0. {
-            let to = self.fraction_in(&self.wave_track, x) * self.facts.duration;
+            let to = Self::fraction_in(&self.wave_track, x) * self.facts.duration;
             self.seek(to, cx);
         }
     }

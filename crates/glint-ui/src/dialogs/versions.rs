@@ -373,7 +373,6 @@ impl VersionsDialog {
 
     /// The "Replace what's there now?" question with its two answers.
     fn replace_question(
-        &self,
         id: usize,
         t: &theme::Tokens,
         on_replace: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
@@ -450,7 +449,7 @@ impl VersionsDialog {
 
         let actions: AnyElement = if replacing {
             let v = v.clone();
-            self.replace_question(
+            Self::replace_question(
                 ix,
                 t,
                 move |this, _, cx| this.versions.update(cx, |m, cx| m.restore(&v, true, cx)),

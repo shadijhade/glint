@@ -455,13 +455,13 @@ static SYNC: Mutex<()> = Mutex::new(());
 /// Rebuilds the taskbar button's Jump List: Tasks, then Folders (`pinned`, then `frequent`). Blocks (it runs
 /// on a fresh COM apartment), so call it from a background thread, or use [`sync_jump_list_in_background`].
 /// The most-used folders stay out when Windows is set not to show recently opened items.
-pub fn sync_jump_list(pinned: Vec<String>, frequent: Vec<String>) -> Result<(), String> {
+pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), String> {
     // The Jump List is the main window's.
     if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
     let _turn = SYNC.lock().unwrap_or_else(PoisonError::into_inner);
-    imp::sync_jump_list(&pinned, &frequent)
+    imp::sync_jump_list(pinned, frequent)
 }
 
 /// [`sync_jump_list`] on its own thread, for the UI thread to call when recent or pinned folders change. Best
@@ -471,7 +471,7 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
         return;
     }
     std::thread::spawn(move || {
-        if let Err(error) = sync_jump_list(pinned, frequent) {
+        if let Err(error) = sync_jump_list(&pinned, &frequent) {
             eprintln!("glint: couldn't update the Jump List: {error}");
         }
     });
@@ -1219,7 +1219,7 @@ mod tests {
         assert!(FILE.get().is_none(), "the place file was never even named");
         save_hwnd(nowhere);
         // The real Jump List would be rebuilt here; a secondary window leaves it to the main one.
-        assert_eq!(sync_jump_list(vec![r"C:\Pinned".into()], vec![]), Ok(()));
+        assert_eq!(sync_jump_list(&[r"C:\Pinned".into()], &[]), Ok(()));
         sync_jump_list_in_background(vec![r"C:\Pinned".into()], vec![]);
         set_thumb_buttons_hwnd(nowhere, true, true, true);
     }

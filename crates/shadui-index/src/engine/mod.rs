@@ -824,7 +824,7 @@ impl Engine {
         self.catch_up_history(&volume, slot, &journal, stands_at, &mut page);
         let mut replayed = 0;
         loop {
-            let read = match self.apply(&volume, slot, &mut cursor, journal.id, since, &mut page) {
+            let read = match Self::apply(&volume, slot, &mut cursor, journal.id, since, &mut page) {
                 // A busy drive's journal can drop its oldest records while the drive is read. What's
                 // left is enough if it still reaches back to where the journal was when the read
                 // began: every change the read could have missed comes after that.
@@ -872,7 +872,7 @@ impl Engine {
             next_usn: cursor,
             saved_at: now_ms(),
         };
-        let marked = self.mark_day(slot);
+        let marked = Self::mark_day(slot);
         if source == "scan" {
             self.save(slot, &volume, &path, meta(cursor));
         }
@@ -896,7 +896,7 @@ impl Engine {
                 }
                 return Ok(());
             }
-            let read = self.apply(&volume, slot, &mut cursor, journal.id, None, &mut page)?;
+            let read = Self::apply(&volume, slot, &mut cursor, journal.id, None, &mut page)?;
             if read > 0 {
                 dirty = true;
                 recount_needed = true;
@@ -906,7 +906,7 @@ impl Engine {
                 continue;
             }
             if local_day(now_ms()) != today {
-                dirty |= self.mark_day(slot);
+                dirty |= Self::mark_day(slot);
                 today = local_day(now_ms());
             }
             if dirty && saved_at.elapsed() > SAVE_EVERY {
@@ -1019,7 +1019,7 @@ impl Engine {
     }
 
     /// Takes the day's mark for what grew, unless one was taken today already. True if it did.
-    fn mark_day(&self, slot: &Slot) -> bool {
+    fn mark_day(slot: &Slot) -> bool {
         let now = now_ms();
         let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
         if tree.growth.last().is_some_and(|m| local_day(m.at) == local_day(now)) {
@@ -1132,7 +1132,6 @@ impl Engine {
     /// Reads the next page of the journal and brings every record it touched up to date. Returns
     /// how many journal records it read: 0 once caught up.
     fn apply(
-        &self,
         volume: &Volume,
         slot: &Slot,
         cursor: &mut i64,

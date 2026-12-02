@@ -48,12 +48,12 @@ impl Explorer {
             return Task::ready(());
         }
         if self.recycle_bin_of(None) {
-            self.recycled_notice(cx);
+            Self::recycled_notice(cx);
             return Task::ready(());
         }
         if self.archive_of(None).is_some() {
             if cut {
-                self.read_only_notice(None, cx);
+                Self::read_only_notice(cx);
             } else {
                 // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them.
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
@@ -172,7 +172,7 @@ impl Explorer {
         }
         let here = same_path(dest, self.tabs.get(&tab).map_or(THIS_PC, |t| t.path.as_str()));
         if here && self.archive_of(Some(tab)).is_some() {
-            self.read_only_notice(Some(tab), cx);
+            Self::read_only_notice(cx);
             return None;
         }
         if here && self.closed_of(Some(tab)) {

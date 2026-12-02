@@ -232,7 +232,7 @@ pub(crate) fn open_settings(
         let _ = std::fs::create_dir_all(&dir);
         let file = dir.join("state.json");
         let _ = std::fs::remove_file(&file);
-        crate::persistence::init_at(cx, file);
+        crate::persistence::init_at(cx, &file);
         state::update(cx, |s| s.backdrop = Backdrop::Solid);
     });
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));

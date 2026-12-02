@@ -205,7 +205,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     // A section is a heading, the kind's most used rows, and "More … tools" with the rest. A mixed selection
     // gets each kind's section; what can't apply to anything chosen isn't there.
     m.extend(f.kind_sections());
-    m.push(separator());
+    m.push(Some(separator()));
 
     // ---- Organize -------------------------------------------------------------------------------------------------
     f.organize_rows(&mut m);
@@ -216,7 +216,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     f.more_file_rows(&mut more);
     f.more_tool_rows(&mut more);
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
-    m.push(separator());
+    m.push(Some(separator()));
 
     // ---- The end ------------------------------------------------------------------------------------------------
     f.end_rows(&mut m);
@@ -237,7 +237,7 @@ impl Facts<'_> {
             ..
         } = *self;
         let mut strip: Vec<Entry> = vec![
-            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed),
+            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed.as_ref()),
             Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
         ];
         if let Some(e) = one.filter(|e| e.dir) {
@@ -247,7 +247,7 @@ impl Facts<'_> {
                     IconName::ClipboardPaste,
                     MenuEvent::PasteInto { folder: e.path.clone() },
                 )
-                .disabled_because(fixed, why_fixed),
+                .disabled_because(fixed, why_fixed.as_ref()),
             );
         }
         strip.push(
@@ -256,7 +256,7 @@ impl Facts<'_> {
             } else {
                 Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename).hinted("F2")
             }
-            .disabled_because(fixed, why_fixed),
+            .disabled_because(fixed, why_fixed.as_ref()),
         );
         strip.push(Entry::command(
             if n == 1 { t!("Copy path") } else { t!("Copy paths") },
@@ -288,7 +288,7 @@ impl Facts<'_> {
         strip.push(
             Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
                 .danger(!fixed)
-                .disabled_because(fixed, why_fixed),
+                .disabled_because(fixed, why_fixed.as_ref()),
         );
         strip
     }
@@ -624,7 +624,7 @@ impl Facts<'_> {
                         state: CloudPin::Free,
                     },
                 )
-                .disabled_because(freed, &Some(t!("It is online only already")))
+                .disabled_because(freed, Some(&t!("It is online only already")))
                 .node(),
             );
         }
@@ -659,7 +659,7 @@ impl Facts<'_> {
                         moving: false,
                     },
                 )
-                .disabled_because(!other, why_no_other)
+                .disabled_because(!other, why_no_other.as_ref())
                 .node(),
             );
             m.push(
@@ -674,7 +674,7 @@ impl Facts<'_> {
                         moving: true,
                     },
                 )
-                .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other })
+                .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())
                 .node(),
             );
         }
@@ -712,7 +712,7 @@ impl Facts<'_> {
                     compress(t!("Zip file"), CompressFormat::Zip),
                     compress(t!("7z file"), CompressFormat::SevenZ),
                     compress(t!("tar.zst file"), CompressFormat::TarZst),
-                    separator(),
+                    Some(separator()),
                     Entry::ask(
                         t!("With a password…"),
                         IconName::KeyRound,
@@ -881,7 +881,7 @@ impl Facts<'_> {
                 .node(),
             );
         }
-        more.push(separator());
+        more.push(Some(separator()));
     }
 
     /// The rest of More: open in, marks, rename, search and the inspect tools.
@@ -921,7 +921,7 @@ impl Facts<'_> {
                 .node(),
             );
         }
-        more.push(separator());
+        more.push(Some(separator()));
         more.push(Some(Node::menu(
             t!("Inspect & check"),
             IconName::ScanSearch,
@@ -1076,7 +1076,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             )
             .node()
         }),
-        separator(),
+        Some(separator()),
         Entry::task(
             if one.is_some() {
                 t!("Copy original path")
@@ -1090,7 +1090,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             },
         )
         .node(),
-        separator(),
+        Some(separator()),
         Entry::command(t!("Delete for good"), IconName::Trash, Command::Delete)
             .danger(true)
             .node(),
@@ -1181,14 +1181,14 @@ fn marks_menu(paths: &[String], data: &MenuData) -> Node {
             MenuEvent::EditComment { paths: paths.to_vec() },
         )
         .node(),
-        separator(),
+        Some(separator()),
         paths.first().and_then(|first| {
             Entry::ask(
                 t!("Copy marks"),
                 IconName::Copy,
                 MenuEvent::CopyMarks { path: first.clone() },
             )
-            .disabled_because(!marked, &why)
+            .disabled_because(!marked, why.as_ref())
             .node()
         }),
         Entry::ask(
@@ -1202,7 +1202,7 @@ fn marks_menu(paths: &[String], data: &MenuData) -> Node {
             IconName::Eraser,
             MenuEvent::ClearMarks { paths: paths.to_vec() },
         )
-        .disabled_because(!marked, &why)
+        .disabled_because(!marked, why.as_ref())
         .node(),
     ];
     Node::menu(t!("Marks"), IconName::Tag, items)

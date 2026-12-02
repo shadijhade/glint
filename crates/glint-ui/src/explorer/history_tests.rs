@@ -65,7 +65,7 @@ impl Rig {
     fn find(&self, cx: &mut TestAppContext, query: &str) {
         let task = self.explorer.update(cx, |e, cx| {
             e.set_filter(query, None, cx);
-            e.run_find(query, Wider::default(), cx)
+            e.run_find(query, &Wider::default(), cx)
         });
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
@@ -397,7 +397,7 @@ fn results_still_coming_in_when_left_are_searched_for_again(cx: &mut TestAppCont
     let live = r.disk.live_find("personal");
     let running = r.explorer.update(cx, |e, cx| {
         e.set_filter("personal", None, cx);
-        e.run_find("personal", Wider::default(), cx)
+        e.run_find("personal", &Wider::default(), cx)
     });
     cx.run_until_parked();
     let half = vec![folder("C:\\a", "Personal Stuff")];

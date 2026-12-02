@@ -124,6 +124,7 @@ impl QuickLook {
     }
 
     /// A header button was pressed.
+    #[expect(clippy::trivially_copy_pass_by_ref, reason = "GPUI passes the event by reference")]
     fn on_header(&mut self, event: &EntryEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             EntryEvent::Close => close(window, cx),

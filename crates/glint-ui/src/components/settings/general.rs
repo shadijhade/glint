@@ -166,7 +166,6 @@ pub(super) fn restore(
 impl SettingsView {
     /// A switch row writing a flag of the settings.
     fn flag(
-        &self,
         slot: &str,
         label: SharedString,
         hint: Option<SharedString>,
@@ -188,9 +187,8 @@ impl SettingsView {
 
     /// A row of segmented choices writing a setting.
     fn choice<T: PartialEq + Clone + 'static>(
-        &self,
         name: Named,
-        current: T,
+        current: &T,
         options: Vec<(T, SharedString)>,
         set: fn(&mut Settings, T),
         t: &theme::Tokens,
@@ -200,7 +198,7 @@ impl SettingsView {
         let control = widgets::segmented(
             &slot,
             label.clone(),
-            &current,
+            current,
             options,
             move |value, _, cx| state::update(cx, |settings| set(settings, value)),
             cx,
@@ -213,7 +211,7 @@ impl SettingsView {
     pub(super) fn section_of(&mut self, slot: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let s = state::settings(cx).clone();
         Some(match slot {
-            "appearance" => self.appearance(&s, t, cx),
+            "appearance" => Self::appearance(&s, t, cx),
             "files" => self.files(&s, t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),
@@ -229,18 +227,18 @@ impl SettingsView {
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
-            "history" => self.history(&s, t, cx),
+            "history" => Self::history(&s, t, cx),
             "about" => self.about.clone().into_any_element(),
             _ => return None,
         })
     }
 
-    fn appearance(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn appearance(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mica_missing = s.backdrop == Backdrop::Mica && !theme::backdrop_on(cx);
         let rows = vec![
-            self.choice(
+            Self::choice(
                 named("theme", t!("Theme"), None),
-                s.theme,
+                &s.theme,
                 vec![
                     (Theme::Light, t!("Light")),
                     (Theme::Dark, t!("Dark")),
@@ -250,7 +248,7 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            self.choice(
+            Self::choice(
                 named(
                     "backdrop",
                     t!("Backdrop"),
@@ -260,13 +258,13 @@ impl SettingsView {
                         t!("Windows 11's Mica behind the title bar and the sidebar, as in File Explorer")
                     }),
                 ),
-                s.backdrop,
+                &s.backdrop,
                 vec![(Backdrop::Mica, t!("Mica")), (Backdrop::Solid, t!("Solid"))],
                 |s, v| s.backdrop = v,
                 t,
                 cx,
             ),
-            self.choice(
+            Self::choice(
                 named(
                     "accent",
                     t!("Accent color"),
@@ -274,15 +272,15 @@ impl SettingsView {
                         "Glint's pink, or the color chosen in Windows' Settings → Personalization → Colors"
                     )),
                 ),
-                s.accent,
+                &s.accent,
                 vec![(Accent::Glint, t!("Glint")), (Accent::Windows, t!("Windows"))],
                 |s, v| s.accent = v,
                 t,
                 cx,
             ),
-            self.choice(
+            Self::choice(
                 named("font-size", t!("Text size"), None),
-                s.font_size,
+                &s.font_size,
                 vec![
                     (FontSize::Small, t!("Small")),
                     (FontSize::Medium, t!("Medium")),
@@ -292,7 +290,7 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            self.flag(
+            Self::flag(
                 "line-numbers",
                 t!("Line numbers in preview"),
                 None,
@@ -300,7 +298,7 @@ impl SettingsView {
                 |s, v| s.show_line_numbers = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "haptics",
                 t!("Touchpad haptics"),
                 Some(t!(
@@ -316,7 +314,7 @@ impl SettingsView {
 
     fn files(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mut rows: Vec<AnyElement> = vec![
-            self.flag(
+            Self::flag(
                 "restore-tabs",
                 t!("Reopen my tabs"),
                 Some(t!("Each pane's tabs, as they were when the app closed")),
@@ -324,9 +322,17 @@ impl SettingsView {
                 |s, v| s.restore_tabs = v,
                 t,
             ),
-            self.choice(
-                named("start-folder", if s.restore_tabs { t!("Otherwise open") } else { t!("Open on start") }, None),
-                s.start_folder,
+            Self::choice(
+                named(
+                    "start-folder",
+                    if s.restore_tabs {
+                        t!("Otherwise open")
+                    } else {
+                        t!("Open on start")
+                    },
+                    None,
+                ),
+                &s.start_folder,
                 vec![
                     (StartFolder::Home, t!("Home")),
                     (StartFolder::Recent, t!("Recent")),
@@ -337,7 +343,7 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            self.flag(
+            Self::flag(
                 "show-hidden",
                 t!("Show hidden items"),
                 Some(t!("Files and folders Windows marks as hidden · Ctrl+H")),
@@ -345,16 +351,25 @@ impl SettingsView {
                 |s, v| s.show_hidden = v,
                 t,
             ),
-            self.flag("folders-first", t!("Folders first"), None, s.folders_first, |s, v| s.folders_first = v, t),
-            self.flag(
+            Self::flag(
+                "folders-first",
+                t!("Folders first"),
+                None,
+                s.folders_first,
+                |s, v| s.folders_first = v,
+                t,
+            ),
+            Self::flag(
                 "per-folder-views",
                 t!("Each folder keeps its own view"),
-                Some(t!("Its columns, sort and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns")),
+                Some(t!(
+                    "Its columns, sort and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns"
+                )),
                 s.per_folder_views,
                 |s, v| s.per_folder_views = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "preview-pane",
                 t!("Preview pane"),
                 Some(t!("Alt+P")),
@@ -362,10 +377,12 @@ impl SettingsView {
                 |s, v| s.show_preview_pane = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "folder-tree",
                 t!("Folders in the sidebar"),
-                Some(t!("Drives, Quick access and pinned folders open with their arrow to show the folders in them")),
+                Some(t!(
+                    "Drives, Quick access and pinned folders open with their arrow to show the folders in them"
+                )),
                 s.folder_tree,
                 |s, v| s.folder_tree = v,
                 t,
@@ -373,7 +390,9 @@ impl SettingsView {
             widgets::switch_row(
                 "tree-follows",
                 t!("Open the sidebar to the folder shown"),
-                Some(t!("Its drive opens down to it as you go, as File Explorer's Expand to open folder")),
+                Some(t!(
+                    "Its drive opens down to it as you go, as File Explorer's Expand to open folder"
+                )),
                 s.tree_follows,
                 !s.folder_tree,
                 |on, _, cx| state::update(cx, |s| s.tree_follows = on),
@@ -383,7 +402,9 @@ impl SettingsView {
             widgets::switch_row(
                 "sidebar-tiles",
                 t!("Quick access as tiles"),
-                Some(t!("Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow")),
+                Some(t!(
+                    "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
+                )),
                 s.sidebar_tiles,
                 false,
                 |on, _, cx| state::update(cx, |s| s.sidebar_tiles = on),
@@ -391,9 +412,9 @@ impl SettingsView {
             )
             .into_any_element(),
         ];
-        rows.extend(self.gallery_folders(s, t, cx));
+        rows.extend(Self::gallery_folders(s, t, cx));
         rows.extend([
-            self.flag(
+            Self::flag(
                 "copy-queue",
                 t!("Copy and move with Glint's queue"),
                 Some(t!("Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way")),
@@ -401,7 +422,7 @@ impl SettingsView {
                 |s, v| s.copy_queue = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "verify-copies",
                 t!("Check each copy the queue makes"),
                 Some(t!("Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given")),
@@ -409,7 +430,7 @@ impl SettingsView {
                 |s, v| s.verify_copies = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
                 Some(t!("Pictures and videos show a small one in place of their icon. The grid view (Ctrl+Shift+2) shows them for every file Windows has one of.")),
@@ -417,7 +438,7 @@ impl SettingsView {
                 |s, v| s.list_thumbnails = v,
                 t,
             ),
-            self.flag(
+            Self::flag(
                 "show-readme",
                 t!("A folder's README above the list"),
                 Some(t!("Its README.md, folded to its title until you open it")),
@@ -425,9 +446,9 @@ impl SettingsView {
                 |s, v| s.show_readme = v,
                 t,
             ),
-            self.choice(
+            Self::choice(
                 named("tile-size", t!("Tile size in the grid"), Some(t!("Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"))),
-                s.tile_size,
+                &s.tile_size,
                 TILE_SIZES
                     .iter()
                     .map(|spec| (spec.size, tile_label(spec.size)))
@@ -436,7 +457,7 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            self.flag(
+            Self::flag(
                 "confirm-delete",
                 t!("Ask before moving to the Recycle Bin"),
                 Some(t!("Deleting permanently (Shift+Del) always asks")),
@@ -451,7 +472,7 @@ impl SettingsView {
 
     /// The gallery's folders besides Pictures and Videos: added with a folder picker, each taken out with its
     /// cross.
-    fn gallery_folders(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn gallery_folders(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows: Vec<AnyElement> = vec![setting_row(
             t!("Gallery folders"),
             Some(t!(
@@ -460,7 +481,7 @@ impl SettingsView {
             vec![widgets::button("gallery-add", t!("Add a folder"), Some(IconName::Plus))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.browse(
-                        t!("A folder for the gallery"),
+                        &t!("A folder for the gallery"),
                         String::new(),
                         window,
                         cx,
@@ -518,7 +539,7 @@ impl SettingsView {
     /// Asks for a folder and hands it to `apply` (which changes the settings) when one is picked (`browse`).
     pub(crate) fn browse(
         &mut self,
-        title: SharedString,
+        title: &str,
         start: String,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -527,7 +548,7 @@ impl SettingsView {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let picked = self
             .backend
-            .pick_folder(title.to_string(), Some(start).filter(|s| !s.is_empty()), owner);
+            .pick_folder(title.to_owned(), Some(start).filter(|s| !s.is_empty()), owner);
         cx.spawn_in(window, async move |_, cx| {
             if let Ok(Some(folder)) = picked.await {
                 cx.update(|_, cx| state::update(cx, |settings| apply(settings, folder)))
@@ -539,9 +560,9 @@ impl SettingsView {
 
     fn find(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let rows = vec![
-            self.choice(
+            Self::choice(
                 named("find-max-results", t!("Result limit"), Some(t!("Stops after this many files and folders"))),
-                s.find_max_results,
+                &s.find_max_results,
                 vec![
                     (Some(10_000), "10k".into()),
                     (Some(50_000), "50k".into()),
@@ -552,7 +573,7 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            self.flag(
+            Self::flag(
                 "find-respect-ignore",
                 t!("Skip what .gitignore lists"),
                 Some(t!("Leaves out build output and dependencies in code folders. Searches with fd: only fd reads .gitignore files.")),
@@ -593,9 +614,9 @@ impl SettingsView {
         let hint = shortcut::hint(self.quick_taken.as_deref(), s.quick_shortcut.as_deref());
         let has_custom = !self.shortcut_box.read(cx).value().trim().is_empty();
         let rows = vec![
-            self.choice(
+            Self::choice(
                 named("quick-shortcut", t!("Shortcut"), Some(hint)),
-                s.quick_shortcut.clone(),
+                &s.quick_shortcut,
                 options,
                 |s, v| s.quick_shortcut = v,
                 t,
@@ -631,7 +652,7 @@ impl SettingsView {
                         .child(error)
                 }))
                 .into_any_element(),
-            self.flag(
+            Self::flag(
                 "keep-in-tray",
                 t!("Keep running in the tray"),
                 Some(t!(
@@ -692,9 +713,9 @@ impl SettingsView {
         ];
         editor_controls.extend(editor_picker);
         let rows = vec![
-            self.choice(
+            Self::choice(
                 named("max-results", t!("Result limit"), Some(t!("Stops searching after this many matching lines"))),
-                s.max_results,
+                &s.max_results,
                 vec![
                     (Some(1_000), "1k".into()),
                     (Some(10_000), "10k".into()),
@@ -803,10 +824,10 @@ impl SettingsView {
         widgets::section("text-search-skips", t!("Text search skips"), remove_all, rows, t)
     }
 
-    fn history(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn history(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (searches, visited) = persistence::app(cx).map_or((0, 0), |app| (app.history.len(), app.visits.len()));
         let rows = vec![
-            self.flag(
+            Self::flag(
                 "save-search-history",
                 t!("Save search history"),
                 None,
@@ -814,9 +835,9 @@ impl SettingsView {
                 |s, v| s.save_search_history = v,
                 t,
             ),
-            self.choice(
+            Self::choice(
                 named("max-history-items", t!("Keep up to"), None),
-                s.max_history_items,
+                &s.max_history_items,
                 vec![
                     (100, "100".into()),
                     (500, "500".into()),

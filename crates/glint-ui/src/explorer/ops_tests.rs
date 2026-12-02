@@ -159,7 +159,7 @@ impl Harness {
     }
 
     /// Reads a copy-queue event in and waits for the explorer to have handled it.
-    fn queue_says(&self, cx: &mut TestAppContext, jobs: Vec<glint_core::queue::JobView>) {
+    fn queue_says(cx: &mut TestAppContext, jobs: Vec<glint_core::queue::JobView>) {
         cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::CopyQueue(jobs)));
         for _ in 0..10 {
             cx.run_until_parked();
@@ -661,8 +661,8 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
         "a cut paste forgets the clipboard once queued"
     );
 
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\two.txt".into()], "C:\\b", false, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], "C:\\b", false, cx)
     });
     assert_eq!(h.disk.queued().len(), 2);
     assert_eq!(h.disk.queued()[1].0, QueueKind::Copy);
@@ -715,17 +715,17 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         id: 9,
         ..job("done").remove(0)
     };
-    h.queue_says(cx, vec![first_told_done]);
+    Harness::queue_says(cx, vec![first_told_done]);
     assert_eq!(h.said(), []);
     // Running: nothing yet.
-    h.queue_says(cx, job("copying"));
+    Harness::queue_says(cx, job("copying"));
     assert_eq!(h.said(), []);
     // It makes its copy, and finishes.
     h.disk.folder(
         "C:\\b",
         vec![file("C:\\b", "b1.txt", 1, 1), file("C:\\b", "one.txt", 100, 10)],
     );
-    h.queue_says(cx, job("done"));
+    Harness::queue_says(cx, job("done"));
     assert!(h.said().iter().any(|n| matches!(
         n,
         OpNotice::Copied { count: 1, dest, undo: Some(_) } if dest == "C:\\b"
@@ -744,7 +744,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
 
     // Told again (the queue repeats every job in each event): nothing new happens.
     let before = h.said().len();
-    h.queue_says(cx, job("done"));
+    Harness::queue_says(cx, job("done"));
     assert_eq!(h.said().len(), before);
 
     // Undo recycles the copy.
@@ -753,14 +753,14 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     assert_eq!(h.names(cx), ["b1.txt"]);
 
     // A finished move can be taken back.
-    h.queue_says(cx, moving("copying", Vec::new()));
+    Harness::queue_says(cx, moving("copying", Vec::new()));
     h.disk.folder(
         "C:\\b",
         vec![file("C:\\b", "b1.txt", 1, 1), file("C:\\b", "two.txt", 200, 20)],
     );
     h.disk
         .folder("C:\\a", vec![folder("C:\\a", "sub"), file("C:\\a", "one.txt", 100, 10)]);
-    h.queue_says(
+    Harness::queue_says(
         cx,
         moving(
             "done",
@@ -895,15 +895,15 @@ fn dropping_files_on_the_open_folder_copies_or_moves_and_selects_them(cx: &mut T
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\one.txt".into()], "C:\\b", false, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\b", false, cx)
     });
     assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.selected(cx), ["one.txt"]);
     assert_eq!(h.names(cx), ["b1.txt", "one.txt"]);
 
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\تقرير.pdf".into()], "C:\\b", true, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\تقرير.pdf".into()], "C:\\b", true, cx)
     });
     assert!(h.disk.exists("C:\\b\\تقرير.pdf") && !h.disk.exists("C:\\a\\تقرير.pdf"));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Moved { count: 1, .. })));
@@ -916,11 +916,15 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     // Into the folder they are already in, onto themselves, into themselves.
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\one.txt".into()], "C:\\a", false, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\a", false, cx)
     });
-    h.task(cx, |e, cx| e.drop_files(vec!["C:\\a".into()], "C:\\a", true, cx));
-    h.task(cx, |e, cx| e.drop_files(vec!["C:\\a".into()], "C:\\a\\sub", true, cx));
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a".into()], "C:\\a", true, cx)
+    });
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a".into()], "C:\\a\\sub", true, cx)
+    });
     assert_eq!(h.disk.ops(), []);
     assert_eq!(h.said(), []);
 }
@@ -931,8 +935,8 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
     // The folder isn't on screen: it can only be said.
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\one.txt".into()], "C:\\c", false, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\c", false, cx)
     });
     assert!(h.disk.exists("C:\\c\\one.txt"));
     let copied: Vec<_> = h
@@ -949,8 +953,8 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     assert_eq!(h.names(cx), ["b1.txt"], "this tab isn't showing it");
 
     // On the Recycle Bin: recycled, with Windows asking where Settings say.
-    h.task(cx, |e, cx| {
-        e.drop_files(
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(
             vec!["C:\\a\\two.txt".into()],
             glint_model::paths::RECYCLE_BIN,
             false,
@@ -966,8 +970,8 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     );
     // A failure there is told by its count.
     h.disk.fail_next("Access is denied");
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\sub".into()], glint_model::paths::RECYCLE_BIN, false, cx)
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\sub".into()], glint_model::paths::RECYCLE_BIN, false, cx)
     });
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::DeleteItems { count: 1 },
@@ -1439,7 +1443,7 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
     let entries = h.read(cx, |e| e.active_tab().expect("tab").entries().to_vec());
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].origin.as_deref(), Some("C:\\a"));
-    h.task(cx, |e, cx| e.restore_recycled(&entries, cx));
+    h.task(cx, |_, cx| Explorer::restore_recycled(&entries, cx));
     assert!(h.disk.exists("C:\\a\\one.txt"));
     assert!(h.disk.exists("C:\\a\\sub\\deep.txt"));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());
@@ -1458,7 +1462,7 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
 
     // Anything that isn't in the bin, or is without its origin, is left alone.
     let before = h.disk.ops().len();
-    h.task(cx, |e, cx| e.restore_recycled(&[folder("C:\\", "a")], cx));
+    h.task(cx, |_, cx| Explorer::restore_recycled(&[folder("C:\\", "a")], cx));
     assert_eq!(h.disk.ops().len(), before);
 }
 
@@ -1489,7 +1493,7 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
         .expect("the question was asked");
     assert_eq!(ask.names, ["one.txt"]);
     assert_eq!(ask.next.as_deref(), Some(second.path.as_str()));
-    h.task(cx, |e, cx| e.confirm_purge(ask, cx));
+    h.task(cx, |_, cx| Explorer::confirm_purge(ask, cx));
     assert_eq!(h.disk.bin_names(), ["two.txt"]);
     assert_eq!(h.selected(cx).len(), 1);
     assert_eq!(h.names(cx), ["two.txt"]);
@@ -1818,8 +1822,8 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
     // Sync's copies, as compare panes ask for them.
-    let done = h.task(cx, |e, cx| {
-        e.file_op(
+    let done = h.task(cx, |_, cx| {
+        Explorer::file_op(
             FileOp::CopyInto {
                 items: vec![MoveItem {
                     path: path_of("C:\\a", "one.txt"),
@@ -1836,6 +1840,6 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
     assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("sync of 1 item"));
     // A failure comes back to the caller.
     h.disk.fail_next("Nope");
-    let failed = h.task(cx, |e, cx| e.file_op(FileOp::Purge { paths: vec![] }, cx));
+    let failed = h.task(cx, |_, cx| Explorer::file_op(FileOp::Purge { paths: vec![] }, cx));
     assert_eq!(failed, Err("Nope".to_string()));
 }

@@ -177,7 +177,7 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
             le16(&f, 14),
         );
         let name = zip_name(&read_name(r)?, attribs & NAME_IS_UTF8 != 0);
-        let modified = zip::DateTime::try_from_msdos(date, time).map_or(0, |t| local.unix_ms(&t));
+        let modified = zip::DateTime::try_from_msdos(date, time).map_or(0, |t| local.unix_ms(t));
         // Only what Windows has: read-only, hidden, system and archive.
         let attrs = u32::from(attribs & 0x27);
         // Files that begin in the cabinet before, or go on into the next, have their folder in code.

@@ -236,7 +236,7 @@ impl SheetPreview {
     }
 
     /// The sheets as tabs, when there is more than one.
-    fn picker(&self, sheet: &Sheet, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    fn picker(sheet: &Sheet, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if sheet.sheets.len() < 2 {
             return None;
         }
@@ -335,7 +335,7 @@ impl SheetPreview {
                     .text_color(t.muted_foreground)
                     .child(format!("{:.2} ms", sheet.table.elapsed_ms)),
             )
-            .children(self.picker(sheet, t, cx))
+            .children(Self::picker(sheet, t, cx))
             .child(
                 align_row(1.).ms(0.).flex_1().justify_end().child(
                     div()

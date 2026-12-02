@@ -53,7 +53,7 @@ fn read(path: &str) -> Option<Warm> {
     if crate::recycle::is_place(path) || crate::recent::is_place(path) || crate::gallery::is_place(path) {
         return None;
     }
-    let stamp = crate::fsx::folder_stamp(path.to_string()).ok()?;
+    let stamp = crate::fsx::folder_stamp(path).ok()?;
     let started = Instant::now();
     let mut entries = crate::fsx::read_dir(Path::new(path)).ok()?;
     crate::fsx::sort_entries(&mut entries);
@@ -80,7 +80,7 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&path.to_lowercase())?;
-    let now = crate::fsx::folder_stamp(path.to_string()).ok()?;
+    let now = crate::fsx::folder_stamp(path).ok()?;
     (now == stamp).then_some(listing)
 }
 
@@ -97,7 +97,7 @@ pub fn startup_hint(paths: Vec<String>) {
 /// The page painted its first folder: with `GLINT_BENCH_START` set, the time since Windows made the process is
 /// written there, with every mark along the way on the lines after it, and Glint quits (the bench harness's
 /// cold start).
-pub fn bench_first_folder(app: crate::host::AppHandle) {
+pub fn bench_first_folder(app: &crate::host::AppHandle) {
     mark("first folder painted");
     let Some(file) = std::env::var_os("GLINT_BENCH_START") else {
         return;

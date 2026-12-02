@@ -446,7 +446,7 @@ impl ImportDialog {
         let follow = self.follow && self.offers_follow();
         let backend = self.backend.clone();
         window.close_dialog(cx);
-        run(window, cx, backend, plan, follow);
+        run(window, cx, &backend, plan, follow);
     }
 }
 
@@ -478,7 +478,7 @@ fn percent_of(progress: Progress) -> Option<u8> {
 
 /// Runs the import on core's runtime and shows how far it is (progress arrives at most once a frame, and the
 /// notice is pushed again only when the percent changes); `finish` says what happened.
-fn run(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, plan: ImportPlan, follow: bool) {
+fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>, plan: ImportPlan, follow: bool) {
     let (channel, receiver) = core_bridge::stream::<Progress>();
     let call = backend.apply(plan.clone(), channel);
     window.push_notification(working(None), cx);

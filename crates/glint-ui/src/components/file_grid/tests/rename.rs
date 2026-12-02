@@ -293,7 +293,7 @@ fn escape_ends_a_search_and_clears_a_filter(cx: &mut TestAppContext) {
     };
     // A search's results: Escape on a tile ends the search, and the folder's own tiles are back.
     let task = env.explorer.update(&mut env.visual, |e, cx| {
-        e.run_find("b", crate::explorer::Wider::default(), cx)
+        e.run_find("b", &crate::explorer::Wider::default(), cx)
     });
     cx.foreground_executor().block_test(task);
     env.settle(|env| env.names() == ["b.txt"]);

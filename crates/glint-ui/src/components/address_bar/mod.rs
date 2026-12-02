@@ -106,7 +106,7 @@ impl Place {
     }
 
     /// Whether `place` says where `visit` is (worked out without making a place).
-    fn same(place: &Option<Place>, visit: Option<&Visit>) -> bool {
+    fn same(place: Option<&Place>, visit: Option<&Visit>) -> bool {
         match (place, visit) {
             (None, None) => true,
             (Some(place), Some(visit)) => place.path == visit.path && place.query.as_deref() == visit.search_query(),
@@ -158,8 +158,8 @@ impl Seen {
         let path = tab.map_or(THIS_PC, |t| t.path.as_str());
         self.tab == explorer.active_tab_id()
             && self.path == path
-            && Place::same(&self.back, tab.and_then(|t| t.back.last()))
-            && Place::same(&self.forward, tab.and_then(|t| t.forward.first()))
+            && Place::same(self.back.as_ref(), tab.and_then(|t| t.back.last()))
+            && Place::same(self.forward.as_ref(), tab.and_then(|t| t.forward.first()))
             && self.loading == tab.is_some_and(|t| t.loading)
             && self.filter == tab.map_or("", |t| t.filter.as_str())
             && self.has_find == tab.is_some_and(|t| t.find.is_some())
@@ -528,7 +528,7 @@ impl AddressBar {
                     .active
                     .and_then(|i| self.suggestions.get(i))
                     .map_or(text, |s| s.path.clone());
-                self.go(target, window, cx);
+                self.go(&target, window, cx);
             }
             InputEvent::Blur => {
                 if self.editing {
@@ -540,8 +540,8 @@ impl AddressBar {
     }
 
     /// Opens what was typed or chosen; the box closes when a folder opened.
-    fn go(&mut self, target: String, window: &mut Window, cx: &mut Context<Self>) {
-        let opening = self.explorer.update(cx, |explorer, cx| explorer.go_to(&target, cx));
+    fn go(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let opening = self.explorer.update(cx, |explorer, cx| explorer.go_to(target, cx));
         cx.spawn_in(window, async move |this, cx| {
             if opening.await {
                 this.update_in(cx, |this, window, cx| {
@@ -569,7 +569,7 @@ impl AddressBar {
             } else {
                 self.listed = None;
                 if self.listing.as_ref().is_none_or(|(k, _)| *k != key) {
-                    self.list_folder(dir, key, cx);
+                    self.list_folder(&dir, key, cx);
                 }
             }
         } else {
@@ -580,8 +580,8 @@ impl AddressBar {
     }
 
     /// Reads the typed folder without waiting for it.
-    fn list_folder(&mut self, dir: String, key: String, cx: &mut Context<Self>) {
-        let reading = self.source.list(&dir);
+    fn list_folder(&mut self, dir: &str, key: String, cx: &mut Context<Self>) {
+        let reading = self.source.list(dir);
         let asked = key.clone();
         let task = cx.spawn(async move |this, cx| {
             let result = reading.await;
@@ -737,7 +737,7 @@ impl AddressBar {
         if items.is_empty() {
             return;
         }
-        self.open_flyout(flyout::At::History(back), String::new(), None, Some(items), window, cx);
+        self.open_flyout(flyout::At::History(back), "", None, Some(items), window, cx);
     }
 
     /// Back's (or Forward's) button with what hangs on it: the folder it goes to read ahead while the pointer is on
@@ -1193,7 +1193,7 @@ impl AddressBar {
                             cx.notify();
                         }
                     }))
-                    .on_click(cx.listener(move |this, _, window, cx| this.go(path.clone(), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.go(&path, window, cx)))
                     .child(look_icon(item.look, theme::rem_size(cx), cx))
                     .child(div().truncate().font_weight(FontWeight::MEDIUM).child(isolate(name)))
                     .children(item.detail.as_ref().map(|detail| {
@@ -1351,7 +1351,7 @@ impl AddressBar {
                 .focus_visible(|s| s.border_color(t.ring))
                 .tooltip(tip(label))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_flyout(flyout::At::Folded, String::new(), None, Some(given.clone()), window, cx);
+                    this.open_flyout(flyout::At::Folded, "", None, Some(given.clone()), window, cx);
                 }))
                 .child(icon(IconName::Ellipsis).size_4());
             let last_folded = &seen.crumbs[folded - 1];
@@ -1481,7 +1481,7 @@ impl AddressBar {
                 let moves = crate::drops::effect(cx) == crate::platform::dragdrop::DropEffect::Move;
                 let paths = crate::drops::paths(drop);
                 this.explorer
-                    .update(cx, |e, cx| e.drop_files(paths, &dest, moves, cx).detach());
+                    .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
             }));
 
         // Measures the bar itself, for the classes that drop "This PC" and the "…" when it is narrow.
@@ -1601,7 +1601,7 @@ impl AddressBar {
         let (path, middle) = (crumb.path.clone(), crumb.path.clone());
         let name = crumb.name.clone();
         // A parent folder says what it holds when the pointer rests on it (the one you are in is on the page).
-        let peek = (!last).then(|| self.crumb_peek(crumb, None)).flatten();
+        let peek = (!last).then(|| Self::crumb_peek(crumb, None)).flatten();
         // A folder on disk takes files, and can be dragged out: not an archive, This PC, the Recycle Bin, Recent or
         // the Gallery.
         let writable = crumb_takes_files(crumb);
@@ -1729,7 +1729,7 @@ impl AddressBar {
 impl AddressBar {
     /// The card a crumb (or its arrow, with the `hint` that says what pressing it does) asks for: a folder on disk,
     /// whose listing may be known already. Crumbs of places that are no folder and archives have none.
-    fn crumb_peek(&self, crumb: &CrumbView, hint: Option<SharedString>) -> Option<peek_card::Target> {
+    fn crumb_peek(crumb: &CrumbView, hint: Option<SharedString>) -> Option<peek_card::Target> {
         crumb_takes_files(crumb).then(|| peek_card::Target {
             key: SharedString::from(format!("crumb-{}", crumb.path)),
             element: SharedString::from(format!(

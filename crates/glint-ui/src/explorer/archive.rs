@@ -295,7 +295,7 @@ impl Explorer {
         // doesn't list is judged by the tab.
         let unlisted = entries.iter().any(Option::is_none);
         if entries.iter().flatten().any(is_archived) || (unlisted && self.archive_of(Some(tab)).is_some()) {
-            self.read_only_notice(Some(tab), cx);
+            Self::read_only_notice(cx);
             return Task::ready(());
         }
         if entries.iter().flatten().any(is_closed) {
@@ -451,7 +451,7 @@ impl Explorer {
     /// - [`ArchiveJob::ToClipboard`]: stages, puts the copies on the clipboard ([`Explorer::copied_staged`]); Glint
     ///   removes them itself once they are off the clipboard.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn run_archive_job(&mut self, job: ArchiveJob, cx: &mut Context<Self>) -> Task<()> {
+    pub fn run_archive_job(job: ArchiveJob, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| match job {
             ArchiveJob::CopyTo {
                 paths,
@@ -528,7 +528,7 @@ impl Explorer {
     }
 
     /// The drag of the extracted copies failed: says `Couldn't drag these items` with the message.
-    pub fn drag_failed(&mut self, message: String, cx: &mut Context<Self>) {
+    pub fn drag_failed(message: String, cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
             what: ArchiveFailure::Drag,
             message,
@@ -542,14 +542,14 @@ impl Explorer {
     /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently.
     /// Failing says `Notice::CouldNotOpenFile`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_archived(&mut self, entry: &FileEntry, cx: &mut Context<Self>) -> Task<()> {
-        self.open_archived_with(entry, OpenHow::Default, cx)
+    pub fn open_archived(entry: &FileEntry, cx: &mut Context<Self>) -> Task<()> {
+        Self::open_archived_with(entry, OpenHow::Default, cx)
     }
 
     /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive: the temporary copy is
     /// opened the way `how` says.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_archived_with(&mut self, entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
+    pub fn open_archived_with(entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
         let path = entry.path.clone();
         let name = entry.name.clone();
         cx.spawn(async move |this, cx| {
@@ -575,7 +575,7 @@ impl Explorer {
 
     /// A file in a shadow copy (a previous version), opened as a read-only copy: apps can't open it where it is.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_version_file(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
+    pub fn open_version_file(path: &str, cx: &mut Context<Self>) -> Task<()> {
         let path = path.to_string();
         let name = base_name(&path).to_string();
         cx.spawn(async move |this, cx| {
@@ -671,9 +671,9 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn handoff(&mut self, handoff: Handoff, cx: &mut Context<Self>) -> Task<()> {
         match handoff {
-            Handoff::VersionFile(path) => self.open_version_file(&path, cx),
+            Handoff::VersionFile(path) => Self::open_version_file(&path, cx),
             Handoff::DiskImage(path) => self.open_disk_image(&path, cx),
-            Handoff::ArchivedFile(entry) => self.open_archived(&entry, cx),
+            Handoff::ArchivedFile(entry) => Self::open_archived(&entry, cx),
         }
     }
 }

@@ -190,7 +190,7 @@ pub fn listing(started: Instant) -> fsx::Listing {
     });
     entries.sort_by_key(|e| std::cmp::Reverse(e.modified));
     if !unread.is_empty() && !DATING.swap(true, Ordering::SeqCst) {
-        std::thread::spawn(move || date(unread));
+        std::thread::spawn(move || date(&unread));
     }
     fsx::Listing::Items {
         location: PLACE.into(),
@@ -213,8 +213,8 @@ fn keep(jobs: &[Job], rows: &[(usize, Meta)]) {
 }
 
 /// Reads when each file was taken (and the rest of what its header says), keeps it, and tells the app.
-fn date(unread: Vec<Job>) {
-    meta::scan(&unread, &|rows| keep(&unread, &rows));
+fn date(unread: &[Job]) {
+    meta::scan(unread, &|rows| keep(unread, &rows));
     let app = state().app.clone();
     DATING.store(false, Ordering::SeqCst);
     if let Some(app) = app {

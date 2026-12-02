@@ -474,7 +474,7 @@ fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tool
 
     rig.go("C:\\Work");
     rig.act(|e, cx| {
-        e.run_find("notes", explorer::Wider::default(), cx).detach();
+        e.run_find("notes", &explorer::Wider::default(), cx).detach();
     });
     for _ in 0..8 {
         rig.cx.run_until_parked();
@@ -1785,7 +1785,7 @@ fn search_results_drop_what_cant_act_on_them_and_keep_the_views(cx: &mut TestApp
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");
     rig.act(|e, cx| {
-        e.run_find("notes", explorer::Wider::default(), cx).detach();
+        e.run_find("notes", &explorer::Wider::default(), cx).detach();
     });
     for _ in 0..8 {
         rig.cx.run_until_parked();

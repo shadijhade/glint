@@ -309,38 +309,46 @@ impl BasketDrawer {
     }
 
     /// Asks the window to do one of the basket's jobs.
-    fn job(&mut self, event: MenuEvent, cx: &mut Context<Self>) {
+    fn job(event: MenuEvent, cx: &mut Context<Self>) {
         cx.emit(BasketDrawerEvent::Menu(event));
     }
 
     /// Batch rename.
+    #[expect(
+        clippy::unused_self,
+        reason = "the job buttons run every job as a method of the drawer, with the drawer as its first argument"
+    )]
     pub fn rename(&mut self, cx: &mut Context<Self>) {
-        self.job(MenuEvent::BasketRename, cx);
+        Self::job(MenuEvent::BasketRename, cx);
     }
 
     /// Compare, with exactly two files in the basket.
     pub fn compare(&mut self, cx: &mut Context<Self>) {
         if let Some((left, right)) = self.compare_pair() {
-            self.job(MenuEvent::Compare { left, right }, cx);
+            Self::job(MenuEvent::Compare { left, right }, cx);
         }
     }
 
     /// Zip.
+    #[expect(
+        clippy::unused_self,
+        reason = "the job buttons run every job as a method of the drawer, with the drawer as its first argument"
+    )]
     pub fn zip(&mut self, cx: &mut Context<Self>) {
-        self.job(MenuEvent::BasketZip, cx);
+        Self::job(MenuEvent::BasketZip, cx);
     }
 
     /// Move here (the folder the active pane shows).
     pub fn move_here(&mut self, cx: &mut Context<Self>) {
         if self.here {
-            self.job(MenuEvent::BasketMove, cx);
+            Self::job(MenuEvent::BasketMove, cx);
         }
     }
 
     /// Copy here.
     pub fn copy_here(&mut self, cx: &mut Context<Self>) {
         if self.here {
-            self.job(MenuEvent::BasketCopy, cx);
+            Self::job(MenuEvent::BasketCopy, cx);
         }
     }
 
@@ -541,7 +549,6 @@ impl BasketDrawer {
 
     /// One of the jobs as a button: a picture and a word.
     fn job_button(
-        &self,
         id: &'static str,
         picture: IconName,
         label: SharedString,
@@ -631,7 +638,7 @@ impl Render for BasketDrawer {
             .flex_wrap()
             .gap(space(1.))
             .px(space(1.))
-            .child(self.job_button(
+            .child(Self::job_button(
                 "basket-rename",
                 IconName::PenLine,
                 t!("Batch rename"),
@@ -639,7 +646,7 @@ impl Render for BasketDrawer {
                 cx,
                 BasketDrawer::rename,
             ))
-            .child(self.job_button(
+            .child(Self::job_button(
                 "basket-compare",
                 IconName::GitCompareArrows,
                 t!("Compare"),
@@ -647,12 +654,17 @@ impl Render for BasketDrawer {
                 cx,
                 BasketDrawer::compare,
             ))
-            .child(
-                self.job_button("basket-zip", IconName::Package, t!("Zip"), None, cx, |this, cx| {
+            .child(Self::job_button(
+                "basket-zip",
+                IconName::Package,
+                t!("Zip"),
+                None,
+                cx,
+                |this, cx| {
                     this.zip(cx);
-                }),
-            )
-            .child(self.job_button(
+                },
+            ))
+            .child(Self::job_button(
                 "basket-move",
                 IconName::FolderInput,
                 t!("Move here"),
@@ -660,7 +672,7 @@ impl Render for BasketDrawer {
                 cx,
                 BasketDrawer::move_here,
             ))
-            .child(self.job_button(
+            .child(Self::job_button(
                 "basket-copy",
                 IconName::Copy,
                 t!("Copy here"),

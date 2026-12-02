@@ -363,7 +363,7 @@ impl Engines {
 }
 
 /// A report of `items`, biggest first (or by path: empty folders are all 0 bytes), cut to [`MAX_LISTED`].
-fn report(mut items: Vec<Found>, by_path: bool, engines: Engines, held: usize, started: Instant) -> Report {
+fn report(mut items: Vec<Found>, by_path: bool, engines: &Engines, held: usize, started: Instant) -> Report {
     if by_path {
         items.sort_by_cached_key(|f| f.path.to_lowercase());
     } else {
@@ -468,6 +468,7 @@ fn start(lane: &str) -> Run {
     run
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "glint-ui hands it over as a `Fn(String)`")]
 pub fn cancel_cleanup(lane: String) {
     if let Some(run) = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(&lane) {
         run.stop.store(true, Ordering::SeqCst);
@@ -786,7 +787,7 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
             Found::new(c.path, size, date, kind)
         })
         .collect();
-    Ok(report(items, false, engines, 0, started))
+    Ok(report(items, false, &engines, 0, started))
 }
 
 /// Whether the folder `dir` holds nothing but folders that hold nothing: no files, and no links (a
@@ -929,7 +930,7 @@ fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
         taken.insert(lower);
         items.push(Found::new(path, 0, date, ""));
     }
-    Ok(report(items, true, engines, 0, started))
+    Ok(report(items, true, &engines, 0, started))
 }
 
 /// Whether a file can't go now: a program has it open without letting it be deleted (as Office has
@@ -1007,7 +1008,7 @@ fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Erro
             items.push(item);
         }
     }
-    Ok(report(items, false, engines, kept_back, started))
+    Ok(report(items, false, &engines, kept_back, started))
 }
 
 /// Folders big files aren't looked for in, besides hidden ones: a profile's `AppData` holds programs'
@@ -1060,7 +1061,7 @@ fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Rep
             }
         }
     }
-    Ok(report(items, false, engines, 0, started))
+    Ok(report(items, false, &engines, 0, started))
 }
 
 fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Error> {

@@ -2104,7 +2104,7 @@ fn searched_inside(cx: &mut TestAppContext) -> (Ui, FakeDisk) {
     let task = ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.set_filter("needle", None, cx);
-            e.run_find("needle", crate::explorer::Wider::default(), cx)
+            e.run_find("needle", &crate::explorer::Wider::default(), cx)
         })
     });
     cx.foreground_executor().block_test(task);

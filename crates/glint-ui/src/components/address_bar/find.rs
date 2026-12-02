@@ -80,7 +80,7 @@ impl AddressBar {
             InputEvent::Change => {
                 let value = self.search.read(cx).value().to_string();
                 self.hint_at = None;
-                self.filter_changed(value, cx);
+                self.filter_changed(&value, cx);
             }
             // The hint the arrows are on is what Enter takes; with none, it searches.
             InputEvent::PressEnter { .. } => {
@@ -103,8 +103,8 @@ impl AddressBar {
     }
 
     /// The text in the box changed: it filters the folder now, and may search below it.
-    pub(super) fn filter_changed(&mut self, value: String, cx: &mut Context<Self>) {
-        let value = as_meant(&value, cx);
+    pub(super) fn filter_changed(&mut self, value: &str, cx: &mut Context<Self>) {
+        let value = as_meant(value, cx);
         self.find_timer = None;
         self.plain = self.read_plain(&value, cx);
         self.explorer
@@ -214,13 +214,13 @@ impl AddressBar {
     }
 
     /// How many hints there are to step through: the recent searches, then the filters.
-    fn hint_count(&self, cx: &App) -> usize {
+    fn hint_count(cx: &App) -> usize {
         Self::recent_searches(cx).len() + FILTERS.len() + PROP_FILTERS.len()
     }
 
     /// Down in the empty box: to the next hint (the last stays). With no hints showing it goes to the list.
     fn hint_down(&mut self, cx: &mut Context<Self>) {
-        let count = self.hint_count(cx);
+        let count = Self::hint_count(cx);
         if !self.hints_open() || count == 0 {
             cx.emit(AddressBarEvent::FocusFiles { first: true });
             return;
@@ -254,7 +254,7 @@ impl AddressBar {
         }
         let mut offers = FILTERS.iter().chain(&PROP_FILTERS);
         if let Some((start, _, _)) = offers.nth(at - recent.len()) {
-            self.set_search_text(start.to_string(), window, cx);
+            self.set_search_text(start, window, cx);
         }
         true
     }
@@ -263,7 +263,7 @@ impl AddressBar {
     fn forget_recent(&mut self, query: &str, folder: &str, cx: &mut Context<Self>) {
         crate::persistence::update_app(cx, |app| app.remove_from_history(query, folder));
         // The arrows stay near where they were.
-        let count = self.hint_count(cx);
+        let count = Self::hint_count(cx);
         self.hint_at = self
             .hint_at
             .and_then(|at| count.checked_sub(1).map(|last| at.min(last)));
@@ -282,15 +282,15 @@ impl AddressBar {
     /// Tab: the filters read from plain words go in the box.
     fn take_plain(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.plain.as_ref().map(|p| p.query.clone()) {
-            Some(query) => self.set_search_text(query, window, cx),
+            Some(query) => self.set_search_text(&query, window, cx),
             None => cx.propagate(),
         }
     }
 
     /// Puts text in the box, as typing it would (a hint was clicked, Tab took the plain words' filters).
-    fn set_search_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_search_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.search.update(cx, |input, cx| {
-            input.set_value(text.clone(), window, cx);
+            input.set_value(text, window, cx);
             input.focus(window, cx);
         });
         self.filter_changed(text, cx);
@@ -351,17 +351,16 @@ impl AddressBar {
         }
         self.find_was_open = Some((open, width));
         let rtl = i18n::is_rtl();
-        let name = SharedString::from(seen.folder_name.clone());
         let options = Self::options(cx);
 
-        let input = self.search_input(t, name, has_text, open, &options, cx);
+        let input = self.search_input(t, &seen.folder_name, has_text, open, options, cx);
 
         let plain = self.plain_hint(t, cx);
 
         let current_hint = self.hint_at;
         let hints = self
             .hints_open()
-            .then(|| Self::hints_panel(t, current_hint, viewport, rem, &options, cx));
+            .then(|| Self::hints_panel(t, current_hint, viewport, rem, options, cx));
 
         let reduce_motion = cx.reduce_motion();
         let overlay = |id: &'static str, content: AnyElement| {
@@ -441,10 +440,10 @@ impl AddressBar {
     fn search_input(
         &self,
         t: &theme::Tokens,
-        name: SharedString,
+        name: &str,
         has_text: bool,
         open: bool,
-        options: &SearchOptions,
+        options: SearchOptions,
         cx: &mut Context<Self>,
     ) -> Input {
         let clear = has_text.then(|| {
@@ -527,7 +526,7 @@ impl AddressBar {
                 .active(|s| s.bg(t.pressed))
                 // Mouse down keeps the focus in the box; a click takes the filters, as Tab does.
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .on_click(cx.listener(move |this, _, window, cx| this.set_search_text(query.clone(), window, cx)))
+                .on_click(cx.listener(move |this, _, window, cx| this.set_search_text(&query, window, cx)))
                 .child(
                     row_start()
                         .flex_wrap()
@@ -567,7 +566,7 @@ impl AddressBar {
         current_hint: Option<usize>,
         viewport: Size<Pixels>,
         rem: Pixels,
-        options: &SearchOptions,
+        options: SearchOptions,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         // `first_place`: where this group starts among all the hints the arrows step through.
@@ -601,7 +600,7 @@ impl AddressBar {
                             .hover(|s| s.bg(t.accent))
                             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_search_text(start.to_string(), window, cx);
+                                this.set_search_text(start, window, cx);
                             }))
                             .child(
                                 div()
@@ -651,11 +650,7 @@ impl AddressBar {
     }
 
     /// The switches for the other places the words are looked for inside files.
-    fn also_look_inside(
-        t: &theme::Tokens,
-        options: &SearchOptions,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn also_look_inside(t: &theme::Tokens, options: SearchOptions, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         // Where else the words are looked for inside files, beyond their own text.
         let reach = |id: &'static str,
                      glyph: IconName,

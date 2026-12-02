@@ -151,6 +151,18 @@ pub(super) struct ScrollMemo {
     pub top: f32,
 }
 
+/// Whether a tab is reading its folder again for a change on disk (`Explorer::reread`).
+#[derive(Default)]
+pub(super) enum Rereading {
+    /// No such read is under way.
+    #[default]
+    Idle,
+    /// One is, and nothing has changed since it began.
+    Reading,
+    /// One is, and this folder changed once more meanwhile.
+    Changed(String),
+}
+
 /// One tab: a folder (or This PC, or search results) with its own history, selection and search.
 pub struct Tab {
     pub id: TabId,
@@ -203,8 +215,8 @@ pub struct Tab {
     pub(super) nav_seq: u64,
     /// When the navigation that is showing began, until `mark_shown` times it.
     pub(super) nav_started: Option<Instant>,
-    /// Re-reading for a change on disk: the folder that changed once more meanwhile, if one did.
-    pub(super) rereading: Option<Option<String>>,
+    /// Re-reading for a change on disk.
+    pub(super) rereading: Rereading,
     /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
     /// the tab still shows it (see `Explorer::reload`).
     pub(super) reload_waiting: bool,
@@ -256,7 +268,7 @@ impl Tab {
             scroll: None,
             nav_seq: 0,
             nav_started: None,
-            rereading: None,
+            rereading: Rereading::Idle,
             reload_waiting: false,
             walking: None,
         }

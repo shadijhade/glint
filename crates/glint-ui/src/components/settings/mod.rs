@@ -230,7 +230,7 @@ impl SettingsView {
 
         let page = section.and_then(Page::of_section).unwrap_or(Page::Overview);
         let mut this = Self {
-            backend: backend.clone(),
+            backend,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
             page,
@@ -618,7 +618,7 @@ impl SettingsView {
     }
 
     /// What the search box found, or that it found nothing.
-    fn results(&self, query: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn results(query: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let found = pages::find(query);
         if found.is_empty() {
             return vec![
@@ -715,7 +715,7 @@ impl Render for SettingsView {
                 }
             }
         } else {
-            body.extend(self.results(&query, &t, cx));
+            body.extend(Self::results(&query, &t, cx));
         }
         self.order = order;
         // A section asked for: now the page knows where its sections are.

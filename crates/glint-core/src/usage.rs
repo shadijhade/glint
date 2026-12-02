@@ -155,8 +155,8 @@ pub async fn disk_usage(
 }
 
 /// Stops the tab's pdu run (Stop, the map closed, or the tab closed).
-pub fn cancel_disk_usage(state: State<AppState>, lane: String) {
-    state.usage.close(&lane);
+pub fn cancel_disk_usage(state: &State<AppState>, lane: &str) {
+    state.usage.close(lane);
 }
 
 /// pdu's tree in the index's order: the folder first, then breadth first, each folder's items

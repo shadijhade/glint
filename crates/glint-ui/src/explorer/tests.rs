@@ -2,6 +2,7 @@
 //! lists a real temporary folder through glint-core. No window is opened.
 
 use super::fake::*;
+use super::tab::Rereading;
 use super::*;
 use crate::testing;
 use glint_model::entries::{Sort, SortKey};
@@ -446,7 +447,10 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
     changed(cx);
     for _ in 0..50 {
         cx.run_until_parked();
-        if h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.rereading.is_some())) {
+        if h.read(cx, |e| {
+            e.active_tab()
+                .is_some_and(|tab| !matches!(tab.rereading, Rereading::Idle))
+        }) {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -456,7 +460,8 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
     for _ in 0..50 {
         cx.run_until_parked();
         if h.read(cx, |e| {
-            e.active_tab().is_some_and(|tab| matches!(tab.rereading, Some(Some(_))))
+            e.active_tab()
+                .is_some_and(|tab| matches!(tab.rereading, Rereading::Changed(_)))
         }) {
             break;
         }
@@ -1022,7 +1027,7 @@ fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.set_group(GroupBy::Kind, cx));
+    h.run(cx, |_, cx| Explorer::set_group(GroupBy::Kind, cx));
     h.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
         assert_eq!(tab.group, GroupBy::Kind);
@@ -1092,11 +1097,11 @@ fn zooming_the_grid_steps_the_tile_size_in_settings(cx: &mut TestAppContext) {
     let h = harness(cx);
     let tile = |cx: &mut TestAppContext| cx.update(|cx| crate::state::settings(cx).tile_size);
     assert_eq!(tile(cx), glint_model::grid::TileSize::Medium);
-    h.run(cx, |e, cx| e.zoom_grid(1, cx));
+    h.run(cx, |_, cx| Explorer::zoom_grid(1, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Large);
-    h.run(cx, |e, cx| e.zoom_grid(10, cx));
+    h.run(cx, |_, cx| Explorer::zoom_grid(10, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Huge, "clamped at the biggest");
-    h.run(cx, |e, cx| e.zoom_grid(0, cx));
+    h.run(cx, |_, cx| Explorer::zoom_grid(0, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Medium, "0 is medium again");
 }
 
@@ -1460,7 +1465,7 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
     };
 
     // The folder was read by the time the item came.
-    h.run(cx, |e, cx| e.open_requested(vec![open("C:\\a")], cx));
+    h.run(cx, |e, cx| e.open_requested(&[open("C:\\a")], cx));
     assert!(h.run(cx, |e, cx| {
         e.reveal_requested(vec![item("C:\\a", "C:\\a\\notes.md")], cx)
     }));
@@ -1470,7 +1475,7 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
 
     // Still being read: selected once it is.
     let gate = h.disk.hold("C:\\b");
-    h.run(cx, |e, cx| e.open_requested(vec![open("C:\\b")], cx));
+    h.run(cx, |e, cx| e.open_requested(&[open("C:\\b")], cx));
     h.read(cx, |e| assert!(!e.active_tab().expect("a tab").ready));
     h.run(cx, |e, cx| e.reveal_requested(vec![item("C:\\b", "C:\\b\\b2.txt")], cx));
     gate.close();

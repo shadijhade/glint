@@ -345,7 +345,7 @@ impl Explorer {
                 let next = this
                     .update(cx, |this, cx| {
                         if !gone {
-                            if let Some(notice) = failure_notice(kind, &message, &path, id, &None) {
+                            if let Some(notice) = failure_notice(kind, &message, &path, id, None) {
                                 cx.emit(ExplorerEvent::Notice(notice));
                             }
                             return None;
@@ -426,7 +426,7 @@ impl Explorer {
             .is_some_and(|tab| tab.ready && same_place_path(&tab.path, &visit.path));
         let landing = if here {
             // The same folder (a search in it, or the folder a search was run from): no need to read it first.
-            self.restore_here(id, visit, cx);
+            self.restore_here(id, &visit, cx);
             Task::ready(Landed::Opened)
         } else {
             let options = NavOptions {
@@ -445,13 +445,13 @@ impl Explorer {
 
     /// Brings back `visit`, a place in the folder tab `id` shows already: its search's results (or the folder
     /// itself, read again in the background), its box, its selection and its scroll.
-    fn restore_here(&mut self, id: TabId, visit: Visit, cx: &mut Context<Self>) {
+    fn restore_here(&mut self, id: TabId, visit: &Visit, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
         let left = tab.visit();
         let was_running = tab.find.as_ref().map(|find| find.running);
-        let (run, rerun) = Self::restored_run(&visit);
+        let (run, rerun) = Self::restored_run(visit);
         let entries: Arc<[FileEntry]> = match &run {
             Some(run) => run.entries.clone(),
             None => tab.shared_entries().unwrap_or_else(|| Arc::from(Vec::new())),

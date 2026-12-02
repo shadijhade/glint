@@ -28,7 +28,7 @@ fn open_entry(cx: &mut TestAppContext, entry: FileEntry, kind: Kind, setup: impl
     setup(&answers);
     cx.update(|cx| {
         testing::init(cx);
-        init_with(cx, fake::sources(opening.clone(), answers));
+        init_with(cx, fake::sources(&opening, &answers));
     });
     let (visual, view) = testing::open_window(cx, move |window, cx| {
         cx.new(|cx| PlayerView::new(entry, kind, window, cx))
@@ -513,7 +513,7 @@ fn letting_go_of_the_view_stops_the_engine_and_a_playing_one_too(cx: &mut TestAp
     let answers = Rc::new(Answers::default());
     cx.update(|cx| {
         testing::init(cx);
-        init_with(cx, fake::sources(opening.clone(), answers));
+        init_with(cx, fake::sources(&opening, &answers));
     });
     let (mut visual, holder) = testing::open_window(cx, |window, cx| {
         let player = cx.new(|cx| PlayerView::new(entry("clip.mp4", 5_000_000), Kind::Video, window, cx));
@@ -556,7 +556,7 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     *answers.frames.borrow_mut() = Some(tile_frames());
     cx.update(|cx| {
         testing::init(cx);
-        init_with(cx, fake::sources(opening, answers));
+        init_with(cx, fake::sources(&opening, &answers));
     });
     let (mut visual, scrub) =
         testing::open_window(cx, |_, cx| cx.new(|cx| Scrub::new("C:\\v\\tile.mp4".into(), 128, cx)));
@@ -586,7 +586,7 @@ fn a_tile_whose_frames_cannot_be_read_stays_quiet(cx: &mut TestAppContext) {
         testing::init(cx);
         init_with(
             cx,
-            fake::sources(Rc::new(Opening::default()), Rc::new(Answers::default())),
+            fake::sources(&Rc::new(Opening::default()), &Rc::new(Answers::default())),
         );
     });
     let (mut visual, scrub) =

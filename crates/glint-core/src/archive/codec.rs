@@ -184,19 +184,27 @@ fn skip(r: &mut BufReader<&mut File>, n: u64) -> Option<()> {
     r.seek_relative(i64::try_from(n).ok()?).ok()
 }
 
+/// What a frame's magic says about skipping it.
+enum Skippable {
+    /// Not a skippable frame.
+    No,
+    /// A skippable frame, already skipped: its place and size.
+    Frame((u64, u64)),
+}
+
 /// A skippable frame (Zstandard's and LZ4's alike): magic 0x184D2A5?, then its length.
-fn skippable(r: &mut BufReader<&mut File>, magic: u32) -> Option<Option<(u64, u64)>> {
+fn skippable(r: &mut BufReader<&mut File>, magic: u32) -> Option<Skippable> {
     if magic & 0xFFFF_FFF0 != 0x184D_2A50 {
-        return Some(None);
+        return Some(Skippable::No);
     }
     let length = u64::from(read_u32(r)?);
     skip(r, length)?;
-    Some(Some((0, 8 + length)))
+    Some(Skippable::Frame((0, 8 + length)))
 }
 
 fn zstd_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
     let magic = read_u32(r)?;
-    if let Some(frame) = skippable(r, magic)? {
+    if let Skippable::Frame(frame) = skippable(r, magic)? {
         return Some(frame);
     }
     if magic != 0xFD2F_B528 {
@@ -250,7 +258,7 @@ fn zstd_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
 
 fn lz4_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
     let magic = read_u32(r)?;
-    if let Some(frame) = skippable(r, magic)? {
+    if let Skippable::Frame(frame) = skippable(r, magic)? {
         return Some(frame);
     }
     if magic != 0x184D_2204 {

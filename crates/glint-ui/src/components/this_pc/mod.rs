@@ -40,7 +40,7 @@ mod model;
 mod tests;
 
 use crate::components::status_bar::index::{IndexModel, shared_model};
-use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
+use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, i18n, t, theme};
@@ -311,9 +311,9 @@ impl ThisPc {
 
     /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives are
     /// read again and a notice says so; on failure the notice says why.
-    fn eject(&mut self, path: String, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+    fn eject(path: &str, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = crate::explorer::explorer(cx);
-        let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(&path, cx));
+        let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(path, cx));
         cx.spawn_in(window, async move |this, cx| {
             let result = ejecting.await;
             let ejected = result.is_ok();
@@ -507,7 +507,7 @@ impl ThisPc {
         }
         let moves = drops::effect(cx) == DropEffect::Move;
         let explorer = crate::explorer::explorer(cx);
-        explorer.update(cx, |explorer, cx| explorer.drop_files(paths, dest, moves, cx).detach());
+        explorer.update(cx, |_, cx| Explorer::drop_files(paths, dest, moves, cx).detach());
     }
 
     /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus.
@@ -760,8 +760,8 @@ impl ThisPc {
             )
             .children(used);
 
-        let actions =
-            model::has_actions(tile.kind, tile.total).then(|| self.tile_actions(index, tile, &group, focus_within, cx));
+        let actions = model::has_actions(tile.kind, tile.total)
+            .then(|| Self::tile_actions(index, tile, &group, focus_within, cx));
 
         let subtitle = div()
             .min_w_0()
@@ -864,7 +864,6 @@ impl ThisPc {
     /// (drives with a size). Each is its own tab stop, and a click on one doesn't open the drive. They are hidden
     /// until the tile is hovered or has the focus inside it.
     fn tile_actions(
-        &self,
         index: usize,
         tile: &DriveTile,
         group: &SharedString,
@@ -885,9 +884,9 @@ impl ThisPc {
                 .icon(IconName::Unplug)
                 .accessibility_label(label.clone())
                 .tooltip(label)
-                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {
                     cx.stop_propagation();
-                    this.eject(eject_path.clone(), eject_name.clone(), window, cx);
+                    Self::eject(&eject_path, eject_name.clone(), window, cx);
                 }))
         });
         let (map, recent) = if tile.total > 0 {

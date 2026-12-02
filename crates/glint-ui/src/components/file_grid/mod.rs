@@ -181,6 +181,16 @@ struct Metrics {
     rem: f32,
 }
 
+/// What the folder shown is, as far as the "Sort by" header's keys go.
+#[derive(Clone, Copy)]
+struct SortScope {
+    recycled: bool,
+    located: bool,
+    gallery: bool,
+    /// Rows read marks (labels, tags, comments) here.
+    marked: bool,
+}
+
 /// What files dragged over the grid would be dropped into.
 #[derive(Clone, Debug, PartialEq)]
 enum DropOver {
@@ -909,7 +919,7 @@ impl FileGrid {
     }
 
     fn zoom(&mut self, steps: i64, cx: &mut Context<Self>) {
-        self.explorer.update(cx, |explorer, cx| explorer.zoom_grid(steps, cx));
+        self.explorer.update(cx, |_, cx| Explorer::zoom_grid(steps, cx));
     }
 
     // ---- Keyboard ---------------------------------------------------------------------------------
@@ -1163,11 +1173,6 @@ impl FileGrid {
         drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
-    /// What the pill says for `recipe`.
-    fn lego_words(&self, recipe: &glint_model::file_lego::LegoRecipe) -> SharedString {
-        lego::pill_text(recipe)
-    }
-
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
     /// do, and light the place it would go.
     fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
@@ -1271,7 +1276,7 @@ impl FileGrid {
         }
 
         if let Some((path, name, recipe)) = active_lego {
-            let words = self.lego_words(&recipe).to_string();
+            let words = lego::pill_text(&recipe).to_string();
             drops::answer(
                 cx,
                 Answer::Accept(Under {
@@ -1333,7 +1338,7 @@ impl FileGrid {
         };
         let moves = drops::effect(cx) == DropEffect::Move;
         self.explorer
-            .update(cx, |explorer, cx| explorer.drop_files(paths, &dest, moves, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
     }
 
     // ---- Scrolling --------------------------------------------------------------------------------
@@ -1359,7 +1364,13 @@ impl FileGrid {
     // ---- Drawing ----------------------------------------------------------------------------------
 
     /// The keys the "Sort by" header offers, in order, with their words.
-    fn sort_keys(recycled: bool, located: bool, gallery: bool, marked: bool) -> Vec<(SortKey, SharedString)> {
+    fn sort_keys(scope: SortScope) -> Vec<(SortKey, SharedString)> {
+        let SortScope {
+            recycled,
+            located,
+            gallery,
+            marked,
+        } = scope;
         let date = if recycled {
             t!("Date deleted")
         } else if gallery {
@@ -1388,17 +1399,9 @@ impl FileGrid {
 
     /// The "Sort by" header (`Header`): the sort in force, and a click sorts by that. In a pane too narrow for every
     /// key it scrolls sideways (the wheel moves it), and the sort in force is brought into view when it changes.
-    fn header(
-        &mut self,
-        sort: Sort,
-        recycled: bool,
-        located: bool,
-        gallery: bool,
-        marked: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    fn header(&mut self, sort: Sort, scope: SortScope, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let columns = Self::sort_keys(recycled, located, gallery, marked);
+        let columns = Self::sort_keys(scope);
         let shows = (sort.key, self.sort_bar.bounds().size.width);
         if self.sort_bar_shows != Some(shows) {
             self.sort_bar_shows = Some(shows);
@@ -1505,6 +1508,12 @@ impl Render for FileGrid {
         let located = search || recycled;
         // Rows read marks in a folder, a search or Recent; not in the Recycle Bin, the Gallery or an archive.
         let marked = !(recycled || gallery || archive);
+        let sort_scope = SortScope {
+            recycled,
+            located,
+            gallery,
+            marked,
+        };
         // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
         let run = explorer.size_run(&tab.path).filter(|_| !search);
         let (sizes, measuring) = (run.map(|run| run.sizes.clone()), run.is_some_and(|run| run.running));
@@ -1706,7 +1715,7 @@ impl Render for FileGrid {
                 _ => None,
             },
             drop_pill: match &drop_over {
-                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), self.lego_words(recipe).to_string())),
+                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
                 _ => None,
             },
             lego_arming: self
@@ -1844,7 +1853,7 @@ impl Render for FileGrid {
             .on_drop(cx.listener(|this, drop: &ExternalPaths, window, cx| {
                 this.files_dropped(drop, window.mouse_position(), cx);
             }))
-            .child(self.header(sort, recycled, located, gallery, marked, cx))
+            .child(self.header(sort, sort_scope, cx))
             .child(body)
             .children((drop_over == Some(DropOver::Pane) && !search).then(|| {
                 // `bg-primary/5 outline-2 outline-dashed outline-primary/60`

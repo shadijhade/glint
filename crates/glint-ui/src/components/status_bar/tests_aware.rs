@@ -74,7 +74,7 @@ fn inside(files: u64, bytes: u64, done: bool) -> Probed {
 }
 
 /// What `deep` makes of `selected`, with `answers` given to them in order (None: not answered).
-fn deep_of(selected: &[FileEntry], answers: Vec<Option<Probed>>) -> Deep {
+fn deep_of(selected: &[FileEntry], answers: &[Option<Probed>]) -> Deep {
     deep(selected, &|entry| {
         let at = selected.iter().position(|e| e.path == entry.path)?;
         answers.get(at).cloned().flatten()
@@ -174,13 +174,13 @@ fn nothing_selected_and_too_many_selected_are_known_about_not_at_all() {
     let sixty_four = &many[..MOST];
     let found = deep(sixty_four, &|_| Some(lines(10, false)));
     assert_eq!(found.detail.as_deref(), Some("640 lines"));
-    assert_eq!(deep_of(&one, vec![None]), Deep::default());
+    assert_eq!(deep_of(&one, &[None]), Deep::default());
 }
 
 #[test]
 fn a_folder_with_a_finished_inside_adds_its_bytes_and_files_to_the_files_beside_it() {
     let selected = [a_folder("src"), a_file("a.zip")];
-    let found = deep_of(&selected, vec![Some(inside(1204, 3 * GB, true)), None]);
+    let found = deep_of(&selected, &[Some(inside(1204, 3 * GB, true)), None]);
     assert_eq!(found.bytes, Some(3 * GB + 1000));
     assert_eq!(found.inside, Some(1204));
     assert!(found.done);
@@ -190,14 +190,14 @@ fn a_folder_with_a_finished_inside_adds_its_bytes_and_files_to_the_files_beside_
 #[test]
 fn a_folder_whose_inside_is_still_growing_is_not_done() {
     let selected = [a_folder("src")];
-    let found = deep_of(&selected, vec![Some(inside(40, 5000, false))]);
+    let found = deep_of(&selected, &[Some(inside(40, 5000, false))]);
     assert_eq!((found.bytes, found.inside, found.done), (Some(5000), Some(40), false));
 }
 
 #[test]
 fn with_two_folders_and_one_unanswered_nothing_about_them_is_said() {
     let selected = [a_folder("one"), a_folder("two")];
-    let found = deep_of(&selected, vec![Some(inside(10, 100, true)), None]);
+    let found = deep_of(&selected, &[Some(inside(10, 100, true)), None]);
     assert_eq!((found.bytes, found.inside), (None, None));
     assert!(!found.done);
     assert_eq!(found, Deep::default());
@@ -207,11 +207,11 @@ fn with_two_folders_and_one_unanswered_nothing_about_them_is_said() {
 fn a_picture_says_its_size_and_a_video_its_size_and_length() {
     let one = [a_file("a.png")];
     assert_eq!(
-        deep_of(&one, vec![Some(media(1920, 1080, 0.))]).detail.as_deref(),
+        deep_of(&one, &[Some(media(1920, 1080, 0.))]).detail.as_deref(),
         Some("1920 × 1080")
     );
     assert_eq!(
-        deep_of(&one, vec![Some(media(1920, 1080, 151.))]).detail.as_deref(),
+        deep_of(&one, &[Some(media(1920, 1080, 151.))]).detail.as_deref(),
         Some("1920 × 1080 · 2 min 31 s")
     );
 }
@@ -219,34 +219,31 @@ fn a_picture_says_its_size_and_a_video_its_size_and_length() {
 #[test]
 fn songs_add_up_their_lengths_and_text_files_their_lines() {
     let songs = [a_file("a.mp3"), a_file("b.mp3")];
-    let total = deep_of(&songs, vec![Some(media(0, 0, 180.)), Some(media(0, 0, 91.))]);
+    let total = deep_of(&songs, &[Some(media(0, 0, 180.)), Some(media(0, 0, 91.))]);
     assert_eq!(total.detail.as_deref(), Some("4 min 31 s"));
-    let hour = deep_of(&songs, vec![Some(media(0, 0, 3000.)), Some(media(0, 0, 700.))]);
+    let hour = deep_of(&songs, &[Some(media(0, 0, 3000.)), Some(media(0, 0, 700.))]);
     assert_eq!(hour.detail.as_deref(), Some("1 h 1 min"));
-    let one_missing = deep_of(&songs, vec![Some(media(0, 0, 180.)), None]);
+    let one_missing = deep_of(&songs, &[Some(media(0, 0, 180.)), None]);
     assert_eq!(one_missing.detail, None);
 
     let texts = [a_file("a.txt"), a_file("b.txt")];
-    let sum = deep_of(&texts, vec![Some(lines(1000, false)), Some(lines(230, false))]);
+    let sum = deep_of(&texts, &[Some(lines(1000, false)), Some(lines(230, false))]);
     assert_eq!(sum.detail.as_deref(), Some("1,230 lines"));
-    let binary = deep_of(&texts, vec![Some(lines(1000, false)), Some(lines(230, true))]);
+    let binary = deep_of(&texts, &[Some(lines(1000, false)), Some(lines(230, true))]);
     assert_eq!(binary.detail, None, "a binary file has no lines");
-    let unanswered = deep_of(&texts, vec![Some(lines(1000, false)), None]);
+    let unanswered = deep_of(&texts, &[Some(lines(1000, false)), None]);
     assert_eq!(unanswered.detail, None);
-    let single = deep_of(&texts[..1], vec![Some(lines(1, false))]);
+    let single = deep_of(&texts[..1], &[Some(lines(1, false))]);
     assert_eq!(single.detail.as_deref(), Some("1 line"));
 }
 
 #[test]
 fn pdfs_add_up_their_pages_and_one_page_is_singular() {
     let pdfs = [a_file("a.pdf"), a_file("b.pdf"), a_file("c.pdf")];
-    let found = deep_of(&pdfs, vec![Some(pages(10)), Some(pages(20)), Some(pages(18))]);
+    let found = deep_of(&pdfs, &[Some(pages(10)), Some(pages(20)), Some(pages(18))]);
     assert_eq!(found.detail.as_deref(), Some("48 pages"));
-    assert_eq!(
-        deep_of(&pdfs[..1], vec![Some(pages(1))]).detail.as_deref(),
-        Some("1 page")
-    );
-    let one_missing = deep_of(&pdfs, vec![Some(pages(10)), None, Some(pages(18))]);
+    assert_eq!(deep_of(&pdfs[..1], &[Some(pages(1))]).detail.as_deref(), Some("1 page"));
+    let one_missing = deep_of(&pdfs, &[Some(pages(10)), None, Some(pages(18))]);
     assert_eq!(one_missing.detail, None);
 }
 

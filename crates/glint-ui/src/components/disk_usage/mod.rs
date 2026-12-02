@@ -397,7 +397,7 @@ impl DiskUsage {
     /// F5: reads the folder again and maps it again.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let tab = self.tab(cx);
-        self.usage.update(cx, |usage, cx| usage.refresh(tab, cx));
+        self.usage.update(cx, |_, cx| Usage::refresh(tab, cx));
     }
 
     /// T: the next way to color the tiles.
@@ -686,7 +686,7 @@ impl DiskUsage {
         };
         let moves = drops::effect(cx) == DropEffect::Move;
         self.explorer
-            .update(cx, |explorer, cx| explorer.drop_files(paths, &dest, moves, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
     }
 
     // ---- The plan ------------------------------------------------------------------------------------------
@@ -731,14 +731,14 @@ impl DiskUsage {
                 .background_executor()
                 .spawn(async move { Plan::build(&for_plan) })
                 .await;
-            this.update(cx, |this, cx| this.plan_ready(want, plan, cx)).ok();
+            this.update(cx, |this, cx| this.plan_ready(&want, plan, cx)).ok();
         })
         .detach();
     }
 
     /// A plan came back. It's used unless something newer is wanted meanwhile.
-    fn plan_ready(&mut self, want: Want, plan: Plan, cx: &mut Context<Self>) {
-        let wanted_still = self.building.as_ref().is_some_and(|b| b.same_as(&want));
+    fn plan_ready(&mut self, want: &Want, plan: Plan, cx: &mut Context<Self>) {
+        let wanted_still = self.building.as_ref().is_some_and(|b| b.same_as(want));
         if !wanted_still {
             return;
         }

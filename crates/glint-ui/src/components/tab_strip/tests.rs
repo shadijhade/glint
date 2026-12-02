@@ -767,7 +767,7 @@ fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &m
     // Choosing "Close other tabs" runs it on the tab the menu was opened for, and closes the menu.
     strip.update_in(&mut cx, |s, _, cx| {
         s.chose(
-            menu::Chose {
+            &menu::Chose {
                 tag: "others".into(),
                 arg: "2".into(),
             },

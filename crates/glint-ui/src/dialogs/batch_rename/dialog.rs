@@ -15,7 +15,6 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
-use std::sync::Arc;
 
 // ---- The dialog -----------------------------------------------------------------------------------------
 
@@ -506,7 +505,7 @@ impl BatchRenameDialog {
     fn preview_row(
         ix: usize,
         row: &Row,
-        diff: Option<Arc<CharDiff>>,
+        diff: Option<&CharDiff>,
         open: bool,
         t: &theme::Tokens,
         mono: &SharedString,
@@ -533,7 +532,7 @@ impl BatchRenameDialog {
         if let Some(conflict) = row.conflict {
             label = format!("{label}: {}", conflict.message());
         }
-        let old_text = match &diff {
+        let old_text = match diff {
             Some(diff) => edit_text(&diff.old, |edit| match edit {
                 Edit::Deleted => Some(HighlightStyle {
                     color: Some(t.destructive),
@@ -548,7 +547,7 @@ impl BatchRenameDialog {
             .into_any_element(),
             None => isolate(row.name.clone()).into_any_element(),
         };
-        let new_text = match &diff {
+        let new_text = match diff {
             Some(diff) if row.conflict.is_none() => edit_text(&diff.new, |edit| match edit {
                 Edit::Inserted => Some(HighlightStyle {
                     color: Some(t.success),
@@ -780,7 +779,7 @@ impl BatchRenameDialog {
     }
 
     /// The line at the bottom left: what is wrong, or what will happen.
-    fn status_line(&self, mode: RenameMode, sim: &Simulation, total: usize, t: &theme::Tokens) -> impl IntoElement {
+    fn status_line(mode: RenameMode, sim: &Simulation, total: usize, t: &theme::Tokens) -> impl IntoElement {
         let line = align_row(1.5)
             .id("batch-rename-status")
             .role(Role::Status)
@@ -1037,7 +1036,10 @@ impl Render for BatchRenameDialog {
                             let diff = (by_example && row.changed && row.name != row.new_name)
                                 .then(|| diffs.borrow_mut().get(&row.name, &row.new_name));
                             let open = by_example && doubt.get(ix).copied().unwrap_or(false);
-                            Some(Self::preview_row(ix, row, diff, open, &colors, &mono, cx).into_any_element())
+                            Some(
+                                Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx)
+                                    .into_any_element(),
+                            )
                         })
                         .collect::<Vec<_>>()
                 }),
@@ -1054,7 +1056,7 @@ impl Render for BatchRenameDialog {
             .border_t_1()
             .border_color(t.border)
             .text_size(theme::size::XS)
-            .child(div().flex_1().min_w_0().child(self.status_line(mode, &sim, count, &t)))
+            .child(div().flex_1().min_w_0().child(Self::status_line(mode, &sim, count, &t)))
             .child(
                 align_row(2.)
                     .child(
@@ -1129,11 +1131,11 @@ impl Render for BatchRenameDialog {
 /// Opens the dialog for `paths`, the items to rename (the selection: the `BatchRename` action and
 /// `ExplorerEvent::BatchRename`). Nothing opens for none. The items' dates and the folder's other names come
 /// from the folder on screen.
-pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
+pub fn open(window: &mut Window, cx: &mut App, paths: &[String]) {
     if paths.is_empty() {
         return;
     }
-    let (items, existing) = gather(&paths, cx);
+    let (items, existing) = gather(paths, cx);
     open_with(window, cx, items, existing, core_source());
 }
 

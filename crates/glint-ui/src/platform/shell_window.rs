@@ -36,7 +36,10 @@ pub enum Heard {
 pub fn stand_in(folder: String, hold: Duration, heard: impl Fn(Heard) + Send + 'static) -> Option<JoinHandle<()>> {
     std::thread::Builder::new()
         .name("glint-shell-window".into())
-        .spawn(move || imp::serve(&folder, hold, std::rc::Rc::new(heard)))
+        .spawn(move || {
+            let heard: std::rc::Rc<dyn Fn(Heard)> = std::rc::Rc::new(heard);
+            imp::serve(&folder, hold, &heard);
+        })
         .ok()
 }
 
@@ -111,7 +114,7 @@ mod imp {
 
     /// The stand-in's thread: COM as a single-threaded apartment (the shell's calls come through its messages), the
     /// stand-in until its hold ends, then the item it was told.
-    pub(super) fn serve(folder: &str, hold: Duration, heard: Tell) {
+    pub(super) fn serve(folder: &str, hold: Duration, heard: &Tell) {
         if hold.is_zero() {
             return;
         }
@@ -675,7 +678,7 @@ mod imp {
     use std::rc::Rc;
     use std::time::Duration;
 
-    pub(super) fn serve(_: &str, _: Duration, _: Rc<dyn Fn(Heard)>) {}
+    pub(super) fn serve(_: &str, _: Duration, _: &Rc<dyn Fn(Heard)>) {}
 }
 
 #[cfg(test)]

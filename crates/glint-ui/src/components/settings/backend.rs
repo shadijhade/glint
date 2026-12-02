@@ -274,7 +274,7 @@ impl Backend for CoreBackend {
 
     fn cancel_install(&self, id: String) {
         let installs = self.app.state::<glint_core::tools::Installs>();
-        glint_core::tools::tool_cancel_install(id, installs);
+        glint_core::tools::tool_cancel_install(&id, &installs);
     }
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {

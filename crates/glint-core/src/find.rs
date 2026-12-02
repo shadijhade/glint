@@ -635,8 +635,8 @@ struct Checker<'a> {
 
 impl Checker<'_> {
     /// Reads what the index and fd found, until they are done or the search stops.
-    fn run(&self, channel: Channel<FindEvent>) {
-        let mut out = Out::new(&channel, None);
+    fn run(&self, channel: &Channel<FindEvent>) {
+        let mut out = Out::new(channel, None);
         out.started = true;
         let next = || self.checks.lock().unwrap_or_else(PoisonError::into_inner).recv();
         while let Ok((entry, marks_too)) = next() {
@@ -800,8 +800,8 @@ impl Pass<'_> {
 
 /// Searches `roots` by name for the tab `lane`, stopping that tab's previous search (another tab's
 /// keeps going).
-pub async fn find_files(
-    state: State<'_, AppState>,
+pub fn find_files(
+    state: &State<'_, AppState>,
     roots: Vec<String>,
     query: String,
     options: FindOptions,
@@ -878,7 +878,7 @@ pub async fn find_files(
                     wanted,
                     marks_only,
                 };
-                scope.spawn(move || checker.run(channel));
+                scope.spawn(move || checker.run(&channel));
             }
             let mut out = Out::new(&on_event, threaded.then_some(to_check));
             // A folder in an archive: searched in the archive's own list of entries.
@@ -920,8 +920,8 @@ pub async fn find_files(
 }
 
 /// Stops the tab's search (Stop, a new folder, or the tab closed).
-pub fn cancel_find(state: State<AppState>, lane: String) {
-    state.finds.stop(&lane);
+pub fn cancel_find(state: &State<AppState>, lane: &str) {
+    state.finds.stop(lane);
 }
 
 #[cfg(test)]

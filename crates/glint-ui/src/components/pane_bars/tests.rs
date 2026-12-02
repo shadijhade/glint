@@ -58,7 +58,7 @@ fn rig(cx: &mut TestAppContext, name: &str, rtl: bool) -> Rig {
     disk.deny("C:\\locked");
     cx.update(|cx| {
         crate::explorer::init_with(cx, disk.source());
-        persistence::init_at(cx, state_file(name));
+        persistence::init_at(cx, &state_file(name));
     });
     // After the saved state loads: it sets the language, too.
     testing::set_rtl(rtl);
@@ -105,7 +105,7 @@ impl Rig {
         let query = query.to_string();
         let task = self
             .explorer
-            .update(&mut self.visual, |e, cx| e.run_find(&query, Wider::default(), cx));
+            .update(&mut self.visual, |e, cx| e.run_find(&query, &Wider::default(), cx));
         task.detach();
         settle(&mut self.visual);
     }
@@ -116,7 +116,7 @@ impl Rig {
         let query = query.to_string();
         let task = self
             .explorer
-            .update(&mut self.visual, |e, cx| e.run_find(&query, Wider::default(), cx));
+            .update(&mut self.visual, |e, cx| e.run_find(&query, &Wider::default(), cx));
         settle(&mut self.visual);
         (live, task)
     }
@@ -320,7 +320,7 @@ fn a_search_of_this_pc_says_all_drives_without_its_subfolders(cx: &mut TestAppCo
     rig.act(|e, cx| e.navigate("", NavOptions::default(), cx));
     let task = rig
         .explorer
-        .update(&mut rig.visual, |e, cx| e.run_find("report", Wider::in_scope(""), cx));
+        .update(&mut rig.visual, |e, cx| e.run_find("report", &Wider::in_scope(""), cx));
     task.detach();
     settle(&mut rig.visual);
     assert_eq!(

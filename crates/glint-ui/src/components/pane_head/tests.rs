@@ -99,7 +99,7 @@ fn an_empty_folder_says_so_and_this_pc_and_a_search_have_no_head(cx: &mut TestAp
     // A search's results are headed by the search bar.
     go(&mut visual, "C:\\Work");
     visual
-        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("png", explorer::Wider::default(), cx)))
+        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("png", &explorer::Wider::default(), cx)))
         .detach();
     visual.run_until_parked();
     assert!(visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).is_none())));
@@ -349,7 +349,7 @@ fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppCon
     assert_eq!(arrivals(&mut visual), first, "a filter is not an arrival");
     // A search hides the head; closing it comes back to the same place without arriving again.
     visual
-        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("p1", explorer::Wider::default(), cx)))
+        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("p1", &explorer::Wider::default(), cx)))
         .detach();
     visual.run_until_parked();
     assert!(visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).is_none())));
@@ -776,7 +776,7 @@ fn marks_beside_the_files_show_a_line_and_a_button_that_moves_them_once(cx: &mut
     // A search's results never ask.
     let asks = world.beside_asks.load(Ordering::SeqCst);
     visual
-        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("f00", explorer::Wider::default(), cx)))
+        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("f00", &explorer::Wider::default(), cx)))
         .detach();
     quiet_for(&mut visual);
     assert!(visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).is_none())));

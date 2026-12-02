@@ -402,8 +402,8 @@ mod tests {
     }
 
     /// Every match of `query` in `text` replaced by "X".
-    fn replace(text: &str, query: &str, o: &SearchOptions) -> String {
-        to_reg_exp(query, o)
+    fn replace(text: &str, query: &str, o: SearchOptions) -> String {
+        to_reg_exp(query, &o)
             .map(|re| re.replace_all(text, "X").into_owned())
             .unwrap_or_default()
     }
@@ -435,21 +435,21 @@ mod tests {
     #[test]
     fn smart_case_follows_rg() {
         // Lowercase ignores case; any uppercase matches exactly.
-        assert_eq!(replace("foo Foo FOO", "foo", &opts()), "X X X");
-        assert_eq!(replace("foo Foo FOO", "Foo", &opts()), "foo X FOO");
-        assert_eq!(replace("foo Foo", "foo", &with(|o| o.case_sensitive = true)), "X Foo");
+        assert_eq!(replace("foo Foo FOO", "foo", opts()), "X X X");
+        assert_eq!(replace("foo Foo FOO", "Foo", opts()), "foo X FOO");
+        assert_eq!(replace("foo Foo", "foo", with(|o| o.case_sensitive = true)), "X Foo");
     }
 
     #[test]
     fn literal_queries_are_escaped_and_whole_word_respects_boundaries() {
-        assert_eq!(replace("a.b axb", "a.b", &opts()), "X axb");
-        assert_eq!(replace("a.b axb", "a.b", &with(|o| o.regex = true)), "X X");
-        assert_eq!(replace("cat concat", "cat", &with(|o| o.whole_word = true)), "X concat");
+        assert_eq!(replace("a.b axb", "a.b", opts()), "X axb");
+        assert_eq!(replace("a.b axb", "a.b", with(|o| o.regex = true)), "X X");
+        assert_eq!(replace("cat concat", "cat", with(|o| o.whole_word = true)), "X concat");
     }
 
     #[test]
     fn multi_line_literal_matches_crlf_files() {
-        assert_eq!(replace("one\r\ntwo", "one\ntwo", &opts()), "X");
+        assert_eq!(replace("one\r\ntwo", "one\ntwo", opts()), "X");
     }
 
     #[test]
@@ -495,22 +495,22 @@ mod tests {
     fn a_single_line_dot_does_not_cross_a_carriage_return_or_a_line_separator() {
         // JavaScript's `.` skips \r, U+2028 and U+2029 as well as \n, so the match stops at them.
         let re = with(|o| o.regex = true);
-        assert_eq!(replace("a\rb axb", "a.b", &re), "a\rb X");
-        assert_eq!(replace("a\u{2028}b axb", "a.b", &re), "a\u{2028}b X");
-        assert_eq!(replace("a\u{2029}b axb", "a.b", &re), "a\u{2029}b X");
+        assert_eq!(replace("a\rb axb", "a.b", re), "a\rb X");
+        assert_eq!(replace("a\u{2028}b axb", "a.b", re), "a\u{2028}b X");
+        assert_eq!(replace("a\u{2029}b axb", "a.b", re), "a\u{2029}b X");
         // An ordinary character still matches the dot.
-        assert_eq!(replace("a.b axb", "a.b", &re), "X X");
+        assert_eq!(replace("a.b axb", "a.b", re), "X X");
         // The escaped dot and a dot inside a class keep their literal meaning.
-        assert_eq!(replace("a.b axb", "a\\.b", &re), "X axb");
-        assert_eq!(replace("a.b a\rb", "a[.]b", &re), "X a\rb");
+        assert_eq!(replace("a.b axb", "a\\.b", re), "X axb");
+        assert_eq!(replace("a.b a\rb", "a[.]b", re), "X a\rb");
     }
 
     #[test]
     fn a_multi_line_dot_matches_every_character_as_the_s_flag_does() {
         // Over several lines the dot crosses \r, U+2028 and \n.
         let re = with(|o| o.regex = true);
-        assert_eq!(replace("a\rb\nz", "a.b\n", &re), "Xz");
-        assert_eq!(replace("a\u{2028}b\n", "a.b\n", &re), "X");
+        assert_eq!(replace("a\rb\nz", "a.b\n", re), "Xz");
+        assert_eq!(replace("a\u{2028}b\n", "a.b\n", re), "X");
     }
 
     #[test]

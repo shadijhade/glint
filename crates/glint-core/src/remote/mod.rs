@@ -48,21 +48,21 @@ fn with_id(id: &str) -> Vec<Connection> {
 }
 
 /// Keeps a connection's password in Credential Manager.
-pub fn remote_secret_set(id: String, secret: String) -> Result<(), WindowsError> {
-    secrets::write(&id, &secret)?;
+pub fn remote_secret_set(id: &str, secret: &str) -> Result<(), WindowsError> {
+    secrets::write(id, secret)?;
     // The share signs in again with the new password.
-    smb::forget(&with_id(&id));
+    smb::forget(&with_id(id));
     Ok(())
 }
 
-pub fn remote_secret_delete(id: String) {
-    let _ = secrets::delete(&id);
-    smb::forget(&with_id(&id));
+pub fn remote_secret_delete(id: &str) {
+    let _ = secrets::delete(id);
+    smb::forget(&with_id(id));
 }
 
 /// Whether a connection has a secret kept.
-pub fn remote_secret_saved(id: String) -> bool {
-    secrets::read(&id).is_some()
+pub fn remote_secret_saved(id: &str) -> bool {
+    secrets::read(id).is_some()
 }
 
 /// Tries a connection as it's typed (with `secret`, or the one kept when there's none): says what's at its top, or

@@ -1217,7 +1217,7 @@ pub struct ReadProgress {
 
 /// The first read of the archive `path` goes into, while it runs (a compressed tar is read whole to
 /// list it): compressed bytes read of the file's size. None when nothing is being read.
-pub fn archive_progress(path: String) -> Option<ReadProgress> {
+pub fn archive_progress(path: &str) -> Option<ReadProgress> {
     let path = path.to_lowercase();
     let state = state();
     state
@@ -1232,7 +1232,7 @@ pub fn archive_progress(path: String) -> Option<ReadProgress> {
 }
 
 /// Stops the first read of the archive `path` goes into (its listing then says "cancelled").
-pub fn cancel_archive_read(path: String) {
+pub fn cancel_archive_read(path: &str) {
     let path = path.to_lowercase();
     for (key, (_, scan)) in &state().scans {
         if path.starts_with(key.as_str()) {
@@ -1701,8 +1701,8 @@ fn relative(tree: &Tree, top: u32, mut node: u32) -> String {
 }
 
 /// Stops the tab's running copy out of an archive.
-pub fn cancel_archive_stage(lane: String) {
-    if let Some(cancel) = state().stages.get(&lane) {
+pub fn cancel_archive_stage(lane: &str) {
+    if let Some(cancel) = state().stages.get(lane) {
         cancel.store(true, Ordering::SeqCst);
     }
 }

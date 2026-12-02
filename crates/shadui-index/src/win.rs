@@ -67,6 +67,10 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 /// A windows-rs error as an `io::Error`, keeping the Win32 code when there is one.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map_err`, which hands the error over by value"
+)]
 pub fn os_error(e: windows::core::Error) -> io::Error {
     let code = e.code().0.cast_unsigned();
     if code & 0xFFFF_0000 == 0x8007_0000 {

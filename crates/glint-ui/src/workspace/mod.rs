@@ -283,17 +283,17 @@ impl Workspace {
                 ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
                 ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
                 ExplorerEvent::QueueOpened => this.queue.update(cx, CopyQueue::show),
-                ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths.clone()),
+                ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths),
                 ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
                 // Out of an archive to the other pane or the clipboard: extracted first, then copied.
                 ExplorerEvent::FromArchive(job) => {
                     let job = job.clone();
-                    Self::explorer(cx, |e, cx| e.run_archive_job(job, cx).detach());
+                    Self::explorer(cx, |_, cx| explorer::Explorer::run_archive_job(job, cx).detach());
                 }
                 ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
                 // The menus' other actions say how they went; a few ask the window for something.
                 ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
-                ExplorerEvent::Request(request) => this.on_request(request.clone(), window, cx),
+                ExplorerEvent::Request(request) => Self::on_request(request.clone(), window, cx),
                 // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
                 ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
                     preview::quick_look::sync(window, cx);
@@ -664,9 +664,9 @@ impl Workspace {
 
 /// Runs one of the menus' commands in the main window, as if it were chosen from a menu (the Ctrl+K palette offers
 /// them). Does nothing before the main window exists.
-pub fn run_menu_command(event: MenuEvent, window: &mut Window, cx: &mut App) {
+pub fn run_menu_command(event: &MenuEvent, window: &mut Window, cx: &mut App) {
     if let Some(main) = crate::startup::main_workspace(cx) {
-        main.update(cx, |workspace, cx| workspace.menu_command(&event, window, cx));
+        main.update(cx, |_, cx| Workspace::menu_command(event, window, cx));
     }
 }
 

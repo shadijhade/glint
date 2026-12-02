@@ -191,7 +191,7 @@ impl ReadmeCard {
     }
 
     /// Folds or opens the README, for every folder.
-    fn toggle(&mut self, cx: &mut Context<Self>) {
+    fn toggle(cx: &mut Context<Self>) {
         let open = state::settings(cx).readme_open;
         state::update(cx, |settings| settings.readme_open = !open);
         cx.notify();
@@ -249,7 +249,7 @@ impl Render for ReadmeCard {
                 let tip = tip.clone();
                 move |window, cx| crate::kit::tooltip(tip.clone(), window, cx)
             })
-            .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)))
+            .on_click(cx.listener(|_, _, _, cx| Self::toggle(cx)))
             .child(icon(chevron).size_3p5().flex_none().text_color(t.muted_foreground))
             .child(icon(IconName::BookOpen).size_3p5().flex_none().text_color(t.primary))
             .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(isolate(name)))

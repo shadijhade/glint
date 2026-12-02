@@ -167,8 +167,7 @@ impl Source for CoreSource {
                 rank: true,
                 marks: false,
             };
-            glint_core::find::find_files(state, roots, query, options, channel, LANE.to_string())
-                .await
+            glint_core::find::find_files(&state, roots, query, options, channel, LANE.to_string())
                 .map_err(|e| e.to_string())
         });
         Box::pin(async move { running.await.and_then(|started| started).map(|()| receiver) })
@@ -179,7 +178,7 @@ impl Source for CoreSource {
         // Ending a search kills fd's process: not on the UI thread.
         glint_core::host::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
-                glint_core::find::cancel_find(state, LANE.to_string());
+                glint_core::find::cancel_find(&state, LANE);
             }
         });
     }
@@ -198,7 +197,7 @@ impl Source for CoreSource {
 
     fn jump(&self, folder: String) -> Fut<bool> {
         // It talks to another app's window, which may be slow to answer: a blocking thread.
-        let running = glint_core::host::async_runtime::spawn_blocking(move || glint_core::dialogs::quick_jump(folder));
+        let running = glint_core::host::async_runtime::spawn_blocking(move || glint_core::dialogs::quick_jump(&folder));
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 

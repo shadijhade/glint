@@ -579,21 +579,20 @@ impl QuickSearch {
             .collect();
         entries
             .into_iter()
-            .map(|(row, entry)| self.row(row, entry, row == active, &words, &t, cx))
+            .map(|(row, entry)| Self::row(row, &entry, row == active, &words, &t, cx))
             .collect()
     }
 
     /// A result: its kind's icon, its name with the part that matched marked, the folder it is in, and its size.
     fn row(
-        &self,
         row: usize,
-        entry: FileEntry,
+        entry: &FileEntry,
         active: bool,
         words: &[String],
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let kind = kind_of(&entry);
+        let kind = kind_of(entry);
         let name = isolate(entry.name.clone());
         // The isolate puts a mark before the name (and one after it): the marked range moves past the first.
         let shift = if name.len() == entry.name.len() {

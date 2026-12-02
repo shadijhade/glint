@@ -1301,7 +1301,7 @@ impl FileList {
             OpenHow::EditorAt { editor, line }
         };
         self.explorer
-            .update(cx, |explorer, cx| explorer.open_on_disk(path, how, cx).detach());
+            .update(cx, |explorer, cx| explorer.open_on_disk(path, &how, cx).detach());
     }
 
     fn row_down(&mut self, i: usize, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1576,7 +1576,7 @@ impl Render for FileList {
                 _ => None,
             },
             drop_pill: match &drop_at {
-                Some(DropAt::Lego { path, recipe }) => Some((path.clone(), self.lego_words(recipe).to_string())),
+                Some(DropAt::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
                 _ => None,
             },
             lego_arming: self
@@ -1600,8 +1600,8 @@ impl Render for FileList {
         self.frame = frame.clone();
 
         let heading = crate::perf::span("list header and state");
-        let header = self.header_row(&frame, &view, &t, cx);
-        let state = self.state_view(&view, &t, cx);
+        let header = Self::header_row(&frame, &view, &t, cx);
+        let state = Self::state_view(&view, &t, cx);
         drop(heading);
 
         // The width the list is laid out at decides which columns fit; a canvas under it measures that, and

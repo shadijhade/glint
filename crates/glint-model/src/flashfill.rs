@@ -674,7 +674,7 @@ fn render_fixed_prefix(atoms: &[Atom], input: &str) -> String {
 }
 
 /// Resolves any `SeqSlot` atoms against all examples and appends `ext_atom` if present.
-fn instantiate_candidate(cand: &Candidate, examples: &[Example], ext_atom: &Option<Atom>) -> Option<(Vec<Atom>, u32)> {
+fn instantiate_candidate(cand: &Candidate, examples: &[Example], ext_atom: Option<&Atom>) -> Option<(Vec<Atom>, u32)> {
     let ex0 = examples.first()?;
     let seq_slots: usize = cand
         .atoms
@@ -914,7 +914,7 @@ fn rank(examples: &[Example], all_inputs: &[String]) -> Option<Vec<Scored>> {
 
     let mut scored: Vec<Scored> = Vec::new();
     for cand in &candidates {
-        let Some((atoms, base_cost)) = instantiate_candidate(cand, examples, &ext_atom) else {
+        let Some((atoms, base_cost)) = instantiate_candidate(cand, examples, ext_atom.as_ref()) else {
             continue;
         };
         let probe = SynthesizedRule {

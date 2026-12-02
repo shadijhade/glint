@@ -497,7 +497,7 @@ impl DiskUsage {
     }
 
     /// The tooltip by the pointer: what the node is, where, how big, and what a click does.
-    fn tooltip(&self, lines: Vec<words::Line>, at: Point<Pixels>, t: &theme::Tokens) -> AnyElement {
+    fn tooltip(lines: Vec<words::Line>, at: Point<Pixels>, t: &theme::Tokens) -> AnyElement {
         let rtl = crate::i18n::is_rtl();
         let label = lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ");
         let (anchor, dx) = if rtl {
@@ -709,7 +709,7 @@ impl Render for DiskUsage {
                 h.rest,
                 drawn.plan.growing,
             );
-            Some(self.tooltip(lines, self.pointer?, &t))
+            Some(Self::tooltip(lines, self.pointer?, &t))
         });
 
         let dimmed = !live && state.is_none() && self.drawn.is_some();

@@ -284,7 +284,7 @@ mod tests {
     }
 
     /// A window on `fake`, with an explorer on a fake disk showing C:\a (or none) and the labels Glint starts with.
-    fn rig(cx: &mut TestAppContext, fake: Arc<Fake>, with_explorer: bool) -> Rig {
+    fn rig(cx: &mut TestAppContext, fake: &Arc<Fake>, with_explorer: bool) -> Rig {
         cx.update(testing::init);
         cx.update(|cx| {
             state::update(cx, |s| s.labels = default_labels());
@@ -375,7 +375,7 @@ mod tests {
     fn alt_1_on_three_items_sets_red_and_pressed_again_once_they_all_have_it_takes_it_off(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.select(&[A, B, C]);
         rig.read(&[A, B, C]);
         rig.press(|w, cx| label_selection(0, w, cx));
@@ -389,7 +389,7 @@ mod tests {
     fn with_one_of_three_already_red_alt_1_labels_all_three(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[(B, marked(Some("Red"), &[], None))]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.select(&[A, B, C]);
         rig.read(&[A, B, C]);
         rig.press(|w, cx| label_selection(0, w, cx));
@@ -402,7 +402,7 @@ mod tests {
     ) {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.visual
             .update(|_, cx| state::update(cx, |s| s.labels[0].name = "Important".into()));
         rig.select(&[A]);
@@ -419,7 +419,7 @@ mod tests {
     fn pressing_red_on_a_016_file_takes_the_tag_red_off_and_leaves_work(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[(A, marked(None, &["Work", "Red"], None))]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.select(&[A]);
         rig.read(&[A]);
         rig.press(|w, cx| label_selection(0, w, cx));
@@ -444,7 +444,7 @@ mod tests {
         let _guard = testing::lock();
         for with_explorer in [true, false] {
             let fake = Fake::with(&[]);
-            let mut rig = rig(cx, fake.clone(), with_explorer);
+            let mut rig = rig(cx, &fake, with_explorer);
             rig.press(|w, cx| label_selection(0, w, cx));
             rig.press(clear_label);
             rig.press(edit_tags);
@@ -459,7 +459,7 @@ mod tests {
     fn copy_marks_puts_the_sidecars_line_on_the_clipboard_and_an_item_with_none_says_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[(A, marked(Some("Red"), &["Work"], Some("hi")))]);
-        let mut rig = rig(cx, fake, true);
+        let mut rig = rig(cx, &fake, true);
         rig.read(&[A, B]);
         rig.press(|w, cx| copy_marks(A, w, cx));
         let text = rig.clipboard().unwrap_or_default();
@@ -477,7 +477,7 @@ mod tests {
         let _guard = testing::lock();
         let marks = marked(Some("Red"), &["Work"], Some("hi"));
         let fake = Fake::with(&[]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.visual
             .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(clip_text("x.txt", &marks))));
         rig.press(|w, cx| paste_marks(strings(&[A, B]), w, cx));
@@ -502,7 +502,7 @@ mod tests {
     fn paste_marks_of_other_text_asks_for_nothing_and_says_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.visual
             .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("just words".into())));
         rig.press(|w, cx| paste_marks(strings(&[A]), w, cx));
@@ -514,7 +514,7 @@ mod tests {
     fn clear_marks_asks_clear_and_the_edit_keys_open_their_dialogs_for_the_selection(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.press(|w, cx| clear_marks(strings(&[A, B]), w, cx));
         assert_eq!(fake.asked(), [(strings(&[A, B]), Change::Clear)]);
         rig.select(&[A, B]);
@@ -529,7 +529,7 @@ mod tests {
         let _guard = testing::lock();
         let marks = marked(Some("Red"), &["عمل", "مهم"], Some("ملاحظة\nثانية"));
         let fake = Fake::with(&[(ARABIC, marks.clone())]);
-        let mut rig = rig(cx, fake.clone(), true);
+        let mut rig = rig(cx, &fake, true);
         rig.read(&[ARABIC]);
         rig.press(|w, cx| copy_marks(ARABIC, w, cx));
         let text = rig.clipboard().unwrap_or_default();

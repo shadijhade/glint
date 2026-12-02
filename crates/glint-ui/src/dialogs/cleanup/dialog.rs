@@ -215,8 +215,8 @@ impl CleanupDialog {
             }),
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&thumbs, |_, _, cx| cx.notify()),
-            cx.subscribe_in(&model, window, |this, _, event: &CleanupEvent, window, cx| {
-                this.say(event, window, cx);
+            cx.subscribe_in(&model, window, |_, _, event: &CleanupEvent, window, cx| {
+                Self::say(event, window, cx);
             }),
             // Closing the dialog lets go of its pictures.
             cx.on_release(move |_, cx| {
@@ -260,7 +260,7 @@ impl CleanupDialog {
     }
 
     /// What the notifications say.
-    fn say(&mut self, event: &CleanupEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn say(event: &CleanupEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             CleanupEvent::RecycleFailed { folders, reason } => window.push_notification(
                 Notification::error(reason.clone()).title(if *folders {
@@ -305,7 +305,7 @@ impl CleanupDialog {
         if let Some(explorer) = explorer::try_explorer(cx) {
             explorer.update(cx, |explorer, cx| {
                 explorer.open_requested(
-                    vec![LaunchTarget {
+                    &[LaunchTarget {
                         path: parent_path(&path),
                         select: Some(path.clone()),
                     }],
@@ -407,7 +407,7 @@ impl CleanupDialog {
     // ---- Drawing the parts -----------------------------------------------------------------------------
 
     /// The path, the badge for what was found, and Refresh.
-    fn header(&self, snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
+    fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))
                 if !ready.scan.items.is_empty() && (snap.kind == Kind::Empty || ready.scan.total > 0) =>
@@ -577,7 +577,7 @@ impl CleanupDialog {
 
     /// Shows the box's choice as the options in force are (the model is the truth; a language change also
     /// re-words the titles).
-    fn sync_selects(&mut self, options: &Options, window: &mut Window, cx: &mut Context<Self>) {
+    fn sync_selects(&mut self, options: Options, window: &mut Window, cx: &mut Context<Self>) {
         fn show(
             state: &Entity<SelectState<Vec<SharedString>>>,
             titles: Vec<SharedString>,
@@ -889,7 +889,7 @@ impl CleanupDialog {
             )
             .into_any_element(),
             Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => {
-                let what = snap.kind.nothing_found(&snap.options);
+                let what = snap.kind.nothing_found(snap.options);
                 let time = format_duration(ready.scan.elapsed);
                 let held = ready.scan.held;
                 let detail = if held > 0 {
@@ -914,7 +914,7 @@ impl CleanupDialog {
                     .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
                     .into_any_element()
             }
-            Some(Outcome::Ready(ready)) => self.list(ready.clone(), snap, t, window, cx),
+            Some(Outcome::Ready(ready)) => self.list(ready, snap, t, window, cx),
         };
         div()
             .id("cleanup-results")
@@ -929,7 +929,7 @@ impl CleanupDialog {
     /// The found items, grouped, virtualized.
     fn list(
         &mut self,
-        ready: Rc<Ready>,
+        ready: &Rc<Ready>,
         snap: &Snap,
         t: &theme::Tokens,
         window: &mut Window,
@@ -979,7 +979,7 @@ impl CleanupDialog {
     }
 
     /// The summary, the quick ways to choose, None, and the big button.
-    fn footer(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn footer(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let ready = match &snap.outcome {
             Some(Outcome::Ready(ready)) if !ready.scan.items.is_empty() => Some(ready.clone()),
             _ => None,
@@ -1086,12 +1086,12 @@ impl Render for CleanupDialog {
         let folder = base_name(&snap.root).to_string();
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
 
-        let header = self.header(&snap, &t, &mono, cx);
+        let header = Self::header(&snap, &t, &mono, cx);
         let nav = self.nav(&snap, &t, cx);
-        self.sync_selects(&snap.options, window, cx);
+        self.sync_selects(snap.options, window, cx);
         let options = self.options_bar(&snap, &t);
         let results = self.results(&snap, height, &t, window, cx);
-        let footer = self.footer(&snap, &t, cx);
+        let footer = Self::footer(&snap, &t, cx);
 
         col()
             .id("cleanup")

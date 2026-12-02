@@ -56,7 +56,7 @@ impl Ui {
         let explorer = self.explorer.clone();
         let query = query.to_string();
         self.visual
-            .update(|_, cx| explorer.update(cx, |e, cx| e.run_find(&query, Wider::default(), cx).detach()));
+            .update(|_, cx| explorer.update(cx, |e, cx| e.run_find(&query, &Wider::default(), cx).detach()));
         self.settle();
     }
 

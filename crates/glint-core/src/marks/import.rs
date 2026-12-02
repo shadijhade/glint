@@ -427,7 +427,8 @@ fn root_of(path: &str) -> Option<String> {
 /// Which of `roots` answer (lower case): each is asked once, on a thread of its own, and a root that has not
 /// answered within `wait` of the start is not there. The threads that are still waiting are left to end by
 /// themselves.
-fn roots_up(roots: &[String], check: Arc<dyn Fn(&str) -> bool + Send + Sync>, wait: Duration) -> HashSet<String> {
+fn roots_up(roots: &[String], check: impl Fn(&str) -> bool + Send + Sync + 'static, wait: Duration) -> HashSet<String> {
+    let check = Arc::new(check);
     let (tx, rx) = mpsc::channel();
     let mut asked = 0;
     for root in roots {
@@ -621,7 +622,7 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
             roots.push(root);
         }
     }
-    let up = roots_up(&roots, Arc::new(root_answers), SERVER_WAIT);
+    let up = roots_up(&roots, root_answers, SERVER_WAIT);
     let found: Vec<(String, At)> = made
         .into_iter()
         .map(|m| match m {
@@ -698,7 +699,7 @@ pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportP
 
 /// Applies `plan` in batches on background threads, saying how far it is.
 pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Result<ImportReport, JoinError> {
-    spawn_blocking(move || super::apply::apply(plan, &progress)).await
+    spawn_blocking(move || super::apply::apply(&plan, &progress)).await
 }
 
 #[cfg(test)]
@@ -1201,12 +1202,12 @@ mod tests {
 
     #[test]
     fn a_root_that_does_not_answer_is_given_the_wait_once_and_the_others_are_not_held_up() {
-        let check: Arc<dyn Fn(&str) -> bool + Send + Sync> = Arc::new(|root: &str| {
+        let check = |root: &str| {
             if root.starts_with("\\\\slow") {
                 std::thread::sleep(Duration::from_secs(3));
             }
             !root.starts_with("\\\\down")
-        });
+        };
         let roots: Vec<String> = ["C:\\", "\\\\slow\\share\\", "\\\\down\\share\\", "D:\\"]
             .map(String::from)
             .to_vec();

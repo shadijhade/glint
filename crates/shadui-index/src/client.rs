@@ -397,8 +397,8 @@ pub(crate) fn marks_ref(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
 }
 
 #[cfg(test)]
-pub(crate) fn marks_on(pipe: Handle) -> Result<proto::MarkCounts, Error> {
-    marks_ref(&pipe)
+pub(crate) fn marks_on(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
+    marks_ref(pipe)
 }
 
 /// The marked items right inside the folder `path`: their names, labels and tags, and whether each has a
@@ -415,8 +415,8 @@ pub(crate) fn marks_in_ref(pipe: &Handle, path: &str) -> Result<Vec<proto::Marke
 }
 
 #[cfg(test)]
-pub(crate) fn marks_in_on(pipe: Handle, path: &str) -> Result<Vec<proto::MarkedChild>, Error> {
-    marks_in_ref(&pipe, path)
+pub(crate) fn marks_in_on(pipe: &Handle, path: &str) -> Result<Vec<proto::MarkedChild>, Error> {
+    marks_in_ref(pipe, path)
 }
 
 /// Windows' shadow copies of every volume, newest first, with the times VSS took them (which only an
@@ -758,7 +758,7 @@ mod tests {
     fn marks_over_a_real_pipe_answer_counts_that_decode() {
         let (name, server) = served("marks");
         let pipe = connect_to(&name, &|_: &str| true).unwrap();
-        assert!(marks_on(pipe).is_ok());
+        assert!(marks_on(&pipe).is_ok());
         server.stop();
     }
 
@@ -766,7 +766,7 @@ mod tests {
     fn marks_in_over_a_real_pipe_answers_or_says_why_never_unexpected() {
         let (name, server) = served("marks-in");
         for path in [r"T:\Users", r"T:\Nowhere"] {
-            let said = marks_in_on(connect_to(&name, &|_: &str| true).unwrap(), path);
+            let said = marks_in_on(&connect_to(&name, &|_: &str| true).unwrap(), path);
             assert!(matches!(said, Ok(_) | Err(Error::Service(_))), "{said:?}");
         }
         server.stop();

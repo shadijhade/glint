@@ -290,8 +290,8 @@ pub async fn folder_sizes(
 }
 
 /// Stops the tab's sizing (Stop, or the tab closed).
-pub fn cancel_folder_sizes(state: State<AppState>, lane: String) {
-    state.sizes.close(&lane);
+pub fn cancel_folder_sizes(state: &State<AppState>, lane: &str) {
+    state.sizes.close(lane);
 }
 
 #[cfg(test)]

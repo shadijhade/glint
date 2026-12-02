@@ -739,7 +739,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             e.set_filter("notes", None, cx);
-            e.run_find("notes", Wider::default(), cx).detach();
+            e.run_find("notes", &Wider::default(), cx).detach();
         });
     });
     settle(&mut visual);

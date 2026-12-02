@@ -443,7 +443,7 @@ impl Explorer {
 
     /// Ctrl+wheel, Ctrl+= and Ctrl+- in a grid: bigger tiles (`steps` up) or smaller ones, in every grid; 0 for
     /// medium again.
-    pub fn zoom_grid(&mut self, steps: i64, cx: &mut Context<Self>) {
+    pub fn zoom_grid(steps: i64, cx: &mut Context<Self>) {
         let current = Prefs::one(cx, |s| s.tile_size);
         let wanted = if steps != 0 {
             zoom_tiles(current.as_str(), steps)
@@ -485,7 +485,7 @@ impl Explorer {
     }
 
     /// Group by in the list (Settings → Files → Group by).
-    pub fn set_group(&mut self, group: GroupBy, cx: &mut Context<Self>) {
+    pub fn set_group(group: GroupBy, cx: &mut Context<Self>) {
         // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
         crate::state::update(cx, |settings| settings.group_by = group);
     }

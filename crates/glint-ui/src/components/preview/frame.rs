@@ -29,7 +29,7 @@ use crate::components::command_bar::{Facts, Pair};
 use crate::components::menus::Node;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
-use crate::explorer::{self, ExplorerEvent};
+use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
@@ -339,7 +339,7 @@ impl EntryView {
             Body::OnlineOnly => plain(Plain::OnlineOnly, cx),
             Body::Closed => plain(Plain::Closed, cx),
             Body::Icon => plain(Plain::Icon, cx),
-            Body::Locked => cx.new(|cx| LockedCard::new(entry.clone(), window, cx)).into(),
+            Body::Locked => cx.new(|cx| LockedCard::new(&entry, window, cx)).into(),
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => {
                 let view = cx.new(|cx| PictureView::new(entry.clone(), window, cx));
@@ -348,7 +348,7 @@ impl EntryView {
             }
             Body::Text | Body::Markdown => {
                 let kind = if kind == Body::Text { As::Text } else { As::Markdown };
-                let view = cx.new(|cx| TextProbe::new(entry.clone(), kind, claimant, window, cx));
+                let view = cx.new(|cx| TextProbe::new(&entry, kind, claimant, window, cx));
                 self._body_watch = Some(cx.observe(&view, |_, _, cx| cx.notify()));
                 view.into()
             }
@@ -539,7 +539,7 @@ impl Render for EntryView {
                 let entry = entry.clone();
                 move |_, _, cx| {
                     let entry = entry.clone();
-                    explorer::explorer(cx).update(cx, |explorer, cx| explorer.restore_recycled(&[entry], cx).detach());
+                    explorer::explorer(cx).update(cx, |_, cx| Explorer::restore_recycled(&[entry], cx).detach());
                 }
             })
         });

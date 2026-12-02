@@ -250,7 +250,7 @@ pub fn set_dir(dir: PathBuf) {
 /// so its downloaded tools, models and indexes are found there too.
 pub fn init_outside_app() {
     if DIR.get().is_none()
-        && let Some(data) = std::env::var_os("LOCALAPPDATA").and_then(|d| Some(PathBuf::from(d).join(identifier()?)))
+        && let Some(data) = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(identifier()))
     {
         set_dir(data.join("tools"));
     }
@@ -584,8 +584,8 @@ fn winget() -> Option<PathBuf> {
         .find(|exe| exe.is_absolute() && fs::symlink_metadata(exe).is_ok())
 }
 
-pub fn tool_cancel_install(id: String, installs: State<Installs>) {
-    installs.cancel(&id);
+pub fn tool_cancel_install(id: &str, installs: &State<Installs>) {
+    installs.cancel(id);
 }
 
 /// winget's "no installer for that scope": the package only installs for every user.
@@ -1159,7 +1159,7 @@ pub fn cli() -> Option<i32> {
         say("Usage: Glint.exe tools install <tool>... [--data <folder>] [--installer <window>]");
         return Some(2);
     }
-    let Some(data) = data.or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()?))) else {
+    let Some(data) = data.or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()))) else {
         say("Glint's data folder isn't known: give it with --data");
         return Some(1);
     };
@@ -1196,19 +1196,16 @@ fn reason(error: &Error) -> String {
 
 /// Glint's local data folder (LOCALAPPDATA\<identifier>), known before the app is (startup.rs).
 pub(crate) fn local_data_dir() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()?))
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()))
 }
 
 /// The app's identifier, as its local data folder is named.
-fn identifier() -> Option<String> {
+fn identifier() -> String {
     // A build with a config overlay (`tauri build --config`, a test copy's own identifier) has it here.
-    if let Some(id) = option_env!("TAURI_CONFIG")
+    option_env!("TAURI_CONFIG")
         .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
         .and_then(|c| c["identifier"].as_str().map(str::to_string))
-    {
-        return Some(id);
-    }
-    Some(crate::host::identifier().to_string())
+        .unwrap_or_else(|| crate::host::identifier().to_string())
 }
 
 /// Installs one for `tools install`, and what to say once it's done. One that stops making progress for

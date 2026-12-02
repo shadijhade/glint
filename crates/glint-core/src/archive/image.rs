@@ -144,10 +144,6 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>),
 }
 
 impl ImageSource {
-    pub fn cost(&self, _item: ItemIndex, size: u64) -> u64 {
-        size
-    }
-
     pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
         (item >= self.names.len()).then_some(Failure::NotFound)
     }

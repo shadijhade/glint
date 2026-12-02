@@ -397,7 +397,7 @@ fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this
     visual.update(|_, cx| {
         Workspace::explorer(cx, |e, cx| {
             e.set_filter("notes", None, cx);
-            e.run_find("notes", explorer::Wider::default(), cx).detach();
+            e.run_find("notes", &explorer::Wider::default(), cx).detach();
         });
     });
     draw(&mut visual);
@@ -752,7 +752,7 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             e.set_filter("src", None, cx);
-            e.run_find("src", explorer::Wider::default(), cx).detach();
+            e.run_find("src", &explorer::Wider::default(), cx).detach();
         });
     });
     settle(&mut visual);
@@ -1013,8 +1013,8 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
     // The main window opens a section it was asked for.
     drop(secondary_window);
     visual.update(|window, cx| {
-        workspace.update(cx, |workspace, cx| {
-            workspace.open_settings_at(Some("about"), window, cx);
+        workspace.update(cx, |_, cx| {
+            Workspace::open_settings_at(Some("about"), window, cx);
         });
     });
     settle(&mut visual);

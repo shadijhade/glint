@@ -26,6 +26,23 @@ const MARQUEE_AFTER: f32 = 4.;
 /// How often the list scrolls while the pointer is held at its edge.
 const SCROLL_EVERY: Duration = Duration::from_millis(30);
 
+/// The lines a marquee covers.
+#[derive(Clone, Copy, PartialEq)]
+enum Covered {
+    /// Not worked out yet.
+    Unread,
+    /// No line.
+    Nothing,
+    /// The first and last line.
+    Lines(usize, usize),
+}
+
+impl From<Option<(usize, usize)>> for Covered {
+    fn from(lines: Option<(usize, usize)>) -> Self {
+        lines.map_or(Self::Nothing, |(first, last)| Self::Lines(first, last))
+    }
+}
+
 /// A rectangle being dragged over the list's empty part.
 pub(super) struct Marquee {
     /// Where the button went down, in the list's content pixels (the scrolled part included).
@@ -36,9 +53,8 @@ pub(super) struct Marquee {
     base: Vec<String>,
     /// The pointer has moved far enough for the rectangle to show.
     drawn: bool,
-    /// The first and last line the rectangle covered last (the inner None: it covered none): a move that changes
-    /// neither changes nothing.
-    last: Option<Option<(usize, usize)>>,
+    /// What the rectangle covered last: a move that changes neither of its lines changes nothing.
+    last: Covered,
     /// The task scrolling the list while the pointer is held beyond its top or bottom.
     _scroller: Option<Task<()>>,
 }
@@ -288,7 +304,7 @@ impl FileList {
             pointer: at,
             base,
             drawn: false,
-            last: None,
+            last: Covered::Unread,
             _scroller: None,
         });
         self.tracking.set(true);
@@ -374,10 +390,10 @@ impl FileList {
         // folder would list every row it covers each time.
         let covered = marquee_lines(start, end, layout_rows::line_count(&rows), height);
         let Some(marquee) = self.marquee.as_mut() else { return };
-        if marquee.last == Some(covered) {
+        if marquee.last == Covered::from(covered) {
             return;
         }
-        marquee.last = Some(covered);
+        marquee.last = covered.into();
         // Grouped, the list's lines are headers and rows: what is covered is the rows among them.
         let hits: Vec<usize> = covered
             .into_iter()

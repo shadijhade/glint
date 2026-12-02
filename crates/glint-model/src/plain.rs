@@ -711,8 +711,8 @@ mod tests {
         plain_query(text).map(|p| p.chips)
     }
 
-    fn strs(v: &[&str]) -> Option<Vec<String>> {
-        Some(v.iter().map(ToString::to_string).collect())
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(ToString::to_string).collect()
     }
 
     #[test]
@@ -723,7 +723,7 @@ mod tests {
         );
         assert_eq!(
             chips("pdfs from last week over 5 mb"),
-            strs(&["PDF files", "changed in the last 7 days", "over 5 MB"])
+            Some(strs(&["PDF files", "changed in the last 7 days", "over 5 MB"]))
         );
         // What isn't a filter is the name.
         assert_eq!(plain("invoice pdfs").as_deref(), Some("invoice ext:pdf"));
@@ -733,7 +733,7 @@ mod tests {
         );
         assert_eq!(
             chips("documents named budget"),
-            strs(&["documents", "named \u{201C}budget\u{201D}"])
+            Some(strs(&["documents", "named \u{201C}budget\u{201D}"]))
         );
         assert_eq!(plain("photos taken in 2024"), Some(format!("ext:{PHOTOS} taken:2024")));
         // Kinds add up, and from a year is when they were taken.
@@ -743,7 +743,7 @@ mod tests {
         );
         assert_eq!(
             chips("photos and videos from 2024"),
-            strs(&["photos or videos", "taken in 2024"])
+            Some(strs(&["photos or videos", "taken in 2024"]))
         );
         // A year, for files without a date taken, is part of the name.
         assert_eq!(plain("pdfs from 2024").as_deref(), Some("2024 ext:pdf"));
@@ -831,7 +831,7 @@ mod tests {
     fn marks_read_as_filters_when_this_pc_has_labels() {
         let p = with("important pdfs");
         assert_eq!(p.as_ref().map(|p| p.query.as_str()), Some("label:important ext:pdf"));
-        assert_eq!(p.map(|p| p.chips), strs(&["labeled Important", "PDF files"]));
+        assert_eq!(p.map(|p| p.chips), Some(strs(&["labeled Important", "PDF files"])));
         let q = |t: &str| with(t).map(|p| p.query);
         assert_eq!(q("tagged netplan").as_deref(), Some("tag:netplan"));
         assert_eq!(q("with comments").as_deref(), Some("has:comment"));
@@ -844,11 +844,11 @@ mod tests {
         assert_eq!(q("labeled in review").as_deref(), Some("label:\"in review\""));
         assert_eq!(q("in review pdfs").as_deref(), Some("label:\"in review\" ext:pdf"));
         assert_eq!(q("labeled mauve").as_deref(), Some("label:mauve"));
-        assert_eq!(with("labeled mauve").map(|p| p.chips), strs(&["labeled mauve"]));
+        assert_eq!(with("labeled mauve").map(|p| p.chips), Some(strs(&["labeled mauve"])));
         assert!(q("photos with tags").unwrap().ends_with(" has:tag"));
         assert!(q("things with a label").unwrap().ends_with("has:label"));
         assert_eq!(q("budget tagged work").as_deref(), Some("budget tag:work"));
-        assert_eq!(with("tagged Work").map(|p| p.chips), strs(&["tagged Work"]));
+        assert_eq!(with("tagged Work").map(|p| p.chips), Some(strs(&["tagged Work"])));
     }
 
     #[test]

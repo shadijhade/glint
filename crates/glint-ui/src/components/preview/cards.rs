@@ -352,7 +352,7 @@ pub struct LockedCard {
 }
 
 impl LockedCard {
-    pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let encrypted = entry.attrs & attr::ENCRYPTED != 0;
         let sources: Sources = sources(cx);
         let waiting = cx.new(|cx| Waiting::new(None, cx));

@@ -49,7 +49,7 @@ pub struct TextProbe {
 
 impl TextProbe {
     /// Reads the start of `entry`, then shows it as `kind` for `claimant` (the pane's or Quick Look's).
-    pub fn new(entry: FileEntry, kind: As, claimant: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(entry: &FileEntry, kind: As, claimant: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let waiting = cx.new(|cx| Waiting::new(None, cx));
         let running = (sources(cx).probe)(&entry.path);
         let shown = entry.clone();

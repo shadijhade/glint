@@ -208,7 +208,7 @@ pub struct Source {
 
 /// glint-core's history and instant search, as a [`Source`]. Needs the app handle, which the enable call
 /// uses to find the main window.
-pub fn core_source(app: AppHandle) -> Source {
+pub fn core_source(app: &AppHandle) -> Source {
     let enable_app = app.clone();
     Source {
         answer: Arc::new(|query: String, since: i64, max: u32| {
@@ -742,7 +742,7 @@ impl HistoryDialog {
     }
 
     /// What the service said when it gave no history: the off or too-old notice with its button, or the reason.
-    fn problem_view(&self, problem: &Problem, t: &theme::Tokens, cx: &Context<Self>) -> AnyElement {
+    fn problem_view(problem: &Problem, t: &theme::Tokens, cx: &Context<Self>) -> AnyElement {
         match problem {
             Problem::Off | Problem::TooOld => {
                 let (title, state, button) = if *problem == Problem::Off {
@@ -1053,7 +1053,7 @@ impl Render for HistoryDialog {
         let count = self.shown.count;
 
         let body = if let Some(problem) = &problem {
-            self.problem_view(problem, &t, cx)
+            Self::problem_view(problem, &t, cx)
         } else if answer.is_some() {
             if count == 0 {
                 let head = if query.is_empty() {
@@ -1157,7 +1157,7 @@ impl Render for HistoryDialog {
 /// Opens the dialog in `window`, searching for `query` (part of a name, or a folder's path) when given, and reads
 /// the history at once. Reads through glint-core.
 pub fn open(window: &mut Window, cx: &mut App, query: &str) {
-    let source = core_source(cx.global::<Core>().app.clone());
+    let source = core_source(&cx.global::<Core>().app);
     open_with(window, cx, source, query);
 }
 

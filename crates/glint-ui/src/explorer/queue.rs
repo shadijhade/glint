@@ -51,13 +51,13 @@ impl Explorer {
             }
         }
         for job in newly_finished {
-            self.job_finished(job, cx);
+            self.job_finished(&job, cx);
         }
     }
 
     /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, and the folders it
     /// touched read again.
-    fn job_finished(&mut self, job: JobView, cx: &mut Context<Self>) {
+    fn job_finished(&mut self, job: &JobView, cx: &mut Context<Self>) {
         let moving = job.kind == "move";
         let count = job.made.len();
         if count > 0 {

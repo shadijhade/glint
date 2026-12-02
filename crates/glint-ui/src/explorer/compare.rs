@@ -730,7 +730,7 @@ impl Explorer {
     pub fn sync_pane(&mut self, pane: usize, cx: &mut Context<Self>) -> Task<()> {
         self.focus_pane(pane, cx);
         if let Some(items) = self.deep_sync_items(pane) {
-            return self.sync_into(items.to_vec(), cx);
+            return Self::sync_into(items.to_vec(), cx);
         }
         let paths = self
             .comparison_of(self.pane_tab_id(pane))
@@ -746,7 +746,7 @@ impl Explorer {
     /// again. Says "Copying N items..." while it runs, "Synced N items" with Undo when it's done, and "Couldn't copy N
     /// items" if it fails.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn sync_into(&mut self, items: Vec<MoveItem>, cx: &mut Context<Self>) -> Task<()> {
+    pub fn sync_into(items: Vec<MoveItem>, cx: &mut Context<Self>) -> Task<()> {
         if items.is_empty() {
             return Task::ready(());
         }

@@ -375,7 +375,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     );
     cx.update(|cx| {
         init_with(cx, disk.source());
-        persistence::init_at(cx, state_file(name));
+        persistence::init_at(cx, &state_file(name));
         persistence::update_app(cx, |app| app.pinned.push("C:\\مستندات\\تقارير".into()));
     });
     let explorer = cx.update(|cx| crate::explorer::explorer(cx));
@@ -420,14 +420,14 @@ impl World {
     }
 
     /// Sources that find no editors.
-    fn sources(&self) -> Sources {
+    fn sources() -> Sources {
         Sources {
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
         }
     }
 
     fn open(&mut self) {
-        let sources = self.sources();
+        let sources = Self::sources();
         self.open_with(sources);
     }
 

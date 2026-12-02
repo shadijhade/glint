@@ -3,7 +3,7 @@
 use super::rules::{Helper, Kind, Line, Options, Ready, Scan, Source, request_for};
 use super::{Item, LANE};
 use crate::core_bridge::{self, CallError};
-use crate::explorer::{self, FileOp};
+use crate::explorer::{self, Explorer, FileOp};
 use crate::kit::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -146,7 +146,7 @@ impl Cleanup {
         self.outcomes.insert(kind, Outcome::Loading);
         self.chosen.insert(kind, Rc::default());
         cx.notify();
-        let asked = (self.source.scan)(self.root.clone(), request_for(kind, &options), LANE.to_string());
+        let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
         cx.spawn(async move |this, cx| {
             let answer = core_bridge::run(asked)
                 .await
@@ -320,7 +320,7 @@ impl Cleanup {
             permanent: false,
             confirm: true,
         };
-        let task = explorer.update(cx, |explorer, cx| explorer.file_op(op, cx));
+        let task = explorer.update(cx, |_, cx| Explorer::file_op(op, cx));
         let missing = self.source.missing.clone();
         cx.spawn(async move |this, cx| {
             let done = task.await;

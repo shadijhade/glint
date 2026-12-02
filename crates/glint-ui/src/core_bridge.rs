@@ -374,6 +374,10 @@ pub enum CallError {
 
 impl CallError {
     /// One of core's errors.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "passed to `map_err`, which hands the error over by value"
+    )]
     pub fn new(error: impl Cancellable) -> Self {
         if error.is_cancelled() {
             Self::Cancelled

@@ -293,7 +293,7 @@ pub fn text_folder(path: &str) -> Result<String, SearchError> {
     Ok(folder)
 }
 
-pub fn cancel_search(state: State<AppState>) {
+pub fn cancel_search(state: &State<AppState>) {
     TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
     state.search.kill();
     doctext::cancel();
@@ -522,7 +522,7 @@ pub async fn run_doc_search(
 ) -> Result<String, SearchError> {
     let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
     let search = state.search.clone();
-    spawn_blocking(move || doc_search(window, request, search_id, max_results, search, ticket)).await?
+    spawn_blocking(move || doc_search(window, request, search_id, max_results, &search, ticket)).await?
 }
 
 pub fn doc_search(
@@ -530,7 +530,7 @@ pub fn doc_search(
     request: doctext::DocSearch,
     search_id: String,
     max_results: Option<usize>,
-    search: Slot,
+    search: &Slot,
     ticket: u64,
 ) -> Result<String, SearchError> {
     let folder = text_folder(&request.path)?;

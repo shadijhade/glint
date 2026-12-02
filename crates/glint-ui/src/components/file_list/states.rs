@@ -14,7 +14,7 @@ use super::calm::{after_a_beat, centered, faded, title};
 
 impl FileList {
     /// The message over the list when there is nothing to list, or None when the rows speak for themselves.
-    pub(super) fn state_view(&self, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn state_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(find) = &view.find {
             let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
             if !find.error.is_empty() {
@@ -42,7 +42,7 @@ impl FileList {
                                     this.search_again(
                                         tab,
                                         &query,
-                                        Wider {
+                                        &Wider {
                                             flat,
                                             ..Wider::in_scope(scope.clone())
                                         },
@@ -55,7 +55,7 @@ impl FileList {
                 );
             }
             if find.running && view.rows.is_empty() {
-                return Some(self.busy(t, t!("Searching…"), "file-list-searching", cx));
+                return Some(Self::busy(t, t!("Searching…"), "file-list-searching", cx));
             }
             if view.rows.is_empty() {
                 let mut hint = String::new();
@@ -101,7 +101,7 @@ impl FileList {
                                             this.search_again(
                                                 tab,
                                                 &query,
-                                                Wider {
+                                                &Wider {
                                                     flat,
                                                     ..Wider::in_scope(scope.clone())
                                                 },
@@ -123,7 +123,7 @@ impl FileList {
                                                 ..Wider::in_scope(scope.clone())
                                             }
                                             .skipping_nothing();
-                                            this.search_again(tab, &query, wider, cx);
+                                            this.search_again(tab, &query, &wider, cx);
                                         }))
                                 }))
                                 .children((scope != THIS_PC && !flat).then(|| {
@@ -134,7 +134,7 @@ impl FileList {
                                         .icon(IconName::HardDrive)
                                         .label(t!("Search every drive"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.search_again(tab, &query, Wider::in_scope(THIS_PC), cx);
+                                            this.search_again(tab, &query, &Wider::in_scope(THIS_PC), cx);
                                         }))
                                 })),
                         )
@@ -145,13 +145,13 @@ impl FileList {
             return None;
         }
         if let Some(no_access) = view.no_access.filter(|_| !view.has_listing) {
-            return Some(self.no_access_view(view, no_access, t, cx));
+            return Some(Self::no_access_view(view, no_access, t, cx));
         }
         if view.has_listing {
             if !view.rows.is_empty() {
                 return None;
             }
-            return Some(self.empty_view(view, t, cx));
+            return Some(Self::empty_view(view, t, cx));
         }
         match &view.load {
             LoadState::Failed(message) => {
@@ -172,7 +172,7 @@ impl FileList {
             // Nothing listed yet: the thin bar at the top says a folder is being read.
             LoadState::Idle | LoadState::Loading | LoadState::NoAccess(_) | LoadState::Ready(_) => {
                 if view.loading || matches!(view.load, LoadState::Loading) {
-                    Some(self.busy(t, t!("Loading…"), "file-list-loading", cx))
+                    Some(Self::busy(t, t!("Loading…"), "file-list-loading", cx))
                 } else {
                     None
                 }
@@ -181,13 +181,13 @@ impl FileList {
     }
 
     /// A search again in `tab`, wider than Settings say if `wider` says so.
-    fn search_again(&mut self, tab: TabId, query: &str, wider: Wider, cx: &mut Context<Self>) {
+    fn search_again(&mut self, tab: TabId, query: &str, wider: &Wider, cx: &mut Context<Self>) {
         self.explorer
             .update(cx, |explorer, cx| explorer.run_find_in(tab, query, wider, cx).detach());
     }
 
     /// A spinner and a word (`Searching…`).
-    fn busy(&self, t: &Tokens, text: SharedString, id: &'static str, cx: &App) -> AnyElement {
+    fn busy(t: &Tokens, text: SharedString, id: &'static str, cx: &App) -> AnyElement {
         // A folder that opens in a blink never shows it: it comes in after a beat, so there is no spinner flash
         // between two folders.
         let message = centered(t, id)
@@ -204,7 +204,7 @@ impl FileList {
     }
 
     /// An empty folder, an empty Recycle Bin, a filter that matches nothing, a folder of only hidden items.
-    fn empty_view(&self, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn empty_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         if !view.filter.is_empty() {
             let text = if view.recycled {
                 t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter)
@@ -224,9 +224,9 @@ impl FileList {
                             .small()
                             .icon(IconName::Search)
                             .label(t!("Search subfolders too"))
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.search_again(tab, &query, Wider::default(), cx)),
-                            ),
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.search_again(tab, &query, &Wider::default(), cx);
+                            })),
                     )
                 })
                 .test_support()
@@ -367,7 +367,6 @@ impl FileList {
 
     /// A folder Windows keeps this account out of: why, and what can be done.
     fn no_access_view(
-        &self,
         view: &TabView,
         info: crate::explorer::NoAccess,
         t: &Tokens,
@@ -405,7 +404,7 @@ impl FileList {
                 }))
         };
         if let Some(trouble) = info.share {
-            return self.share_view(view, trouble, t, cx);
+            return Self::share_view(view, trouble, t, cx);
         }
         let mut heading = t!("You don't have permission to open “{name}”", name = name);
         let text: SharedString;
@@ -464,7 +463,7 @@ impl FileList {
 
     /// A Windows share Windows won't open, for a reason Glint can help with (glint-core's remote/smb.rs): why, in
     /// words for this Windows, and what fits: signing in right here, or waking its server.
-    fn share_view(&self, view: &TabView, trouble: Trouble, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn share_view(view: &TabView, trouble: Trouble, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let path = view.path.clone();
         let (server, share) = share_names(&path);
         let tab = view.id;

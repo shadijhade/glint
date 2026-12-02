@@ -367,19 +367,19 @@ impl Global for Persistence {}
 /// for changes and saves on quit. Without an app data folder nothing is loaded or saved.
 pub fn init(cx: &mut App) {
     match state_path() {
-        Some(path) => init_at(cx, path),
+        Some(path) => init_at(cx, &path),
         None => eprintln!("glint: no app data folder; settings won't be saved"),
     }
 }
 
 /// [`init`] with the state file at `path`.
-pub fn init_at(cx: &mut App, path: PathBuf) {
+pub fn init_at(cx: &mut App, path: &Path) {
     // A secondary window reads the file and never writes it.
     let secondary = crate::platform::secondary::is_secondary();
     let loaded = if secondary {
-        load_read_only(&path)
+        load_read_only(path)
     } else {
-        load_from(&path)
+        load_from(path)
     };
     if let Some(aside) = &loaded.set_aside {
         eprintln!(
@@ -408,11 +408,12 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
             path.display()
         );
     }
-    let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.clone())) {
+    let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.to_path_buf()))
+    {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
         None => (None, None, None),
     };
-    let follow = if secondary { follow_main(cx, &path) } else { None };
+    let follow = if secondary { follow_main(cx, path) } else { None };
     cx.set_global(Persistence {
         app,
         saver: saver.clone(),
@@ -1750,7 +1751,7 @@ mod tests {
         std::fs::write(&path, "garbage").expect("writes");
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.clone());
+            init_at(cx, &path);
             assert!(corrupt_file_set_aside(cx).is_some());
             crate::state::update(cx, |s| s.show_hidden = true);
             update_app(cx, |a| a.pinned.push("C:\\Pinned".into()));
@@ -1812,7 +1813,7 @@ mod tests {
         let before = contents(&dir);
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.clone());
+            init_at(cx, &path);
             // The settings were read…
             assert_eq!(crate::state::settings(cx).theme, Theme::Dark);
             assert_eq!(app(cx).map(|a| a.pinned.clone()), Some(vec!["C:\\Work".to_string()]));
@@ -1838,7 +1839,7 @@ mod tests {
         std::fs::write(&path, "garbage").expect("writes");
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.clone());
+            init_at(cx, &path);
             assert!(corrupt_file_set_aside(cx).is_none());
             crate::state::update(cx, |s| s.show_hidden = true);
             save_now(cx);
@@ -1876,7 +1877,7 @@ mod tests {
         let heard = std::rc::Rc::new(std::cell::Cell::new(0));
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.clone());
+            init_at(cx, &path);
             assert_eq!(crate::state::settings(cx).theme, Theme::Dark);
         });
         // Listening starts in an update of its own, after the start-up's pending notices.
@@ -1911,7 +1912,7 @@ mod tests {
         cx.executor().allow_parking();
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.clone());
+            init_at(cx, &path);
             assert_eq!(crate::state::settings(cx).theme, Theme::Dark);
         });
         // The main window saves a new theme (the same atomic replace it always uses).
@@ -1937,7 +1938,7 @@ mod tests {
     fn a_run(cx: &mut gpui_kit::TestAppContext, path: &Path, f: impl FnOnce(&mut App)) {
         cx.update(|cx| {
             crate::testing::init(cx);
-            init_at(cx, path.to_path_buf());
+            init_at(cx, path);
             f(cx);
             save_now(cx);
         });

@@ -202,7 +202,7 @@ impl Workspace {
                     return;
                 };
                 match chose.tag.as_str() {
-                    "settings" => this.open_settings(window, cx),
+                    "settings" => Self::open_settings(window, cx),
                     "palette" => palette::toggle(window, cx),
                     "shortcuts" => dialogs::shortcuts::open(window, cx),
                     "new-window" => Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx)),
@@ -252,7 +252,7 @@ impl Workspace {
 
     /// The end of the bar, before the window's own buttons: what is being shared, and Update while a newer Glint
     /// is ready. Empty most of the time.
-    fn bar_end(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn bar_end(cx: &mut Context<Self>) -> impl IntoElement {
         row_start()
             .id("bar-end")
             // Pressing these never drags the window.
@@ -807,7 +807,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, action: &actions::ShowHistory, window, cx| {
                 dialogs::history::open(window, cx, &action.query);
             }))
-            .on_action(cx.listener(|this, _: &actions::OpenSettings, window, cx| this.open_settings(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
@@ -862,11 +862,15 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &actions::FlatView, _, cx| {
                 Self::explorer(cx, |e, cx| e.toggle_flat_view(cx).detach());
             }))
-            .on_action(cx.listener(|_, _: &actions::GridLarger, _, cx| Self::explorer(cx, |e, cx| e.zoom_grid(1, cx))))
             .on_action(
-                cx.listener(|_, _: &actions::GridSmaller, _, cx| Self::explorer(cx, |e, cx| e.zoom_grid(-1, cx))),
+                cx.listener(|_, _: &actions::GridLarger, _, cx| Self::explorer(cx, |_, cx| Explorer::zoom_grid(1, cx))),
             )
-            .on_action(cx.listener(|_, _: &actions::GridReset, _, cx| Self::explorer(cx, |e, cx| e.zoom_grid(0, cx))))
+            .on_action(cx.listener(|_, _: &actions::GridSmaller, _, cx| {
+                Self::explorer(cx, |_, cx| Explorer::zoom_grid(-1, cx));
+            }))
+            .on_action(
+                cx.listener(|_, _: &actions::GridReset, _, cx| Self::explorer(cx, |_, cx| Explorer::zoom_grid(0, cx))),
+            )
             .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
             }))
@@ -909,7 +913,7 @@ impl Render for Workspace {
                 // when several are selected and archives or the Recycle Bin say no).
                 let paths = Self::selection(cx);
                 if paths.len() > 1 {
-                    dialogs::batch_rename::open(window, cx, paths);
+                    dialogs::batch_rename::open(window, cx, &paths);
                 } else {
                     Self::explorer(cx, |e, cx| e.begin_rename(None, cx));
                 }
@@ -938,7 +942,7 @@ impl Render for Workspace {
                         cx,
                     );
                 } else if in_bin {
-                    Self::explorer(cx, Explorer::recycled_notice);
+                    Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
                 } else {
                     let path = Self::selection(cx)
                         .into_iter()
@@ -963,13 +967,13 @@ impl Render for Workspace {
             .child({
                 let over = div().absolute().inset_0().flex().flex_row().items_center();
                 Self::title_bar().child(if crate::i18n::is_rtl() {
-                    over.child(self.bar_end(cx))
+                    over.child(Self::bar_end(cx))
                         .child(self.address.clone())
                         .child(self.mark(cx))
                 } else {
                     over.child(self.mark(cx))
                         .child(self.address.clone())
-                        .child(self.bar_end(cx))
+                        .child(Self::bar_end(cx))
                 })
             })
             // The window's content stands back while a dialog, the palette or Quick Look is over it.

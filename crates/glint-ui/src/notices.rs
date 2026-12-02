@@ -8,8 +8,8 @@
 
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::explorer::{
-    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Failing, FindNotice,
-    OpNotice, OtherPane, PinState, QueueKind, SkippedVerb, Subject, UndoId, Working,
+    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Explorer, Failing,
+    FindNotice, OpNotice, OtherPane, PinState, QueueKind, SkippedVerb, Subject, UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -254,7 +254,7 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
                 true,
                 move |_, cx| {
                     let purge = purge.clone();
-                    explorer::explorer(cx).update(cx, |e, cx| e.confirm_purge(purge, cx).detach());
+                    explorer::explorer(cx).update(cx, |_, cx| Explorer::confirm_purge(purge, cx).detach());
                 },
             );
         }
@@ -980,7 +980,7 @@ mod service_tests {
     /// A run of the app on the state file at `path`: the saved state is read again, as at a start.
     fn restart(rig: &mut Rig, path: &std::path::Path) {
         rig.window.update(|_, cx| {
-            crate::persistence::init_at(cx, path.to_path_buf());
+            crate::persistence::init_at(cx, path);
             if cx.has_global::<ServiceChecked>() {
                 cx.remove_global::<ServiceChecked>();
             }

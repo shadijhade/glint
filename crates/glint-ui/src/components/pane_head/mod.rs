@@ -721,14 +721,7 @@ impl PaneHead {
     }
 
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
-    fn label_chip(
-        &self,
-        i: usize,
-        head: &Head,
-        label: &LabelChip,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn label_chip(i: usize, head: &Head, label: &LabelChip, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let query = label_query(&label.name);
         let lit = head.filter.trim() == query;
         let said = t!(
@@ -765,7 +758,7 @@ impl PaneHead {
             .into_any_element()
     }
 
-    fn chip(&self, i: usize, head: &Head, kind: &Category, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn chip(i: usize, head: &Head, kind: &Category, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let lit = chip_active(kind, &head.filter);
         let color = theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.);
         let title = chip_title(kind);
@@ -945,14 +938,14 @@ impl Render for PaneHead {
                     .iter()
                     .take(fit)
                     .enumerate()
-                    .map(|(i, kind)| self.chip(i, &head, kind, &t, cx)),
+                    .map(|(i, kind)| Self::chip(i, &head, kind, &t, cx)),
             )
             .children(
                 head.labels
                     .iter()
                     .take(label_fit)
                     .enumerate()
-                    .map(|(i, label)| self.label_chip(i, &head, label, &t, cx)),
+                    .map(|(i, label)| Self::label_chip(i, &head, label, &t, cx)),
             );
         let pills = lenses
             .iter()

@@ -32,7 +32,7 @@ impl Workspace {
 
     /// "Search here" on a folder (the folder menu, the sidebar's): the folder opens in this tab and the search
     /// box takes the keyboard. What is typed there is looked for in names and inside the files.
-    fn search_in(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn search_in(folder: &str, window: &mut Window, cx: &mut Context<Self>) {
         let folder = folder.to_string();
         let opening = explorer::explorer(cx).update(cx, |e, cx| {
             if same_path(e.current_path(), &folder) {
@@ -74,7 +74,7 @@ impl Workspace {
                     (Ok(copies), Some(Ok(effect))) if effect == "released" => {
                         explorer.update(cx, |e, cx| e.drag_released(&paths, copies, cx));
                     }
-                    (_, Some(Err(message))) => explorer.update(cx, |e, cx| e.drag_failed(message, cx)),
+                    (_, Some(Err(message))) => explorer.update(cx, |_, cx| Explorer::drag_failed(message, cx)),
                     _ => {}
                 }
             });
@@ -97,7 +97,7 @@ impl Workspace {
     /// A file inside an archive, extracted first, then opened `how`.
     fn open_archived(path: &str, how: explorer::OpenHow, cx: &mut App) {
         if let Some(entry) = Self::entry_of(path, cx) {
-            Self::explorer(cx, |e, cx| e.open_archived_with(&entry, how, cx).detach());
+            Self::explorer(cx, |_, cx| Explorer::open_archived_with(&entry, how, cx).detach());
         }
     }
 
@@ -290,7 +290,7 @@ impl Workspace {
     }
 
     /// What the explorer asks of the window: another window.
-    pub(super) fn on_request(&mut self, request: explorer::Request, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_request(request: explorer::Request, window: &mut Window, cx: &mut Context<Self>) {
         match request {
             // Another Glint.exe in secondary mode on the folder, centred (`open_window`); the tab strip asks for
             // one at a drop point itself. A failure says so in this window.
@@ -333,7 +333,7 @@ impl Workspace {
             }
             // The bar filters the folder as you type; the explorer searches below it.
             AddressBarEvent::RunFind { query } => {
-                Self::explorer(cx, |e, cx| e.run_find(query, explorer::Wider::default(), cx).detach());
+                Self::explorer(cx, |e, cx| e.run_find(query, &explorer::Wider::default(), cx).detach());
             }
             AddressBarEvent::LeaveFind => Self::explorer(cx, |e, cx| e.leave_find(None, cx)),
             AddressBarEvent::ClearFind => Self::explorer(cx, Explorer::clear_find),
@@ -341,6 +341,10 @@ impl Workspace {
         }
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "GPUI calls a subscriber's handler with the subscriber"
+    )]
     pub(super) fn on_sidebar_event(
         &mut self,
         _: &Entity<Sidebar>,
@@ -385,8 +389,8 @@ impl Workspace {
                 crate::platform::launch::hand_to_explorer(std::slice::from_ref(path));
             }
             FileListEvent::ShowProperties { path } => Self::show_properties(path.clone(), cx),
-            FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path.clone()),
-            FileListEvent::WakeServer { path } => Self::wake_server(path.clone(), window, cx),
+            FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path),
+            FileListEvent::WakeServer { path } => Self::wake_server(path, window, cx),
             FileListEvent::CommitRename { name, .. } => {
                 Self::explorer(cx, |e, cx| e.commit_rename_in(tab, name, cx).detach());
             }
@@ -408,8 +412,8 @@ impl Workspace {
 
     /// "Wake …" on a share whose server doesn't answer: a Wake-on-LAN packet to the network card Glint noted for it
     /// (the folder opens by itself once it answers); a notice when it couldn't be sent.
-    fn wake_server(path: String, window: &mut Window, cx: &mut Context<Self>) {
-        let server = glint_core::remote::smb::server_of(&path).to_string();
+    fn wake_server(path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let server = glint_core::remote::smb::server_of(path).to_string();
         let waking = cx.background_spawn(async move { glint_core::remote::smb::wake(&server) });
         window
             .spawn(cx, async move |cx| {
@@ -562,6 +566,10 @@ impl Workspace {
     }
 
     /// What a menu asked for that the menus don't do themselves.
+    #[expect(
+        clippy::unused_self,
+        reason = "GPUI calls a subscriber's handler with the subscriber"
+    )]
     pub(super) fn on_menu_event(
         &mut self,
         _: &Entity<MenuHost>,
@@ -569,12 +577,12 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.menu_command(event, window, cx);
+        Self::menu_command(event, window, cx);
     }
 
     /// Runs one of the menus' commands as if it were chosen from a menu: the menus, and the Ctrl+K palette through
     /// [`run_menu_command`](super::run_menu_command).
-    pub fn menu_command(&mut self, event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.
             MenuEvent::Shown => preview::cover(cx),
@@ -610,7 +618,7 @@ impl Workspace {
                             .collect()
                     })
                     .unwrap_or_default();
-                e.restore_recycled(&entries, cx).detach();
+                Explorer::restore_recycled(&entries, cx).detach();
             }),
             MenuEvent::EmptyRecycleBin => dialogs::confirm(
                 window,
@@ -670,9 +678,9 @@ impl Workspace {
             MenuEvent::ClearMarks { paths } => crate::marking::clear_marks(paths.clone(), window, cx),
             MenuEvent::ImportMarks { source } => dialogs::marks_import::open(window, cx, source.clone()),
             MenuEvent::ExportMarks { folder } => dialogs::marks_export::open(window, cx, folder.clone()),
-            MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id.clone()),
-            MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id.clone()),
-            MenuEvent::SearchText { folder } => self.search_in(folder, window, cx),
+            MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),
+            MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id),
+            MenuEvent::SearchText { folder } => Self::search_in(folder, window, cx),
             MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
             // Archives and disk images.
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
@@ -702,21 +710,23 @@ impl Workspace {
                 path,
                 extract_first: false,
             } => Self::explorer(cx, |e, cx| {
-                e.open_on_disk(path, explorer::OpenHow::Default, cx).detach();
+                e.open_on_disk(path, &explorer::OpenHow::Default, cx).detach();
             }),
             MenuEvent::OpenWithEditor {
                 path,
                 editor,
                 extract_first: false,
             } => Self::explorer(cx, |e, cx| {
-                e.open_on_disk(path, explorer::OpenHow::Editor(editor.clone()), cx)
+                e.open_on_disk(path, &explorer::OpenHow::Editor(editor.clone()), cx)
                     .detach();
             }),
             MenuEvent::OpenWithPicker { path } => {
                 if Self::in_an_archive(cx) {
                     Self::open_archived(path, explorer::OpenHow::Picker, cx);
                 } else {
-                    Self::explorer(cx, |e, cx| e.open_on_disk(path, explorer::OpenHow::Picker, cx).detach());
+                    Self::explorer(cx, |e, cx| {
+                        e.open_on_disk(path, &explorer::OpenHow::Picker, cx).detach();
+                    });
                 }
             }
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
@@ -838,8 +848,8 @@ impl Workspace {
     }
 
     /// "Move or copy to": the items go to `folder` (the explorer counts the place, as for every copy and move).
-    fn send_to(paths: Vec<String>, folder: String, moving: bool, cx: &mut Context<Self>) {
-        Self::explorer(cx, |e, cx| e.drop_files(paths, &folder, moving, cx).detach());
+    fn send_to(paths: Vec<String>, folder: &str, moving: bool, cx: &mut Context<Self>) {
+        Self::explorer(cx, |_, cx| Explorer::drop_files(paths, folder, moving, cx).detach());
     }
 
     /// "Choose a folder…": asks where, then moves or copies there.
@@ -851,7 +861,7 @@ impl Workspace {
         let picked = pickers::open_folder(options);
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Some(folder)) = picked.await {
-                let _ = this.update(cx, |_, cx| Self::send_to(paths, folder, moving, cx));
+                let _ = this.update(cx, |_, cx| Self::send_to(paths, &folder, moving, cx));
             }
         })
         .detach();
@@ -1001,13 +1011,13 @@ impl Workspace {
     }
 
     /// Settings, at its top.
-    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_settings_at(None, window, cx);
+    pub(super) fn open_settings(window: &mut Window, cx: &mut Context<Self>) {
+        Self::open_settings_at(None, window, cx);
     }
 
     /// Settings scrolled to `section` ("about"; a secondary window asks the main one for it). A secondary window has
     /// none of its own: it asks the main window.
-    pub fn open_settings_at(&mut self, section: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_settings_at(section: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if settings::handed_to_main(window, cx, section) {
             return;
         }

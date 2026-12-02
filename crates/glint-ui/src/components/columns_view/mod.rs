@@ -628,7 +628,7 @@ impl ColumnsView {
     }
 
     /// What a folder is called on the dragged picture, with the words for copying and moving into it.
-    fn drop_words(&self, dest: &str, cx: &App) -> Under {
+    fn drop_words(dest: &str, cx: &App) -> Under {
         drops::into_folder(explorer(cx).read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
@@ -649,7 +649,7 @@ impl ColumnsView {
             None
         };
         if let Some((_, dest)) = &found {
-            drops::answer(cx, Answer::Accept(self.drop_words(dest, cx)));
+            drops::answer(cx, Answer::Accept(Self::drop_words(dest, cx)));
         }
         let place = found.map(|(place, _)| place);
         // Only this column's own light is put out: the other column answers for itself.
@@ -678,7 +678,7 @@ impl ColumnsView {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            explorer.drop_files(paths, &dest, moves, cx).detach();
+            Explorer::drop_files(paths, &dest, moves, cx).detach();
         });
     }
 
@@ -905,7 +905,7 @@ impl ColumnsView {
 
     /// A column's frame: its width, and a border on its end edge (`faces_end`, the parent's `border-e`) or its start
     /// edge (the next column's `border-s`).
-    fn frame(&self, id: &'static str, label: SharedString, width: f32, faces_end: bool, cx: &App) -> Stateful<Div> {
+    fn frame(id: &'static str, label: SharedString, width: f32, faces_end: bool, cx: &App) -> Stateful<Div> {
         let t = theme::tokens(cx);
         let mut frame = col()
             .id(id)
@@ -925,7 +925,7 @@ impl ColumnsView {
     }
 
     /// A column's title: `px-3 py-1.5 text-xs font-semibold`, truncated.
-    fn header(&self, id: &'static str, text: String, tip: String, cx: &App) -> Stateful<Div> {
+    fn header(id: &'static str, text: String, tip: String, cx: &App) -> Stateful<Div> {
         let t = theme::tokens(cx);
         let (label, tip) = (SharedString::from(text.clone()), isolate(tip));
         div()
@@ -951,12 +951,10 @@ impl ColumnsView {
             "" => parent.clone(),
             name => name.to_string(),
         };
-        let header = self
-            .header("columns-parent-header", name.clone(), parent, cx)
-            .test_support();
+        let header = Self::header("columns-parent-header", name.clone(), parent, cx).test_support();
         let list = self.list(Which::Parent, t!("Items in the folder above"), cx);
         Some(
-            self.frame(
+            Self::frame(
                 "columns-parent",
                 t!("The folder above: {name}", name = name),
                 PARENT_WIDTH,
@@ -980,9 +978,7 @@ impl ColumnsView {
                 if let Some(count) = count {
                     title = format!("{title} ({})", format_count(count));
                 }
-                let header = self
-                    .header("columns-next-header", title, entry.path.clone(), cx)
-                    .test_support();
+                let header = Self::header("columns-next-header", title, entry.path.clone(), cx).test_support();
                 let empty = count == Some(0);
                 let list = self.list(Which::Next, t!("Items in the focused folder"), cx);
                 col()
@@ -1004,7 +1000,7 @@ impl ColumnsView {
                     .when(!empty, |column| column.child(list))
                     .into_any_element()
             }
-            Some(entry) => self.inspector(entry, window, cx),
+            Some(entry) => self.inspector(&entry, window, cx),
             None => div()
                 .id("columns-hint")
                 .role(Role::Status)
@@ -1016,7 +1012,7 @@ impl ColumnsView {
                 .child(t!("← and → move between the columns."))
                 .into_any_element(),
         };
-        self.frame("columns-next", label, NEXT_WIDTH, false, cx)
+        Self::frame("columns-next", label, NEXT_WIDTH, false, cx)
             .child(body)
             .test_support()
             .into_any_element()
@@ -1026,16 +1022,16 @@ impl ColumnsView {
 impl ColumnsView {
     /// The last column for a file: its thumbnail, what is known about it (the menu's head says it: type, size, size
     /// in pixels, length, lines, pages, each once it is found out), the badges the menu would show, and the keys.
-    fn inspector(&mut self, entry: FileEntry, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn inspector(&mut self, entry: &FileEntry, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
-        let look = self.thumbs.read(cx).look(&entry, THUMB, window.scale_factor());
-        let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(&entry).cloned());
+        let look = self.thumbs.read(cx).look(entry, THUMB, window.scale_factor());
+        let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(entry).cloned());
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
         // No checksum verdict: a mismatch is said only in the right-click menu's head, never in passing.
         let head = head_of(
-            std::slice::from_ref(&entry),
+            std::slice::from_ref(entry),
             probed.as_ref(),
             &Extras { now, checksum: None },
         );
@@ -1066,7 +1062,7 @@ impl ColumnsView {
                 None => pill,
             }
         });
-        let picture = thumbnail::thumbnail_square(&look, kind_of(&entry), THUMB, 56., false, cx);
+        let picture = thumbnail::thumbnail_square(&look, kind_of(entry), THUMB, 56., false, cx);
         col()
             .id("columns-file")
             .role(Role::Group)

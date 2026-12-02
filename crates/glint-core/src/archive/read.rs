@@ -292,7 +292,7 @@ impl Source {
     /// compressed tar or a cabinet's folder, everything before it (which must be decompressed to reach it).
     pub fn cost(&self, item: ItemIndex, size: u64) -> u64 {
         match self {
-            Source::Zip(_) => size,
+            Source::Zip(_) | Source::Image(_) => size,
             Source::SevenZ(s) => s
                 .place
                 .get(item)
@@ -307,7 +307,6 @@ impl Source {
                 .map_or(size, |f| f.offset.saturating_add(size)),
             Source::Msi(m) => m.cost(item, size),
             Source::Rar(r) => r.cost(item, size),
-            Source::Image(i) => i.cost(item, size),
         }
     }
 
@@ -552,7 +551,7 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
         });
         let modified = extra
             .and_then(precise_time)
-            .unwrap_or_else(|| entry.last_modified().map_or(0, |t| zone.unix_ms(&t)));
+            .unwrap_or_else(|| entry.last_modified().map_or(0, |t| zone.unix_ms(t)));
         let mut attrs = match entry.system() {
             // DOS attributes in the low byte, as Windows and most zip tools write them.
             zip::System::Dos => entry.external_attributes() & 0xFF,
@@ -688,14 +687,14 @@ pub(super) struct LocalTime {
 }
 
 impl LocalTime {
-    pub(super) fn unix_ms(&mut self, t: &zip::DateTime) -> i64 {
+    pub(super) fn unix_ms(&mut self, t: zip::DateTime) -> i64 {
         let days = days_from_civil(i64::from(t.year()), i64::from(t.month()), i64::from(t.day()));
         let wall =
             ((days * 24 + i64::from(t.hour())) * 60 + i64::from(t.minute())) * 60_000 + i64::from(t.second()) * 1000;
         let hour = (t.year(), t.month(), t.day(), t.hour());
         let offset = match self.last {
             Some((h, offset)) if h == hour => offset,
-            _ => *self.offsets.entry(hour).or_insert_with(|| local_offset_ms(t)),
+            _ => *self.offsets.entry(hour).or_insert_with(|| local_offset_ms(&t)),
         };
         self.last = Some((hour, offset));
         wall - offset

@@ -21,6 +21,7 @@ use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
 use crate::components::settings::{Backend as _, CoreBackend, Fetch, Fut as SettingsFut};
 use crate::core_bridge::CallError;
+use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
@@ -493,14 +494,14 @@ fn hear_later_launches(cx: &mut App) {
     let hub = launch::init(cx);
     cx.subscribe(&hub, |_, event: &launch::LaunchEvent, cx| match event {
         launch::LaunchEvent::Open(targets) => {
-            let targets = targets
+            let targets: Vec<_> = targets
                 .iter()
                 .map(|target| explorer::LaunchTarget {
                     path: target.path.clone(),
                     select: target.select.clone(),
                 })
                 .collect();
-            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(targets, cx));
+            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&targets, cx));
             // Launch already brought the window forward; this maximizes it if it starts in the tray maximized.
             core_bridge::post_to_ui(reveal_main);
         }
@@ -533,8 +534,8 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
     };
     let section = section.map(str::to_string);
     let _ = main.update(cx, move |_, window, cx| {
-        workspace.update(cx, |workspace, cx| {
-            workspace.open_settings_at(section.as_deref(), window, cx);
+        workspace.update(cx, |_, cx| {
+            workspace::Workspace::open_settings_at(section.as_deref(), window, cx);
         });
     });
 }
@@ -561,7 +562,7 @@ fn start_quick_search(cx: &mut App) {
                     select: Some(path.clone()),
                 }
             };
-            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(vec![target], cx));
+            explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&[target], cx));
             core_bridge::post_to_ui(reveal_main);
         }
     })
@@ -1015,7 +1016,7 @@ fn reading_notice(target: &str, archive: &str, done: u64, total: u64) -> Notific
 /// and the notice goes. Called from the button, so inside an update of the window.
 fn stop_reading(window: &mut Window, cx: &mut App, target: &str) {
     if let Some(explorer) = explorer::try_explorer(cx) {
-        explorer.update(cx, |e, cx| e.stop_archive_reading(target, cx));
+        explorer.update(cx, |_, cx| Explorer::stop_archive_reading(target, cx));
     }
     let idle = !copying(cx);
     end_reading(window, cx, target, idle);
@@ -1251,8 +1252,8 @@ mod tests {
             self.window.foreground_executor().block_test(task);
         }
 
-        fn say(&mut self, notice: Notice) {
-            self.cx.update(|cx| show_notice(cx, &notice));
+        fn say(&mut self, notice: &Notice) {
+            self.cx.update(|cx| show_notice(cx, notice));
             self.settle();
         }
 
@@ -1363,11 +1364,11 @@ mod tests {
         assert!(w.closed_tab());
         let tab = w.tab();
         // Where Get access can't help (a remote, or Windows already refused) there is no button.
-        w.say(closed(tab, false));
+        w.say(&closed(tab, false));
         assert_eq!(w.notifications(), 1);
         assert!(!w.has("Get access"));
         // Where it can, the notice replaces that one (one at a time) and its button asks Windows.
-        w.say(closed(tab, true));
+        w.say(&closed(tab, true));
         assert_eq!(w.notifications(), 1);
         assert!(w.has("Get access"));
         w.press("Get access");
@@ -1387,7 +1388,7 @@ mod tests {
             tab,
             select: Some(vec!["C:\\images\\a.iso".into()]),
         };
-        w.say(offer());
+        w.say(&offer());
         assert_eq!(w.notifications(), 1);
         assert!(w.has("Install 7-Zip"));
         w.install_with(Ok(()));
@@ -1402,7 +1403,7 @@ mod tests {
 
         // Failing says why and leaves the folder where it was.
         w.go("C:\\");
-        w.say(offer());
+        w.say(&offer());
         w.install_with(Err(CallError::Failed("No network".into())));
         w.press("Install 7-Zip");
         assert_eq!(w.installed(), ["7zip", "7zip"]);
@@ -1411,7 +1412,7 @@ mod tests {
 
         // Stopping it says nothing.
         let before = w.notifications();
-        w.say(offer());
+        w.say(&offer());
         w.install_with(Err(CallError::Cancelled));
         w.press("Install 7-Zip");
         assert_eq!(w.path(), "C:\\");
@@ -1430,7 +1431,7 @@ mod tests {
             message: "needs a password".into(),
         };
         assert!(notice_for(&notice).is_none());
-        w.say(notice);
+        w.say(&notice);
         assert!(w.dialog(), "the password question");
         assert_eq!(w.notifications(), 0);
     }
@@ -1439,9 +1440,9 @@ mod tests {
     fn the_other_notices_are_plain_notifications(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut w = world(cx);
-        w.say(Notice::InRecycleBin);
-        w.say(Notice::ReadOnly);
-        w.say(Notice::Message("Can't find “x”.".into()));
+        w.say(&Notice::InRecycleBin);
+        w.say(&Notice::ReadOnly);
+        w.say(&Notice::Message("Can't find “x”.".into()));
         assert_eq!(w.notifications(), 3);
         assert!(!w.dialog());
     }

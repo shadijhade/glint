@@ -367,7 +367,7 @@ impl StatusBar {
     /// The batch rename dialog for the selected items: what F2 opens with several selected.
     fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths = self.selected_paths(cx);
-        crate::dialogs::batch_rename::open(window, cx, paths);
+        crate::dialogs::batch_rename::open(window, cx, &paths);
     }
 
     /// A zip of the selected items beside them: what "Compress to > Zip file" does.
@@ -553,7 +553,7 @@ impl Render for StatusBar {
         let insight = self.insight(cx);
         let s = &self.summary;
 
-        let left = self.left(s, &deep, (size_roll, inside_roll), wide, &t, cx);
+        let left = Self::left(s, &deep, (size_roll, inside_roll), wide, &t, cx);
         let right = self.right(s, insight, wide, thumbs.as_ref(), &t, cx);
         // An end never runs under the island: it is cut at its own room. The start's words are at the bar's
         // start edge, the end's against its end edge, whatever is between them.
@@ -628,7 +628,6 @@ impl StatusBar {
     /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
     /// size and the files inside roll from, once they are known.
     fn left(
-        &self,
         s: &Summary,
         deep: &sentence::Deep,
         rolls: Rolls,
@@ -649,7 +648,7 @@ impl StatusBar {
         let moved = |roll: Option<(u64, u64)>| roll.is_some_and(|(from, to)| from != to);
         let rolling = !s.this_pc && deep.bytes.is_some() && (!deep.done || moved(rolls.0) || moved(rolls.1));
         let words: AnyElement = if rolling {
-            self.rolling_words(s, deep, rolls, brief, cx)
+            Self::rolling_words(s, deep, rolls, brief, cx)
         } else if brief {
             // Little room: what is selected on one line, what is known of it under it.
             let pieces = sentence::pieces_in(s, deep, true);
@@ -812,7 +811,7 @@ impl StatusBar {
         };
         let chip = insight
             .filter(|_| !s.this_pc && s.find.is_none())
-            .map(|insight| self.insight_chip(insight, room, t, cx));
+            .map(|insight| self.insight_chip(&insight, room, t, cx));
         // The list is not sorting itself while the folder changes; the chip says so and ends it.
         let frozen = s
             .tab
@@ -838,7 +837,7 @@ impl StatusBar {
     }
 
     /// The selection's words as pieces, the size and the files inside rolling to their new numbers.
-    fn rolling_words(&self, s: &Summary, deep: &sentence::Deep, rolls: Rolls, brief: bool, cx: &App) -> AnyElement {
+    fn rolling_words(s: &Summary, deep: &sentence::Deep, rolls: Rolls, brief: bool, cx: &App) -> AnyElement {
         let mut row = row_start().items_center().gap(space(1.));
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
         let mut head: Option<AnyElement> = None;
@@ -877,13 +876,13 @@ impl StatusBar {
     /// Pressing it (or Enter or Space on it) tells the window. Beside the island with little room it says it in
     /// fewer words and its line is shorter, and with less still it is its picture alone; what a screen reader
     /// calls it is the same.
-    fn insight_chip(&self, insight: Insight, room: ChipRoom, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn insight_chip(&self, insight: &Insight, room: ChipRoom, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let tight = room != ChipRoom::Whole;
-        let short = match &insight {
+        let short = match insight {
             Insight::Changing(_) => t!("Changing"),
             Insight::NearlyFull(drive) => t!("{drive} nearly full", drive = drive),
         };
-        let (words, tip, color, fill, hover, mark) = match &insight {
+        let (words, tip, color, fill, hover, mark) = match insight {
             Insight::Changing(pulse) => (
                 t!("Changing now"),
                 t!("Files in this folder are changing. Press to see what."),
@@ -1077,10 +1076,7 @@ impl StatusBar {
                 title,
             } => {
                 // From the xl width on: how the folder sizes were measured.
-                let sized = sized
-                    .as_ref()
-                    .filter(|_| wide.extra_large)
-                    .map(|sized| self.sized_piece(sized));
+                let sized = sized.as_ref().filter(|_| wide.extra_large).map(Self::sized_piece);
                 (
                     Some(title.clone()),
                     row_start()
@@ -1144,7 +1140,7 @@ impl StatusBar {
     }
 
     /// "· index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
-    fn sized_piece(&self, sized: &SharedString) -> AnyElement {
+    fn sized_piece(sized: &SharedString) -> AnyElement {
         div()
             .id("status-sized")
             .role(Role::Status)
@@ -1250,7 +1246,7 @@ impl StatusBar {
             .iter()
             .take(CHIPS)
             .enumerate()
-            .map(|(i, category)| self.chip(i, category, &s.filter, t, cx))
+            .map(|(i, category)| Self::chip(i, category, &s.filter, t, cx))
             .collect();
 
         let show_all = (!s.filter.is_empty()).then(|| {
@@ -1397,14 +1393,7 @@ impl StatusBar {
     }
 
     /// A kind's chip in the popover: its color, name and count; clicking it filters the folder to that kind.
-    fn chip(
-        &self,
-        i: usize,
-        category: &Category,
-        filter: &str,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn chip(i: usize, category: &Category, filter: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let active = chip_active(category, filter);
         let color = theme::hsl(category.group.hue as f32, category.group.sat as f32, 52.);
         let title = chip_title(category);

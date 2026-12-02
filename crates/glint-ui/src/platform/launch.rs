@@ -687,7 +687,7 @@ fn claim(name: &str) -> Option<Claim> {
     // HWND to finish creating (later launches retry `FindWindowW` for `FORWARD_PATIENCE`).
     if let Ok(thread) = std::thread::Builder::new()
         .name("glint-launch".into())
-        .spawn(move || listen(&title, incoming_in, sync_for_thread))
+        .spawn(move || listen(&title, incoming_in, &sync_for_thread))
     {
         Some(Claim::First(Endpoint {
             mutex: mutex.0 as isize,
@@ -711,7 +711,7 @@ static SINKS: Mutex<Vec<(isize, async_channel::Sender<Request>)>> = Mutex::new(V
 fn listen(
     title: &str,
     sink: async_channel::Sender<Request>,
-    sync: std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
+    sync: &std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
 ) {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -748,7 +748,7 @@ fn listen(
         )
     };
     let Ok(window) = window else {
-        let (lock, cv) = &*sync;
+        let (lock, cv) = &**sync;
         let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         guard.state = ListenerState::Failed;
         cv.notify_all();
@@ -757,7 +757,7 @@ fn listen(
     let raw = window.0 as isize;
     lock(&SINKS).push((raw, sink));
     let stopped_early = {
-        let (lock, cv) = &*sync;
+        let (lock, cv) = &**sync;
         let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         guard.state = ListenerState::Ready(raw);
         cv.notify_all();

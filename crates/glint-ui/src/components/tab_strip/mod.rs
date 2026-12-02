@@ -577,7 +577,7 @@ impl TabStrip {
         let popup = menu::Popup::open(nodes, label, at, window, cx, |this, chose, window, cx| {
             this.close_popup(window, cx);
             if let Some(chose) = chose {
-                this.chose(chose, cx);
+                this.chose(&chose, cx);
             }
         });
         if popup.is_some() {
@@ -614,7 +614,7 @@ impl TabStrip {
     }
 
     /// Does what a row of the tab's or the pane's menu says.
-    fn chose(&mut self, chose: menu::Chose, cx: &mut Context<Self>) {
+    fn chose(&mut self, chose: &menu::Chose, cx: &mut Context<Self>) {
         let tab = || chose.arg.parse::<u32>().ok().map(TabId);
         let pane = || chose.arg.parse::<usize>().ok();
         let explorer = self.explorer.clone();
@@ -710,7 +710,7 @@ impl TabStrip {
         };
         let moves = crate::drops::effect(cx) == DropEffect::Move;
         self.explorer
-            .update(cx, |e, cx| e.drop_files(paths, dest, moves, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, dest, moves, cx).detach());
     }
 
     /// A tab dropped on pane `pane`'s strip (`count` tabs): into the gap it was shown for, else at the end.

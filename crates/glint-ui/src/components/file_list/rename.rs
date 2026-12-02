@@ -148,7 +148,7 @@ impl FileList {
     }
 
     /// The rename box as it sits in the row: the input, named, with Escape and the invalid characters handled.
-    pub(super) fn rename_input(&self, rename: &RenameBox, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn rename_input(rename: &RenameBox, cx: &mut Context<Self>) -> AnyElement {
         div()
             .key_context(BOX_CONTEXT)
             .flex_1()
