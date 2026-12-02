@@ -1629,18 +1629,7 @@ impl AddressBar {
             .active(|s| s.bg(t.pressed))
             .focus_visible(|s| s.border_color(t.ring))
             .when(peek.is_none(), |b| b.tooltip(tip(title)))
-            .when_some(peek, |b, target| {
-                b.on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                    let target = target.clone();
-                    this.peek.update(cx, |peek, cx| {
-                        if *hovered {
-                            peek.enter(target, window, cx);
-                        } else {
-                            peek.leave(&target.element, cx);
-                        }
-                    });
-                }))
-            })
+            .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
             .when(writable && self.drop_over == Some(i) && cx.has_active_drag(), |b| {
                 b.bg(t.primary.opacity(0.2))
                     .text_color(t.primary)

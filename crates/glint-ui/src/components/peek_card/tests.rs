@@ -31,16 +31,24 @@ fn disk() -> FakeDisk {
 
 struct Host {
     peek: Entity<PeekHost>,
+    /// The elements with a card that it draws (with no size, so the test pointer is on none of them).
+    drawn: Vec<Target>,
 }
 
 impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(self.peek.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let elements: Vec<_> = self
+            .drawn
+            .iter()
+            .map(|target| hover(div().id(target.element.clone()), &self.peek, target.clone(), cx))
+            .collect();
+        div().size_full().children(elements).child(self.peek.clone())
     }
 }
 
 struct Rig {
     visual: VisualTestContext,
+    host: Entity<Host>,
     peek: Entity<PeekHost>,
     explorer: Entity<Explorer>,
 }
@@ -56,11 +64,19 @@ fn rig(cx: &mut TestAppContext) -> Rig {
         let explorer = explorer.clone();
         move |_, cx| {
             let peek = cx.new(|cx| PeekHost::new(explorer, cx));
-            cx.new(|_| Host { peek })
+            cx.new(|_| Host {
+                peek,
+                drawn: Vec::new(),
+            })
         }
     });
     let peek = host.read_with(&visual, |host, _| host.peek.clone());
-    Rig { visual, peek, explorer }
+    Rig {
+        visual,
+        host,
+        peek,
+        explorer,
+    }
 }
 
 fn target(path: &str, name: &str, element: &str) -> Target {
@@ -75,10 +91,29 @@ fn target(path: &str, name: &str, element: &str) -> Target {
 }
 
 impl Rig {
+    /// The pointer comes onto the element of `target`, which the host draws from now on.
     fn enter(&mut self, target: Target) {
-        let peek = self.peek.clone();
-        self.visual
-            .update(|window, cx| peek.update(cx, |peek, cx| peek.enter(target, window, cx)));
+        let (host, peek) = (self.host.clone(), self.peek.clone());
+        self.visual.update(|window, cx| {
+            host.update(cx, |host, cx| {
+                if !host.drawn.contains(&target) {
+                    host.drawn.push(target.clone());
+                    cx.notify();
+                }
+            });
+            peek.update(cx, |peek, cx| peek.enter(target, window, cx));
+        });
+    }
+
+    /// The element stops being drawn with the pointer on it (its tab was closed, say).
+    fn undraw(&mut self, element: &str) {
+        let host = self.host.clone();
+        self.visual.update(|_, cx| {
+            host.update(cx, |host, cx| {
+                host.drawn.retain(|target| target.element != element);
+                cx.notify();
+            })
+        });
     }
 
     fn leave(&mut self, element: &str) {
@@ -194,6 +229,25 @@ fn escape_and_a_press_close_it_and_another_card_replaces_it(cx: &mut TestAppCont
     assert!(!rig.open());
     rig.pass(1_000);
     assert!(!rig.open(), "and nothing is waiting to open it again");
+}
+
+#[gpui_kit::test]
+fn the_card_goes_when_its_element_is_no_longer_drawn(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx);
+    rig.enter(target("C:\\b", "b", "tab-1"));
+    rig.pass(450);
+    assert!(rig.open());
+    // Closed under the pointer: GPUI never says the pointer left it.
+    rig.undraw("tab-1");
+    assert!(rig.card().is_none());
+    assert!(!rig.open());
+    // Gone while the card was still waiting to open: it never opens.
+    rig.enter(target("C:\\a", "a", "tab-2"));
+    rig.pass(200);
+    rig.undraw("tab-2");
+    rig.pass(1_000);
+    assert!(!rig.open());
 }
 
 #[gpui_kit::test]

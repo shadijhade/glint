@@ -461,18 +461,7 @@ impl AddressBar {
                     .active(|s| s.bg(t.pressed))
                     .focus_visible(|s| s.border_color(t.ring))
                     .when(peek.is_none(), |b| b.tooltip(tip(label)))
-                    .when_some(peek, |b, target| {
-                        b.on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                            let target = target.clone();
-                            this.peek.update(cx, |peek, cx| {
-                                if *hovered {
-                                    peek.enter(target, window, cx);
-                                } else {
-                                    peek.leave(&target.element, cx);
-                                }
-                            });
-                        }))
-                    })
+                    .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.peek.update(cx, |peek, cx| peek.hide(cx));
                         this.open_flyout(at, folder.clone(), active_child.clone(), None, window, cx)

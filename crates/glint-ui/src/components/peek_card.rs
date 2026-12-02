@@ -11,8 +11,8 @@
 //! takes the focus and never catches the pointer, and goes with the pointer leaving, a press, Escape, or a drag
 //! starting. Moving between two elements that ask for the same card (a crumb and its arrow) keeps it.
 //!
-//! A view that wants cards keeps one [`PeekHost`] (an entity, drawn as a child of the view) and tells it where the
-//! pointer is with [`PeekHost::enter`] and [`PeekHost::leave`].
+//! A view that wants cards keeps one [`PeekHost`] (an entity, drawn as a child of the view) and draws each element
+//! that has a card through [`hover`].
 
 use crate::components::pane_head::{holds, shares};
 use crate::components::status_bar::summary::spectrum_sized;
@@ -159,7 +159,25 @@ pub struct PeekHost {
     pending: Option<SharedString>,
     shown: Option<Shown>,
     arrivals: u64,
+    /// The elements [`hover`] drew this frame (the view draws them before it draws the host).
+    drawn: Vec<SharedString>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// Gives `element` the card of `target` while the pointer rests on it.
+pub fn hover<E: StatefulInteractiveElement>(element: E, host: &Entity<PeekHost>, target: Target, cx: &mut App) -> E {
+    host.update(cx, |host, _| host.drawn.push(target.element.clone()));
+    let host = host.downgrade();
+    element.on_hover(move |hovered, window, cx| {
+        host.update(cx, |host, cx| {
+            if *hovered {
+                host.enter(target.clone(), window, cx);
+            } else {
+                host.leave(&target.element, cx);
+            }
+        })
+        .ok();
+    })
 }
 
 impl PeekHost {
@@ -189,13 +207,14 @@ impl PeekHost {
             pending: None,
             shown: None,
             arrivals: 0,
+            drawn: Vec::new(),
             _subscriptions: subscriptions,
         }
     }
 
     /// The pointer came onto an element that has a card: it opens after [`DWELL`] (at once when the card for this
     /// key is already open).
-    pub fn enter(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
+    fn enter(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
         // A drag, open menu, or Hop mode suppresses peek cards.
         if suppressed(cx) {
             self.hide(cx);
@@ -236,7 +255,7 @@ impl PeekHost {
 
     /// The pointer left `element`. Its card goes a moment later, unless the pointer is on another element of the
     /// card by then (a crumb's arrow, say).
-    pub fn leave(&mut self, element: &str, cx: &mut Context<Self>) {
+    fn leave(&mut self, element: &str, cx: &mut Context<Self>) {
         let Some(at) = self.hovering.iter().position(|e| e == element) else {
             return;
         };
@@ -329,6 +348,14 @@ impl PeekHost {
 
 impl Render for PeekHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // GPUI says nothing when an element stops being drawn (a tab closed or shown, the crumbs of a folder left), so
+        // the pointer has left the elements this frame didn't draw.
+        let drawn = std::mem::take(&mut self.drawn);
+        let before = self.hovering.len();
+        self.hovering.retain(|element| drawn.contains(element));
+        if self.hovering.len() < before && self.hovering.is_empty() {
+            self.hide(cx);
+        }
         if suppressed(cx) {
             return div().hidden().into_any_element();
         }

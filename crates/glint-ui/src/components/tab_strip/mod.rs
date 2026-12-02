@@ -1035,18 +1035,7 @@ impl TabStrip {
             .tab_stop(true)
             .focus_visible(move |s| s.rounded(theme::size::RADIUS_ROW).border_1().border_color(ring))
             .when(peek_target.is_none(), |tab| tab.tooltip(menu::tip(tip.clone())))
-            .when_some(peek_target, |tab, target| {
-                tab.on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                    let target = target.clone();
-                    this.peek.update(cx, |peek, cx| {
-                        if *hovered {
-                            peek.enter(target, window, cx);
-                        } else {
-                            peek.leave(&target.element, cx);
-                        }
-                    });
-                }))
-            })
+            .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx))
             // Pressing a tab shows it; the keyboard focus stays where it was.
             .on_mouse_down(
                 MouseButton::Left,
