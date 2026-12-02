@@ -91,9 +91,9 @@ pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
     unsafe {
         GetFileTime(
             HANDLE(file.as_raw_handle()),
-            Some(&mut created),
-            Some(&mut accessed),
-            Some(&mut written),
+            Some(&raw mut created),
+            Some(&raw mut accessed),
+            Some(&raw mut written),
         )
     }
     .ok()?;
@@ -102,9 +102,9 @@ pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
         let _ = unsafe {
             SetFileTime(
                 HANDLE(file.as_raw_handle()),
-                Some(&created),
-                Some(&accessed),
-                Some(&written),
+                Some(&raw const created),
+                Some(&raw const accessed),
+                Some(&raw const written),
             )
         };
     })

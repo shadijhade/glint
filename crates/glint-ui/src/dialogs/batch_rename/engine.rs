@@ -346,8 +346,8 @@ fn local_date(ms: i64) -> Option<(i64, u32, u32)> {
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     // SAFETY: every pointer is to a live local; the calls only read the first and write the second.
     unsafe {
-        FileTimeToSystemTime(&file_time, &mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
+        FileTimeToSystemTime(&raw const file_time, &raw mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
     }
     Some((i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)))
 }

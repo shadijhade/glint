@@ -70,7 +70,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
         };
         let mut ring = HIORING::default();
         // SAFETY: `create` is `CreateIoRing`, typed as ioringapi.h declares it; `ring` is a local it writes.
-        if unsafe { (api.create)(IORING_VERSION_3, flags, queue, queue * 2, &mut ring) }.is_err() {
+        if unsafe { (api.create)(IORING_VERSION_3, flags, queue, queue * 2, &raw mut ring) }.is_err() {
             return None;
         }
         Some(CachedRing {
@@ -165,7 +165,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                 let id = if want_id {
                     let mut info = BY_HANDLE_FILE_INFORMATION::default();
                     // SAFETY: `handle` was opened above and is closed only below; `info` is a local the call fills.
-                    unsafe { GetFileInformationByHandle(handle, &mut info) }
+                    unsafe { GetFileInformationByHandle(handle, &raw mut info) }
                         .ok()
                         .map(|_| {
                             (
@@ -198,7 +198,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
         let mut cqe = IORING_CQE::default();
         // SAFETY: `ring` is open and `cqe` is a local the call fills.
-        while *queued > 0 && unsafe { (api.pop)(ring, &mut cqe) } == S_OK {
+        while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
             *queued -= 1;
             let (f, s) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
             if let Some(buffer) = buffers.get_mut(f).and_then(|b| b.get_mut(s)) {

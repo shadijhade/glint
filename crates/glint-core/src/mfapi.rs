@@ -137,7 +137,7 @@ pub unsafe fn MFCreateMediaType() -> Result<IMFMediaType> {
     // `from_abi` takes over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_media_type)(&mut raw).and_then(|| Type::from_abi(raw))
+        (api.create_media_type)(&raw mut raw).and_then(|| Type::from_abi(raw))
     }
 }
 
@@ -160,7 +160,7 @@ where
     // over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_file)(access, open, flags, url.param().abi(), &mut raw).and_then(|| Type::from_abi(raw))
+        (api.create_file)(access, open, flags, url.param().abi(), &raw mut raw).and_then(|| Type::from_abi(raw))
     }
 }
 
@@ -192,7 +192,7 @@ where
     // to an `IMFSourceReader`, which `from_abi` takes over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_source_reader_from_url)(url.param().abi(), attributes.param().abi(), &mut raw)
+        (api.create_source_reader_from_url)(url.param().abi(), attributes.param().abi(), &raw mut raw)
             .and_then(|| Type::from_abi(raw))
     }
 }
@@ -216,7 +216,7 @@ mod tests {
         unsafe {
             MFStartup(MF_VERSION, MFSTARTUP_LITE).unwrap();
             let mut attributes: Option<IMFAttributes> = None;
-            MFCreateAttributes(&mut attributes, 1).unwrap();
+            MFCreateAttributes(&raw mut attributes, 1).unwrap();
             assert!(attributes.is_some());
             let kind = MFCreateMediaType().unwrap();
             kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();

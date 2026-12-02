@@ -118,8 +118,8 @@ fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     // SAFETY: each call reads one local structure and writes another; all three are alive and of the types the
     // calls take.
     unsafe {
-        FileTimeToSystemTime(&filetime, &mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
+        FileTimeToSystemTime(&raw const filetime, &raw mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
     }
     zip::DateTime::from_date_and_time(
         local.wYear,

@@ -250,7 +250,7 @@ fn make_message_window() -> Option<HWND> {
             ..Default::default()
         };
         // Zero means it failed; a second call for the same class also fails, harmlessly (the class exists).
-        RegisterClassW(&class_def);
+        RegisterClassW(&raw const class_def);
         let window = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
@@ -470,9 +470,9 @@ mod tests {
         while !done() && std::time::Instant::now() < deadline {
             let mut message = MSG::default();
             // SAFETY: standard message pump on the thread that owns the window.
-            while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+            while unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
                 // SAFETY: dispatching a message PeekMessageW just returned.
-                unsafe { DispatchMessageW(&message) };
+                unsafe { DispatchMessageW(&raw const message) };
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
         }

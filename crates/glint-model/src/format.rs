@@ -580,7 +580,7 @@ fn format_short_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
             GetDateFormatEx(
                 name.ptr(),
                 ENUM_DATE_FORMATS_FLAGS(0),
-                Some(&st as *const SYSTEMTIME),
+                Some(&raw const st),
                 PCWSTR(picture.as_ptr()),
                 buf,
                 PCWSTR(std::ptr::null()),
@@ -684,7 +684,7 @@ fn format_long_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
             GetDateFormatEx(
                 name.ptr(),
                 DATE_LONGDATE,
-                Some(&st as *const SYSTEMTIME),
+                Some(&raw const st),
                 PCWSTR(std::ptr::null()),
                 buf,
                 PCWSTR(std::ptr::null()),
@@ -700,15 +700,7 @@ fn format_time(date: &DateTime<Local>, locale: Option<&str>, flags: TIME_FORMAT_
     let st = system_time(date);
     read_wide(|buf| {
         // SAFETY: `st` lives across the call, and the format picture is NULL for Windows' own time format.
-        unsafe {
-            GetTimeFormatEx(
-                name.ptr(),
-                flags,
-                Some(&st as *const SYSTEMTIME),
-                PCWSTR(std::ptr::null()),
-                buf,
-            )
-        }
+        unsafe { GetTimeFormatEx(name.ptr(), flags, Some(&raw const st), PCWSTR(std::ptr::null()), buf) }
     })
     .unwrap_or_else(|| format!("{}:{:02}", date.hour(), date.minute()))
 }
@@ -960,7 +952,7 @@ mod tests {
                     name.ptr(),
                     0,
                     PCWSTR(value.as_ptr()),
-                    Some(&number_format as *const NUMBERFMTW),
+                    Some(&raw const number_format),
                     buf,
                 )
             }

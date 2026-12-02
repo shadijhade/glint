@@ -110,13 +110,14 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
             DACL_SECURITY_INFORMATION,
             None,
             None,
-            Some(&mut dacl),
+            Some(&raw mut dacl),
             None,
-            &mut sd,
+            &raw mut sd,
         ))?;
         let _sd = LocalMemory::new(sd.0);
         let (mut control, mut revision) = (0u16, 0u32);
-        GetSecurityDescriptorControl(sd, &mut control, &mut revision).map_err(|e| Failure::Other(os_error(e)))?;
+        GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision)
+            .map_err(|e| Failure::Other(os_error(e)))?;
         // Set as it was: a folder that doesn't inherit its parent's permissions mustn't start to.
         let inheritance = if control & SE_DACL_PROTECTED.0 != 0 {
             PROTECTED_DACL_SECURITY_INFORMATION
@@ -137,7 +138,7 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
             },
         };
         let mut granted: *mut ACL = std::ptr::null_mut();
-        win32(SetEntriesInAclW(Some(&[access]), Some(dacl), &mut granted))?;
+        win32(SetEntriesInAclW(Some(&[access]), Some(dacl), &raw mut granted))?;
         let _granted = LocalMemory::new(granted.cast());
         // Windows passes the new entry on to everything inside that inherits its folder's permissions.
         win32(SetNamedSecurityInfoW(

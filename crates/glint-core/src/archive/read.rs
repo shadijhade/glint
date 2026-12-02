@@ -725,9 +725,9 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
     let (mut a, mut b) = (FILETIME::default(), FILETIME::default());
     // SAFETY: each call reads one local structure and writes another; all are alive and of the types the calls take.
     let converted = unsafe {
-        TzSpecificLocalTimeToSystemTime(None, &local, &mut utc).is_ok()
-            && SystemTimeToFileTime(&local, &mut a).is_ok()
-            && SystemTimeToFileTime(&utc, &mut b).is_ok()
+        TzSpecificLocalTimeToSystemTime(None, &raw const local, &raw mut utc).is_ok()
+            && SystemTimeToFileTime(&raw const local, &raw mut a).is_ok()
+            && SystemTimeToFileTime(&raw const utc, &raw mut b).is_ok()
     };
     if !converted {
         return 0;

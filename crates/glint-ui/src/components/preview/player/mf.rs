@@ -205,7 +205,7 @@ impl Gpu {
             let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
             let _ = multithread.set_multithread_protected(BOOL(1));
             let (mut token, mut manager) = (0u32, None);
-            MFCreateDXGIDeviceManager(&mut token, &mut manager).map_err(failed("Media Foundation"))?;
+            MFCreateDXGIDeviceManager(&raw mut token, &raw mut manager).map_err(failed("Media Foundation"))?;
             let manager = manager.ok_or("Media Foundation gave no device manager")?;
             manager
                 .ResetDevice(&device, token)
@@ -246,7 +246,7 @@ impl Gpu {
             let mut texture = None;
             if self
                 .device
-                .CreateTexture2D(&description, None, Some(&mut texture))
+                .CreateTexture2D(&raw const description, None, Some(&raw mut texture))
                 .is_err()
             {
                 return false;
@@ -257,7 +257,7 @@ impl Gpu {
             let mut staging = None;
             if self
                 .device
-                .CreateTexture2D(&description, None, Some(&mut staging))
+                .CreateTexture2D(&raw const description, None, Some(&raw mut staging))
                 .is_err()
             {
                 return false;
@@ -352,7 +352,7 @@ impl<'a> Session<'a> {
             }
             .into();
             let mut attributes = None;
-            MFCreateAttributes(&mut attributes, 3).map_err(failed("Media Foundation"))?;
+            MFCreateAttributes(&raw mut attributes, 3).map_err(failed("Media Foundation"))?;
             let attributes = attributes.ok_or("Media Foundation gave no attributes")?;
             attributes
                 .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
@@ -537,7 +537,9 @@ impl<'a> Session<'a> {
             // Without a Direct3D device there are no pictures to show, and the file plays as sound alone.
             let has_video = self.engine.HasVideo().as_bool() && self.gpu.is_some();
             if has_video {
-                let _ = self.engine.GetNativeVideoSize(Some(&mut width), Some(&mut height));
+                let _ = self
+                    .engine
+                    .GetNativeVideoSize(Some(&raw mut width), Some(&raw mut height));
             }
             Facts {
                 // A stream says infinity, and it says nothing before it has read the start.
@@ -612,7 +614,8 @@ impl<'a> Session<'a> {
             let mut pts = 0i64;
             // `OnVideoStreamTick` answers S_OK for a new frame and S_FALSE for none, which the wrapper's
             // `Result` would not tell apart.
-            let answer = (Interface::vtable(&self.engine).OnVideoStreamTick)(Interface::as_raw(&self.engine), &mut pts);
+            let answer =
+                (Interface::vtable(&self.engine).OnVideoStreamTick)(Interface::as_raw(&self.engine), &raw mut pts);
             answer.0 == 0
         };
         if !fresh && !force {
@@ -643,12 +646,12 @@ impl<'a> Session<'a> {
                 bottom: height as i32,
             };
             self.engine
-                .TransferVideoFrame(&target.texture, None, &area, None)
+                .TransferVideoFrame(&target.texture, None, &raw const area, None)
                 .ok()?;
             gpu.context.CopyResource(&target.staging, &target.texture);
             let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
             gpu.context
-                .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
                 .ok()?;
             let (row, pitch) = (width as usize * 4, mapped.RowPitch as usize);
             let mut bytes = Vec::with_capacity(row * height as usize);

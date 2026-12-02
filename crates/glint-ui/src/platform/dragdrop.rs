@@ -264,7 +264,7 @@ impl Target {
         let mut p = POINT { x: pt.x, y: pt.y };
         // SAFETY: converting a point for a window handle; a dead window leaves the point as it was.
         let dpi = unsafe {
-            let _ = ScreenToClient(self.hwnd, &mut p);
+            let _ = ScreenToClient(self.hwnd, &raw mut p);
             GetDpiForWindow(self.hwnd)
         };
         (to_logical(p.x, dpi), to_logical(p.y, dpi), (p.x, p.y))
@@ -345,7 +345,7 @@ impl IDropTarget_Impl for Target_Impl {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: the helper draws the picture for this drag; failure just means no picture.
             unsafe {
-                let _ = helper.DragEnter(self.hwnd, data, &at, chosen.to_ole());
+                let _ = helper.DragEnter(self.hwnd, data, &raw const at, chosen.to_ole());
             }
         }
         if !paths.is_empty() {
@@ -372,7 +372,7 @@ impl IDropTarget_Impl for Target_Impl {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: see DragEnter.
             unsafe {
-                let _ = helper.DragOver(&at, chosen.to_ole());
+                let _ = helper.DragOver(&raw const at, chosen.to_ole());
             }
         }
         if self.files.get() {
@@ -419,7 +419,7 @@ impl IDropTarget_Impl for Target_Impl {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: see DragEnter.
             unsafe {
-                let _ = helper.Drop(data, &at, chosen.to_ole());
+                let _ = helper.Drop(data, &raw const at, chosen.to_ole());
             }
         }
         // SAFETY: `d` is the drag's live data object.
@@ -468,7 +468,7 @@ unsafe fn files(data: &IDataObject) -> Vec<String> {
             lindex: -1,
             tymed: TYMED_HGLOBAL.0 as u32,
         };
-        let Ok(mut medium) = data.GetData(&format) else {
+        let Ok(mut medium) = data.GetData(&raw const format) else {
             return Vec::new();
         };
         let drop = HDROP(medium.u.hGlobal.0);
@@ -480,7 +480,7 @@ unsafe fn files(data: &IDataObject) -> Vec<String> {
             DragQueryFileW(drop, i, Some(&mut buf));
             paths.push(String::from_utf16_lossy(&buf[..len]));
         }
-        ReleaseStgMedium(&mut medium);
+        ReleaseStgMedium(&raw mut medium);
         paths
     }
 }
@@ -505,7 +505,7 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
             let _ = GlobalFree(Some(global));
             return;
         }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at.cast::<u8>(), bytes.len());
         let _ = GlobalUnlock(global);
         let format = FORMATETC {
             cfFormat: cf as u16,
@@ -519,7 +519,7 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
             u: STGMEDIUM_0 { hGlobal: global },
             pUnkForRelease: ManuallyDrop::new(None),
         };
-        if data.SetData(&format, &medium, true).is_err() {
+        if data.SetData(&raw const format, &raw const medium, true).is_err() {
             let _ = GlobalFree(Some(global));
         }
     }
@@ -556,10 +556,7 @@ unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: 
             szMessage: text(message),
             szInsert: text(insert),
         };
-        let bytes = std::slice::from_raw_parts(
-            &description as *const DROPDESCRIPTION as *const u8,
-            size_of::<DROPDESCRIPTION>(),
-        );
+        let bytes = std::slice::from_raw_parts((&raw const description).cast::<u8>(), size_of::<DROPDESCRIPTION>());
         set(data, CFSTR_DROPDESCRIPTION, bytes);
     }
 }
@@ -672,7 +669,7 @@ mod tests {
         for path in paths {
             let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
             // SAFETY: parsing a path into an item ID list, which the shell allocates (leaked: it's a test).
-            if unsafe { SHParseDisplayName(&HSTRING::from(path.as_str()), None, &mut pidl, 0, None) }.is_ok() {
+            if unsafe { SHParseDisplayName(&HSTRING::from(path.as_str()), None, &raw mut pidl, 0, None) }.is_ok() {
                 pidls.push(pidl);
             }
         }
@@ -722,7 +719,11 @@ mod tests {
         let mut effect = DROPEFFECT(ALL);
         // SAFETY: calling the target the way OLE does, with a live data object and valid out-pointer.
         unsafe {
-            assert!(target.DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &mut effect).is_ok());
+            assert!(
+                target
+                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
+                    .is_ok()
+            );
             assert_eq!(effect, DROPEFFECT_COPY);
             // The UI answers that the pointer is over the Recycle Bin: a move, whatever the keys.
             answers.set(Answer::Accept(Under {
@@ -734,19 +735,23 @@ mod tests {
             let farther = POINTL { x: 60, y: 30 };
             // OLE hands the source's allowed effects in afresh on every call.
             effect = DROPEFFECT(ALL);
-            assert!(target.DragOver(MODIFIERKEYS_FLAGS(0), moved_to, &mut effect).is_ok());
+            assert!(
+                target
+                    .DragOver(MODIFIERKEYS_FLAGS(0), moved_to, &raw mut effect)
+                    .is_ok()
+            );
             assert_eq!(effect, DROPEFFECT_MOVE);
             // A region that takes nothing.
             answers.set(Answer::Refuse);
             effect = DROPEFFECT(ALL);
-            assert!(target.DragOver(MODIFIERKEYS_FLAGS(0), farther, &mut effect).is_ok());
+            assert!(target.DragOver(MODIFIERKEYS_FLAGS(0), farther, &raw mut effect).is_ok());
             assert_eq!(effect, DROPEFFECT_NONE);
             // Back to "not said": Shift moves, and the drop tells the source not to delete.
             answers.set(Answer::Unknown);
             effect = DROPEFFECT(ALL);
             assert!(
                 target
-                    .Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), pt, &mut effect)
+                    .Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), pt, &raw mut effect)
                     .is_ok()
             );
             assert_eq!(effect, DROPEFFECT_NONE);
@@ -806,7 +811,11 @@ mod tests {
         };
         // SAFETY: calling the target the way OLE does.
         unsafe {
-            assert!(target.DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &mut effect).is_ok());
+            assert!(
+                target
+                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
+                    .is_ok()
+            );
             assert!(target.DragLeave().is_ok());
         }
         assert!(matches!(events.try_recv(), Ok(DropEvent::Enter { .. })));
@@ -817,7 +826,7 @@ mod tests {
             effect = DROPEFFECT(ALL);
             assert!(
                 target
-                    .DragEnter(None::<&IDataObject>, MODIFIERKEYS_FLAGS(0), pt, &mut effect)
+                    .DragEnter(None::<&IDataObject>, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
                     .is_ok()
             );
         }

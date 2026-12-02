@@ -200,7 +200,7 @@ impl Fingerprint {
             tab: tab.id,
             entries: tab
                 .shared_entries()
-                .map_or(0, |e| Arc::as_ptr(&e) as *const u8 as usize),
+                .map_or(0, |e| Arc::as_ptr(&e).cast::<u8>() as usize),
             read_ms: tab.listing.as_ref().map_or(0, |l| l.elapsed.to_bits()),
             rows: tab.rows.len(),
             selected: tab.selection.len(),

@@ -46,7 +46,7 @@ mod cng {
             // and a null implementation asks for the default one.
             let opened = unsafe {
                 BCryptOpenAlgorithmProvider(
-                    &mut provider,
+                    &raw mut provider,
                     name,
                     PCWSTR::null(),
                     BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS(0),
@@ -57,7 +57,7 @@ mod cng {
             }
             let mut hash = BCRYPT_HASH_HANDLE::default();
             // SAFETY: `provider` was opened above; CNG allocates the hash object itself when no buffer is given.
-            let created = unsafe { BCryptCreateHash(provider, &mut hash, None, None, 0) };
+            let created = unsafe { BCryptCreateHash(provider, &raw mut hash, None, None, 0) };
             if created.is_err() {
                 // SAFETY: `provider` is open and nothing else uses it.
                 let _ = unsafe { BCryptCloseAlgorithmProvider(provider, 0) };

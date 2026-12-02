@@ -68,7 +68,7 @@ mod win {
         // SAFETY: `found` outlives the call, and `each` runs only during it, on this thread: the pointer it gets is the
         // only use of `found` meanwhile.
         unsafe {
-            let _ = EnumChildWindows(Some(dialog), Some(each), LPARAM(&mut found as *mut Found as isize));
+            let _ = EnumChildWindows(Some(dialog), Some(each), LPARAM(&raw mut found as isize));
         }
         found.0
     }
@@ -96,7 +96,7 @@ mod win {
         // SAFETY: `seen` outlives the call, and `each` runs only during it, on this thread: the pointer it gets is the
         // only use of `seen` meanwhile.
         unsafe {
-            let _ = EnumChildWindows(Some(hwnd), Some(each), LPARAM(&mut seen as *mut Seen as isize));
+            let _ = EnumChildWindows(Some(hwnd), Some(each), LPARAM(&raw mut seen as isize));
         }
         seen.0 && name_box(hwnd).is_some()
     }
@@ -188,7 +188,7 @@ pub fn listen() {
             return;
         }
         let mut message = MSG::default();
-        while GetMessageW(&mut message, None, 0, 0).0 > 0 {
+        while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
             if message.message != WM_HOTKEY {
                 continue;
             }

@@ -150,7 +150,16 @@ fn process_age_ms() -> Option<f64> {
         FILETIME::default(),
     );
     // SAFETY: the out-parameters live through the call; the pseudo-handle needs no closing.
-    unsafe { GetProcessTimes(GetCurrentProcess(), &mut made, &mut exited, &mut kernel, &mut user) }.ok()?;
+    unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &raw mut made,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    }
+    .ok()?;
     // SAFETY: the call takes nothing and returns the time by value.
     let now = unsafe { GetSystemTimePreciseAsFileTime() };
     // FILETIME counts 100 ns.

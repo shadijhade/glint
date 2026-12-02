@@ -129,7 +129,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
         FindFirstStreamW(
             PCWSTR(wide.as_ptr()),
             FindStreamInfoStandard,
-            &mut stream_data as *mut _ as *mut _,
+            (&raw mut stream_data).cast(),
             None,
         )
     } {
@@ -161,7 +161,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
             stream_data = WIN32_FIND_STREAM_DATA::default();
             // SAFETY: `handle` came from `FindFirstStreamW` and isn't closed yet; `stream_data` is a live local of the
             // type the call fills.
-            if unsafe { FindNextStreamW(handle, &mut stream_data as *mut _ as *mut _) }.is_err() {
+            if unsafe { FindNextStreamW(handle, (&raw mut stream_data).cast()) }.is_err() {
                 break;
             }
         }

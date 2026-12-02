@@ -293,7 +293,7 @@ fn restrict() -> windows::core::Result<()> {
     // SAFETY: `token` outlives the call that fills it in, and is closed once, below. `label` and the SID it points to
     // (whole, with its one sub-authority) outlive the call that reads them.
     unsafe {
-        OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_DEFAULT, &mut token)?;
+        OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_DEFAULT, &raw mut token)?;
         let lowered = SetTokenInformation(
             token,
             TokenIntegrityLevel,

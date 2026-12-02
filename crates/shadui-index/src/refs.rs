@@ -407,7 +407,7 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let opened = unsafe {
         OpenFileById(
             volume.0,
-            &descriptor,
+            &raw const descriptor,
             FILE_READ_ATTRIBUTES.0,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             None,

@@ -62,7 +62,7 @@ fn programs() -> Vec<PathBuf> {
                 RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
                 None,
                 Some(buf.as_mut_ptr().cast()),
-                Some(&mut size),
+                Some(&raw mut size),
             )
         };
         if got != ERROR_SUCCESS {
@@ -77,7 +77,7 @@ fn programs() -> Vec<PathBuf> {
     fn subkeys(root: HKEY, key: &str) -> Vec<String> {
         let mut opened = HKEY::default();
         // SAFETY: `opened` is a valid out-parameter; it is closed below.
-        if unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &mut opened) } != ERROR_SUCCESS {
+        if unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &raw mut opened) } != ERROR_SUCCESS {
             return Vec::new();
         }
         let mut names = Vec::new();
@@ -90,7 +90,7 @@ fn programs() -> Vec<PathBuf> {
                     opened,
                     i,
                     Some(PWSTR(buf.as_mut_ptr())),
-                    &mut len,
+                    &raw mut len,
                     None,
                     None,
                     None,

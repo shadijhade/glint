@@ -1335,7 +1335,7 @@ fn plain_search_conditions() {
             SetProcessInformation(
                 process,
                 ProcessPowerThrottling,
-                &state as *const _ as *const _,
+                (&raw const state).cast(),
                 size_of_val(&state) as u32,
             )
         }

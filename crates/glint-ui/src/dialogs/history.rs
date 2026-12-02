@@ -491,8 +491,8 @@ fn local_system_time(ms: i64) -> Option<windows::Win32::Foundation::SYSTEMTIME> 
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     // SAFETY: every pointer is to a live local; the calls only read the first and write the second.
     unsafe {
-        FileTimeToSystemTime(&file_time, &mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
+        FileTimeToSystemTime(&raw const file_time, &raw mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
     }
     Some(local)
 }
@@ -531,13 +531,13 @@ fn windows_text(st: &windows::Win32::Foundation::SYSTEMTIME, locale: Option<&str
                 GetDateFormatEx(
                     name,
                     DATE_LONGDATE,
-                    Some(st as *const _),
+                    Some(std::ptr::from_ref(st)),
                     PCWSTR::null(),
                     buf,
                     PCWSTR::null(),
                 )
             } else {
-                GetTimeFormatEx(name, TIME_NOSECONDS, Some(st as *const _), PCWSTR::null(), buf)
+                GetTimeFormatEx(name, TIME_NOSECONDS, Some(std::ptr::from_ref(st)), PCWSTR::null(), buf)
             }
         }
     };

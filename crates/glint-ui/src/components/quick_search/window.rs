@@ -246,7 +246,7 @@ pub(super) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32
 fn center(hwnd: HWND) {
     let mut rect = RECT::default();
     // SAFETY: `rect` is a valid out pointer.
-    if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+    if unsafe { GetWindowRect(hwnd, &raw mut rect) }.is_err() {
         return;
     }
     let mut info = MONITORINFO {
@@ -254,7 +254,7 @@ fn center(hwnd: HWND) {
         ..Default::default()
     };
     // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-    if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool() {
+    if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &raw mut info) }.as_bool() {
         return;
     }
     let screen = info.rcMonitor;
@@ -276,7 +276,7 @@ fn round_corners(hwnd: HWND) {
         DwmSetWindowAttribute(
             hwnd,
             DWMWA_WINDOW_CORNER_PREFERENCE,
-            &preference as *const _ as *const _,
+            (&raw const preference).cast(),
             size_of_val(&preference) as u32,
         )
     };

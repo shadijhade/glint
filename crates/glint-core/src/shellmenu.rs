@@ -69,7 +69,7 @@ mod imp {
                     let mut result = LRESULT(0);
                     // SAFETY: the menu is the live one `show` keeps in `OPEN`, on this thread, while its popup is up;
                     // `result` is a local the call writes.
-                    return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)) }
+                    return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&raw mut result)) }
                         .ok()
                         .map(|_| result);
                 }
@@ -105,7 +105,7 @@ mod imp {
                 if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
                     return Err(Error::ItemsNotFound);
                 }
-                let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
+                let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p.cast_const()).collect();
                 let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
                     .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
                 let popup = CreatePopupMenu()?;
@@ -119,7 +119,7 @@ mod imp {
                     .map_err(Error::from)
                     .map(|_| {
                         let mut at = POINT { x, y };
-                        let _ = ClientToScreen(hwnd, &mut at);
+                        let _ = ClientToScreen(hwnd, &raw mut at);
                         OPEN.set(Some((menu.cast().ok(), menu.cast().ok())));
                         let _ = SetWindowSubclass(hwnd, Some(forward), SUBCLASS, 0);
                         let chosen =
@@ -156,14 +156,14 @@ mod imp {
                         ptInvoke: at,
                         ..Default::default()
                     };
-                    menu.InvokeCommand(&info as *const CMINVOKECOMMANDINFOEX as *const CMINVOKECOMMANDINFO)?;
+                    menu.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>())?;
                     Ok(verb.unwrap_or_else(|| "other".into()))
                 });
                 let _ = DestroyMenu(popup);
                 ran
             })();
             for pidl in pidls.into_iter().filter(|p| !p.is_null()) {
-                ILFree(Some(pidl as *const _));
+                ILFree(Some(pidl.cast_const()));
             }
             shown
         }
@@ -182,7 +182,7 @@ mod imp {
                 offset,
                 GCS_VERBW,
                 None,
-                PSTR(name.as_mut_ptr() as *mut u8),
+                PSTR(name.as_mut_ptr().cast::<u8>()),
                 name.len() as u32,
             )
         }

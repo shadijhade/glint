@@ -133,7 +133,7 @@ mod imp {
             let mut key = [0u16; CCH_RM_SESSION_KEY + 1];
             // SAFETY: `handle` is a local the call writes, and `key` has the `CCH_RM_SESSION_KEY + 1` units the call
             // asks for.
-            let rc = unsafe { RmStartSession(&mut handle, 0, key.as_mut_ptr()) };
+            let rc = unsafe { RmStartSession(&raw mut handle, 0, key.as_mut_ptr()) };
             if rc != ERROR_SUCCESS.0 {
                 return Err(Error::Start(rc));
             }
@@ -166,7 +166,7 @@ mod imp {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buf = [0u16; 1024];
             let mut size = buf.len() as u32;
-            let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut size);
+            let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &raw mut size);
             let _ = CloseHandle(handle);
             ok.ok()?;
             if size == 0 {
@@ -308,14 +308,14 @@ mod imp {
             let rc = unsafe {
                 RmGetList(
                     session.0,
-                    &mut needed,
-                    &mut count,
+                    &raw mut needed,
+                    &raw mut count,
                     if infos.is_empty() {
                         ptr::null_mut()
                     } else {
                         infos.as_mut_ptr()
                     },
-                    &mut reasons,
+                    &raw mut reasons,
                 )
             };
             if rc == ERROR_SUCCESS.0 {

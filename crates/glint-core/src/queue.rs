@@ -1125,7 +1125,7 @@ unsafe extern "system" fn progress(
     // the copy returns.
     unsafe {
         use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
-        let p = &*(data as *const Progress);
+        let p = &*data.cast::<Progress>();
         p.done.store(p.base + transferred.max(0) as u64, Ordering::Relaxed);
         p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));
         // Paused: the copy waits here, its files open, until it's resumed.
@@ -1158,7 +1158,7 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
             PCWSTR(a.as_ptr()),
             PCWSTR(b.as_ptr()),
             Some(progress),
-            Some(&context as *const _ as *const _),
+            Some((&raw const context).cast()),
             None,
             COPY_FILE_COPY_SYMLINK,
         )
@@ -1177,7 +1177,7 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
                 PCWSTR(a.as_ptr()),
                 PCWSTR(b.as_ptr()),
                 Some(progress),
-                Some(&context as *const _ as *const _),
+                Some((&raw const context).cast()),
                 None,
                 COPY_FILE_COPY_SYMLINK,
             )

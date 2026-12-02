@@ -94,12 +94,12 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
     let name = UNICODE_STRING {
         Length: 8,
         MaximumLength: 8,
-        Buffer: PWSTR((&mut id as *mut u64).cast()),
+        Buffer: PWSTR((&raw mut id).cast()),
     };
     let attributes = OBJECT_ATTRIBUTES {
         Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
         RootDirectory: root.0,
-        ObjectName: &name,
+        ObjectName: &raw const name,
         Attributes: OBJECT_ATTRIBUTE_FLAGS(0),
         ..Default::default()
     };
@@ -108,10 +108,10 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
     // SAFETY: `id`, `name` and `attributes` live through the call, `root` is an open handle, and the two outputs are ours.
     let status = unsafe {
         NtCreateFile(
-            &mut handle,
+            &raw mut handle,
             FILE_ACCESS_RIGHTS(access | SYNCHRONIZE),
-            &attributes,
-            &mut status_block,
+            &raw const attributes,
+            &raw mut status_block,
             None,
             FILE_FLAGS_AND_ATTRIBUTES(0),
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -306,7 +306,7 @@ impl Backup for Reading {
     fn read(&mut self, buf: &mut [u8]) -> usize {
         let mut got = 0u32;
         // SAFETY: the handle is open, `got` is ours, `context` is only ever Windows' own.
-        let ok = unsafe { BackupRead(self.file.0, buf, &mut got, false, false, &mut self.context) };
+        let ok = unsafe { BackupRead(self.file.0, buf, &raw mut got, false, false, &raw mut self.context) };
         if ok.is_ok() { (got as usize).min(buf.len()) } else { 0 }
     }
 
@@ -319,9 +319,9 @@ impl Backup for Reading {
                 self.file.0,
                 u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0),
                 u32::try_from(n >> 32).unwrap_or(0),
-                &mut low,
-                &mut high,
-                &mut self.context,
+                &raw mut low,
+                &raw mut high,
+                &raw mut self.context,
             )
         };
         u64::from(high) << 32 | u64::from(low)
@@ -333,7 +333,7 @@ impl Drop for Reading {
         if !self.context.is_null() {
             let mut got = 0u32;
             // SAFETY: the abort call frees the context a read made; nothing is read into the empty buffer.
-            let _ = unsafe { BackupRead(self.file.0, &mut [], &mut got, true, false, &mut self.context) };
+            let _ = unsafe { BackupRead(self.file.0, &mut [], &raw mut got, true, false, &raw mut self.context) };
         }
     }
 }
@@ -522,7 +522,7 @@ mod tests {
             .unwrap();
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         // SAFETY: the handle is open and `info` is ours.
-        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.unwrap();
+        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &raw mut info) }.unwrap();
         u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow)
     }
 
@@ -594,12 +594,12 @@ mod tests {
                 DeviceIoControl(
                     file.0,
                     FSCTL_REQUEST_OPLOCK,
-                    Some((&mut *input as *mut REQUEST_OPLOCK_INPUT_BUFFER).cast()),
+                    Some((&raw mut *input).cast()),
                     size_of::<REQUEST_OPLOCK_INPUT_BUFFER>() as u32,
-                    Some((&mut *output as *mut REQUEST_OPLOCK_OUTPUT_BUFFER).cast()),
+                    Some((&raw mut *output).cast()),
                     size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>() as u32,
                     None,
-                    Some(&mut *over),
+                    Some(&raw mut *over),
                 )
             };
             // A granted oplock leaves the request pending; anything else means none is held.

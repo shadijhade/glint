@@ -388,7 +388,7 @@ impl Peeks {
             .peeks()
             .into_iter()
             .map(|(path, listed)| {
-                let at = Arc::as_ptr(&listed.entries) as *const u8 as usize;
+                let at = Arc::as_ptr(&listed.entries).cast::<u8>() as usize;
                 let known = self.known.iter().find(|(seen, peek)| *seen == at && peek.path == path);
                 (
                     at,

@@ -158,13 +158,13 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
         loop {
             let (mut flags, mut sample) = (0u32, None);
             reader
-                .ReadSample(stream, 0, None, Some(&mut flags), None, Some(&mut sample))
+                .ReadSample(stream, 0, None, Some(&raw mut flags), None, Some(&raw mut sample))
                 .map_err(failed("Windows stopped decoding"))?;
             if let Some(sample) = sample {
                 let buffer = sample.ConvertToContiguousBuffer().map_err(failed("Media Foundation"))?;
                 let (mut at, mut length) = (std::ptr::null_mut(), 0u32);
                 buffer
-                    .Lock(&mut at, None, Some(&mut length))
+                    .Lock(&raw mut at, None, Some(&raw mut length))
                     .map_err(failed("Media Foundation"))?;
                 if !at.is_null() {
                     let bytes = std::slice::from_raw_parts(at, length as usize);

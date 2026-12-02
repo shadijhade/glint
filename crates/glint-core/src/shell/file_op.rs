@@ -290,7 +290,7 @@ pub(super) mod inner {
             let file = path.ancestors().take(2).find_map(open)?;
             let mut info = BY_HANDLE_FILE_INFORMATION::default();
             // SAFETY: the handle is open for the call and `info` is a live local.
-            unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.ok()?;
+            unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &raw mut info) }.ok()?;
             Some(info.dwVolumeSerialNumber)
         };
         matches!((serial(a), serial(b)), (Some(x), Some(y)) if x == y)

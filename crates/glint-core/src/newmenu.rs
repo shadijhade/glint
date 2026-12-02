@@ -118,8 +118,17 @@ mod imp {
         let mut size = 0u32;
         // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that outlive the call; with no data buffer
         // the call only writes the type and the size, into two locals.
-        if unsafe { RegGetValueW(root, &key, &name, RRF_RT_ANY, Some(&mut kind), None, Some(&mut size)) }
-            != ERROR_SUCCESS
+        if unsafe {
+            RegGetValueW(
+                root,
+                &key,
+                &name,
+                RRF_RT_ANY,
+                Some(&raw mut kind),
+                None,
+                Some(&raw mut size),
+            )
+        } != ERROR_SUCCESS
         {
             return None;
         }
@@ -133,9 +142,9 @@ mod imp {
                     &key,
                     &name,
                     RRF_RT_ANY,
-                    Some(&mut kind),
+                    Some(&raw mut kind),
                     Some(data.as_mut_ptr().cast()),
-                    Some(&mut size),
+                    Some(&raw mut size),
                 )
             } {
                 ERROR_SUCCESS => {
@@ -166,7 +175,8 @@ mod imp {
         let mut opened = HKEY::default();
         // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `opened` is a local
         // the call writes.
-        let found = unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &mut opened) } == ERROR_SUCCESS;
+        let found =
+            unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &raw mut opened) } == ERROR_SUCCESS;
         if found {
             // SAFETY: `opened` was just opened, and is closed once.
             let _ = unsafe { RegCloseKey(opened) };
@@ -201,7 +211,7 @@ mod imp {
                 &HSTRING::from(ext),
                 PCWSTR::null(),
                 Some(PWSTR(out.as_mut_ptr())),
-                &mut len,
+                &raw mut len,
             )
         }
         .ok()
@@ -243,7 +253,7 @@ mod imp {
                     HKEY_CLASSES_ROOT,
                     i,
                     Some(PWSTR(name.as_mut_ptr())),
-                    &mut len,
+                    &raw mut len,
                     None,
                     None,
                     None,
@@ -344,7 +354,7 @@ mod imp {
             SHGetFileInfoW(
                 &HSTRING::from(ext),
                 FILE_ATTRIBUTE_NORMAL,
-                Some(&mut info),
+                Some(&raw mut info),
                 size_of::<SHFILEINFOW>() as u32,
                 SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES,
             )
@@ -388,7 +398,7 @@ mod imp {
                 0,
                 h as u32,
                 Some(bgra.as_mut_ptr().cast()),
-                &mut info,
+                &raw mut info,
                 DIB_RGB_COLORS,
             );
             let _ = DeleteDC(dc);
@@ -405,13 +415,13 @@ mod imp {
         // returns.
         unsafe {
             let mut info = ICONINFO::default();
-            GetIconInfo(icon, &mut info).ok()?;
+            GetIconInfo(icon, &raw mut info).ok()?;
             let pixels = (|| {
                 let mut bm = BITMAP::default();
                 if GetObjectW(
                     HGDIOBJ(info.hbmColor.0),
                     size_of::<BITMAP>() as i32,
-                    Some(&mut bm as *mut _ as *mut _),
+                    Some((&raw mut bm).cast()),
                 ) == 0
                 {
                     return None;
@@ -556,8 +566,8 @@ mod imp {
                 CREATE_UNICODE_ENVIRONMENT,
                 None,
                 &HSTRING::from(folder),
-                &startup,
-                &mut process,
+                &raw const startup,
+                &raw mut process,
             )
         }
         .map_err(|e| Error::StartApp(e.into()))?;

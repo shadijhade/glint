@@ -258,7 +258,7 @@ impl<'a> Opened<'a> {
         data.callback = Some(callback);
         data.user_data = feed as isize;
         // SAFETY: `data` and the name it points to live through the call; UnRAR copies the name.
-        let handle = unsafe { ffi::RAROpenArchiveEx(&mut data) };
+        let handle = unsafe { ffi::RAROpenArchiveEx(&raw mut data) };
         let code = data.open_result as i32;
         if handle.is_null() || code != 0 {
             if !handle.is_null() {
@@ -306,7 +306,7 @@ impl<'a> Opened<'a> {
         raw.redir_name = self.target.as_mut_ptr();
         raw.redir_name_size = self.target.len() as u32;
         // SAFETY: the header and the buffers it points to live through the call.
-        match unsafe { ffi::RARReadHeaderEx(self.handle, &mut *raw) } {
+        match unsafe { ffi::RARReadHeaderEx(self.handle, &raw mut *raw) } {
             codes::ERAR_SUCCESS => {}
             codes::ERAR_END_ARCHIVE => return Ok(None),
             code => return Err(self.trouble(code)),

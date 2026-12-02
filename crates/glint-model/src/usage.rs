@@ -921,7 +921,7 @@ mod tests {
         assert_eq!(pruned.first, [1, 4, 5, 0, 0, 0]);
         assert_eq!(pruned.end, [4, 5, 6, 0, 0, 0]);
         let nothing = HashSet::from(["C:\\nothing".to_string()]);
-        assert!(matches!(prune_usage(&usage, &nothing), Cow::Borrowed(m) if std::ptr::eq(m, &usage)));
+        assert!(matches!(prune_usage(&usage, &nothing), Cow::Borrowed(m) if std::ptr::eq(m, &raw const usage)));
     }
 
     #[test]

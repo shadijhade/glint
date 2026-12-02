@@ -121,7 +121,7 @@ mod imp {
         data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_REVOCATION_CHECK_NONE;
         let no_window = HWND(INVALID_HANDLE_VALUE.0);
         // SAFETY: `action` and `data` are locals, and what `data` points to is valid by this function's contract.
-        let status = unsafe { WinVerifyTrust(no_window, &mut action, &mut data as *mut _ as *mut _) };
+        let status = unsafe { WinVerifyTrust(no_window, &raw mut action, (&raw mut data).cast()) };
         let mut signature = Signature {
             state: state_of(status),
             catalog,
@@ -150,7 +150,7 @@ mod imp {
                 }
             }
             data.dwStateAction = WTD_STATEACTION_CLOSE;
-            WinVerifyTrust(no_window, &mut action, &mut data as *mut _ as *mut _);
+            WinVerifyTrust(no_window, &raw mut action, (&raw mut data).cast());
         }
         signature
     }
@@ -164,7 +164,7 @@ mod imp {
         };
         let data = WINTRUST_DATA {
             dwUnionChoice: WTD_CHOICE_FILE,
-            Anonymous: WINTRUST_DATA_0 { pFile: &mut file },
+            Anonymous: WINTRUST_DATA_0 { pFile: &raw mut file },
             ..Default::default()
         };
         // SAFETY: `data` points to `file`, a local with its size set, and `file` to `path_w`, a NUL-terminated path:
@@ -190,19 +190,19 @@ mod imp {
         for algorithm in [w!("SHA256"), w!("SHA1")] {
             let mut admin = 0isize;
             // SAFETY: `admin` is a local the call writes, and the algorithm's name a NUL-terminated literal.
-            if unsafe { CryptCATAdminAcquireContext2(&mut admin, None, algorithm, None, None) }.is_err() {
+            if unsafe { CryptCATAdminAcquireContext2(&raw mut admin, None, algorithm, None, None) }.is_err() {
                 continue;
             }
             let mut found = None;
             let mut size = 0u32;
             // SAFETY: `admin` was just acquired and `handle` is the open `file`'s; with no buffer the call only writes
             // the hash's size to `size`.
-            let _ = unsafe { CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, None, None) };
+            let _ = unsafe { CryptCATAdminCalcHashFromFileHandle2(admin, handle, &raw mut size, None, None) };
             let mut hash = vec![0u8; size as usize];
             if size > 0
                 // SAFETY: as above, and `hash` is `size` bytes long, as `size` tells the call.
                 && unsafe {
-                    CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, Some(hash.as_mut_ptr()), None)
+                    CryptCATAdminCalcHashFromFileHandle2(admin, handle, &raw mut size, Some(hash.as_mut_ptr()), None)
                 }
                 .is_ok()
             {
@@ -215,7 +215,7 @@ mod imp {
                     };
                     // SAFETY: `catalog` was just returned for `admin` (not zero, checked), and `info` is a local with
                     // its size set.
-                    if unsafe { CryptCATCatalogInfoFromContext(catalog, &mut info, 0) }.is_ok() {
+                    if unsafe { CryptCATCatalogInfoFromContext(catalog, &raw mut info, 0) }.is_ok() {
                         // The catalog lists its members by their hash, in upper-case hex.
                         let tag = wide(hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
                         let mut member = WINTRUST_CATALOG_INFO {
@@ -231,7 +231,9 @@ mod imp {
                         };
                         let data = WINTRUST_DATA {
                             dwUnionChoice: WTD_CHOICE_CATALOG,
-                            Anonymous: WINTRUST_DATA_0 { pCatalog: &mut member },
+                            Anonymous: WINTRUST_DATA_0 {
+                                pCatalog: &raw mut member,
+                            },
                             ..Default::default()
                         };
                         // SAFETY: `data` points to `member`, a local with its size set, whose strings (`info`'s catalog

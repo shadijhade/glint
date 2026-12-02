@@ -142,7 +142,7 @@ pub fn init(callbacks: Callbacks) -> bool {
             ..Default::default()
         };
         // Zero means it failed; a second call for the same class also fails, harmlessly (the class exists).
-        RegisterClassW(&class_def);
+        RegisterClassW(&raw const class_def);
         let created = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
@@ -273,13 +273,16 @@ fn add_icon(window: HWND) -> bool {
     // SAFETY: `data` is a fully initialised NOTIFYICONDATAW with the right size and our window.
     unsafe {
         // A stale entry (Explorer remembered it) is replaced rather than refused.
-        let _ = Shell_NotifyIconW(NIM_DELETE, &data);
-        if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
+        let _ = Shell_NotifyIconW(NIM_DELETE, &raw const data);
+        if !Shell_NotifyIconW(NIM_ADD, &raw const data).as_bool() {
             return false;
         }
         data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         // If this fails the callbacks arrive in the legacy format, which tray_proc then decodes.
-        VERSION4.store(Shell_NotifyIconW(NIM_SETVERSION, &data).as_bool(), Ordering::SeqCst);
+        VERSION4.store(
+            Shell_NotifyIconW(NIM_SETVERSION, &raw const data).as_bool(),
+            Ordering::SeqCst,
+        );
     }
     true
 }
@@ -293,7 +296,7 @@ fn remove_icon() {
         ..Default::default()
     };
     // SAFETY: `data` names our own icon; deleting one that isn't there fails harmlessly.
-    let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
+    let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &raw const data) };
 }
 
 /// The menu at `at`: Open Glint, Quick search, Quit Glint. The modal `TrackPopupMenu` runs here, in our
@@ -312,7 +315,7 @@ fn show_menu(window: HWND, at: POINT) {
         }
         let mut at = at;
         if at.x == 0 && at.y == 0 {
-            let _ = GetCursorPos(&mut at);
+            let _ = GetCursorPos(&raw mut at);
         }
         // The menu closes on a click elsewhere only if our window is in front first.
         let _ = SetForegroundWindow(window);
@@ -414,10 +417,10 @@ fn listen(modifiers: u32, key: u32) -> Option<Listener> {
             }
             let mut message = MSG::default();
             // The queue exists before stop() can learn the thread's id, so its WM_QUIT can't be lost.
-            let _ = PeekMessageW(&mut message, None, WM_USER, WM_USER, PM_NOREMOVE);
+            let _ = PeekMessageW(&raw mut message, None, WM_USER, WM_USER, PM_NOREMOVE);
             let _ = tx.send(Some(GetCurrentThreadId()));
             // Until stop() posts WM_QUIT.
-            while GetMessageW(&mut message, None, 0, 0).0 > 0 {
+            while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
                 if message.message == WM_HOTKEY
                     && let Some(window) = window()
                 {
@@ -574,7 +577,7 @@ fn read_run(key: &str, name: &str) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             None,
-            Some(&mut size),
+            Some(&raw mut size),
         )
         .ok()
         .ok()?;
@@ -586,7 +589,7 @@ fn read_run(key: &str, name: &str) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(data.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
         .ok()
         .ok()?;

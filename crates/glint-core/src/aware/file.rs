@@ -245,7 +245,7 @@ fn friendly_name(ext: &str) -> Option<String> {
             &dotted,
             PCWSTR::null(),
             Some(PWSTR(buf.as_mut_ptr())),
-            &mut len,
+            &raw mut len,
         )
     };
     if asked.is_err() {

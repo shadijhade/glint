@@ -288,7 +288,7 @@ impl Logical {
         let mut origin = POINT { x: left, y: top };
         // SAFETY: `origin` is a valid POINT; a bad window handle makes the call fail and leaves it as is.
         unsafe {
-            let _ = ClientToScreen(owner, &mut origin);
+            let _ = ClientToScreen(owner, &raw mut origin);
         }
         RECT {
             left: origin.x,
@@ -466,7 +466,7 @@ fn handler_for(path: &str) -> Option<GUID> {
             &HSTRING::from(format!(".{ext}")),
             &HSTRING::from(PREVIEW_HANDLER),
             Some(PWSTR(buf.as_mut_ptr())),
-            &mut len,
+            &raw mut len,
         )
     }
     .ok()
@@ -509,7 +509,7 @@ unsafe fn register_class() {
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
             ..Default::default()
         };
-        RegisterClassW(&class);
+        RegisterClassW(&raw const class);
     }
 }
 
@@ -527,9 +527,9 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         }
         if msg == WM_ERASEBKGND {
             let mut client = RECT::default();
-            let _ = GetClientRect(hwnd, &mut client);
+            let _ = GetClientRect(hwnd, &raw mut client);
             let brush = CreateSolidBrush(COLORREF(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as u32));
-            FillRect(HDC(wparam.0 as _), &client, brush);
+            FillRect(HDC(wparam.0 as _), &raw const client, brush);
             let _ = DeleteObject(brush.into());
             return LRESULT(1);
         }
@@ -656,7 +656,7 @@ fn apply() {
         // No borrow is held: the call pumps messages, which may come back into this module.
         let _ = watched(|| {
             // SAFETY: `handler` is a live interface on this thread's apartment.
-            unsafe { handler.SetRect(&inside) }
+            unsafe { handler.SetRect(&raw const inside) }
         });
         HOST.with(|host| {
             if let Some(shown) = host.borrow_mut().shown.as_mut().filter(|s| s.popup == popup) {
@@ -953,9 +953,9 @@ unsafe fn preview(clsid: &GUID, path: &str, host: HWND, inside: RECT, dark: bool
             let _ = visuals.SetBackgroundColor(COLORREF(0x001C_1C1C));
             let _ = visuals.SetTextColor(COLORREF(0x00F2_F2F2));
         }
-        handler.SetWindow(host, &inside)?;
+        handler.SetWindow(host, &raw const inside)?;
         handler.DoPreview()?;
-        handler.SetRect(&inside)?;
+        handler.SetRect(&raw const inside)?;
         Ok(handler)
     }
 }
@@ -973,9 +973,9 @@ mod tests {
         // SAFETY: the standard message loop body, on the thread that owns the windows.
         unsafe {
             let mut msg = MSG::default();
-            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+            while PeekMessageW(&raw mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&raw const msg);
+                DispatchMessageW(&raw const msg);
             }
         }
     }
@@ -984,7 +984,7 @@ mod tests {
         let mut r = RECT::default();
         // SAFETY: a live window and a valid out-pointer.
         unsafe {
-            let _ = GetWindowRect(window, &mut r);
+            let _ = GetWindowRect(window, &raw mut r);
         }
         r
     }
@@ -1018,7 +1018,7 @@ mod tests {
         let mut origin = POINT { x: 0, y: 0 };
         // SAFETY: a live window and a valid out-pointer.
         unsafe {
-            let _ = ClientToScreen(owner, &mut origin);
+            let _ = ClientToScreen(owner, &raw mut origin);
         }
         let at = Logical {
             x: 10.0,
@@ -1127,7 +1127,7 @@ mod tests {
                 lpszClassName: class,
                 ..Default::default()
             };
-            RegisterClassW(&wc);
+            RegisterClassW(&raw const wc);
             register_class();
             CreateWindowExW(
                 Default::default(),

@@ -711,7 +711,7 @@ fn supported_material() -> Option<WindowBackgroundAppearance> {
         ..Default::default()
     };
     // SAFETY: `info` is a valid OSVERSIONINFOW with its size field set, as RtlGetVersion requires.
-    if unsafe { RtlGetVersion(&mut info) }.is_err() {
+    if unsafe { RtlGetVersion(&raw mut info) }.is_err() {
         return None;
     }
     match info.dwBuildNumber {

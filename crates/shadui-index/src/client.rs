@@ -669,7 +669,7 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     };
     // SAFETY: `info` has its size set and points to `verb`, `file` and `params`, NUL-terminated strings that outlive
     // the call.
-    if let Err(e) = unsafe { ShellExecuteExW(&mut info) } {
+    if let Err(e) = unsafe { ShellExecuteExW(&raw mut info) } {
         return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
             ElevatedError::Cancelled
         } else {
@@ -682,7 +682,7 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     // drops, after this; `code` is a local the call writes.
     unsafe {
         WaitForSingleObject(process.0, INFINITE);
-        GetExitCodeProcess(process.0, &mut code).map_err(os_error)?;
+        GetExitCodeProcess(process.0, &raw mut code).map_err(os_error)?;
     }
     Ok(code)
 }

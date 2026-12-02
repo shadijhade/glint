@@ -430,7 +430,7 @@ mod imp {
             let mut key = HKEY::default();
             // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
             // call writes.
-            check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, access, &mut key) })?;
+            check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, access, &raw mut key) })?;
             Ok(Key(key))
         }
 
@@ -451,9 +451,9 @@ mod imp {
                     &path,
                     &name,
                     flags,
-                    Some(&mut kind as *mut _),
+                    Some(&raw mut kind),
                     None,
-                    Some(&mut size as *mut _),
+                    Some(&raw mut size),
                 )
             }
             .ok()
@@ -466,9 +466,9 @@ mod imp {
                     &path,
                     &name,
                     flags,
-                    Some(&mut kind as *mut _),
+                    Some(&raw mut kind),
                     Some(data.as_mut_ptr().cast()),
-                    Some(&mut size as *mut _),
+                    Some(&raw mut size),
                 )
             }
             .ok()
@@ -504,7 +504,7 @@ mod imp {
                     REG_OPTION_NON_VOLATILE,
                     KEY_SET_VALUE,
                     None,
-                    &mut key,
+                    &raw mut key,
                     None,
                 )
             })?;
@@ -548,10 +548,10 @@ mod imp {
                     None,
                     None,
                     None,
-                    Some(&mut subkeys as *mut _),
+                    Some(&raw mut subkeys),
                     None,
                     None,
-                    Some(&mut values as *mut _),
+                    Some(&raw mut values),
                     None,
                     None,
                     None,
@@ -596,7 +596,7 @@ mod imp {
                             key.0,
                             i,
                             Some(windows::core::PWSTR(name.as_mut_ptr())),
-                            &mut len,
+                            &raw mut len,
                             None,
                             None,
                             None,
@@ -622,7 +622,7 @@ mod imp {
                             key.0,
                             i,
                             Some(windows::core::PWSTR(name.as_mut_ptr())),
-                            &mut len,
+                            &raw mut len,
                             None,
                             None,
                             None,

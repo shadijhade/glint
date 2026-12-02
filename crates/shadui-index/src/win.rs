@@ -176,7 +176,7 @@ pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
         GetVolumeInformationW(
             PCWSTR(root.as_ptr()),
             None,
-            Some(&mut serial),
+            Some(&raw mut serial),
             None,
             None,
             Some(&mut name),
@@ -209,7 +209,7 @@ impl Drop for LocalMemory {
 fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
     let mut token = HANDLE::default();
     // SAFETY: the process's own pseudo-handle; `token` is a local the call writes.
-    unsafe { OpenProcessToken(GetCurrentProcess(), access, &mut token) }.map_err(os_error)?;
+    unsafe { OpenProcessToken(GetCurrentProcess(), access, &raw mut token) }.map_err(os_error)?;
     Ok(Handle(token))
 }
 
@@ -225,9 +225,10 @@ pub fn enable_privilege(name: &str) -> io::Result<()> {
     let privilege = &mut privileges.Privileges[0];
     privilege.Attributes = SE_PRIVILEGE_ENABLED;
     // SAFETY: `name` ends in a NUL and outlives the call, and the LUID is a local.
-    unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &mut privilege.Luid) }.map_err(os_error)?;
+    unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &raw mut privilege.Luid) }
+        .map_err(os_error)?;
     // SAFETY: `token` is open, and `privileges` is a local that holds the one privilege it counts.
-    unsafe { AdjustTokenPrivileges(token.0, false, Some(&privileges), 0, None, None) }.map_err(os_error)
+    unsafe { AdjustTokenPrivileges(token.0, false, Some(&raw const privileges), 0, None, None) }.map_err(os_error)
 }
 
 /// Whether this process runs with an administrator's full token (after the UAC prompt).
@@ -243,9 +244,9 @@ pub fn is_elevated() -> bool {
         GetTokenInformation(
             token.0,
             TokenElevation,
-            Some(&mut elevation as *mut _ as *mut _),
+            Some((&raw mut elevation).cast()),
             size_of::<TOKEN_ELEVATION>() as u32,
-            &mut len,
+            &raw mut len,
         )
     };
     ok.is_ok() && elevation.TokenIsElevated != 0
@@ -258,7 +259,7 @@ pub fn is_elevated() -> bool {
 unsafe fn sid_string(sid: PSID) -> io::Result<String> {
     let mut text = PWSTR::null();
     // SAFETY: `sid` is valid by this function's contract, and `text` is a local the call writes.
-    unsafe { ConvertSidToStringSidW(sid, &mut text) }.map_err(os_error)?;
+    unsafe { ConvertSidToStringSidW(sid, &raw mut text) }.map_err(os_error)?;
     let _memory = LocalMemory(text.0.cast());
     // SAFETY: the call succeeded, so `text` ends in a NUL. `_memory` frees it after this.
     unsafe { text.to_string() }.map_err(|_| io::Error::other("unreadable SID"))
@@ -287,7 +288,7 @@ pub fn current_user_sid() -> io::Result<String> {
             TokenUser,
             Some((&raw mut info).cast()),
             size_of::<TokenUserAndSid>() as u32,
-            &mut len,
+            &raw mut len,
         )
     }
     .map_err(os_error)?;
@@ -308,7 +309,7 @@ impl Sid {
         let text = wide(text);
         let mut sid = PSID::default();
         // SAFETY: `text` ends in a NUL and outlives the call, and `sid` is a local the call writes.
-        unsafe { ConvertStringSidToSidW(PCWSTR(text.as_ptr()), &mut sid) }.map_err(os_error)?;
+        unsafe { ConvertStringSidToSidW(PCWSTR(text.as_ptr()), &raw mut sid) }.map_err(os_error)?;
         Ok(Sid(LocalMemory(sid.0)))
     }
 
@@ -337,7 +338,12 @@ impl SecurityDescriptor {
         let mut sd = PSECURITY_DESCRIPTOR::default();
         // SAFETY: `sddl` ends in a NUL and outlives the call, and `sd` is a local the call writes.
         unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(sddl.as_ptr()), SDDL_REVISION_1, &mut sd, None)
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                PCWSTR(sddl.as_ptr()),
+                SDDL_REVISION_1,
+                &raw mut sd,
+                None,
+            )
         }
         .map_err(os_error)?;
         Ok(SecurityDescriptor(LocalMemory(sd.0)))
@@ -364,11 +370,11 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
             handle,
             SE_KERNEL_OBJECT,
             OWNER_SECURITY_INFORMATION,
-            Some(&mut owner),
+            Some(&raw mut owner),
             None,
             None,
             None,
-            Some(&mut sd),
+            Some(&raw mut sd),
         )
     };
     if err != ERROR_SUCCESS {
@@ -428,7 +434,7 @@ impl Key {
                 REG_OPTION_NON_VOLATILE,
                 access,
                 None,
-                &mut key,
+                &raw mut key,
                 None,
             )
         })?;
@@ -443,8 +449,18 @@ impl Key {
             let buf = buf.map(|buf| buf.as_mut_ptr().cast());
             // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call. `len` is the
             // buffer's size in bytes. Without a buffer, the call only writes the value's size to `len`.
-            reg(unsafe { RegGetValueW(self.0, None, PCWSTR(name.as_ptr()), types, None, buf, Some(&mut len)) })
-                .map(|()| len as usize)
+            reg(unsafe {
+                RegGetValueW(
+                    self.0,
+                    None,
+                    PCWSTR(name.as_ptr()),
+                    types,
+                    None,
+                    buf,
+                    Some(&raw mut len),
+                )
+            })
+            .map(|()| len as usize)
         };
         let mut buf = vec![0u16; read(None)?.div_ceil(2)];
         let len = read(Some(&mut buf))?;
@@ -576,7 +592,7 @@ mod tests {
         reg(unsafe {
             RegLoadAppKeyW(
                 PCWSTR(file.as_ptr()),
-                &mut hive,
+                &raw mut hive,
                 (KEY_READ | KEY_WRITE).0,
                 REG_PROCESS_APPKEY,
                 None,

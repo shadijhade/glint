@@ -499,7 +499,7 @@ pub fn data_format(entry: &FileEntry) -> Option<DataFormat> {
 
 /// False for extensions we know nothing about (the preview tries those as text).
 pub fn is_known_type(entry: &FileEntry) -> bool {
-    !std::ptr::eq(kind_of(entry), &GENERIC)
+    !std::ptr::eq(kind_of(entry), &raw const GENERIC)
 }
 
 /// A file's color group on the disk-usage map.

@@ -55,7 +55,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
         MFStartup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
         let result = (|| -> Result<VideoFrames, Error> {
             let mut attributes = None;
-            MFCreateAttributes(&mut attributes, 1).map_err(failed("Media Foundation"))?;
+            MFCreateAttributes(&raw mut attributes, 1).map_err(failed("Media Foundation"))?;
             let attributes = attributes.ok_or(Error::NoAttributes)?;
             // Decoded straight to RGB, whatever the video's own format.
             attributes
@@ -103,7 +103,14 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
                 for _ in 0..8 {
                     let (mut flags, mut stamp, mut sample) = (0u32, 0i64, None);
                     if reader
-                        .ReadSample(stream, 0, None, Some(&mut flags), Some(&mut stamp), Some(&mut sample))
+                        .ReadSample(
+                            stream,
+                            0,
+                            None,
+                            Some(&raw mut flags),
+                            Some(&raw mut stamp),
+                            Some(&raw mut sample),
+                        )
                         .is_err()
                     {
                         break;
@@ -121,7 +128,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
                         let buffer = sample.ConvertToContiguousBuffer().map_err(failed("Media Foundation"))?;
                         let (mut at, mut len) = (std::ptr::null_mut(), 0u32);
                         buffer
-                            .Lock(&mut at, None, Some(&mut len))
+                            .Lock(&raw mut at, None, Some(&raw mut len))
                             .map_err(failed("Media Foundation"))?;
                         let data = std::slice::from_raw_parts(at, len as usize);
                         let scaled = scale(data, src_w, src_h, stride, out_w, out_h);

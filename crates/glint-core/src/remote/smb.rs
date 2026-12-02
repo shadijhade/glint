@@ -498,7 +498,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
     let remote = HSTRING::from(share);
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
-        lpRemoteName: PWSTR(remote.as_ptr() as *mut u16),
+        lpRemoteName: PWSTR(remote.as_ptr().cast_mut()),
         ..Default::default()
     };
     let (user_w, password_w) = (HSTRING::from(user), HSTRING::from(password));
@@ -514,7 +514,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
         PCWSTR(password_w.as_ptr())
     };
     // SAFETY: the strings live through the call, and the structure is read only during it.
-    unsafe { WNetAddConnection2W(&resource, password_arg, user_arg, CONNECT_TEMPORARY) }.0
+    unsafe { WNetAddConnection2W(&raw const resource, password_arg, user_arg, CONNECT_TEMPORARY) }.0
 }
 
 /// Signs out of `share`'s deviceless connections in this session; a drive letter mapped to it stays, and so does
@@ -891,7 +891,14 @@ fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     let mut mac = [0u8; 8];
     let mut length = mac.len() as u32;
     // SAFETY: the buffer and its length live through the call, which writes at most `length` bytes.
-    let status = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, mac.as_mut_ptr().cast(), &mut length) };
+    let status = unsafe {
+        SendARP(
+            u32::from_ne_bytes(ip.octets()),
+            0,
+            mac.as_mut_ptr().cast(),
+            &raw mut length,
+        )
+    };
     let card: [u8; 6] = mac[..6].try_into().ok()?;
     (status == 0 && length >= 6 && card != [0; 6]).then_some(card)
 }

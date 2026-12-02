@@ -115,7 +115,7 @@ mod imp {
             loop {
                 let mut batch: [Option<IShellItem>; 32] = Default::default();
                 let mut fetched = 0u32;
-                items.Next(&mut batch, Some(&mut fetched))?;
+                items.Next(&mut batch, Some(&raw mut fetched))?;
                 if fetched == 0 {
                     break;
                 }
@@ -138,7 +138,7 @@ mod imp {
                 cbSize: size_of::<SHQUERYRBINFO>() as u32,
                 ..Default::default()
             };
-            if SHQueryRecycleBinW(PCWSTR::null(), &mut info).is_ok() {
+            if SHQueryRecycleBinW(PCWSTR::null(), &raw mut info).is_ok() {
                 info.i64NumItems
             } else {
                 -1

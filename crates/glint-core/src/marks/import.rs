@@ -391,7 +391,14 @@ fn serial_root(serial: u32) -> Option<String> {
             // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns, and `found` is a
             // local the call writes.
             let read = unsafe {
-                GetVolumeInformationW(&HSTRING::from(root.as_str()), None, Some(&mut found), None, None, None)
+                GetVolumeInformationW(
+                    &HSTRING::from(root.as_str()),
+                    None,
+                    Some(&raw mut found),
+                    None,
+                    None,
+                    None,
+                )
             };
             read.is_ok() && found == serial
         })

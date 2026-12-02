@@ -110,23 +110,23 @@ pub(crate) mod secrets {
         let blob = secret.as_bytes().to_vec();
         let credential = CREDENTIALW {
             Type: CRED_TYPE_GENERIC,
-            TargetName: PWSTR(target.as_ptr() as *mut u16),
+            TargetName: PWSTR(target.as_ptr().cast_mut()),
             CredentialBlobSize: blob.len() as u32,
-            CredentialBlob: blob.as_ptr() as *mut u8,
+            CredentialBlob: blob.as_ptr().cast_mut(),
             Persist: CRED_PERSIST_LOCAL_MACHINE,
-            UserName: PWSTR(user.as_ptr() as *mut u16),
+            UserName: PWSTR(user.as_ptr().cast_mut()),
             ..Default::default()
         };
         // SAFETY: `target`, `user` and `blob` outlive the call, which copies them: the two names end in a NUL and the
         // blob goes with its length. The `*mut` casts are what the structure asks for; `CredWriteW` only reads.
-        unsafe { CredWriteW(&credential, 0) }.map_err(WindowsError::from)
+        unsafe { CredWriteW(&raw const credential, 0) }.map_err(WindowsError::from)
     }
 
     pub fn read_target(target: &str) -> Option<String> {
         let mut found: *mut CREDENTIALW = std::ptr::null_mut();
         // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns; `found` is a local the
         // call writes.
-        unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut found) }.ok()?;
+        unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &raw mut found) }.ok()?;
         // SAFETY: `CredReadW` succeeded, so `found` points to a credential Windows allocated, valid until `CredFree`
         // below.
         let credential = unsafe { &*found };

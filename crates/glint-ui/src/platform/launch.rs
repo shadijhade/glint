@@ -291,7 +291,7 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
         _ => return None,
     };
     // SAFETY: `id` is a valid known-folder GUID; the returned buffer is read once and freed with CoTaskMemFree.
-    let pwstr = unsafe { SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None) }.ok()?;
+    let pwstr = unsafe { SHGetKnownFolderPath(&raw const id, KF_FLAG_DEFAULT, None) }.ok()?;
     // SAFETY: `pwstr` is the NUL-terminated string Windows just returned.
     let text = unsafe { pwstr.to_string() }.ok();
     // SAFETY: the buffer came from SHGetKnownFolderPath, which documents CoTaskMemFree for it; not used again.
@@ -349,7 +349,7 @@ pub fn hand_to_explorer(items: &[String]) {
             ..Default::default()
         };
         // SAFETY: `info` is fully initialised and `file` (the string `lpFile` points to) outlives the call.
-        let _ = unsafe { ShellExecuteExW(&mut info) };
+        let _ = unsafe { ShellExecuteExW(&raw mut info) };
     }
     if com.is_ok() {
         // SAFETY: CoInitializeEx succeeded on this thread above.
@@ -731,7 +731,7 @@ fn listen(
             ..Default::default()
         };
         // Zero means it failed; a second endpoint in this process finds the class there already.
-        RegisterClassW(&class);
+        RegisterClassW(&raw const class);
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
             LISTENER_CLASS,
@@ -773,9 +773,9 @@ fn listen(
     let mut message = MSG::default();
     // SAFETY: the standard message loop on the thread that owns the window; ends on WM_QUIT (0) or an error (-1).
     unsafe {
-        while GetMessageW(&mut message, None, 0, 0).0 > 0 {
-            let _ = TranslateMessage(&message);
-            DispatchMessageW(&message);
+        while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
+            let _ = TranslateMessage(&raw const message);
+            DispatchMessageW(&raw const message);
         }
     }
     lock(&SINKS).retain(|(handle, _)| *handle != raw);
@@ -853,10 +853,10 @@ fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &
             window,
             WM_COPYDATA,
             Default::default(),
-            windows::Win32::Foundation::LPARAM(&data as *const COPYDATASTRUCT as isize),
+            windows::Win32::Foundation::LPARAM(&raw const data as isize),
             SMTO_ABORTIFHUNG,
             3000,
-            Some(&mut answer),
+            Some(&raw mut answer),
         )
     };
     sent.0 != 0 && answer == 1
@@ -886,7 +886,7 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
         if let Some(window) = find_listener(name) {
             let mut process = 0u32;
             // SAFETY: `process` is a valid out-pointer for the call.
-            unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+            unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
             // The running copy may bring its window forward for this launch.
             // SAFETY: plain call; failure only means no permission was granted.
             let _ = unsafe { AllowSetForegroundWindow(process) };

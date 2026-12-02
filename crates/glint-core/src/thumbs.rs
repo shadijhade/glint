@@ -870,7 +870,7 @@ pub(crate) mod win {
                 &item,
                 size,
                 WTS_EXTRACTINPROC | WTS_SCALETOREQUESTEDSIZE,
-                Some(&mut shared),
+                Some(&raw mut shared),
                 None,
                 None,
             )?;
@@ -1010,7 +1010,7 @@ pub(crate) mod win {
                 &HSTRING::from(assoc),
                 &HSTRING::from(THUMBNAIL_PROVIDER),
                 Some(PWSTR(buf.as_mut_ptr())),
-                &mut len,
+                &raw mut len,
             )
         };
         hr.is_ok()
@@ -1033,8 +1033,8 @@ pub(crate) mod win {
                 &HSTRING::from("ProgId"),
                 RRF_RT_REG_SZ,
                 None,
-                Some(buf.as_mut_ptr() as *mut _),
-                Some(&mut bytes),
+                Some(buf.as_mut_ptr().cast()),
+                Some(&raw mut bytes),
             )
         };
         // A name too long for the buffer fails with the length it needs, so it's read only once found.
@@ -1060,7 +1060,7 @@ pub(crate) mod win {
             if GetObjectW(
                 HGDIOBJ(bitmap.0),
                 size_of::<BITMAP>() as i32,
-                Some(&mut info as *mut _ as *mut _),
+                Some((&raw mut info).cast()),
             ) == 0
             {
                 return None;
@@ -1103,8 +1103,8 @@ pub(crate) mod win {
                     bitmap,
                     0,
                     height as u32,
-                    Some(bgra.as_mut_ptr() as *mut _),
-                    &mut header,
+                    Some(bgra.as_mut_ptr().cast()),
+                    &raw mut header,
                     DIB_RGB_COLORS,
                 )
             });

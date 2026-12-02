@@ -30,7 +30,14 @@ pub fn has_streams(path: &std::path::Path) -> bool {
     let mut flags = 0u32;
     // SAFETY: the handle is open for the call and the flags are a live local.
     let asked = unsafe {
-        GetVolumeInformationByHandleW(HANDLE(file.as_raw_handle()), None, None, None, Some(&mut flags), None)
+        GetVolumeInformationByHandleW(
+            HANDLE(file.as_raw_handle()),
+            None,
+            None,
+            None,
+            Some(&raw mut flags),
+            None,
+        )
     };
     asked.is_ok() && flags & FILE_NAMED_STREAMS != 0
 }

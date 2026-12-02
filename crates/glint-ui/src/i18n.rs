@@ -71,7 +71,9 @@ fn os_languages() -> Vec<String> {
     let mut count = 0u32;
     let mut len = 0u32;
     // SAFETY: the first call only asks how many UTF-16 units the list needs (`len`); null is allowed for that.
-    if unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut len) }.is_err() || len == 0 {
+    if unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &raw mut count, None, &raw mut len) }.is_err()
+        || len == 0
+    {
         return Vec::new();
     }
     let mut buffer = vec![0u16; len as usize];
@@ -79,9 +81,9 @@ fn os_languages() -> Vec<String> {
     if unsafe {
         GetUserPreferredUILanguages(
             MUI_LANGUAGE_NAME,
-            &mut count,
+            &raw mut count,
             Some(PWSTR(buffer.as_mut_ptr())),
-            &mut len,
+            &raw mut len,
         )
     }
     .is_err()

@@ -158,7 +158,8 @@ impl Volume {
         let mut read = 0;
         // SAFETY: the volume isn't opened for overlapped I/O, so the read is over when the call returns: `overlapped`
         // only says where to read. The buffer goes as a slice and `read` is a local.
-        unsafe { ReadFile(self.handle.0, Some(buf), Some(&mut read), Some(&mut overlapped)) }.map_err(os_error)?;
+        unsafe { ReadFile(self.handle.0, Some(buf), Some(&raw mut read), Some(&raw mut overlapped)) }
+            .map_err(os_error)?;
         if read as usize != buf.len() {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
@@ -693,7 +694,7 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
 unsafe fn as_bytes_mut<T>(value: &mut T) -> &mut [u8] {
     // SAFETY: the bytes are `value`'s own, borrowed for as long as it is; by this function's contract every one of
     // them is initialized, and whatever is written to them leaves a valid `T`.
-    unsafe { std::slice::from_raw_parts_mut(value as *mut T as *mut u8, size_of::<T>()) }
+    unsafe { std::slice::from_raw_parts_mut(std::ptr::from_mut::<T>(value).cast::<u8>(), size_of::<T>()) }
 }
 
 /// For an [`ioctl`] that takes no input.
@@ -710,11 +711,11 @@ fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) ->
         DeviceIoControl(
             handle.0,
             code,
-            input.map(|input| (input as *const I).cast()),
+            input.map(|input| std::ptr::from_ref::<I>(input).cast()),
             input.map_or(0, |_| size_of::<I>() as u32),
             (!output.is_empty()).then_some(output.as_mut_ptr().cast()),
             output.len() as u32,
-            Some(&mut returned),
+            Some(&raw mut returned),
             None,
         )
     }

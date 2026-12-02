@@ -1322,7 +1322,7 @@ impl StatusLine {
                 LPARAM(buffer.as_mut_ptr() as isize),
                 SMTO_ABORTIFHUNG,
                 1000,
-                Some(&mut length),
+                Some(&raw mut length),
             );
             let prefix = String::from_utf16_lossy(&buffer[..length.min(buffer.len())]);
             Some(StatusLine {

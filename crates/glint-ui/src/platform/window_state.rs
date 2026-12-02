@@ -537,7 +537,7 @@ mod imp {
             ..Default::default()
         };
         // SAFETY: `placement` is a valid WINDOWPLACEMENT with its length set; a stale handle just fails.
-        unsafe { GetWindowPlacement(hwnd, &mut placement) }
+        unsafe { GetWindowPlacement(hwnd, &raw mut placement) }
             .ok()
             .map(|_| placement)
     }
@@ -557,7 +557,7 @@ mod imp {
                 ..Default::default()
             };
             // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-            if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+            if unsafe { GetMonitorInfoW(monitor, &raw mut info) }.as_bool() {
                 let w = info.rcWork;
                 let primary = info.dwFlags & MONITOR_PRIMARY != 0;
                 list.push((
@@ -574,7 +574,7 @@ mod imp {
         }
         let mut list: Vec<(bool, Rect)> = Vec::new();
         // SAFETY: the callback only touches `list`, which outlives the call.
-        let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&mut list as *mut _ as isize)) };
+        let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&raw mut list as isize)) };
         list.sort_by_key(|(primary, _)| !*primary);
         list.into_iter().map(|(_, rect)| rect).collect()
     }
@@ -599,7 +599,7 @@ mod imp {
                     bottom: rect.bottom,
                 };
                 // SAFETY: `placement` came from GetWindowPlacement with its fields updated.
-                if unsafe { SetWindowPlacement(hwnd, &placement) }.is_ok() && !visible {
+                if unsafe { SetWindowPlacement(hwnd, &raw const placement) }.is_ok() && !visible {
                     super::MAXIMIZE.store(maximized, std::sync::atomic::Ordering::SeqCst);
                 }
             }
@@ -612,7 +612,7 @@ mod imp {
         let size = size.or_else(|| {
             let mut rect = RECT::default();
             // SAFETY: `rect` is a valid out pointer.
-            unsafe { GetWindowRect(hwnd, &mut rect) }
+            unsafe { GetWindowRect(hwnd, &raw mut rect) }
                 .ok()
                 .map(|_| (rect.right - rect.left, rect.bottom - rect.top))
         });
@@ -635,7 +635,7 @@ mod imp {
     fn fit(hwnd: HWND) {
         let mut rect = RECT::default();
         // SAFETY: `rect` is a valid out pointer.
-        if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+        if unsafe { GetWindowRect(hwnd, &raw mut rect) }.is_err() {
             return;
         }
         let mut info = MONITORINFO {
@@ -643,7 +643,7 @@ mod imp {
             ..Default::default()
         };
         // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-        if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool() {
+        if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &raw mut info) }.as_bool() {
             return;
         }
         let work = info.rcWork;
@@ -696,8 +696,8 @@ mod imp {
                 &name,
                 RRF_RT_REG_DWORD,
                 None,
-                Some((&mut data as *mut u32).cast()),
-                Some(&mut size),
+                Some((&raw mut data).cast()),
+                Some(&raw mut size),
             )
         };
         status.is_ok().then_some(data)
@@ -817,7 +817,11 @@ mod imp {
                 let list: ICustomDestinationList =
                     CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER).map_err(|e| e.message())?;
                 let mut slots = 0u32;
-                let removed = removed(&list.BeginList::<IObjectArray>(&mut slots).map_err(|e| e.message())?);
+                let removed = removed(
+                    &list
+                        .BeginList::<IObjectArray>(&raw mut slots)
+                        .map_err(|e| e.message())?,
+                );
 
                 if let Ok(tasks) =
                     CoCreateInstance::<_, IObjectCollection>(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)
@@ -1049,7 +1053,7 @@ mod imp {
         unsafe {
             let dc = CreateCompatibleDC(None);
             let mut bits = std::ptr::null_mut();
-            let Ok(bitmap) = CreateDIBSection(Some(dc), &top_down(size), DIB_RGB_COLORS, &mut bits, None, 0) else {
+            let Ok(bitmap) = CreateDIBSection(Some(dc), &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0) else {
                 let _ = DeleteDC(dc);
                 return None;
             };
@@ -1088,7 +1092,7 @@ mod imp {
                     DrawTextW(
                         dc,
                         &mut [glyph],
-                        &mut rect,
+                        &raw mut rect,
                         DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
                     drawn = true;
@@ -1141,8 +1145,8 @@ mod imp {
         // deleted after the icon has copied them.
         unsafe {
             let mut bits = std::ptr::null_mut();
-            let color = CreateDIBSection(None, &top_down(size), DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
-            std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, pixels.len());
+            let color = CreateDIBSection(None, &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0).ok()?;
+            std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u8>(), pixels.len());
             let mask = CreateBitmap(size, size, 1, 1, None);
             let icon = CreateIconIndirect(&ICONINFO {
                 fIcon: true.into(),

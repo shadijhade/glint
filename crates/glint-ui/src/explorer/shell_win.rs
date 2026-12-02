@@ -38,7 +38,7 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
         fn of(path: &str) -> Option<Pidl> {
             let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
             // SAFETY: parsing a path into an item ID list, which the shell allocates; it is freed on drop.
-            unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &mut pidl, 0, None) }
+            unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &raw mut pidl, 0, None) }
                 .ok()
                 .filter(|()| !pidl.is_null())
                 .map(|()| Pidl(pidl))
@@ -68,8 +68,10 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
                 return unsafe { SHOpenFolderAndSelectItems(folder.0, None, 0) }.map_err(|e| e.message());
             }
             // SAFETY: each item's last ID is a child of the folder, valid while its owner (`items`) lives.
-            let children: Vec<*const ITEMIDLIST> =
-                items.iter().map(|item| unsafe { ILFindLastID(item.0) as _ }).collect();
+            let children: Vec<*const ITEMIDLIST> = items
+                .iter()
+                .map(|item| unsafe { ILFindLastID(item.0).cast_const() })
+                .collect();
             // SAFETY: the folder's list and the children are valid for the call.
             unsafe { SHOpenFolderAndSelectItems(folder.0, Some(&children), 0) }.map_err(|e| e.message())
         })();

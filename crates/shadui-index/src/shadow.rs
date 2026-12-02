@@ -133,7 +133,7 @@ mod imp {
                 loop {
                     let mut props = [VSS_OBJECT_PROP::default()];
                     let mut fetched = 0u32;
-                    if found.Next(&mut props, &mut fetched).is_err() || fetched == 0 {
+                    if found.Next(&mut props, &raw mut fetched).is_err() || fetched == 0 {
                         break;
                     }
                     if props[0].Type != VSS_OBJECT_SNAPSHOT {
@@ -211,7 +211,7 @@ mod imp {
         let mut len = 0u32;
         let name = wide(volume);
         // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
-        if unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &mut len) }.is_err() {
+        if unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &raw mut len) }.is_err() {
             return String::new();
         }
         // Zero-ended paths, then an empty one.
@@ -276,12 +276,12 @@ mod imp {
             };
             let attributes = OBJECT_ATTRIBUTES {
                 Length: std::mem::size_of::<OBJECT_ATTRIBUTES>() as u32,
-                ObjectName: &name,
+                ObjectName: &raw const name,
                 Attributes: OBJ_CASE_INSENSITIVE,
                 ..Default::default()
             };
             let mut dir = HANDLE::default();
-            if NtOpenDirectoryObject(&mut dir, DIRECTORY_QUERY, &attributes).is_err() {
+            if NtOpenDirectoryObject(&raw mut dir, DIRECTORY_QUERY, &raw const attributes).is_err() {
                 return out;
             }
             // 64 KB, 8-byte aligned: the entries, a zeroed one, then their names.
@@ -295,14 +295,14 @@ mod imp {
                     (buffer.len() * 8) as u32,
                     false,
                     restart,
-                    &mut context,
+                    &raw mut context,
                     None,
                 );
                 restart = false;
                 if status.is_err() {
                     break;
                 }
-                let entries = buffer.as_ptr() as *const DirectoryEntry;
+                let entries = buffer.as_ptr().cast::<DirectoryEntry>();
                 // The buffer's own ends: no entry and no name is read outside them, whatever the entries say.
                 let (start, end) = (buffer.as_ptr() as usize, buffer.as_ptr() as usize + buffer.len() * 8);
                 for i in 0..buffer.len() * 8 / size_of::<DirectoryEntry>() {

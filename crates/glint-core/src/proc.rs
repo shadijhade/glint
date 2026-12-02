@@ -308,7 +308,7 @@ impl Job {
             SetInformationJobObject(
                 job.0,
                 JobObjectExtendedLimitInformation,
-                &info as *const _ as *const _,
+                (&raw const info).cast(),
                 std::mem::size_of_val(&info) as u32,
             )?;
             Ok(job)
@@ -327,7 +327,7 @@ impl Job {
             SetInformationJobObject(
                 job.0,
                 JobObjectExtendedLimitInformation,
-                &info as *const _ as *const _,
+                (&raw const info).cast(),
                 std::mem::size_of_val(&info) as u32,
             )?;
             Ok(job)
@@ -395,7 +395,7 @@ mod tests {
             windows::Win32::System::JobObjects::IsProcessInJob(
                 windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
                 Some(job.0),
-                &mut inside,
+                &raw mut inside,
             )
         };
         let _ = child.kill();

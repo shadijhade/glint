@@ -143,7 +143,7 @@ mod imp {
         let thread = unsafe { GetCurrentThreadId() } as i32;
         let empty = VARIANT::default();
         // SAFETY: both locations are valid VARIANTs that outlive the call.
-        let pending = unsafe { windows.RegisterPending(thread, &location.0, &empty, SWC_BROWSER) }?;
+        let pending = unsafe { windows.RegisterPending(thread, &raw const location.0, &raw const empty, SWC_BROWSER) }?;
         let dispatch: IDispatch = stand.cast()?;
         // Handles fit in 32 bits (HandleToLong), as Register takes them.
         let handle = window.0.0 as isize as i32;
@@ -157,7 +157,7 @@ mod imp {
             }
         };
         // SAFETY: the cookie Register gave, and a valid location.
-        let _ = unsafe { windows.OnNavigate(cookie, &location.0) };
+        let _ = unsafe { windows.OnNavigate(cookie, &raw const location.0) };
         let hold_ms = u32::try_from(hold.as_millis()).unwrap_or(u32::MAX).max(1);
         // SAFETY: a timer on our own window, set from its thread.
         unsafe { SetTimer(Some(window.0), HOLD_TIMER, hold_ms, None) };
@@ -177,9 +177,9 @@ mod imp {
         let mut message = MSG::default();
         // SAFETY: the message loop of the thread that owns the window; ends on WM_QUIT (0) or an error (-1).
         unsafe {
-            while GetMessageW(&mut message, None, 0, 0).0 > 0 {
-                let _ = TranslateMessage(&message);
-                DispatchMessageW(&message);
+            while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
+                let _ = TranslateMessage(&raw const message);
+                DispatchMessageW(&raw const message);
             }
         }
     }
@@ -226,7 +226,7 @@ mod imp {
                     ..Default::default()
                 };
                 // Zero when an earlier stand-in in this process registered it already.
-                RegisterClassW(&class);
+                RegisterClassW(&raw const class);
                 CreateWindowExW(
                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                     CLASS,
@@ -266,7 +266,7 @@ mod imp {
             let mut pidl = std::ptr::null_mut();
             // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
             // an ID list that `Pidl` frees.
-            unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &mut pidl, 0, None) }?;
+            unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &raw mut pidl, 0, None) }?;
             if pidl.is_null() {
                 return Err(E_POINTER.into());
             }
@@ -306,7 +306,7 @@ mod imp {
     impl Drop for Location {
         fn drop(&mut self) {
             // SAFETY: the VARIANT InitVariantFromBuffer filled in, cleared once.
-            let _ = unsafe { VariantClear(&mut self.0) };
+            let _ = unsafe { VariantClear(&raw mut self.0) };
         }
     }
 
@@ -723,16 +723,16 @@ mod tests {
             SHParseDisplayName(
                 &HSTRING::from(folder_text.as_str()),
                 None::<&IBindCtx>,
-                &mut dir_pidl,
+                &raw mut dir_pidl,
                 0,
                 None,
             )
             .unwrap();
             let mut file_pidl = std::ptr::null_mut();
             let file_text = HSTRING::from(file.to_string_lossy().as_ref());
-            SHParseDisplayName(&file_text, None::<&IBindCtx>, &mut file_pidl, 0, None).unwrap();
+            SHParseDisplayName(&file_text, None::<&IBindCtx>, &raw mut file_pidl, 0, None).unwrap();
             let child = ILFindLastID(file_pidl);
-            SHOpenFolderAndSelectItems(dir_pidl, Some(&[child as *const _]), 0).unwrap();
+            SHOpenFolderAndSelectItems(dir_pidl, Some(&[child.cast_const()]), 0).unwrap();
             CoTaskMemFree(Some(dir_pidl as *const _));
             CoTaskMemFree(Some(file_pidl as *const _));
         }

@@ -395,10 +395,10 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         NetShareEnum(
             PCWSTR(name.as_ptr()),
             1,
-            &mut buffer,
+            &raw mut buffer,
             MAX_PREFERRED_LENGTH,
-            &mut read,
-            &mut total,
+            &raw mut read,
+            &raw mut total,
             None,
         )
     };
@@ -934,7 +934,7 @@ mod win {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
                 FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
+                (&raw mut data).cast(),
                 FindExSearchNameMatch,
                 None,
                 FIND_FIRST_EX_LARGE_FETCH,
@@ -964,7 +964,7 @@ mod win {
                 ));
             }
             // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-            if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
+            if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
@@ -991,7 +991,7 @@ mod win {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
                 FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
+                (&raw mut data).cast(),
                 FindExSearchNameMatch,
                 None,
                 FIND_FIRST_EX_LARGE_FETCH,
@@ -1019,7 +1019,7 @@ mod win {
                 counts.add(is_dir, size);
             }
             // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-            if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
+            if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
@@ -1045,7 +1045,7 @@ mod win {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
                 FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
+                (&raw mut data).cast(),
                 FindExSearchLimitToDirectories,
                 None,
                 FIND_FIRST_EX_LARGE_FETCH,
@@ -1074,7 +1074,7 @@ mod win {
                 }
             }
             // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-            if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
+            if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
@@ -1101,7 +1101,7 @@ mod win {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
                 FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
+                (&raw mut data).cast(),
                 FindExSearchLimitToDirectories,
                 None,
                 FIND_FIRST_EX_LARGE_FETCH,
@@ -1129,7 +1129,7 @@ mod win {
                 break;
             }
             // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-            if unsafe { FindNextFileW(handle, &mut data) }.is_err() {
+            if unsafe { FindNextFileW(handle, &raw mut data) }.is_err() {
                 found = Some(false);
                 break;
             }
@@ -1151,7 +1151,7 @@ mod win {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
                 FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
+                (&raw mut data).cast(),
                 FindExSearchNameMatch,
                 None,
                 Default::default(),
@@ -1182,14 +1182,7 @@ mod win {
         let wide = wide(path);
         // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
         // structure `GetFileExInfoStandard` fills.
-        unsafe {
-            GetFileAttributesExW(
-                PCWSTR(wide.as_ptr()),
-                GetFileExInfoStandard,
-                &mut data as *mut _ as *mut _,
-            )
-        }
-        .ok()?;
+        unsafe { GetFileAttributesExW(PCWSTR(wide.as_ptr()), GetFileExInfoStandard, (&raw mut data).cast()) }.ok()?;
         let size = ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64;
         Some((
             entry(
@@ -1275,7 +1268,7 @@ fn wsl_distros() -> Vec<Drive> {
     let mut root = HKEY::default();
     // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `root` is a local the
     // call writes.
-    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(lxss), None, KEY_READ, &mut root) }.is_err() {
+    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(lxss), None, KEY_READ, &raw mut root) }.is_err() {
         return Vec::new();
     }
     let mut distros = Vec::new();
@@ -1283,7 +1276,20 @@ fn wsl_distros() -> Vec<Drive> {
         let mut buf = [0u16; 256];
         let mut len = buf.len() as u32;
         // SAFETY: `buf` is 256 units long and `len` says so; `root` was opened above and isn't closed yet.
-        if unsafe { RegEnumKeyExW(root, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
+        if unsafe {
+            RegEnumKeyExW(
+                root,
+                i,
+                Some(PWSTR(buf.as_mut_ptr())),
+                &raw mut len,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .is_err()
+        {
             break;
         }
         let sub = String::from_utf16_lossy(&buf[..len as usize]);
@@ -1335,12 +1341,7 @@ fn drive_info(letter: char) -> Drive {
             _ => "unknown",
         };
         let _ = GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs));
-        let _ = GetDiskFreeSpaceExW(
-            PCWSTR(root.as_ptr()),
-            Some(&mut free as *mut u64),
-            Some(&mut total as *mut u64),
-            None,
-        );
+        let _ = GetDiskFreeSpaceExW(PCWSTR(root.as_ptr()), Some(&raw mut free), Some(&raw mut total), None);
         kind
     };
     let text = |buf: &[u16]| String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
@@ -1351,7 +1352,8 @@ fn drive_info(letter: char) -> Drive {
         let mut remote = [0u16; 512];
         let mut len = remote.len() as u32;
         // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.
-        if unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &mut len) }.is_ok() {
+        if unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &raw mut len) }.is_ok()
+        {
             label = text(&remote);
         }
     }

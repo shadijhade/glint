@@ -61,7 +61,7 @@ fn visible_windows() -> HashSet<isize> {
         let (pid, found) = unsafe { &mut *(state.0 as *mut (u32, HashSet<isize>)) };
         let mut owner = 0;
         // SAFETY: the window handle goes by value, and `owner` is a local the call writes.
-        unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+        unsafe { GetWindowThreadProcessId(window, Some(&raw mut owner)) };
         // SAFETY: the call takes a window handle by value; one whose window is gone answers false.
         if owner == *pid && unsafe { IsWindowVisible(window) }.as_bool() {
             found.insert(window.0 as isize);
@@ -72,7 +72,7 @@ fn visible_windows() -> HashSet<isize> {
     // SAFETY: `state` outlives the call, and `collect` runs only during it, on this thread: the pointer it gets is
     // the only use of `state` meanwhile.
     unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut state as *mut _ as isize));
+        let _ = EnumWindows(Some(collect), LPARAM(&raw mut state as isize));
     }
     state.1
 }
@@ -527,7 +527,7 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
     unsafe {
         let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
-        let ptr = GlobalLock(handle) as *mut u8;
+        let ptr = GlobalLock(handle).cast::<u8>();
         if ptr.is_null() {
             let _ = GlobalFree(Some(handle));
             return Err(Error::OutOfMemory);
@@ -553,7 +553,7 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
     let mut data =
         // SAFETY: `header` is a live `DROPFILES`: five 32-bit fields with no padding between them, read as its own
         // bytes.
-        unsafe { std::slice::from_raw_parts(&header as *const DROPFILES as *const u8, size_of::<DROPFILES>()) }
+        unsafe { std::slice::from_raw_parts((&raw const header).cast::<u8>(), size_of::<DROPFILES>()) }
             .to_vec();
     for path in paths {
         for unit in path.as_os_str().encode_wide().chain(Some(0)) {
@@ -771,7 +771,7 @@ unsafe fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
             pcszClass: PCWSTR::null(),
             oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_EXEC,
         };
-        match SHOpenWithDialog(Some(hwnd(owner)), &info) {
+        match SHOpenWithDialog(Some(hwnd(owner)), &raw const info) {
             Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
             _ => Ok(()),
         }
@@ -798,12 +798,12 @@ pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
             nShow: SW_SHOWNORMAL.0,
             ..Default::default()
         };
-        match ShellExecuteExW(&mut info) {
+        match ShellExecuteExW(&raw mut info) {
             Ok(()) => {
                 // In Windows' recent items, as File Explorer puts what it opens (Windows leaves it out
                 // when it's set not to keep them); not a copy Glint extracted or downloaded to open.
                 if !crate::archive::extract::is_ours(&path) {
-                    SHAddToRecentDocs(SHARD_PATHW.0 as u32, Some(file.as_ptr() as *const _));
+                    SHAddToRecentDocs(SHARD_PATHW.0 as u32, Some(file.as_ptr().cast()));
                 }
                 Ok(None)
             }
@@ -837,7 +837,7 @@ pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
             nShow: SW_SHOWNORMAL.0,
             ..Default::default()
         };
-        match ShellExecuteExW(&mut info) {
+        match ShellExecuteExW(&raw mut info) {
             // Declined at Windows' approval prompt.
             Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
             _ => Ok(()),
@@ -889,7 +889,7 @@ pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<St
             if pidls.iter().any(|p| p.is_null()) {
                 return Err(Error::ItemsNotFound);
             }
-            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
+            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p.cast_const()).collect();
             // The shell's data object carries every format Explorer offers (file list, shell IDs…).
             let data: IDataObject = SHCreateShellItemArrayFromIDLists(&list)
                 .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject))?;
@@ -912,7 +912,7 @@ pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<St
             .to_string())
         })();
         for pidl in pidls.into_iter().filter(|p| !p.is_null()) {
-            ILFree(Some(pidl as *const _));
+            ILFree(Some(pidl.cast_const()));
         }
         dragged
     }
@@ -936,7 +936,7 @@ unsafe fn attach_drag_image(data: &IDataObject, paths: &[PathBuf]) {
         };
         let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);
         if let Some(drag_img) = make_drag_bitmap(first, paths.len())
-            && helper.InitializeFromBitmap(&drag_img, data).is_err()
+            && helper.InitializeFromBitmap(&raw const drag_img, data).is_err()
         {
             let _ = DeleteObject(HGDIOBJ(drag_img.hbmpDragImage.0));
         }
@@ -955,7 +955,7 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
         if GetObjectW(
             HGDIOBJ(bitmap.0),
             size_of::<BITMAP>() as i32,
-            Some(&mut bm as *mut _ as *mut _),
+            Some((&raw mut bm).cast()),
         ) == 0
         {
             return None;
@@ -983,8 +983,8 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
             bitmap,
             0,
             h as u32,
-            Some(bgra.as_mut_ptr() as *mut _),
-            &mut info,
+            Some(bgra.as_mut_ptr().cast()),
+            &raw mut info,
             DIB_RGB_COLORS,
         );
         let _ = DeleteDC(dc);
@@ -1048,14 +1048,14 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
         };
         let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
         let dc = CreateCompatibleDC(None);
-        let dib = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).ok();
+        let dib = CreateDIBSection(Some(dc), &raw const info, DIB_RGB_COLORS, &raw mut bits, None, 0).ok();
         let _ = DeleteDC(dc);
         let dib = dib?;
         if bits.is_null() {
             let _ = DeleteObject(HGDIOBJ(dib.0));
             return None;
         }
-        let canvas = std::slice::from_raw_parts_mut(bits as *mut u8, SIDE * SIDE * 4);
+        let canvas = std::slice::from_raw_parts_mut(bits.cast::<u8>(), SIDE * SIDE * 4);
         draw_drag_card(canvas, SIDE, &icon, iw, ih, count);
 
         Some(SHDRAGIMAGE {
@@ -1267,7 +1267,7 @@ unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, w
             if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
                 return Err(Error::ItemsNotFound);
             }
-            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
+            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p.cast_const()).collect();
             let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
                 .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
             let popup = CreatePopupMenu()?;
@@ -1281,13 +1281,13 @@ unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, w
                 nShow: SW_SHOWNORMAL.0,
                 ..Default::default()
             };
-            let invoked = menu.InvokeCommand(&info);
+            let invoked = menu.InvokeCommand(&raw const info);
             let _ = DestroyMenu(popup);
             Ok(invoked?)
         })();
         for pidl in pidls {
             if !pidl.is_null() {
-                ILFree(Some(pidl as *const _));
+                ILFree(Some(pidl.cast_const()));
             }
         }
         result
@@ -1354,7 +1354,7 @@ pub fn mounts_by_default(path: &Path) -> bool {
             &ext,
             PCWSTR::null(),
             Some(PWSTR(buf.as_mut_ptr())),
-            &mut len,
+            &raw mut len,
         )
     }
     .is_err()
@@ -1417,12 +1417,12 @@ fn attach_disc_image(path: &Path) -> Result<(), Error> {
     // `disk` a local the call writes.
     unsafe {
         OpenVirtualDisk(
-            &storage,
+            &raw const storage,
             &HSTRING::from(path.as_os_str()),
             VIRTUAL_DISK_ACCESS_READ,
             OPEN_VIRTUAL_DISK_FLAG_NONE,
             None,
-            &mut disk,
+            &raw mut disk,
         )
     }
     .ok()?;
@@ -1433,7 +1433,7 @@ fn attach_disc_image(path: &Path) -> Result<(), Error> {
     let flags = ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY | ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME;
     // SAFETY: `disk` was just opened by `OpenVirtualDisk`; `parameters` is a local with its version set, and no
     // security descriptor or `OVERLAPPED` is passed.
-    let attached = unsafe { AttachVirtualDisk(disk, None, flags, 0, Some(&parameters), None) }.ok();
+    let attached = unsafe { AttachVirtualDisk(disk, None, flags, 0, Some(&raw const parameters), None) }.ok();
     // SAFETY: `disk` was opened above and is closed once, here (the disk stays attached: it was asked to outlive
     // the handle).
     let _ = unsafe { CloseHandle(disk) };
