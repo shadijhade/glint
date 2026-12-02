@@ -177,7 +177,7 @@ impl StreamSource {
                 // Uncompressed: the headers are read with a seek over each entry's data.
                 let mut reader = BufReader::with_capacity(64 << 10, file);
                 let mut entries = tar::walk(&mut reader, max_entries, &mut |r: &mut BufReader<File>, n| {
-                    r.seek_relative(n as i64).map(|_| n)
+                    r.seek_relative(n as i64).map(|()| n)
                 })?;
                 // A seek goes past the end without failing: data that would be there is missing.
                 for entry in &mut entries {

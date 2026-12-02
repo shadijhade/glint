@@ -107,7 +107,7 @@ fn set_aside(path: &Path) -> Option<PathBuf> {
         if target.exists() {
             continue;
         }
-        return std::fs::rename(path, &target).ok().map(|_| target);
+        return std::fs::rename(path, &target).ok().map(|()| target);
     }
     None
 }
@@ -263,7 +263,7 @@ impl Saver {
             // Asks the app for its state: the changes are its to hand over now. Without anyone to ask, forgotten.
             let ask = |changed: &mut bool, asked: &mut Option<Instant>| {
                 let sent = asks.upgrade().is_some_and(|asks| {
-                    matches!(asks.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(_)))
+                    matches!(asks.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(())))
                 });
                 *asked = sent.then(Instant::now);
                 *changed = false;

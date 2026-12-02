@@ -552,7 +552,7 @@ fn stand_in_for(
                         ..Request::default()
                     },
                     Heard::Activated => Request::default(),
-                })
+                });
             })
         })
         .collect()
@@ -1374,7 +1374,7 @@ mod tests {
         cx.update(|cx| {
             let seen = events.clone();
             cx.subscribe(&hub, move |_, event: &LaunchEvent, _| {
-                seen.borrow_mut().push(event.clone())
+                seen.borrow_mut().push(event.clone());
             })
             .detach();
             hub.update(cx, |_, cx| {
@@ -1390,7 +1390,7 @@ mod tests {
                         ..Request::default()
                     },
                     cx,
-                )
+                );
             });
         });
         assert_eq!(
@@ -1424,7 +1424,7 @@ mod tests {
         cx.update(|cx| {
             let seen = events.clone();
             cx.subscribe(&hub, move |_, event: &LaunchEvent, _| {
-                seen.borrow_mut().push(event.clone())
+                seen.borrow_mut().push(event.clone());
             })
             .detach();
             hub.update(cx, |_, cx| {

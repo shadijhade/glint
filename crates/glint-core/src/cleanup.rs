@@ -720,7 +720,7 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
                 candidates.push(Candidate {
                     path: hit.path,
                     size: Some(hit.size),
-                })
+                });
             }
         })
     } else {
@@ -966,7 +966,7 @@ fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Erro
     let indexed = if use_index {
         index_search(root, &queries, true, &[], &run.stop, |hit| {
             if !hit.dir {
-                keep(hit.path, hit.size, hit.modified)
+                keep(hit.path, hit.size, hit.modified);
             }
         })
     } else {
@@ -1037,7 +1037,7 @@ fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Rep
     let indexed = if use_index {
         index_search(root, &[query], false, NOT_FOR_BIG, &run.stop, |hit| {
             if !hit.dir {
-                keep(hit.path, hit.size, hit.modified, hit.attrs)
+                keep(hit.path, hit.size, hit.modified, hit.attrs);
             }
         })
     } else {
@@ -1253,7 +1253,7 @@ mod tests {
                 .open(dir.0.join(p))
                 .unwrap()
                 .set_modified(when)
-                .unwrap()
+                .unwrap();
         };
         set("Cargo.toml", days_ago(90));
         set("src/main.rs", days_ago(60));

@@ -1201,7 +1201,7 @@ impl Render for TabStrip {
                             move |bounds, window, cx| {
                                 crate::components::hop::clip_tabs(index as u64, bounds, window, cx);
                             },
-                            |_, _, _, _| (),
+                            |_, (), _, _| (),
                         )
                         .absolute()
                         .inset_0(),
@@ -1228,7 +1228,7 @@ impl Render for TabStrip {
             let pane_button = dual.then(|| {
                 let menu_bounds = self.pane_menu_bounds[index].clone();
                 let click_bounds = menu_bounds.clone();
-                let measure = canvas(move |b, _, _| menu_bounds.set(b), |_, _, _, _| {})
+                let measure = canvas(move |b, _, _| menu_bounds.set(b), |_, (), _, _| {})
                     .absolute()
                     .inset_0();
                 let btn = Button::new(SharedString::from(format!("pane-menu-{index}")))

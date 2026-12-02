@@ -574,8 +574,8 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
         open_clipboard(owner)?;
         let result = EmptyClipboard()
             .map_err(Error::from)
-            .and_then(|_| put(CF_HDROP.0 as u32, &data))
-            .and_then(|_| put(drop_effect, &effect.to_le_bytes()));
+            .and_then(|()| put(CF_HDROP.0 as u32, &data))
+            .and_then(|()| put(drop_effect, &effect.to_le_bytes()));
         let _ = CloseClipboard();
         result
     }

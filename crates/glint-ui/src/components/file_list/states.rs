@@ -47,7 +47,7 @@ impl FileList {
                                             ..Wider::in_scope(scope.clone())
                                         },
                                         cx,
-                                    )
+                                    );
                                 })),
                         )
                         .test_support()
@@ -106,7 +106,7 @@ impl FileList {
                                                     ..Wider::in_scope(scope.clone())
                                                 },
                                                 cx,
-                                            )
+                                            );
                                         }))
                                 }))
                                 .children((!find.skipped.is_empty()).then(|| {
@@ -123,7 +123,7 @@ impl FileList {
                                                 ..Wider::in_scope(scope.clone())
                                             }
                                             .skipping_nothing();
-                                            this.search_again(tab, &query, wider, cx)
+                                            this.search_again(tab, &query, wider, cx);
                                         }))
                                 }))
                                 .children((scope != THIS_PC && !flat).then(|| {
@@ -134,7 +134,7 @@ impl FileList {
                                         .icon(IconName::HardDrive)
                                         .label(t!("Search every drive"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.search_again(tab, &query, Wider::in_scope(THIS_PC), cx)
+                                            this.search_again(tab, &query, Wider::in_scope(THIS_PC), cx);
                                         }))
                                 })),
                         )

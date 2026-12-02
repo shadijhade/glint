@@ -254,8 +254,8 @@ fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mu
                     color: PALETTE[i % 12],
                     was: Vec::new(),
                 })
-                .collect()
-        })
+                .collect();
+        });
     });
     frame(&mut visual);
     assert_eq!(disabled(&mut visual, "settings-button-label-add"), Some(true));
@@ -294,7 +294,7 @@ fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_
     visual.update(|_, cx| {
         let hub = tags::hub(cx);
         cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
-            lock(&log).push(event.paths.clone())
+            lock(&log).push(event.paths.clone());
         })
         .detach();
     });

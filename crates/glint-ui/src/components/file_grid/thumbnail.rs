@@ -1459,7 +1459,7 @@ pub(super) mod tests {
         let viewer = service.entity_id();
 
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         // The icon stays until the picture is in.
         assert!(matches!(
@@ -1473,7 +1473,7 @@ pub(super) mod tests {
         }
         // Showing the same set again asks nothing more.
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         assert_eq!(fake.asked.borrow().len(), 1);
         assert_eq!(fake.asked.borrow()[0].lane, "tab1");
@@ -1522,7 +1522,7 @@ pub(super) mod tests {
         let (mut visual, service) = service(cx, &fake);
         let viewer = EntityId::from(13u64);
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         settle(&mut visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
         // The first ask and MAX_RETRIES more.
@@ -1537,7 +1537,7 @@ pub(super) mod tests {
         let (mut visual, service) = service(cx, &fake);
         let viewer = EntityId::from(7u64);
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         service.update(&mut visual, |t, cx| t.forget_lane("tab1", cx));
         assert_eq!(
@@ -1547,7 +1547,7 @@ pub(super) mod tests {
         assert_eq!(service.read_with(&visual, |t, _| t.pending_count()), 0);
         // The same set shown again is asked for again: the view started over.
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         assert_eq!(fake.asked.borrow().len(), 2);
     }
@@ -1569,7 +1569,7 @@ pub(super) mod tests {
         assert_eq!(pending, Some(0), "the status bar doesn't wait for what nobody sees yet");
         // Asked for again: asked already, so nothing goes out twice.
         service.update(&mut visual, |t, cx| {
-            t.prefetch("tab1", vec![want("C:\\x\\a.jpg"), want("C:\\x\\b.jpg")], cx)
+            t.prefetch("tab1", vec![want("C:\\x\\a.jpg"), want("C:\\x\\b.jpg")], cx);
         });
         assert_eq!(fake.asked.borrow().len(), 2);
         settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
@@ -1588,7 +1588,7 @@ pub(super) mod tests {
         service.update(&mut visual, |t, cx| t.time("tab1", "scope", cx));
         let viewer = EntityId::from(7u64);
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         let asked = fake.asked.borrow().clone();
         assert_eq!(
@@ -1668,7 +1668,7 @@ pub(super) mod tests {
         let entry = file("C:\\x", "a.jpg", 2, 1);
         let viewer = EntityId::from(5u64);
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
         // The tile grows to 128: this size isn't in, the 96 one stands in, filling the new square.
@@ -1726,7 +1726,7 @@ pub(super) mod tests {
         service.update(&mut visual, |t, cx| t.time("tab1", "dir:C:\\x:grid", cx));
         let viewer = EntityId::from(11u64);
         service.update(&mut visual, |t, cx| {
-            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx)
+            t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
         });
         assert_eq!(
             service.read_with(&visual, |t, _| t.run("tab1").map(|r| r.pending)),

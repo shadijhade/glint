@@ -101,7 +101,7 @@ pub fn worker() -> Option<i32> {
         };
         let mut json = serde_json::to_vec(&answer).unwrap_or_else(|_| b"{}".to_vec());
         json.push(b'\n');
-        if out.write_all(&json).and_then(|_| out.flush()).is_err() {
+        if out.write_all(&json).and_then(|()| out.flush()).is_err() {
             break;
         }
     }
@@ -812,7 +812,7 @@ impl Reader {
             .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
             .spawn()?;
         // In its job before it's given a document (it reads nothing until then).
-        let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|_| job)) {
+        let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
@@ -846,7 +846,7 @@ impl Reader {
         line.push('\n');
         self.stdin
             .write_all(line.as_bytes())
-            .and_then(|_| self.stdin.flush())
+            .and_then(|()| self.stdin.flush())
             .map_err(|_| WorkerError::Ended)?;
         let started = Instant::now();
         loop {

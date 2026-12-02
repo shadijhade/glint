@@ -233,7 +233,7 @@ fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
         set_services(cx, picking(None), move || {
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             false
-        })
+        });
     });
     let mut ui = open(cx, &disk, RECENT);
     ui.settle_all();

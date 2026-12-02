@@ -1147,7 +1147,7 @@ impl Render for DataTree {
             let tokens = t.clone();
             let mono = mono.clone();
             let height = self.height.clone();
-            let measure = canvas(move |bounds, _, _| height.set(bounds.size.height), |_, _, _, _| {})
+            let measure = canvas(move |bounds, _, _| height.set(bounds.size.height), |_, (), _, _| {})
                 .absolute()
                 .size_full();
             let list = uniform_list(

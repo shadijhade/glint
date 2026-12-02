@@ -563,7 +563,7 @@ mod tests {
                     CoreEvent::DirChanged(path) => path.clone(),
                     CoreEvent::CopyQueue(jobs) => format!("{} jobs", jobs.len()),
                     _ => "something else".into(),
-                })
+                });
             })
             .detach();
             // From another thread, as core's watchers emit.

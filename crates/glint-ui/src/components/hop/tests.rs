@@ -208,7 +208,7 @@ impl Render for Many {
                 let shown = name.clone();
                 mark(div().id(("many", i)).h(px(16.)).child(shown), move || {
                     Mark::new(Kind::Row, 1, name.clone(), move |_, _| {
-                        hits.borrow_mut().push(name.clone())
+                        hits.borrow_mut().push(name.clone());
                     })
                 })
             })))

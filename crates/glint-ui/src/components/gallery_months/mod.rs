@@ -180,7 +180,7 @@ impl GalleryMonths {
         let subscriptions = vec![
             cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event {
                 ExplorerEvent::RowsChanged(_) | ExplorerEvent::TabsChanged | ExplorerEvent::ListingChanged { .. } => {
-                    this.rebuild(cx)
+                    this.rebuild(cx);
                 }
                 _ => {}
             }),
@@ -361,7 +361,7 @@ impl GalleryMonths {
                             .track_focus(&handle)
                             .focus(move |style| style.border_1().border_color(ring))
                             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                                this.on_key(at, event, window, cx)
+                                this.on_key(at, event, window, cx);
                             }))
                             .h(rems(LINE_HEIGHT_REM))
                             .w_full()

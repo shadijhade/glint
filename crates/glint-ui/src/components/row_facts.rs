@@ -320,7 +320,7 @@ impl RowFacts {
         }
         let hub = tags::hub(cx);
         subscriptions.push(cx.subscribe(&hub, |this, _, event: &TagsChanged, cx| {
-            this.tags_changed(&event.paths, cx)
+            this.tags_changed(&event.paths, cx);
         }));
         RowFacts {
             source,
@@ -1352,7 +1352,7 @@ mod tests {
         hub.update(cx, |_, cx| {
             cx.emit(TagsChanged {
                 paths: vec!["c:\\X\\F0000.JPG".to_string()],
-            })
+            });
         });
         assert!(tags_are(&facts, cx, "C:\\x\\f0000.jpg", &["Red"]), "no blink");
         facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
@@ -1464,7 +1464,7 @@ mod tests {
         let facts = app(cx, &tags, &media);
         let list = entries(3);
         facts.update(cx, |f, cx| {
-            f.ask_tags_of(DIR, list.iter().take(2).map(|e| e.path.as_str()), cx)
+            f.ask_tags_of(DIR, list.iter().take(2).map(|e| e.path.as_str()), cx);
         });
         fake::settle(cx, |_| tags.paths_read() == 2);
         fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0001.jpg", &["Red", "Blue"]));
@@ -1602,7 +1602,7 @@ mod tests {
         fake::settle(cx, |_| tags.paths_read() == 2);
         fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0000.jpg", &[]));
         facts.read_with(cx, |f, _| {
-            assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), Some(&Marks::default()))
+            assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), Some(&Marks::default()));
         });
     }
 

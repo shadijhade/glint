@@ -704,7 +704,7 @@ impl Pass<'_> {
             &self.run.stop,
             &mut |entry| {
                 if !checking {
-                    out.push(entry)
+                    out.push(entry);
                 }
             },
         )?;
@@ -1150,7 +1150,7 @@ mod tests {
                 scope.spawn(move || {
                     chunk.iter().for_each(|p| {
                         let _ = marked.accepts(p);
-                    })
+                    });
                 });
             }
         });

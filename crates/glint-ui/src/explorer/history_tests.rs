@@ -47,7 +47,7 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -234,7 +234,7 @@ fn escape_leaves_the_results_for_the_folder_as_it_was_and_forward_brings_them_ba
     // Escape (the box emptied, then the results cleared): a step back to the folder, with notes.md selected again.
     r.explorer.update(cx, |e, cx| {
         e.set_filter("", None, cx);
-        e.clear_find(cx)
+        e.clear_find(cx);
     });
     cx.run_until_parked();
     assert_eq!(r.search(cx), None);
@@ -267,7 +267,7 @@ fn typing_on_refines_the_search_shown_and_stays_one_place(cx: &mut TestAppContex
     // Emptying the box ends it: the folder, with the last search Forward.
     r.explorer.update(cx, |e, cx| {
         e.set_filter("", None, cx);
-        e.leave_find(None, cx)
+        e.leave_find(None, cx);
     });
     cx.run_until_parked();
     assert_eq!(r.history(cx), (vec![], strings(&["search:personal no"])));

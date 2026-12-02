@@ -234,10 +234,10 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     let subscriptions = visual.update(|_, cx| {
         vec![
             cx.subscribe(&sidebar, move |_, event: &SidebarEvent, _| {
-                sink.borrow_mut().push(event.clone())
+                sink.borrow_mut().push(event.clone());
             }),
             cx.subscribe(&sidebar, move |_, event: &SidebarRequest, _| {
-                asked.borrow_mut().push(event.clone())
+                asked.borrow_mut().push(event.clone());
             }),
         ]
     });
@@ -340,7 +340,7 @@ impl World {
     fn middle_click(&mut self, label: &str) {
         let id = self.id_of(label);
         self.cx.update(|window, cx| {
-            window.click_with_options(id, ClickOptions::new().with_button(MouseButton::Middle), cx)
+            window.click_with_options(id, ClickOptions::new().with_button(MouseButton::Middle), cx);
         });
     }
 
@@ -662,7 +662,7 @@ fn an_explorer_change_the_sidebar_does_not_show_rebuilds_nothing(cx: &mut TestAp
     let before = built(&mut w);
     // A selection and a sort change the explorer and the settings, not what the sidebar shows.
     w.explorer.update(&mut w.cx, |e, cx| {
-        e.set_selection([format!("{HOME}\\readme.txt")], None, None, cx)
+        e.set_selection([format!("{HOME}\\readme.txt")], None, None, cx);
     });
     w.cx.update(|_, cx| state::update(cx, |s| s.folders_first = !s.folders_first));
     w.cx.run_until_parked();
@@ -680,7 +680,7 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
     let mut w = world(cx, "follows");
     // Off by default: going into Documents opens nothing.
     w.explorer.update(&mut w.cx, |e, cx| {
-        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx)
+        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx);
     });
     w.settle(|w| w.path() == format!("{DOCS}\\Reports") && !w.tab_loading());
     assert!(w.rows().iter().all(|r| !matches!(r, Row::Folder(_))));
@@ -690,7 +690,7 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
         .update(&mut w.cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx));
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
     w.explorer.update(&mut w.cx, |e, cx| {
-        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx)
+        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx);
     });
     w.settle(|w| w.path() == format!("{DOCS}\\Reports") && !w.tab_loading());
     w.settle(|w| w.names().contains(&" > Reports".to_string()));
@@ -779,8 +779,8 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
             app.toggle_saved_search(SavedSearch {
                 query: "report".into(),
                 folder: "C:\\".into(),
-            })
-        })
+            });
+        });
     });
     w.cx.run_until_parked();
     w.focus();
@@ -863,7 +863,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
             vec![format!("{HOME}\\readme.txt")],
             vec!["Work".to_string()],
             Vec::new(),
-        )
+        );
     });
     w.settle(|w| w.tag_rows() == [("Work".to_string(), None)]);
     assert!(w.has("Work"));
@@ -878,7 +878,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
             vec![format!("{HOME}\\readme.txt")],
             vec!["Later".to_string()],
             Vec::new(),
-        )
+        );
     });
     w.settle(|w| w.tag_rows() == [("Work".to_string(), Some(7)), ("Home".to_string(), Some(2))]);
 }
@@ -1279,7 +1279,7 @@ fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext)
             vec![FILE_A.to_string()],
             vec!["Work".to_string()],
             Vec::new(),
-        )
+        );
     });
     w.settle(|w| w.label_rows() == [("Important".to_string(), Some(5))] && w.tag_rows().len() == 1);
 }

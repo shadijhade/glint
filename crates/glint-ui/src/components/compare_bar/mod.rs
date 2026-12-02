@@ -402,7 +402,7 @@ impl CompareBar {
         let view = cx.new(|cx| MenuView::new(nodes, t!("Compare options"), cx));
         view.update(cx, |view, cx| view.focus(window, cx));
         let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_menu_view(event.clone(), window, cx)
+            this.on_menu_view(event.clone(), window, cx);
         });
         self.menu = Some(OpenMenu {
             view,
@@ -464,10 +464,10 @@ impl CompareBar {
     fn pick(&mut self, pick: Pick, cx: &mut Context<Self>) {
         match pick {
             Pick::Subfolders if cx.has_global::<UiState>() => state::update(cx, |settings| {
-                settings.compare_subfolders = !settings.compare_subfolders
+                settings.compare_subfolders = !settings.compare_subfolders;
             }),
             Pick::Contents if cx.has_global::<UiState>() => {
-                state::update(cx, |settings| settings.compare_contents = !settings.compare_contents)
+                state::update(cx, |settings| settings.compare_contents = !settings.compare_contents);
             }
             Pick::DiffOnly => self.explorer.update(cx, Explorer::toggle_diff_only),
             Pick::Subfolders | Pick::Contents => {}
@@ -789,7 +789,7 @@ impl CompareBar {
             ))
             .on_click(cx.listener(|this, _, window, cx| this.open_menu(window, cx)));
         let sliders = div().relative().flex_none().child(sliders).children(dot).child(
-            canvas(move |bounds, _, _| probe.set(Some(bounds)), |_, _, _, _| {})
+            canvas(move |bounds, _, _| probe.set(Some(bounds)), |_, (), _, _| {})
                 .absolute()
                 .size_full(),
         );

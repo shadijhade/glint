@@ -15,7 +15,7 @@ fn listen(env: &mut Env) -> Rc<RefCell<Vec<FileGridEvent>>> {
     let sink = events.clone();
     env.visual.update(|_, cx| {
         cx.subscribe(&env.grid, move |_, event: &FileGridEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -36,7 +36,7 @@ fn shift_and_a_right_click_asks_for_windows_own_menu_and_a_plain_one_does_not(cx
                 .with_button(MouseButton::Right)
                 .with_modifiers(Modifiers::shift()),
             cx,
-        )
+        );
     });
     let shifts: Vec<bool> = events
         .borrow()

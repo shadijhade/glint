@@ -201,8 +201,8 @@ fn open_workspace_on(
                 }],
                 cx,
             )
-            .detach()
-        })
+            .detach();
+        });
     });
     visual.run_until_parked();
     (visual, workspace, disk)
@@ -739,7 +739,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
         explorer::explorer(cx).update(cx, |e, cx| {
             e.set_filter("notes", None, cx);
             e.run_find("notes", Default::default(), cx).detach();
-        })
+        });
     });
     settle(&mut visual);
     let id = disk

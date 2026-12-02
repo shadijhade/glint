@@ -107,7 +107,7 @@ fn open_with(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -
             let events: Rc<RefCell<Vec<CommandBarEvent>>> = Rc::default();
             let sink = events.clone();
             let subscription = cx.subscribe(&bar, move |_, _, event: &CommandBarEvent, _| {
-                sink.borrow_mut().push(event.clone())
+                sink.borrow_mut().push(event.clone());
             });
             Host {
                 bar,
@@ -425,7 +425,7 @@ fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx
     let explorer = rig.cx.update(|_, cx| explorer::explorer(cx));
     explorer.update(&mut rig.cx, |e, cx| {
         e.delete_paths(vec!["C:\\Work\\notes.txt".into()], false, None, cx)
-            .detach()
+            .detach();
     });
     rig.cx.run_until_parked();
     rig.go(glint_model::paths::RECYCLE_BIN);

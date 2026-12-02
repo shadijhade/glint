@@ -550,7 +550,7 @@ pub fn doc_search(
             window.emit(host::Event::Search(SearchEvent {
                 id: search_id.clone(),
                 said,
-            }))
+            }));
         };
         doctext::search(run, &base, &request, &pattern, max, emit);
         emit(TextSaid::Finished);
@@ -589,7 +589,7 @@ pub fn stream_search(
             window.emit(host::Event::Search(SearchEvent {
                 id: search_id.clone(),
                 said,
-            }))
+            }));
         };
         let reader = BufReader::new(stdout);
         let mut batch: Vec<TextMatch> = Vec::new();

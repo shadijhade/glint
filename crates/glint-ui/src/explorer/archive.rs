@@ -176,7 +176,7 @@ async fn staging(
         this.end_archive_work(id, cx);
         match &result {
             Ok(staged) if !staged.skipped.is_empty() => {
-                cx.emit(ExplorerEvent::Archive(skipped_notice(&staged.skipped, verb)))
+                cx.emit(ExplorerEvent::Archive(skipped_notice(&staged.skipped, verb)));
             }
             Err(CallError::Failed(message)) => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                 what: failure,

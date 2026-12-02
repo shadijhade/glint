@@ -698,7 +698,7 @@ impl EntryView {
                     DETAILS_HEIGHT.with(|height| height.set(f32::from(bounds.size.height)));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

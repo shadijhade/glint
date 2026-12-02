@@ -150,7 +150,7 @@ pub fn show(
             if let Some(i) = paths.iter().position(|p| *p == pending) {
                 paths.swap_remove(i);
             }
-        })
+        });
     });
     Ok(events)
 }
@@ -249,7 +249,7 @@ fn release(paths: &[String]) {
         serialized(move || {
             release_job(&paths);
             let _ = done.send(());
-        })
+        });
     });
     // A handler that hangs on Unload mustn't hold up the file operation for long.
     let _ = wait.recv_timeout(Duration::from_secs(3));
@@ -877,7 +877,7 @@ fn open(
             owner,
             size: (width, height),
             reply: reply.clone(),
-        })
+        });
     });
     *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = Some(path.to_string());
     Ok(())

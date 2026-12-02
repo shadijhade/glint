@@ -28,7 +28,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -312,7 +312,7 @@ fn a_failed_navigation_leaves_the_tab_alone_and_says_why_unless_silent(cx: &mut 
     assert!(!h.go(cx, "C:\\gone"));
     assert_eq!(h.path(cx), "C:\\a");
     h.read(cx, |e| {
-        assert!(matches!(e.active_tab().expect("a tab").load, LoadState::Ready(_)))
+        assert!(matches!(e.active_tab().expect("a tab").load, LoadState::Ready(_)));
     });
     assert_eq!(h.notices().len(), 2);
     // Silent: the caller handles it.
@@ -438,7 +438,7 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
             .count()
     };
     let changed = |cx: &mut TestAppContext| {
-        cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\b".into())))
+        cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\b".into())));
     };
     let before = reads(&h);
     // A change: the folder is read again, and the read takes a while (held back).
@@ -521,7 +521,7 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
         assert!(
             !e.active_tab().expect("a tab").reload_waiting,
             "the folder left behind is not read again"
-        )
+        );
     });
     let read = h.disk.listed().len();
     cx.run_until_parked();
@@ -869,7 +869,7 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
         assert_eq!(
             e.active_tab().expect("a tab").selection.anchor(),
             Some(p("file2.txt").as_str())
-        )
+        );
     });
 
     // Shift-click from the anchor (file2.txt, row 1) to row 3 replaces the selection.
@@ -938,7 +938,7 @@ fn the_sort_in_settings_orders_the_rows_and_follows_changes(cx: &mut TestAppCont
     cx.run_until_parked();
     assert_eq!(h.names(cx), ["sub", "file2.txt", "notes.md", "file10.txt"]);
     h.read(cx, |e| {
-        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Size, true))
+        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Size, true));
     });
     // Folders first off: the folder is sorted among the files (size 0, last when descending).
     cx.update(|cx| crate::state::update(cx, |s| s.folders_first = false));
@@ -968,7 +968,7 @@ fn opening_a_folder_tells_of_the_memory_once(cx: &mut TestAppContext) {
         .count();
     assert_eq!(told, 1, "the last folder and the visit in one event");
     h.read(cx, |e| {
-        assert_eq!(e.memory().app().last_folder.as_deref(), Some("C:\\b"))
+        assert_eq!(e.memory().app().last_folder.as_deref(), Some("C:\\b"));
     });
 }
 
@@ -1005,14 +1005,14 @@ fn a_folders_own_view_beats_its_kinds_which_beats_settings(cx: &mut TestAppConte
     });
     assert!(h.go(cx, "C:\\a"));
     h.read(cx, |e| {
-        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Name, false))
+        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Name, false));
     });
     // With per-folder views off, a header click changes the one sort everyone shares.
     cx.update(|cx| crate::state::update(cx, |s| s.per_folder_views = false));
     h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Size, false), cx));
     assert_eq!(h.names(cx), ["sub", "file10.txt", "notes.md", "file2.txt"]);
     h.read(cx, |e| {
-        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Size, false))
+        assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Size, false));
     });
 }
 
@@ -1307,8 +1307,8 @@ fn the_gallery_is_given_pictures_videos_and_the_added_folders(cx: &mut TestAppCo
     // One added folder is Pictures again (any case): it is given once.
     cx.update(|cx| {
         crate::state::update(cx, |s| {
-            s.gallery_folders = vec!["c:\\A\\pictures".into(), "D:\\Photos".into()]
-        })
+            s.gallery_folders = vec!["c:\\A\\pictures".into(), "D:\\Photos".into()];
+        });
     });
     let task = h.explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx));
     cx.foreground_executor().block_test(task);
@@ -1584,7 +1584,7 @@ fn views_remember_scroll_per_folder_and_time_the_navigation(cx: &mut TestAppCont
         assert!(
             e.active_tab().expect("a tab").shown_in > 0.0,
             "timed from the click to the paint"
-        )
+        );
     });
 }
 
@@ -1816,7 +1816,7 @@ fn a_folder_says_it_is_loading_only_when_it_takes_a_moment(cx: &mut TestAppConte
     // Nothing is said at once: a folder read in a few milliseconds is drawn without a frame that says "loading".
     assert!(h.events.borrow().is_empty(), "{:?}", h.events.borrow());
     h.read(cx, |e| {
-        assert!(e.active_tab().expect("a tab").loading, "the tab itself knows")
+        assert!(e.active_tab().expect("a tab").loading, "the tab itself knows");
     });
     // This one takes its time: the views are told, once.
     cx.executor().advance_clock(Duration::from_millis(60));
@@ -1857,7 +1857,7 @@ fn a_big_folders_kind_is_read_from_a_sample_of_it(cx: &mut TestAppContext) {
     h.disk.folder("C:\\shots", entries);
     assert!(h.go(cx, "C:\\shots"));
     h.read(cx, |e| {
-        assert_eq!(e.active_tab().expect("a tab").kind, FolderKind::Pictures)
+        assert_eq!(e.active_tab().expect("a tab").kind, FolderKind::Pictures);
     });
 }
 

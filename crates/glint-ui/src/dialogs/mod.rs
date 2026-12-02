@@ -411,7 +411,7 @@ mod tests {
                 "Do it".into(),
                 danger,
                 move |_, _| counted.set(counted.get() + 1),
-            )
+            );
         });
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);

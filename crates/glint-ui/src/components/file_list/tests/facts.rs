@@ -74,7 +74,7 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
             vec!["C:\\x\\alpha.txt".to_string()],
             vec!["Misc".to_string()],
             vec!["Work".to_string()],
-        )
+        );
     });
     until(&mut ui, "the new dots", |ui| {
         dots(ui).contains(&"Tags: Plan, Misc".to_string())
@@ -90,7 +90,7 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
             vec!["C:\\x\\docs".to_string()],
             vec![],
             vec!["docs".to_string()],
-        )
+        );
     });
     until(&mut ui, "no dots on the folder", |ui| dots(ui) == ["Tags: Plan, Misc"]);
 }

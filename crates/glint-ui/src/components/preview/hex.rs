@@ -743,7 +743,7 @@ impl Render for HexPreview {
                     });
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

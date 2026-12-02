@@ -612,10 +612,10 @@ impl ThisPc {
                 }
             })
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                this.drag_over_tile(index, &drag_path, &drag_name, false, event, cx)
+                this.drag_over_tile(index, &drag_path, &drag_name, false, event, cx);
             }))
             .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
-                this.drop_on_tile(&drop_path, false, dropped, cx)
+                this.drop_on_tile(&drop_path, false, dropped, cx);
             }))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(&open_path, cx)))
             .on_mouse_down(
@@ -628,7 +628,7 @@ impl ThisPc {
                     cx.emit(ThisPcEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
-                    })
+                    });
                 }),
             )
             // The folder's picture comes toward the eye under the pointer, and gives under a press.
@@ -803,13 +803,11 @@ impl ThisPc {
                 }
             })
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                this.drag_over_tile(index, &drag_path, &drag_name, disc, event, cx)
+                this.drag_over_tile(index, &drag_path, &drag_name, disc, event, cx);
             }))
-            .on_drop(
-                cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
-                    this.drop_on_tile(&drop_path, disc, dropped, cx)
-                }),
-            )
+            .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
+                this.drop_on_tile(&drop_path, disc, dropped, cx);
+            }))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(&open_path, cx)))
             .on_mouse_down(
                 MouseButton::Middle,
@@ -821,7 +819,7 @@ impl ThisPc {
                     cx.emit(ThisPcEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
-                    })
+                    });
                 }),
             )
             .child(
@@ -947,7 +945,7 @@ impl Render for ThisPc {
 
         // Measured at paint, so the arrow keys know how many tiles a row holds.
         let width = self.width.clone();
-        let measure = gpui_kit::canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| {})
+        let measure = gpui_kit::canvas(move |bounds, _, _| width.set(bounds.size.width), |_, (), _, _| {})
             .w_full()
             .h(space(0.));
 

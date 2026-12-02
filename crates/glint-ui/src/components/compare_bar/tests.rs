@@ -420,7 +420,7 @@ fn stop_ends_the_comparison_and_the_bars_go(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, true);
     rig.click(("compare-stop", 1));
     rig.explorer.read_with(&rig.visual, |e, _| {
-        assert!(!e.compare_panes && !e.diff_only && e.is_dual())
+        assert!(!e.compare_panes && !e.diff_only && e.is_dual());
     });
     assert!(matches!(rig.bar(0), Bar::Hidden) && matches!(rig.bar(1), Bar::Hidden));
     assert_eq!(rig.button(("compare-stop", 0)), None);

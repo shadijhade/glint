@@ -153,7 +153,7 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, String>) {
     if let Some(window) = window {
         window
             .update(cx, |_, window, cx| {
-                window.push_notification(Notification::info(line(marks)), cx)
+                window.push_notification(Notification::info(line(marks)), cx);
             })
             .ok();
     }
@@ -281,7 +281,7 @@ mod tests {
         visual.update(|_, cx| {
             let hub = tags::hub(cx);
             cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
-                sink.borrow_mut().push(event.clone())
+                sink.borrow_mut().push(event.clone());
             })
             .detach();
         });

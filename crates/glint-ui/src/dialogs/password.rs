@@ -248,7 +248,7 @@ impl Render for PasswordDialog {
             !form.input().read(cx).value().is_empty()
         };
         super::main_action(cx, can, move |_, window, cx| {
-            form.update(cx, |form, cx| form.submit(window, cx))
+            form.update(cx, |form, cx| form.submit(window, cx));
         });
         col()
             .id("password-dialog")
@@ -617,8 +617,8 @@ mod tests {
         let counted = retried.clone();
         visual.update(|window, cx| {
             ask_archive_password(window, cx, "C:\\a\\locked.7z".into(), move |_, _| {
-                *counted.borrow_mut() += 1
-            })
+                *counted.borrow_mut() += 1;
+            });
         });
         visual.run_until_parked();
         visual.update(|window, cx| assert!(window.has_active_dialog(cx)));

@@ -120,7 +120,7 @@ impl FileGrid {
         let name = without_line_breaks(&rename.state.read(cx).value());
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
         self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, forward, cx).detach()
+            explorer.step_rename_in(tab, &name, forward, cx).detach();
         });
     }
 

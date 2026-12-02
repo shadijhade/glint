@@ -296,7 +296,7 @@ fn query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
         .spawn()?;
-    let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|_| job)) {
+    let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
         Ok(job) => job,
         Err(e) => {
             let _ = child.kill();
@@ -391,7 +391,7 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
         let out = String::from_utf8(out).unwrap();
-        read.map(|_| out.clone()).map_err(|e| (out, e.to_string()))
+        read.map(|()| out.clone()).map_err(|e| (out, e.to_string()))
     }
 
     #[test]

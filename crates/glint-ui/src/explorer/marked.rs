@@ -342,7 +342,7 @@ mod tests {
         hub.update(cx, |_, cx| {
             cx.emit(TagsChanged {
                 paths: vec!["C:\\a\\a4.txt".into()],
-            })
+            });
         });
         w.wait_for(cx, |w, cx| w.names(cx) == ["a2.txt", "a4.txt"]);
         // The folder is listed again: read again, and what is new in it shows.

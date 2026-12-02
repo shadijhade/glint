@@ -458,10 +458,10 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
             },
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, TAGS_STREAM) => parsed.tags = tags_text(value),
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, LABEL_STREAM) => {
-                parsed.label = label_text(value)
+                parsed.label = label_text(value);
             }
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, COMMENT_STREAM) => {
-                parsed.comment = comment_text(value)
+                parsed.comment = comment_text(value);
             }
             (ATTR_DATA, Body::NonResident { .. })
                 if [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM]
@@ -471,7 +471,7 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
                 parsed.far = true;
             }
             (ATTR_ATTRIBUTE_LIST, Body::Resident(value)) => {
-                parsed.attribute_list = Some(AttributeList::Resident(value.to_vec()))
+                parsed.attribute_list = Some(AttributeList::Resident(value.to_vec()));
             }
             (ATTR_ATTRIBUTE_LIST, Body::NonResident { data_size, runs, .. }) => {
                 parsed.far = true;

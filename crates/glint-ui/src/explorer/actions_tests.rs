@@ -27,7 +27,7 @@ pub(super) fn harness(cx: &mut TestAppContext) -> Harness {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -216,7 +216,7 @@ fn open_in_new_window_asks_for_a_window_on_a_folder_and_a_place_that_is_not_one_
     h.run(cx, |e, cx| e.open_in_new_window(None, cx));
     // The Recycle Bin and This PC are not folders a window opens on.
     h.run(cx, |e, cx| {
-        e.open_in_new_window(Some(glint_model::paths::RECYCLE_BIN), cx)
+        e.open_in_new_window(Some(glint_model::paths::RECYCLE_BIN), cx);
     });
     let home = h.read(cx, |e| e.home_folder().to_string());
     assert_eq!(

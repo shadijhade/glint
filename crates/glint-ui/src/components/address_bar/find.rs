@@ -85,7 +85,7 @@ impl AddressBar {
             // The hint the arrows are on is what Enter takes; with none, it searches.
             InputEvent::PressEnter { .. } => {
                 if !self.take_hint(window, cx) {
-                    self.run_search(cx)
+                    self.run_search(cx);
                 }
             }
             InputEvent::Focus => {
@@ -191,7 +191,7 @@ impl AddressBar {
     /// One of the recent searches was chosen: its folder opens with its words searched for.
     fn run_recent(&mut self, query: String, folder: String, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| {
-            explorer.run_saved_search(SavedSearch { query, folder }, cx).detach()
+            explorer.run_saved_search(SavedSearch { query, folder }, cx).detach();
         });
     }
 
@@ -394,36 +394,35 @@ impl AddressBar {
             .with_priority(Z_HINTS)
         };
 
-        let search_div =
-            div()
-                .id("address-search")
-                .test_support()
-                .key_context(keys::FIND)
-                .relative()
-                .flex_none()
-                .h_full()
-                .on_action(cx.listener(|this, _: &crate::actions::TextMatchCase, _, cx| {
-                    this.toggle_option(SearchOptionKey::CaseSensitive, cx)
-                }))
-                .on_action(cx.listener(|this, _: &crate::actions::TextWholeWord, _, cx| {
-                    this.toggle_option(SearchOptionKey::WholeWord, cx)
-                }))
-                .on_action(cx.listener(|this, _: &crate::actions::TextRegex, _, cx| {
-                    this.toggle_option(SearchOptionKey::Regex, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ListComplete, window, cx| this.take_plain(window, cx)))
-                .on_action(cx.listener(|this, _: &ListDown, _, cx| this.hint_down(cx)))
-                .on_action(cx.listener(|this, _: &ListUp, _, cx| this.hint_up(cx)))
-                .on_action(cx.listener(|this, _: &ListRemove, _, cx| this.forget_current(cx)))
-                .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.leave_search(window, cx)))
-                .when(!self.find_focused, |d| {
-                    d.tooltip(tip(t!(
-                        "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
-                    )))
-                })
-                .child(input)
-                .children(plain.map(|p| overlay("address-plain-in", p.into_any_element())))
-                .children(hints.map(|h| overlay("address-hints-in", h.into_any_element())));
+        let search_div = div()
+            .id("address-search")
+            .test_support()
+            .key_context(keys::FIND)
+            .relative()
+            .flex_none()
+            .h_full()
+            .on_action(cx.listener(|this, _: &crate::actions::TextMatchCase, _, cx| {
+                this.toggle_option(SearchOptionKey::CaseSensitive, cx);
+            }))
+            .on_action(cx.listener(|this, _: &crate::actions::TextWholeWord, _, cx| {
+                this.toggle_option(SearchOptionKey::WholeWord, cx);
+            }))
+            .on_action(cx.listener(|this, _: &crate::actions::TextRegex, _, cx| {
+                this.toggle_option(SearchOptionKey::Regex, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ListComplete, window, cx| this.take_plain(window, cx)))
+            .on_action(cx.listener(|this, _: &ListDown, _, cx| this.hint_down(cx)))
+            .on_action(cx.listener(|this, _: &ListUp, _, cx| this.hint_up(cx)))
+            .on_action(cx.listener(|this, _: &ListRemove, _, cx| this.forget_current(cx)))
+            .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.leave_search(window, cx)))
+            .when(!self.find_focused, |d| {
+                d.tooltip(tip(t!(
+                    "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+                )))
+            })
+            .child(input)
+            .children(plain.map(|p| overlay("address-plain-in", p.into_any_element())))
+            .children(hints.map(|h| overlay("address-hints-in", h.into_any_element())));
         if self.find_width_turn > 0 && !reduce_motion {
             let from = self.find_prev_width;
             search_div
@@ -602,7 +601,7 @@ impl AddressBar {
                             .hover(|s| s.bg(t.accent))
                             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_search_text(start.to_string(), window, cx)
+                                this.set_search_text(start.to_string(), window, cx);
                             }))
                             .child(
                                 div()
@@ -717,79 +716,78 @@ impl AddressBar {
         // The last searches: one click opens its folder and runs it again.
         let recent = Self::recent_searches(cx);
         let recent_count = recent.len();
-        let recents =
-            (!recent.is_empty()).then(|| {
-                col()
-                    .id("address-search-recent")
-                    .role(Role::Group)
-                    .aria_label(t!("Recent searches"))
-                    .test_support()
-                    .mt(space(2.))
-                    .child(
-                        div()
-                            .px(space(1.5))
-                            .pb(space(0.5))
-                            .text_color(t.muted_foreground)
-                            .child(t!("Recent searches")),
-                    )
-                    .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
-                        let place = glint_model::paths::base_name(&folder).to_string();
-                        let (run_query, run_folder) = (query.clone(), folder.clone());
-                        let (forget_query, forget_folder) = (query.clone(), folder.clone());
-                        let forget_label = t!("Remove {query} from the recent searches", query = query);
-                        let current = current_hint == Some(i);
-                        let recent_group = SharedString::from(format!("address-recent-group-{i}"));
-                        row_start()
-                            .id(("address-recent", i))
-                            .group(recent_group.clone())
-                            .role(Role::Button)
-                            .aria_label(t!("{query} in {folder}", query = query, folder = place))
-                            .aria_selected(current)
-                            .test_support()
-                            .gap(space(2.))
-                            .px(space(1.5))
-                            .py(space(1.))
-                            .rounded(theme::size::RADIUS_SM)
-                            .cursor_pointer()
-                            .when(current, |s| s.bg(t.accent))
-                            .hover(|s| s.bg(t.accent))
-                            .active(|s| s.bg(t.pressed))
-                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.run_recent(run_query.clone(), run_folder.clone(), cx)
-                            }))
-                            .child(icon(IconName::Clock).size_3p5().text_color(t.muted_foreground))
-                            .child(div().min_w_0().flex_1().truncate().child(isolate(query)))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .max_w(space(32.))
-                                    .truncate()
-                                    .text_color(t.muted_foreground)
-                                    .child(isolate(place)),
-                            )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .opacity(if current { 1. } else { 0. })
-                                    .group_hover(recent_group, |s| s.opacity(1.))
-                                    .child(
-                                        Button::new(("address-recent-forget", i))
-                                            .ghost()
-                                            .xsmall()
-                                            .icon(IconName::X)
-                                            .accessibility_label(forget_label)
-                                            .tooltip(t!("Remove from the recent searches (Del)"))
-                                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                // The row under the button would run the search.
-                                                cx.stop_propagation();
-                                                this.forget_recent(&forget_query, &forget_folder, cx)
-                                            })),
-                                    ),
-                            )
-                    }))
-            });
+        let recents = (!recent.is_empty()).then(|| {
+            col()
+                .id("address-search-recent")
+                .role(Role::Group)
+                .aria_label(t!("Recent searches"))
+                .test_support()
+                .mt(space(2.))
+                .child(
+                    div()
+                        .px(space(1.5))
+                        .pb(space(0.5))
+                        .text_color(t.muted_foreground)
+                        .child(t!("Recent searches")),
+                )
+                .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
+                    let place = glint_model::paths::base_name(&folder).to_string();
+                    let (run_query, run_folder) = (query.clone(), folder.clone());
+                    let (forget_query, forget_folder) = (query.clone(), folder.clone());
+                    let forget_label = t!("Remove {query} from the recent searches", query = query);
+                    let current = current_hint == Some(i);
+                    let recent_group = SharedString::from(format!("address-recent-group-{i}"));
+                    row_start()
+                        .id(("address-recent", i))
+                        .group(recent_group.clone())
+                        .role(Role::Button)
+                        .aria_label(t!("{query} in {folder}", query = query, folder = place))
+                        .aria_selected(current)
+                        .test_support()
+                        .gap(space(2.))
+                        .px(space(1.5))
+                        .py(space(1.))
+                        .rounded(theme::size::RADIUS_SM)
+                        .cursor_pointer()
+                        .when(current, |s| s.bg(t.accent))
+                        .hover(|s| s.bg(t.accent))
+                        .active(|s| s.bg(t.pressed))
+                        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.run_recent(run_query.clone(), run_folder.clone(), cx);
+                        }))
+                        .child(icon(IconName::Clock).size_3p5().text_color(t.muted_foreground))
+                        .child(div().min_w_0().flex_1().truncate().child(isolate(query)))
+                        .child(
+                            div()
+                                .flex_none()
+                                .max_w(space(32.))
+                                .truncate()
+                                .text_color(t.muted_foreground)
+                                .child(isolate(place)),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .opacity(if current { 1. } else { 0. })
+                                .group_hover(recent_group, |s| s.opacity(1.))
+                                .child(
+                                    Button::new(("address-recent-forget", i))
+                                        .ghost()
+                                        .xsmall()
+                                        .icon(IconName::X)
+                                        .accessibility_label(forget_label)
+                                        .tooltip(t!("Remove from the recent searches (Del)"))
+                                        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            // The row under the button would run the search.
+                                            cx.stop_propagation();
+                                            this.forget_recent(&forget_query, &forget_folder, cx);
+                                        })),
+                                ),
+                        )
+                }))
+        });
         (recents, recent_count)
     }
 }

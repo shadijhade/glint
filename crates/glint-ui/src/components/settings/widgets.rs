@@ -47,7 +47,7 @@ fn with_mark<E: Styled + ParentElement>(row: E, label: &str, t: &theme::Tokens) 
     row.bg(t.primary.opacity(0.10)).child(
         canvas(
             |bounds, _, _| MARKED_AT.with(|at| at.set(Some(bounds))),
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full(),

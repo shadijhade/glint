@@ -253,7 +253,7 @@ impl FileList {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    this.hit_down(row, event, spot.as_ref(), expands.as_deref(), window, cx)
+                    this.hit_down(row, event, spot.as_ref(), expands.as_deref(), window, cx);
                 }),
             )
             .on_mouse_down(
@@ -347,7 +347,7 @@ impl FileList {
                             .xsmall()
                             .label(t!("Stop"))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.explorer.update(cx, |explorer, cx| explorer.stop_inside(tab, cx))
+                                this.explorer.update(cx, |explorer, cx| explorer.stop_inside(tab, cx));
                             })),
                     )
             }))

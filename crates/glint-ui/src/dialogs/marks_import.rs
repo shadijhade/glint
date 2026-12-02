@@ -1391,7 +1391,7 @@ mod tests {
         let subscription = visual.update(|_, cx| {
             let hub = tags::hub(cx);
             cx.subscribe(&hub, move |_, event: &tags::TagsChanged, _| {
-                heard.borrow_mut().push(event.clone())
+                heard.borrow_mut().push(event.clone());
             })
         });
         if !fake.never {

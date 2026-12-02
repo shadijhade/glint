@@ -157,7 +157,7 @@ fn rig(cx: &mut TestAppContext, rtl: bool, source: FakeSource) -> Rig {
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&view, move |_, event: &QuickSearchEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

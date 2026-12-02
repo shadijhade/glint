@@ -58,7 +58,7 @@ pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
 fn ring(fraction: f32, track: Hsla, lit: Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
-        move |bounds: Bounds<Pixels>, _, window, _| {
+        move |bounds: Bounds<Pixels>, (), window, _| {
             if let Some(path) = arc(bounds, 1.) {
                 window.paint_path(path, track);
             }

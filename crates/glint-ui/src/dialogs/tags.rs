@@ -1356,7 +1356,7 @@ mod tests {
         let _subscription = visual.update(|_, cx| {
             let tags = hub(cx);
             cx.subscribe(&tags, move |_, event: &TagsChanged, _| {
-                heard.borrow_mut().push(event.clone())
+                heard.borrow_mut().push(event.clone());
             })
         });
         open_dialog_for_test(&mut visual, strings(&["C:\\a\\one.txt"]));
@@ -1799,7 +1799,7 @@ mod tests {
         let subscription = visual.update(|_, cx| {
             let tags = hub(cx);
             cx.subscribe(&tags, move |_, event: &TagsChanged, _| {
-                heard.borrow_mut().push(event.clone())
+                heard.borrow_mut().push(event.clone());
             })
         });
         Rig {

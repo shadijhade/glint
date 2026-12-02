@@ -339,7 +339,7 @@ impl Element for Stage {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
+        (): &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
@@ -351,8 +351,8 @@ impl Element for Stage {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        _: &mut Self::PrepaintState,
+        (): &mut Self::RequestLayoutState,
+        (): &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -410,7 +410,7 @@ impl Element for Stage {
                 window.with_content_mask(Some(ContentMask { bounds }), |window| {
                     let (transform, opacity) = moment.arriving;
                     window.with_paint_transform(Some(transform), |window| {
-                        window.with_element_opacity(Some(opacity), |window| child.paint(window, cx))
+                        window.with_element_opacity(Some(opacity), |window| child.paint(window, cx));
                     });
                     to = Some(window.paint_position());
                     // Over it, what leaves: the folder's files come out from under their tile.
@@ -564,7 +564,7 @@ impl Element for Flown {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
+        (): &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
@@ -576,8 +576,8 @@ impl Element for Flown {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        _: &mut Self::PrepaintState,
+        (): &mut Self::RequestLayoutState,
+        (): &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {

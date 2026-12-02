@@ -136,7 +136,7 @@ fn a_folder_the_index_has_shows_its_sizes_as_it_opens_and_after_each_refresh(cx:
                 ..Default::default()
             }),
             cx,
-        )
+        );
     });
     // The drive just became ready: the folder on screen shows its sizes at once, from the index alone.
     assert_eq!(
@@ -173,7 +173,7 @@ fn an_index_that_cannot_answer_is_not_a_failure_and_shows_nothing(cx: &mut TestA
                 ..Default::default()
             }),
             cx,
-        )
+        );
     });
     // The drive is ready but the index has no such folder (not marked on the fake).
     assert!(h.go(cx, "C:\\a"));
@@ -215,7 +215,7 @@ fn sorting_by_size_orders_folders_by_what_was_measured_and_unmeasured_ones_come_
                 desc: false,
             },
             cx,
-        )
+        );
     });
     // Nothing measured: every folder is alike and keeps the engine's name order.
     assert_eq!(h.names(cx)[..3], ["big", "sub", "تقارير"]);
@@ -232,7 +232,7 @@ fn sorting_by_size_orders_folders_by_what_was_measured_and_unmeasured_ones_come_
                 desc: true,
             },
             cx,
-        )
+        );
     });
     assert_eq!(h.names(cx)[..3], ["big", "sub", "تقارير"]);
 }

@@ -511,7 +511,7 @@ fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
                 answer.clone()
             }),
-        )
+        );
     });
     spawned
 }
@@ -772,7 +772,7 @@ fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &m
                 arg: "2".into(),
             },
             cx,
-        )
+        );
     });
     cx.run_until_parked();
     assert_eq!(names(&mut cx, 0), ["a"]);

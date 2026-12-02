@@ -438,7 +438,7 @@ impl CommandBar {
     /// Does what a row of the bar's own menus asked.
     fn pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         let action = |action: Box<dyn Action>, this: &Self, window: &mut Window, cx: &mut Context<Self>| {
-            this.dispatch(action, window, cx)
+            this.dispatch(action, window, cx);
         };
         match pick {
             Pick::Hidden => action(Box::new(actions::ToggleHidden), self, window, cx),
@@ -450,17 +450,17 @@ impl CommandBar {
             Pick::Tiles(size) => self.choose_tiles(size, cx),
             Pick::Larger => {
                 let size = zoom_tiles(self.facts.tile_size.as_str(), 1);
-                self.choose_tiles(size, cx)
+                self.choose_tiles(size, cx);
             }
             Pick::Smaller => {
                 let size = zoom_tiles(self.facts.tile_size.as_str(), -1);
-                self.choose_tiles(size, cx)
+                self.choose_tiles(size, cx);
             }
             Pick::Palette => action(Box::new(actions::CommandPalette), self, window, cx),
             Pick::DiskUsage => action(Box::new(actions::DiskUsage), self, window, cx),
             Pick::FolderSizes => {
                 let stop = self.sizing;
-                cx.emit(CommandBarEvent::FolderSizes { stop })
+                cx.emit(CommandBarEvent::FolderSizes { stop });
             }
             Pick::CopyToOther => self
                 .explorer
@@ -477,7 +477,7 @@ impl CommandBar {
         cx.spawn_in(window, async move |_, cx| {
             if let Err(reason) = core_bridge::run(opening).await.and_then(|opened| opened) {
                 let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a terminal")), cx)
+                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a terminal")), cx);
                 });
             }
         })
@@ -520,7 +520,7 @@ impl CommandBar {
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
         view.update(cx, |view, cx| view.focus(window, cx));
         let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_menu_view(event.clone(), window, cx)
+            this.on_menu_view(event.clone(), window, cx);
         });
         self.menu = Some(OpenMenu {
             view,
@@ -868,7 +868,7 @@ fn anchor_probe(anchors: &Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>, na
         move |bounds, _, _| {
             anchors.borrow_mut().insert(name, bounds);
         },
-        |_, _, _, _| {},
+        |_, (), _, _| {},
     )
     .absolute()
     .size_full()
@@ -898,7 +898,7 @@ fn width_probe(cell: &Rc<Measured>, which: Width, fold: usize, signature: u64, i
                 window.on_next_frame(move |_, cx| cx.notify(id));
             }
         },
-        |_, _, _, _| {},
+        |_, (), _, _| {},
     )
     .absolute()
     .size_full()
@@ -1255,7 +1255,7 @@ impl CommandBar {
                         if this.drawer.update(cx, |drawer, _| drawer.take_just_dismissed()) {
                             return;
                         }
-                        this.toggle_basket(window, cx)
+                        this.toggle_basket(window, cx);
                     })),
             )
             .on_mouse_down(

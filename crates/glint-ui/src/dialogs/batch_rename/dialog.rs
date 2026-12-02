@@ -171,7 +171,7 @@ impl BatchRenameDialog {
         self.find
             .update(cx, |input, cx| input.set_placeholder(find_placeholder(on), window, cx));
         self.replace.update(cx, |input, cx| {
-            input.set_placeholder(replace_placeholder(on), window, cx)
+            input.set_placeholder(replace_placeholder(on), window, cx);
         });
     }
 
@@ -337,7 +337,7 @@ impl BatchRenameDialog {
                                     .accessibility_label(t!("Match case"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.model.update(cx, |model, cx| {
-                                            model.update_rules(|r| r.case_sensitive = !r.case_sensitive, cx)
+                                            model.update_rules(|r| r.case_sensitive = !r.case_sensitive, cx);
                                         });
                                     })),
                             ),

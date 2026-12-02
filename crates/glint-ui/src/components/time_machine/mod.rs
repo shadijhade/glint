@@ -1598,7 +1598,7 @@ impl Render for TimeMachineView {
                                                             if let Some(tab) = this.tab_id(cx) {
                                                                 shared(cx).update(cx, |m, cx| m.pick_row(tab, ix, cx));
                                                             }
-                                                            this.quick_look_row(window, cx)
+                                                            this.quick_look_row(window, cx);
                                                         })),
                                                 )
                                             })
@@ -1617,7 +1617,7 @@ impl Render for TimeMachineView {
                                                                 cmp_folder.clone(),
                                                                 cmp_entry.clone(),
                                                                 cx,
-                                                            )
+                                                            );
                                                         })),
                                                 )
                                             })
@@ -1637,7 +1637,7 @@ impl Render for TimeMachineView {
                                                                 restore_folder.clone(),
                                                                 row_entry.clone(),
                                                                 cx,
-                                                            )
+                                                            );
                                                         })),
                                                 )
                                             }),

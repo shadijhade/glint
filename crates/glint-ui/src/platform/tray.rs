@@ -386,7 +386,7 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
             "win" => modifiers |= 0x8,
             "space" => key = Some(0x20),
             other if other.len() == 1 && other.as_bytes()[0].is_ascii_alphanumeric() => {
-                key = Some(other.as_bytes()[0].to_ascii_uppercase() as u32)
+                key = Some(other.as_bytes()[0].to_ascii_uppercase() as u32);
             }
             other => {
                 key = Some(
@@ -395,7 +395,7 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
                         .parse::<u32>()
                         .ok()
                         .filter(|n| (1..=12).contains(n))?,
-                )
+                );
             }
         }
     }

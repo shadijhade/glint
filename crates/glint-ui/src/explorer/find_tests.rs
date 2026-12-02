@@ -26,7 +26,7 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -514,7 +514,7 @@ fn leaving_the_folder_closing_the_tab_and_making_something_new_cancel_a_running_
         assert!(
             e.active_tab().expect("a tab").renaming.is_some(),
             "the new folder is being named"
-        )
+        );
     });
 }
 
@@ -603,7 +603,7 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
             s.find_respect_ignore = true;
             s.find_max_results = Some(1);
             s.find_exclusions = vec!["target".into()];
-        })
+        });
     });
     r.find(cx, "report");
     let call = r.disk.finds().pop().expect("a search was started");
@@ -697,7 +697,7 @@ fn a_search_runs_as_typed_only_where_the_index_alone_answers_in_milliseconds(cx:
                 ..indexed(&["C:"])
             }),
             cx,
-        )
+        );
     });
     assert!(can(&r, cx, "report", "C:\\a"));
     assert!(!can(&r, cx, "report ext:pdf", "C:\\a"));

@@ -420,14 +420,14 @@ fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
         let go = go.clone();
         move |cx: &mut App| {
             if let Some(go) = go.borrow_mut().take() {
-                go(cx)
+                go(cx);
             }
         }
     };
     match main_window(cx) {
         Some(main) if copying(cx) => {
             let _ = main.update(cx, move |_, window, cx| {
-                ask_before_quitting(window, cx, Rc::new(move |_, cx| run(cx)))
+                ask_before_quitting(window, cx, Rc::new(move |_, cx| run(cx)));
             });
         }
         _ => run(cx),
@@ -534,8 +534,8 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
     let section = section.map(str::to_string);
     let _ = main.update(cx, move |_, window, cx| {
         workspace.update(cx, |workspace, cx| {
-            workspace.open_settings_at(section.as_deref(), window, cx)
-        })
+            workspace.open_settings_at(section.as_deref(), window, cx);
+        });
     });
 }
 
@@ -648,13 +648,13 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
                 .background_spawn(async move { tray::set_hotkey(shortcut.as_deref()) })
                 .await;
             match result {
-                Ok(_) => cx.update(|cx| crate::components::settings::tell_quick_taken(None, cx)),
+                Ok(()) => cx.update(|cx| crate::components::settings::tell_quick_taken(None, cx)),
                 Err(error) => cx.update(|cx| {
                     crate::components::settings::tell_quick_taken(wanted, cx);
                     notify(
                         cx,
                         Notification::error(error).title(t!("Couldn't set the quick search shortcut")),
-                    )
+                    );
                 }),
             }
         })
@@ -707,7 +707,7 @@ fn start_explorer(cx: &mut App) {
     explorer.update(cx, |explorer, _| explorer.read_ahead_for_start());
     if let Some(saved) = persistence::app(cx).cloned() {
         explorer.update(cx, |explorer, cx| {
-            explorer.set_memory(explorer::Memory::from_app_state(saved), cx)
+            explorer.set_memory(explorer::Memory::from_app_state(saved), cx);
         });
     }
     cx.subscribe(&explorer, |explorer, event: &explorer::ExplorerEvent, cx| match event {
@@ -744,7 +744,7 @@ fn show_notice(cx: &mut App, notice: &explorer::Notice) {
     };
     let _ = main.update(cx, |_, window, cx| match notice {
         explorer::Notice::ArchivePassword { path, tab, select, .. } => {
-            crate::dialogs::password::ask_for_notice(window, cx, path.clone(), *tab, select.clone())
+            crate::dialogs::password::ask_for_notice(window, cx, path.clone(), *tab, select.clone());
         }
         other => {
             if let Some(note) = notice_for(other) {
@@ -1095,7 +1095,7 @@ fn keep_thumb_buttons(cx: &mut App) {
                     window_state::ThumbButton::Back => explorer.go_back(cx).detach(),
                     window_state::ThumbButton::Forward => explorer.go_forward(cx).detach(),
                     window_state::ThumbButton::Up => explorer.go_up(cx).detach(),
-                })
+                });
             });
         }
     })
@@ -1472,7 +1472,7 @@ mod tests {
                     target: "C:\\BIG.tar.gz".into(),
                     shown: true,
                 },
-            )
+            );
         });
         w.settle();
         assert_eq!(w.notifications(), 0, "found by the folder in any case");

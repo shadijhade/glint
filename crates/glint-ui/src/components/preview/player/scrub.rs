@@ -254,7 +254,7 @@ impl Render for Scrub {
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

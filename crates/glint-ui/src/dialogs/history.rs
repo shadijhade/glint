@@ -663,7 +663,7 @@ impl HistoryDialog {
                     window.push_notification(
                         Notification::error(t!("Couldn't turn on instant search: {reason}", reason = reason)),
                         cx,
-                    )
+                    );
                 });
             }
         })

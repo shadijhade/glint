@@ -799,7 +799,7 @@ impl PreviewPane {
 /// Zip: a .zip beside the items.
 fn zip(_window: &mut Window, cx: &mut App, paths: Vec<String>) {
     explorer::explorer(cx).update(cx, |explorer, cx| {
-        explorer.compress(paths, CompressFormat::Zip, None, cx).detach()
+        explorer.compress(paths, CompressFormat::Zip, None, cx).detach();
     });
 }
 

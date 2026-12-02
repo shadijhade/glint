@@ -276,7 +276,7 @@ fn a_folder_with_a_history_offers_it_once_known_and_not_before(cx: &mut TestAppC
             head.dirty = true;
             head.refresh(cx);
             head.ask(cx);
-        })
+        });
     });
     visual.run_until_parked();
     assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
@@ -673,14 +673,14 @@ fn marks_changed_in_the_folder_ask_again_and_the_count_changes(cx: &mut TestAppC
     hub.update(&mut visual, |_, cx| {
         cx.emit(TagsChanged {
             paths: vec!["C:\\Other\\x.txt".into()],
-        })
+        });
     });
     quiet_for(&mut visual);
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before);
     hub.update(&mut visual, |_, cx| {
         cx.emit(TagsChanged {
             paths: vec!["C:\\Work\\f0001.txt".into()],
-        })
+        });
     });
     wait_for_chips(&head, &mut visual, &[("Red", 2)]);
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before + 1);
@@ -727,7 +727,7 @@ fn marks_beside_the_files_show_a_line_and_a_button_that_moves_them_once(cx: &mut
         cx.subscribe(&hub, move |_, _: &TagsChanged, _| {
             changed.fetch_add(1, Ordering::SeqCst);
         })
-        .detach()
+        .detach();
     });
     quiet_for(&mut visual);
     let drawn = |visual: &mut VisualTestContext, id: &'static str| {
@@ -818,7 +818,7 @@ fn five_thousand_items_with_five_hundred_marked_through_has_all(cx: &mut TestApp
         head.update(cx, |head, cx| {
             head.labels_stale = true;
             head.refresh(cx);
-        })
+        });
     });
     println!("chips of 5,000 items (500 marked) worked out in {:?}", start.elapsed());
 }

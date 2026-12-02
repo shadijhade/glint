@@ -334,7 +334,7 @@ impl PaneHead {
                 }
             }),
             cx.subscribe(&hub, |this: &mut Self, _, event: &TagsChanged, cx| {
-                this.tags_changed(&event.paths, cx)
+                this.tags_changed(&event.paths, cx);
             }),
         ];
         let probes = Probes::core();
@@ -978,7 +978,7 @@ impl Render for PaneHead {
                             window.on_next_frame(move |_, cx| cx.notify(id));
                         }
                     },
-                    |_, _, _, _| {},
+                    |_, (), _, _| {},
                 )
                 .absolute()
                 .size_full(),

@@ -89,7 +89,7 @@ fn sorted_by_size(h: &Harness, cx: &mut TestAppContext) {
                 desc: true,
             },
             cx,
-        )
+        );
     });
 }
 

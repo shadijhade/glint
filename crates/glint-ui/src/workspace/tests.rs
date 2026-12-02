@@ -76,8 +76,8 @@ fn open_workspace_on(
                 }],
                 cx,
             )
-            .detach()
-        })
+            .detach();
+        });
     });
     visual.run_until_parked();
     (visual, workspace)
@@ -164,7 +164,7 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
         let (mut visual, _) = open_workspace(cx, rtl);
         let deep = format!("C:\\Work\\src\\{DEEP}\\{DEEP}");
         visual.update(|_, cx| {
-            explorer::explorer(cx).update(cx, |e, cx| e.navigate(deep, explorer::NavOptions::default(), cx))
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(deep, explorer::NavOptions::default(), cx));
         });
         visual.simulate_resize(size(px(900.), px(640.)));
         for _ in 0..6 {
@@ -206,7 +206,7 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     let go = |visual: &mut VisualTestContext, path: &str| {
         let path = path.to_string();
         visual.update(|_, cx| {
-            explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx))
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
         });
         for _ in 0..3 {
             visual.update(TestWindowExt::render_frame);
@@ -256,8 +256,8 @@ fn the_sheet_is_headed_by_the_folder_and_not_by_this_pc(cx: &mut TestAppContext)
                 glint_model::paths::THIS_PC.to_string(),
                 explorer::NavOptions::default(),
                 cx,
-            )
-        })
+            );
+        });
     });
     visual.run_until_parked();
     let found = visual.update(|window, cx| {
@@ -397,8 +397,8 @@ fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this
     visual.update(|_, cx| {
         Workspace::explorer(cx, |e, cx| {
             e.set_filter("notes", None, cx);
-            e.run_find("notes", explorer::Wider::default(), cx).detach()
-        })
+            e.run_find("notes", explorer::Wider::default(), cx).detach();
+        });
     });
     draw(&mut visual);
     assert_eq!(on_this_pc_searching(&mut visual), (true, Some("notes".into())));
@@ -612,7 +612,7 @@ fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
             if let Some(rows) = e.active_tab().map(|t| t.rows.clone()) {
                 e.select_all(&rows, cx);
             }
-        })
+        });
     });
     // A folder and two files: three chosen, not a pair.
     assert_eq!(pair(&mut visual), None, "three items aren't a pair");
@@ -620,7 +620,7 @@ fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
         explorer::explorer(cx).update(cx, |e, cx| {
             e.select_only(Some("C:\\Work\\notes.txt"), cx);
             e.toggle_selected("C:\\Work\\todo.txt", cx);
-        })
+        });
     });
     assert_eq!(
         pair(&mut visual),
@@ -728,7 +728,7 @@ fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
     settle(&mut visual);
     assert_eq!(path(&mut visual), "C:\\Work");
     visual.update(|window, cx| {
-        window.pointer_up(over_the_files, MouseButton::Navigate(NavigationDirection::Forward), cx)
+        window.pointer_up(over_the_files, MouseButton::Navigate(NavigationDirection::Forward), cx);
     });
     settle(&mut visual);
     assert_eq!(path(&mut visual), "C:\\Work\\src");
@@ -749,8 +749,8 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             e.set_filter("src", None, cx);
-            e.run_find("src", explorer::Wider::default(), cx).detach()
-        })
+            e.run_find("src", explorer::Wider::default(), cx).detach();
+        });
     });
     settle(&mut visual);
     assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
@@ -785,7 +785,7 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
         visual.update(|window, cx| {
             window.pointer_down(over_the_files, MouseButton::Navigate(button), cx);
             window.pointer_up(over_the_files, MouseButton::Navigate(button), cx);
-        })
+        });
     };
     side(&mut visual, NavigationDirection::Back);
     settle(&mut visual);
@@ -821,7 +821,7 @@ fn properties_say_nothing_on_disk_and_point_at_the_preview_pane_inside_an_archiv
     assert!(!said(&mut visual));
     // Inside an archive: File Explorer has none, the preview pane has the details.
     visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\pack.zip", Default::default(), cx))
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\pack.zip", Default::default(), cx));
     });
     settle(&mut visual);
     visual.dispatch_action(actions::Properties);
@@ -934,7 +934,7 @@ fn record_windows(visual: &mut VisualTestContext) -> std::sync::Arc<std::sync::M
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
                 Ok(())
             }),
-        )
+        );
     });
     spawned
 }
@@ -994,7 +994,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(section);
                 true
             }),
-        )
+        );
     });
     let _secondary = secondary::as_secondary(secondary::window_on("C:\\Work"));
     // Ctrl+, in the secondary window: asked of the main one, and no Settings dialog here.
@@ -1006,7 +1006,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
     drop(_secondary);
     visual.update(|window, cx| {
         workspace.update(cx, |workspace, cx| {
-            workspace.open_settings_at(Some("about"), window, cx)
+            workspace.open_settings_at(Some("about"), window, cx);
         });
     });
     settle(&mut visual);
@@ -1058,7 +1058,7 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
             e.toggle_dual(cx);
             e.focus_pane(1, cx);
             e.navigate("C:\\Work\\src", Default::default(), cx);
-        })
+        });
     });
     settle(&mut visual);
     visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.focus_pane(0, cx)));

@@ -228,7 +228,7 @@ fn reset_asks_first_and_only_a_yes_restores_the_defaults(cx: &mut TestAppContext
         state::update(cx, |s| {
             s.theme = Theme::Dark;
             s.show_hidden = true;
-        })
+        });
     });
     go_to(&mut visual, "about");
     click(&mut visual, "settings-button-about-reset");
@@ -279,8 +279,8 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
                 query: "invoice".into(),
                 path: "C:\\".into(),
                 timestamp: 1,
-            })
-        })
+            });
+        });
     });
     visual.run_until_parked();
     assert!(has(&mut visual, "1 search in the history"));
@@ -304,7 +304,7 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
             }],
             Default::default(),
             cx,
-        )
+        );
     });
     assert_eq!(
         visual.update(|_, cx| persistence::app(cx).map(|a| a.history.len())),

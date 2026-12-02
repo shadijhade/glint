@@ -1459,7 +1459,7 @@ impl FileList {
             });
         if let Some((key, paths)) = read {
             self.facts.update(cx, |facts, cx| {
-                facts.ask_tags_of(&key, paths.iter().map(String::as_str), cx)
+                facts.ask_tags_of(&key, paths.iter().map(String::as_str), cx);
             });
         }
     }
@@ -1565,7 +1565,7 @@ impl Render for FileList {
             cut,
             dragging: self.dragging.clone(),
             drop_row: match &drop_at {
-                Some(DropAt::Row(path)) | Some(DropAt::Lego { path, .. }) => Some(path.clone()),
+                Some(DropAt::Row(path) | DropAt::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
             drop_pill: match &drop_at {
@@ -1616,7 +1616,7 @@ impl Render for FileList {
                 }
             },
             // A press or a marquee follows the pointer wherever it goes in the window; the zoom is the list's own.
-            move |bounds, _, window, _| canvas_this.track(bounds, window),
+            move |bounds, (), window, _| canvas_this.track(bounds, window),
         )
         .absolute()
         .size_full();
@@ -1690,11 +1690,9 @@ impl Render for FileList {
 
         root.track_focus(&self.focus)
             // Files dragged over the list: the folder under them takes them (see `incoming.rs`).
-            .on_drag_move::<ExternalPaths>(
-                cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
-                    this.answer_drag(event, window, cx)
-                }),
-            )
+            .on_drag_move::<ExternalPaths>(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
+                this.answer_drag(event, window, cx);
+            }))
             .on_drop::<ExternalPaths>(
                 cx.listener(|this, dropped: &ExternalPaths, window, cx| this.take_drop(dropped, window, cx)),
             )

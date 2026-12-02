@@ -1016,7 +1016,7 @@ impl PdfView {
                     OpenError::NotPdf => self.fail(t!("This file isn't a PDF inside, so it isn't shown."), cx),
                     OpenError::Damaged => self.fail(t!("This PDF is damaged, so it can't be shown."), cx),
                     OpenError::Unreadable(reason) => {
-                        self.fail(t!("Couldn't read the PDF: {reason}", reason = reason), cx)
+                        self.fail(t!("Couldn't read the PDF: {reason}", reason = reason), cx);
                     }
                 }
             }
@@ -1530,7 +1530,7 @@ impl Render for PdfView {
                     }
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

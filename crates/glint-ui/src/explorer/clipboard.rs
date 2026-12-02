@@ -198,7 +198,7 @@ impl Explorer {
             };
             let Some(files) = files.filter(|f| !f.paths.is_empty()) else {
                 this.update(cx, |_, cx| {
-                    cx.emit(ExplorerEvent::Operation(OpNotice::NoFilesOnClipboard))
+                    cx.emit(ExplorerEvent::Operation(OpNotice::NoFilesOnClipboard));
                 })
                 .ok();
                 return;
@@ -230,7 +230,7 @@ impl Explorer {
             };
             let Some(files) = files else {
                 this.update(cx, |_, cx| {
-                    cx.emit(ExplorerEvent::Operation(OpNotice::NoFilesOnClipboard))
+                    cx.emit(ExplorerEvent::Operation(OpNotice::NoFilesOnClipboard));
                 })
                 .ok();
                 return;

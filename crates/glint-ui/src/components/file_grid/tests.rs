@@ -578,7 +578,7 @@ fn right_click_and_the_menu_key_ask_for_the_menu_and_a_drag_starts_after_six_pix
     let sink = events.clone();
     env.visual.update(|_, cx| {
         cx.subscribe(&env.grid, move |_, event: &FileGridEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -1093,7 +1093,7 @@ fn the_menu_key_opens_the_menu_at_the_focused_tiles_bottom_start_corner(cx: &mut
     let sink = events.clone();
     env.visual.update(|_, cx| {
         cx.subscribe(&env.grid, move |_, event: &FileGridEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -1393,7 +1393,7 @@ mod scrubbing {
                     }),
                     ..Sources::still()
                 },
-            )
+            );
         });
         env.frame();
         let (video, text) = (tile_of(&mut env, "a.mp4"), tile_of(&mut env, "c.txt"));
@@ -1484,7 +1484,7 @@ fn events_of(env: &mut Env) -> Rc<RefCell<Vec<FileGridEvent>>> {
     let (sink, grid) = (events.clone(), env.grid.clone());
     env.visual.update(|_, cx| {
         cx.subscribe(&grid, move |_, event: &FileGridEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

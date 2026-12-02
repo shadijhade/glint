@@ -650,7 +650,7 @@ impl Render for BasketDrawer {
             ))
             .child(
                 self.job_button("basket-zip", IconName::Package, t!("Zip"), None, cx, |this, cx| {
-                    this.zip(cx)
+                    this.zip(cx);
                 }),
             )
             .child(self.job_button(

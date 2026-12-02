@@ -445,7 +445,7 @@ fn window(cx: &mut TestAppContext) -> Win {
     let heard = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&bar, move |_, event: &StatusBarEvent, _| {
-            heard.borrow_mut().push(event.clone())
+            heard.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -773,7 +773,7 @@ fn the_popover_looks_again_while_it_is_open_and_shows_what_windows_says_of_a_gro
     // Windows says the log has grown since the folder was read.
     let now = glint_model::format::now_ms();
     win.bar.update(&mut win.visual, |bar, _| {
-        bar.stat_with(Arc::new(move |path| path.ends_with("log.txt").then_some((8_000, now))))
+        bar.stat_with(Arc::new(move |path| path.ends_with("log.txt").then_some((8_000, now))));
     });
     press_chip(&mut win);
     assert_eq!(listed(&mut win)[0], ("log.txt".to_string(), 500));

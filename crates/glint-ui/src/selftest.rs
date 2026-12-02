@@ -48,7 +48,7 @@ pub(crate) fn start(cx: &mut App) {
                 explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
                     "window" => e.open_in_new_window(Some(&folder), cx),
                     _ => e.run_find(&query, explorer::Wider::default(), cx).detach(),
-                })
+                });
             });
         })
         .detach();
@@ -76,7 +76,7 @@ pub(crate) fn start(cx: &mut App) {
                 explorer::explorer(cx).update(cx, |e, cx| {
                     e.set_filter(&query, None, cx);
                     e.run_find(&query, Default::default(), cx).detach();
-                })
+                });
             });
         })
         .detach();
@@ -343,7 +343,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
             if let Some(rows) = e.active_tab().map(|t| t.rows.clone()) {
                 e.select_all(&rows, cx);
             }
-        })
+        });
     });
     dispatch(cx, Box::new(actions::Copy));
     let copied = wait_for(cx, Duration::from_secs(5), |_| {
@@ -372,8 +372,8 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
     cx.update(|cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             let tab = e.active_tab_id();
-            e.commit_rename_in(tab, "renamed.txt", cx).detach()
-        })
+            e.commit_rename_in(tab, "renamed.txt", cx).detach();
+        });
     });
     let renamed = wait_for(cx, Duration::from_secs(10), |_| folder.join("renamed.txt").exists()).await;
     check(&mut log, "rename", renamed, folder);
@@ -400,7 +400,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
 
     // 4. A search below the folder (as the address bar's Enter runs it) finds the two copies.
     cx.update(|cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", explorer::Wider::default(), cx).detach())
+        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", explorer::Wider::default(), cx).detach());
     });
     let found = wait_for(cx, Duration::from_secs(20), |cx| {
         cx.update(|cx| {

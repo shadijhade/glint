@@ -228,7 +228,7 @@ impl Render for ShellHost {
             move |bounds, window, cx| {
                 this.update(cx, |this, cx| this.place(bounds, window, cx));
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

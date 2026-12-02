@@ -325,7 +325,7 @@ impl XRayDialog {
                                             .xsmall()
                                             .label(t!("Hash the whole file"))
                                             .on_click(cx.listener(|this, _, _, cx| {
-                                                this.xray.update(cx, |xray, cx| xray.inspect(true, cx))
+                                                this.xray.update(cx, |xray, cx| xray.inspect(true, cx));
                                             })),
                                     )
                             })),

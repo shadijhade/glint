@@ -518,7 +518,7 @@ impl Render for LabelRows {
                     widgets::button("label-add", t!("Add a label"), Some(IconName::Plus))
                         .disabled(full)
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.edit(window, cx, |l| add(l).unwrap_or_else(|_| l.to_vec()))
+                            this.edit(window, cx, |l| add(l).unwrap_or_else(|_| l.to_vec()));
                         })),
                 )
                 .when(full, |this| {

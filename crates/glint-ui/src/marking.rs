@@ -323,7 +323,7 @@ mod tests {
         fn select(&mut self, paths: &[&str]) {
             let explorer = self.visual.update(|_, cx| explorer::explorer(cx));
             explorer.update(&mut self.visual, |e, cx| {
-                e.set_selection(paths.iter().copied(), None, None, cx)
+                e.set_selection(paths.iter().copied(), None, None, cx);
             });
         }
 
@@ -333,7 +333,7 @@ mod tests {
             let facts = self.visual.update(|_, cx| row_facts::shared(cx));
             for _ in 0..400 {
                 facts.update(&mut self.visual, |f, cx| {
-                    f.ask_tags_of(DIR, paths.iter().map(String::as_str), cx)
+                    f.ask_tags_of(DIR, paths.iter().map(String::as_str), cx);
                 });
                 self.visual.run_until_parked();
                 let now = self.visual.update(|_, cx| marks_of(&paths, cx));
@@ -491,7 +491,7 @@ mod tests {
             cx.write_to_clipboard(ClipboardItem::new_string(clip_text(
                 "x.txt",
                 &marked(None, &["Only"], None),
-            )))
+            )));
         });
         rig.press(|w, cx| paste_marks(strings(&[A]), w, cx));
         assert_eq!(fake.asked().len(), 2);

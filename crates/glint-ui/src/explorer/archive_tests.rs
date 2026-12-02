@@ -30,7 +30,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -399,7 +399,7 @@ fn many_skipped_files_name_three_and_count_the_rest(cx: &mut TestAppContext) {
     h.disk.skip_in_archive(&all[0], "Password-protected");
     h.disk.skip_in_archive(&all[1], "Damaged");
     h.run(cx, |e, cx| {
-        e.run_archive_job(ArchiveJob::ToClipboard { paths }, cx).detach()
+        e.run_archive_job(ArchiveJob::ToClipboard { paths }, cx).detach();
     });
     let skipped = h
         .said()

@@ -51,7 +51,7 @@ pub fn spark(values: &[u8], color: Hsla) -> Div {
     div().w(px(44.)).h(px(16.)).child(
         canvas(
             |_, _, _| (),
-            move |bounds: Bounds<Pixels>, _, window, _| {
+            move |bounds: Bounds<Pixels>, (), window, _| {
                 let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
                 let points = spark_points(&values, width, height);
                 if points.len() < 2 {
@@ -116,7 +116,7 @@ pub fn glint_ring(name: &'static str, turn: u64, radius: Pixels, cx: &App) -> An
             layer.child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds: Bounds<Pixels>, _, window, _| {
+                    move |bounds: Bounds<Pixels>, (), window, _| {
                         if opacity <= 0. {
                             return;
                         }

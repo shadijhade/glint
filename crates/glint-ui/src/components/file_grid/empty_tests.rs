@@ -164,7 +164,7 @@ fn search_skipped_folders_too_searches_without_exclusions_or_gitignore(cx: &mut 
         state::update(cx, |s| {
             s.find_respect_ignore = true;
             s.find_exclusions = vec!["node_modules".into()];
-        })
+        });
     });
     ui.search("zzz");
     assert!(last(&disk).options.respect_ignore);
@@ -266,7 +266,7 @@ fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
         set_services(cx, picking(None), move || {
             counter.fetch_add(1, Ordering::SeqCst);
             false
-        })
+        });
     });
     let mut ui = open(cx, &disk, RECENT);
     assert_eq!(

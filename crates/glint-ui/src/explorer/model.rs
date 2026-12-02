@@ -185,7 +185,7 @@ impl Explorer {
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.observe_global::<UiState>(Explorer::on_settings_changed));
         subscriptions.extend(core_bridge::subscribe(cx, |this: &mut Self, event, cx| {
-            this.on_core_event(event, cx)
+            this.on_core_event(event, cx);
         }));
         let mut tabs = HashMap::new();
         tabs.insert(first, Tab::blank(first, THIS_PC, ViewMode::List, None));
@@ -527,7 +527,7 @@ impl Explorer {
             t.scroll = Some(super::tab::ScrollMemo {
                 key: key.to_string(),
                 top,
-            })
+            });
         });
     }
 

@@ -539,7 +539,7 @@ mod imp {
         // SAFETY: `placement` is a valid WINDOWPLACEMENT with its length set; a stale handle just fails.
         unsafe { GetWindowPlacement(hwnd, &raw mut placement) }
             .ok()
-            .map(|_| placement)
+            .map(|()| placement)
     }
 
     /// The monitors' work areas, the primary first.
@@ -614,7 +614,7 @@ mod imp {
             // SAFETY: `rect` is a valid out pointer.
             unsafe { GetWindowRect(hwnd, &raw mut rect) }
                 .ok()
-                .map(|_| (rect.right - rect.left, rect.bottom - rect.top))
+                .map(|()| (rect.right - rect.left, rect.bottom - rect.top))
         });
         let Some(size) = size else { return };
         let rect = super::secondary_rect(size, at, &monitors());

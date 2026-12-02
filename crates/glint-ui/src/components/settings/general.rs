@@ -469,7 +469,7 @@ impl SettingsView {
                                 s.gallery_folders.push(picked);
                             }
                         },
-                    )
+                    );
                 }))
                 .into_any_element()],
             t,

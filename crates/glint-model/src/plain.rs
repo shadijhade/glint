@@ -228,7 +228,7 @@ fn number_at(word: Option<&str>) -> Option<(&str, &str)> {
 
 /// Whether files of this kind have a date they were taken.
 fn taken(media: Option<Media>) -> bool {
-    matches!(media, Some(Media::Photo) | Some(Media::Video))
+    matches!(media, Some(Media::Photo | Media::Video))
 }
 
 /// The filters and chips found so far: one filter of each kind, except extensions, which add up.

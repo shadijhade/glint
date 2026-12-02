@@ -412,7 +412,7 @@ fn keeps_every_entry_inside_where_it_is_extracted() {
 
 /// Sets a zip entry's method, uncompressed size or CRC32 in both its local and central headers.
 fn patch_zip(path: &Path, name: &str, method: Option<u16>, size: Option<u32>) {
-    patch_zip_crc(path, name, method, size, None)
+    patch_zip_crc(path, name, method, size, None);
 }
 
 fn patch_zip_crc(path: &Path, name: &str, method: Option<u16>, size: Option<u32>, crc: Option<u32>) {
@@ -736,7 +736,7 @@ fn zstd_bomb() -> Vec<u8> {
     frame.push(0xE0);
     frame.extend((512u64 + (128 << 20) + 1024).to_le_bytes());
     let block = |frame: &mut Vec<u8>, kind: u32, size: u32, last: bool| {
-        frame.extend(&((size << 3) | (kind << 1) | last as u32).to_le_bytes()[..3])
+        frame.extend(&((size << 3) | (kind << 1) | last as u32).to_le_bytes()[..3]);
     };
     block(&mut frame, 0, 512, false);
     frame.extend(header);
@@ -1620,7 +1620,7 @@ fn reads_what_7zip_made() {
         );
         let mut found = Vec::new();
         let (engine, limited) = search(&archive, "PIC", false, &[], None, &AtomicBool::new(false), &mut |e| {
-            found.push(e)
+            found.push(e);
         })
         .unwrap()
         .unwrap();

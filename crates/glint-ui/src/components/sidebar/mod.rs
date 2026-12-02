@@ -1680,7 +1680,7 @@ impl Sidebar {
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx)
+                    this.right_click(ix, event.position, window, cx);
                 }),
             )
             .on_drag_move::<ExternalPaths>(
@@ -1729,7 +1729,7 @@ impl Sidebar {
                                 SharedString::default(),
                             ))
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.eject(path.clone(), label.clone(), window, cx)
+                                this.eject(path.clone(), label.clone(), window, cx);
                             }))
                             // Enter and Space press it (a click); the arrows hand the keyboard back to the list.
                             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
@@ -1790,7 +1790,7 @@ impl Sidebar {
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx)
+                    this.right_click(ix, event.position, window, cx);
                 }),
             )
             .on_drag_move::<ExternalPaths>(
@@ -2013,7 +2013,7 @@ impl Sidebar {
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx)
+                    this.right_click(ix, event.position, window, cx);
                 }),
             )
             .tooltip(tooltip_of(title, SharedString::default()))

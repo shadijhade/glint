@@ -398,7 +398,7 @@ impl AddressBar {
         match at {
             At::History(back) => {
                 self.explorer.update(cx, |explorer, cx| {
-                    explorer.go_through_history(back, index + 1, cx).detach()
+                    explorer.go_through_history(back, index + 1, cx).detach();
                 });
                 window.focus(&self.focus, cx);
             }
@@ -464,7 +464,7 @@ impl AddressBar {
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.peek.update(cx, PeekHost::hide);
-                        this.open_flyout(at, folder.clone(), active_child.clone(), None, window, cx)
+                        this.open_flyout(at, folder.clone(), active_child.clone(), None, window, cx);
                     }))
                     // It points along the path: right in English, left in Arabic.
                     .child(

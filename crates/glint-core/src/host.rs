@@ -116,7 +116,7 @@ impl AppHandle {
 
     /// Tells the window `event`. Never waits, from any thread.
     pub fn emit(&self, event: Event) {
-        (self.0.events)(event)
+        (self.0.events)(event);
     }
 
     /// Registers the window the UI opened under `label` ("main", "quick"…).
@@ -247,7 +247,7 @@ pub trait Manager {
     }
 
     fn exit(&self, code: i32) {
-        (self.app_handle().0.exit)(code)
+        (self.app_handle().0.exit)(code);
     }
 }
 
@@ -264,7 +264,7 @@ impl AppHandle {
     }
 
     pub fn exit(&self, code: i32) {
-        Manager::exit(self, code)
+        Manager::exit(self, code);
     }
 
     pub fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
@@ -335,7 +335,7 @@ impl Window {
 
     /// Tells the window `event` (every window hears every event).
     pub fn emit(&self, event: Event) {
-        self.app.emit(event)
+        self.app.emit(event);
     }
 
     pub fn app_handle(&self) -> &AppHandle {

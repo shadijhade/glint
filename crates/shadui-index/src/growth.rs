@@ -251,7 +251,7 @@ fn merge(earlier: Vec<Note>, later: Vec<Note>) -> Vec<Note> {
     loop {
         match (a.peek(), b.peek()) {
             (Some(x), Some(y)) if (x.rec, x.epoch) <= (y.rec, y.epoch) => out.extend(a.next()),
-            (Some(_), Some(_)) | (None, Some(_)) => out.extend(b.next()),
+            (Some(_) | None, Some(_)) => out.extend(b.next()),
             (Some(_), None) => out.extend(a.next()),
             (None, None) => return out,
         }

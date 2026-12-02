@@ -162,7 +162,7 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
                     into.mtime = std::str::from_utf8(value)
                         .ok()
                         .and_then(|v| v.parse::<f64>().ok())
-                        .map(|s| (s * 1000.0) as i64)
+                        .map(|s| (s * 1000.0) as i64);
                 }
                 _ => {}
             }

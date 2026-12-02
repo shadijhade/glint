@@ -951,7 +951,7 @@ impl TextPane {
                             ..model.options()
                         },
                         cx,
-                    )
+                    );
                 });
             });
         let model_entity = self.model.clone();
@@ -970,7 +970,7 @@ impl TextPane {
                             ..model.options()
                         },
                         cx,
-                    )
+                    );
                 });
             });
         let structural =
@@ -998,7 +998,7 @@ impl TextPane {
                                 ..model.options()
                             },
                             cx,
-                        )
+                        );
                     });
                 })
         });
@@ -1188,7 +1188,7 @@ impl TextPane {
             .child(
                 canvas(
                     move |bounds, _, _| cell.set(bounds),
-                    move |bounds, _, window, _| {
+                    move |bounds, (), window, _| {
                         let mut last: Option<(i32, usize)> = None;
                         for (index, block) in blocks.blocks.iter().enumerate() {
                             let top = bounds.size.height * (block.start_row as f32 / total);

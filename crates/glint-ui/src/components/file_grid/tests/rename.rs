@@ -346,7 +346,7 @@ fn a_tab_rename_that_fails_keeps_the_box_and_what_was_typed(cx: &mut TestAppCont
     let sink = said.clone();
     env.visual.update(|_, cx| {
         cx.subscribe(&env.explorer, move |_, event: &crate::explorer::ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

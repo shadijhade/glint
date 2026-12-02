@@ -149,7 +149,7 @@ fn setup(
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.navigate(GALLERY, NavOptions::default(), cx);
-        })
+        });
     });
     settle(&mut visual);
     // Newest first, as the Gallery shows them.
@@ -161,8 +161,8 @@ fn setup(
                     desc: true,
                 },
                 cx,
-            )
-        })
+            );
+        });
     });
     settle(&mut visual);
     (visual, view, explorer)

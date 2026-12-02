@@ -44,7 +44,7 @@ impl Workspace {
         cx.spawn_in(window, async move |this, cx| {
             if opening.await {
                 this.update_in(cx, |this, window, cx| {
-                    this.address.update(cx, |bar, cx| bar.focus_search(window, cx))
+                    this.address.update(cx, |bar, cx| bar.focus_search(window, cx));
                 })
                 .ok();
             }
@@ -72,7 +72,7 @@ impl Workspace {
                 }
                 match (copies, effect) {
                     (Ok(copies), Some(Ok(effect))) if effect == "released" => {
-                        explorer.update(cx, |e, cx| e.drag_released(&paths, copies, cx))
+                        explorer.update(cx, |e, cx| e.drag_released(&paths, copies, cx));
                     }
                     (_, Some(Err(message))) => explorer.update(cx, |e, cx| e.drag_failed(message, cx)),
                     _ => {}
@@ -161,7 +161,7 @@ impl Workspace {
 
     /// Compress to: a .zip, .7z or .tar.zst beside the items.
     fn compress(paths: Vec<String>, format: explorer::CompressFormat, _window: &mut Window, cx: &mut App) {
-        Self::explorer(cx, |e, cx| e.compress(paths, format, None, cx).detach())
+        Self::explorer(cx, |e, cx| e.compress(paths, format, None, cx).detach());
     }
 
     /// Compress with a password: the password (a .7z by default; a .zip keeps its names readable), then the archive
@@ -183,7 +183,7 @@ impl Workspace {
                 };
                 let password = (!password.is_empty()).then_some(password);
                 let paths = paths.clone();
-                Self::explorer(cx, |e, cx| e.compress(paths, format, password, cx).detach())
+                Self::explorer(cx, |e, cx| e.compress(paths, format, password, cx).detach());
             },
         );
     }
@@ -281,10 +281,10 @@ impl Workspace {
             // Its menus choose what the item and folder menus choose: the same handler does it.
             CommandBarEvent::Menu(menu) => {
                 let menus = self.menus.clone();
-                self.on_menu_event(&menus, menu, window, cx)
+                self.on_menu_event(&menus, menu, window, cx);
             }
             CommandBarEvent::FolderSizes { stop } => {
-                Self::explorer(cx, |e, cx| if *stop { e.stop_sizes() } else { e.calc_sizes(cx) })
+                Self::explorer(cx, |e, cx| if *stop { e.stop_sizes() } else { e.calc_sizes(cx) });
             }
         }
     }
@@ -333,7 +333,7 @@ impl Workspace {
             }
             // The bar filters the folder as you type; the explorer searches below it.
             AddressBarEvent::RunFind { query } => {
-                Self::explorer(cx, |e, cx| e.run_find(query, explorer::Wider::default(), cx).detach())
+                Self::explorer(cx, |e, cx| e.run_find(query, explorer::Wider::default(), cx).detach());
             }
             AddressBarEvent::LeaveFind => Self::explorer(cx, |e, cx| e.leave_find(None, cx)),
             AddressBarEvent::ClearFind => Self::explorer(cx, Explorer::clear_find),
@@ -351,7 +351,7 @@ impl Workspace {
         match event {
             SidebarEvent::RunSavedSearch(saved) => {
                 let saved = saved.clone();
-                Self::explorer(cx, |e, cx| e.run_saved_search(saved, cx).detach())
+                Self::explorer(cx, |e, cx| e.run_saved_search(saved, cx).detach());
             }
             SidebarEvent::AddConnection => dialogs::remote::open_add(window, cx),
         }
@@ -382,23 +382,23 @@ impl Workspace {
         let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
         match event {
             FileListEvent::OpenInFileExplorer { path } => {
-                crate::platform::launch::hand_to_explorer(std::slice::from_ref(path))
+                crate::platform::launch::hand_to_explorer(std::slice::from_ref(path));
             }
             FileListEvent::ShowProperties { path } => Self::show_properties(path.clone(), cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path.clone()),
             FileListEvent::WakeServer { path } => Self::wake_server(path.clone(), window, cx),
             FileListEvent::CommitRename { name, .. } => {
-                Self::explorer(cx, |e, cx| e.commit_rename_in(tab, name, cx).detach())
+                Self::explorer(cx, |e, cx| e.commit_rename_in(tab, name, cx).detach());
             }
             FileListEvent::CancelRename => Self::explorer(cx, |e, cx| e.cancel_rename_in(tab, cx)),
             FileListEvent::ContextMenu { target, at, shift } => self.menus.update(cx, |menus, cx| {
-                menus.open_list_menu(pane, target.as_deref(), *at, *shift, window, cx)
+                menus.open_list_menu(pane, target.as_deref(), *at, *shift, window, cx);
             }),
             FileListEvent::ConfirmOpenMany { paths } => Self::open_many(paths.clone(), window, cx),
             FileListEvent::SetColumns { columns } => Self::explorer(cx, |e, cx| e.set_columns(columns.clone(), cx)),
             FileListEvent::ResetFolderView => Self::explorer(cx, |e, cx| {
                 let path = e.tab(tab).map(|t| t.path.clone()).unwrap_or_default();
-                e.reset_folder_view(&path, cx)
+                e.reset_folder_view(&path, cx);
             }),
             FileListEvent::ZoomIn { anchor } => self.zoom_view(pane, true, anchor.clone(), cx),
             FileListEvent::Limit { inward } => self.bump(pane, *inward, window, cx),
@@ -418,7 +418,7 @@ impl Workspace {
                         window.push_notification(
                             Notification::error(reason.to_string()).title(t!("Couldn't wake it")),
                             cx,
-                        )
+                        );
                     });
                 }
             })
@@ -434,10 +434,10 @@ impl Workspace {
     ) {
         match event {
             FileGridEvent::ContextMenu { path, position, shift } => self.menus.update(cx, |menus, cx| {
-                menus.open_list_menu(pane, Some(path), Some(*position), *shift, window, cx)
+                menus.open_list_menu(pane, Some(path), Some(*position), *shift, window, cx);
             }),
             FileGridEvent::BackgroundContextMenu { position } => self.menus.update(cx, |menus, cx| {
-                menus.open_background_menu(pane, Some(*position), window, cx)
+                menus.open_background_menu(pane, Some(*position), window, cx);
             }),
             FileGridEvent::DragStart { paths, from_archive } => {
                 let Some(grid) = self.panes[pane].as_ref().map(|views| views.grid.clone()) else {
@@ -535,7 +535,7 @@ impl Workspace {
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab } => {
                 if !disk_usage::shows(cx, *tab) {
-                    disk_usage::toggle(cx, *tab)
+                    disk_usage::toggle(cx, *tab);
                 }
             }
         }
@@ -551,7 +551,7 @@ impl Workspace {
         match event {
             // The map's items can sit deeper than the folder's own rows: the menu takes them as they are.
             DiskUsageEvent::ItemMenu { entries, position } => self.menus.update(cx, |menus, cx| {
-                menus.open_entries_menu(pane, entries.clone(), *position, window, cx)
+                menus.open_entries_menu(pane, entries.clone(), *position, window, cx);
             }),
             DiskUsageEvent::FolderMenu { folder, position } => self
                 .menus
@@ -569,7 +569,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.menu_command(event, window, cx)
+        self.menu_command(event, window, cx);
     }
 
     /// Runs one of the menus' commands as if it were chosen from a menu: the menus, and the Ctrl+K palette through
@@ -610,7 +610,7 @@ impl Workspace {
                             .collect()
                     })
                     .unwrap_or_default();
-                e.restore_recycled(&entries, cx).detach()
+                e.restore_recycled(&entries, cx).detach();
             }),
             MenuEvent::EmptyRecycleBin => dialogs::confirm(
                 window,
@@ -625,13 +625,13 @@ impl Workspace {
             MenuEvent::PasteQueued { folder } => Self::explorer(cx, |e, cx| e.paste_queued(Some(folder), cx).detach()),
             MenuEvent::BasketAdd { paths } => {
                 haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
-                Self::explorer(cx, |e, cx| e.add_to_basket(paths.clone(), cx))
+                Self::explorer(cx, |e, cx| e.add_to_basket(paths.clone(), cx));
             }
             MenuEvent::BasketMove => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Move, cx).detach())
+                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Move, cx).detach());
             }
             MenuEvent::BasketCopy => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Copy, cx).detach())
+                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Copy, cx).detach());
             }
             MenuEvent::BasketRename => Self::explorer(cx, |e, cx| e.basket_batch_rename(cx).detach()),
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
@@ -652,10 +652,10 @@ impl Workspace {
                 .detach();
             }
             MenuEvent::PasteAsLink { folder } => {
-                Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach())
+                Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());
             }
             MenuEvent::CopyToOtherPane { paths, moving } => Self::explorer(cx, |e, cx| {
-                e.copy_to_other_pane(*moving, Some(paths.clone()), cx).detach()
+                e.copy_to_other_pane(*moving, Some(paths.clone()), cx).detach();
             }),
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
@@ -692,7 +692,7 @@ impl Workspace {
                     menus::CompressFormat::SevenZ => explorer::CompressFormat::SevenZ,
                     menus::CompressFormat::TarZst => explorer::CompressFormat::TarZst,
                 };
-                Self::compress(paths.clone(), format, window, cx)
+                Self::compress(paths.clone(), format, window, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
@@ -702,7 +702,7 @@ impl Workspace {
                 path,
                 extract_first: false,
             } => Self::explorer(cx, |e, cx| {
-                e.open_on_disk(path, explorer::OpenHow::Default, cx).detach()
+                e.open_on_disk(path, explorer::OpenHow::Default, cx).detach();
             }),
             MenuEvent::OpenWithEditor {
                 path,
@@ -710,38 +710,38 @@ impl Workspace {
                 extract_first: false,
             } => Self::explorer(cx, |e, cx| {
                 e.open_on_disk(path, explorer::OpenHow::Editor(editor.clone()), cx)
-                    .detach()
+                    .detach();
             }),
             MenuEvent::OpenWithPicker { path } => {
                 if Self::in_an_archive(cx) {
-                    Self::open_archived(path, explorer::OpenHow::Picker, cx)
+                    Self::open_archived(path, explorer::OpenHow::Picker, cx);
                 } else {
-                    Self::explorer(cx, |e, cx| e.open_on_disk(path, explorer::OpenHow::Picker, cx).detach())
+                    Self::explorer(cx, |e, cx| e.open_on_disk(path, explorer::OpenHow::Picker, cx).detach());
                 }
             }
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
             MenuEvent::ForgetRecent { paths } => {
-                Self::explorer(cx, |e, cx| e.forget_recent(paths.clone(), cx).detach())
+                Self::explorer(cx, |e, cx| e.forget_recent(paths.clone(), cx).detach());
             }
             MenuEvent::RevealInFileExplorer { paths } => {
-                Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.clone(), cx).detach())
+                Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.clone(), cx).detach());
             }
             MenuEvent::RevealArchive { archive } => Self::explorer(cx, |e, cx| {
-                e.reveal_in_file_explorer(vec![archive.clone()], cx).detach()
+                e.reveal_in_file_explorer(vec![archive.clone()], cx).detach();
             }),
             // Folders and pictures.
             MenuEvent::FolderSizes => Self::explorer(cx, |e, cx| {
                 if e.is_sizing() {
-                    e.stop_sizes()
+                    e.stop_sizes();
                 } else {
-                    e.calc_sizes(cx)
+                    e.calc_sizes(cx);
                 }
             }),
             MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
-                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach())
+                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
                 let state = match state {
@@ -749,7 +749,7 @@ impl Workspace {
                     menus::CloudPin::Free => explorer::PinState::Free,
                     menus::CloudPin::Auto => explorer::PinState::Auto,
                 };
-                Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach())
+                Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach());
             }
             // Scripts and tools.
             // What Glint knows.
@@ -893,22 +893,22 @@ impl Workspace {
     fn previous_versions(path: String, window: &mut Window, cx: &mut App) {
         dialogs::versions::open(window, cx, path, |request, window, cx| match request {
             dialogs::versions::Request::OpenFolderInNewTab(folder) => {
-                Self::explorer(cx, |e, cx| e.open_in_new_tab(&folder, cx))
+                Self::explorer(cx, |e, cx| e.open_in_new_tab(&folder, cx));
             }
             dialogs::versions::Request::Show { folder, select } => Self::explorer(cx, |e, cx| {
                 let options = explorer::NavOptions {
                     select: Some(vec![select]),
                     ..Default::default()
                 };
-                e.navigate(folder, options, cx)
+                e.navigate(folder, options, cx);
             }),
             // The dialog closed itself first; how it was goes on the left.
             dialogs::versions::Request::CompareFiles { then, now } => {
-                dialogs::compare_files::open(window, cx, then, now)
+                dialogs::compare_files::open(window, cx, then, now);
             }
             // This folder now beside how it was, compared in the two panes.
             dialogs::versions::Request::CompareFolders { now, then } => {
-                Self::explorer(cx, |e, cx| e.compare_with_version(&now, &then, cx).detach())
+                Self::explorer(cx, |e, cx| e.compare_with_version(&now, &then, cx).detach());
             }
         });
     }
@@ -1002,7 +1002,7 @@ impl Workspace {
 
     /// Settings, at its top.
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_settings_at(None, window, cx)
+        self.open_settings_at(None, window, cx);
     }
 
     /// Settings scrolled to `section` ("about"; a secondary window asks the main one for it). A secondary window has

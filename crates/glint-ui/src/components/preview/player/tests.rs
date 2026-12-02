@@ -462,7 +462,7 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     assert!(env.has("This video doesn't play here as it is"));
     // The copy is ready: it plays.
     card.update(&mut env.visual, |_, cx| {
-        cx.emit(CantPlayEvent::Ready("C:\\copies\\old.mp4".into()))
+        cx.emit(CantPlayEvent::Ready("C:\\copies\\old.mp4".into()));
     });
     env.settle();
     let opened = env.opening.opened.borrow().clone();

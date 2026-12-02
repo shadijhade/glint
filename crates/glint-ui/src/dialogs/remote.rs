@@ -1216,7 +1216,7 @@ mod tests {
                 form.save(cx);
                 assert!(form.saving());
                 form.save(cx);
-            })
+            });
         });
         settle(&mut visual, "the save", |cx| !stored(cx).is_empty());
         visual.run_until_parked();

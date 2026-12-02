@@ -85,7 +85,7 @@ fn setup(
             };
             e.set_memory(Memory::from_app_state(app), cx);
             e.init_explorer(Vec::new(), cx).detach();
-        })
+        });
     });
     settle(&mut visual);
     (visual, view, explorer, disk)
@@ -218,7 +218,7 @@ fn a_right_click_asks_for_the_folders_menu_and_opens_nothing(cx: &mut TestAppCon
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&view, move |_, event: &FrequentFoldersEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -283,7 +283,7 @@ fn the_ranking_is_redone_when_the_visits_change(cx: &mut TestAppContext) {
             let mut app = e.memory().app().clone();
             app.visits.insert(WORK.to_string(), visit(100, now_ms()));
             e.set_memory(Memory::from_app_state(app), cx);
-        })
+        });
     });
     settle(&mut visual);
     assert_eq!(

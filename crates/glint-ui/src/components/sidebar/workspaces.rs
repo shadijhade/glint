@@ -362,7 +362,7 @@ impl Sidebar {
         let open = self.workspace_menu.is_some();
         let bounds = self.workspace_bounds.clone();
         let click_bounds = bounds.clone();
-        let measure = canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {})
+        let measure = canvas(move |b, _, _| bounds.set(b), |_, (), _, _| {})
             .absolute()
             .inset_0();
         let button = row_start()

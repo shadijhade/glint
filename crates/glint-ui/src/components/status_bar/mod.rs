@@ -377,7 +377,7 @@ impl StatusBar {
             return;
         }
         self.explorer.update(cx, |e, cx| {
-            e.compress(paths, explorer::CompressFormat::Zip, None, cx).detach()
+            e.compress(paths, explorer::CompressFormat::Zip, None, cx).detach();
         });
     }
 

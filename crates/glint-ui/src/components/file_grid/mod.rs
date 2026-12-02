@@ -761,7 +761,7 @@ impl FileGrid {
             marquee.last = Some(summary);
         }
         self.explorer.update(cx, |explorer, cx| {
-            explorer.set_selection(chosen, anchor.as_deref(), focus.as_deref(), cx)
+            explorer.set_selection(chosen, anchor.as_deref(), focus.as_deref(), cx);
         });
     }
 
@@ -1666,7 +1666,7 @@ impl Render for FileGrid {
         if self.saved_place != Some(place) {
             self.saved_place = Some(place);
             self.explorer.update(cx, |explorer, _| {
-                explorer.save_scroll(tab_id, &format!("{view_key}:grid"), place)
+                explorer.save_scroll(tab_id, &format!("{view_key}:grid"), place);
             });
         }
 
@@ -1698,7 +1698,7 @@ impl Render for FileGrid {
             cut,
             dragging: self.dragging.clone(),
             drop_tile: match &drop_over {
-                Some(DropOver::Tile(path)) | Some(DropOver::Lego { path, .. }) => Some(path.clone()),
+                Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
             drop_pill: match &drop_over {
@@ -1733,13 +1733,13 @@ impl Render for FileGrid {
             arriving: Cell::new(false),
             scrub: self.scrub.current(),
             on_down: handler(cx, |this, (i, event): &(usize, MouseDownEvent), window, cx| {
-                this.tile_down(*i, event, window, cx)
+                this.tile_down(*i, event, window, cx);
             }),
             on_right_up: handler(cx, |this, (i, event): &(usize, MouseUpEvent), _, cx| {
-                this.tile_context_menu(*i, event, cx)
+                this.tile_context_menu(*i, event, cx);
             }),
             on_hover: handler(cx, |this, (i, hovered): &(usize, bool), window, cx| {
-                this.tile_hover(*i, *hovered, window, cx)
+                this.tile_hover(*i, *hovered, window, cx);
             }),
             rename: self.rename_view(cx),
         });
@@ -1799,7 +1799,7 @@ impl Render for FileGrid {
                         cx.listener(|_, event: &MouseUpEvent, _, cx| {
                             cx.emit(FileGridEvent::BackgroundContextMenu {
                                 position: event.position,
-                            })
+                            });
                         }),
                     )
                     .child(list),
@@ -1838,7 +1838,7 @@ impl Render for FileGrid {
             // answers when the pointer is over it.
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.files_over(event, cx)))
             .on_drop(cx.listener(|this, drop: &ExternalPaths, window, cx| {
-                this.files_dropped(drop, window.mouse_position(), cx)
+                this.files_dropped(drop, window.mouse_position(), cx);
             }))
             .child(self.header(sort, recycled, located, gallery, marked, cx))
             .child(body)

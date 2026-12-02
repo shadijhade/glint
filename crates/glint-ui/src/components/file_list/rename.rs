@@ -143,7 +143,7 @@ impl FileList {
         }
         let name = rename.state.read(cx).value().to_string();
         self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, forward, cx).detach()
+            explorer.step_rename_in(tab, &name, forward, cx).detach();
         });
     }
 

@@ -45,7 +45,7 @@ fn rig_at(cx: &mut TestAppContext, nodes: Vec<Node>, left: f32, top: f32) -> Rig
     visual.update(|window, cx| {
         window.activate_window();
         cx.subscribe(&view, move |_, event: &MenuViewEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -382,7 +382,7 @@ fn badges_that_come_late_do_not_change_a_head_with_no_line_for_them(cx: &mut Tes
     let mut rig = rig(cx, menu_with(empty));
     let before = rig.bounds("setup.exe").size;
     rig.view.update(&mut rig.visual, |view, cx| {
-        view.set_head(head(vec![badge("In use by Word", Tone::Warn, Run::Nothing)]), cx)
+        view.set_head(head(vec![badge("In use by Word", Tone::Warn, Run::Nothing)]), cx);
     });
     rig.frame();
     assert_eq!(rig.bounds("setup.exe").size, before);

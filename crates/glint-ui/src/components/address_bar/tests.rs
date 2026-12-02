@@ -116,7 +116,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&bar, move |_, event: &AddressBarEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -139,7 +139,7 @@ impl Rig {
         let path = path.to_string();
         self.visual.update(|_, cx| {
             self.explorer
-                .update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx))
+                .update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
         });
         self.settle();
     }
@@ -338,8 +338,8 @@ fn back_and_forward_say_where_they_go_and_right_click_lists_the_places(cx: &mut 
     rig.visual.update(|_, cx| {
         rig.explorer.update(cx, |e, cx| {
             e.set_filter("me", None, cx);
-            e.run_find("me", explorer::Wider::default(), cx).detach()
-        })
+            e.run_find("me", explorer::Wider::default(), cx).detach();
+        });
     });
     rig.settle();
     rig.go("C:\\Users\\me\\Documents");
@@ -559,7 +559,7 @@ fn the_explorer_asking_for_a_path_opens_the_box_and_a_navigation_closes_it(cx: &
         rig.explorer.update(cx, |e, cx| {
             e.editing_address = true;
             cx.notify();
-        })
+        });
     });
     rig.settle();
     assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
@@ -945,7 +945,7 @@ impl Rig {
     ) {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
-            crate::drops::dispatch(event, answers, window, cx)
+            crate::drops::dispatch(event, answers, window, cx);
         });
         self.settle();
     }

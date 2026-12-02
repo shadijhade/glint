@@ -704,10 +704,10 @@ impl Render for PlayerView {
             .text_color(t.muted_foreground)
             .on_action(cx.listener(|this, _: &TogglePlay, _, cx| this.toggle_play(cx)))
             .on_action(cx.listener(|this, _: &SeekLeft, _, cx| {
-                this.seek_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx)
+                this.seek_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekRight, _, cx| {
-                this.seek_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx)
+                this.seek_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.seek_by(-SEEK_BIG, cx)))
             .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.seek_by(SEEK_BIG, cx)))
@@ -715,17 +715,17 @@ impl Render for PlayerView {
             .on_action(cx.listener(|this, _: &VolumeDown, _, cx| this.set_volume(this.volume - VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeLeft, _, cx| {
                 let step = if i18n::is_rtl() { VOLUME_STEP } else { -VOLUME_STEP };
-                this.set_volume(this.volume + step, cx)
+                this.set_volume(this.volume + step, cx);
             }))
             .on_action(cx.listener(|this, _: &VolumeRight, _, cx| {
                 let step = if i18n::is_rtl() { -VOLUME_STEP } else { VOLUME_STEP };
-                this.set_volume(this.volume + step, cx)
+                this.set_volume(this.volume + step, cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleMute, _, cx| this.toggle_mute(cx)))
             .on_action(cx.listener(|this, _: &ToStart, _, cx| this.seek(0., cx)))
             .on_action(cx.listener(|this, _: &ToEnd, _, cx| {
                 let end = this.facts.duration;
-                this.seek(end, cx)
+                this.seek(end, cx);
             }))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
@@ -751,7 +751,7 @@ impl PlayerView {
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();
@@ -872,7 +872,7 @@ impl PlayerView {
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();
@@ -898,7 +898,7 @@ impl PlayerView {
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
-                        this.click_wave(event.position.x, window, cx)
+                        this.click_wave(event.position.x, window, cx);
                     }),
                 )
                 .child(probe)
@@ -1023,7 +1023,7 @@ impl PlayerView {
             self.seek_focus.is_focused(window),
             None,
             cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
-                this.grab_seek(event.position.x, window, cx)
+                this.grab_seek(event.position.x, window, cx);
             }),
             t,
             cx,
@@ -1046,7 +1046,7 @@ impl PlayerView {
             self.volume_focus.is_focused(window),
             Some(space(16.)),
             cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
-                this.grab_volume(event.position.x, window, cx)
+                this.grab_volume(event.position.x, window, cx);
             }),
             t,
             cx,
@@ -1085,7 +1085,7 @@ fn slider(
                 window.on_next_frame(move |_, cx| cx.notify(entity));
             }
         },
-        |_, _, _, _| {},
+        |_, (), _, _| {},
     )
     .absolute()
     .size_full();

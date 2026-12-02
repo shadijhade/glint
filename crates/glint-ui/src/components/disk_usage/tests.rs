@@ -259,7 +259,7 @@ fn setup(cx: &mut TestAppContext, rtl: bool, fake: Fake) -> Env {
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&view, move |_, event: &DiskUsageEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -596,7 +596,7 @@ fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_mea
     // Backspace goes up one folder, as Alt+Up does; the map of data pdu measured before is shown again at once.
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
-        window.focus(&focus, cx)
+        window.focus(&focus, cx);
     });
     env.press("backspace");
     env.settle_until("back in data", |env| {
@@ -672,7 +672,7 @@ fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
     // Give the map the keyboard by clicking its empty root, which also clears the selection.
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
-        window.focus(&focus, cx)
+        window.focus(&focus, cx);
     });
     env.press("down");
     assert_eq!(env.selection(), ["C:\\data\\photos"], "the biggest first");
@@ -704,7 +704,7 @@ fn t_goes_round_type_age_and_growth_and_the_legend_follows(cx: &mut TestAppConte
     env.show_map();
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
-        window.focus(&focus, cx)
+        window.focus(&focus, cx);
     });
     assert_eq!(env.view.read_with(&env.visual, |v, _| v.color_mode()), ColorMode::Type);
     env.press("t");
@@ -791,7 +791,7 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     env.show_map();
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
-        window.focus(&focus, cx)
+        window.focus(&focus, cx);
     });
     let listed = env.disk.listed().len();
     assert_eq!(env.fake.asked().len(), 1);
@@ -936,7 +936,7 @@ fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
     let tab = env.tab;
     env.visual.update(|_, cx| {
         env.explorer
-            .update(cx, |e, cx| e.begin_rename(Some("C:\\data\\movie.mp4"), cx))
+            .update(cx, |e, cx| e.begin_rename(Some("C:\\data\\movie.mp4"), cx));
     });
     env.settle();
     assert!(
@@ -1181,7 +1181,7 @@ fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
     // The arrows swap sides: Left is the next item in Arabic.
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
-        window.focus(&focus, cx)
+        window.focus(&focus, cx);
     });
     env.press("home");
     env.press("left");
@@ -1384,7 +1384,7 @@ fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut 
         .detach();
     });
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.navigate("C:\\data\\photos", NavOptions::default(), cx)
+        e.navigate("C:\\data\\photos", NavOptions::default(), cx);
     });
     env.settle_until("photos is mapped", |env| {
         env.run()

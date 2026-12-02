@@ -564,7 +564,7 @@ impl DiskUsage {
                 self.explorer.update(cx, |e, cx| e.select_only(Some(&path), cx));
             } else if let Some(folder_path) = map.paths.get(folder).cloned() {
                 self.explorer.update(cx, |e, cx| {
-                    e.navigate(folder_path, NavOptions::in_tab(tab).selecting(path.clone()), cx)
+                    e.navigate(folder_path, NavOptions::in_tab(tab).selecting(path.clone()), cx);
                 });
             }
         }

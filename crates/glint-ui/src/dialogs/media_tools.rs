@@ -455,7 +455,7 @@ mod tests {
                 let CantPlayEvent::Ready(path) = event;
                 sink.borrow_mut().push(path.clone());
             })
-            .detach()
+            .detach();
         });
         seen
     }

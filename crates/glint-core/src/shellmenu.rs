@@ -71,13 +71,13 @@ mod imp {
                     // `result` is a local the call writes.
                     return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&raw mut result)) }
                         .ok()
-                        .map(|_| result);
+                        .map(|()| result);
                 }
                 second.as_ref().and_then(|menu| {
                     // SAFETY: the menu is the live one `show` keeps in `OPEN`, on this thread, while its popup is up.
                     unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }
                         .ok()
-                        .map(|_| LRESULT(0))
+                        .map(|()| LRESULT(0))
                 })
             });
             if let Some(result) = handled {
@@ -117,7 +117,7 @@ mod imp {
                     .QueryContextMenu(popup, 0, FIRST, LAST, flags)
                     .ok()
                     .map_err(Error::from)
-                    .map(|_| {
+                    .map(|()| {
                         let mut at = POINT { x, y };
                         let _ = ClientToScreen(hwnd, &raw mut at);
                         OPEN.set(Some((menu.cast().ok(), menu.cast().ok())));

@@ -194,7 +194,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                     .label(t!("Include hidden files"))
                     .on_click(move |_, _, cx| {
                         state::update(cx, |settings| settings.show_hidden = true);
-                        search_again(tab, &query, Wider::in_scope(scope.clone()), cx)
+                        search_again(tab, &query, Wider::in_scope(scope.clone()), cx);
                     })
             });
             let skipping = (!skipped.is_empty()).then(|| {
@@ -205,7 +205,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                     .icon(IconName::FolderSearch)
                     .label(t!("Search skipped folders too"))
                     .on_click(move |_, _, cx| {
-                        search_again(tab, &query, Wider::in_scope(scope.clone()).skipping_nothing(), cx)
+                        search_again(tab, &query, Wider::in_scope(scope.clone()).skipping_nothing(), cx);
                     })
             });
             let every_drive = (scope != THIS_PC && !flat).then(|| {
@@ -308,7 +308,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                                     explorer.update(cx, |explorer, cx| {
                                         explorer
                                             .run_find_in(tab, &query, crate::explorer::Wider::default(), cx)
-                                            .detach()
+                                            .detach();
                                     });
                                 }
                             }),

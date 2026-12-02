@@ -741,7 +741,7 @@ mod tests {
         visual.update(|_, cx| {
             view.update(cx, |v, cx| {
                 v.page(true, cx);
-            })
+            });
         });
         assert!(!has(
             &mut visual,

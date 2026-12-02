@@ -399,7 +399,7 @@ impl Render for About {
                                 t!("Reset all settings to their defaults? Your search history is kept."),
                                 t!("Reset"),
                                 |_, cx| state::update(cx, |settings| *settings = Settings::default()),
-                            )
+                            );
                         })
                         .into_any_element(),
                 ],

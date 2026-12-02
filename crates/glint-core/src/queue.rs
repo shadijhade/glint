@@ -554,8 +554,8 @@ fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> Vec<String
                     v.made.push(Made {
                         from: source.clone(),
                         to: to.to_string_lossy().into_owned(),
-                    })
-                })
+                    });
+                });
             }
             Err(_) => left.push(source),
         }
@@ -577,7 +577,7 @@ fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
                         size_text(total),
                         size_text(free)
                     ),
-                })
+                });
             });
             return false;
         }
@@ -787,7 +787,7 @@ impl Work<'_> {
                                         error:
                                             "It differs from its original after copying: the copy is kept, to look at"
                                                 .into(),
-                                    })
+                                    });
                                 });
                                 false
                             }
@@ -797,7 +797,7 @@ impl Work<'_> {
                                     v.errors.push(Failure {
                                         path: to.to_string_lossy().into_owned(),
                                         error: format!("Couldn't check it: {e}"),
-                                    })
+                                    });
                                 });
                                 false
                             }
@@ -817,7 +817,7 @@ impl Work<'_> {
                         v.errors.push(Failure {
                             path: step.from.to_string_lossy().into_owned(),
                             error: e.to_string(),
-                        })
+                        });
                     });
                 }
             }
@@ -881,7 +881,7 @@ impl Work<'_> {
                             v.errors.push(Failure {
                                 path: from.to_string_lossy().into_owned(),
                                 error: format!("Copied, but the original couldn't go: {e}"),
-                            })
+                            });
                         }),
                     }
                 }

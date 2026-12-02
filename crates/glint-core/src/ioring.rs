@@ -167,7 +167,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                     // SAFETY: `handle` was opened above and is closed only below; `info` is a local the call fills.
                     unsafe { GetFileInformationByHandle(handle, &raw mut info) }
                         .ok()
-                        .map(|_| {
+                        .map(|()| {
                             (
                                 info.dwVolumeSerialNumber,
                                 (info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64,

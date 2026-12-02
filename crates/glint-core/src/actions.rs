@@ -255,7 +255,7 @@ where
                             total: jobs.len(),
                             current: current.clone(),
                             part: p.clamp(0.0, 1.0),
-                        })
+                        });
                     };
                     let made = fs::create_dir_all(&own)
                         .map_err(JobError::Folder)

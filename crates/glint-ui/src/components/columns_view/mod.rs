@@ -507,7 +507,7 @@ impl ColumnsView {
         };
         explorer(cx).update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
         host.update(cx, |menus, cx| {
-            menus.open_entries_menu(pane, vec![entry], at, window, cx)
+            menus.open_entries_menu(pane, vec![entry], at, window, cx);
         });
     }
 
@@ -581,7 +581,7 @@ impl ColumnsView {
                 }
                 Ok(_) => {}
                 Err(reason) => {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx)
+                    window.push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx);
                 }
             })
             .ok();
@@ -808,24 +808,22 @@ impl ColumnsView {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, event: &MouseDownEvent, _, _| {
-                                this.row_pressed(which, index, event.position)
+                                this.row_pressed(which, index, event.position);
                             }),
                         )
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                                this.row_menu(which, index, event.position, window, cx)
+                                this.row_menu(which, index, event.position, window, cx);
                             }),
                         )
                         .on_mouse_down(
                             MouseButton::Middle,
                             cx.listener(move |this, _: &MouseDownEvent, _, cx| this.row_in_new_tab(which, index, cx)),
                         )
-                        .on_hover(
-                            cx.listener(move |this, hovered: &bool, _, cx| {
-                                this.rest_on_row(which, index, *hovered, cx)
-                            }),
-                        )
+                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                            this.rest_on_row(which, index, *hovered, cx);
+                        }))
                         .child(glyph)
                         .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
                         .when(entry.dir, |row| {
@@ -877,7 +875,7 @@ impl ColumnsView {
                 move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.files_over(which, event, window, cx),
             ))
             .on_drop::<ExternalPaths>(cx.listener(move |this, dropped: &ExternalPaths, window, cx| {
-                this.files_dropped(which, dropped, window, cx)
+                this.files_dropped(which, dropped, window, cx);
             }))
             .child(list);
         div()
@@ -893,7 +891,7 @@ impl ColumnsView {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    this.column_menu(which, event.position, window, cx)
+                    this.column_menu(which, event.position, window, cx);
                 }),
             )
             .border_1()

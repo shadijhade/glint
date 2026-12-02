@@ -77,7 +77,7 @@ fn open_setting(
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&list, move |_, event: &FileListEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -1469,7 +1469,7 @@ fn a_marquee_held_beyond_the_bottom_scrolls_the_list_and_covers_what_comes_into_
         ui.visual.update(|window, cx| {
             list.update(cx, |list, cx| {
                 assert!(list.scroll_tick(window, cx));
-            })
+            });
         });
         ui.frame();
     }
@@ -1491,7 +1491,7 @@ fn cut_items_are_dimmed_until_pasted(cx: &mut TestAppContext) {
     let mut ui = open(cx, &small_disk(), "C:\\x");
     assert!(ui.frame_of().cut.is_empty());
     ui.explorer.update(&mut ui.visual, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\x\\beta.md".into()], true, cx).detach()
+        e.copy_to_clipboard(vec!["C:\\x\\beta.md".into()], true, cx).detach();
     });
     let frame = ui.frame_of();
     assert!(frame.cut.contains("C:\\x\\beta.md"));
@@ -1653,7 +1653,7 @@ fn items_in_an_archive_are_extracted_first_and_those_in_the_recycle_bin_cannot_b
     let sink = asked.clone();
     ui.visual.update(|_, cx| {
         cx.subscribe(&ui.list, move |_, event: &DragFromArchive, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -2439,8 +2439,8 @@ fn a_rows_picture_is_where_it_is_drawn_and_the_grid_is_asked_to_show_what_the_li
     // The grid gave way to the list on an item: the list is told, and takes it on its next frame.
     ui.visual.update(|_, cx| {
         list.update(cx, |list, cx| {
-            list.arrive(Some(("C:\\x\\berry.png".to_string(), None)), None, cx)
-        })
+            list.arrive(Some(("C:\\x\\berry.png".to_string(), None)), None, cx);
+        });
     });
     ui.frame();
     assert!(ui.visual.update(|_, cx| list.read(cx).landing.is_none()));
@@ -2513,7 +2513,7 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
     let sink = said.clone();
     ui.visual.update(|_, cx| {
         cx.subscribe(&ui.explorer, move |_, event: &crate::explorer::ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

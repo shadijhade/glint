@@ -307,7 +307,7 @@ impl FrequentFolders {
                 }
             })
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                this.drag_over_tile(index, event, cx)
+                this.drag_over_tile(index, event, cx);
             }))
             .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| this.drop_on_tile(index, dropped, cx)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(&open_path, cx)))
@@ -321,7 +321,7 @@ impl FrequentFolders {
                     cx.emit(FrequentFoldersEvent::ContextMenu {
                         path: menu_path.clone(),
                         position: event.position,
-                    })
+                    });
                 }),
             )
             .child(icon(IconName::Folder).size(rems(1.25)).text_color(folder).flex_none())

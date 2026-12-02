@@ -87,7 +87,7 @@ pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) 
                     }
                 });
             }
-        })
+        });
     })
     .detach();
 }
@@ -115,7 +115,7 @@ pub(crate) fn recent_is_off(cx: &mut App) -> bool {
                 if changed {
                     cx.refresh_windows();
                 }
-            })
+            });
         })
         .detach();
     }

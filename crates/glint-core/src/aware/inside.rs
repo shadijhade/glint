@@ -262,7 +262,7 @@ fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) 
         threads.spawn(|| {
             let _notify = NotifyOnDrop(&done);
             pool::install(lane, || {
-                rayon::scope(|scope| visit(scope, root.to_path_buf(), &counts, false, true))
+                rayon::scope(|scope| visit(scope, root.to_path_buf(), &counts, false, true));
             });
         });
         let mut last = Instant::now();

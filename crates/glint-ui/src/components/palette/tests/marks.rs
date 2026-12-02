@@ -190,7 +190,7 @@ impl World {
             palette.update(cx, |p, cx| {
                 p.all = commands::all_with(&p.inputs, labels);
                 p.typed(cx);
-            })
+            });
         });
         self.cx.update(|window, _| window.refresh());
         self.cx.run_until_parked();

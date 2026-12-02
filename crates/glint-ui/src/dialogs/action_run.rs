@@ -270,7 +270,7 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
     cx.spawn(async move |cx| {
         cx.background_executor().timer(std::time::Duration::from_secs(8)).await;
         let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification1::<ActionUndoToast>(key, cx)
+            window.remove_notification1::<ActionUndoToast>(key, cx);
         });
     })
     .detach();

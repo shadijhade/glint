@@ -194,7 +194,7 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
 pub fn bars(peaks: Arc<Vec<f32>>, played: f64, rtl: bool, played_color: Hsla, rest_color: Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
-        move |bounds: Bounds<Pixels>, _, window, _| {
+        move |bounds: Bounds<Pixels>, (), window, _| {
             let count = peaks.len();
             if count == 0 {
                 return;

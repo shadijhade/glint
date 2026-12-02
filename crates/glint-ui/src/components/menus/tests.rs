@@ -1177,7 +1177,7 @@ pub(super) fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(&menus, move |_, event: &MenuEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -1208,7 +1208,7 @@ impl Ui {
                 for path in paths.iter().skip(1) {
                     e.toggle_selected(path, cx);
                 }
-            })
+            });
         });
     }
 
@@ -1750,7 +1750,7 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
     ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.remember_undo("copy of 2 items", explorer::UndoAction::Recycle(Vec::new()), cx);
-        })
+        });
     });
     ui.open_background(at(100., 10.));
     assert_eq!(

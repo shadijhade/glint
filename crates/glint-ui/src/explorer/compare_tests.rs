@@ -203,7 +203,7 @@ fn the_flag_toggles_in_two_panes_and_takes_the_marks_with_it(cx: &mut TestAppCon
     assert_eq!(names(&h, cx, 1).len(), 2);
     h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| {
-        assert!(!e.compare_panes && !e.diff_only, "turning it off shows everything")
+        assert!(!e.compare_panes && !e.diff_only, "turning it off shows everything");
     });
     assert!(answer(&h, cx, 1).is_none());
     assert_eq!(names(&h, cx, 1).len(), 3);
@@ -409,7 +409,7 @@ fn options(cx: &mut TestAppContext, subfolders: bool, contents: bool) {
         crate::state::update(cx, |settings| {
             settings.compare_subfolders = subfolders;
             settings.compare_contents = contents;
-        })
+        });
     });
     cx.run_until_parked();
 }

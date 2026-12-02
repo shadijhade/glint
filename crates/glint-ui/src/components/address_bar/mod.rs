@@ -1351,7 +1351,7 @@ impl AddressBar {
                 .focus_visible(|s| s.border_color(t.ring))
                 .tooltip(tip(label))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_flyout(flyout::At::Folded, String::new(), None, Some(given.clone()), window, cx)
+                    this.open_flyout(flyout::At::Folded, String::new(), None, Some(given.clone()), window, cx);
                 }))
                 .child(icon(IconName::Ellipsis).size_4());
             let last_folded = &seen.crumbs[folded - 1];
@@ -1440,7 +1440,7 @@ impl AddressBar {
             .when(!i18n::is_rtl(), Styled::justify_end)
             .when(i18n::is_rtl(), Styled::justify_start)
             .children(cells)
-            .child(canvas(|_, _, _| (), |_, _, _, _| ()).absolute().size_full())
+            .child(canvas(|_, _, _| (), |_, (), _, _| ()).absolute().size_full())
             // Files held over a folder crumb: a drop there goes into the folder, and the drag's words say so.
             // (One listener for the row, finding the crumb under the pointer from where they were painted.)
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
@@ -1502,7 +1502,7 @@ impl AddressBar {
                     });
                 }
             },
-            |_, _, _, _| (),
+            |_, (), _, _| (),
         )
         .absolute()
         .size_full();
@@ -1672,7 +1672,7 @@ impl AddressBar {
             })
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.peek.update(cx, PeekHost::hide);
-                this.open(path.clone(), window, cx)
+                this.open(path.clone(), window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Middle,

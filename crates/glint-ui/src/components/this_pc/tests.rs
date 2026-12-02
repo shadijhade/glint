@@ -155,7 +155,7 @@ fn record(visual: &mut VisualTestContext, view: &Entity<ThisPc>) -> Rc<RefCell<V
     let sink = events.clone();
     visual.update(|_, cx| {
         cx.subscribe(view, move |_, event: &ThisPcEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

@@ -113,7 +113,7 @@ impl Rig {
     fn navigate(&mut self, target: &str) {
         self.visual.update(|_, cx| {
             self.explorer
-                .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx))
+                .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
         });
         settle(&mut self.visual);
     }
@@ -601,7 +601,7 @@ fn a_middle_click_opens_a_folder_in_a_new_tab_and_a_file_in_none(cx: &mut TestAp
             row_id(Which::Parent, folder),
             ClickOptions::new().with_button(MouseButton::Middle),
             cx,
-        )
+        );
     });
     settle(&mut rig.visual);
     assert_eq!(tabs(&rig), before + 1);
@@ -611,7 +611,7 @@ fn a_middle_click_opens_a_folder_in_a_new_tab_and_a_file_in_none(cx: &mut TestAp
             row_id(Which::Parent, file),
             ClickOptions::new().with_button(MouseButton::Middle),
             cx,
-        )
+        );
     });
     settle(&mut rig.visual);
     assert_eq!(tabs(&rig), before + 1, "a plain file opens no tab");

@@ -492,7 +492,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         // What a menu item does, once the palette's layer is gone (a dialog opens over the window).
         Run::Menu(event) => {
             window.defer(cx, move |window, cx| {
-                crate::workspace::run_menu_command(event, window, cx)
+                crate::workspace::run_menu_command(event, window, cx);
             });
         }
         Run::Saved(saved) => {

@@ -1207,7 +1207,7 @@ impl MenuView {
                     move |bounds, _, _| {
                         geometry.borrow_mut().rows.insert((lv, ix), bounds);
                     },
-                    |_, _, _, _| (),
+                    |_, (), _, _| (),
                 )
                 .absolute()
                 .inset_0(),
@@ -1425,7 +1425,7 @@ impl MenuView {
             let popover = t.popover;
             canvas(
                 |_, _, _| (),
-                move |bounds: Bounds<Pixels>, _, window, _| {
+                move |bounds: Bounds<Pixels>, (), window, _| {
                     let more = handle.max_offset().y + handle.offset().y > px(1.);
                     if more {
                         let strip = Bounds {
@@ -1576,7 +1576,7 @@ impl MenuView {
                     noted.set(f32::from(bounds.size.height) + 2.);
                 }
             },
-            |_, _, _, _| (),
+            |_, (), _, _| (),
         )
         .absolute()
         .inset_0();

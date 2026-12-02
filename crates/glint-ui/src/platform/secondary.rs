@@ -391,7 +391,7 @@ pub fn open_window(
             }
             Err(reason) => {
                 let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a new window")), cx)
+                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a new window")), cx);
                 });
             }
         })
@@ -432,7 +432,7 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
                         ))
                         .title(t!("Couldn't open Settings")),
                         cx,
-                    )
+                    );
                 });
             }
         })
@@ -929,7 +929,7 @@ mod tests {
                     lock(&seen).push(spawn.clone());
                     answer.clone()
                 }),
-            )
+            );
         });
         let (window, _) = testing::open_window(cx, |_, cx| cx.new(|_| Blank));
         (window, spawned)
@@ -1026,7 +1026,7 @@ mod tests {
                         lock(&asked).push(section);
                         answer.load(Ordering::SeqCst)
                     }),
-                )
+                );
             });
         }
         // The main window opens its own Settings; only a secondary window asks.

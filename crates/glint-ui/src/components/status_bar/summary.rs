@@ -948,7 +948,7 @@ mod tests {
         assert_eq!(stages(&s).len(), 1);
         match Work::of(&s) {
             Work::Disk { sized: None, title, .. } => {
-                assert!(title.ends_with("after the click. Click for what's in it."), "{title}")
+                assert!(title.ends_with("after the click. Click for what's in it."), "{title}");
             }
             other => panic!("expected a disk line, got {other:?}"),
         }

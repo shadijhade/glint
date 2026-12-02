@@ -54,7 +54,7 @@ impl FileList {
                         .child(label)
                         .test_support()
                         .into_any_element(),
-                    )
+                    );
                 }
                 Track::Column { id, width } => {
                     let def = id.def();
@@ -94,7 +94,7 @@ impl FileList {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    this.open_header_menu(event.position, window, cx)
+                    this.open_header_menu(event.position, window, cx);
                 }),
             )
             .into_any_element()
@@ -184,7 +184,7 @@ impl FileList {
                 cx.stop_propagation();
                 if event.click_count >= 2 {
                     state::update(cx, |settings| {
-                        layout::set_saved_width(&mut settings.columns, name, None)
+                        layout::set_saved_width(&mut settings.columns, name, None);
                     });
                     return;
                 }
@@ -304,7 +304,7 @@ impl FileList {
         let menu = cx.new(|cx| MenuView::new(nodes, t!("Columns"), cx));
         menu.update(cx, |menu, cx| menu.focus(window, cx));
         let subscription = cx.subscribe_in(&menu, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_header_menu(event.clone(), window, cx)
+            this.on_header_menu(event.clone(), window, cx);
         });
         self.header_menu = Some(HeaderOpen {
             view: menu,

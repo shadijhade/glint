@@ -329,7 +329,7 @@ impl Cleanup {
                     cx.emit(CleanupEvent::RecycleFailed {
                         folders: at.folders(),
                         reason: reason.into(),
-                    })
+                    });
                 });
             }
             // Cancelled in Windows' dialog partway, some went and some didn't.

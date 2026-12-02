@@ -214,7 +214,7 @@ fn with_head(nodes: Vec<Node>, head: Head, extra: Vec<Node>) -> Vec<Node> {
     }
     let has_extra = !extra.is_empty();
     dressed.extend(extra);
-    if has_extra && !matches!(rest.peek(), None | Some(Node::Heading(_)) | Some(Node::Separator)) {
+    if has_extra && !matches!(rest.peek(), None | Some(Node::Heading(_) | Node::Separator)) {
         dressed.push(Node::Separator);
     }
     dressed.extend(rest);
@@ -780,7 +780,7 @@ impl MenuHost {
                 }
                 Ok(_) => {}
                 Err(reason) => {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't show Windows' menu")), cx)
+                    window.push_notification(Notification::error(reason).title(t!("Couldn't show Windows' menu")), cx);
                 }
             });
         })
@@ -916,7 +916,7 @@ impl MenuHost {
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
         view.update(cx, |view, cx| {
             view.anchored_at(at);
-            view.focus(window, cx)
+            view.focus(window, cx);
         });
         let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
             this.on_view(event.clone(), window, cx);

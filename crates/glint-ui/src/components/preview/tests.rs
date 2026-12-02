@@ -493,7 +493,7 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     // The start of the file is text, so the text previewer is up behind the probe.
     let probe = env.body_as::<TextProbe>().expect("text goes through the probe");
     probe.read_with(&env.visual, |probe, _| {
-        assert!(matches!(probe.state(), Probed::Text(_)))
+        assert!(matches!(probe.state(), Probed::Text(_)));
     });
 }
 
@@ -891,7 +891,7 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
             "Delete".into(),
             true,
             |_, _| {},
-        )
+        );
     });
     env.visual.run_until_parked();
     env.visual.update(TestWindowExt::render_frame);
@@ -957,7 +957,7 @@ fn a_window_without_a_handle_has_no_previewer_and_says_nothing(cx: &mut TestAppC
     env.select("report.doc");
     let host = env.body_as::<ShellHost>().expect("the host is the body");
     host.read_with(&env.visual, |h, _| {
-        assert_eq!(*h.state(), State::Unavailable(String::new()))
+        assert_eq!(*h.state(), State::Unavailable(String::new()));
     });
     assert!(!host.read_with(&env.visual, |h, _| h.is_shown()));
     assert!(!env.has_id("preview-shell-note"));
@@ -1040,7 +1040,7 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
             "preview-picture",
             gpui_kit::ScrollDelta::Pixels(point(px(0.), px(40.))),
             cx,
-        )
+        );
     });
     assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
     assert!(env.has("Zoom: 1.2×"));
@@ -1057,7 +1057,7 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
                 "preview-picture",
                 gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-40.))),
                 cx,
-            )
+            );
         });
     }
     assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.);
@@ -1241,7 +1241,7 @@ fn the_arrows_in_quick_look_move_through_the_list(cx: &mut TestAppContext) {
     assert_eq!(ql.read_with(&env.visual, |q, cx| q.entry(cx).name), "notes.txt");
     // At the first row there is no previous: it stays.
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.select_only(Some(&format!("{}\\{}", env.folder, rows[0])), cx)
+        e.select_only(Some(&format!("{}\\{}", env.folder, rows[0])), cx);
     });
     env.settle();
     env.press("up");

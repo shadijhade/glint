@@ -288,7 +288,7 @@ impl Workspace {
                 // Out of an archive to the other pane or the clipboard: extracted first, then copied.
                 ExplorerEvent::FromArchive(job) => {
                     let job = job.clone();
-                    Self::explorer(cx, |e, cx| e.run_archive_job(job, cx).detach())
+                    Self::explorer(cx, |e, cx| e.run_archive_job(job, cx).detach());
                 }
                 ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
                 // The menus' other actions say how they went; a few ask the window for something.
@@ -296,7 +296,7 @@ impl Workspace {
                 ExplorerEvent::Request(request) => this.on_request(request.clone(), window, cx),
                 // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
                 ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
-                    preview::quick_look::sync(window, cx)
+                    preview::quick_look::sync(window, cx);
                 }
                 _ => {}
             }),
@@ -373,30 +373,30 @@ impl Workspace {
         );
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.subscribe_in(&views.list, window, move |this, _, event, window, cx| {
-            this.on_list_event(pane, event, window, cx)
+            this.on_list_event(pane, event, window, cx);
         }));
         // Items inside an archive are extracted first, then dragged as copies.
         subscriptions.push(
             cx.subscribe_in(&views.list, window, |_, _, event: &DragFromArchive, _, cx| {
-                Self::drag_from_archive(event.paths.clone(), None, cx)
+                Self::drag_from_archive(event.paths.clone(), None, cx);
             }),
         );
         subscriptions.push(cx.subscribe_in(&views.grid, window, move |this, _, event, window, cx| {
-            this.on_grid_event(pane, event, window, cx)
+            this.on_grid_event(pane, event, window, cx);
         }));
         subscriptions.push(
             cx.subscribe_in(&views.this_pc, window, move |this, _, event, window, cx| {
-                this.on_this_pc_event(event, window, cx)
+                this.on_this_pc_event(event, window, cx);
             }),
         );
         subscriptions.push(
             cx.subscribe_in(&views.usage, window, move |this, _, event, window, cx| {
-                this.on_usage_event(pane, event, window, cx)
+                this.on_usage_event(pane, event, window, cx);
             }),
         );
         subscriptions.push(
             cx.subscribe_in(&views.time_machine, window, move |_, _, event, window, cx| {
-                Self::on_time_machine_event(event, window, cx)
+                Self::on_time_machine_event(event, window, cx);
             }),
         );
         // A right-click on a frequent folder: the shared folder menu, as on This PC's tiles.
@@ -470,7 +470,7 @@ impl Workspace {
                     views.grid.update(cx, FileGrid::pause);
                 }
                 // The Columns view draws the list too: going between the two keeps it.
-                let lists = |shown: Option<Shown>| matches!(shown, Some(Shown::List) | Some(Shown::Columns));
+                let lists = |shown: Option<Shown>| matches!(shown, Some(Shown::List | Shown::Columns));
                 if lists(self.shown[pane]) && !lists(now) {
                     views.list.update(cx, FileList::pause);
                 }
@@ -548,7 +548,7 @@ impl Workspace {
             return false;
         };
         match shown {
-            Some(Shown::List) | Some(Shown::Columns) => views.list.focus_handle(cx).contains_focused(window, cx),
+            Some(Shown::List | Shown::Columns) => views.list.focus_handle(cx).contains_focused(window, cx),
             Some(Shown::Grid) => views.grid.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::DiskUsage) => views.usage.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::TimeMachine) => views.time_machine.read(cx).focus_handle().contains_focused(window, cx),
@@ -608,7 +608,7 @@ impl Workspace {
                 let handle = views.grid.read(cx).focus_handle().clone();
                 window.focus(&handle, cx);
             }
-            Some(Shown::List) | Some(Shown::Columns) => views.list.update(cx, |list, cx| list.focus(window, cx)),
+            Some(Shown::List | Shown::Columns) => views.list.update(cx, |list, cx| list.focus(window, cx)),
             // This PC's tiles take the keyboard when clicked or tabbed to; the window keeps it meanwhile.
             Some(Shown::ThisPc) | None => window.focus(&self.focus, cx),
         }
@@ -654,9 +654,9 @@ impl Workspace {
                 e.focus_pane(pane, cx);
             }
             if back {
-                e.go_back(cx).detach()
+                e.go_back(cx).detach();
             } else {
-                e.go_forward(cx).detach()
+                e.go_forward(cx).detach();
             }
         });
     }

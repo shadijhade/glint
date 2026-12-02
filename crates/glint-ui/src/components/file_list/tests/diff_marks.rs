@@ -31,14 +31,14 @@ fn side_by_side(cx: &mut TestAppContext) -> Ui {
         explorer.update(cx, |e, cx| {
             e.toggle_dual(cx);
             e.navigate("C:\\y".to_string(), NavOptions::default(), cx);
-        })
+        });
     });
     ui.frame();
     ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.toggle_compare_panes(cx);
             e.focus_pane(0, cx);
-        })
+        });
     });
     for _ in 0..4 {
         ui.frame();
@@ -99,7 +99,7 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
         explorer.update(cx, |e, cx| {
             e.focus_pane(1, cx);
             e.navigate("C:\\twin".to_string(), NavOptions::default(), cx);
-        })
+        });
     });
     ui.frame();
     ui.visual

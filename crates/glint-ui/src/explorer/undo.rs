@@ -149,7 +149,7 @@ impl Explorer {
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
                 cx.emit(ExplorerEvent::Operation(match result {
-                    Ok(_) => OpNotice::Undid { label },
+                    Ok(()) => OpNotice::Undid { label },
                     Err(message) => OpNotice::UndoFailed { label, message },
                 }));
                 this.reload(None, cx).detach();
@@ -261,7 +261,7 @@ mod tests {
         cx.update(|cx| {
             cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
                 if let ExplorerEvent::Operation(n) = event {
-                    sink.borrow_mut().push(n.clone())
+                    sink.borrow_mut().push(n.clone());
                 }
             })
             .detach();
@@ -327,7 +327,7 @@ mod tests {
         cx.update(|cx| {
             cx.subscribe(explorer, move |_, event: &ExplorerEvent, _| {
                 if let ExplorerEvent::Operation(n) = event {
-                    sink.borrow_mut().push(n.clone())
+                    sink.borrow_mut().push(n.clone());
                 }
             })
             .detach();

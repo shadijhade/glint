@@ -216,14 +216,14 @@ impl CleanupDialog {
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&thumbs, |_, _, cx| cx.notify()),
             cx.subscribe_in(&model, window, |this, _, event: &CleanupEvent, window, cx| {
-                this.say(event, window, cx)
+                this.say(event, window, cx);
             }),
             // Closing the dialog lets go of its pictures.
             cx.on_release(move |_, cx| {
                 service.update(cx, |thumbs, cx| {
                     thumbs.release(viewer, cx);
                     thumbs.forget_lane(LANE, cx);
-                })
+                });
             }),
         ];
         CleanupDialog {
@@ -1010,7 +1010,7 @@ impl CleanupDialog {
                     .tooltip(helper.title())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model
-                            .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx))
+                            .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx));
                     }))
             });
                 let label = if chosen_count == 0 {

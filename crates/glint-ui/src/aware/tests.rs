@@ -592,7 +592,7 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
             Some("C:\\x\\one.txt"),
             Some("C:\\x\\two.txt"),
             cx,
-        )
+        );
     });
     cx.run_until_parked();
     assert_eq!(fake.asked(), 0, "not before the selection has settled");
@@ -605,7 +605,7 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     assert_eq!(fake.calls.borrow()[0].lane, Lane::Quiet);
 
     world.explorer.update(cx, |e, cx| {
-        e.set_selection(bulk.iter(), Some("C:\\x\\bulk0.bin"), Some("C:\\x\\bulk1.bin"), cx)
+        e.set_selection(bulk.iter(), Some("C:\\x\\bulk0.bin"), Some("C:\\x\\bulk1.bin"), cx);
     });
     cx.executor().advance_clock(Duration::from_millis(400));
     cx.run_until_parked();

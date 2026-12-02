@@ -168,7 +168,7 @@ fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut Ap
     cx.spawn(async move |cx| {
         cx.background_executor().timer(UNDO_FOR).await;
         let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification1::<UndoToast>(undo.0 as usize, cx)
+            window.remove_notification1::<UndoToast>(undo.0 as usize, cx);
         });
     })
     .detach();

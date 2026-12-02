@@ -254,7 +254,7 @@ fn run(args: &[String]) -> i32 {
         let _ = SetConsoleCtrlHandler(Some(on_ctrl_c), true);
     }
     match service::run(&stop, &allowed, only, true, false, || {
-        eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME)
+        eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME);
     }) {
         Ok(()) => 0,
         Err(e) => {
@@ -309,7 +309,7 @@ fn search(args: &[String]) -> i32 {
         let result = client::search(&request, |event| {
             match event {
                 Event::Plan { skipped, .. } if !skipped.is_empty() && round == 0 => {
-                    eprintln!("Not indexed: {}", skipped.join(", "))
+                    eprintln!("Not indexed: {}", skipped.join(", "));
                 }
                 Event::Hits(hits) => {
                     first.get_or_insert_with(|| ms(started));

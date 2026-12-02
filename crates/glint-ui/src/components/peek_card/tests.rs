@@ -112,7 +112,7 @@ impl Rig {
             host.update(cx, |host, cx| {
                 host.drawn.retain(|target| target.element != element);
                 cx.notify();
-            })
+            });
         });
     }
 

@@ -102,7 +102,7 @@ impl Effects {
             navigate: Rc::new(|path, cx| {
                 if let Some(explorer) = explorer::try_explorer(cx) {
                     explorer.update(cx, |explorer, cx| {
-                        explorer.navigate(path.to_string(), explorer::NavOptions::default(), cx)
+                        explorer.navigate(path.to_string(), explorer::NavOptions::default(), cx);
                     });
                 }
             }),

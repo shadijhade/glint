@@ -978,7 +978,7 @@ mod win {
         }
         drop(exposed);
         mark_pending(&mut entries);
-        result.map(|_| entries)
+        result.map(|()| entries)
     }
 
     /// Counts folders, files, and total bytes in `dir` without allocating filenames or cloud-state queries.
@@ -1031,7 +1031,7 @@ mod win {
         unsafe {
             let _ = FindClose(handle);
         }
-        result.map(|_| counts)
+        result.map(|()| counts)
     }
 
     /// Lists only subdirectories of `dir`, skipping UTF-16 filename allocation for all files and hidden entries.
@@ -1086,7 +1086,7 @@ mod win {
         unsafe {
             let _ = FindClose(handle);
         }
-        result.map(|_| entries)
+        result.map(|()| entries)
     }
 
     /// Whether `dir` has a folder in it (a hidden or system one only when `hidden`), from its first 512

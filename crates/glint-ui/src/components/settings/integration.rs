@@ -89,7 +89,7 @@ impl Render for FileExplorerRows {
                 menu,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(on, on && by_default, on && win_e, window, cx)
+                    this.change(on, on && by_default, on && win_e, window, cx);
                 }),
                 &t,
             ),
@@ -102,7 +102,7 @@ impl Render for FileExplorerRows {
                 by_default,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(menu || on, on, win_e, window, cx)
+                    this.change(menu || on, on, win_e, window, cx);
                 }),
                 &t,
             ),
@@ -115,7 +115,7 @@ impl Render for FileExplorerRows {
                 win_e,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {
-                    this.change(menu || on, by_default, on, window, cx)
+                    this.change(menu || on, by_default, on, window, cx);
                 }),
                 &t,
             ),

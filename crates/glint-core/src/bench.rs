@@ -119,7 +119,7 @@ fn run(options: &Options) -> Report {
             median_ms,
             best_ms,
             items,
-        })
+        });
     };
     for folder in &options.folders {
         let label = short(folder);

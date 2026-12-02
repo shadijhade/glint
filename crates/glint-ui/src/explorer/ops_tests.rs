@@ -27,7 +27,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     let sink = events.clone();
     cx.update(|cx| {
         cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });
@@ -399,7 +399,7 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
     let h = harness(cx);
     assert!(h.read(cx, |e| e.basket().is_empty()));
     h.run(cx, |e, cx| {
-        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], cx)
+        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], cx);
     });
     assert!(h.said().contains(&OpNotice::Basketed { added: 2, total: 2 }));
     // The folder is left; what was gathered stays. The same item again, in other letters, is not added twice;
@@ -413,7 +413,7 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
                 "C:\\x\\pack.zip\\in.txt".into(),
             ],
             cx,
-        )
+        );
     });
     assert_eq!(
         h.read(cx, |e| e.basket().to_vec()),
@@ -434,7 +434,7 @@ fn the_basket_drops_what_was_moved_or_deleted_meanwhile(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let h = harness(cx);
     h.run(cx, |e, cx| {
-        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\gone.txt".into()], cx)
+        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\gone.txt".into()], cx);
     });
     h.task(cx, Explorer::prune_basket);
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), ["C:\\a\\one.txt"]);
@@ -448,7 +448,7 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
         e.add_to_basket(
             vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into(), "C:\\b\\b1.txt".into()],
             cx,
-        )
+        );
     });
     assert!(h.go(cx, "C:\\c"));
     h.task(cx, |e, cx| e.basket_to_here(QueueKind::Copy, cx));
@@ -496,7 +496,7 @@ fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_n
     h.task(cx, Explorer::basket_batch_rename);
     assert!(!h.events().iter().any(|e| matches!(e, ExplorerEvent::BatchRename(_))));
     h.run(cx, |e, cx| {
-        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\b\\b1.txt".into()], cx)
+        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\b\\b1.txt".into()], cx);
     });
     h.task(cx, Explorer::basket_batch_rename);
     assert!(h.events().contains(&ExplorerEvent::BatchRename(vec![
@@ -1200,7 +1200,7 @@ fn tab_goes_by_the_order_the_list_shows_sorted_and_filtered(cx: &mut TestAppCont
                 desc: true,
             },
             cx,
-        )
+        );
     });
     assert!(step(&h, cx, "two.txt", true));
     assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
@@ -1211,7 +1211,7 @@ fn tab_goes_by_the_order_the_list_shows_sorted_and_filtered(cx: &mut TestAppCont
                 desc: false,
             },
             cx,
-        )
+        );
     });
     // Filtered to the names with an x, the Arabic one is not shown: two.txt is the last.
     h.run(cx, |e, cx| e.set_filter("x", None, cx));
@@ -1476,7 +1476,7 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
 
     // Asking changes nothing; the dialog's yes does the work.
     h.run(cx, |e, cx| {
-        e.purge_recycled(std::slice::from_ref(&first), Some(&second.path), cx)
+        e.purge_recycled(std::slice::from_ref(&first), Some(&second.path), cx);
     });
     assert_eq!(h.disk.bin_names().len(), 2);
     let ask = h
@@ -1696,7 +1696,7 @@ fn the_focus_moves_without_touching_the_selection(cx: &mut TestAppContext) {
     });
     // A press on one item of a multi-selection: focus and anchor there, the others stay selected.
     h.run(cx, |e, cx| {
-        e.set_focus(Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx)
+        e.set_focus(Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx);
     });
     h.read(cx, |e| {
         let sel = &e.active_tab().expect("tab").selection;
@@ -1722,7 +1722,7 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
             Some("C:\\a\\one.txt"),
             Some("C:\\a\\two.txt"),
             cx,
-        )
+        );
     });
     assert_eq!(h.selected(cx), ["one.txt", "two.txt"]);
     h.read(cx, |e| {
@@ -1740,12 +1740,12 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
             Some("C:\\a\\one.txt"),
             Some("C:\\a\\two.txt"),
             cx,
-        )
+        );
     });
     assert_eq!(h.events().len(), events);
     // Shrinking it, and clearing it.
     h.run(cx, |e, cx| {
-        e.set_selection(["C:\\a\\one.txt"], Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx)
+        e.set_selection(["C:\\a\\one.txt"], Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx);
     });
     assert_eq!(h.selected(cx), ["one.txt"]);
     h.run(cx, |e, cx| e.set_selection(Vec::<String>::new(), None, None, cx));

@@ -236,7 +236,7 @@ impl Workspace {
             .child(img(MARK.with(Clone::clone)).size(px(20.)).flex_none())
             .on_click(cx.listener(|this, _, window, cx| this.toggle_mark_menu(window, cx)));
         let bounds = self.mark_bounds.clone();
-        let measure = canvas(move |box_bounds, _, _| bounds.set(box_bounds), |_, _, _, _| {})
+        let measure = canvas(move |box_bounds, _, _| bounds.set(box_bounds), |_, (), _, _| {})
             .absolute()
             .inset_0();
         // Pressing it never drags the window.
@@ -461,7 +461,7 @@ impl Workspace {
                 tab.is_some_and(|tab| glint_model::paths::is_gallery(&tab.path)),
             )
         };
-        let shows_rows = matches!(Self::shown_in(pane, cx), Some(Shown::List) | Some(Shown::Grid) | None);
+        let shows_rows = matches!(Self::shown_in(pane, cx), Some(Shown::List | Shown::Grid) | None);
         // The Gallery's months at the end edge (they draw nothing when narrow or with one month).
         let view = if gallery && shows_rows {
             row_start()
@@ -805,22 +805,22 @@ impl Render for Workspace {
             .child(self.light(window, cx))
             .on_action(cx.listener(|_, _: &actions::ShowShortcuts, window, cx| dialogs::shortcuts::open(window, cx)))
             .on_action(cx.listener(|_, action: &actions::ShowHistory, window, cx| {
-                dialogs::history::open(window, cx, &action.query)
+                dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|this, _: &actions::OpenSettings, window, cx| this.open_settings(window, cx)))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
-                Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx))
+                Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::CommandPalette, window, cx| palette::toggle(window, cx)))
             .on_action(cx.listener(|this, _: &actions::HopMode, window, cx| hop::toggle(&this.hop, window, cx)));
         root
             // The mouse's side buttons anywhere outside a pane (the panes answer for themselves).
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), |_, _, cx| {
-                Self::side_button(None, true, cx)
+                Self::side_button(None, true, cx);
             })
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Forward), |_, _, cx| {
-                Self::side_button(None, false, cx)
+                Self::side_button(None, false, cx);
             })
             // Tabs and panes.
             .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
@@ -834,7 +834,7 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|_, action: &actions::GoToTab, _, cx| {
                 let index = action.index;
-                Self::explorer(cx, |e, cx| e.select_tab(index + 1, cx))
+                Self::explorer(cx, |e, cx| e.select_tab(index + 1, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
             .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
@@ -850,17 +850,17 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &actions::Up, _, cx| Self::explorer(cx, |e, cx| e.go_up(cx).detach())))
             .on_action(cx.listener(|this, _: &actions::Refresh, _, cx| this.address.update(cx, AddressBar::refresh)))
             .on_action(cx.listener(|this, _: &actions::FocusAddress, window, cx| {
-                this.address.update(cx, |bar, cx| bar.focus(window, cx))
+                this.address.update(cx, |bar, cx| bar.focus(window, cx));
             }))
             .on_action(cx.listener(|this, _: &actions::SearchHere, window, cx| {
-                this.address.update(cx, |bar, cx| bar.focus_search(window, cx))
+                this.address.update(cx, |bar, cx| bar.focus_search(window, cx));
             }))
             // The view.
             .on_action(cx.listener(|_, _: &actions::ListView, _, cx| Self::choose_view(ViewMode::List, cx)))
             .on_action(cx.listener(|_, _: &actions::GridView, _, cx| Self::choose_view(ViewMode::Grid, cx)))
             .on_action(cx.listener(|_, _: &actions::ColumnsView, _, cx| Self::choose_view(ViewMode::Columns, cx)))
             .on_action(cx.listener(|_, _: &actions::FlatView, _, cx| {
-                Self::explorer(cx, |e, cx| e.toggle_flat_view(cx).detach())
+                Self::explorer(cx, |e, cx| e.toggle_flat_view(cx).detach());
             }))
             .on_action(cx.listener(|_, _: &actions::GridLarger, _, cx| Self::explorer(cx, |e, cx| e.zoom_grid(1, cx))))
             .on_action(
@@ -868,7 +868,7 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|_, _: &actions::GridReset, _, cx| Self::explorer(cx, |e, cx| e.zoom_grid(0, cx))))
             .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
-                state::update(cx, |settings| settings.show_hidden = !settings.show_hidden)
+                state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
             }))
             .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
             .on_action(
@@ -882,21 +882,21 @@ impl Render for Workspace {
             // File operations, on the active tab's selection.
             .on_action(cx.listener(|_, _: &actions::Copy, _, cx| {
                 let paths = Self::selection(cx);
-                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, false, cx).detach())
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, false, cx).detach());
             }))
             .on_action(cx.listener(|_, _: &actions::Cut, _, cx| {
                 let paths = Self::selection(cx);
-                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, true, cx).detach())
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, true, cx).detach());
             }))
             .on_action(
                 cx.listener(|_, _: &actions::Paste, _, cx| Self::explorer(cx, |e, cx| e.paste(None, cx).detach())),
             )
             .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
-                this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx))
+                this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
                 let paths = Self::selection(cx);
-                Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx))
+                Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
             .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(false, cx)))
@@ -909,17 +909,15 @@ impl Render for Workspace {
                 // when several are selected and archives or the Recycle Bin say no).
                 let paths = Self::selection(cx);
                 if paths.len() > 1 {
-                    dialogs::batch_rename::open(window, cx, paths)
+                    dialogs::batch_rename::open(window, cx, paths);
                 } else {
-                    Self::explorer(cx, |e, cx| e.begin_rename(None, cx))
+                    Self::explorer(cx, |e, cx| e.begin_rename(None, cx));
                 }
             }))
             .on_action(cx.listener(|_, _: &actions::Undo, _, cx| Self::explorer(cx, |e, cx| e.undo(None, cx).detach())))
-            .on_action(
-                cx.listener(|_, _: &actions::NewFolder, _, cx| {
-                    Self::explorer(cx, |e, cx| e.new_item(true, cx).detach())
-                }),
-            )
+            .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
+                Self::explorer(cx, |e, cx| e.new_item(true, cx).detach());
+            }))
             .on_action(cx.listener(|_, _: &actions::Properties, window, cx| {
                 // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
                 // pane, and the Recycle Bin says what its items can do.
@@ -946,13 +944,13 @@ impl Render for Workspace {
                         .into_iter()
                         .next()
                         .unwrap_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string());
-                    Self::show_properties(path, cx)
+                    Self::show_properties(path, cx);
                 }
             }))
             .on_action(cx.listener(|_, _: &actions::QuickLook, window, cx| preview::quick_look::toggle(window, cx)))
             // Marks: the keys act on the selection of the pane the keyboard is in.
             .on_action(cx.listener(|_, label: &actions::LabelSelection, window, cx| {
-                crate::marking::label_selection(label.index, window, cx)
+                crate::marking::label_selection(label.index, window, cx);
             }))
             .on_action(cx.listener(|_, _: &actions::ClearLabel, window, cx| crate::marking::clear_label(window, cx)))
             .on_action(cx.listener(|_, _: &actions::EditTags, window, cx| crate::marking::edit_tags(window, cx)))

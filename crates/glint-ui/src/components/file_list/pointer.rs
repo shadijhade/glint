@@ -263,7 +263,8 @@ impl FileList {
                     }
                     Ok(_) => {}
                     Err(reason) => {
-                        window.push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx)
+                        window
+                            .push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx);
                     }
                 }
                 cx.notify();

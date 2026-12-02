@@ -81,10 +81,10 @@ impl QuickLook {
         let subscriptions = vec![
             // Quick Look follows the cursor, so arrowing through the list flips through previews.
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
-                this.follow(&explorer, window, cx)
+                this.follow(&explorer, window, cx);
             }),
             cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| {
-                this.on_header(event, window, cx)
+                this.on_header(event, window, cx);
             }),
         ];
         // The model's flag stays set only while this is open.
@@ -190,7 +190,7 @@ impl QuickLook {
         self._subscriptions.truncate(1);
         self._subscriptions.push(
             cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| {
-                this.on_header(event, window, cx)
+                this.on_header(event, window, cx);
             }),
         );
         self.view = view;

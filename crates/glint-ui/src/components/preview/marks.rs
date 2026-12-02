@@ -143,7 +143,7 @@ impl MarksBlock {
         let hub = tags::hub(cx);
         let subscriptions = vec![
             cx.subscribe_in(&hub, window, |this, _, event: &TagsChanged, window, cx| {
-                this.changed(&event.paths, window, cx)
+                this.changed(&event.paths, window, cx);
             }),
             cx.subscribe_in(
                 &tag_box,
@@ -1061,7 +1061,7 @@ mod tests {
             hub.update(cx, |_, cx| {
                 cx.emit(TagsChanged {
                     paths: vec![A.to_string()],
-                })
+                });
             });
         });
         for _ in 0..200 {
@@ -1153,7 +1153,7 @@ mod tests {
         let backend: Arc<dyn Backend> = rec.clone();
         env.visual.update(|window, cx| {
             window.activate_window();
-            tags::init_with(cx, backend)
+            tags::init_with(cx, backend);
         });
         select(&mut env, "notes.txt");
         env.visual.update(quick_look::toggle);

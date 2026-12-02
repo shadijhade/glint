@@ -211,7 +211,7 @@ impl Tools {
                     }
                     Err(CallError::Cancelled) => {}
                     Err(CallError::Failed(reason)) => {
-                        bad(window, cx, t!("Couldn't install {name}", name = name), reason)
+                        bad(window, cx, t!("Couldn't install {name}", name = name), reason);
                     }
                 }
                 cx.notify();

@@ -447,7 +447,7 @@ impl DiskUsage {
                             .small()
                             .label(t!("Try again"))
                             .on_click(move |_, _, cx| {
-                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx))
+                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
                             }),
                     )
                     .into_any_element(),
@@ -467,7 +467,7 @@ impl DiskUsage {
                             .small()
                             .label(t!("Measure again"))
                             .on_click(move |_, _, cx| {
-                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx))
+                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
                             }),
                     )
                     .into_any_element(),
@@ -630,7 +630,7 @@ impl Render for DiskUsage {
                     .label(t!("Free up space"))
                     .tooltip(t!("Clean up: build output and package caches below this folder that their projects' tools make again"))
                     .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(DiskUsageEvent::FreeUpSpace { folder: folder.clone() })
+                        cx.emit(DiskUsageEvent::FreeUpSpace { folder: folder.clone() });
                     })),
             );
         }

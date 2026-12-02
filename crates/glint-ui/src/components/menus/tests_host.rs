@@ -625,7 +625,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -690,7 +690,7 @@ fn a_right_click_on_what_the_pointer_was_resting_on_asks_what_is_left_for_now_an
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -707,7 +707,7 @@ fn right_click_setup(rig: &mut Rig) {
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -857,7 +857,7 @@ fn a_menu_asked_for_while_another_waits_is_the_one_that_opens(cx: &mut TestAppCo
     rig.ui.select(&[ALPHA]);
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx)
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.select(&[]);

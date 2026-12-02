@@ -353,7 +353,7 @@ impl PictureView {
                     } else {
                         t!("This image can't be shown here")
                     };
-                    this.failed(note, cx)
+                    this.failed(note, cx);
                 }
             })
             .ok();
@@ -516,7 +516,7 @@ impl PictureView {
                 this.reading = false;
                 match lines {
                     Ok(lines) if lines.is_empty() => {
-                        window.push_notification(Notification::info(t!("No text found in this picture")), cx)
+                        window.push_notification(Notification::info(t!("No text found in this picture")), cx);
                     }
                     Ok(lines) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\n")));
@@ -531,7 +531,7 @@ impl PictureView {
                         );
                     }
                     Err(reason) => {
-                        window.push_notification(Notification::error(reason).title(t!("Couldn't read the text")), cx)
+                        window.push_notification(Notification::error(reason).title(t!("Couldn't read the text")), cx);
                     }
                 }
                 cx.notify();
@@ -708,13 +708,13 @@ impl Render for PictureView {
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();
         let backdrop_layer = canvas(
             |_, _, _| (),
-            move |bounds, _, window, _| match backdrop {
+            move |bounds, (), window, _| match backdrop {
                 Backdrop::Dark => window.paint_quad(fill(bounds, gpui_kit::rgb(DARK_BACKDROP))),
                 Backdrop::Light => window.paint_quad(fill(bounds, gpui_kit::rgb(LIGHT_BACKDROP))),
                 Backdrop::Checks => {
@@ -747,7 +747,7 @@ impl Render for PictureView {
         )
         .absolute()
         .size_full();
-        let frame_measure = canvas(move |bounds, _, _| frame_cell.set(bounds), |_, _, _, _| {})
+        let frame_measure = canvas(move |bounds, _, _| frame_cell.set(bounds), |_, (), _, _| {})
             .absolute()
             .size_full();
 
@@ -781,7 +781,7 @@ impl Render for PictureView {
                 cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
             )
             .on_mouse_move(cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| {
-                this.pointer_moved(event.position, event.dragging(), cx)
+                this.pointer_moved(event.position, event.dragging(), cx);
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_dragging()))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_dragging()))
@@ -836,7 +836,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
     let cells = loupe.cells.clone();
     let lens = canvas(
         |_, _, _| (),
-        move |bounds, _, window, _| {
+        move |bounds, (), window, _| {
             let n = 2 * RADIUS + 1;
             for (i, color) in cells.iter().enumerate() {
                 let (x, y) = ((i as i32 % n) as f32, (i as i32 / n) as f32);
@@ -1035,7 +1035,7 @@ impl PictureView {
                 .tooltip(label)
                 .selected(self.menu.is_some())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    this.open_tools(more::below(event), window, cx)
+                    this.open_tools(more::below(event), window, cx);
                 }))
         });
         row_start()

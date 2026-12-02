@@ -258,7 +258,7 @@ fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
         media: Media::None,
     };
     frame.facts.update(cx, |facts, cx| {
-        facts.ask(&frame.facts_key, items.filter_map(|i| frame.rows.get(i)), want, cx)
+        facts.ask(&frame.facts_key, items.filter_map(|i| frame.rows.get(i)), want, cx);
     });
 }
 
@@ -687,19 +687,19 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
     let tip_frame = frame.clone();
     tile.on_mouse_down(MouseButton::Left, move |event, window, cx| {
         cx.stop_propagation();
-        on_down(&(i, event.clone()), window, cx)
+        on_down(&(i, event.clone()), window, cx);
     })
     .on_mouse_down(MouseButton::Right, move |event, window, cx| {
         cx.stop_propagation();
-        on_down_right(&(i, event.clone()), window, cx)
+        on_down_right(&(i, event.clone()), window, cx);
     })
     .on_mouse_down(MouseButton::Middle, move |event, window, cx| {
         cx.stop_propagation();
-        on_down_middle(&(i, event.clone()), window, cx)
+        on_down_middle(&(i, event.clone()), window, cx);
     })
     .on_mouse_up(MouseButton::Right, move |event, window, cx| {
         cx.stop_propagation();
-        on_up(&(i, event.clone()), window, cx)
+        on_up(&(i, event.clone()), window, cx);
     })
     // Resting on any tile finds out about its item for the menu; hovering a folder also reads it ahead, and
     // a video gets its scrub overlay.

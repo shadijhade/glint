@@ -204,7 +204,7 @@ pub fn mark<E: ParentElement>(el: E, make: impl FnOnce() -> Mark) -> E {
             move |bounds, window, cx| {
                 record(mark, bounds, window, cx);
             },
-            |_, _, _, _| (),
+            |_, (), _, _| (),
         )
         // Pinned to the target's corner: an absolute child with no insets takes its place in the flow, which in a
         // block element (a list row, a rail tab) is under the target's content, a whole row lower.

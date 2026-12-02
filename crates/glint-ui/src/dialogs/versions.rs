@@ -236,7 +236,7 @@ impl Versions {
                     cx.emit(VersionsEvent::Failed {
                         title: t!("Couldn't open “{name}”", name = name).to_string(),
                         reason,
-                    })
+                    });
                 });
             }
         })
@@ -252,7 +252,7 @@ impl Versions {
                     cx.emit(VersionsEvent::Failed {
                         title: t!("Couldn't open System Protection").to_string(),
                         reason,
-                    })
+                    });
                 });
             }
         })
@@ -319,7 +319,7 @@ impl VersionsDialog {
             window,
             move |_, _, event: &VersionsEvent, window, cx| match event {
                 VersionsEvent::Working(text) => {
-                    window.push_notification(Notification::info(SharedString::from(text.clone())), cx)
+                    window.push_notification(Notification::info(SharedString::from(text.clone())), cx);
                 }
                 VersionsEvent::Restored { replace, name, at } => {
                     let title = if *replace {
@@ -670,7 +670,7 @@ impl Render for VersionsDialog {
                                 .small()
                                 .label(t!("System Protection…"))
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.versions.update(cx, Versions::open_system_protection)
+                                    this.versions.update(cx, Versions::open_system_protection);
                                 })),
                         )
                         .into_any_element(),

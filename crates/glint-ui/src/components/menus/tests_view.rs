@@ -81,7 +81,7 @@ pub(super) fn rig(cx: &mut TestAppContext, nodes: Vec<Node>) -> Rig {
     visual.update(|window, cx| {
         window.activate_window();
         cx.subscribe(&view, move |_, event: &MenuViewEvent, _| {
-            sink.borrow_mut().push(event.clone())
+            sink.borrow_mut().push(event.clone());
         })
         .detach();
     });

@@ -611,7 +611,7 @@ fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
             "compare-minimap",
             point(bounds.size.width / 2., bounds.size.height * 0.8),
             cx,
-        )
+        );
     });
     assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(1));
     visual.update(|window, cx| {
@@ -619,7 +619,7 @@ fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
             "compare-minimap",
             point(bounds.size.width / 2., bounds.size.height * 0.1),
             cx,
-        )
+        );
     });
     assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(0));
 }
@@ -633,7 +633,7 @@ fn escape_closes_the_comparison(cx: &mut TestAppContext) {
     visual.update(|window, cx| {
         // The keyboard starts inside the dialog.
         assert!(window.focused(cx).is_some(), "the keyboard is in the dialog");
-        window.press("escape", cx)
+        window.press("escape", cx);
     });
     visual.run_until_parked();
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape closes it"));
@@ -705,7 +705,7 @@ fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestA
     // The box has the keyboard: typing goes into it.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.input("row 2", cx)
+        window.input("row 2", cx);
     });
     settle(&mut visual, "the matches", |cx| has(cx, "1 of 11 matching rows"));
     // Enter goes to the first match, then the next; Shift+Enter back.
@@ -729,7 +729,7 @@ fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestA
         assert!(
             window.has_active_dialog(cx),
             "Escape closed the find bar, not the dialog"
-        )
+        );
     });
     assert!(has(&mut visual, "Side by side"));
     drop(pane);
@@ -815,7 +815,7 @@ fn a_hundred_thousand_lines_draw_only_the_rows_on_screen(cx: &mut TestAppContext
     for _ in 0..20 {
         visual.update(|window, cx| {
             cx.notify(pane.entity_id());
-            window.render_frame(cx)
+            window.render_frame(cx);
         });
     }
     eprintln!(
@@ -851,7 +851,7 @@ fn arabic_names_and_lines_and_the_mirrored_chrome_keep_the_files_in_place(cx: &m
     visual.run_until_parked();
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.input("سطر", cx)
+        window.input("سطر", cx);
     });
     settle(&mut visual, "the matches", |cx| has(cx, "1 of 2 matching rows"));
     // Swap puts the Arabic names the other way round.

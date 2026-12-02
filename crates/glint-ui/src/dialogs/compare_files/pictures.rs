@@ -518,7 +518,7 @@ impl Render for PicturesPane {
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
             },
-            |_, _, _, _| {},
+            |_, (), _, _| {},
         )
         .absolute()
         .size_full();

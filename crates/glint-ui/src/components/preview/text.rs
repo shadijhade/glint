@@ -523,7 +523,7 @@ impl TextPreview {
         // Marked first: marking it tells every previewer again, and this one must not answer twice.
         cx.global_mut::<super::Spot>().shown = true;
         editor.update(cx, |editor, cx| {
-            editor.reveal_line(usize::try_from(line.saturating_sub(1)).unwrap_or(0), cx)
+            editor.reveal_line(usize::try_from(line.saturating_sub(1)).unwrap_or(0), cx);
         });
         cx.notify();
     }
