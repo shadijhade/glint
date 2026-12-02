@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::{explorer, testing};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
+use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
@@ -1491,7 +1492,7 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     for (range, _) in &runs {
         assert!(shown.is_char_boundary(range.start) && shown.is_char_boundary(range.end));
     }
-    let marked: String = runs.iter().map(|(range, _)| &shown[range.clone()]).collect();
+    let marked: String = runs.iter().map(|(range, _)| shown.cut(range.clone())).collect();
     let inserted: String = diff
         .new
         .iter()
@@ -1505,10 +1506,10 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
         (edit == Edit::Inserted).then(HighlightStyle::default)
     });
     assert!(shown.starts_with('\u{2067}'));
-    assert_eq!(&shown[runs[0].0.clone()], "חדש_");
+    assert_eq!(shown.cut(runs[0].0.clone()), "חדש_");
     let latin = glint_model::chardiff::diff("a_2.jpg", "a_new_2.jpg");
     let (shown, runs) = edit_runs(&latin.new, |edit| {
         (edit == Edit::Inserted).then(HighlightStyle::default)
     });
-    assert_eq!(&shown[runs[0].0.clone()], "new_");
+    assert_eq!(shown.cut(runs[0].0.clone()), "new_");
 }

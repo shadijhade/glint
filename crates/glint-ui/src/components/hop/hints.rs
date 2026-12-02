@@ -63,6 +63,7 @@ pub fn still_matches(hint: &str, typed: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::cut::Cut;
     use std::collections::HashSet;
 
     #[test]
@@ -112,11 +113,11 @@ mod tests {
         let double = hints[first_double].clone();
         assert_eq!(type_into(&hints, "a"), Typed::Hit(0));
         assert_eq!(type_into(&hints, "A"), Typed::Hit(0), "the case doesn't matter");
-        assert_eq!(type_into(&hints, &double[..1]), Typed::More);
+        assert_eq!(type_into(&hints, double.cut(..1)), Typed::More);
         assert_eq!(type_into(&hints, &double), Typed::Hit(first_double));
         assert_eq!(type_into(&hints, "mmm"), Typed::Nothing);
         assert_eq!(type_into(&hints, ""), Typed::More);
-        assert!(still_matches(&double, &double[..1].to_uppercase()));
+        assert!(still_matches(&double, &double.cut(..1).to_uppercase()));
         assert!(!still_matches(&double, "a"));
     }
 }

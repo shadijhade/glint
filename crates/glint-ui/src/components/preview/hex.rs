@@ -834,6 +834,7 @@ impl Focusable for HexPreview {
 mod tests {
     use super::*;
     use crate::testing;
+    use glint_model::cut::Cut;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
@@ -935,7 +936,7 @@ mod tests {
         assert_eq!(row.hex.len(), 48);
         assert!(row.hex.starts_with("48 69 00 01 20 FF "));
         assert_eq!(row.hex_spans.len(), 6);
-        assert_eq!(&row.hex[row.hex_spans[1].0.clone()], "69");
+        assert_eq!(row.hex.cut(row.hex_spans[1].0.clone()), "69");
         assert_eq!(row.chars, "Hi⋄• ×");
         assert_eq!(
             row.char_spans.iter().map(|(_, class)| *class).collect::<Vec<_>>(),
@@ -949,8 +950,8 @@ mod tests {
             ]
         );
         // The spans are byte ranges of the text: ⋄ is three bytes.
-        assert_eq!(&row.chars[row.char_spans[2].0.clone()], "⋄");
-        assert_eq!(&row.chars[row.char_spans[5].0.clone()], "×");
+        assert_eq!(row.chars.cut(row.char_spans[2].0.clone()), "⋄");
+        assert_eq!(row.chars.cut(row.char_spans[5].0.clone()), "×");
         // Eight to a row, when the pane is narrow: no gap in the middle.
         let narrow = row_text(0, &[1, 2, 3, 4, 5, 6, 7, 8], 8);
         assert_eq!(narrow.hex, "01 02 03 04 05 06 07 08");

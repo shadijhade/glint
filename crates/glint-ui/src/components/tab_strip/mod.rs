@@ -1430,10 +1430,10 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
         menu::row(t!("Reopen closed tab"), IconName::RotateCcw, "reopen", arg.clone()).disabled(!e.can_reopen_tab());
     reopen.hint = key_of(&crate::actions::ReopenClosedTab);
     vec![
-        menu::row(t!("Duplicate tab"), IconName::Copy, "duplicate", arg.clone()).node(),
+        Some(menu::row(t!("Duplicate tab"), IconName::Copy, "duplicate", arg.clone()).node()),
         has_path
             .then(|| menu::row(side, IconName::Columns2, "side", arg.clone()))
-            .and_then(Entry::node),
+            .map(Entry::node),
         // Moving to the other pane is for two panes (and a pane with another tab to keep).
         dual.then(|| {
             menu::row(
@@ -1444,14 +1444,14 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
             )
             .disabled(tabs < 2)
         })
-        .and_then(Entry::node),
+        .map(Entry::node),
         Some(Node::Separator),
-        close.node(),
+        Some(close.node()),
         // Closing the others needs others.
         (tabs > 1)
             .then(|| menu::row(t!("Close other tabs"), IconName::X, "others", arg.clone()))
-            .and_then(Entry::node),
-        reopen.node(),
+            .map(Entry::node),
+        Some(reopen.node()),
     ]
     .into_iter()
     .flatten()
@@ -1469,7 +1469,7 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
             .is_some_and(|p| *p != THIS_PC)
     };
     vec![
-        menu::row(t!("Swap panes"), IconName::ArrowLeftRight, "swap", "").node(),
+        Some(menu::row(t!("Swap panes"), IconName::ArrowLeftRight, "swap", "").node()),
         folder(pane)
             .then(|| {
                 menu::row(
@@ -1479,7 +1479,7 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
                     pane.to_string(),
                 )
             })
-            .and_then(Entry::node),
+            .map(Entry::node),
         folder(other)
             .then(|| {
                 menu::row(
@@ -1489,13 +1489,13 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
                     other.to_string(),
                 )
             })
-            .and_then(Entry::node),
+            .map(Entry::node),
         Some(Node::Separator),
         // Already even: nothing to do, so no row.
         (!even)
             .then(|| menu::row(t!("Even out the panes"), IconName::Columns2, "even", ""))
-            .and_then(Entry::node),
-        menu::row(t!("Close this pane"), IconName::X, "close-pane", pane.to_string()).node(),
+            .map(Entry::node),
+        Some(menu::row(t!("Close this pane"), IconName::X, "close-pane", pane.to_string()).node()),
     ]
     .into_iter()
     .flatten()

@@ -378,11 +378,8 @@ pub enum CallError {
 
 impl CallError {
     /// One of core's errors.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "passed to `map_err`, which hands the error over by value"
-    )]
-    pub fn new(error: impl Cancellable) -> Self {
+    pub fn new<E: Cancellable>(error: impl std::borrow::Borrow<E>) -> Self {
+        let error: &E = std::borrow::Borrow::borrow(&error);
         if error.is_cancelled() {
             Self::Cancelled
         } else {

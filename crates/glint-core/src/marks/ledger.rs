@@ -522,7 +522,7 @@ mod tests {
         assert_eq!(a.reads, before, "the file did not change since it was written");
         // Another process cuts the file short in the middle of its last line.
         let text = std::fs::read_to_string(&file).unwrap();
-        std::fs::write(&file, &text[..text.len() - 12]).unwrap();
+        std::fs::write(&file, text.cut(..text.len() - 12)).unwrap();
         assert!(a.refresh());
         assert_eq!(a.reads, before + 1);
         assert_eq!(a.lines().count(), 1);

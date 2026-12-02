@@ -944,8 +944,8 @@ impl Sidebar {
         };
         let name = tag.name.clone();
         let nodes = vec![
-            tab_menu::row(t!("Rename everywhere…"), IconName::Tag, "rename", name.clone()).node(),
-            tab_menu::row(t!("Take off every file…"), IconName::Eraser, "take-off", name).node(),
+            Some(tab_menu::row(t!("Rename everywhere…"), IconName::Tag, "rename", name.clone()).node()),
+            Some(tab_menu::row(t!("Take off every file…"), IconName::Eraser, "take-off", name).node()),
         ];
         self.workspace_menu = None;
         self.tag_menu = tab_menu::Popup::open(

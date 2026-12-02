@@ -796,6 +796,7 @@ mod tests {
     use super::super::ledger::Ledger;
     use super::super::{caps, streams};
     use super::*;
+    use glint_model::cut::Cut;
     use std::cell::Cell;
     use std::sync::{Arc, Mutex};
 
@@ -1180,7 +1181,7 @@ mod tests {
         let text = std::fs::read_to_string(report.journal.unwrap()).unwrap();
         let ends: Vec<usize> = text.match_indices('\n').map(|(i, _)| i + 1).collect();
         // The header, the first item whole, and half of the second.
-        let cut = &text[..ends[1] + (ends[2] - ends[1]) / 2];
+        let cut = text.cut(..ends[1] + (ends[2] - ends[1]) / 2);
         let path = r.data.join("imports").join("1.jsonl");
         std::fs::write(&path, cut).unwrap();
         let outcomes = take_back_in(&path.to_string_lossy(), Some(&r.data), &r.w()).unwrap();

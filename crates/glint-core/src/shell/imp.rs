@@ -268,7 +268,6 @@ impl Track {
     }
 }
 
-#[allow(non_snake_case)]
 impl IFileOperationProgressSink_Impl for Track_Impl {
     fn StartOperations(&self) -> windows::core::Result<()> {
         Ok(())

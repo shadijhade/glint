@@ -8,7 +8,7 @@ use crate::kit::prelude::*;
 use crate::t;
 
 /// "Choose a folder…" under one heading, moving or copying.
-fn choose(paths: &[String], moving: bool) -> Option<Node> {
+fn choose(paths: &[String], moving: bool) -> Node {
     Entry::ask(
         t!("Choose a folder…"),
         IconName::FolderSearch,
@@ -24,9 +24,9 @@ fn choose(paths: &[String], moving: bool) -> Option<Node> {
 pub fn menu(paths: &[String]) -> Node {
     let items = vec![
         Some(Node::Heading(t!("Move to"))),
-        choose(paths, true),
+        Some(choose(paths, true)),
         Some(Node::Heading(t!("Copy to"))),
-        choose(paths, false),
+        Some(choose(paths, false)),
     ];
     Node::menu(t!("Move or copy to"), IconName::FolderOutput, items)
 }

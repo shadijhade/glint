@@ -248,6 +248,7 @@ pub fn folder_entry(path: &str) -> FileEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::cut::Cut;
     use glint_model::entries::{RawEntry, attr, with_details};
 
     fn entry(path: &str) -> FileEntry {
@@ -375,7 +376,7 @@ mod tests {
         // Arabic: byte offsets on character boundaries (two bytes a letter), the typed word found inside the name.
         let name = "تقرير الربع 1.pdf";
         let range = mark_range(name, &["الربع".to_string()]).expect("marked");
-        assert_eq!(&name[range], "الربع");
+        assert_eq!(name.cut(range), "الربع");
         // The first word the name holds is the one marked.
         assert_eq!(
             mark_range("budget 2026.xlsx", &["zzz".into(), "2026".into()]),

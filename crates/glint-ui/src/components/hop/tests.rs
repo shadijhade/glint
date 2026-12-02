@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::testing;
+use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -178,7 +179,7 @@ fn many_targets_get_two_letters_that_narrow_as_they_are_typed_and_backspace_take
         .cloned()
         .expect("two-letter hints");
     // The first letter narrows: the others fade, nothing has acted yet.
-    let first = &double.0[..1];
+    let first = double.0.cut(..1);
     type_keys(&mut visual, first);
     assert!(on(&mut visual));
     assert!(hits.borrow().is_empty());

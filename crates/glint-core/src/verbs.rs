@@ -669,6 +669,7 @@ mod imp {
         #[cfg(test)]
         mod test_only {
             use super::*;
+            use glint_model::cut::Cut;
             use windows::Win32::System::Registry::{KEY_READ, RegEnumKeyExW, RegEnumValueW};
 
             /// Everything under `path` (keys and values, sorted), to compare before and after.
@@ -681,7 +682,7 @@ mod imp {
 
             fn walk(root: &str, path: &str, lines: &mut Vec<String>) {
                 let Ok(key) = open(path, KEY_READ) else { return };
-                let relative = path[root.len()..].to_string();
+                let relative = path.cut(root.len()..).to_string();
                 lines.push(format!("[{relative}]"));
                 for i in 0.. {
                     let mut name = vec![0u16; 16384];

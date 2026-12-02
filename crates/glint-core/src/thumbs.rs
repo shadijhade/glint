@@ -563,26 +563,7 @@ fn work(shared: &Shared, makes: bool) {
 /// # Errors
 ///
 /// [`Error::Cancelled`] when the tab drops the request before it is answered.
-#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
-pub async fn thumbnail(
-    state: State<'_, Thumbs>,
-    path: String,
-    size: u32,
-    modified: f64,
-    bytes: f64,
-    cached_only: bool,
-    lane: String,
-    seq: u32,
-) -> Result<Thumbnail, Error> {
-    let ask = Ask {
-        path,
-        size,
-        modified,
-        bytes,
-        cached_only,
-        lane,
-        seq,
-    };
+pub async fn thumbnail(state: State<'_, Thumbs>, ask: Ask) -> Result<Thumbnail, Error> {
     request(state, ask, false).await
 }
 
@@ -594,38 +575,19 @@ pub async fn thumbnail(
 /// # Errors
 ///
 /// [`Error::Cancelled`] when the tab drops the request before it is answered.
-#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
-pub async fn thumbnail_ahead(
-    state: State<'_, Thumbs>,
-    path: String,
-    size: u32,
-    modified: f64,
-    bytes: f64,
-    cached_only: bool,
-    lane: String,
-    seq: u32,
-) -> Result<Thumbnail, Error> {
-    let ask = Ask {
-        path,
-        size,
-        modified,
-        bytes,
-        cached_only,
-        lane,
-        seq,
-    };
+pub async fn thumbnail_ahead(state: State<'_, Thumbs>, ask: Ask) -> Result<Thumbnail, Error> {
     request(state, ask, true).await
 }
 
 /// What a tab asks for: a thumbnail of a file as it is (`modified`, `bytes`), at `size`.
-struct Ask {
-    path: String,
-    size: u32,
-    modified: f64,
-    bytes: f64,
-    cached_only: bool,
-    lane: String,
-    seq: u32,
+pub struct Ask {
+    pub path: String,
+    pub size: u32,
+    pub modified: f64,
+    pub bytes: f64,
+    pub cached_only: bool,
+    pub lane: String,
+    pub seq: u32,
 }
 
 /// Queues a thumbnail request and waits for its answer.

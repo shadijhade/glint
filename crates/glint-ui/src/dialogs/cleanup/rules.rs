@@ -72,7 +72,7 @@ pub fn core_source() -> Source {
                     .map_err(CallError::new)
             })
         }),
-        cancel: Arc::new(glint_core::cleanup::cancel_cleanup),
+        cancel: Arc::new(|lane| glint_core::cleanup::cancel_cleanup(&lane)),
         missing: Arc::new(|paths| {
             Box::pin(async move {
                 let mut gone = Vec::new();

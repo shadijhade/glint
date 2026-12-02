@@ -120,30 +120,20 @@ impl ThumbSource for CoreThumbs {
         let app = self.app.clone();
         let running = crate::core_bridge::run(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
-            if ask.ahead {
-                glint_core::thumbs::thumbnail_ahead(
-                    state,
-                    ask.path,
-                    ask.size,
-                    nearest_f64(ask.modified),
-                    nearest_f64(ask.bytes),
-                    ask.cached_only,
-                    ask.lane,
-                    ask.seq,
-                )
-                .await
+            let ahead = ask.ahead;
+            let ask = glint_core::thumbs::Ask {
+                path: ask.path,
+                size: ask.size,
+                modified: nearest_f64(ask.modified),
+                bytes: nearest_f64(ask.bytes),
+                cached_only: ask.cached_only,
+                lane: ask.lane,
+                seq: ask.seq,
+            };
+            if ahead {
+                glint_core::thumbs::thumbnail_ahead(state, ask).await
             } else {
-                glint_core::thumbs::thumbnail(
-                    state,
-                    ask.path,
-                    ask.size,
-                    nearest_f64(ask.modified),
-                    nearest_f64(ask.bytes),
-                    ask.cached_only,
-                    ask.lane,
-                    ask.seq,
-                )
-                .await
+                glint_core::thumbs::thumbnail(state, ask).await
             }
         });
         // Two layers: the core task may panic (outer Err), the thumbnail may not come (inner Err).

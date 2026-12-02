@@ -600,15 +600,15 @@ mod tests {
         let found = headings(source);
         let slugs: Vec<_> = found.iter().map(|h| h.slug.as_str()).collect();
         assert_eq!(slugs, ["title", "setup", "setext-one", "setup-1"]);
-        assert_eq!(&source[found[0].range.clone()], "Title");
-        assert_eq!(&source[found[1].range.clone()], "Setup");
-        assert_eq!(&source[found[2].range.clone()], "Setext one");
-        assert_eq!(&source[found[3].range.clone()], "Setup");
+        assert_eq!(source.cut(found[0].range.clone()), "Title");
+        assert_eq!(source.cut(found[1].range.clone()), "Setup");
+        assert_eq!(source.cut(found[2].range.clone()), "Setext one");
+        assert_eq!(source.cut(found[3].range.clone()), "Setup");
         // Arabic headings keep their text and their place (a byte range, not a character one).
         let arabic = "مقدمة\n\n# عنوان رئيسي\n";
         let found = headings(arabic);
         assert_eq!(found.len(), 1);
-        assert_eq!(&arabic[found[0].range.clone()], "عنوان رئيسي");
+        assert_eq!(arabic.cut(found[0].range.clone()), "عنوان رئيسي");
         assert_eq!(found[0].slug, "عنوان-رئيسي");
     }
 

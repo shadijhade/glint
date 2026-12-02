@@ -13,6 +13,7 @@ use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing;
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
+use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
@@ -230,12 +231,12 @@ fn a_row_of_bytes_is_hex_and_characters_with_each_bytes_place() {
         16 * 3 - 1 + 1,
         "16 cells, the gaps, and one more after the eighth"
     );
-    assert_eq!(&row.chars[..2], "Hi");
+    assert_eq!(row.chars.cut(..2), "Hi");
     assert_eq!(row.char_ranges.len(), 4);
     assert_eq!(row.chars.chars().count(), 16);
     // A full row has a wider gap after its eighth byte.
     let full = byte_row(&[0u8; 16]);
-    assert_eq!(&full.cells[23..26], "  0", "the gap between the two halves");
+    assert_eq!(full.cells.cut(23..26), "  0", "the gap between the two halves");
     assert_eq!(
         differing(&[1, 2, 3], &[1, 9]),
         [false, true, true],

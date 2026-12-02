@@ -241,12 +241,8 @@ impl Entry {
     }
 
     /// As a node.
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "a menu's rows are Option<Node> so a row can be left out, and `.and_then(Entry::node)` and the row arrays take this as one"
-    )]
-    pub fn node(self) -> Option<Node> {
-        Some(Node::Item(self))
+    pub fn node(self) -> Node {
+        Node::Item(self)
     }
 }
 
@@ -516,9 +512,7 @@ mod tests {
     }
 
     fn item(label: &str) -> Node {
-        Entry::task(label.to_string().into(), IconName::File, Task::RefreshDrives)
-            .node()
-            .expect("an item")
+        Entry::task(label.to_string().into(), IconName::File, Task::RefreshDrives).node()
     }
 
     fn labels(items: &[Node]) -> Vec<String> {

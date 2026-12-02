@@ -201,6 +201,7 @@ struct InvalidName;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::cut::Cut;
 
     #[test]
     fn the_name_is_selected_without_its_extension() {
@@ -217,7 +218,7 @@ mod tests {
     fn the_selection_end_is_a_byte_offset_on_a_character_boundary() {
         let name = "تقرير.pdf";
         let end = selection_end(name, false);
-        assert_eq!(&name[..end], "تقرير");
+        assert_eq!(name.cut(..end), "تقرير");
         assert!(name.is_char_boundary(end));
     }
 }

@@ -318,7 +318,7 @@ impl Facts<'_> {
             ..
         } = *self;
         let browses = self.browses();
-        m.push(
+        m.push(Some(
             Entry::command(
                 if browses || n == 1 {
                     t!("Open")
@@ -337,32 +337,32 @@ impl Facts<'_> {
                 Command::Open,
             )
             .node(),
-        );
+        ));
         // Search results, Recent and the Gallery show files from everywhere: the way to the folder is next to Open.
         if let Some(e) = one.filter(|_| c.find || is_recent(&c.folder) || is_gallery(&c.folder)) {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Open file location"),
                     IconName::FolderInput,
                     MenuEvent::OpenFileLocation { path: e.path.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         if is_recent(&c.folder) && !c.find {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Remove from Recent"),
                     IconName::ClockArrowLeft,
                     MenuEvent::ForgetRecent { paths: paths.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         self.archive_rows(m);
         // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
         if one.is_none() && !folders.is_empty() {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     if folders.len() > 1 {
                         t!("Open {n} folders in new tabs", n = folders.len())
@@ -374,7 +374,7 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
-            );
+            ));
         }
     }
 
@@ -394,27 +394,27 @@ impl Facts<'_> {
             .and(c.probed.as_ref())
             .and_then(|probed| probed.extracted.clone().flatten())
         {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     t!("Open extracted folder"),
                     IconName::FolderOpen,
                     Task::OpenExtracted(folder),
                 )
                 .node(),
-            );
+            ));
         }
         if let Some(e) = archive_file.filter(|_| !fixed) {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
                     MenuEvent::ExtractHere { path: e.path.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         if let Some(e) = archive_file.filter(|_| !closed) {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Open with its app"),
                     IconName::AppWindow,
@@ -424,7 +424,7 @@ impl Facts<'_> {
                     },
                 )
                 .node(),
-            );
+            ));
         }
     }
 
@@ -440,7 +440,7 @@ impl Facts<'_> {
             ..
         } = *self;
         if let Some(e) = folder_one {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
@@ -448,10 +448,10 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
-            );
+            ));
         }
         if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     if c.dual {
                         t!("Open in the other pane")
@@ -465,17 +465,17 @@ impl Facts<'_> {
                     },
                 )
                 .node(),
-            );
+            ));
         }
         if let Some(e) = folder_one.filter(|_| !fixed) {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     t!("Open in Terminal"),
                     IconName::SquareTerminal,
                     Task::OpenTerminal(e.path.clone()),
                 )
                 .node(),
-            );
+            ));
         }
         // A file: choose the app, or the editor Settings names, then a look at it.
         if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
@@ -488,10 +488,10 @@ impl Facts<'_> {
             } else {
                 Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
             };
-            m.push(run.node());
+            m.push(Some(run.node()));
         }
         if let Some(e) = one.filter(|e| !e.dir && !closed && !c.editor_name.is_empty()) {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Open with {editor}", editor = c.editor_name),
                     IconName::Code,
@@ -502,10 +502,12 @@ impl Facts<'_> {
                     },
                 )
                 .node(),
-            );
+            ));
         }
         if one.is_some_and(|e| !e.dir) {
-            m.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
+            m.push(Some(
+                Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
+            ));
         }
     }
 
@@ -554,16 +556,16 @@ impl Facts<'_> {
                 ))
             }));
             if let Some(e) = one.filter(|e| can_wallpaper(e)) {
-                sections.push(
+                sections.push(Some(
                     Entry::ask(
                         t!("Set as desktop background"),
                         IconName::Wallpaper,
                         MenuEvent::SetWallpaper { path: e.path.clone() },
                     )
                     .node(),
-                );
+                ));
             }
-            sections.push(one.filter(readable_picture).and_then(|e| {
+            sections.push(one.filter(readable_picture).map(|e| {
                 Entry::ask(
                     t!("Copy the text in it"),
                     IconName::ScanText,
@@ -593,7 +595,7 @@ impl Facts<'_> {
         // Programs, scripts and installers: Windows asks for administrator approval.
         let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
         let program_rows: Vec<Option<Node>> = vec![
-            one.filter(|e| loose(e) && is_program(&e.name)).and_then(|e| {
+            one.filter(|e| loose(e) && is_program(&e.name)).map(|e| {
                 Entry::task(
                     t!("Run as administrator"),
                     IconName::ShieldCheck,
@@ -602,7 +604,7 @@ impl Facts<'_> {
                 .node()
             }),
             // Windows marked it as downloaded from the internet: one press takes the mark off.
-            one.filter(|e| blocked && !e.dir && !fixed).and_then(|e| {
+            one.filter(|e| blocked && !e.dir && !fixed).map(|e| {
                 Entry::ask(
                     t!("Unblock"),
                     IconName::LockOpen,
@@ -620,11 +622,13 @@ impl Facts<'_> {
 
         if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
             sections.push(Some(Node::Heading(t!("Disk image"))));
-            sections.push(Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node());
+            sections.push(Some(
+                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node(),
+            ));
         }
         if let Some(Cloud { kept, freed }) = cloud {
             sections.push(Some(Node::Heading(t!("Cloud file"))));
-            sections.push(
+            sections.push(Some(
                 Entry::ask(
                     t!("Always keep on this device"),
                     IconName::CloudDownload,
@@ -635,8 +639,8 @@ impl Facts<'_> {
                 )
                 .checked(kept)
                 .node(),
-            );
-            sections.push(
+            ));
+            sections.push(Some(
                 Entry::ask(
                     t!("Free up space"),
                     IconName::CloudOff,
@@ -647,7 +651,7 @@ impl Facts<'_> {
                 )
                 .disabled_because(freed, Some(&t!("It is online only already")))
                 .node(),
-            );
+            ));
         }
     }
 
@@ -668,7 +672,7 @@ impl Facts<'_> {
         }
         if c.dual {
             let name = c.other_folder.clone();
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     match &name {
                         Some(name) => t!("Copy to “{name}” in the other pane", name = name),
@@ -682,8 +686,8 @@ impl Facts<'_> {
                 )
                 .disabled_because(!other, why_no_other.as_ref())
                 .node(),
-            );
-            m.push(
+            ));
+            m.push(Some(
                 Entry::ask(
                     match &name {
                         Some(name) => t!("Move to “{name}” in the other pane", name = name),
@@ -697,7 +701,7 @@ impl Facts<'_> {
                 )
                 .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())
                 .node(),
-            );
+            ));
         }
     }
 
@@ -706,7 +710,6 @@ impl Facts<'_> {
         let Facts {
             c,
             one,
-            ref paths,
             n,
             fixed,
             pair,
@@ -715,36 +718,10 @@ impl Facts<'_> {
             ..
         } = *self;
         if !fixed {
-            let compress = |label: SharedString, format| {
-                Entry::ask(
-                    label,
-                    IconName::FileArchive,
-                    MenuEvent::Compress {
-                        paths: paths.clone(),
-                        format,
-                    },
-                )
-                .node()
-            };
-            m.push(Some(Node::menu(
-                t!("Compress to"),
-                IconName::FileArchive,
-                vec![
-                    compress(t!("Zip file"), CompressFormat::Zip),
-                    compress(t!("7z file"), CompressFormat::SevenZ),
-                    compress(t!("tar.zst file"), CompressFormat::TarZst),
-                    Some(separator()),
-                    Entry::ask(
-                        t!("With a password…"),
-                        IconName::KeyRound,
-                        MenuEvent::CompressWithPassword { paths: paths.clone() },
-                    )
-                    .node(),
-                ],
-            )));
+            m.push(Some(self.compress_menu()));
         }
         if let Some((a, b)) = pair {
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
                     IconName::GitCompareArrows,
@@ -755,7 +732,7 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::CompareFiles)
                 .node(),
-            );
+            ));
         }
         if let (Some(e), Some(chosen)) = (one, other_chosen) {
             let (left, right) = if c.pane == 0 {
@@ -763,7 +740,7 @@ impl Facts<'_> {
             } else {
                 (chosen.path.clone(), e.path.clone())
             };
-            m.push(
+            m.push(Some(
                 Entry::ask(
                     t!("Compare with “{name}” in the other pane", name = chosen.name),
                     IconName::GitCompareArrows,
@@ -771,7 +748,7 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::CompareFiles)
                 .node(),
-            );
+            ));
         }
         if let (Some(e), Some(other)) = (one, namesake) {
             let (left, right) = if c.pane == 0 {
@@ -785,22 +762,58 @@ impl Facts<'_> {
                 MenuEvent::Compare { left, right },
             );
             // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
-            m.push(
+            m.push(Some(
                 if other_chosen.is_some() {
                     entry
                 } else {
                     entry.hint_of(Command::CompareFiles)
                 }
                 .node(),
-            );
+            ));
         }
         if one.is_none() && !fixed {
-            m.push(
+            m.push(Some(
                 Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename)
                     .hinted("F2")
                     .node(),
-            );
+            ));
         }
+    }
+
+    /// The Compress to submenu: a format each, then with a password.
+    fn compress_menu(&self) -> Node {
+        let paths = &self.paths;
+        let compress = |label: SharedString, format| {
+            Some(
+                Entry::ask(
+                    label,
+                    IconName::FileArchive,
+                    MenuEvent::Compress {
+                        paths: paths.clone(),
+                        format,
+                    },
+                )
+                .node(),
+            )
+        };
+        Node::menu(
+            t!("Compress to"),
+            IconName::FileArchive,
+            vec![
+                compress(t!("Zip file"), CompressFormat::Zip),
+                compress(t!("7z file"), CompressFormat::SevenZ),
+                compress(t!("tar.zst file"), CompressFormat::TarZst),
+                Some(separator()),
+                Some(
+                    Entry::ask(
+                        t!("With a password…"),
+                        IconName::KeyRound,
+                        MenuEvent::CompressWithPassword { paths: paths.clone() },
+                    )
+                    .node(),
+                ),
+            ],
+        )
     }
 
     /// The first rows of More: what belongs to this kind of item, and where to see it.
@@ -817,7 +830,7 @@ impl Facts<'_> {
         } = *self;
         // What isn't one of the first rows for this kind of item, but is still its own.
         if let Some(e) = archive_file.filter(|_| !closed) {
-            more.push(
+            more.push(Some(
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
@@ -825,8 +838,8 @@ impl Facts<'_> {
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
-            );
-            more.push(
+            ));
+            more.push(Some(
                 if archived.is_some() {
                     Entry::ask(
                         t!("Open with…"),
@@ -837,34 +850,36 @@ impl Facts<'_> {
                     Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
                 }
                 .node(),
-            );
+            ));
         }
         // A .docx or .jar is a zip too: Enter opens it in its app, this looks inside.
         if let Some(e) = one.filter(|e| is_browsable(e) && !closed) {
-            more.push(
+            more.push(Some(
                 Entry::task(
                     t!("Open as archive"),
                     IconName::FileArchive,
                     Task::Navigate(e.path.clone()),
                 )
                 .node(),
-            );
+            ));
         }
         if let Some(e) = one.filter(|e| is_browsable(e) && !is_archive_file(e) && !fixed) {
-            more.push(
+            more.push(Some(
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
                     MenuEvent::ExtractHere { path: e.path.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         if folder_one.is_some() {
-            more.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
+            more.push(Some(
+                Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
+            ));
         }
         if let Some(e) = folder_one.filter(|e| archived.is_none() && !closed && !is_recycled(e)) {
-            more.push(
+            more.push(Some(
                 Entry::ask(
                     t!("Open in new window"),
                     IconName::AppWindow,
@@ -872,9 +887,9 @@ impl Facts<'_> {
                 )
                 .hinted("Ctrl+N")
                 .node(),
-            );
+            ));
         }
-        more.push(
+        more.push(Some(
             match &archived {
                 Some(archive) => Entry::ask(
                     t!("Show the archive in File Explorer"),
@@ -890,17 +905,17 @@ impl Facts<'_> {
                 ),
             }
             .node(),
-        );
+        ));
         // As File Explorer's Previous Versions: what Windows' restore points and backups kept of it.
         if let Some(e) = one.filter(|e| !closed && archived.is_none() && on_a_drive(&e.path)) {
-            more.push(
+            more.push(Some(
                 Entry::ask(
                     t!("Previous versions…"),
                     IconName::ArchiveRestore,
                     MenuEvent::PreviousVersions { path: e.path.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         more.push(Some(separator()));
     }
@@ -922,7 +937,7 @@ impl Facts<'_> {
             more.push(Some(marks_menu(paths, &c.data)));
         }
         if one.is_some() && !c.find && !fixed {
-            more.push(
+            more.push(Some(
                 Entry::ask(
                     t!("Rename items in this folder…"),
                     IconName::PenLine,
@@ -930,24 +945,24 @@ impl Facts<'_> {
                 )
                 .hinted("Ctrl+Shift+R")
                 .node(),
-            );
+            ));
         }
         if let Some(e) = folder_one.filter(|_| !fixed) {
-            more.push(
+            more.push(Some(
                 Entry::ask(
                     t!("Search here"),
                     IconName::Search,
                     MenuEvent::SearchText { folder: e.path.clone() },
                 )
                 .node(),
-            );
+            ));
         }
         more.push(Some(separator()));
         more.push(Some(Node::menu(
             t!("Inspect & check"),
             IconName::ScanSearch,
             vec![
-                one.filter(|e| !e.dir && !fixed).and_then(|e| {
+                one.filter(|e| !e.dir && !fixed).map(|e| {
                     Entry::ask(
                         t!("File X-Ray"),
                         IconName::FingerprintPattern,
@@ -957,7 +972,7 @@ impl Facts<'_> {
                 }),
                 // A checksum file (`.sha256`, `.sha512`, `.b3sum`): the files it lists are checked against it.
                 one.filter(|e| !e.dir && !fixed && glint_core::checksums::is_sums_file(&e.name))
-                    .and_then(|e| {
+                    .map(|e| {
                         Entry::ask(
                             t!("Check files in this folder"),
                             IconName::FileCheck,
@@ -965,7 +980,7 @@ impl Facts<'_> {
                         )
                         .node()
                     }),
-                folder_one.filter(|_| !fixed).and_then(|e| {
+                folder_one.filter(|_| !fixed).map(|e| {
                     Entry::ask(
                         t!("Recent changes"),
                         IconName::FileClock,
@@ -975,7 +990,7 @@ impl Facts<'_> {
                 }),
             ],
         )));
-        more.push(folder_one.filter(|_| !fixed).and_then(|e| {
+        more.push(folder_one.filter(|_| !fixed).map(|e| {
             Entry::ask(
                 t!("Clean up…"),
                 IconName::BrushCleaning,
@@ -996,10 +1011,12 @@ impl Facts<'_> {
             ..
         } = *self;
         if one.is_some() && archived.is_none() {
-            m.push(Entry::command(t!("Properties"), IconName::Info, Command::Properties).node());
+            m.push(Some(
+                Entry::command(t!("Properties"), IconName::Info, Command::Properties).node(),
+            ));
         }
         if shell_menu_fits(targets) {
-            m.push(
+            m.push(Some(
                 Entry::task(
                     t!("Show more options"),
                     IconName::Ellipsis,
@@ -1007,13 +1024,13 @@ impl Facts<'_> {
                 )
                 .hinted("Shift+right-click")
                 .node(),
-            );
+            ));
         }
         if archived.is_some() {
-            m.push(read_only_note());
+            m.push(Some(read_only_note()));
         }
         if closed {
-            m.push(closed_note());
+            m.push(Some(closed_note()));
         }
     }
 }
@@ -1034,12 +1051,12 @@ pub fn import_marks_row(path: &str, name: &str) -> Option<Node> {
 }
 
 /// The note that ends a menu in an archive: why what changes things is greyed out.
-pub fn read_only_note() -> Option<Node> {
+pub fn read_only_note() -> Node {
     Entry::note(t!("Read-only: inside an archive"), IconName::PencilOff).node()
 }
 
 /// In a folder listed from the index: why nothing opens or changes.
-pub fn closed_note() -> Option<Node> {
+pub fn closed_note() -> Node {
     Entry::note(t!("Read-only: Windows keeps this folder closed"), IconName::FolderLock).node()
 }
 
@@ -1075,21 +1092,23 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
         .map(|e| glint_model::paths::join_path(e.origin.as_deref().unwrap_or(""), &e.name))
         .collect();
     vec![
-        Entry::ask(
-            if one.is_some() {
-                t!("Restore")
-            } else {
-                t!("Restore {n} items", n = targets.len())
-            },
-            IconName::RotateCcw,
-            MenuEvent::Restore {
-                paths: targets.iter().map(|e| e.path.clone()).collect(),
-            },
-        )
-        .node(),
+        Some(
+            Entry::ask(
+                if one.is_some() {
+                    t!("Restore")
+                } else {
+                    t!("Restore {n} items", n = targets.len())
+                },
+                IconName::RotateCcw,
+                MenuEvent::Restore {
+                    paths: targets.iter().map(|e| e.path.clone()).collect(),
+                },
+            )
+            .node(),
+        ),
         one.map(|_| Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook))
-            .and_then(Entry::node),
-        one.and_then(|e| e.origin.clone()).and_then(|origin| {
+            .map(Entry::node),
+        one.and_then(|e| e.origin.clone()).map(|origin| {
             Entry::task(
                 t!("Open the folder it was deleted from"),
                 IconName::FolderOpen,
@@ -1098,23 +1117,27 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             .node()
         }),
         Some(separator()),
-        Entry::task(
-            if one.is_some() {
-                t!("Copy original path")
-            } else {
-                t!("Copy original paths")
-            },
-            IconName::ClipboardCopy,
-            Task::CopyText {
-                text: originals.join("\r\n"),
-                paths: originals.len(),
-            },
-        )
-        .node(),
-        Some(separator()),
-        Entry::command(t!("Delete for good"), IconName::Trash, Command::Delete)
-            .danger(true)
+        Some(
+            Entry::task(
+                if one.is_some() {
+                    t!("Copy original path")
+                } else {
+                    t!("Copy original paths")
+                },
+                IconName::ClipboardCopy,
+                Task::CopyText {
+                    text: originals.join("\r\n"),
+                    paths: originals.len(),
+                },
+            )
             .node(),
+        ),
+        Some(separator()),
+        Some(
+            Entry::command(t!("Delete for good"), IconName::Trash, Command::Delete)
+                .danger(true)
+                .node(),
+        ),
     ]
 }
 
@@ -1126,20 +1149,22 @@ pub fn open_in_menu(path: &str, data: &MenuData) -> Node {
         data.openers
             .iter()
             .map(|o| {
-                Entry::task(
-                    SharedString::from(o.name),
-                    if o.terminal {
-                        IconName::SquareTerminal
-                    } else {
-                        IconName::Code
-                    },
-                    Task::OpenIn {
-                        opener: o.id.to_string(),
-                        name: o.name.to_string(),
-                        path: path.to_string(),
-                    },
+                Some(
+                    Entry::task(
+                        SharedString::from(o.name),
+                        if o.terminal {
+                            IconName::SquareTerminal
+                        } else {
+                            IconName::Code
+                        },
+                        Task::OpenIn {
+                            opener: o.id.to_string(),
+                            name: o.name.to_string(),
+                            path: path.to_string(),
+                        },
+                    )
+                    .node(),
                 )
-                .node()
             })
             .collect(),
     )
@@ -1190,20 +1215,24 @@ fn marks_menu(paths: &[String], data: &MenuData) -> Node {
         .any(|p| data.marks.get(&p.to_lowercase()).is_some_and(|marks| !marks.is_empty()));
     let why = Some(t!("Nothing here is marked"));
     let items = vec![
-        Entry::ask(
-            t!("Tags…"),
-            IconName::Tag,
-            MenuEvent::EditTags { paths: paths.to_vec() },
-        )
-        .node(),
-        Entry::ask(
-            t!("Comment…"),
-            IconName::MessageSquare,
-            MenuEvent::EditComment { paths: paths.to_vec() },
-        )
-        .node(),
+        Some(
+            Entry::ask(
+                t!("Tags…"),
+                IconName::Tag,
+                MenuEvent::EditTags { paths: paths.to_vec() },
+            )
+            .node(),
+        ),
+        Some(
+            Entry::ask(
+                t!("Comment…"),
+                IconName::MessageSquare,
+                MenuEvent::EditComment { paths: paths.to_vec() },
+            )
+            .node(),
+        ),
         Some(separator()),
-        paths.first().and_then(|first| {
+        paths.first().map(|first| {
             Entry::ask(
                 t!("Copy marks"),
                 IconName::Copy,
@@ -1212,19 +1241,23 @@ fn marks_menu(paths: &[String], data: &MenuData) -> Node {
             .disabled_because(!marked, why.as_ref())
             .node()
         }),
-        Entry::ask(
-            t!("Paste marks"),
-            IconName::ClipboardPaste,
-            MenuEvent::PasteMarks { paths: paths.to_vec() },
-        )
-        .node(),
-        Entry::ask(
-            t!("Clear marks"),
-            IconName::Eraser,
-            MenuEvent::ClearMarks { paths: paths.to_vec() },
-        )
-        .disabled_because(!marked, why.as_ref())
-        .node(),
+        Some(
+            Entry::ask(
+                t!("Paste marks"),
+                IconName::ClipboardPaste,
+                MenuEvent::PasteMarks { paths: paths.to_vec() },
+            )
+            .node(),
+        ),
+        Some(
+            Entry::ask(
+                t!("Clear marks"),
+                IconName::Eraser,
+                MenuEvent::ClearMarks { paths: paths.to_vec() },
+            )
+            .disabled_because(!marked, why.as_ref())
+            .node(),
+        ),
     ];
     Node::menu(t!("Marks"), IconName::Tag, items)
 }

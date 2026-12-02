@@ -5,15 +5,10 @@
 //! fails like any other Media Foundation error, so a video's frames, the player and a recording's waveform
 //! say Windows can't play it, and everything else works.
 //!
-//! Same names and signatures as the windows crate's own, so a file that has
-//! `use windows::Win32::Media::MediaFoundation::*;` takes these instead with
-//! `use glint_core::mfapi::{MFStartup, ...};` (a named import wins over a glob). Any other function of these
+//! Same signatures as the windows crate's own, under Rust-style names: a file that called
+//! `MFStartup` calls `mf_startup` from `use glint_core::mfapi::{mf_startup, ...};`. Any other function of these
 //! DLLs that gets used has to come here too: the installer and MSIX scripts refuse to pack a Glint.exe that
 //! imports them (scripts/lib/windows-imports.mjs).
-#![expect(
-    non_snake_case,
-    reason = "the functions keep Media Foundation's own names, to stand in for the windows crate's"
-)]
 
 use std::ffi::c_void;
 use std::sync::LazyLock;
@@ -99,7 +94,7 @@ pub fn keep_started() {
     static KEPT: std::sync::Once = std::sync::Once::new();
     // SAFETY: a plain start of the platform, never shut down: the process's end tears it down.
     KEPT.call_once(|| unsafe {
-        let _ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        let _ = mf_startup(MF_VERSION, MFSTARTUP_FULL);
     });
 }
 
@@ -111,8 +106,8 @@ pub fn keep_started() {
 ///
 /// # Safety
 /// No more than `MFStartup` itself asks (it is `unsafe` to stand in for the windows crate's): each success is to
-/// be paired with an [`MFShutdown`].
-pub unsafe fn MFStartup(version: u32, flags: u32) -> Result<()> {
+/// be paired with an [`mf_shutdown`].
+pub unsafe fn mf_startup(version: u32, flags: u32) -> Result<()> {
     // SAFETY: the pointer is `MFStartup`, typed as mfapi.h declares it; both arguments go by value.
     unsafe { (api()?.startup)(version, flags).ok() }
 }
@@ -124,8 +119,8 @@ pub unsafe fn MFStartup(version: u32, flags: u32) -> Result<()> {
 /// When Media Foundation can't be loaded, or it fails to shut down.
 ///
 /// # Safety
-/// It ends one [`MFStartup`]: once the last one is ended, nothing Media Foundation made may be used.
-pub unsafe fn MFShutdown() -> Result<()> {
+/// It ends one [`mf_startup`]: once the last one is ended, nothing Media Foundation made may be used.
+pub unsafe fn mf_shutdown() -> Result<()> {
     // SAFETY: the pointer is `MFShutdown`, typed as mfapi.h declares it; it takes nothing.
     unsafe { (api()?.shutdown)().ok() }
 }
@@ -138,7 +133,7 @@ pub unsafe fn MFShutdown() -> Result<()> {
 ///
 /// # Safety
 /// `attributes` must be valid for writing an `Option<IMFAttributes>`.
-pub unsafe fn MFCreateAttributes(attributes: *mut Option<IMFAttributes>, initial_size: u32) -> Result<()> {
+pub unsafe fn mf_create_attributes(attributes: *mut Option<IMFAttributes>, initial_size: u32) -> Result<()> {
     // SAFETY: `attributes` is valid for a write by this function's contract, and an `Option<IMFAttributes>` is one
     // nullable interface pointer, which is what the function writes (the windows crate's own version relies on it).
     unsafe { (api()?.create_attributes)(attributes.cast(), initial_size).ok() }
@@ -152,7 +147,7 @@ pub unsafe fn MFCreateAttributes(attributes: *mut Option<IMFAttributes>, initial
 ///
 /// # Safety
 /// No more than `MFCreateMediaType` itself asks: it is `unsafe` to stand in for the windows crate's.
-pub unsafe fn MFCreateMediaType() -> Result<IMFMediaType> {
+pub unsafe fn mf_create_media_type() -> Result<IMFMediaType> {
     let api = api()?;
     // SAFETY: `raw` is a local the call writes; on success it holds one reference to an `IMFMediaType`, which
     // `from_abi` takes over.
@@ -170,7 +165,7 @@ pub unsafe fn MFCreateMediaType() -> Result<IMFMediaType> {
 ///
 /// # Safety
 /// `url` must be a NUL-terminated string.
-pub unsafe fn MFCreateFile<P3>(
+pub unsafe fn mf_create_file<P3>(
     access: MF_FILE_ACCESSMODE,
     open: MF_FILE_OPENMODE,
     flags: MF_FILE_FLAGS,
@@ -197,7 +192,7 @@ where
 ///
 /// # Safety
 /// `reset_token` must be valid for writing a `u32`, and `manager` for writing an `Option<IMFDXGIDeviceManager>`.
-pub unsafe fn MFCreateDXGIDeviceManager(
+pub unsafe fn mf_create_dxgi_device_manager(
     reset_token: *mut u32,
     manager: *mut Option<IMFDXGIDeviceManager>,
 ) -> Result<()> {
@@ -214,7 +209,7 @@ pub unsafe fn MFCreateDXGIDeviceManager(
 ///
 /// # Safety
 /// `url` must be a NUL-terminated string.
-pub unsafe fn MFCreateSourceReaderFromURL<P0, P1>(url: P0, attributes: P1) -> Result<IMFSourceReader>
+pub unsafe fn mf_create_source_reader_from_url<P0, P1>(url: P0, attributes: P1) -> Result<IMFSourceReader>
 where
     P0: Param<PCWSTR>,
     P1: Param<IMFAttributes>,
@@ -247,16 +242,16 @@ mod tests {
         // SAFETY: Media Foundation is there (asserted above); every pointer passed is to a local or to a NUL-terminated
         // string that outlives its call, and the start is paired with the shutdown.
         unsafe {
-            MFStartup(MF_VERSION, MFSTARTUP_LITE).unwrap();
+            mf_startup(MF_VERSION, MFSTARTUP_LITE).unwrap();
             let mut attributes: Option<IMFAttributes> = None;
-            MFCreateAttributes(&raw mut attributes, 1).unwrap();
+            mf_create_attributes(&raw mut attributes, 1).unwrap();
             assert!(attributes.is_some());
-            let kind = MFCreateMediaType().unwrap();
+            let kind = mf_create_media_type().unwrap();
             kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
             assert_eq!(kind.GetGUID(&MF_MT_MAJOR_TYPE).unwrap(), MFMediaType_Video);
             let missing: Vec<u16> = r"C:\nowhere\at\all.mp4".encode_utf16().chain([0]).collect();
-            assert!(MFCreateSourceReaderFromURL(PCWSTR(missing.as_ptr()), None).is_err());
-            MFShutdown().unwrap();
+            assert!(mf_create_source_reader_from_url(PCWSTR(missing.as_ptr()), None).is_err());
+            mf_shutdown().unwrap();
         }
     }
 }

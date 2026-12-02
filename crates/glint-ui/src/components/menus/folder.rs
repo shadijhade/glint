@@ -173,10 +173,7 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
             Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives)
                 .hint_of(Command::Refresh)
                 .node(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        ];
     }
     // The Recycle Bin: its items go back, or for good.
     if is_recycle_bin(folder) {
@@ -258,7 +255,7 @@ fn undo_entry(c: &FolderCtx) -> Entry {
 fn connection_row(c: &FolderCtx, label: SharedString, icon: IconName, event: fn(String) -> MenuEvent) -> Option<Node> {
     c.remote
         .as_ref()
-        .and_then(|r| Entry::ask(label, icon, event(r.id.clone())).node())
+        .map(|r| Entry::ask(label, icon, event(r.id.clone())).node())
 }
 
 /// The Recycle Bin's menu: its items go back, or for good.
@@ -266,7 +263,7 @@ fn recycle_bin_menu(folder: &str, current: bool, c: &FolderCtx, view: Option<&Fo
     let m: Vec<Option<Node>> = vec![
         when(!current, || Node::Item(open_entry(folder))),
         when(!current, || Node::Item(open_in_new_tab_entry(folder))),
-        view.and_then(|v| v.restore_shown.as_ref()).and_then(|(label, paths)| {
+        view.and_then(|v| v.restore_shown.as_ref()).map(|(label, paths)| {
             Entry::ask(
                 label.clone(),
                 IconName::RotateCcw,
@@ -278,9 +275,11 @@ fn recycle_bin_menu(folder: &str, current: bool, c: &FolderCtx, view: Option<&Fo
         when(current, || Node::Item(undo_entry(c))),
         when(current, || Node::Item(refresh_entry())),
         Some(separator()),
-        Entry::ask(t!("Empty the Recycle Bin"), IconName::Trash, MenuEvent::EmptyRecycleBin)
-            .danger(true)
-            .node(),
+        Some(
+            Entry::ask(t!("Empty the Recycle Bin"), IconName::Trash, MenuEvent::EmptyRecycleBin)
+                .danger(true)
+                .node(),
+        ),
     ];
     visible_items(m.into_iter().flatten().collect())
 }
@@ -431,21 +430,23 @@ impl Facts<'_> {
         } = *self;
         let (shut, reads) = (self.is_shut(), self.reads());
         let mut more: Vec<Option<Node>> = vec![
-            match &archive {
-                Some(archive) => Entry::ask(
-                    t!("Show the archive in File Explorer"),
-                    IconName::FolderSearch,
-                    MenuEvent::RevealArchive {
-                        archive: archive.outer.clone(),
-                    },
-                ),
-                None => Entry::task(
-                    t!("Open in File Explorer"),
-                    IconName::FolderSearch,
-                    Task::OpenInFileExplorer(folder.to_string()),
-                ),
-            }
-            .node(),
+            Some(
+                match &archive {
+                    Some(archive) => Entry::ask(
+                        t!("Show the archive in File Explorer"),
+                        IconName::FolderSearch,
+                        MenuEvent::RevealArchive {
+                            archive: archive.outer.clone(),
+                        },
+                    ),
+                    None => Entry::task(
+                        t!("Open in File Explorer"),
+                        IconName::FolderSearch,
+                        Task::OpenInFileExplorer(folder.to_string()),
+                    ),
+                }
+                .node(),
+            ),
             Some(separator()),
         ];
         more.push(when(reads && !c.data.openers.is_empty(), || {
@@ -551,7 +552,7 @@ impl Facts<'_> {
             ref archive,
             ..
         } = *self;
-        m.push(
+        m.push(Some(
             if let Some(archive) = archive {
                 Entry::task(
                     t!("Archive properties"),
@@ -571,16 +572,16 @@ impl Facts<'_> {
                 }
             }
             .node(),
-        );
+        ));
         let from_index = view.is_some_and(|v| v.from_index);
         if archive.is_some() || from_index {
             m.push(Some(separator()));
         }
         if archive.is_some() {
-            m.push(read_only_note());
+            m.push(Some(read_only_note()));
         }
         if from_index {
-            m.push(closed_note());
+            m.push(Some(closed_note()));
         }
     }
 }

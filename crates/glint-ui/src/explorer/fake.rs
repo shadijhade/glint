@@ -8,6 +8,7 @@ use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
 use crate::core_bridge::CallError;
+use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::{RECYCLE_BIN, parent_path, same_path};
 use std::cell::RefCell;
@@ -873,7 +874,7 @@ fn numbered(name: &str, dir: bool, n: u32) -> String {
         return name.to_string();
     }
     match name.rfind('.') {
-        Some(dot) if !dir && dot > 0 => format!("{} ({n}){}", &name[..dot], &name[dot..]),
+        Some(dot) if !dir && dot > 0 => format!("{} ({n}){}", name.cut(..dot), name.cut(dot..)),
         _ => format!("{name} ({n})"),
     }
 }

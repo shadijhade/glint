@@ -46,7 +46,7 @@ use windows::Win32::Media::MediaFoundation::{
 };
 use windows::core::{BOOL, BSTR, Interface, PCWSTR};
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
-use glint_core::mfapi::{MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateFile, MFShutdown, MFStartup};
+use glint_core::mfapi::{mf_create_attributes, mf_create_dxgi_device_manager, mf_create_file, mf_shutdown, mf_startup};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
@@ -144,13 +144,13 @@ fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, li
     // between is dropped (the session's `Drop` shuts the engine down) before they are stopped.
     unsafe {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        match MFStartup(MF_VERSION, MFSTARTUP_FULL) {
+        match mf_startup(MF_VERSION, MFSTARTUP_FULL) {
             Ok(()) => {
                 match Session::open(path, kind, callbacks, link) {
                     Ok(mut session) => session.run(inbox),
                     Err(why) => link.emit(Event::Failed(why)),
                 }
-                let _ = MFShutdown();
+                let _ = mf_shutdown();
             }
             Err(e) => link.emit(Event::Failed(format!("Media Foundation didn't start: {}", e.message()))),
         }
@@ -229,7 +229,7 @@ impl Gpu {
             let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
             let _ = multithread.set_multithread_protected(BOOL(1));
             let (mut token, mut manager) = (0u32, None);
-            MFCreateDXGIDeviceManager(&raw mut token, &raw mut manager).map_err(failed("Media Foundation"))?;
+            mf_create_dxgi_device_manager(&raw mut token, &raw mut manager).map_err(failed("Media Foundation"))?;
             let manager = manager.ok_or("Media Foundation gave no device manager")?;
             manager
                 .ResetDevice(&device, token)
@@ -398,7 +398,7 @@ impl<'a> Session<'a> {
             }
             .into();
             let mut attributes = None;
-            MFCreateAttributes(&raw mut attributes, 3).map_err(failed("Media Foundation"))?;
+            mf_create_attributes(&raw mut attributes, 3).map_err(failed("Media Foundation"))?;
             let attributes = attributes.ok_or("Media Foundation gave no attributes")?;
             attributes
                 .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
@@ -427,7 +427,7 @@ impl<'a> Session<'a> {
                 .map_err(failed("Windows' media engine"))?;
             // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
             let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
-            let stream = MFCreateFile(
+            let stream = mf_create_file(
                 MF_ACCESSMODE_READ,
                 MF_OPENMODE_FAIL_IF_NOT_EXIST,
                 MF_FILEFLAGS_NONE,

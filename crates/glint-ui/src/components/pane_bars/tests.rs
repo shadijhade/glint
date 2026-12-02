@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Found, Listed, LoadState, NavOptions, NoAccess};
 use crate::state;
 use crate::testing;
+use glint_model::cut::Cut;
 use glint_model::store::ViewMode;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -685,7 +686,7 @@ fn the_closed_bar_mirrors_in_arabic(cx: &mut TestAppContext) {
 fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {
     let (text, bold) = search_words(&info(), false);
     assert_eq!(text, "Results for “report” in a and its subfolders");
-    assert_eq!(&text[bold], "“report”");
+    assert_eq!(text.cut(bold), "“report”");
 
     let this_pc = SearchInfo {
         scope: String::new(),
@@ -712,7 +713,7 @@ fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {
     };
     let (text, bold) = search_words(&arabic, true);
     assert!(text.is_char_boundary(bold.start) && text.is_char_boundary(bold.end));
-    assert!(text[bold].contains("تقرير"));
+    assert!(text.cut(bold).contains("تقرير"));
 }
 
 #[test]
@@ -724,7 +725,7 @@ fn the_flat_view_says_it_lists_every_file_and_has_nothing_to_save() {
     assert!(flat.is_flat());
     let (text, bold) = search_words(&flat, false);
     assert_eq!(text, "Every file in a and its subfolders");
-    assert_eq!(&text[bold], "a", "the folder's name is what is in bold");
+    assert_eq!(text.cut(bold), "a", "the folder's name is what is in bold");
     // Run again (Show all, Inside files too) it stays flat, where it was.
     assert!(flat.again().flat);
     assert!(!info().again().flat);

@@ -156,18 +156,18 @@ impl Sources {
                     use glint_core::host::Manager as _;
                     let core = app.ok_or("Glint's engine isn't up")?;
                     let state = core.state::<glint_core::thumbs::Thumbs>();
-                    glint_core::thumbs::thumbnail(
-                        state,
+                    let ask = glint_core::thumbs::Ask {
                         path,
-                        1600,
-                        glint_model::num::nearest_f64(modified),
-                        glint_model::num::nearest_f64(bytes),
-                        false,
-                        "preview".to_string(),
-                        0,
-                    )
-                    .await
-                    .map_err(|e| e.to_string())
+                        size: 1600,
+                        modified: glint_model::num::nearest_f64(modified),
+                        bytes: glint_model::num::nearest_f64(bytes),
+                        cached_only: false,
+                        lane: "preview".to_string(),
+                        seq: 0,
+                    };
+                    glint_core::thumbs::thumbnail(state, ask)
+                        .await
+                        .map_err(|e| e.to_string())
                 });
                 Box::pin(async move { flat(running.await) })
             }),

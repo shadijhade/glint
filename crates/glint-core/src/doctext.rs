@@ -1072,6 +1072,7 @@ pub fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::cut::Cut;
     use std::io::Write;
 
     fn zip(path: &Path, files: &[(&str, &str)]) {
@@ -1238,7 +1239,7 @@ mod tests {
                 label: Some("p. 2".into())
             }
         );
-        assert_eq!(&found.text.as_deref().unwrap()[5..7], "é");
+        assert_eq!(found.text.as_deref().unwrap().cut(5..7), "é");
         // A text file's line has no label: the window shows its number.
         let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
         assert_eq!((plain.label, plain.line_number), (None, Some(3)));

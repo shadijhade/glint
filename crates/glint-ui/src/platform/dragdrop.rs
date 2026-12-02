@@ -340,7 +340,6 @@ impl Target {
     }
 }
 
-#[allow(non_snake_case)] // OLE's method names.
 impl IDropTarget_Impl for Target_Impl {
     fn DragEnter(
         &self,

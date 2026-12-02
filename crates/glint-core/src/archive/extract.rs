@@ -125,14 +125,8 @@ pub fn remove_tree(path: &Path) {
                 if let Ok(entries) = fs::read_dir(&at) {
                     stack.extend(entries.flatten().map(|e| e.path()));
                 }
-            } else if meta.permissions().readonly() {
-                let mut permissions = meta.permissions();
-                #[expect(
-                    clippy::permissions_set_readonly_false,
-                    reason = "on Windows this clears the read-only attribute and nothing more"
-                )]
-                permissions.set_readonly(false);
-                let _ = fs::set_permissions(&at, permissions);
+            } else {
+                crate::queue::clear_read_only(&at);
             }
         }
     }

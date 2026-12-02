@@ -14,7 +14,7 @@ use windows::Win32::Media::MediaFoundation::{
 };
 use windows::core::PCWSTR;
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
-use glint_core::mfapi::{MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};
+use glint_core::mfapi::{mf_create_media_type, mf_create_source_reader_from_url, mf_shutdown, mf_startup};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 /// Recordings up to this size are decoded for their waveform (`MAX_BYTES`).
@@ -109,10 +109,10 @@ pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
     // between is dropped before they stop.
     unsafe {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let result = match MFStartup(MF_VERSION, MFSTARTUP_LITE) {
+        let result = match mf_startup(MF_VERSION, MFSTARTUP_LITE) {
             Ok(()) => {
                 let result = decode(path);
-                let _ = MFShutdown();
+                let _ = mf_shutdown();
                 result
             }
             Err(e) => Err(e.message()),
@@ -139,7 +139,7 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
         let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
         let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
         let reader =
-            MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
+            mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
         let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
         reader
             .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)
@@ -149,7 +149,7 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
             .map_err(failed("This has no sound"))?;
         // 16-bit stereo at 22,050 Hz if the converter can; else whatever PCM the decoder gives.
         let wanted = |small: bool| -> Result<IMFMediaType, windows::core::Error> {
-            let kind = MFCreateMediaType()?;
+            let kind = mf_create_media_type()?;
             kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
             kind.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
             if small {

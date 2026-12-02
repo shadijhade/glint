@@ -473,9 +473,8 @@ fn start(lane: &str) -> Run {
     run
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "glint-ui hands it over as a `Fn(String)`")]
-pub fn cancel_cleanup(lane: String) {
-    if let Some(run) = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(&lane) {
+pub fn cancel_cleanup(lane: &str) {
+    if let Some(run) = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(lane) {
         run.stop.store(true, Ordering::SeqCst);
         run.child.kill();
     }

@@ -1,8 +1,6 @@
 //! Glint's engine: everything that isn't a window. `host` is its side of the app: the handle the window makes at start,
 //! with its events, states, windows and folders.
 
-#![cfg_attr(test, allow(clippy::string_slice))]
-
 pub mod access;
 pub mod actions;
 pub mod archive;
@@ -753,7 +751,7 @@ mod tests {
     fn match_line(text: &str, hits: &[(usize, usize)]) -> String {
         let submatches: Vec<serde_json::Value> = hits
             .iter()
-            .map(|(s, e)| serde_json::json!({"match": {"text": &text[*s..*e]}, "start": s, "end": e}))
+            .map(|(s, e)| serde_json::json!({"match": {"text": text.cut(*s..*e)}, "start": s, "end": e}))
             .collect();
         format!(
             r#"{{"type":"match","data":{}}}"#,
@@ -816,7 +814,7 @@ mod tests {
         assert!(shown.starts_with('…') && shown.ends_with('…'));
         assert_eq!(found.hits.len(), 1, "a hit outside what's kept is dropped");
         let (start, end) = found.hits[0];
-        assert_eq!(&shown[start..end], "needle");
+        assert_eq!(shown.cut(start..end), "needle");
         assert_eq!(found.line_number, Some(1));
     }
 }

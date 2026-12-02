@@ -13,14 +13,13 @@
 
 // The crate's own module, compiled into this script too: the script calls only its reader.
 #[path = "src/po.rs"]
-#[allow(dead_code)]
 mod po;
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 /// The catalogs src/i18n.rs's `Language` names. One that's missing becomes an empty table (all English), so the
-/// crate still builds; a file not listed here is compiled too, for the day its language joins.
+/// crate still builds; a file not listed here is left out until its language joins.
 const KNOWN: &[&str] = &["zh-CN", "de", "ar"];
 
 fn main() {
@@ -55,6 +54,9 @@ fn main() {
     for path in &files {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let code = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        if !KNOWN.contains(&code.as_str()) {
+            continue;
+        }
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("locales/{name}: {e}"));
         let catalog = po::parse(&text).unwrap_or_else(|e| panic!("locales/{name}, {e}"));
         let (kept, left_out) = po::usable(catalog);
@@ -64,13 +66,7 @@ fn main() {
             "/// locales/{name}: {} translated texts, sorted by their English.",
             kept.len()
         );
-        // A catalog `Language` doesn't name yet is compiled for the day its language joins: until then nothing reads it.
-        let unread = if KNOWN.contains(&code.as_str()) {
-            ""
-        } else {
-            "#[allow(dead_code)]\n"
-        };
-        let _ = writeln!(out, "{unread}pub(crate) static {}: &[(&str, &str)] = &[", ident(&code));
+        let _ = writeln!(out, "pub(crate) static {}: &[(&str, &str)] = &[", ident(&code));
         for (english, translation) in &kept {
             let _ = writeln!(out, "    ({english:?}, {translation:?}),");
         }

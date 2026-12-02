@@ -1,5 +1,6 @@
 use super::*;
 use codec::Codec;
+use glint_model::cut::Cut;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -1100,7 +1101,8 @@ fn reads_what_makecab_made() {
     let whole = (1..=2000)
         .map(|i| format!("Whole line {i} of a file that fills one block exactly."))
         .collect::<Vec<_>>()
-        .join("\r\n")[..32768]
+        .join("\r\n")
+        .cut(..32768)
         .to_string();
     assert_eq!(
         fs::read_to_string(copy(&format!("{first}\\whole.txt"), Purpose::Preview).unwrap()).unwrap(),
@@ -1151,7 +1153,7 @@ fn store_cabinet(package: &mut ::msi::Package<fs::File>, spec: &TestMsi, path: &
             .unwrap()
             .write_all(&bytes)
             .unwrap(),
-        Some(name) if name.starts_with('#') => package.write_stream(&name[1..]).unwrap().write_all(&bytes).unwrap(),
+        Some(name) if name.starts_with('#') => package.write_stream(name.cut(1..)).unwrap().write_all(&bytes).unwrap(),
         Some(name) if name != "missing.cab" => fs::write(path.parent().unwrap().join(name), &bytes).unwrap(),
         _ => {}
     }

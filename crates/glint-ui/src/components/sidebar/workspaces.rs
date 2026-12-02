@@ -455,7 +455,7 @@ impl Sidebar {
         let all = listed(cx);
         let mut nodes: Vec<Option<Node>> = Vec::new();
         if all.is_empty() {
-            nodes.push(Entry::note(t!("No workspaces yet"), IconName::Layers).node());
+            nodes.push(Some(Entry::note(t!("No workspaces yet"), IconName::Layers).node()));
         }
         for w in &all {
             let mut row = tab_menu::row(
@@ -478,10 +478,12 @@ impl Sidebar {
                     glint_model::format::plural(panes, "pane")
                 ))
             });
-            nodes.push(row.checked(w.current).node());
+            nodes.push(Some(row.checked(w.current).node()));
         }
         nodes.push(Some(Node::Separator));
-        nodes.push(tab_menu::row(t!("Save current layout as…"), IconName::Plus, "save", "").node());
+        nodes.push(Some(
+            tab_menu::row(t!("Save current layout as…"), IconName::Plus, "save", "").node(),
+        ));
         if !all.is_empty() {
             let each = |tag: &str| -> Vec<Option<Node>> {
                 all.iter()
@@ -489,7 +491,7 @@ impl Sidebar {
                         let mut row =
                             tab_menu::row(SharedString::from(w.name.clone()), IconName::Layers, tag, w.id.clone());
                         row.icon = None;
-                        row.node()
+                        Some(row.node())
                     })
                     .collect()
             };

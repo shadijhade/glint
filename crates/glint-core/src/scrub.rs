@@ -50,7 +50,7 @@ pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<Video
 ///
 /// When Media Foundation isn't there or can't start, or the video can't be read, decoded or has no picture.
 fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    use crate::mfapi::{MFShutdown, MFStartup};
+    use crate::mfapi::{mf_shutdown, mf_startup};
     use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE};
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
@@ -59,9 +59,9 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     unsafe {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         crate::mfapi::keep_started();
-        MFStartup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
+        mf_startup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
         let result = read_video(path, count, width);
-        let _ = MFShutdown();
+        let _ = mf_shutdown();
         if com {
             CoUninitialize();
         }
@@ -166,21 +166,21 @@ unsafe fn open_reader(path: &Path) -> Result<(IMFSourceReader, IMFMediaType), Er
     };
     use windows::core::PCWSTR;
     // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
-    use crate::mfapi::{MFCreateAttributes, MFCreateMediaType, MFCreateSourceReaderFromURL};
+    use crate::mfapi::{mf_create_attributes, mf_create_media_type, mf_create_source_reader_from_url};
 
     // SAFETY: the caller started Media Foundation. The path ends in a NUL and outlives the reader's creation.
     unsafe {
         let mut attributes = None;
-        MFCreateAttributes(&raw mut attributes, 1).map_err(failed("Media Foundation"))?;
+        mf_create_attributes(&raw mut attributes, 1).map_err(failed("Media Foundation"))?;
         let attributes = attributes.ok_or(Error::NoAttributes)?;
         attributes
             .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
             .map_err(failed("Media Foundation"))?;
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-        let reader = MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), &attributes)
+        let reader = mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), &attributes)
             .map_err(failed("Windows can't read this video"))?;
         let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
-        let wanted = MFCreateMediaType().map_err(failed("Media Foundation"))?;
+        let wanted = mf_create_media_type().map_err(failed("Media Foundation"))?;
         wanted
             .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
             .map_err(failed("Media Foundation"))?;
