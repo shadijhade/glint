@@ -371,7 +371,7 @@ fn local_day(ms: i64) -> i64 {
     let mut local = FILETIME::default();
     // SAFETY: the call reads one local structure and writes another.
     let local = match unsafe { FileTimeToLocalFileTime(&raw const at, &raw mut local) } {
-        Ok(()) => (local.dwHighDateTime as i64) << 32 | local.dwLowDateTime as i64,
+        Ok(()) => i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime),
         Err(_) => utc,
     };
     local / 864_000_000_000

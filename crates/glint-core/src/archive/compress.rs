@@ -229,7 +229,7 @@ pub fn compress_as(
     for item in &items {
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
-            .large_file(item.size >= u32::MAX as u64);
+            .large_file(item.size >= u64::from(u32::MAX));
         if let Some(password) = password {
             options = options.with_aes_encryption(zip::AesMode::Aes256, password);
         }

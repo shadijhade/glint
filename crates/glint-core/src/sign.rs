@@ -83,7 +83,7 @@ mod imp {
     }
 
     fn ms_of(time: FILETIME) -> i64 {
-        shadui_index::proto::unix_ms((time.dwHighDateTime as i64) << 32 | time.dwLowDateTime as i64)
+        shadui_index::proto::unix_ms(i64::from(time.dwHighDateTime) << 32 | i64::from(time.dwLowDateTime))
     }
 
     /// A certificate's name, or (with `CERT_NAME_ISSUER_FLAG`) its issuer's.

@@ -84,7 +84,7 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
         (8, [b, ..]) => (f32::from(*b) - 128.).abs() / 128.,
         (16, [lo, hi, ..]) => f32::from(i16::from_le_bytes([*lo, *hi])).abs() / 32768.,
         (24, [a, b, c, ..]) => (i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs() as f32 / 8_388_608.,
-        (32, [a, b, c, d, ..]) => (i32::from_le_bytes([*a, *b, *c, *d]) as f64).abs() as f32 / 2_147_483_648.,
+        (32, [a, b, c, d, ..]) => f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs() as f32 / 2_147_483_648.,
         _ => 0.,
     }
 }

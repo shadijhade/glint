@@ -331,7 +331,7 @@ impl Grid {
             })
             .collect();
         let shown = rows.len();
-        let data_rows = total_rows.saturating_sub(header as u64);
+        let data_rows = total_rows.saturating_sub(u64::from(header));
         let table = TablePreview {
             format: format.into(),
             delimiter: String::new(),
@@ -357,7 +357,7 @@ fn rows_in(d: &Dimensions) -> (u64, u64) {
     if d.start > d.end {
         return (0, 0);
     }
-    ((d.end.0 - d.start.0) as u64 + 1, (d.end.1 - d.start.1) as u64 + 1)
+    (u64::from(d.end.0 - d.start.0) + 1, u64::from(d.end.1 - d.start.1) + 1)
 }
 
 /// A workbook open, whichever kind.
@@ -486,7 +486,7 @@ pub(crate) fn load_workbook(path: &Path, limit: usize) -> Result<Vec<Loaded>, Er
             name,
             columns,
             rows,
-            first: top + header as u32,
+            first: top + u32::from(header),
             header,
         });
     }
@@ -590,7 +590,7 @@ mod tests {
     fn stops_after_the_rows_it_keeps() {
         let mut grid = Grid::new((0, 0), MAX_ROWS);
         let kept = (0..5000u32)
-            .take_while(|&r| grid.put((r, 0), Value::Int(r as i64)))
+            .take_while(|&r| grid.put((r, 0), Value::Int(i64::from(r))))
             .count();
         assert_eq!(kept, MAX_ROWS + 1);
         assert!(

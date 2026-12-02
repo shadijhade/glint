@@ -97,7 +97,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
             let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
             for i in 0..count {
                 // The middle of each stretch, so the first frame isn't a black lead-in.
-                let at = (duration as f64 * (i as f64 + 0.5) / count as f64) as i64;
+                let at = (duration as f64 * (f64::from(i) + 0.5) / f64::from(count)) as i64;
                 let _ = reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at));
                 let mut frame = None;
                 for _ in 0..8 {
@@ -185,9 +185,9 @@ fn scale(src: &[u8], src_w: usize, src_h: usize, stride: i32, out_w: usize, out_
                 let mut x = x0;
                 while x < x1 {
                     if let Some(p) = src.get(base + x * 4..base + x * 4 + 3) {
-                        b += p[0] as u32;
-                        g += p[1] as u32;
-                        r += p[2] as u32;
+                        b += u32::from(p[0]);
+                        g += u32::from(p[1]);
+                        r += u32::from(p[2]);
                         n += 1;
                     }
                     x += sx;

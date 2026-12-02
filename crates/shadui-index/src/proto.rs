@@ -371,7 +371,7 @@ pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size
     // A path too long for its 16-bit length (deep \\?\ folders) is left out: cut mid-character, it
     // would make the app drop the whole batch.
     let Ok(len) = u16::try_from(path.len()) else { return };
-    out.push(dir as u8 | by & (HIT_BY_COMMENT | HIT_BY_TAG));
+    out.push(u8::from(dir) | by & (HIT_BY_COMMENT | HIT_BY_TAG));
     out.extend_from_slice(&attrs.to_le_bytes());
     out.extend_from_slice(&size.to_le_bytes());
     out.extend_from_slice(&modified.to_le_bytes());
@@ -427,7 +427,7 @@ pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
 /// length-prefixed UTF-8.
 pub fn encode_usage_node(out: &mut Vec<u8>, node: &UsageNode) {
     out.extend_from_slice(&node.parent.to_le_bytes());
-    out.push(node.dir as u8);
+    out.push(u8::from(node.dir));
     out.extend_from_slice(&node.attrs.to_le_bytes());
     out.extend_from_slice(&node.size.to_le_bytes());
     out.extend_from_slice(&node.modified.to_le_bytes());

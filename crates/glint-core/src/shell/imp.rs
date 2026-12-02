@@ -574,7 +574,7 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
         open_clipboard(owner)?;
         let result = EmptyClipboard()
             .map_err(Error::from)
-            .and_then(|()| put(CF_HDROP.0 as u32, &data))
+            .and_then(|()| put(u32::from(CF_HDROP.0), &data))
             .and_then(|()| put(drop_effect, &effect.to_le_bytes()));
         let _ = CloseClipboard();
         result
@@ -585,7 +585,7 @@ pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
     // SAFETY: the clipboard is opened before `read_clipboard_files` is called (a failure to open returns first) and
     // closed after it.
     unsafe {
-        if IsClipboardFormatAvailable(CF_HDROP.0 as u32).is_err() {
+        if IsClipboardFormatAvailable(u32::from(CF_HDROP.0)).is_err() {
             return Ok(None);
         }
         open_clipboard(owner)?;
@@ -650,7 +650,7 @@ pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
     unsafe {
         let png = RegisterClipboardFormatW(w!("PNG"));
         let has = |format: u32| IsClipboardFormatAvailable(format).is_ok();
-        if has(CF_HDROP.0 as u32) || ![png, CF_UNICODETEXT, CF_DIBV5, CF_DIB].into_iter().any(has) {
+        if has(u32::from(CF_HDROP.0)) || ![png, CF_UNICODETEXT, CF_DIBV5, CF_DIB].into_iter().any(has) {
             return Ok(None);
         }
         open_clipboard(owner)?;
@@ -699,7 +699,7 @@ unsafe fn read_clipboard_files() -> Result<ClipboardFiles, Error> {
     // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
     // path is, plus its NUL.
     unsafe {
-        let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32)?.0);
+        let drop = HDROP(GetClipboardData(u32::from(CF_HDROP.0))?.0);
         let count = DragQueryFileW(drop, u32::MAX, None);
         let mut paths = Vec::with_capacity(count as usize);
         for i in 0..count {
@@ -878,7 +878,7 @@ pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<St
         } else {
             VK_LBUTTON
         };
-        if GetAsyncKeyState(primary.0 as i32) >= 0 {
+        if GetAsyncKeyState(i32::from(primary.0)) >= 0 {
             return Ok("released".into());
         }
         let pidls: Vec<*mut ITEMIDLIST> = paths
@@ -1003,10 +1003,10 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
             .any(|p| p[0] > p[3] || p[1] > p[3] || p[2] > p[3])
         {
             for p in bgra.as_chunks_mut::<4>().0 {
-                let a = p[3] as u32;
-                p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
-                p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
-                p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
+                let a = u32::from(p[3]);
+                p[0] = ((u32::from(p[0]) * a + 127) / 255) as u8;
+                p[1] = ((u32::from(p[1]) * a + 127) / 255) as u8;
+                p[2] = ((u32::from(p[2]) * a + 127) / 255) as u8;
             }
         }
         Some((w, h, bgra))
@@ -1078,15 +1078,15 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
             return;
         }
         let idx = (y * side + x) * 4;
-        let inv = 255 - a as u32;
+        let inv = 255 - u32::from(a);
         // Source is straight (r, g, b, a); convert to premultiplied and over-blend.
-        let sb = (b as u32 * a as u32 + 127) / 255;
-        let sg = (g as u32 * a as u32 + 127) / 255;
-        let sr = (r as u32 * a as u32 + 127) / 255;
-        canvas[idx] = (sb + (canvas[idx] as u32 * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 1] = (sg + (canvas[idx + 1] as u32 * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 2] = (sr + (canvas[idx + 2] as u32 * inv + 127) / 255).min(255) as u8;
-        canvas[idx + 3] = (a as u32 + (canvas[idx + 3] as u32 * inv + 127) / 255).min(255) as u8;
+        let sb = (u32::from(b) * u32::from(a) + 127) / 255;
+        let sg = (u32::from(g) * u32::from(a) + 127) / 255;
+        let sr = (u32::from(r) * u32::from(a) + 127) / 255;
+        canvas[idx] = (sb + (u32::from(canvas[idx]) * inv + 127) / 255).min(255) as u8;
+        canvas[idx + 1] = (sg + (u32::from(canvas[idx + 1]) * inv + 127) / 255).min(255) as u8;
+        canvas[idx + 2] = (sr + (u32::from(canvas[idx + 2]) * inv + 127) / 255).min(255) as u8;
+        canvas[idx + 3] = (u32::from(a) + (u32::from(canvas[idx + 3]) * inv + 127) / 255).min(255) as u8;
     };
 
     let rounded_rect = |canvas: &mut [u8],
@@ -1107,10 +1107,10 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
                 if dist <= 0.5 {
                     let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
                     let inner = (dist + 1.0).clamp(0.0, 1.0);
-                    let b = (fill.0 as f32 * (1.0 - inner) + border.0 as f32 * inner) as u8;
-                    let g = (fill.1 as f32 * (1.0 - inner) + border.1 as f32 * inner) as u8;
-                    let r = (fill.2 as f32 * (1.0 - inner) + border.2 as f32 * inner) as u8;
-                    let a = ((fill.3 as f32 * (1.0 - inner) + border.3 as f32 * inner) * edge_cov) as u8;
+                    let b = (f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner) as u8;
+                    let g = (f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner) as u8;
+                    let r = (f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner) as u8;
+                    let a = ((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov) as u8;
                     blend(canvas, x, y, b, g, r, a);
                 }
             }
@@ -1130,7 +1130,7 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
     for y in 0..ih.min(68) {
         for x in 0..iw.min(68) {
             let s = (y * iw + x) * 4;
-            let sa = icon[s + 3] as u32;
+            let sa = u32::from(icon[s + 3]);
             if sa == 0 {
                 continue;
             }
@@ -1142,14 +1142,14 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
             let d = (dy * side + dx) * 4;
             // Slightly translucent (92% opacity) so the drag ghost feels weightless.
             let sa = (sa * 235 + 127) / 255;
-            let sb = (icon[s] as u32 * 235 + 127) / 255;
-            let sg = (icon[s + 1] as u32 * 235 + 127) / 255;
-            let sr = (icon[s + 2] as u32 * 235 + 127) / 255;
+            let sb = (u32::from(icon[s]) * 235 + 127) / 255;
+            let sg = (u32::from(icon[s + 1]) * 235 + 127) / 255;
+            let sr = (u32::from(icon[s + 2]) * 235 + 127) / 255;
             let inv = 255 - sa;
-            canvas[d] = (sb + (canvas[d] as u32 * inv + 127) / 255).min(255) as u8;
-            canvas[d + 1] = (sg + (canvas[d + 1] as u32 * inv + 127) / 255).min(255) as u8;
-            canvas[d + 2] = (sr + (canvas[d + 2] as u32 * inv + 127) / 255).min(255) as u8;
-            canvas[d + 3] = (sa + (canvas[d + 3] as u32 * inv + 127) / 255).min(255) as u8;
+            canvas[d] = (sb + (u32::from(canvas[d]) * inv + 127) / 255).min(255) as u8;
+            canvas[d + 1] = (sg + (u32::from(canvas[d + 1]) * inv + 127) / 255).min(255) as u8;
+            canvas[d + 2] = (sr + (u32::from(canvas[d + 2]) * inv + 127) / 255).min(255) as u8;
+            canvas[d + 3] = (sa + (u32::from(canvas[d + 3]) * inv + 127) / 255).min(255) as u8;
         }
     }
 

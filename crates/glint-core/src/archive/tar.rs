@@ -48,16 +48,22 @@ fn checksum_ok(block: &[u8]) -> bool {
     let unsigned: u64 = block
         .iter()
         .enumerate()
-        .map(|(i, &b)| if (148..156).contains(&i) { b' ' as u64 } else { b as u64 })
+        .map(|(i, &b)| {
+            if (148..156).contains(&i) {
+                u64::from(b' ')
+            } else {
+                u64::from(b)
+            }
+        })
         .sum();
     let signed: i64 = block
         .iter()
         .enumerate()
         .map(|(i, &b)| {
             if (148..156).contains(&i) {
-                b' ' as i64
+                i64::from(b' ')
             } else {
-                b as i8 as i64
+                i64::from(b as i8)
             }
         })
         .sum();
@@ -68,9 +74,9 @@ fn checksum_ok(block: &[u8]) -> bool {
 /// the first byte is set (GNU's way for sizes past 8 GB).
 fn number(field: &[u8]) -> Option<u64> {
     if field.first().is_some_and(|b| b & 0x80 != 0) {
-        let mut value = (field[0] & 0x7F) as u64;
+        let mut value = u64::from(field[0] & 0x7F);
         for &b in &field[1..] {
-            value = value.checked_mul(256)?.checked_add(b as u64)?;
+            value = value.checked_mul(256)?.checked_add(u64::from(b))?;
         }
         return Some(value);
     }
@@ -82,7 +88,7 @@ fn number(field: &[u8]) -> Option<u64> {
     let mut value = 0u64;
     let mut any = false;
     for d in digits {
-        value = value.checked_mul(8)?.checked_add((d - b'0') as u64)?;
+        value = value.checked_mul(8)?.checked_add(u64::from(d - b'0'))?;
         any = true;
     }
     // An all-blank field is 0 (some writers leave the mtime of a link empty).
@@ -387,7 +393,7 @@ pub mod testing {
         block[257..263].copy_from_slice(b"ustar\0");
         block[263..265].copy_from_slice(b"00");
         block[148..156].copy_from_slice(b"        ");
-        let sum: u64 = block.iter().map(|&b| b as u64).sum();
+        let sum: u64 = block.iter().map(|&b| u64::from(b)).sum();
         block[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
         block
     }

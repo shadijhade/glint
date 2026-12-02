@@ -81,7 +81,7 @@ pub fn mft_scan(data: &[u8]) {
         let mut record = chunk.to_vec();
         if let Some(parsed) = record::parse(&mut record, true) {
             read.push((scan_number(i), parsed.clone()));
-            crate::volume::merge(&mut builder, scan_number(i) as u64, parsed);
+            crate::volume::merge(&mut builder, u64::from(scan_number(i)), parsed);
         }
     }
     let mut tree = builder.finish();

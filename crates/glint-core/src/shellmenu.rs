@@ -109,7 +109,10 @@ mod imp {
                 let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
                     .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
                 let popup = CreatePopupMenu()?;
-                let (shift, ctrl) = (GetKeyState(VK_SHIFT.0 as i32) < 0, GetKeyState(VK_CONTROL.0 as i32) < 0);
+                let (shift, ctrl) = (
+                    GetKeyState(i32::from(VK_SHIFT.0)) < 0,
+                    GetKeyState(i32::from(VK_CONTROL.0)) < 0,
+                );
                 // Rename as File Explorer has it (it comes back for Glint's own), and with Shift held, Windows'
                 // extended verbs too (Copy as path, Open in Terminal…).
                 let flags = CMF_NORMAL | CMF_CANRENAME | if shift { CMF_EXTENDEDVERBS } else { 0 };

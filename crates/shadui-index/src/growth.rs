@@ -332,9 +332,9 @@ mod tests {
         growth.mark(0, 0);
         for day in 1..=5u32 {
             for rec in 0..100 {
-                growth.note(rec + day * 1000, 1, rec as u64);
+                growth.note(rec + day * 1000, 1, u64::from(rec));
             }
-            growth.mark_within(day as i64 * DAY, 0, 250);
+            growth.mark_within(i64::from(day) * DAY, 0, 250);
         }
         // 500 notes, 100 a day: only the last two days' (and the day in progress, empty) stay.
         assert_eq!(growth.notes.len(), 200);

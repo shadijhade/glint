@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn the_cache_keeps_the_newest_within_its_budget() {
-        let small = |n: u32| Arc::new(frames_of(video(2, 2, 2, n as f64)).expect("frames"));
+        let small = |n: u32| Arc::new(frames_of(video(2, 2, 2, f64::from(n))).expect("frames"));
         remember("C:\\a.mp4", 64, small(1));
         remember("C:\\B.mp4", 64, small(2));
         assert_eq!(cached("c:\\b.MP4", 64).map(|f| f.seconds), Some(2.));

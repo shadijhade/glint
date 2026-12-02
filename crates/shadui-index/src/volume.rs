@@ -99,7 +99,7 @@ impl Volume {
                 handle,
                 letter,
                 geometry,
-                serial: serial as u64,
+                serial: u64::from(serial),
                 mft_valid: 0,
                 refs: Some(std::sync::Mutex::new(refs::Ids::default())),
             });
@@ -170,7 +170,7 @@ impl Volume {
     }
 
     fn cluster(&self) -> u64 {
-        self.geometry.bytes_per_cluster as u64
+        u64::from(self.geometry.bytes_per_cluster)
     }
 
     /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units (a
@@ -318,7 +318,7 @@ impl Volume {
             return Ok(tree);
         }
         let (layout, size) = self.mft_layout()?;
-        let record_size = self.geometry.record_size as u64;
+        let record_size = u64::from(self.geometry.record_size);
         let total = size.min(if self.mft_valid > 0 { self.mft_valid } else { size }) / record_size;
         let end = total * record_size;
         let unit = self.cluster().max(record_size).max(4096);
@@ -421,7 +421,7 @@ impl Volume {
                 number,
             );
         }
-        let Some(mut bytes) = self.file_record(number as u64)? else {
+        let Some(mut bytes) = self.file_record(u64::from(number))? else {
             return Ok(None);
         };
         let Some(parsed) = record::parse(&mut bytes, false).filter(|p| p.in_use && p.base == 0) else {
@@ -447,7 +447,7 @@ impl Volume {
             None => None,
         };
         for ext in list
-            .map(|l| record::extension_records(&l, number as u64))
+            .map(|l| record::extension_records(&l, u64::from(number)))
             .unwrap_or_default()
         {
             let Some(mut bytes) = self.file_record(ext)? else {
@@ -456,7 +456,7 @@ impl Volume {
             let Some(parsed) = record::parse(&mut bytes, false) else {
                 continue;
             };
-            if !parsed.in_use || split_ref(parsed.base).0 != number as u64 {
+            if !parsed.in_use || split_ref(parsed.base).0 != u64::from(number) {
                 continue;
             }
             state.names.extend(parsed.names.into_iter().map(|n| (n.parent, n.name)));
@@ -648,7 +648,7 @@ pub(crate) fn extends_mft(record: &[u8]) -> bool {
 /// Adds one scanned record to the index being built: a base record as itself, an extension record's
 /// names and data size to its base record.
 pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
-    if !parsed.in_use || number >= u32::MAX as u64 {
+    if !parsed.in_use || number >= u64::from(u32::MAX) {
         return;
     }
     let owner = if parsed.base == 0 {
@@ -663,7 +663,7 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
         number
     } else {
         match split_ref(parsed.base).0 {
-            base if base < u32::MAX as u64 => base as u32,
+            base if base < u64::from(u32::MAX) => base as u32,
             _ => return,
         }
     };

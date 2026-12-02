@@ -111,7 +111,7 @@ fn xz_size(file: &mut File, len: u64) -> Option<u64> {
         if &footer[10..12] != b"YZ" {
             return None;
         }
-        let index_size = (u32::from_le_bytes(footer[4..8].try_into().ok()?) as u64 + 1) * 4;
+        let index_size = (u64::from(u32::from_le_bytes(footer[4..8].try_into().ok()?)) + 1) * 4;
         let index_at = end.checked_sub(12 + index_size)?;
         if index_size > 64 << 20 {
             return None;
@@ -148,7 +148,7 @@ fn multibyte(bytes: &[u8], at: &mut usize) -> Option<u64> {
     for i in 0..9 {
         let b = *bytes.get(*at)?;
         *at += 1;
-        value |= ((b & 0x7F) as u64) << (7 * i);
+        value |= u64::from(b & 0x7F) << (7 * i);
         if b & 0x80 == 0 {
             return Some(value);
         }
@@ -188,7 +188,7 @@ fn skippable(r: &mut BufReader<&mut File>, magic: u32) -> Option<Option<(u64, u6
     if magic & 0xFFFF_FFF0 != 0x184D_2A50 {
         return Some(None);
     }
-    let length = read_u32(r)? as u64;
+    let length = u64::from(read_u32(r)?);
     skip(r, length)?;
     Some(Some((0, 8 + length)))
 }
@@ -232,7 +232,7 @@ fn zstd_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
         let stored = match (h >> 1) & 3 {
             1 => 1,
             3 => return None,
-            _ => (h >> 3) as u64,
+            _ => u64::from(h >> 3),
         };
         skip(r, stored)?;
         took += 3 + stored;
@@ -272,7 +272,7 @@ fn lz4_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
         if block == 0 {
             break;
         }
-        let stored = (block & 0x7FFF_FFFF) as u64 + if block_checksums { 4 } else { 0 };
+        let stored = u64::from(block & 0x7FFF_FFFF) + if block_checksums { 4 } else { 0 };
         skip(r, stored)?;
         took += stored;
     }
@@ -346,8 +346,8 @@ impl<R: BufRead> Read for Zstd<R> {
             match self.decoder.reset(&mut self.source) {
                 Ok(()) => self.in_frame = true,
                 Err(FrameDecoderError::ReadFrameHeaderError(ReadFrameHeaderError::SkipFrame { length, .. })) => {
-                    let skipped = io::copy(&mut (&mut self.source).take(length as u64), &mut io::sink())?;
-                    if skipped < length as u64 {
+                    let skipped = io::copy(&mut (&mut self.source).take(u64::from(length)), &mut io::sink())?;
+                    if skipped < u64::from(length) {
                         return Err(damaged("a skippable frame ends early"));
                     }
                 }

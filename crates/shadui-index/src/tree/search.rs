@@ -454,7 +454,7 @@ impl Tree {
                                     let up = &self.links[rec.first_link as usize];
                                     let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
                                     folders.push(Tree::folded_in(&self.names, up).unwrap_or(up_name));
-                                    dlen += up.len as u32 + 1;
+                                    dlen += u32::from(up.len) + 1;
                                     dir = up.parent;
                                 }
                                 folders.reverse();
@@ -473,7 +473,7 @@ impl Tree {
                     let hidden = is_hidden(self.recs[link.rec as usize].attrs(), name);
                     out.push(Rank {
                         score: class * 4 + if is_system { 2 } else { 0 } + u32::from(hidden),
-                        len: link.len as u32 + 3 + dir_len,
+                        len: u32::from(link.len) + 3 + dir_len,
                         id,
                     });
                 }

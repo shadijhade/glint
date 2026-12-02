@@ -172,7 +172,7 @@ impl Tree {
     pub fn count_below(&self, dir: u32) -> (u64, u64) {
         self.desc_counts
             .get(&dir)
-            .map_or((0, 0), |&(files, folders)| (files as u64, folders as u64))
+            .map_or((0, 0), |&(files, folders)| (u64::from(files), u64::from(folders)))
     }
 
     /// A disk-usage map of folder `dir`: the files and folders in it and in its folders, down to

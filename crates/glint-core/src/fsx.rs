@@ -781,7 +781,7 @@ mod win {
     }
 
     fn unix_ms(time: FILETIME) -> i64 {
-        let ticks = ((time.dwHighDateTime as u64) << 32) | time.dwLowDateTime as u64;
+        let ticks = (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
         if ticks == 0 {
             0
         } else {
@@ -794,7 +794,7 @@ mod win {
         let size = if dir {
             0
         } else {
-            ((size_high as u64) << 32) | size_low as u64
+            (u64::from(size_high) << 32) | u64::from(size_low)
         };
         Entry {
             name,
@@ -1007,14 +1007,14 @@ mod win {
         let mut counts = super::DirCounts::default();
         let result = loop {
             let c0 = data.cFileName[0];
-            let dot = (c0 == b'.' as u16 && data.cFileName[1] == 0)
-                || (c0 == b'.' as u16 && data.cFileName[1] == b'.' as u16 && data.cFileName[2] == 0);
+            let dot = (c0 == u16::from(b'.') && data.cFileName[1] == 0)
+                || (c0 == u16::from(b'.') && data.cFileName[1] == u16::from(b'.') && data.cFileName[2] == 0);
             if !dot {
                 let is_dir = data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
                 let size = if is_dir {
                     0
                 } else {
-                    ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64
+                    (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow)
                 };
                 counts.add(is_dir, size);
             }
@@ -1061,8 +1061,8 @@ mod win {
             let attrs = data.dwFileAttributes;
             if attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && (hidden || attrs & 0x6 == 0) {
                 let c0 = data.cFileName[0];
-                let dot = (c0 == b'.' as u16 && data.cFileName[1] == 0)
-                    || (c0 == b'.' as u16 && data.cFileName[1] == b'.' as u16 && data.cFileName[2] == 0);
+                let dot = (c0 == u16::from(b'.') && data.cFileName[1] == 0)
+                    || (c0 == u16::from(b'.') && data.cFileName[1] == u16::from(b'.') && data.cFileName[2] == 0);
                 if !dot {
                     let len = data
                         .cFileName
@@ -1120,7 +1120,7 @@ mod win {
                 .position(|&c| c == 0)
                 .unwrap_or(data.cFileName.len());
             let name = &data.cFileName[..len];
-            let dot = name == [b'.' as u16] || name == [b'.' as u16, b'.' as u16];
+            let dot = name == [u16::from(b'.')] || name == [u16::from(b'.'), u16::from(b'.')];
             if !dot
                 && data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0
                 && (hidden || data.dwFileAttributes & 0x6 == 0)
@@ -1183,7 +1183,7 @@ mod win {
         // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
         // structure `GetFileExInfoStandard` fills.
         unsafe { GetFileAttributesExW(PCWSTR(wide.as_ptr()), GetFileExInfoStandard, (&raw mut data).cast()) }.ok()?;
-        let size = ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64;
+        let size = (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow);
         Some((
             entry(
                 String::new(),
@@ -1510,7 +1510,7 @@ mod tests {
             assert_eq!(name_of(&units), String::from_utf16_lossy(&units), "{sample:?}");
         }
         // An unpaired surrogate (Windows allows one in a name) turns into the replacement character either way.
-        let lone = [b'a' as u16, 0xD800, b'b' as u16];
+        let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
         assert_eq!(name_of(&lone), "a\u{FFFD}b");
     }
 

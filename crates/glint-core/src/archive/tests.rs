@@ -736,7 +736,7 @@ fn zstd_bomb() -> Vec<u8> {
     frame.push(0xE0);
     frame.extend((512u64 + (128 << 20) + 1024).to_le_bytes());
     let block = |frame: &mut Vec<u8>, kind: u32, size: u32, last: bool| {
-        frame.extend(&((size << 3) | (kind << 1) | last as u32).to_le_bytes()[..3]);
+        frame.extend(&((size << 3) | (kind << 1) | u32::from(last)).to_le_bytes()[..3]);
     };
     block(&mut frame, 0, 512, false);
     frame.extend(header);

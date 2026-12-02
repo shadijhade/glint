@@ -170,7 +170,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                         .map(|()| {
                             (
                                 info.dwVolumeSerialNumber,
-                                (info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64,
+                                u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow),
                             )
                         })
                         .filter(|&(_, index)| index != 0)

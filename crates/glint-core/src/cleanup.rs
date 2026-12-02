@@ -1430,7 +1430,7 @@ mod tests {
             };
             println!(
                 "{:>10.1} MB  {}  ({}, {days} ago)",
-                item.size as f64 / (1 << 20) as f64,
+                item.size as f64 / f64::from(1 << 20),
                 item.path,
                 item.kind
             );

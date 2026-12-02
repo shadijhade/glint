@@ -133,7 +133,7 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
             "it's a cabinet in format version {major}.{minor}"
         )));
     }
-    let files_at = le32(&head, 16) as u64;
+    let files_at = u64::from(le32(&head, 16));
     let (folder_count, file_count, flags) = (le16(&head, 26) as usize, le16(&head, 28) as usize, le16(&head, 30));
     if file_count > max_entries {
         return Err(Failure::TooManyEntries(file_count));
@@ -144,10 +144,10 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
         r.read_exact(&mut sizes).map_err(|_| damaged("it ends in its header"))?;
         folder_reserve = sizes[2];
         block_reserve = sizes[3];
-        r.seek(SeekFrom::Current(le16(&sizes, 0) as i64))?;
+        r.seek(SeekFrom::Current(i64::from(le16(&sizes, 0))))?;
     }
     // The names of the cabinets and disks before and after it in a split set.
-    let names = 2 * ((flags & PREV_CABINET != 0) as usize + (flags & NEXT_CABINET != 0) as usize);
+    let names = 2 * (usize::from(flags & PREV_CABINET != 0) + usize::from(flags & NEXT_CABINET != 0));
     for _ in 0..names {
         read_name(r)?;
     }
@@ -156,8 +156,8 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
         let mut f = [0u8; 8];
         r.read_exact(&mut f)
             .map_err(|_| damaged("it ends in its list of folders"))?;
-        r.seek(SeekFrom::Current(folder_reserve as i64))?;
-        spans.push((le32(&f, 0) as u64, le16(&f, 4), Method::of(le16(&f, 6))));
+        r.seek(SeekFrom::Current(i64::from(folder_reserve)))?;
+        spans.push((u64::from(le32(&f, 0)), le16(&f, 4), Method::of(le16(&f, 6))));
     }
     if files_at >= len {
         return Err(damaged("its list of files is past its end"));
@@ -170,8 +170,8 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
         r.read_exact(&mut f)
             .map_err(|_| damaged("it ends in its list of files (is it complete?)"))?;
         let (size, offset, folder, date, time, attribs) = (
-            le32(&f, 0) as u64,
-            le32(&f, 4) as u64,
+            u64::from(le32(&f, 0)),
+            u64::from(le32(&f, 4)),
             le16(&f, 8),
             le16(&f, 10),
             le16(&f, 12),
@@ -180,7 +180,7 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
         let name = zip_name(&read_name(r)?, attribs & NAME_IS_UTF8 != 0);
         let modified = zip::DateTime::try_from_msdos(date, time).map_or(0, |t| local.unix_ms(&t));
         // Only what Windows has: read-only, hidden, system and archive.
-        let attrs = (attribs & 0x27) as u32;
+        let attrs = u32::from(attribs & 0x27);
         // Files that begin in the cabinet before, or go on into the next, have their folder in code.
         let (folder, problem) = match folder {
             0xFFFD | 0xFFFF => (0, Some(split())),
@@ -260,7 +260,7 @@ impl Cabinet {
 fn checksum(parts: &[&[u8]]) -> u32 {
     let (mut sum, mut word, mut n) = (0u32, 0u32, 0u32);
     for &b in parts.iter().flat_map(|p| p.iter()) {
-        word |= (b as u32) << (8 * n);
+        word |= u32::from(b) << (8 * n);
         n += 1;
         if n == 4 {
             sum ^= word;

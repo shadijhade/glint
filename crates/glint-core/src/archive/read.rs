@@ -457,7 +457,7 @@ fn directory_size(tail: &[u8]) -> Option<u64> {
     let eocd = &tail[at..];
     let size = u32::from_le_bytes(eocd.get(12..16)?.try_into().ok()?);
     if size != u32::MAX {
-        return Some(size as u64);
+        return Some(u64::from(size));
     }
     // ZIP64: the locator (20 bytes) just before, the record before that.
     let record = tail[..at].windows(4).rposition(|w| w == b"PK\x06\x06")?;
@@ -664,7 +664,7 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
                 }
             }
             0x5455 if field.first().is_some_and(|flags| flags & 1 != 0) && field.len() >= 5 => {
-                unix = Some(i32::from_le_bytes(field[1..5].try_into().ok()?) as i64 * 1000);
+                unix = Some(i64::from(i32::from_le_bytes(field[1..5].try_into().ok()?)) * 1000);
             }
             _ => {}
         }
@@ -688,8 +688,9 @@ pub(super) struct LocalTime {
 
 impl LocalTime {
     pub(super) fn unix_ms(&mut self, t: &zip::DateTime) -> i64 {
-        let days = days_from_civil(t.year() as i64, t.month() as i64, t.day() as i64);
-        let wall = ((days * 24 + t.hour() as i64) * 60 + t.minute() as i64) * 60_000 + t.second() as i64 * 1000;
+        let days = days_from_civil(i64::from(t.year()), i64::from(t.month()), i64::from(t.day()));
+        let wall =
+            ((days * 24 + i64::from(t.hour())) * 60 + i64::from(t.minute())) * 60_000 + i64::from(t.second()) * 1000;
         let hour = (t.year(), t.month(), t.day(), t.hour());
         let offset = match self.last {
             Some((h, offset)) if h == hour => offset,
@@ -716,9 +717,9 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
     use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
     let local = SYSTEMTIME {
         wYear: t.year(),
-        wMonth: t.month() as u16,
-        wDay: t.day() as u16,
-        wHour: t.hour() as u16,
+        wMonth: u16::from(t.month()),
+        wDay: u16::from(t.day()),
+        wHour: u16::from(t.hour()),
         ..Default::default()
     };
     let mut utc = SYSTEMTIME::default();
@@ -732,7 +733,7 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
     if !converted {
         return 0;
     }
-    let ticks = |f: FILETIME| ((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64;
+    let ticks = |f: FILETIME| (i64::from(f.dwHighDateTime) << 32) | i64::from(f.dwLowDateTime);
     (ticks(a) - ticks(b)) / 10_000
 }
 
@@ -1165,10 +1166,10 @@ impl Bytes<'_> {
         let mut value = 0u64;
         for i in 0..8 {
             if first & mask == 0 {
-                let high = (first & mask.wrapping_sub(1)) as u64;
+                let high = u64::from(first & mask.wrapping_sub(1));
                 return Some(value | (high << (8 * i)));
             }
-            value |= (self.byte()? as u64) << (8 * i);
+            value |= u64::from(self.byte()?) << (8 * i);
             mask >>= 1;
         }
         Some(value)

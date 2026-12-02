@@ -1268,7 +1268,7 @@ fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Ch
 }
 
 fn megabytes(bytes: u64) -> String {
-    format!("{:.1} MB", bytes as f64 / (1 << 20) as f64)
+    format!("{:.1} MB", bytes as f64 / f64::from(1 << 20))
 }
 
 /// A line for whoever ran `tools install`. The installer reads it in the PC's ANSI code page, so it's

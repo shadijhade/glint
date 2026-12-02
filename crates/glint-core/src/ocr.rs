@@ -53,9 +53,9 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
                 let largest = OcrEngine::MaxImageDimension()?.max(1);
                 let transform = BitmapTransform::new()?;
                 if width.max(height) > largest {
-                    let scale = largest as f64 / width.max(height) as f64;
-                    transform.SetScaledWidth(((width as f64 * scale) as u32).max(1))?;
-                    transform.SetScaledHeight(((height as f64 * scale) as u32).max(1))?;
+                    let scale = f64::from(largest) / f64::from(width.max(height));
+                    transform.SetScaledWidth(((f64::from(width) * scale) as u32).max(1))?;
+                    transform.SetScaledHeight(((f64::from(height) * scale) as u32).max(1))?;
                 }
                 let bitmap = decoder
                     .GetSoftwareBitmapTransformedAsync(

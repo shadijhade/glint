@@ -1376,7 +1376,7 @@ fn plain_search_conditions() {
         let [created, exited, kernel, user] = &mut times;
         // SAFETY: `process` is this process's pseudo-handle, and the four times are locals the call fills.
         unsafe { GetProcessTimes(process, created, exited, kernel, user) }.unwrap();
-        let ms = |t: &FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 10_000.0;
+        let ms = |t: &FILETIME| (u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) as f64 / 10_000.0;
         ms(&times[2]) + ms(&times[3])
     };
     let mut report = format!(

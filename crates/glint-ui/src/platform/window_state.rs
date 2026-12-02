@@ -1073,7 +1073,7 @@ mod imp {
                     OUT_DEFAULT_PRECIS,
                     CLIP_DEFAULT_PRECIS,
                     ANTIALIASED_QUALITY,
-                    DEFAULT_PITCH.0 as u32,
+                    u32::from(DEFAULT_PITCH.0),
                     face,
                 );
                 let old_font = SelectObject(dc, HGDIOBJ(font.0));

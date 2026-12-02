@@ -418,7 +418,7 @@ fn usage(args: &[String]) -> i32 {
                 let grew = match previous.map(|p| p[i]) {
                     Some(proto::NEW) => "  new".to_string(),
                     Some(proto::WRITTEN) => "  written".to_string(),
-                    Some(then) => format!("  {:+}", node.size as i128 - then as i128),
+                    Some(then) => format!("  {:+}", i128::from(node.size) - i128::from(then)),
                     None => String::new(),
                 };
                 println!(

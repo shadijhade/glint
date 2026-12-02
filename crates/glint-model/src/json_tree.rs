@@ -80,7 +80,7 @@ fn array_index(key: &str) -> Option<u32> {
         return None;
     }
     let n: u64 = key.parse().ok()?;
-    if n < u32::MAX as u64 { Some(n as u32) } else { None }
+    if n < u64::from(u32::MAX) { Some(n as u32) } else { None }
 }
 
 /// Puts an object's pairs in `Object.keys` order: a repeated key keeps its first place and its last value.

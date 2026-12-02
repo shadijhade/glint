@@ -615,7 +615,7 @@ pub(crate) mod tests {
         assert_eq!(
             refs,
             [
-                ((16, 1), (ROOT as u64, ROOT_SEQ), "src", 10),
+                ((16, 1), (u64::from(ROOT), ROOT_SEQ), "src", 10),
                 ((17, 1), (16, 1), "main.rs", 11),
                 ((17, 1), (16, 1), "main.rs", 12),
                 ((17, 1), (16, 1), "lib.rs", 13)

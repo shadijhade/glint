@@ -314,7 +314,7 @@ impl<'a> Opened<'a> {
         // Fields are copied out: the struct is packed, so they can't be borrowed.
         let short_name = raw.file_name_w;
         let long_name = text(&self.name);
-        let low_high = |low: u32, high: u32| (low as u64) | ((high as u64) << 32);
+        let low_high = |low: u32, high: u32| u64::from(low) | (u64::from(high) << 32);
         Ok(Some(Header {
             name: if long_name.is_empty() {
                 text(&short_name)

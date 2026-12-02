@@ -294,7 +294,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
             .unwrap_or("TARGETDIR");
         let attributes = int(row, "Attributes").unwrap_or(0);
         let sequence = int(row, "Sequence").unwrap_or(0);
-        let size = int(row, "FileSize").map_or(0, |s| s as u32 as u64);
+        let size = int(row, "FileSize").map_or(0, |s| u64::from(s as u32));
         let compressed =
             attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
         let cabinet = media.iter().find(|m| m.0 >= sequence).and_then(|m| m.1.as_ref());

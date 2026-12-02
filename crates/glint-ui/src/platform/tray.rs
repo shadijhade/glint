@@ -204,7 +204,10 @@ unsafe extern "system" fn tray_proc(window: HWND, message: u32, wparam: WPARAM, 
                 match event {
                     NIN_SELECT | NIN_KEYSELECT => call(|c| c.open_main.clone()),
                     WM_CONTEXTMENU => {
-                        let (x, y) = (wparam.0 as u32 as i16 as i32, (wparam.0 as u32 >> 16) as i16 as i32);
+                        let (x, y) = (
+                            i32::from(wparam.0 as u32 as i16),
+                            i32::from((wparam.0 as u32 >> 16) as i16),
+                        );
                         show_menu(window, POINT { x, y });
                     }
                     _ => {}
@@ -386,7 +389,7 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
             "win" => modifiers |= 0x8,
             "space" => key = Some(0x20),
             other if other.len() == 1 && other.as_bytes()[0].is_ascii_alphanumeric() => {
-                key = Some(other.as_bytes()[0].to_ascii_uppercase() as u32);
+                key = Some(u32::from(other.as_bytes()[0].to_ascii_uppercase()));
             }
             other => {
                 key = Some(

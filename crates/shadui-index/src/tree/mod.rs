@@ -109,7 +109,7 @@ impl Rec {
         (self.size_seq >> 48) as u16
     }
     pub fn set_seq(&mut self, seq: u16) {
-        self.size_seq = self.size_seq & MAX_SIZE | (seq as u64) << 48;
+        self.size_seq = self.size_seq & MAX_SIZE | u64::from(seq) << 48;
     }
     /// `FILE_ATTRIBUTE`_* bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
     pub fn attrs(&self) -> u32 {
@@ -123,7 +123,7 @@ impl Rec {
         (self.attrs_flags >> 30) as u16
     }
     pub fn set_flags(&mut self, flags: u16) {
-        self.attrs_flags = self.attrs_flags & ATTRS | (flags as u32 & 3) << 30;
+        self.attrs_flags = self.attrs_flags & ATTRS | (u32::from(flags) & 3) << 30;
     }
 }
 
@@ -170,7 +170,7 @@ pub fn split_ref(reference: u64) -> (u64, u16) {
 }
 
 pub fn make_ref(number: u32, seq: u16) -> u64 {
-    number as u64 | (seq as u64) << 48
+    u64::from(number) | u64::from(seq) << 48
 }
 
 #[derive(Default)]
@@ -373,7 +373,7 @@ impl Tree {
     /// The parent record a name points at, or NONE when that record now holds another file.
     fn parent_number(&self, parent: u64) -> u32 {
         let (number, seq) = split_ref(parent);
-        if number >= NONE as u64 {
+        if number >= u64::from(NONE) {
             return NONE;
         }
         match self.recs.get(number as usize) {
@@ -412,7 +412,7 @@ impl Tree {
                 self.kids.add(parent, id);
                 let (sub_f, sub_d) = self.desc_counts.get(&rec).copied().unwrap_or((0, 0));
                 let self_d = i64::from(rec >= FIRST_USER_RECORD);
-                self.add_counts_up(parent, sub_f as i64, sub_d as i64 + self_d);
+                self.add_counts_up(parent, i64::from(sub_f), i64::from(sub_d) + self_d);
             } else if rec >= FIRST_USER_RECORD {
                 self.add_counts_up(parent, 1, 0);
             }
@@ -446,7 +446,7 @@ impl Tree {
                 self.kids.remove(link.parent, id);
                 let (sub_f, sub_d) = self.desc_counts.get(&link.rec).copied().unwrap_or((0, 0));
                 let self_d = i64::from(link.rec >= FIRST_USER_RECORD);
-                self.add_counts_up(link.parent, -(sub_f as i64), -(sub_d as i64 + self_d));
+                self.add_counts_up(link.parent, -i64::from(sub_f), -(i64::from(sub_d) + self_d));
             } else if link.rec >= FIRST_USER_RECORD {
                 self.add_counts_up(link.parent, -1, 0);
             }
@@ -484,8 +484,8 @@ impl Tree {
                 return;
             }
             let (f, d) = self.desc_counts.get(&dir).copied().unwrap_or((0, 0));
-            let nf = (f as i64 + d_files).clamp(0, u32::MAX as i64) as u32;
-            let nd = (d as i64 + d_folders).clamp(0, u32::MAX as i64) as u32;
+            let nf = (i64::from(f) + d_files).clamp(0, i64::from(u32::MAX)) as u32;
+            let nd = (i64::from(d) + d_folders).clamp(0, i64::from(u32::MAX)) as u32;
             if nf == 0 && nd == 0 {
                 self.desc_counts.remove(&dir);
             } else {

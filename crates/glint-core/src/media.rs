@@ -485,7 +485,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
         props
             .sample_rate()
             .filter(|r| *r > 0)
-            .map(|r| format!("{} kHz", r as f64 / 1000.0)),
+            .map(|r| format!("{} kHz", f64::from(r) / 1000.0)),
         props.bit_depth().filter(|b| *b > 0).map(|b| format!("{b}-bit")),
         props.channels().map(|c| match c {
             1 => "mono".to_string(),

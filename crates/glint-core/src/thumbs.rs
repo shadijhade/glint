@@ -707,10 +707,10 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
         return;
     }
     for p in pixels.iter_mut() {
-        let a = p[3] as u32;
+        let a = u32::from(p[3]);
         if a != 0 && a != 255 {
             for c in &mut p[..3] {
-                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
             }
         }
     }
@@ -980,7 +980,7 @@ pub(crate) mod win {
                         };
                     let known = f32::from_bits(PDF_PIXELS_PER_UNIT.load(Ordering::Relaxed));
                     let (mut bitmap, per_unit) = draw(known)?;
-                    if (bitmap.PixelWidth()?.max(bitmap.PixelHeight()?) as i64 - i64::from(size)).abs() > 1 {
+                    if (i64::from(bitmap.PixelWidth()?.max(bitmap.PixelHeight()?)) - i64::from(size)).abs() > 1 {
                         let per_unit = per_unit.clamp(0.25, 8.0);
                         PDF_PIXELS_PER_UNIT.store(per_unit.to_bits(), Ordering::Relaxed);
                         bitmap = draw(per_unit)?.0;
