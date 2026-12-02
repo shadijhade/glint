@@ -33,6 +33,7 @@ pub mod markdown;
 /// A label, tags and a comment that stay with the file.
 pub mod marks;
 pub mod natural;
+pub mod num;
 pub mod paths;
 pub mod plain;
 /// The interface's catalogs as gettext files (`locales/*.po`): what build.rs compiles in, and a translator's file.
