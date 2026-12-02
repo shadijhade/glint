@@ -282,10 +282,10 @@ mod tests {
         assert_eq!(words_of(r"C:\Users\me\Notes"), ["notes"]);
         assert_eq!(words_of("path:src/lib/util"), ["util"]);
         assert_eq!(words_of("d:/photos/"), ["photos"]);
-        assert!(words_of("dm:7d ext:txt").is_empty());
-        assert!(words_of("   ").is_empty());
+        assert_eq!(words_of("dm:7d ext:txt"), Vec::<String>::new());
+        assert_eq!(words_of("   "), Vec::<String>::new());
         // A path with a colon after the drive letter only counts when it starts like a path.
-        assert!(words_of("note:today").is_empty());
+        assert_eq!(words_of("note:today"), Vec::<String>::new());
         assert_eq!(words_of("تقرير الربع"), ["تقرير", "الربع"]);
     }
 

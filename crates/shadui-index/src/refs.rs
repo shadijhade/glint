@@ -452,7 +452,7 @@ fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, St
     let units: Vec<u16> = units.map(|unit| u16::from_le_bytes(*unit)).collect();
     let path = String::from_utf16_lossy(&units);
     let (folder, name) = path.rsplit_once('\\')?;
-    let folder = open_dir(&format!(r"\\?\{letter}:{}\", folder)).ok()?;
+    let folder = open_dir(&format!(r"\\?\{letter}:{folder}\")).ok()?;
     Some((ids.number(id_of(&folder).ok()?), name.to_string()))
 }
 

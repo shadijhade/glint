@@ -6,7 +6,7 @@
 //! Only read from XYplorer's own files; what is written is an export the person takes there.
 
 use super::{Label, Marks};
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 /// Version 5 has sixteen extra fields; a file is written with that many.
 const XY_EXTRAS: usize = 16;
@@ -226,8 +226,8 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
                 let mut f = l.split('|');
                 file.labels.push(XyLabel {
                     name: f.next().unwrap_or("").to_string(),
-                    text: color(f.next().unwrap_or(""), 0x000000),
-                    back: color(f.next().unwrap_or(""), 0xFC7268),
+                    text: color(f.next().unwrap_or(""), 0x0000_0000),
+                    back: color(f.next().unwrap_or(""), 0x00FC_7268),
                 });
             }
             at = In::Nothing;
@@ -272,14 +272,15 @@ pub fn write(items: &[XyItem], labels: &[Label]) -> Vec<u8> {
         let label = if (i.label as usize) <= labels.len() { i.label } else { 0 };
         let tags: Vec<String> = i.tags.iter().map(|t| field(t, ',')).collect();
         let comment = i.comment.replace("\r\n", "¶").replace(['\n', '\r'], "¶");
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "{}|{}|{}{}{}\r\n",
             field(&i.path, '|'),
             label,
             tags.join(", "),
             "|".repeat(XY_EXTRAS + 1),
             comment
-        ));
+        );
     }
     let mut bytes = vec![0xFF, 0xFE];
     bytes.extend(out.encode_utf16().flat_map(u16::to_le_bytes));
@@ -376,24 +377,24 @@ mod tests {
             f.labels[0],
             XyLabel {
                 name: "红色".into(),
-                text: 0xFFFF00,
-                back: 0xFC7268
+                text: 0x00FF_FF00,
+                back: 0x00FC_7268
             }
         );
         assert_eq!(
             f.labels[1],
             XyLabel {
                 name: "橙色".into(),
-                text: 0x000000,
-                back: 0xF6AB46
+                text: 0x0000_0000,
+                back: 0x00F6_AB46
             }
         );
         assert_eq!(
             f.labels[6],
             XyLabel {
                 name: "天蓝色".into(),
-                text: 0x0969DA,
-                back: 0xDDF4FF
+                text: 0x0009_69DA,
+                back: 0x00DD_F4FF
             }
         );
         // Sixteen extra fields nobody named: they bring nothing.
@@ -434,8 +435,8 @@ mod tests {
             f.labels[0],
             XyLabel {
                 name: "Red".into(),
-                text: 0x000000,
-                back: 0xFC7268
+                text: 0x0000_0000,
+                back: 0x00FC_7268
             }
         );
         let kinds: Vec<_> = f.extras[..4].iter().map(|e| (e.caption.as_str(), e.kind)).collect();
@@ -557,7 +558,7 @@ mod tests {
     fn some_labels() -> Vec<Label> {
         ["Red", "Orange"]
             .iter()
-            .zip([0xEF4444, 0xF97316])
+            .zip([0x00EF_4444, 0x00F9_7316])
             .map(|(n, c)| Label {
                 name: n.to_string(),
                 color: c,
@@ -591,7 +592,7 @@ mod tests {
         let f = read(&bytes).unwrap();
         assert_eq!((f.version, f.storage, f.extras.len()), (5, 3, 16));
         let labels: Vec<_> = f.labels.iter().map(|l| (l.name.as_str(), l.back)).collect();
-        assert_eq!(labels, [("Red", 0xEF4444), ("Orange", 0xF97316)]);
+        assert_eq!(labels, [("Red", 0x00EF_4444), ("Orange", 0x00F9_7316)]);
         let got: Vec<_> = f
             .items
             .iter()
@@ -642,7 +643,7 @@ mod tests {
         }
         let _ = read(&bytes[..bytes.len() - 1]);
         let pipes = format!("XYplorer File Tags v5\nData:\n{}\n", "|".repeat(50));
-        assert!(read(pipes.as_bytes()).unwrap().items.is_empty());
+        assert_eq!(read(pipes.as_bytes()).unwrap().items, []);
         let f = read(b"XYplorer File Tags v5\nLabels:\nA|000000|FFFFFF\nData:\nx|99999999999|t|\n").unwrap();
         assert_eq!(marks_of(&f, &f.items[0], true).label, None);
     }

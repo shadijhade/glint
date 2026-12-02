@@ -172,7 +172,7 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
         let modified = super::read::filetime_ms(header.filetime).unwrap_or(0);
         // Windows' attributes from Windows; from elsewhere, only whether nobody may write it.
         let attrs = if header.host_os == 3 {
-            if header.attrs & 0o222 == 0 { 0x1 } else { 0 }
+            u32::from(header.attrs & 0o222 == 0)
         } else {
             header.attrs & 0x27
         };

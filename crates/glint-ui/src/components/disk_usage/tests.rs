@@ -412,7 +412,7 @@ impl Env {
                 gpui_kit::MouseMoveEvent {
                     position: origin + at,
                     pressed_button: None,
-                    modifiers: Default::default(),
+                    modifiers: Modifiers::default(),
                 }
                 .to_platform_input(),
                 cx,
@@ -686,7 +686,7 @@ fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
     assert_eq!(env.selection(), ["C:\\data\\photos"]);
     // Escape clears the selection.
     env.press("escape");
-    assert!(env.selection().is_empty());
+    assert_eq!(env.selection(), Vec::<String>::new());
     // Enter opens what is selected: a file opens in its app.
     env.press("right");
     env.press("right");
@@ -798,7 +798,7 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     env.press("f5");
     env.settle_until("measured again", |env| env.fake.asked().len() == 2);
     assert!(env.disk.listed().len() > listed, "the folder is read again too");
-    assert!(env.fake.asked()[1].path == "C:\\data");
+    assert_eq!(env.fake.asked()[1].path, "C:\\data");
 }
 
 // ---- Stop, failures, leaving -----------------------------------------------------------------------------------
@@ -1008,7 +1008,7 @@ fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppConte
         );
     });
     env.settle();
-    assert!(env.selection().is_empty());
+    assert_eq!(env.selection(), Vec::<String>::new());
     assert_eq!(env.path(), "C:\\data");
 }
 
@@ -1066,7 +1066,7 @@ fn the_legend_spotlights_a_kind_on_hover_and_keeps_it_on_click(cx: &mut TestAppC
     let mut paths: Vec<_> = images.iter().map(|&n| shown.map.paths[n as usize].clone()).collect();
     paths.sort();
     assert_eq!(paths, ["C:\\data\\photos\\a.png", "C:\\data\\photos\\b.jpg"]);
-    assert!(plan.spotlight(&shown, "Folders").is_empty());
+    assert_eq!(plan.spotlight(&shown, "Folders"), Vec::<u32>::new());
     env.visual.update(|window, cx| {
         window.render_frame(cx);
         window.hover(("disk-usage-legend", 0usize), cx);
@@ -1226,7 +1226,7 @@ struct Dragging {
 impl Dragging {
     fn new(files: &[&str]) -> Self {
         Dragging {
-            answers: Default::default(),
+            answers: crate::platform::dragdrop::DropAnswers::default(),
             files: files.iter().map(ToString::to_string).collect(),
         }
     }

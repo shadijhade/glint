@@ -535,8 +535,8 @@ mod tests {
         // Past the end, the last rows.
         assert_eq!(hit(pt(0.0, 250.0), pt(0.0, 9000.0), 10), [8, 9]);
         // Only in the empty part below them, none.
-        assert!(hit(pt(0.0, 300.0), pt(50.0, 400.0), 10).is_empty());
-        assert!(hit(pt(0.0, 0.0), pt(0.0, 0.0), 0).is_empty());
+        assert_eq!(hit(pt(0.0, 300.0), pt(50.0, 400.0), 10), Vec::<usize>::new());
+        assert_eq!(hit(pt(0.0, 0.0), pt(0.0, 0.0), 0), Vec::<usize>::new());
         // The first and last line alone say the same, with no list made.
         for (a, b, count) in [
             (pt(10.0, 5.0), pt(300.0, 70.0), 10),

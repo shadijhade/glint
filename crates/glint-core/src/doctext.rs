@@ -655,7 +655,7 @@ struct Skips {
 impl Skips {
     fn of(search: &DocSearch) -> Self {
         let mut skips = Skips {
-            names: Default::default(),
+            names: std::collections::HashSet::default(),
             patterns: Vec::new(),
         };
         if !search.everything {

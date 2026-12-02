@@ -240,7 +240,7 @@ fn moves_items_and_moves_them_back() {
 
     let items = done(FileOp::MoveBack { items: undo(&items) });
     assert_eq!(items, [(new_album, Some(album)), (new_note, Some(note.clone()))]);
-    assert!(names(&to).is_empty());
+    assert_eq!(names(&to), Vec::<String>::new());
     assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
 }
 
@@ -278,7 +278,7 @@ fn recycles_items_and_restores_them() {
         panic!("{items:?}")
     };
     assert_eq!((from_album, from_note), (&album, &note));
-    assert!(names(&folder.path("")).is_empty());
+    assert_eq!(names(&folder.path("")), Vec::<String>::new());
     assert_eq!(read(in_bin_note), "a note");
     assert_eq!(read(&format!(r"{in_bin_album}\song.txt")), "a song");
     assert_eq!(folder.records().len(), 2);
@@ -292,7 +292,7 @@ fn recycles_items_and_restores_them() {
     assert_eq!(restored, expected);
     assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
     assert!(!Path::new(in_bin_album).exists() && !Path::new(in_bin_note).exists());
-    assert!(folder.records().is_empty());
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn restoring_makes_the_folder_again() {
     fs::remove_dir_all(folder.path("one")).unwrap();
     done(FileOp::Restore { items: undo(&items) });
     assert_eq!(read(&note), "a note");
-    assert!(folder.records().is_empty());
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -331,7 +331,7 @@ fn deletes_recycled_items_for_good() {
     deleted.sort();
     assert_eq!(done(FileOp::Purge { paths: paths.clone() }), deleted);
     assert!(paths.iter().all(|path| !Path::new(path).exists()));
-    assert!(folder.records().is_empty());
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -360,9 +360,9 @@ fn a_missing_item_stops_the_whole_operation() {
         );
     }
     assert_eq!(names(&folder.path("")), ["note.txt", "to"]);
-    assert!(names(&to).is_empty());
+    assert_eq!(names(&to), Vec::<String>::new());
     assert_eq!(read(&note), "a note");
-    assert!(folder.records().is_empty());
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
 /// Every operation that would change the item at `item` or add something to its folder, and a name for each. `file` and
@@ -418,7 +418,7 @@ fn archives_cannot_be_changed() {
     }
     assert_eq!(fs::read(&archive).unwrap(), before);
     assert_eq!(read(&note), "a note");
-    assert!(names(&to).is_empty());
+    assert_eq!(names(&to), Vec::<String>::new());
 
     // The archive itself is a normal file.
     let new = folder.path(r"to\archive.zip");
@@ -437,5 +437,5 @@ fn shadow_copies_cannot_be_changed() {
         assert!(matches!(error, Error::ReadOnlyShadowCopy), "{name}: {error:?}");
     }
     assert_eq!(read(&note), "a note");
-    assert!(names(&to).is_empty());
+    assert_eq!(names(&to), Vec::<String>::new());
 }

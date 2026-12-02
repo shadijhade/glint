@@ -163,7 +163,10 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
         .find(|c| c.starts_with("save_settings_file "))
         .unwrap_or_default();
     assert!(
-        name.starts_with("save_settings_file Glint settings 20") && name.ends_with(".json"),
+        name.starts_with("save_settings_file Glint settings 20")
+            && std::path::Path::new(&name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
         "{name}"
     );
     let written = std::fs::read_to_string(&path).unwrap_or_default();
@@ -466,7 +469,7 @@ fn about_without_updates(cx: &mut TestAppContext, policy: crate::updater::Policy
     frame(&mut visual);
     assert_eq!(hint_of(&mut visual, "Updates").as_deref(), Some(hint));
     assert!(label_of(&mut visual, "settings-button-about-update").is_none());
-    assert!(rig.fake.asked().is_empty());
+    assert_eq!(rig.fake.asked(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]

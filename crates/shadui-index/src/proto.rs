@@ -649,7 +649,9 @@ mod tests {
             },
         ];
         let mut payload = Vec::new();
-        hits.iter().for_each(|h| encode_hit(&mut payload, h));
+        for h in &hits {
+            encode_hit(&mut payload, h);
+        }
         let mut wire = Vec::new();
         write_frame(&mut wire, FRAME_HITS, &payload).unwrap();
         write_message(
@@ -742,7 +744,9 @@ mod tests {
             },
         ];
         let mut payload = Vec::new();
-        nodes.iter().for_each(|n| encode_usage_node(&mut payload, n));
+        for n in &nodes {
+            encode_usage_node(&mut payload, n);
+        }
         let growth = GrowthSummary {
             since: 1_700_000_000_000,
             oldest: 1_690_000_000_000,
@@ -930,7 +934,9 @@ mod tests {
             hit(true, 0),
         ];
         let mut bytes = Vec::new();
-        hits.iter().for_each(|h| encode_hit(&mut bytes, h));
+        for h in &hits {
+            encode_hit(&mut bytes, h);
+        }
         assert_eq!(decode_hits(&bytes).unwrap(), hits);
         assert_eq!(bytes[27], 1 | HIT_BY_TAG, "a folder found by a tag");
         // A hit by name encodes to the bytes it always did.

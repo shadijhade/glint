@@ -902,7 +902,7 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     h.run(cx, |e, cx| e.invert_selection(&r, cx));
     assert_eq!(h.selected(cx), ["file2.txt", "file10.txt", "notes.md"]);
     h.run(cx, |e, cx| e.select_only(None, cx));
-    assert!(h.selected(cx).is_empty());
+    assert_eq!(h.selected(cx), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -1050,7 +1050,7 @@ fn the_filter_narrows_the_rows_and_a_new_folder_clears_it(cx: &mut TestAppContex
     cx.foreground_executor().block_test(reload);
     assert_eq!(h.names(cx), ["file2.txt", "file10.txt"]);
     assert!(h.go(cx, "C:\\b"));
-    h.read(cx, |e| assert!(e.active_tab().expect("a tab").filter.is_empty()));
+    h.read(cx, |e| assert_eq!(e.active_tab().expect("a tab").filter, ""));
     assert_eq!(h.names(cx).len(), 2);
 }
 
@@ -1234,7 +1234,7 @@ fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: 
     }]);
     h.disk.set_drives(vec![Drive {
         path: "C:\\".into(),
-        label: "".into(),
+        label: String::new(),
         kind: DriveKind::Fixed,
         fs: "NTFS".into(),
         total: 100,
@@ -1644,7 +1644,7 @@ fn how_tabs_are_named() {
     let drives = vec![
         Drive {
             path: "C:\\".into(),
-            label: "".into(),
+            label: String::new(),
             kind: DriveKind::Fixed,
             fs: "NTFS".into(),
             total: 0,
@@ -1680,9 +1680,9 @@ fn how_tabs_are_named() {
     assert_eq!(
         drive_name(&Drive {
             path: "F:\\".into(),
-            label: "".into(),
+            label: String::new(),
             kind: DriveKind::Cdrom,
-            fs: "".into(),
+            fs: String::new(),
             total: 0,
             free: 0
         }),
@@ -1691,9 +1691,9 @@ fn how_tabs_are_named() {
     assert_eq!(
         drive_name(&Drive {
             path: "\\\\wsl.localhost\\X".into(),
-            label: "".into(),
+            label: String::new(),
             kind: DriveKind::Wsl,
-            fs: "".into(),
+            fs: String::new(),
             total: 0,
             free: 0
         }),
@@ -1755,7 +1755,7 @@ fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx:
     assert_eq!(seen(&h, cx).len(), 1);
     // Opening it takes the listing: there is nothing left to peek at.
     assert!(h.go(cx, "C:\\a"));
-    assert!(seen(&h, cx).is_empty());
+    assert_eq!(seen(&h, cx), []);
 }
 
 #[gpui_kit::test]

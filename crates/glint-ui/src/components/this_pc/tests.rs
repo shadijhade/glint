@@ -394,9 +394,9 @@ fn tile_middle(visual: &mut VisualTestContext, view: &Entity<ThisPc>, index: usi
     let center = view.read_with(&*visual, |v, _| {
         let known = v.known.len();
         let places = if index < known {
-            v.folder_bounds.borrow().get(index).cloned()
+            v.folder_bounds.borrow().get(index).copied()
         } else {
-            v.drive_bounds.borrow().get(index - known).cloned()
+            v.drive_bounds.borrow().get(index - known).copied()
         };
         places.map(|bounds| bounds.center())
     });
@@ -607,7 +607,7 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
     press(&mut visual, "end");
     frame(&mut visual);
     let last = view
-        .read_with(&visual, |v, _| v.drive_bounds.borrow().last().cloned())
+        .read_with(&visual, |v, _| v.drive_bounds.borrow().last().copied())
         .expect("the last drive is painted");
     let page = view.read_with(&visual, |v, _| v.scroll.bounds());
     assert!(
@@ -633,10 +633,7 @@ fn fake_index(status: Index, enable: Result<Index, String>) -> (Source, Arc<Mute
     let (read, count) = (shared.clone(), enables.clone());
     let source = Source {
         status: Arc::new(move || {
-            let now = read
-                .lock()
-                .map(|g| g.clone())
-                .unwrap_or_else(|p| p.into_inner().clone());
+            let now = read.lock().map_or_else(|p| p.into_inner().clone(), |g| g.clone());
             Box::pin(async move { Ok(now) })
         }),
         enable: Arc::new(move || {

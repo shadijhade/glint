@@ -275,7 +275,7 @@ impl NameDialog {
     /// Whether the name can be taken.
     fn allowed(&self, cx: &App) -> bool {
         let name = self.typed(cx);
-        !name.is_empty() && !(self.when_taken == Taken::Refuses && self.taken.contains(&name.to_lowercase()))
+        !(name.is_empty() || self.when_taken == Taken::Refuses && self.taken.contains(&name.to_lowercase()))
     }
 
     fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -357,8 +357,7 @@ impl Sidebar {
         let active = listed(cx).into_iter().find(|w| w.current);
         let shown: SharedString = active
             .as_ref()
-            .map(|w| SharedString::from(w.name.clone()))
-            .unwrap_or_else(|| t!("Workspaces"));
+            .map_or_else(|| t!("Workspaces"), |w| SharedString::from(w.name.clone()));
         let open = self.workspace_menu.is_some();
         let bounds = self.workspace_bounds.clone();
         let click_bounds = bounds.clone();

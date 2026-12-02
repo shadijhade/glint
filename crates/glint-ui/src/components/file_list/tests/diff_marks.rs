@@ -107,7 +107,7 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
     for _ in 0..3 {
         ui.frame();
     }
-    assert!(ui.labels().is_empty());
+    assert_eq!(ui.labels(), Vec::<String>::new());
     ui.visual.update(|window, _| {
         let note = window.find_by_label("No differences in this pane");
         assert_eq!(note.description(), Some("All 4 items match the other pane."));

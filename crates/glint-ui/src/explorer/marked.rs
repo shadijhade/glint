@@ -179,6 +179,7 @@ fn sync(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::super::fake::{FakeDisk, file, folder};
+    use super::super::types::NavOptions;
     use super::super::{Explorer, ExplorerHandle};
     use super::*;
     use crate::components::row_facts::{fake, init_with};
@@ -238,7 +239,7 @@ mod tests {
             init(cx);
             explorer
         });
-        let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", Default::default(), cx));
+        let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         World {

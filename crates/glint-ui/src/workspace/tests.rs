@@ -425,7 +425,7 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     };
     let go = |visual: &mut VisualTestContext, path: &str| {
         let path = path.to_string();
-        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(path, Default::default(), cx)));
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx)));
     };
     let (start, _) = cue(&mut visual);
     // Into a folder whose row the list drew: from the row.
@@ -718,8 +718,11 @@ fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
     let path = |visual: &mut VisualTestContext| {
         visual.update(|_, cx| explorer::explorer(cx).read(cx).current_path().to_string())
     };
-    visual
-        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\src", Default::default(), cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+        });
+    });
     settle(&mut visual);
     assert_eq!(path(&mut visual), "C:\\Work\\src");
     let over_the_files = bounds_of(&mut visual, "content").center();
@@ -754,8 +757,11 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     });
     settle(&mut visual);
     assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
-    visual
-        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\src", Default::default(), cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+        });
+    });
     settle(&mut visual);
     assert_eq!(shown(&mut visual), ("C:\\Work\\src".into(), None));
     // Backspace in the list: the results again, the folder opened from them selected.
@@ -821,7 +827,9 @@ fn properties_say_nothing_on_disk_and_point_at_the_preview_pane_inside_an_archiv
     assert!(!said(&mut visual));
     // Inside an archive: File Explorer has none, the preview pane has the details.
     visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\pack.zip", Default::default(), cx));
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate("C:\\Work\\pack.zip", explorer::NavOptions::default(), cx);
+        });
     });
     settle(&mut visual);
     visual.dispatch_action(actions::Properties);
@@ -1057,7 +1065,7 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
         explorer::explorer(cx).update(cx, |e, cx| {
             e.toggle_dual(cx);
             e.focus_pane(1, cx);
-            e.navigate("C:\\Work\\src", Default::default(), cx);
+            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
         });
     });
     settle(&mut visual);
@@ -1089,8 +1097,7 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
         offered
             .iter()
             .find(|(_, k, n)| *k == kind && n == name)
-            .map(|(hint, _, _)| hint.clone())
-            .unwrap_or_else(|| panic!("{name} is offered: {offered:?}"))
+            .map_or_else(|| panic!("{name} is offered: {offered:?}"), |(hint, _, _)| hint.clone())
     };
     assert!(
         offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Tab),

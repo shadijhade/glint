@@ -9,7 +9,7 @@
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
 //! open for a look (a capture). Release builds ignore the variable.
 
-use crate::explorer;
+use crate::explorer::{self, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ pub(crate) fn start(cx: &mut App) {
         let what = parts.first().cloned().unwrap_or_default();
         let folder = parts.get(1).cloned().unwrap_or_default();
         let query = parts.get(2).cloned().unwrap_or_default();
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.clone(), Default::default(), cx));
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.clone(), NavOptions::default(), cx));
         cx.spawn(async move |cx| {
             cx.background_executor().timer(Duration::from_millis(900)).await;
             cx.update(|cx| {
@@ -57,7 +57,7 @@ pub(crate) fn start(cx: &mut App) {
     // `map:<folder>`: the folder's disk usage map, left open for a look.
     if let Some(folder) = script.strip_prefix("map:") {
         let folder = folder.to_string();
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, Default::default(), cx));
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
         cx.spawn(async move |cx| {
             cx.background_executor().timer(Duration::from_millis(800)).await;
             dispatch(cx, Box::new(actions::DiskUsage));
@@ -69,13 +69,13 @@ pub(crate) fn start(cx: &mut App) {
     if let Some(rest) = script.strip_prefix("text:") {
         let (folder, query) = rest.split_once('|').unwrap_or((rest, "needle"));
         let (target, query) = (folder.to_string(), query.to_string());
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, Default::default(), cx));
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
         cx.spawn(async move |cx| {
             cx.background_executor().timer(Duration::from_millis(800)).await;
             cx.update(|cx| {
                 explorer::explorer(cx).update(cx, |e, cx| {
                     e.set_filter(&query, None, cx);
-                    e.run_find(&query, Default::default(), cx).detach();
+                    e.run_find(&query, Wider::default(), cx).detach();
                 });
             });
         })
@@ -99,7 +99,7 @@ pub(crate) fn start(cx: &mut App) {
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(Duration::from_millis(1200), Duration::from_millis);
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.to_string(), Default::default(), cx));
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.to_string(), NavOptions::default(), cx));
         cx.spawn(async move |cx| {
             for step in steps {
                 cx.background_executor().timer(pause).await;
@@ -265,7 +265,7 @@ fn fly_step(step: &str, cx: &mut App) {
             "up" => e.go_up(cx).detach(),
             "back" => e.go_back(cx).detach(),
             "forward" => e.go_forward(cx).detach(),
-            "thispc" => e.navigate(glint_model::paths::THIS_PC, Default::default(), cx),
+            "thispc" => e.navigate(glint_model::paths::THIS_PC, NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
             "bigger" => e.zoom_grid(1, cx),
@@ -324,7 +324,7 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
 
     // 1. The folder is open in the active tab.
     let target = dir.clone();
-    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, Default::default(), cx)));
+    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx)));
     let opened = wait_for(cx, Duration::from_secs(10), |cx| {
         cx.update(|cx| {
             let e = explorer::explorer(cx).read(cx);

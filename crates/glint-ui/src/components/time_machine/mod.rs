@@ -1033,8 +1033,7 @@ impl Render for TimeMachineView {
         let rtl = i18n::is_rtl();
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_millis() as i64);
 
         let selected = state.selected_moment().cloned();
         let (deleted_n, modified_n, unchanged_n) = summarize_entries(&state.entries);
@@ -1102,8 +1101,8 @@ impl Render for TimeMachineView {
             let bars = rail::density(&times);
             {
                 let mut geom = self.geom.borrow_mut();
-                geom.positions = places.clone();
-                geom.visible = visible_ix.clone();
+                geom.positions.clone_from(&places);
+                geom.visible.clone_from(&visible_ix);
             }
             // The rail's start edge is the oldest stop; in a right-to-left window the oldest is at the right.
             let place = |p: f32| if rtl { 1.0 - p } else { p };

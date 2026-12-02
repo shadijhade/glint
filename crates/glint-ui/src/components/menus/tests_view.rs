@@ -527,7 +527,7 @@ fn dotted(names: &[&str]) -> Vec<Node> {
                     label: Some((*name).into()),
                 },
             )
-            .toned(0xef4444 + i as u32)
+            .toned(0x00ef_4444 + i as u32)
             .checked(i == 2)
         })
         .collect();

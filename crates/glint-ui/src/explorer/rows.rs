@@ -629,7 +629,7 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
     let mut sections = None;
     match rows.groups.as_deref() {
         Some(layout) => {
-            headers = layout.headers.clone();
+            headers.clone_from(&layout.headers);
             for &at in &layout.lines {
                 if at >= 0 {
                     slots.push(Slot::Row(at as usize));
@@ -829,7 +829,7 @@ mod tests {
         let names = |selection: &Selection| -> Vec<String> {
             rows.chosen(selection).iter().map(|entry| entry.name.clone()).collect()
         };
-        assert!(names(&Selection::of([])).is_empty());
+        assert_eq!(names(&Selection::of([])), Vec::<String>::new());
         // A few: each found by its own path, then put in the rows' order.
         let few = Selection::of(["C:\\x\\f03.txt", "C:\\x\\f30.txt", "C:\\x\\gone.txt"]);
         assert_eq!(names(&few), ["f30.txt", "f03.txt"]);
@@ -1333,7 +1333,7 @@ mod tests {
             ".txt",
         ];
         let mut names: Vec<String> = (0..count)
-            .map(|_| (0..1 + next(6)).map(|_| parts[next(parts.len())]).collect::<String>())
+            .map(|_| (0..=next(6)).map(|_| parts[next(parts.len())]).collect::<String>())
             .collect();
         let long = "windows-component-store-assembly-".repeat(2);
         for i in 0..30 {

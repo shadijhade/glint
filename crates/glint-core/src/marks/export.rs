@@ -290,7 +290,7 @@ mod tests {
         Mutex::new(Ledger::open(Some(dir.join("ledger.jsonl"))))
     }
 
-    fn world<'a>(ledger: &'a Mutex<Ledger>) -> World<'a> {
+    fn world(ledger: &Mutex<Ledger>) -> World<'_> {
         World {
             streams: &none,
             ledger,

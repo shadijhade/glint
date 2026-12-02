@@ -699,7 +699,9 @@ impl std::fmt::Debug for Pixels {
 pub fn straighten_alpha(bgra: &mut [u8]) {
     let pixels = bgra.as_chunks_mut::<4>().0;
     if pixels.iter().all(|p| p[3] == 0) {
-        pixels.iter_mut().for_each(|p| p[3] = 255);
+        for p in &mut *pixels {
+            p[3] = 255;
+        }
         return;
     }
     // Premultiplied colors never exceed their alpha; a bitmap where one does has straight alpha already.
@@ -1128,6 +1130,7 @@ pub(crate) mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
 
     fn key(path: &str) -> Key {
         Key {
@@ -1587,15 +1590,16 @@ mod tests {
         let mut offsets = Vec::new();
         for (i, object) in objects.iter().enumerate() {
             offsets.push(pdf.len());
-            pdf += &format!("{} 0 obj\n{object}\nendobj\n", i + 1);
+            let _ = write!(pdf, "{} 0 obj\n{object}\nendobj\n", i + 1);
         }
         let xref = pdf.len();
-        pdf += &format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+        let _ = write!(pdf, "xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
         for offset in offsets {
-            pdf += &format!("{offset:010} 00000 n \n");
+            let _ = writeln!(pdf, "{offset:010} 00000 n ");
         }
-        pdf += &format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+        let _ = writeln!(
+            pdf,
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF",
             objects.len() + 1
         );
         let dir = std::env::temp_dir().join(format!("glint-thumbs-{}", std::process::id()));

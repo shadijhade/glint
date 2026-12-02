@@ -10,7 +10,9 @@ use crate::host::ipc::Channel;
 use crate::proc::{self, Slot};
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
-use shadui_index::query::{Filters, Kind, NameMatcher, Prop, QueryError, parse, without_marks, without_props};
+use shadui_index::query::{
+    Filters, Kind, MarksFilter, NameMatcher, Prop, QueryError, parse, without_marks, without_props,
+};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
@@ -815,7 +817,7 @@ pub async fn find_files(
     let props = filters.props.clone();
     // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
     let marks_only = Filters {
-        marks: Default::default(),
+        marks: MarksFilter::default(),
         tags: Vec::new(),
         props: Vec::new(),
         ..filters.clone()
@@ -1148,9 +1150,9 @@ mod tests {
             for chunk in paths.chunks(50) {
                 let marked = &marked;
                 scope.spawn(move || {
-                    chunk.iter().for_each(|p| {
+                    for p in chunk {
                         let _ = marked.accepts(p);
-                    });
+                    }
                 });
             }
         });

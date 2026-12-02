@@ -88,8 +88,7 @@ fn saved_state(text: &str) -> Option<AppState> {
 fn unix_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Moves a file that isn't a saved state out of the way, keeping it. Returns where it went.
@@ -770,8 +769,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
 pub fn write_settings_file(path: &Path, state: &AppState, parts: &[Part]) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_millis()).unwrap_or(0))
-        .unwrap_or(0);
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
     let text = export_settings(state, parts, now)?;
     write_atomic(path, text.as_bytes())
 }
@@ -1308,7 +1306,11 @@ mod tests {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            assert!(name.starts_with("state.corrupt-") && name.ends_with(".json"), "{name}");
+            assert!(
+                name.starts_with("state.corrupt-")
+                    && aside.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
+                "{name}"
+            );
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
@@ -1354,12 +1356,12 @@ mod tests {
         s.settings.labels = vec![
             Label {
                 name: "Important".into(),
-                color: 0xef4444,
+                color: 0x00ef_4444,
                 was: vec!["Red".into()],
             },
             Label {
                 name: "Blue".into(),
-                color: 0x3b82f6,
+                color: 0x003b_82f6,
                 was: Vec::new(),
             },
         ];
@@ -1968,7 +1970,7 @@ mod tests {
         let dir = temp_dir("recent-tags");
         let path = dir.join(STATE_FILE);
         a_run(cx, &path, |cx| {
-            assert!(recent_tags(cx).is_empty());
+            assert_eq!(recent_tags(cx), Vec::<String>::new());
             set_recent_tags(cx, vec!["Work".into(), "Blue".into()]);
         });
         a_run(cx, &path, |cx| {

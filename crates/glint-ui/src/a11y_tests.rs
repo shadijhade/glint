@@ -3,12 +3,13 @@
 
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions};
+use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
 use crate::testing;
 use crate::workspace::Workspace;
 use glint_model::paths::THIS_PC;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{AppContext as _, Bounds, Pixels, Role, TestAppContext, VisualTestContext};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// The roles a person acts on. Every element with one of these must have a name a screen reader can say.
@@ -575,7 +576,7 @@ fn batch_rename_has_every_control_named(cx: &mut TestAppContext) {
             details: Arc::new(|paths| Box::pin(async move { Ok(paths.iter().map(|_| None).collect()) })),
         };
         visual.update(|window, cx| {
-            batch_rename::open_with(window, cx, items, Default::default(), source);
+            batch_rename::open_with(window, cx, items, HashSet::default(), source);
         });
         sweep_dialog(&mut visual, "Rename many", rtl, &crate::t!("Cancel"));
         testing::set_rtl(false);
@@ -738,7 +739,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
             e.set_filter("notes", None, cx);
-            e.run_find("notes", Default::default(), cx).detach();
+            e.run_find("notes", Wider::default(), cx).detach();
         });
     });
     settle(&mut visual);

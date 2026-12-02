@@ -829,7 +829,7 @@ fn marked(list: &[Row]) -> HashMap<String, Marks> {
         .collect()
 }
 
-fn reader<'f>(map: &'f HashMap<String, Marks>) -> Box<MarksOf<'f>> {
+fn reader(map: &HashMap<String, Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |e| map.get(&e.name))
 }
 

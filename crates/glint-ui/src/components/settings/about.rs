@@ -260,7 +260,7 @@ impl About {
 
 /// "checked just now", "checked 5 min ago": when the last look was, by the clock.
 fn checked_ago(checked: std::time::SystemTime) -> SharedString {
-    let seconds = checked.elapsed().map(|ago| ago.as_secs()).unwrap_or(0);
+    let seconds = checked.elapsed().map_or(0, |ago| ago.as_secs());
     match seconds {
         0..60 => t!("checked just now"),
         60..3600 => t!("checked {minutes} min ago", minutes = seconds / 60),

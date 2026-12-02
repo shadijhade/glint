@@ -68,6 +68,7 @@ pub mod thumbnail;
 mod tests;
 
 use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, SelectAll, ShowItemMenu};
+use crate::components::file_list::calm::Eased;
 use crate::components::file_list::lego;
 use crate::components::row_facts::{self, RowFacts};
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection, TabId};
@@ -222,7 +223,7 @@ pub struct FileGrid {
     pane: usize,
     explorer: Entity<Explorer>,
     /// Which tiles were selected just now: their fill eases in.
-    eased: crate::components::file_list::calm::Eased,
+    eased: Eased,
     thumbs: Entity<Thumbnails>,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
@@ -342,7 +343,7 @@ impl FileGrid {
         Self {
             pane,
             explorer,
-            eased: Default::default(),
+            eased: Eased::default(),
             thumbs,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
@@ -1621,14 +1622,14 @@ impl Render for FileGrid {
             }
             // The zoom keeps what the pointer is on in view, not what the keyboard is on.
             if under.is_some() {
-                self.scrolled_to = focus.clone();
+                self.scrolled_to.clone_from(&focus);
             }
         }
         if focus != self.scrolled_to {
             if let Ok(row) = usize::try_from(focus_row()) {
                 self.scroll_to_row(row / cols);
             }
-            self.scrolled_to = focus.clone();
+            self.scrolled_to.clone_from(&focus);
             // The arrow keys landing on a folder read it ahead: Enter is likely next.
             self.prefetch = focus
                 .as_deref()

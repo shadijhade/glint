@@ -152,7 +152,7 @@ fn the_text_search_presets_toggle_their_patterns_and_remove_all_empties_the_list
     let skipped = settings(&mut visual).exclusions;
     assert!(!skipped.contains(&"*.zip".to_string()) && skipped.contains(&"*.png".to_string()));
     click(&mut visual, "settings-button-exclusions-remove-all");
-    assert!(settings(&mut visual).exclusions.is_empty());
+    assert_eq!(settings(&mut visual).exclusions, Vec::<String>::new());
     assert!(has(&mut visual, "Nothing is excluded."));
 }
 
@@ -197,7 +197,7 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     settle(&mut visual, |_| {
         fake.calls().iter().any(|c| c.starts_with("pick_folder"))
     });
-    assert!(settings(&mut visual).gallery_folders.is_empty());
+    assert_eq!(settings(&mut visual).gallery_folders, Vec::<String>::new());
     lock(&fake.picks).push_back(Some("D:\\Photos".into()));
     click(&mut visual, "settings-button-gallery-add");
     settle(&mut visual, |cx| settings(cx).gallery_folders == ["D:\\Photos"]);
@@ -216,7 +216,7 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
         Some(Role::Button)
     );
     click(&mut visual, "settings-gallery-remove-0");
-    assert!(settings(&mut visual).gallery_folders.is_empty());
+    assert_eq!(settings(&mut visual).gallery_folders, Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -302,7 +302,7 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
                 path: "C:\\".into(),
                 timestamp: 1,
             }],
-            Default::default(),
+            glint_model::store::OrderedMap::default(),
             cx,
         );
     });

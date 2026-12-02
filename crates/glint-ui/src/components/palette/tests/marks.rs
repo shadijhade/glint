@@ -99,7 +99,10 @@ fn with_nothing_selected_none_of_the_marks_commands_is_listed() {
         chosen_entries: Vec::new(),
         ..inputs()
     };
-    assert!(marks_labels(&commands::actions_with(&none, &red_to_gray())).is_empty());
+    assert_eq!(
+        marks_labels(&commands::actions_with(&none, &red_to_gray())),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

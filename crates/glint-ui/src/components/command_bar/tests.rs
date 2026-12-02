@@ -525,7 +525,7 @@ fn a_disabled_button_does_nothing(cx: &mut TestAppContext) {
     assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
     rig.click("new-folder");
     rig.click("paste");
-    assert!(rig.log().is_empty());
+    assert_eq!(rig.log(), Vec::<String>::new());
     testing::set_rtl(false);
 }
 
@@ -1051,7 +1051,7 @@ fn what_each_fold_hides(cx: &mut TestAppContext) {
     // With something selected, so Cut, Copy, Rename and Delete are there to fold.
     rig.select(&["C:\\Work\\notes.txt"]);
     // Find a width for each fold by narrowing until the bar reaches it.
-    let mut seen: std::collections::BTreeMap<usize, f32> = Default::default();
+    let mut seen = std::collections::BTreeMap::<usize, f32>::default();
     let mut width = 1400.;
     while width > 150. {
         rig.width(width);
@@ -1161,7 +1161,7 @@ fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     assert!(names.len() >= 20, "{names:?}");
     let mut seen = std::collections::HashSet::new();
     for name in &names {
-        assert!(!name.is_empty());
+        assert_ne!(name, "");
         assert!(seen.insert(name.clone()), "two controls are named {name:?}: {names:?}");
     }
     let (toolbar, views) = rig.cx.update(|window, _| {
@@ -1496,7 +1496,10 @@ fn the_baskets_menu_offers_the_four_jobs_lists_what_is_in_it_and_can_be_emptied(
         })
         .collect();
     assert_eq!(offered, ["Zip", "Batch rename", "Empty the basket"]);
-    assert!(menus::basket_menu(&[], &here).is_empty());
+    assert_eq!(
+        menus::basket_menu(&[], &here),
+        Vec::<crate::components::menus::Node>::new()
+    );
 }
 
 // ---- The basket's drawer ---------------------------------------------------------------------------------------
@@ -1611,7 +1614,7 @@ fn an_item_is_taken_out_by_its_button_and_clear_empties_the_basket_and_closes_th
     assert!(!rig.present("notes.txt, 120 B"), "the row went with the item");
     assert!(rig.present("In the basket (1)"));
     rig.click_id("basket-clear");
-    assert!(rig.held().is_empty());
+    assert_eq!(rig.held(), Vec::<String>::new());
     assert!(!rig.drawer_open(), "an empty basket has no drawer");
     assert!(!rig.present("In the basket (1)"));
 }
@@ -1640,7 +1643,7 @@ fn the_arrows_move_through_the_items_and_delete_takes_the_one_the_keyboard_is_on
     assert_eq!(cursor(&rig), 0);
     rig.press("backspace");
     rig.settle();
-    assert!(rig.held().is_empty());
+    assert_eq!(rig.held(), Vec::<String>::new());
     assert!(!rig.drawer_open());
 }
 
@@ -1695,7 +1698,7 @@ fn compare_needs_two_files_and_move_and_copy_need_a_folder_that_can_take_them(cx
     assert!(!rig.enabled("Move here") && !rig.enabled("Copy here"));
     rig.clear();
     rig.click_id("basket-move");
-    assert!(rig.jobs().is_empty());
+    assert_eq!(rig.jobs(), Vec::<crate::components::menus::MenuEvent>::new());
 }
 
 #[gpui_kit::test]

@@ -416,7 +416,7 @@ mod tests {
         assert_eq!(clean_path("C:\\Windows\\win.ini"), ["C_", "Windows", "win.ini"]);
         assert_eq!(clean_path("a/./b/../c"), ["a", "b", "c"]);
         assert_eq!(clean_path("\\\\server\\share\\x"), ["server", "share", "x"]);
-        assert!(clean_path("../..").is_empty());
+        assert_eq!(clean_path("../.."), Vec::<String>::new());
     }
 
     #[test]

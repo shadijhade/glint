@@ -74,7 +74,7 @@ impl Tree {
             let (mut reach_parent, mut reach_known) = (NONE, false);
             let mut reached: HashMap<u32, bool, BuildHasherDefault<RecordHasher>> = HashMap::default();
             for (seen, (&n, marked)) in self.marks.iter().enumerate() {
-                if seen & 1023 == 0 && gone() {
+                if seen.trailing_zeros() >= 10 && gone() {
                     return Vec::new();
                 }
                 if n < FIRST_USER_RECORD

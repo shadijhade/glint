@@ -528,7 +528,7 @@ impl Usage {
 
     /// The map (or why not) for request `id` came back.
     fn arrived(&mut self, tab: TabId, id: u64, built: Result<Shown, CallError>, cx: &mut Context<Self>) {
-        if !self.runs.get(&tab).is_some_and(|run| run.id == id) {
+        if self.runs.get(&tab).is_none_or(|run| run.id != id) {
             return;
         }
         match built {

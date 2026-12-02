@@ -51,7 +51,7 @@ impl TypeAhead {
         let key = typed.to_lowercase();
         let paused = self.at.is_none_or(|last| now.duration_since(last) > TYPE_AHEAD_PAUSE);
         if paused {
-            self.text = key.clone();
+            self.text.clone_from(&key);
         } else {
             self.text.push_str(&key);
         }

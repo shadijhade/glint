@@ -31,6 +31,7 @@ use glint_core::host::{AppHandle, Manager};
 use glint_core::index::HistoryError;
 use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
 use glint_model::paths::{base_name, parent_path};
+use std::fmt::Write as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -1008,12 +1009,13 @@ impl HistoryDialog {
             ));
         }
         if answer.oldest != 0 {
-            line.push_str(&format!(
+            let _ = write!(
+                line,
                 " · {}",
                 t!("kept since {date}", date = format_full_date(answer.oldest))
-            ));
+            );
         }
-        line.push_str(&format!(" · {}", format_duration(answer.elapsed)));
+        let _ = write!(line, " · {}", format_duration(answer.elapsed));
         line.into()
     }
 }
@@ -1439,7 +1441,7 @@ mod tests {
         let moved = flatten(&events, Filter::MovedAndRenamed, now);
         assert_eq!(shape(&moved), "DC");
         assert_eq!(moved[1], Item::Change(1));
-        assert!(flatten(&events, Filter::RecycleBin, now).is_empty());
+        assert_eq!(flatten(&events, Filter::RecycleBin, now), Vec::new());
     }
 
     #[gpui_kit::test]

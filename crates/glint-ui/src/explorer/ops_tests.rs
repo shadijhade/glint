@@ -328,7 +328,7 @@ fn pasting_with_no_files_makes_a_file_of_the_picture_or_text_and_starts_renaming
     );
     // Ctrl+Z takes the pasted file out again (it goes to the Recycle Bin).
     h.task(cx, |e, cx| e.undo(None, cx));
-    assert!(h.disk.names("C:\\c").is_empty());
+    assert_eq!(h.disk.names("C:\\c"), Vec::<String>::new());
 
     // Into a folder that isn't the one shown, it is said instead.
     h.disk.set_paste_file(Some("Pasted image.png"));
@@ -358,14 +358,14 @@ fn pasting_where_nothing_can_be_pasted_does_nothing(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     h.task(cx, |e, cx| e.paste(None, cx));
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
     // A folder Windows keeps closed says so.
     h.disk.folder("C:\\secret", vec![]);
     h.disk.deny("C:\\secret");
     assert!(h.go(cx, "C:\\secret"));
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(matches!(h.notices().last(), Some(Notice::Closed { .. })));
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
 }
 
 #[gpui_kit::test]
@@ -516,7 +516,7 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     // Nothing on the clipboard.
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert_eq!(h.said(), [OpNotice::NoFilesOnClipboard]);
-    assert!(h.disk.linked().is_empty());
+    assert_eq!(h.disk.linked(), []);
 
     h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], false);
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
@@ -578,7 +578,7 @@ fn paste_as_link_into_a_place_that_cannot_hold_files_does_nothing(cx: &mut TestA
     let h = harness(cx);
     h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
     h.task(cx, |e, cx| e.paste_as_links(Some(glint_model::paths::RECYCLE_BIN), cx));
-    assert!(h.disk.linked().is_empty());
+    assert_eq!(h.disk.linked(), []);
 }
 
 #[gpui_kit::test]
@@ -653,7 +653,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued().len(), 1);
     assert_eq!(h.disk.queued()[0].0, QueueKind::Move);
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
     assert!(h.disk.exists("C:\\a\\one.txt"), "the queue hasn't run");
     assert_eq!(
         h.disk.clipboard(),
@@ -716,10 +716,10 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         ..job("done").remove(0)
     };
     h.queue_says(cx, vec![first_told_done]);
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
     // Running: nothing yet.
     h.queue_says(cx, job("copying"));
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
     // It makes its copy, and finishes.
     h.disk.folder(
         "C:\\b",
@@ -855,7 +855,7 @@ fn a_cancelled_or_failed_delete_leaves_the_selection_and_says_what_it_must(cx: &
     });
     assert!(h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.selected(cx), ["one.txt"]);
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
     // A failure.
     h.disk.fail_next("The file is in use");
     h.task(cx, |e, cx| {
@@ -884,7 +884,7 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.new_item(true, cx));
     h.run(cx, |e, cx| e.begin_rename(Some("C:\\secret\\plans.txt"), cx));
     assert_eq!(h.notices().len(), 3);
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
     assert_eq!(h.renaming(cx), None);
 }
 
@@ -921,8 +921,8 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     });
     h.task(cx, |e, cx| e.drop_files(vec!["C:\\a".into()], "C:\\a", true, cx));
     h.task(cx, |e, cx| e.drop_files(vec!["C:\\a".into()], "C:\\a\\sub", true, cx));
-    assert!(h.disk.ops().is_empty());
-    assert!(h.said().is_empty());
+    assert_eq!(h.disk.ops(), []);
+    assert_eq!(h.said(), []);
 }
 
 #[gpui_kit::test]
@@ -1043,7 +1043,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
         e.copy_to_other_pane(false, Some(vec!["C:\\a\\one.txt".into()]), cx)
     });
     assert_eq!(h.said().last(), Some(&OpNotice::OtherPane(OtherPane::Closed)));
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
 }
 
 #[gpui_kit::test]
@@ -1056,7 +1056,7 @@ fn copying_from_the_recycle_bin_to_the_other_pane_says_to_restore_first(cx: &mut
         e.copy_to_other_pane(false, Some(vec!["C:\\$Recycle.Bin\\$R1x".into()]), cx)
     });
     assert_eq!(h.notices(), [Notice::InRecycleBin]);
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
 }
 
 // ---- Rename -----------------------------------------------------------------------------------------------------------
@@ -1113,7 +1113,7 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
         assert_eq!(h.renaming(cx), None, "the box closes whatever comes of it");
     }
     assert_eq!(h.said(), [OpNotice::InvalidName, OpNotice::InvalidName]);
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
     // A name that's taken is Windows' to refuse, and is told.
     h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
     assert!(!h.task(cx, |e, cx| e.commit_rename("two.txt", cx)));
@@ -1136,7 +1136,7 @@ fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &m
     assert!(h.renaming(cx).is_some());
     h.run(cx, Explorer::cancel_rename);
     assert_eq!(h.renaming(cx), None);
-    assert!(h.disk.ops().is_empty());
+    assert_eq!(h.disk.ops(), []);
 
     // Several selected: the batch rename, not a box.
     h.run(cx, |e, cx| e.toggle_selected("C:\\a\\two.txt", cx));
@@ -1624,7 +1624,7 @@ fn slow_work_shows_its_toast_after_half_a_second_and_takes_it_away(cx: &mut Test
             })
             .collect()
     };
-    assert!(busy(&h).is_empty());
+    assert_eq!(busy(&h), []);
     cx.executor().advance_clock(Duration::from_millis(600));
     cx.run_until_parked();
     assert!(matches!(

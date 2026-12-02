@@ -829,8 +829,8 @@ mod tests {
             after.push(run(false));
         }
         SKIP_MARKS.store(false, Ordering::Relaxed);
-        before.sort();
-        after.sort();
+        before.sort_unstable();
+        after.sort_unstable();
         println!(
             "before (marks' step skipped) {before:?} ms, median {}; after {after:?} ms, median {}",
             before[2], after[2]

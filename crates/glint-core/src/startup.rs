@@ -6,6 +6,7 @@
 //! folder painted, and Glint writes the time since it started there and quits.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
@@ -100,7 +101,7 @@ pub fn bench_first_folder(app: crate::host::AppHandle) {
     let (total, marks) = marks();
     let mut text = format!("{total:.1}\n");
     for (name, at) in marks {
-        text.push_str(&format!("{at:9.1}  {name}\n"));
+        let _ = writeln!(text, "{at:9.1}  {name}");
     }
     let _ = std::fs::write(file, text);
     app.exit(0);

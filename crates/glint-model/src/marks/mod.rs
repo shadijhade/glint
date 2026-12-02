@@ -81,7 +81,7 @@ impl Change {
     pub fn apply(&self, marks: &Marks) -> Marks {
         let mut m = marks.clone();
         match self {
-            Change::Label(l) => m.label = l.clone(),
+            Change::Label(l) => m.label.clone_from(l),
             Change::Tags { add, remove } => {
                 m.tags
                     .retain(|t| !remove.iter().any(|r| r.to_lowercase() == t.to_lowercase()));
@@ -91,7 +91,7 @@ impl Change {
                     }
                 }
             }
-            Change::Comment(c) => m.comment = c.clone(),
+            Change::Comment(c) => m.comment.clone_from(c),
             Change::Put(p) => m = p.clone(),
             Change::Paste(p) => {
                 m = Change::Tags {

@@ -849,8 +849,7 @@ fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), WakeError> {
     // on that network rather than the default one.
     let local = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
         .and_then(|s| s.connect((ip, 9)).and_then(|()| s.local_addr()))
-        .map(|a| a.ip())
-        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+        .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |a| a.ip());
     let socket = UdpSocket::bind((local, 0)).map_err(WakeError::Socket)?;
     socket.set_broadcast(true).map_err(WakeError::Socket)?;
     let [a, b, c, _] = ip.octets();

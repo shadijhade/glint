@@ -456,7 +456,7 @@ impl Explorer {
 
     /// F6 in dual-pane view: the other pane.
     pub fn switch_pane(&mut self, cx: &mut Context<Self>) {
-        let other = if self.active_pane == 0 { 1 } else { 0 };
+        let other = usize::from(self.active_pane == 0);
         self.focus_pane(other, cx);
     }
 
@@ -467,7 +467,7 @@ impl Explorer {
             return;
         }
         self.panes.swap(0, 1);
-        self.active_pane = if self.active_pane == 0 { 1 } else { 0 };
+        self.active_pane = usize::from(self.active_pane == 0);
         self.editing_address = false;
         cx.emit(ExplorerEvent::TabsChanged);
         cx.emit(ExplorerEvent::PaneFocused);

@@ -58,7 +58,7 @@ impl Opening {
 
     /// Whether the engine has been let go of.
     pub fn is_dropped(&self) -> bool {
-        self.dropped.lock().map(|d| *d).unwrap_or(false)
+        self.dropped.lock().is_ok_and(|d| *d)
     }
 }
 

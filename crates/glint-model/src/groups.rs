@@ -589,8 +589,7 @@ mod tests {
         Local
             .with_ymd_and_hms(y, m, d, h, min, 0)
             .earliest()
-            .map(|t| t.timestamp_millis())
-            .unwrap_or(0)
+            .map_or(0, |t| t.timestamp_millis())
     }
 
     /// A Wednesday.
@@ -670,7 +669,7 @@ mod tests {
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
         assert_eq!(g.rows[0].name, "b");
-        assert!(group_rows(&[], GroupBy::Date, now(), None).lines.is_empty());
+        assert_eq!(group_rows(&[], GroupBy::Date, now(), None).lines, Vec::<i32>::new());
     }
 
     #[test]

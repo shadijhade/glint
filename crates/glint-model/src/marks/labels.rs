@@ -18,13 +18,13 @@ pub struct Label {
 /// The labels Glint starts with: 0.16's color tags (glint-ui's `COLOR_TAGS`), which are also XYplorer's seven.
 pub fn default_labels() -> Vec<Label> {
     [
-        ("Red", 0xef4444),
-        ("Orange", 0xf97316),
-        ("Yellow", 0xeab308),
-        ("Green", 0x22c55e),
-        ("Blue", 0x3b82f6),
-        ("Purple", 0xa855f7),
-        ("Gray", 0x9ca3af),
+        ("Red", 0x00ef_4444),
+        ("Orange", 0x00f9_7316),
+        ("Yellow", 0x00ea_b308),
+        ("Green", 0x0022_c55e),
+        ("Blue", 0x003b_82f6),
+        ("Purple", 0x00a8_55f7),
+        ("Gray", 0x009c_a3af),
     ]
     .into_iter()
     .map(|(name, color)| Label {
@@ -282,7 +282,7 @@ mod tests {
     fn a_label_is_saved_as_json_with_was_only_when_it_has_some() {
         let mut l = Label {
             name: "Red".into(),
-            color: 15680580,
+            color: 15_680_580,
             was: vec![],
         };
         assert_eq!(

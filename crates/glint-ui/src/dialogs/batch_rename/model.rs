@@ -374,7 +374,7 @@ impl BatchRename {
             None => (None, Vec::new()),
         };
         self.doubt = doubt.into();
-        self.synthesized = rule.clone();
+        self.synthesized.clone_from(&rule);
 
         let mut drafts = Vec::with_capacity(self.items.len());
         for (idx, item) in self.items.iter().enumerate() {
@@ -500,8 +500,7 @@ impl BatchRename {
                 .unwrap_or_default();
             let _ = this.update(cx, |this, cx| {
                 let labels = crate::state::try_settings(cx)
-                    .map(|s| s.labels.clone())
-                    .unwrap_or_else(glint_model::marks::default_labels);
+                    .map_or_else(glint_model::marks::default_labels, |s| s.labels.clone());
                 let map: MarkText = paths
                     .into_iter()
                     .zip(found)

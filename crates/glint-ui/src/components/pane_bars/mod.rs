@@ -241,9 +241,7 @@ impl PaneBars {
         if let Some(bar) = &self.forced {
             return bar.clone();
         }
-        let saved = persistence::app(cx)
-            .map(|app| app.saved_searches.as_slice())
-            .unwrap_or(&[]);
+        let saved = persistence::app(cx).map_or(&[][..], |app| app.saved_searches.as_slice());
         let max_results = cx.try_global::<UiState>().and_then(|ui| ui.settings.find_max_results);
         bar_of(self.explorer.read(cx), self.pane, saved, max_results)
     }

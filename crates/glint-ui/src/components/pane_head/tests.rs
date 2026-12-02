@@ -172,7 +172,7 @@ fn the_band_is_the_whole_width_and_no_part_is_too_thin_to_see() {
     assert!((parts.iter().sum::<f32>() - 1.).abs() < 0.001, "{parts:?}");
     assert!(parts.iter().all(|share| *share >= 0.014), "{parts:?}");
     assert!(parts[0] > 0.9);
-    assert!(shares(&[]).is_empty());
+    assert_eq!(shares(&[]), Vec::<f32>::new());
 }
 
 // ---- The smart buttons ----------------------------------------------------------------------------------------
@@ -297,7 +297,10 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (head, mut visual, _) = open_photos(cx);
     go(&mut visual, "C:\\Docs");
-    assert!(lenses_of(&head, &mut visual).is_empty());
+    assert_eq!(
+        lenses_of(&head, &mut visual),
+        Vec::<crate::components::pane_head::lenses::Lens>::new()
+    );
     let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     // Time Machine over a source that finds nothing: the tests have no core.
     visual.update(|_, cx| {
@@ -320,7 +323,10 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     visual.update(|window, cx| window.click((Lens::History.id(), 0usize), cx));
     visual.run_until_parked();
     assert!(!visual.update(|_, cx| crate::components::time_machine::shows(cx, tab)));
-    assert!(lenses_of(&head, &mut visual).is_empty());
+    assert_eq!(
+        lenses_of(&head, &mut visual),
+        Vec::<crate::components::pane_head::lenses::Lens>::new()
+    );
 }
 
 #[gpui_kit::test]
@@ -541,7 +547,7 @@ fn the_index_s_answer_gives_a_chip_a_label_in_the_settings_order_after_the_kinds
     let (head, mut visual, backend) = open_marks(cx, 3, &[], &world);
     set_labels(
         &mut visual,
-        vec![label("Important", 0x3b82f6, &[]), label("Pending", 0xeab308, &[])],
+        vec![label("Important", 0x003b_82f6, &[]), label("Pending", 0x00ea_b308, &[])],
     );
     wait_for_chips(&head, &mut visual, &[("Important", 4), ("Pending", 2)]);
     let (said, label0, kind0) = visual.update(|window, cx| {
@@ -579,7 +585,7 @@ fn without_the_index_a_small_folder_is_counted_from_its_rows_and_a_big_one_is_no
     let (head, mut visual, backend) = open_marks(cx, 5_001, &[("C:\\Work\\f0001.txt", red)], &world);
     quiet_for(&mut visual);
     assert_eq!(backend.paths_read(), 0);
-    assert!(chips_of(&head, &mut visual).is_empty());
+    assert_eq!(chips_of(&head, &mut visual), Vec::<(String, usize)>::new());
     assert!(!visual.update(|window, cx| {
         window.render_frame(cx);
         window.try_find(("pane-head-label", 0usize)).is_some()
@@ -594,7 +600,7 @@ fn until_an_answer_is_in_no_label_chip_is_drawn(cx: &mut TestAppContext) {
     *world.index.lock().unwrap() = Some(vec![item("f0000.txt", Some("Red"), &[])]);
     let (head, mut visual, backend) = open_marks(cx, 3, &[], &world);
     quiet_for(&mut visual);
-    assert!(chips_of(&head, &mut visual).is_empty());
+    assert_eq!(chips_of(&head, &mut visual), Vec::<(String, usize)>::new());
     assert!(!visual.update(|window, cx| {
         window.render_frame(cx);
         window.try_find(("pane-head-label", 0usize)).is_some()
@@ -604,7 +610,10 @@ fn until_an_answer_is_in_no_label_chip_is_drawn(cx: &mut TestAppContext) {
 
 #[test]
 fn a_color_tag_counts_under_its_label_and_a_renamed_label_under_its_name_now() {
-    let labels = [label("Red", 0xef4444, &[]), label("Important", 0x3b82f6, &["Pending"])];
+    let labels = [
+        label("Red", 0x00ef_4444, &[]),
+        label("Important", 0x003b_82f6, &["Pending"]),
+    ];
     let items = [
         marked(None, &["Red"]),
         marked(Some("Red"), &[]),
@@ -616,10 +625,13 @@ fn a_color_tag_counts_under_its_label_and_a_renamed_label_under_its_name_now() {
     assert_eq!(said, [("Red", 2), ("Important", 1), ("Lost", 1)]);
     assert_eq!(
         chips[0].color,
-        theme::label_tone(0xef4444),
+        theme::label_tone(0x00ef_4444),
         "the label's own color is the dot's"
     );
-    assert!(label_chips(&labels, &[marked(None, &["x"])]).is_empty());
+    assert_eq!(
+        label_chips(&labels, &[marked(None, &["x"])]),
+        Vec::<crate::components::pane_head::LabelChip>::new()
+    );
 }
 
 #[gpui_kit::test]
@@ -628,7 +640,7 @@ fn pressing_a_label_chip_puts_its_filter_in_the_box_again_takes_it_out_and_a_kin
     let world = World::default();
     *world.index.lock().unwrap() = Some(vec![item("f0000.txt", Some("Important"), &[])]);
     let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
-    set_labels(&mut visual, vec![label("Important", 0x3b82f6, &[])]);
+    set_labels(&mut visual, vec![label("Important", 0x003b_82f6, &[])]);
     wait_for_chips(&head, &mut visual, &[("Important", 1)]);
     let filter = |visual: &mut VisualTestContext| {
         visual.update(|_, cx| {
@@ -699,7 +711,7 @@ fn in_a_narrow_pane_the_kinds_keep_their_chips_and_the_labels_take_what_is_left(
         .iter()
         .map(|n| LabelChip {
             name: n.to_string(),
-            color: theme::label_tone(0xff0000),
+            color: theme::label_tone(0x00ff_0000),
             count: 3,
         })
         .collect();

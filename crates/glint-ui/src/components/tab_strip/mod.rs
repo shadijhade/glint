@@ -271,7 +271,7 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
             .filter(|t| {
                 t.find.is_none()
                     && t.path != THIS_PC
-                    && !t.listing.as_ref().is_some_and(|l| l.archive.is_some())
+                    && t.listing.as_ref().is_none_or(|l| l.archive.is_none())
                     && !t.is_closed()
                     && !in_archive_path(&t.path)
                     && !is_recent(&t.path)
@@ -1410,8 +1410,8 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
     let folder = |of: usize| {
         e.pane_tab(of)
             .map(|t| t.path.as_str())
-            .filter(|p| *p != THIS_PC)
-            .is_some()
+            .as_ref()
+            .is_some_and(|p| *p != THIS_PC)
     };
     vec![
         menu::row(t!("Swap panes"), IconName::ArrowLeftRight, "swap", "").node(),

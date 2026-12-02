@@ -79,6 +79,11 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Whether `name` ends in `.ext`, in any letter case.
+fn has_extension(name: &str, ext: &str) -> bool {
+    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
+}
+
 fn joined(errors: &[Error]) -> String {
     let texts: Vec<String> = errors.iter().map(Error::to_string).collect();
     texts.join("; then ")
@@ -744,7 +749,7 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
             place(&file, &into, tool.exe)
         } else if release.url.ends_with(".tar.gz") {
             unpack_tarball(&file, &files, &into)
-        } else if release.url.ends_with(".exe") {
+        } else if has_extension(release.url, "exe") {
             unpack_sfx(&file, &files, &into)
         } else {
             unpack(&file, &files, &into)
@@ -1106,7 +1111,7 @@ fn sweep_in(dir: &Path, settled: Duration) {
                 .and_then(|t| t.elapsed().ok())
                 .is_some_and(|age| age >= settled)
         };
-        if name.ends_with(".old") || (name.ends_with(".new") && old_enough()) {
+        if has_extension(&name, "old") || (has_extension(&name, "new") && old_enough()) {
             let _ = fs::remove_dir_all(&path);
         } else if name.starts_with('.') && name.ends_with(".download") && old_enough() {
             let _ = fs::remove_file(&path);
@@ -1370,8 +1375,8 @@ mod tests {
     #[test]
     fn asks_each_program_for_its_version_the_way_it_answers() {
         // 7-Zip says its version only when run with nothing.
-        assert!(version_args("7z").is_empty());
-        assert!(version_args("7Z").is_empty());
+        assert_eq!(version_args("7z"), Vec::<&str>::new());
+        assert_eq!(version_args("7Z"), Vec::<&str>::new());
         assert_eq!(version_args("difft"), &["--version"]);
         assert_eq!(
             version_in("restic 0.19.1 compiled with go1.26.4 on windows/amd64").as_deref(),
@@ -1496,12 +1501,12 @@ mod tests {
                 "{}'s SHA-256",
                 tool.id
             );
-            let exe = release.url.ends_with(".exe");
+            let exe = has_extension(release.url, "exe");
             // An .exe that names a member is a 7z self-extractor (7-Zip's installer), unpacked by Glint.
             let self_extractor = exe && !release.member.is_empty();
             let program = exe && !self_extractor;
             assert!(
-                exe || release.url.ends_with(".zip") || release.url.ends_with(".tar.gz"),
+                exe || has_extension(release.url, "zip") || release.url.ends_with(".tar.gz"),
                 "{}'s download is a program, a zip or a tarball",
                 tool.id
             );
@@ -1512,7 +1517,7 @@ mod tests {
                 tool.id
             );
             assert!(
-                release.member.is_empty() || release.member.ends_with(".exe"),
+                release.member.is_empty() || has_extension(release.member, "exe"),
                 "{}'s member is a program",
                 tool.id
             );
@@ -1520,7 +1525,7 @@ mod tests {
                 release
                     .with
                     .iter()
-                    .all(|m| !program && (m.ends_with(".exe") || m.ends_with(".dll") || m.ends_with('/'))),
+                    .all(|m| !program && (has_extension(m, "exe") || has_extension(m, "dll") || m.ends_with('/'))),
                 "{}'s other files (programs, the DLLs it loads, a folder it needs) come from its archive",
                 tool.id
             );
@@ -1556,8 +1561,8 @@ mod tests {
                 .filter(|tool| !tool.bundled)
                 .map(|tool| (tool.id, "tool", tool.exe, tool.package)),
         );
-        offered.sort();
-        expected.sort();
+        offered.sort_unstable();
+        expected.sort_unstable();
         assert_eq!(
             offered, expected,
             "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS"

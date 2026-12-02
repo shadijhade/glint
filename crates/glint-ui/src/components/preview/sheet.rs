@@ -226,7 +226,7 @@ impl SheetPreview {
         if let Load::Ready { grid, .. } = &self.load {
             grid.update(cx, |grid, cx| {
                 let delegate = grid.delegate_mut();
-                delegate.query = query.clone();
+                delegate.query.clone_from(&query);
                 delegate.order = shown_rows(&delegate.table, &query, delegate.sort);
                 grid.refresh(cx);
                 cx.notify();
@@ -592,7 +592,7 @@ mod tests {
         assert!(has(&mut visual, "2 cols · 2 rows"));
         // Asking for the sheet that is showing reads nothing.
         visual.update(|window, cx| view.update(cx, |v, cx| v.select_sheet(1, window, cx)));
-        assert_eq!(asked.lock().map(|a| a.len()).unwrap_or(0), 2);
+        assert_eq!(asked.lock().map_or(0, |a| a.len()), 2);
     }
 
     #[gpui_kit::test]

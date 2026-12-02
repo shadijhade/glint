@@ -897,7 +897,7 @@ mod tests {
         odd.splice(20..20, [0x00, 0xd8, 0x41]);
         let bytes = [odd, glint("GLINT.Label", b"Blue")].concat();
         assert_eq!(walked(bytes), marks("Blue", "", ""));
-        assert!(!stream_name(&[0x00, 0xd8, 0x41]).is_empty());
+        assert_ne!(stream_name(&[0x00, 0xd8, 0x41]), "");
         assert_eq!(walk_listing(&[0xff; 7]), [false; 3]);
         assert_eq!(walk_listing(&[0xff; 64]), [false; 3]);
     }
@@ -1000,7 +1000,7 @@ mod tests {
         };
         assert_eq!(drain_with(&tree, &never, &reader), 2);
         let mut asked = asked.into_inner().unwrap();
-        asked.sort();
+        asked.sort_unstable();
         assert_eq!(asked, [make_ref(30, 1), make_ref(31, 1)]);
         let tree = tree.read().unwrap();
         assert!(tree.far.is_empty());

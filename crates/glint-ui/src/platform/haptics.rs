@@ -192,7 +192,7 @@ mod tests {
             HapticCue::ChecksumMatch,
         ] {
             let (waves, intensity) = cue_profile(cue);
-            assert!(!waves.is_empty());
+            assert_ne!(waves, []);
             assert!((0.1..=1.0).contains(&intensity));
         }
     }

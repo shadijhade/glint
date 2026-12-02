@@ -686,7 +686,7 @@ pub fn step_toward(above: &str, below: &str) -> Option<String> {
     }
     let mut step = below.to_string();
     // A path has fewer steps than letters: the walk up ends.
-    for _ in 0..below.len() + 1 {
+    for _ in 0..=below.len() {
         let parent = parent_path(&step);
         let top = parent == THIS_PC;
         if (top && above == THIS_PC) || (!top && same_path(&parent, above)) {

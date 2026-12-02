@@ -84,7 +84,7 @@ fn nothing_is_marked_and_nothing_is_drawn_while_the_mode_is_off(cx: &mut TestApp
     assert!(!active());
     visual.update(TestWindowExt::render_frame);
     assert!(visual.update(|_, cx| cx.global::<Hop>().spots.is_empty()));
-    assert!(offered(&mut visual).is_empty());
+    assert_eq!(offered(&mut visual), Vec::<(String, Kind, String)>::new());
     visual.update(|window, _| assert!(window.try_find_by_label("Hop mode").is_none()));
 }
 

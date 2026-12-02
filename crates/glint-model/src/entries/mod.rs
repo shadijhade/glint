@@ -38,7 +38,7 @@ pub mod attr {
     /// Cloud files (OneDrive...): always kept on this device.
     pub const PINNED: u32 = 0x80000;
     /// Cloud files: only online, their space freed up.
-    pub const UNPINNED: u32 = 0x100000;
+    pub const UNPINNED: u32 = 0x0010_0000;
     pub const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
     /// Glint's: a cloud file (OneDrive...) that's synced, or on its way (fsx.rs).
     pub const CLOUD: u32 = 0x0080_0000;

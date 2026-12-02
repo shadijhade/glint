@@ -24,6 +24,7 @@ use glint_model::store::ViewMode;
 use gpui_kit::SharedString;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 /// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
@@ -390,16 +391,13 @@ pub fn counts(s: &Summary) -> SharedString {
         items(s.shown).to_string()
     };
     if s.hidden > 0 {
-        text.push_str(&format!(" · {}", t!("{count} hidden", count = format_count(s.hidden))));
+        let _ = write!(text, " · {}", t!("{count} hidden", count = format_count(s.hidden)));
     }
     if s.selected > 0 {
-        text.push_str(&format!(
-            " · {}",
-            t!("{count} selected", count = format_count(s.selected))
-        ));
+        let _ = write!(text, " · {}", t!("{count} selected", count = format_count(s.selected)));
     }
     if s.selected_files > 0 {
-        text.push_str(&format!(" · {}", format_size(s.selected_bytes)));
+        let _ = write!(text, " · {}", format_size(s.selected_bytes));
     }
     text.into()
 }
@@ -877,7 +875,7 @@ mod tests {
         assert_eq!(drives(1), "1 drive");
         assert_eq!(drives(3), "3 drives");
         let mut tab = Tab::blank(TabId(2), "C:\\closed", ViewMode::List, None);
-        tab.load = crate::explorer::LoadState::NoAccess(Default::default());
+        tab.load = crate::explorer::LoadState::NoAccess(crate::explorer::NoAccess::default());
         let s = Summary::of(Some(&tab), 0);
         assert!(s.no_access);
         assert_eq!(counts(&s), "No access");

@@ -47,22 +47,22 @@ const SMALL_BATCH: usize = 64;
 
 /// The longest an idle drive sleeps, so a day's change, a replaced journal and the like are noticed even if
 /// the journal itself says nothing.
-const IDLE_CHECK: Duration = Duration::from_secs(5 * 60);
+const IDLE_CHECK: Duration = Duration::from_mins(5);
 
 /// After a scan, changes younger than this are read again: the disk's copy of the MFT can lag.
 const SCAN_REPLAY: Duration = Duration::from_secs(120);
 
-const SAVE_EVERY: Duration = Duration::from_secs(30 * 60);
+const SAVE_EVERY: Duration = Duration::from_mins(30);
 
-const RECOUNT_EVERY: Duration = Duration::from_secs(60 * 60);
+const RECOUNT_EVERY: Duration = Duration::from_hours(1);
 
 /// Maximum time hourly recount/compaction defers while interactive requests are active.
-const MAX_RECOUNT_DEFER: Duration = Duration::from_secs(5 * 60);
+const MAX_RECOUNT_DEFER: Duration = Duration::from_mins(5);
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
 
 /// The wait after a panic. The same data can cause another one, and reading a whole drive takes a while.
-const RETRY_AFTER_PANIC: Duration = Duration::from_secs(10 * 60);
+const RETRY_AFTER_PANIC: Duration = Duration::from_mins(10);
 
 /// Results per frame.
 const BATCH: usize = 4096;

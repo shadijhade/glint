@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn an_error_from_windows_shows_its_message() {
         let error = windows::core::Error::from_hresult(windows::Win32::Foundation::E_ACCESSDENIED);
-        assert!(!error.message().is_empty());
+        assert_ne!(error.message(), "");
         let message = error.message();
         assert_eq!(shell::Error::from(error).to_string(), message);
     }

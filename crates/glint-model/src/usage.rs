@@ -784,7 +784,7 @@ mod tests {
             [4],
             "System32 tells where Windows' growth went"
         );
-        assert!(growth_leaders(&usage, 3).is_empty());
+        assert_eq!(growth_leaders(&usage, 3), Vec::<usize>::new());
         assert_eq!(grew_by(&usage, 1), 0.0);
         assert_eq!(
             sub_usage(&grown, 1).unwrap().growth.unwrap().previous,

@@ -941,13 +941,13 @@ mod tests {
             role_of(&mut visual, "Replace what's there now? It goes to the Recycle Bin."),
             Some(Role::Group)
         );
-        assert!(calls.lock().unwrap().restores.is_empty());
+        assert_eq!(calls.lock().unwrap().restores, Vec::new());
         click(&mut visual, ("versions-replace-cancel", 0));
         assert!(!has(
             &mut visual,
             "Replace what's there now? It goes to the Recycle Bin."
         ));
-        assert!(calls.lock().unwrap().restores.is_empty());
+        assert_eq!(calls.lock().unwrap().restores, Vec::new());
 
         // Replace restores in place.
         click(&mut visual, ("versions-restore", 0));

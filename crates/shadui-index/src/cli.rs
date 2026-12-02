@@ -3,10 +3,11 @@
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::proto::{SearchRequest, UsageRequest};
-use crate::query::{Excludes, NameMatcher};
+use crate::query::{Excludes, Filters, NameMatcher};
 use crate::tree::{ROOT, Rec, Search};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
+use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
@@ -470,16 +471,16 @@ fn history(args: &[String]) -> i32 {
             e.path.clone()
         };
         if let Some(to) = &e.to {
-            line += &format!(" → {to}");
+            let _ = write!(line, " → {to}");
         }
         if let Some(was) = &e.was {
-            line += &format!(" (was {was})");
+            let _ = write!(line, " (was {was})");
         }
         if e.dir && e.items > 0 && !e.burst {
-            line += &format!(" (and {} items in it)", e.items);
+            let _ = write!(line, " (and {} items in it)", e.items);
         }
         if e.now.as_ref().is_some_and(|at| Some(at) != e.to.as_ref()) {
-            line += &format!(", now {}", e.now.as_deref().unwrap_or_default());
+            let _ = write!(line, ", now {}", e.now.as_deref().unwrap_or_default());
         }
         let kind = format!("{:?}", e.kind).to_lowercase();
         println!("{:>7.1} h ago  {kind:<9} {line}", (now - e.time) as f64 / 3_600_000.0);
@@ -604,7 +605,7 @@ fn bench(args: &[String]) -> i32 {
             let matcher = NameMatcher::new(query).expect("the bench's own queries are well formed");
             let search = Search {
                 matcher: &matcher,
-                filters: &Default::default(),
+                filters: &Filters::default(),
                 now: 0,
                 scope: ROOT,
                 hidden: false,

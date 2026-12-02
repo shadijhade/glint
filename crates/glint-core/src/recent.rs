@@ -27,7 +27,7 @@ fn kept() -> bool {
         r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
         "Start_TrackDocs",
     );
-    !value.is_some_and(|v| v.data.get(..4) == Some(&[0, 0, 0, 0][..]))
+    value.is_none_or(|v| v.data.get(..4) != Some(&[0, 0, 0, 0][..]))
 }
 
 /// The Recent Items folder, where Windows keeps a shortcut to each.

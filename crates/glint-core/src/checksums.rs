@@ -9,6 +9,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::aware::{Algo, Sums, SumsWant};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
+use std::fmt::Write as _;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -161,7 +162,10 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
 
 /// Bytes as lower-case hexadecimal text.
 pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// The checksum of the one kind `algo` is, for `want`'s pick.
@@ -565,7 +569,7 @@ mod tests {
         assert_eq!((report.listed, report.ok, report.skipped), (5, 2, 2));
         assert_eq!(report.mismatched, ["changed.txt", "locked-ish"]);
         assert_eq!(report.missing, ["gone.txt"]);
-        assert!(report.unreadable.is_empty());
+        assert_eq!(report.unreadable, Vec::<String>::new());
         assert!(!report.all_good());
     }
 

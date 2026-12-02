@@ -386,7 +386,7 @@ mod tests {
     fn only_the_last_report_is_done_and_counts_never_go_down() {
         let tree = small_tree("order");
         let reports = walked(&tree.0, &AtomicBool::new(false));
-        assert!(!reports.is_empty());
+        assert_ne!(reports, Vec::<Inside>::new());
         let done = reports.iter().filter(|r| r.done).count();
         assert_eq!(done, 1);
         assert!(reports.last().is_some_and(|r| r.done));
@@ -407,8 +407,8 @@ mod tests {
     fn a_file_or_a_missing_path_is_never_reported() {
         let tree = small_tree("notfolder");
         let stop = AtomicBool::new(false);
-        assert!(walked(&tree.0.join("a.txt"), &stop).is_empty());
-        assert!(walked(&tree.0.join("nothing-here"), &stop).is_empty());
+        assert_eq!(walked(&tree.0.join("a.txt"), &stop), Vec::<Inside>::new());
+        assert_eq!(walked(&tree.0.join("nothing-here"), &stop), Vec::<Inside>::new());
     }
 
     #[test]

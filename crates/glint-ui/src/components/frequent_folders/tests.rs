@@ -59,7 +59,7 @@ fn only_eight_show_and_ties_keep_the_order_the_visits_are_kept_in() {
         paths[..MOST],
         "equal ranks stay in their order, like a stable sort"
     );
-    assert!(frequent(&OrderedMap::new(), NOW).is_empty());
+    assert_eq!(frequent(&OrderedMap::new(), NOW), Vec::<String>::new());
 }
 
 fn setup(

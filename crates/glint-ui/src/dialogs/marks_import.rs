@@ -1280,8 +1280,7 @@ mod tests {
             let report = self
                 .report
                 .lock()
-                .map(|r| r.clone())
-                .unwrap_or_else(|_| Err("poisoned".into()));
+                .map_or_else(|_| Err("poisoned".into()), |r| r.clone());
             Box::pin(async move { report })
         }
     }
@@ -1318,7 +1317,7 @@ mod tests {
     fn label(name: &str, to: &str) -> LabelPlan {
         LabelPlan {
             name: name.to_string(),
-            color: 0xFC7268,
+            color: 0x00FC_7268,
             to: to.to_string(),
             new: false,
             takes_name: false,
@@ -1386,7 +1385,7 @@ mod tests {
         let backend: Arc<dyn Backend> = fake.clone();
         let source = source.to_string();
         let view = visual.update(|window, cx| show_dialog(window, cx, source, backend));
-        let changed: Rc<RefCell<Vec<tags::TagsChanged>>> = Default::default();
+        let changed: Rc<RefCell<Vec<tags::TagsChanged>>> = Rc::default();
         let heard = changed.clone();
         let subscription = visual.update(|_, cx| {
             let hub = tags::hub(cx);
@@ -1759,14 +1758,14 @@ mod tests {
     fn labels_come_in_new_are_renamed_by_xyplorers_name_and_never_past_thirty_two() {
         let mut new = label("天蓝色", "天蓝色");
         new.new = true;
-        new.color = 0x0969DA;
+        new.color = 0x0009_69DA;
         let mut takes = label("红色", "Red");
         takes.takes_name = true;
         let mut labels = glint_model::marks::default_labels();
         apply_labels(&mut labels, &[new.clone(), takes.clone(), label("Odd", "")]);
         assert_eq!(labels.len(), 8);
         assert_eq!(labels[7].name, "天蓝色");
-        assert_eq!(labels[7].color, 0x0969DA);
+        assert_eq!(labels[7].color, 0x0009_69DA);
         assert_eq!(labels[0].name, "红色");
         assert_eq!(labels[0].was, ["Red"]);
         // Again: nothing is added twice, nothing is renamed twice.
@@ -1972,7 +1971,7 @@ mod tests {
         visual.update(|window, cx| open_with(window, cx, None, backend));
         visual.run_until_parked();
         assert_eq!(none.picked(), ["file"]);
-        assert!(none.asked().is_empty());
+        assert_eq!(none.asked(), Vec::new());
         assert!(!visual.update(WindowExt::has_active_dialog));
 
         let mut some = Fake::new(|_| Ok(plan("C:\\x\\tag.dat", 5, two_items())));

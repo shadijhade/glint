@@ -426,7 +426,7 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
         assert!(sweep_in(&data, RETIRED).is_empty(), "no data folder at all");
         fs::create_dir_all(data.join("models")).unwrap();
-        assert!(sweep_in(&data, RETIRED).is_empty());
+        assert_eq!(sweep_in(&data, RETIRED), Vec::<PathBuf>::new());
         assert!(data.join("models").is_dir());
         fs::remove_dir_all(&data).unwrap();
     }

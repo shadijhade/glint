@@ -17,10 +17,10 @@ use std::time::Duration;
 pub const VALUE: &str = "StorePackage";
 /// How often the service looks for the package, so an uninstall is seen within the hour: a question to
 /// Windows and a folder's names, only while a Store package is named.
-pub const EVERY: Duration = Duration::from_secs(30 * 60);
+pub const EVERY: Duration = Duration::from_mins(30);
 /// Gone once isn't enough: it's looked for again this much later, as an update replaces one version's
 /// folder with the next one's.
-pub const AGAIN: Duration = Duration::from_secs(10 * 60);
+pub const AGAIN: Duration = Duration::from_mins(10);
 
 /// A package family name (`Name_PublisherId`), split into its two parts; None for anything else.
 pub fn split(family: &str) -> Option<(&str, &str)> {

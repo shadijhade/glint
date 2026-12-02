@@ -27,18 +27,25 @@ use std::sync::Arc;
 /// The color tags, in the order the dialog offers them, with their colors (Tailwind's 500s). These are the colors of
 /// the tags themselves, the same in both themes, so they aren't tokens.
 pub const COLOR_TAGS: [(&str, u32); 7] = [
-    ("Red", 0xef4444),
-    ("Orange", 0xf97316),
-    ("Yellow", 0xeab308),
-    ("Green", 0x22c55e),
-    ("Blue", 0x3b82f6),
-    ("Purple", 0xa855f7),
-    ("Gray", 0x9ca3af),
+    ("Red", 0x00ef_4444),
+    ("Orange", 0x00f9_7316),
+    ("Yellow", 0x00ea_b308),
+    ("Green", 0x0022_c55e),
+    ("Blue", 0x003b_82f6),
+    ("Purple", 0x00a8_55f7),
+    ("Gray", 0x009c_a3af),
 ];
 
 /// The colors other tags get, picked by a hash of the name.
 const OTHER_COLORS: [u32; 8] = [
-    0x0ea5e9, 0x14b8a6, 0xec4899, 0x84cc16, 0xf59e0b, 0x6366f1, 0x10b981, 0xe11d48,
+    0x000e_a5e9,
+    0x0014_b8a6,
+    0x00ec_4899,
+    0x0084_cc16,
+    0x00f5_9e0b,
+    0x0063_66f1,
+    0x0010_b981,
+    0x00e1_1d48,
 ];
 
 /// The most dots a row shows.
@@ -521,7 +528,7 @@ pub fn core_source() -> Source {
 fn tags_here(cx: &App) -> std::collections::HashSet<String> {
     let rows = explorer::try_explorer(cx).zip(crate::components::row_facts::try_shared(cx));
     let Some((explorer, facts)) = rows else {
-        return Default::default();
+        return std::collections::HashSet::default();
     };
     let explorer = explorer.read(cx);
     let paths = explorer
@@ -608,7 +615,7 @@ impl TagsEdit {
     /// Reads the tags of `paths` through `backend`, on core's runtime. It suggests the recent tags.
     #[cfg(test)]
     pub fn new(paths: Vec<String>, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
-        Self::start(paths, backend, None, Default::default(), cx)
+        Self::start(paths, backend, None, std::collections::HashSet::default(), cx)
     }
 
     /// [`new`], asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
@@ -1176,9 +1183,9 @@ mod tests {
         let _guard = testing::lock();
         // A color tag has its own color, in any case; the rest are picked from the name's hash.
         assert_eq!(tag_color("red"), tag_color("RED"));
-        assert_eq!(tag_color("Red"), gpui_kit::rgb(0xef4444).into());
+        assert_eq!(tag_color("Red"), gpui_kit::rgb(0x00ef_4444).into());
         // The hash of "work" = ((119*31+111)*31+114)*31+107 = 3_636_433 -> 3636433 % 8 = 1 -> teal.
-        assert_eq!(tag_color("Work"), gpui_kit::rgb(0x14b8a6).into());
+        assert_eq!(tag_color("Work"), gpui_kit::rgb(0x0014_b8a6).into());
         // Arabic and emoji names get a color without trouble.
         let _ = tag_color("ضريبة 2026");
         let _ = tag_color("\u{1F642}");
@@ -1188,7 +1195,7 @@ mod tests {
     #[test]
     fn how_typed_text_shared_tags_toggles_and_offers_read() {
         assert_eq!(parse_typed(" Work ,, Taxes 2026 ,Red,"), ["Work", "Taxes 2026", "Red"]);
-        assert!(parse_typed("  , ").is_empty());
+        assert_eq!(parse_typed("  , "), Vec::<String>::new());
         // The comma of the keyboard in use: Chinese (and its listing comma), Arabic.
         assert_eq!(parse_typed("工作，报告、重要"), ["工作", "报告", "重要"]);
         assert_eq!(parse_typed("عمل، تقارير, x"), ["عمل", "تقارير", "x"]);
@@ -1200,7 +1207,7 @@ mod tests {
             strings(&["WORK", "Red"]),
         ];
         assert_eq!(shared_tags(&lists), ["Work", "Red"]);
-        assert!(shared_tags(&[]).is_empty());
+        assert_eq!(shared_tags(&[]), Vec::<String>::new());
         assert_eq!(toggled(&strings(&["Red"]), "red"), Vec::<String>::new());
         assert_eq!(toggled(&strings(&["Red"]), "Blue"), ["Red", "Blue"]);
         // Recent tags that aren't a label's name (or one it was), at most 16; the colors are labels, not offered.
@@ -1214,10 +1221,10 @@ mod tests {
             offered(&strings(&["work", "Red", "netplan"]), &labels),
             ["work", "netplan"]
         );
-        assert!(offered(&[], &labels).is_empty());
+        assert_eq!(offered(&[], &labels), Vec::<String>::new());
         let renamed = vec![glint_model::marks::Label {
             name: "Urgent".into(),
-            color: 0xef4444,
+            color: 0x00ef_4444,
             was: strings(&["Red"]),
         }];
         assert_eq!(offered(&strings(&["Red", "Urgent", "x"]), &renamed), ["x"]);
@@ -1272,9 +1279,7 @@ mod tests {
             window.render_frame(cx);
             window.click("tags-save", cx);
         });
-        settle(&mut visual, |_| {
-            !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true)
-        });
+        settle(&mut visual, |_| !fake.set_calls.lock().map_or(true, |c| c.is_empty()));
         let calls = fake.set_calls.lock().map(|c| c.clone()).unwrap_or_default();
         assert_eq!(
             calls,
@@ -1351,7 +1356,7 @@ mod tests {
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
         // Typing then Enter saves.
-        let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = Default::default();
+        let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = std::rc::Rc::default();
         let heard = changed.clone();
         let _subscription = visual.update(|_, cx| {
             let tags = hub(cx);
@@ -1372,9 +1377,7 @@ mod tests {
             window.render_frame(cx);
             window.press("enter", cx);
         });
-        settle(&mut visual, |_| {
-            !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true)
-        });
+        settle(&mut visual, |_| !fake.set_calls.lock().map_or(true, |c| c.is_empty()));
         // Whoever shows tags is told to read these paths again, failed or not.
         settle(&mut visual, |_| !changed.borrow().is_empty());
         assert_eq!(changed.borrow()[0].paths, strings(&[r"C:\a\one.txt"]));
@@ -1400,9 +1403,7 @@ mod tests {
             window.render_frame(cx);
             window.click("tags-save", cx);
         });
-        settle(&mut visual, |_| {
-            !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true)
-        });
+        settle(&mut visual, |_| !fake.set_calls.lock().map_or(true, |c| c.is_empty()));
         let calls = fake.set_calls.lock().map(|c| c.clone()).unwrap_or_default();
         assert_eq!(calls[0].1, ["Blue"]);
         assert!(calls[0].2.is_empty(), "nothing is known to take off");
@@ -1558,7 +1559,7 @@ mod tests {
         press(&mut visual, "enter");
         assert_eq!(box_text(&mut visual), "network, ");
         assert!(
-            fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(false),
+            fake.set_calls.lock().is_ok_and(|c| c.is_empty()),
             "Enter chose, it didn't save"
         );
         type_into(&mut visual, "ne");
@@ -1567,9 +1568,7 @@ mod tests {
         // With nothing suggested, Enter saves as it did.
         type_into(&mut visual, "zzz");
         press(&mut visual, "enter");
-        settle(&mut visual, |_| {
-            !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true)
-        });
+        settle(&mut visual, |_| !fake.set_calls.lock().map_or(true, |c| c.is_empty()));
     }
 
     #[gpui_kit::test]
@@ -1591,7 +1590,7 @@ mod tests {
         // Nothing typed: no suggestions, and the chips are what they were (the color tags, then the recent ones).
         press(&mut visual, "ctrl-a");
         press(&mut visual, "backspace");
-        assert!(suggested(&mut visual).is_empty());
+        assert_eq!(suggested(&mut visual), Vec::<String>::new());
         assert!(!has(&mut visual, "Suggested tags"));
         assert!(has(&mut visual, "Tags to add or take off"));
         assert!(has(&mut visual, "netflix"));
@@ -1794,7 +1793,7 @@ mod tests {
             explorer
         });
         let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
-        let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = Default::default();
+        let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = std::rc::Rc::default();
         let heard = changed.clone();
         let subscription = visual.update(|_, cx| {
             let tags = hub(cx);
@@ -2071,7 +2070,7 @@ mod tests {
                 after: Ok((Marks::default(), Home::Stream))
             }]
         );
-        assert_eq!(fake.set_calls.lock().map(|c| c.len()).unwrap_or(0), 1);
+        assert_eq!(fake.set_calls.lock().map_or(0, |c| c.len()), 1);
     }
 
     #[gpui_kit::test]

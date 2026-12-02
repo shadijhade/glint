@@ -403,7 +403,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::{Excludes, NameMatcher};
+    use crate::query::{Excludes, Filters, NameMatcher};
     use crate::tree::{ROOT, RecordState, Search, make_ref};
     use std::collections::HashMap;
 
@@ -503,7 +503,7 @@ mod tests {
         let excludes = Excludes::default();
         let found = loaded.search(&Search {
             matcher: &matcher,
-            filters: &Default::default(),
+            filters: &Filters::default(),
             now: 0,
             scope: ROOT,
             hidden: true,
@@ -549,7 +549,7 @@ mod tests {
         assert_eq!(old.names.len(), twice.names.len() - "gone.txt".len() - "a.txt".len());
         let found = old.search(&Search {
             matcher: &NameMatcher::new("a.txt").unwrap(),
-            filters: &Default::default(),
+            filters: &Filters::default(),
             now: 0,
             scope: ROOT,
             hidden: true,

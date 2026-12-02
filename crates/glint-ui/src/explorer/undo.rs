@@ -343,8 +343,8 @@ mod tests {
 
     #[test]
     fn a_batch_and_removed_links_are_not_file_operations() {
-        assert!(batch().ops().is_empty());
-        assert!(links().ops().is_empty());
+        assert_eq!(batch().ops(), []);
+        assert_eq!(links().ops(), []);
         assert_eq!(links().op(), None);
         assert!(matches!(links().runs().as_slice(), [UndoRun::RemoveLinks(_)]));
         match batch().runs().as_slice() {
@@ -371,7 +371,7 @@ mod tests {
             in_folders.renamed_folders(),
             ["C:\\a", "C:\\b", "C:\\تقارير"].map(String::from)
         );
-        assert!(links().renamed_folders().is_empty());
+        assert_eq!(links().renamed_folders(), Vec::<String>::new());
         let nested = UndoAction::Sequence(vec![batch(), UndoAction::Recycle(vec![])]);
         assert_eq!(nested.renamed_folders(), ["C:\\a".to_string()]);
     }
@@ -400,7 +400,7 @@ mod tests {
                 pair("C:\\a\\2.txt", "C:\\a\\two.txt"),
             ]]
         );
-        assert!(disk.ops().is_empty());
+        assert_eq!(disk.ops(), []);
         assert!(told.borrow().contains(&OpNotice::Undid {
             label: "rename of 2 items".into()
         }));
@@ -447,7 +447,7 @@ mod tests {
         });
         undo_now(cx, &explorer, Some(first));
         assert_eq!(runner.renamed().len(), 1);
-        assert!(runner.links_removed().is_empty());
+        assert_eq!(runner.links_removed(), Vec::<Vec<String>>::new());
         assert!(explorer.read_with(cx, |e, _| e.has_undo(second) && !e.has_undo(first)));
     }
 
@@ -513,16 +513,16 @@ mod tests {
     #[test]
     fn a_marks_step_is_not_a_file_operation_and_takes_its_turn_in_a_sequence() {
         let step = marks_step();
-        assert!(step.ops().is_empty());
+        assert_eq!(step.ops(), []);
         assert_eq!(step.op(), None);
-        assert!(step.renamed_folders().is_empty());
+        assert_eq!(step.renamed_folders(), Vec::<String>::new());
         assert!(matches!(step.runs().as_slice(), [UndoRun::Marks(items)] if items.len() == 2));
         let mixed = UndoAction::Sequence(vec![UndoAction::Recycle(vec!["C:\\a\\x".into()]), marks_step()]);
         let runs = mixed.runs();
         assert!(matches!(runs[0], UndoRun::Marks(_)));
         assert!(matches!(runs[1], UndoRun::File(FileOp::Delete { .. })));
         assert_eq!(mixed.ops().len(), 1);
-        assert!(mixed.renamed_folders().is_empty());
+        assert_eq!(mixed.renamed_folders(), Vec::<String>::new());
     }
 
     fn labels_step() -> (UndoAction, Vec<Label>, Vec<Label>) {
@@ -542,7 +542,7 @@ mod tests {
     #[test]
     fn a_labels_step_is_not_a_file_operation_runs_as_one_labels_run_and_takes_its_turn_in_a_sequence() {
         let (step, before, made) = labels_step();
-        assert!(step.ops().is_empty());
+        assert_eq!(step.ops(), []);
         assert_eq!(step.op(), None);
         assert!(step.renamed_folders().is_empty(), "names no renamed folder");
         assert_eq!(step.runs(), [UndoRun::Labels { before, made }]);

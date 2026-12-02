@@ -501,7 +501,9 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
                 .filter(|d| d.to.is_some())
                 .for_each(|d| forget_recycled(&d.from));
         } else if purging {
-            items.iter().for_each(|d| forget_recycled(&d.from));
+            for d in &items {
+                forget_recycled(&d.from);
+            }
         }
         Ok(Performed { completed, items })
     }

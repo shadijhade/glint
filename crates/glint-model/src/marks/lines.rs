@@ -11,7 +11,7 @@ use super::{Label, MAX_LABELS, Marks};
 use crate::cut::Cut;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 /// More is never read of a `.glint-marks`.
 pub const BESIDE_MAX_BYTES: usize = 4 << 20;
@@ -206,7 +206,9 @@ pub fn read_beside(text: &str) -> Beside {
 /// One line as text: the known keys in order, then the rest sorted by key (a Map's own order can't be relied on).
 fn line_text(l: &Line, key: &str) -> String {
     let mut s = format!("{{\"{key}\":{}", Value::String(l.name.clone()));
-    let mut put = |k: &str, v: Value| s.push_str(&format!(",{}:{v}", Value::from(k)));
+    let mut put = |k: &str, v: Value| {
+        let _ = write!(s, ",{}:{v}", Value::from(k));
+    };
     if let Some(x) = &l.marks.label {
         put("label", Value::String(x.clone()));
     }
@@ -380,7 +382,7 @@ mod tests {
         let a = &b.lines[0];
         assert_eq!(a.marks.label.as_deref(), Some("Important"));
         assert_eq!(a.marks.tags, ["x"]);
-        assert_eq!((a.marks.comment.as_deref(), a.at), (Some("c"), 1795436917));
+        assert_eq!((a.marks.comment.as_deref(), a.at), (Some("c"), 1_795_436_917));
         assert_eq!(
             a.rest.keys().cloned().collect::<std::collections::BTreeSet<_>>().len(),
             2
@@ -471,15 +473,16 @@ mod tests {
             let b = read_beside(t);
             assert!(b.lines.is_empty(), "{t:?}");
             assert_eq!(b.refused, usize::from(!t.is_empty()), "{t:?}");
-            assert!(read_ledger(t).is_empty());
+            assert_eq!(read_ledger(t), []);
         }
     }
 
     #[test]
     fn the_caps_hold() {
-        let text: String = (0..100_001)
-            .map(|i| format!("{{\"name\":\"{i}\",\"label\":\"x\"}}\n"))
-            .collect();
+        let text = (0..100_001).fold(String::new(), |mut text, i| {
+            let _ = writeln!(text, "{{\"name\":\"{i}\",\"label\":\"x\"}}");
+            text
+        });
         assert!(text.len() < BESIDE_MAX_BYTES);
         let b = read_beside(&text);
         assert_eq!((b.lines.len(), b.refused), (100_000, 1));
@@ -509,7 +512,7 @@ mod tests {
         let e = Export {
             labels: vec![Label {
                 name: "Red".into(),
-                color: 0xff0000,
+                color: 0x00ff_0000,
                 was: vec!["Rot".into()],
             }],
             lines: vec![line("a\\b.txt", "Red"), line("c.txt", "Red")],
@@ -531,7 +534,7 @@ mod tests {
             "a:b",
             "sub/notes.md",
         ] {
-            text += &format!("{{\"path\":\"{p}\",\"label\":\"x\"}}\n");
+            let _ = writeln!(text, "{{\"path\":\"{p}\",\"label\":\"x\"}}");
         }
         let x = read_export(&text).unwrap_or_default();
         assert_eq!(names(&x.lines), ["sub\\notes.md"]);

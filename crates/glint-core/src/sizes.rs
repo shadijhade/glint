@@ -98,7 +98,7 @@ pub fn worker() -> Option<i32> {
         tree,
     };
     let written = serde_json::to_writer(&mut out, &output).is_ok() && std::io::Write::flush(&mut out).is_ok();
-    Some(if written { 0 } else { 1 })
+    Some(i32::from(!written))
 }
 
 /// The worker's command line after `--sizes-worker`: pdu's `--max-depth` (a whole number, 1 or more) and
@@ -357,7 +357,7 @@ mod tests {
         assert!(tree.children.iter().all(|c| c.children.is_empty()));
         let tree = measure_tree(vec![small, big], 3, 0.0);
         assert_eq!(sizes_of(&tree.children[0]), [("a.bin", 3000), ("deep", 500)]);
-        assert!(tree.children[0].children[1].children.is_empty());
+        assert_eq!(tree.children[0].children[1].children, Vec::<Node>::new());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -292,7 +292,10 @@ fn typing_searches_after_a_pause_and_lists_the_best_names_first(cx: &mut TestApp
     let mut rig = rig(cx, false, FakeSource::new());
     rig.type_text("report");
     // The pause hasn't passed: nothing was asked yet.
-    assert!(rig.log.borrow().asked.is_empty());
+    assert_eq!(
+        rig.log.borrow().asked,
+        Vec::<(Vec<String>, String, crate::components::quick_search::source::Options)>::new()
+    );
     rig.wait(150);
     {
         let log = rig.log.borrow();
@@ -315,7 +318,7 @@ fn a_query_with_nothing_found_says_so_and_a_refused_one_says_why(cx: &mut TestAp
     let _guard = testing::lock();
     let mut rig = rig(cx, false, FakeSource::new());
     rig.search("zzzz");
-    assert!(rig.rows().is_empty());
+    assert_eq!(rig.rows(), Vec::<String>::new());
     // The fake found nothing and said "0 found"; the status line is what is shown.
     assert_eq!(rig.role("index · 0 found in 4.0 ms"), Some(Role::Status));
 
@@ -336,7 +339,7 @@ fn clearing_the_box_ends_the_search_and_clears_the_results(cx: &mut TestAppConte
     rig.press("backspace");
     assert_eq!(rig.value(), "");
     assert_eq!(rig.log.borrow().cancelled, 1, "the search in flight was ended");
-    assert!(rig.rows().is_empty());
+    assert_eq!(rig.rows(), Vec::<String>::new());
     assert!(rig.has("Type part of a name. Filters work too: ext:pdf, size:>10mb, dm:7d"));
 }
 
@@ -478,7 +481,7 @@ fn summoned_over_a_file_dialog_a_folder_goes_to_the_dialog(cx: &mut TestAppConte
     let mut rig = self::rig(cx, false, source);
     rig.search("reports");
     rig.press("alt-enter");
-    assert!(rig.log.borrow().jumped.is_empty());
+    assert_eq!(rig.log.borrow().jumped, Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -546,7 +549,7 @@ fn plain_words_offer_filters_that_tab_or_a_click_takes(cx: &mut TestAppContext) 
     let chips = glint_model::plain::plain_query("invoice pdfs")
         .map(|p| p.chips.join(", "))
         .unwrap_or_default();
-    assert!(!chips.is_empty());
+    assert_ne!(chips, "");
     assert_eq!(rig.role(&format!("Use these filters: {chips}")), Some(Role::Button));
     rig.press("tab");
     assert_eq!(rig.value(), "invoice ext:pdf");

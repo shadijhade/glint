@@ -4,6 +4,11 @@
 //! blocks; this file is the data and the plumbing they share: the settings snapshot, the rows rebuild, the
 //! central `changed` hook and the handling of core's events.
 
+use super::actions::ActionState;
+use super::archive::ArchiveState;
+use super::compare::CompareState;
+use super::find::Searching;
+use super::freeze::Freezes;
 use super::memory::Memory;
 use super::ops_state::OpsState;
 use super::rows::{RowFileMarks, RowSpec, Rows, build_rows, build_rows_while};
@@ -223,11 +228,11 @@ impl Explorer {
             hover_task: None,
             initialized: false,
             ops: OpsState::new(),
-            searching: Default::default(),
-            archives: Default::default(),
-            actions: Default::default(),
-            compare: Default::default(),
-            freezes: Default::default(),
+            searching: Searching::default(),
+            archives: ArchiveState::default(),
+            actions: ActionState::default(),
+            compare: CompareState::default(),
+            freezes: Freezes::default(),
             _subscriptions: subscriptions,
         }
     }

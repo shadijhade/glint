@@ -144,7 +144,7 @@ pub static QUICK_AT_START: std::sync::atomic::AtomicBool = std::sync::atomic::At
 /// from, and instant search's state. No file names, beyond what an error may quote.
 pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinError> {
     use std::fmt::Write;
-    let version = app.package_info().version.to_string();
+    let version = app.package_info().version.clone();
     spawn_blocking(move || {
         let kind = if cfg!(debug_assertions) {
             "dev build"

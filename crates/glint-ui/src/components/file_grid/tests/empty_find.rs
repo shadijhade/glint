@@ -31,7 +31,7 @@ fn a_filter_that_hides_every_tile_offers_to_search_subfolders(cx: &mut TestAppCo
         );
         assert_eq!(window.find_by_label("Search subfolders too").role(), Some(Role::Button));
     });
-    assert!(disk.finds().is_empty());
+    assert_eq!(disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
     env.visual
         .update(|window, cx| window.click("file-grid-search-subfolders", cx));
     env.settle(|env| !env.tile_names().is_empty());

@@ -326,7 +326,7 @@ impl ColumnsView {
         let mut changed = false;
 
         if self.tab_path != path {
-            self.tab_path = path.clone();
+            self.tab_path.clone_from(&path);
             changed = true;
         }
         if self.show_hidden != show_hidden {
@@ -413,7 +413,7 @@ impl ColumnsView {
     /// empty, and a path that is not a real folder lists nothing.
     fn load(&mut self, which: Which, path: Option<String>, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
-        side.path = path.clone();
+        side.path.clone_from(&path);
         side.seq += 1;
         let raw = side.raw.take();
         side.shown.clear();

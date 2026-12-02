@@ -955,12 +955,12 @@ impl AppState {
         if name.is_empty() || layout.session.panes.iter().all(|p| p.paths.is_empty()) {
             return None;
         }
-        layout.name = name.clone();
+        layout.name.clone_from(&name);
         // What an older or hand-edited file left without an id or a name is not a workspace.
         self.workspaces.retain(|w| !w.id.is_empty() && !w.name.is_empty());
         let lower = name.to_lowercase();
         if let Some(kept) = self.workspaces.iter_mut().find(|w| w.name.to_lowercase() == lower) {
-            layout.id = kept.id.clone();
+            layout.id.clone_from(&kept.id);
             *kept = layout;
             return Some(kept.id.clone());
         }
@@ -1185,7 +1185,7 @@ mod tests {
         assert!(!back.first_notice("service-update-notice", "0.9.6"));
         // A wrong-typed value costs only that field.
         let odd = load_persisted(r#"{"state":{"recentTags":5,"notices":{"a":"b"}},"version":0}"#);
-        assert!(odd.recent_tags.is_empty());
+        assert_eq!(odd.recent_tags, Vec::<String>::new());
         assert_eq!(odd.notices.get("a").map(String::as_str), Some("b"));
     }
 
@@ -1375,7 +1375,7 @@ mod tests {
             query: "x".into(),
             folder: "c:\\docs".into(),
         });
-        assert!(s.saved_searches.is_empty());
+        assert_eq!(s.saved_searches, []);
         s.toggle_saved_search(SavedSearch {
             query: "x".into(),
             folder: "C:\\Docs".into(),
@@ -1517,7 +1517,7 @@ mod tests {
         assert!(s.options.documents && s.options.ocr && s.options.regex);
         assert_eq!(s.settings.theme, Theme::Dark);
         assert_eq!(s.pinned, vec!["C:\\Work".to_string()]);
-        assert!(s.remotes.is_empty());
+        assert_eq!(s.remotes, []);
     }
 
     #[test]
@@ -1665,7 +1665,7 @@ mod tests {
     fn a_state_saved_before_workspaces_loads_and_saves_without_them() {
         let text = r#"{"state":{"pinned":["C:\\Work"],"session":{"dual":false,"panes":[{"paths":["C:\\"],"active":0}]}},"version":0}"#;
         let s = load_persisted(text);
-        assert!(s.workspaces.is_empty());
+        assert_eq!(s.workspaces, []);
         assert_eq!(s.pinned, ["C:\\Work"]);
         assert!(s.session.is_some());
         // Nothing is written for none, so an older Glint reading the file sees what it always saw.

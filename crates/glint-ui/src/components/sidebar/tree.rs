@@ -263,12 +263,12 @@ mod tests {
         // Only the drive holds it.
         assert_eq!(reveal_chain("C:\\Windows\\System32", &roots), ["C:\\", "C:\\Windows"]);
         // A place itself shows once, as a place: nothing to open below itself.
-        assert!(reveal_chain("C:\\Users\\me", &roots[1..]).is_empty());
+        assert_eq!(reveal_chain("C:\\Users\\me", &roots[1..]), Vec::<String>::new());
         // Though the drive holds it too, so under the drive it is a folder in the tree.
         assert_eq!(reveal_chain("C:\\Users\\me", &roots), ["C:\\", "C:\\Users"]);
         // No place holds it.
-        assert!(reveal_chain("E:\\Stuff\\More", &roots).is_empty());
-        assert!(reveal_chain("", &roots).is_empty());
+        assert_eq!(reveal_chain("E:\\Stuff\\More", &roots), Vec::<String>::new());
+        assert_eq!(reveal_chain("", &roots), Vec::<String>::new());
     }
 
     #[test]

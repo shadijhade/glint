@@ -812,7 +812,7 @@ impl FileList {
             self.press = None;
             self.end_rename(window, cx);
             self.shown.tab = Some(view.id);
-            self.shown.place = view.place.clone();
+            self.shown.place.clone_from(&view.place);
             self.shown.focus = None;
             self.shown.scrolled_to = None;
             self.dirty = true;

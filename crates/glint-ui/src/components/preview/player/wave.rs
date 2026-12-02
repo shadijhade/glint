@@ -281,7 +281,7 @@ mod tests {
             silence.sample(1, 0.);
         }
         assert_eq!(silence.finish(3), [0., 0., 0.]);
-        assert!(Peaks::new(2).finish(3).is_empty());
+        assert_eq!(Peaks::new(2).finish(3), Vec::<f32>::new());
     }
 
     #[test]

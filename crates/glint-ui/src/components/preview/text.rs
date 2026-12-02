@@ -164,8 +164,7 @@ pub fn encoding_name(label: &str) -> String {
     ENCODINGS
         .iter()
         .find(|(l, _)| l.eq_ignore_ascii_case(label))
-        .map(|(_, name)| (*name).to_string())
-        .unwrap_or_else(|| label.to_string())
+        .map_or_else(|| label.to_string(), |(_, name)| (*name).to_string())
 }
 
 // ---- What the previewers share ----------------------------------------------------------------------------
@@ -907,6 +906,7 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
+    use std::fmt::Write as _;
     use std::sync::Mutex;
 
     fn read_of(text: &str) -> TextRead {
@@ -1103,7 +1103,10 @@ mod tests {
     fn a_big_file_shows_its_first_lines_and_says_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(false);
-        let text: String = (0..3000).map(|i| format!("line {i}\n")).collect();
+        let text = (0..3000).fold(String::new(), |mut text, i| {
+            let _ = writeln!(text, "line {i}");
+            text
+        });
         let mut read = read_of(&text);
         read.truncated = true;
         let (source, _) = fake(Ok(read));
@@ -1220,9 +1223,9 @@ mod tests {
             "the encoding menu is open"
         );
         // Choosing one reads again, asking for it.
-        let before = asked.lock().map(|a| a.len()).unwrap_or(0);
+        let before = asked.lock().map_or(0, |a| a.len());
         visual.update(|window, cx| view.update(cx, |v, cx| v.set_encoding(Some("ISO-8859-6".into()), window, cx)));
-        settle(&mut visual, |_| asked.lock().map(|a| a.len()).unwrap_or(0) > before);
+        settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) > before);
         assert_eq!(
             asked.lock().ok().and_then(|a| a.last().cloned()),
             Some(("C:\\old\\a.txt".to_string(), Some("ISO-8859-6".to_string())))
@@ -1420,9 +1423,9 @@ mod tests {
                 .position(|node| matches!(node, Node::Item(e) if e.label == "Arabic (ISO-8859-6)"))
                 .expect("the row")
         });
-        let before = asked.lock().map(|a| a.len()).unwrap_or(0);
+        let before = asked.lock().map_or(0, |a| a.len());
         visual.update(|window, cx| window.click(("menu-row", index), cx));
-        settle(&mut visual, |_| asked.lock().map(|a| a.len()).unwrap_or(0) > before);
+        settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) > before);
         assert_eq!(
             asked.lock().ok().and_then(|a| a.last().cloned()),
             Some((r"C:\old\a.txt".to_string(), Some("ISO-8859-6".to_string())))
@@ -1441,10 +1444,10 @@ mod tests {
         settle(&mut visual, |cx| {
             view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
         });
-        let reads = read_asked.lock().map(|a| a.len()).unwrap_or(0);
+        let reads = read_asked.lock().map_or(0, |a| a.len());
 
         visual.update(|window, cx| view.update(cx, |v, cx| v.convert("windows-1256".into(), window, cx)));
-        settle(&mut visual, |_| read_asked.lock().map(|a| a.len()).unwrap_or(0) > reads);
+        settle(&mut visual, |_| read_asked.lock().map_or(0, |a| a.len()) > reads);
 
         // Core was asked for that one file, read as the encoding on screen.
         assert_eq!(

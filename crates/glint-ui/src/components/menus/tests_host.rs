@@ -598,7 +598,7 @@ fn the_folders_own_menu_has_a_head_with_how_many_items_it_shows(cx: &mut TestApp
     let head = rig.head();
     assert_eq!(head.line, "5 items");
     assert!(!head.title.is_empty());
-    assert!(head.badges.is_empty());
+    assert_eq!(head.badges, Vec::<crate::components::menus::spec::Badge>::new());
     assert!(matches!(&rig.ui.nodes()[1], Node::Strip(_)));
 }
 

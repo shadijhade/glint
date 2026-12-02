@@ -1312,7 +1312,7 @@ mod tests {
             dir.join("one.txt").to_string_lossy().into_owned(),
         ];
         let (steps, folders) = plan(&sources, &dir.join("to"), &mut failures);
-        assert!(failures.is_empty());
+        assert_eq!(failures, Vec::<Failure>::new());
         assert_eq!(steps.len(), 3);
         assert_eq!(steps.iter().map(|s| s.size).sum::<u64>(), 5 + 300_000 + 3);
         assert!(folders.contains(&(dir.join("from").join("sub"), dir.join("to").join("from").join("sub"))));

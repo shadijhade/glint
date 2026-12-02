@@ -5,6 +5,7 @@
 //! [`Event`]s it sends back on a channel, and takes the newest picture with [`Engine::take_frame`].
 
 use gpui_kit::RenderImage;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 /// Video, or sound alone.
@@ -192,7 +193,7 @@ pub fn file_url(path: &str) -> String {
         if byte.is_ascii_alphanumeric() || b"-._~/:".contains(&byte) {
             url.push(char::from(byte));
         } else {
-            url.push_str(&format!("%{byte:02X}"));
+            let _ = write!(url, "%{byte:02X}");
         }
     }
     url

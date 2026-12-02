@@ -137,7 +137,7 @@ fn a_labeled_row_is_washed_inside_its_line_and_once_selected_shows_the_selection
         // Its color is the label's own wash, never the accent.
         let looks = row_marks(&marks(Some("Red"), &[], None), &state::settings(cx).labels, cx);
         let wash = looks.label.map(|label| label.wash);
-        assert_eq!(wash, Some(theme::label_wash(0xef4444, cx)));
+        assert_eq!(wash, Some(theme::label_wash(0x00ef_4444, cx)));
         let t = theme::tokens(cx);
         assert_ne!(wash, Some(t.primary));
         assert_ne!(wash, Some(t.selected));

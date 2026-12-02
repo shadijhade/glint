@@ -144,8 +144,7 @@ impl Cell {
             // 2026-01-02T00:00:00 as 2026-01-02, a time after the date with a space.
             Value::Iso(s) => Cell::Text(
                 s.strip_suffix("T00:00:00")
-                    .map(str::to_string)
-                    .unwrap_or_else(|| s.replacen('T', " ", 1)),
+                    .map_or_else(|| s.replacen('T', " ", 1), str::to_string),
             ),
             Value::Int(i) => Cell::Int(i),
             Value::Float(f) => Cell::Float(f),

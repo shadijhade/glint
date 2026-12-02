@@ -70,7 +70,7 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
         line(&head),
         format!("{} · 2.0 KB", glint_model::file_types::type_label(&entry))
     );
-    assert!(head.badges.is_empty());
+    assert_eq!(head.badges, Vec::<crate::components::menus::spec::Badge>::new());
     assert!(head.changed.as_deref().is_some_and(|c| c.starts_with("Changed ")));
     assert!(matches!(head.picture, HeadPicture::Kind(_)));
     let undated = head_of(&[text("a.txt")], None, &Extras::default());
@@ -170,7 +170,10 @@ fn each_badge_alone_has_its_label_tone_and_run() {
     assert_eq!(b[0].tip.as_deref(), Some("Windows marked it as downloaded"));
     assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path: path.clone() }));
     assert_eq!(badge_of(&entry, from("", true))[0].label, "From the internet");
-    assert!(badge_of(&entry, from("x.com", false)).is_empty());
+    assert_eq!(
+        badge_of(&entry, from("x.com", false)),
+        Vec::<crate::components::menus::spec::Badge>::new()
+    );
 
     let signed = |signer: Signer| Probed {
         signer: Some(signer),
@@ -205,7 +208,10 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         })
     );
     assert_eq!(badge_of(&entry, twins(1))[0].label, "1 identical copy");
-    assert!(badge_of(&entry, twins(0)).is_empty());
+    assert_eq!(
+        badge_of(&entry, twins(0)),
+        Vec::<crate::components::menus::spec::Badge>::new()
+    );
 
     let link = Probed {
         target: Some("C:\\Program Files\\App\\app.exe".into()),
@@ -447,12 +453,14 @@ fn an_archive_that_was_extracted_says_so_in_its_head_and_the_badge_opens_the_fol
         .expect("a badge");
     assert_eq!(badge.run, Run::Do(Task::OpenExtracted(folder.clone())));
     assert_eq!(badge.tip.as_deref(), Some(folder.as_str()));
-    assert!(
-        head_of(std::slice::from_ref(&zip), Some(&known(None)), &extras)
-            .badges
-            .is_empty()
+    assert_eq!(
+        head_of(std::slice::from_ref(&zip), Some(&known(None)), &extras).badges,
+        Vec::<crate::components::menus::spec::Badge>::new()
     );
-    assert!(head_of(std::slice::from_ref(&zip), None, &extras).badges.is_empty());
+    assert_eq!(
+        head_of(std::slice::from_ref(&zip), None, &extras).badges,
+        Vec::<crate::components::menus::spec::Badge>::new()
+    );
 }
 
 #[test]
@@ -490,7 +498,7 @@ fn a_folders_own_head_has_its_name_and_its_item_count() {
     let head = folder_head("Projects".into(), Some(25));
     assert_eq!((head.title.as_ref(), line(&head).as_str()), ("Projects", "25 items"));
     assert_eq!(head.picture, HeadPicture::Folder);
-    assert!(head.badges.is_empty());
+    assert_eq!(head.badges, Vec::<crate::components::menus::spec::Badge>::new());
     assert_eq!(line(&folder_head("P".into(), Some(1))), "1 item");
     assert_eq!(line(&folder_head("P".into(), None)), "");
     let _ = find(&[], "x");

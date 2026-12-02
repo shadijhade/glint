@@ -262,7 +262,7 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
             .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0) as i64 * 1000);
         // Only what Windows has: read-only when nobody may write it.
         let mode = number(&block[100..108]).unwrap_or(0o644);
-        let attrs = if mode & 0o222 == 0 { 0x1 } else { 0 };
+        let attrs = u32::from(mode & 0o222 == 0);
         let data_at = at;
         // What the entry's own header says it stores (a hard link's data is its target's).
         let stored = match kind {
@@ -463,7 +463,7 @@ mod tests {
             (Data::At { offset: 1024, size: 5 }, 5),
             "a hard link reads its target"
         );
-        assert_eq!(entries[1].item.modified, 0o14727123000 * 1000);
+        assert_eq!(entries[1].item.modified, 0o14_727_123_000 * 1000);
     }
 
     #[test]

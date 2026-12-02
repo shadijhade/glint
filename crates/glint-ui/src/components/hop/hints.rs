@@ -95,7 +95,7 @@ mod tests {
         assert_eq!(hints[..9].concat(), "asdfghjkl");
         assert!(hints[..9].iter().all(|hint| hint.len() == 1));
         let doubles: Vec<_> = hints.iter().filter(|hint| hint.len() == 2).collect();
-        assert!(!doubles.is_empty());
+        assert_ne!(doubles, Vec::<&String>::new());
         assert!(
             doubles
                 .iter()

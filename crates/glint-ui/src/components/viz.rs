@@ -213,8 +213,8 @@ mod tests {
 
     #[test]
     fn one_value_has_no_spark_points() {
-        assert!(spark_points(&[3], 44., 16.).is_empty());
-        assert!(spark_points(&[], 44., 16.).is_empty());
+        assert_eq!(spark_points(&[3], 44., 16.), Vec::<(f32, f32)>::new());
+        assert_eq!(spark_points(&[], 44., 16.), Vec::<(f32, f32)>::new());
     }
 
     #[test]

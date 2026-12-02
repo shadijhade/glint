@@ -557,7 +557,7 @@ impl RowFacts {
         let named: HashSet<String> = paths.iter().map(|path| path.to_lowercase()).collect();
         for store in self.stores.values_mut() {
             let mut touched = false;
-            for (path, read) in store.tags.iter_mut() {
+            for (path, read) in &mut store.tags {
                 if named.contains(&path.to_lowercase()) {
                     read.epoch = 0;
                     touched = true;
@@ -938,7 +938,7 @@ pub(crate) mod fake {
 
     impl Backend for Tags {
         fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
-            let fails = self.fails.lock().map(|f| *f).unwrap_or(false);
+            let fails = self.fails.lock().is_ok_and(|f| *f);
             let known = self.tags.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());

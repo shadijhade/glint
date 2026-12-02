@@ -16,6 +16,7 @@ use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -142,8 +143,8 @@ fn a_row_is_found_in_the_list_whatever_the_filter() {
 fn find_spans_ignore_case_and_count_bytes_of_the_original() {
     assert_eq!(find_spans_in_line("Hello hello HELLO", "hello"), [0..5, 6..11, 12..17]);
     assert_eq!(find_spans_in_line("aaaa", "aa"), [0..2, 2..4], "hits don't overlap");
-    assert!(find_spans_in_line("abc", "").is_empty());
-    assert!(find_spans_in_line("abc", "x").is_empty());
+    assert_eq!(find_spans_in_line("abc", ""), Vec::<Range<usize>>::new());
+    assert_eq!(find_spans_in_line("abc", "x"), Vec::<Range<usize>>::new());
     // Bytes, not UTF-16 units or characters: the é is two bytes, the U+1F600 four.
     assert_eq!(find_spans_in_line("é\u{1F600}x", "x"), [span(6, 7)]);
     assert_eq!(find_spans_in_line("é\u{1F600}x", "É"), [span(0, 2)]);
@@ -168,7 +169,7 @@ fn matching_rows_look_at_both_sides_ignoring_case() {
         "beta on the left, delta on the right: one row"
     );
     assert_eq!(matching_rows(&compare, "gam"), [2]);
-    assert!(matching_rows(&compare, "").is_empty());
+    assert_eq!(matching_rows(&compare, ""), Vec::<usize>::new());
 }
 
 #[test]
@@ -210,9 +211,9 @@ fn marks_put_finds_over_changes_and_never_overlap() {
     // Two touching changes are one run; a find alone is a find; nothing is nothing.
     assert_eq!(marks(&shaped, &[[0, 3], [3, 6]], &[]), [(0..6, Mark::Change)]);
     assert_eq!(marks(&shaped, &[], &[span(0, 3)]), [(0..3, Mark::Find)]);
-    assert!(marks(&shaped, &[], &[]).is_empty());
+    assert_eq!(marks(&shaped, &[], &[]), Vec::new());
     // An empty or backwards range, or one past the end, draws nothing wrong.
-    assert!(marks(&shaped, &[[5, 5], [9, 3]], &[]).is_empty());
+    assert_eq!(marks(&shaped, &[[5, 5], [9, 3]], &[]), Vec::new());
     assert_eq!(marks(&shaped, &[[10, 999]], &[]), [(10..17, Mark::Change)]);
     // Arabic: the second word sits at UTF-16 units 6 to 11, which are bytes 11 to 21.
     let shaped = Shaped::new("تقرير الربع");
@@ -240,7 +241,7 @@ fn a_row_of_bytes_is_hex_and_characters_with_each_bytes_place() {
         [false, true, true],
         "no byte on the other side differs"
     );
-    assert!(differing(&[], &[1]).is_empty());
+    assert_eq!(differing(&[], &[1]), Vec::<bool>::new());
 }
 
 #[test]
@@ -595,7 +596,10 @@ fn alt_down_and_alt_up_walk_the_changes(cx: &mut TestAppContext) {
 fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let a: String = (0..40).map(|i| format!("line {i}\n")).collect();
+    let a = (0..40).fold(String::new(), |mut a, i| {
+        let _ = writeln!(a, "line {i}");
+        a
+    });
     let b = a.replace("line 5\n", "LINE 5\n").replace("line 30\n", "LINE 30\n");
     let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
     let dialog = open_texts(&mut visual, &fake);
@@ -643,7 +647,10 @@ fn escape_closes_the_comparison(cx: &mut TestAppContext) {
 fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let a: String = (0..40).map(|i| format!("line {i}\n")).collect();
+    let a = (0..40).fold(String::new(), |mut a, i| {
+        let _ = writeln!(a, "line {i}");
+        a
+    });
     let b = a.replace("line 5\n", "LINE 5\n").replace("line 30\n", "LINE 30\n");
     let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
     let dialog = open_texts(&mut visual, &fake);
@@ -693,7 +700,10 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
 fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let a: String = (0..30).map(|i| format!("row {i} alpha\n")).collect();
+    let a = (0..30).fold(String::new(), |mut a, i| {
+        let _ = writeln!(a, "row {i} alpha");
+        a
+    });
     let b = a.replace("row 20 alpha", "row 20 beta alpha");
     let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
     let dialog = open_texts(&mut visual, &fake);
@@ -772,14 +782,15 @@ fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
 fn a_hundred_thousand_lines_draw_only_the_rows_on_screen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let a: String = (0..100_000)
-        .map(|i| format!("{i} the quick brown fox jumps over the lazy dog\n"))
-        .collect();
+    let a = (0..100_000).fold(String::new(), |mut a, i| {
+        let _ = writeln!(a, "{i} the quick brown fox jumps over the lazy dog");
+        a
+    });
     // A change every thousand lines.
     let mut b = String::with_capacity(a.len());
     for (i, line) in a.lines().enumerate() {
         if i % 1000 == 500 {
-            b.push_str(&format!("{i} changed: the quick brown cat\n"));
+            let _ = writeln!(b, "{i} changed: the quick brown cat");
         } else {
             b.push_str(line);
             b.push('\n');

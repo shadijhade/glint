@@ -272,9 +272,9 @@ impl Form {
     ) -> Self {
         let mut texts: [String; 4] = Default::default();
         if let Some(r) = &editing {
-            texts[Field::Name as usize] = r.name.clone();
-            texts[Field::Endpoint as usize] = r.endpoint.clone();
-            texts[Field::User as usize] = r.user.clone();
+            texts[Field::Name as usize].clone_from(&r.name);
+            texts[Field::Endpoint as usize].clone_from(&r.endpoint);
+            texts[Field::User as usize].clone_from(&r.user);
         }
         let this = Self {
             backend: backend.clone(),
@@ -1239,7 +1239,7 @@ mod tests {
         click(&mut visual, "remote-save");
         settle(&mut visual, "the attempt", |_| fake.calls().len() == 1);
         visual.run_until_parked();
-        assert!(stored(&mut visual).is_empty());
+        assert_eq!(stored(&mut visual), Vec::new());
         visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the form stays"));
     }
 
@@ -1290,7 +1290,7 @@ mod tests {
         click(&mut visual, "confirm-cancel");
         visual.run_until_parked();
         assert_eq!(stored(&mut visual).len(), 1);
-        assert!(fake.calls().is_empty());
+        assert_eq!(fake.calls(), Vec::<String>::new());
     }
 
     #[gpui_kit::test]

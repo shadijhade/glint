@@ -164,7 +164,15 @@ const HISTORY_FOLDERS: usize = 20;
 
 /// XYplorer's own colors for its first seven labels, whatever the language: Red, Orange, Yellow, Green, Blue,
 /// Purple, Grey (the places of `default_labels()`).
-const XY_COLORS: [u32; 7] = [0xFC7268, 0xF6AB46, 0xEFDC4A, 0xB5D74A, 0x5DA4FE, 0xE29CDC, 0xB5B5B5];
+const XY_COLORS: [u32; 7] = [
+    0x00FC_7268,
+    0x00F6_AB46,
+    0x00EF_DC4A,
+    0x00B5_D74A,
+    0x005D_A4FE,
+    0x00E2_9CDC,
+    0x00B5_B5B5,
+];
 
 /// The brightness (0 to 255, Rec. 709 weights) above which a color is too pale to tell a row by: a wash of it on
 /// the white sheet looks like no label. XYplorer's own palest, Yellow `EFDC4A`, is 214; `DDF4FF` is 240.
@@ -224,7 +232,7 @@ fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
         // A label of Glint's by this name, else a new one of this name while there is room, else a tag.
         let mut by_name = |plan: &mut LabelPlan, glint: &str| {
             if let Some((_, l)) = label_of(have, glint) {
-                plan.to = l.name.clone();
+                plan.to.clone_from(&l.name);
             } else if made.contains(&fold(glint)) {
                 (plan.to, plan.new, plan.color) = (glint.trim().to_string(), true, tone(*back, *text));
             } else if have.len() + made.len() < MAX_LABELS && !fold(glint).is_empty() {
@@ -235,7 +243,7 @@ fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
         if let Some((_, glint)) = pointed {
             by_name(&mut plan, glint);
         } else if let Some((_, l)) = label_of(have, name) {
-            plan.to = l.name.clone();
+            plan.to.clone_from(&l.name);
         } else if let Some((def, l)) = by_color
             .then(|| XY_COLORS.iter().position(|c| c == back))
             .flatten()
@@ -243,7 +251,7 @@ fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
             .and_then(|def| label_of(have, &def.name).map(|(_, l)| (def, l)))
         {
             plan.takes_name = l.name == def.name && !fold(name).is_empty();
-            plan.to = l.name.clone();
+            plan.to.clone_from(&l.name);
         } else {
             by_name(&mut plan, name);
         }
@@ -563,7 +571,7 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
     } else {
         let file = xyplorer::read(&bytes)?;
         plan.version = file.version;
-        plan.extras = file.extras.clone();
+        plan.extras.clone_from(&file.extras);
         let labels = file
             .labels
             .iter()
@@ -698,6 +706,7 @@ mod tests {
     use super::*;
     use glint_model::marks::Export;
     use glint_model::marks::lines::{Line, write_export};
+    use std::fmt::Write as _;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn fixture(name: &str) -> Vec<u8> {
@@ -775,7 +784,7 @@ mod tests {
             names.join(";")
         );
         for (path, label, tags) in items {
-            out += &format!("{path}|{label}|{tags}|\n");
+            let _ = writeln!(out, "{path}|{label}|{tags}|");
         }
         put(dir, "tag.dat", out.as_bytes())
     }
@@ -834,7 +843,7 @@ mod tests {
         let env = Env {
             cap: XY_MAX_BYTES,
             base_of: &|_| None,
-            serial_root: &|s| (s == 0xB2D60DFE).then(|| root.clone()),
+            serial_root: &|s| (s == 0xB2D6_0DFE).then(|| root.clone()),
             history: &no_history,
         };
         let p = plan(&file, defaults(), &env).unwrap();
@@ -894,12 +903,12 @@ mod tests {
         );
         assert_eq!(
             (p.labels[0].name.as_str(), p.labels[0].new, p.labels[0].color),
-            ("红色", false, 0xFC7268)
+            ("红色", false, 0x00FC_7268)
         );
         let sky = &p.labels[6];
         assert_eq!(
             (sky.name.as_str(), sky.to.as_str(), sky.new, sky.takes_name, sky.color),
-            ("天蓝色", "天蓝色", true, false, 0x0969DA)
+            ("天蓝色", "天蓝色", true, false, 0x0009_69DA)
         );
         assert_eq!(by_path(&p, "$Recycle.Bin").gets.label.as_deref(), Some("Red"));
         assert_eq!(
@@ -924,7 +933,7 @@ mod tests {
         let dir = folder();
         let file = tag_file(
             &dir,
-            &[("Grey", 0x123456), ("rEd", 0x654321), ("Mine", 0x111111)],
+            &[("Grey", 0x0012_3456), ("rEd", 0x0065_4321), ("Mine", 0x0011_1111)],
             &[("C:\\a", 1, ""), ("C:\\b", 2, ""), ("C:\\c", 3, "")],
         );
         let p = plan_of(&file, defaults()).unwrap();
@@ -935,12 +944,12 @@ mod tests {
         assert_eq!(p.labels[1].to, "Red");
         assert_eq!(
             (p.labels[2].to.as_str(), p.labels[2].new, p.labels[2].color),
-            ("Mine", true, 0x111111)
+            ("Mine", true, 0x0011_1111)
         );
         let mut have = default_labels();
         have[0] = Label {
             name: "Important".into(),
-            color: 0xef4444,
+            color: 0x00ef_4444,
             was: vec!["Red".into()],
         };
         let p = plan_of(&file, with_have(have.clone())).unwrap();
@@ -959,7 +968,7 @@ mod tests {
     #[test]
     fn a_label_pointed_at_none_becomes_a_tag_and_so_does_one_past_32() {
         let dir = folder();
-        let file = tag_file(&dir, &[("Mine", 0x111111)], &[("C:\\a", 1, "x")]);
+        let file = tag_file(&dir, &[("Mine", 0x0011_1111)], &[("C:\\a", 1, "x")]);
         let options = ImportOptions {
             labels: vec![("Mine".into(), String::new())],
             ..defaults()
@@ -973,7 +982,7 @@ mod tests {
         let full: Vec<Label> = (0..32)
             .map(|i| Label {
                 name: format!("L{i}"),
-                color: 0x808080,
+                color: 0x0080_8080,
                 was: Vec::new(),
             })
             .collect();
@@ -983,11 +992,11 @@ mod tests {
         let some: Vec<Label> = (0..31)
             .map(|i| Label {
                 name: format!("L{i}"),
-                color: 0x808080,
+                color: 0x0080_8080,
                 was: Vec::new(),
             })
             .collect();
-        let two = tag_file(&dir, &[("One", 0x111111), ("Two", 0x222222)], &[("C:\\a", 2, "")]);
+        let two = tag_file(&dir, &[("One", 0x0011_1111), ("Two", 0x0022_2222)], &[("C:\\a", 2, "")]);
         let p = plan_of(&two, with_have(some)).unwrap();
         assert_eq!(
             (p.labels[0].new, p.labels[1].new, p.labels[1].to.as_str()),
@@ -998,11 +1007,11 @@ mod tests {
 
     #[test]
     fn a_pale_color_is_told_by_its_text_and_yellow_is_not_pale() {
-        assert_eq!(tone(0xDDF4FF, 0x0969DA), 0x0969DA);
-        assert_eq!(tone(0xDDF4FF, 0x000000), 0xDDF4FF);
-        assert_eq!(tone(0xDDF4FF, 0xFFFFFF), 0xDDF4FF);
-        assert_eq!(tone(0xEFDC4A, 0x0969DA), 0xEFDC4A);
-        assert_eq!(tone(0xFC7268, 0x000000), 0xFC7268);
+        assert_eq!(tone(0x00DD_F4FF, 0x0009_69DA), 0x0009_69DA);
+        assert_eq!(tone(0x00DD_F4FF, 0x0000_0000), 0x00DD_F4FF);
+        assert_eq!(tone(0x00DD_F4FF, 0x00FF_FFFF), 0x00DD_F4FF);
+        assert_eq!(tone(0x00EF_DC4A, 0x0009_69DA), 0x00EF_DC4A);
+        assert_eq!(tone(0x00FC_7268, 0x0000_0000), 0x00FC_7268);
     }
 
     #[test]
@@ -1013,7 +1022,7 @@ mod tests {
         let (old_b, gone) = (text(&dir.join("old").join("b.txt")), text(&dir.join("nowhere.txt")));
         let file = tag_file(
             &dir,
-            &[("Red", 0xFC7268)],
+            &[("Red", 0x00FC_7268)],
             &[
                 (&text(&a), 1, "t"),
                 (&old_b, 0, "m"),
@@ -1082,12 +1091,12 @@ mod tests {
             labels: vec![
                 Label {
                     name: "Red".into(),
-                    color: 0xff0000,
+                    color: 0x00ff_0000,
                     was: Vec::new(),
                 },
                 Label {
                     name: "Mine".into(),
-                    color: 0x112233,
+                    color: 0x0011_2233,
                     was: Vec::new(),
                 },
             ],
@@ -1103,7 +1112,7 @@ mod tests {
         assert_eq!((p.labels[0].to.as_str(), p.labels[0].new), ("Red", false));
         assert_eq!(
             (p.labels[1].to.as_str(), p.labels[1].new, p.labels[1].color),
-            ("Mine", true, 0x112233)
+            ("Mine", true, 0x0011_2233)
         );
         // An export's lines are in name order.
         assert_eq!(Path::new(&p.items[0].path), dir.join("a.txt"));
@@ -1231,7 +1240,13 @@ mod tests {
         for i in 0..10_000 {
             let path = dir.join("files").join(format!("f{i}.txt"));
             put(&dir, &format!("files/f{i}.txt"), b"x");
-            body += &format!("{}|{}|tag{}, shared|comment {i}\r\n", text(&path), 1 + i % 2, i % 7);
+            let _ = write!(
+                body,
+                "{}|{}|tag{}, shared|comment {i}\r\n",
+                text(&path),
+                1 + i % 2,
+                i % 7
+            );
         }
         let bytes: Vec<u8> = [0xFF, 0xFE]
             .into_iter()

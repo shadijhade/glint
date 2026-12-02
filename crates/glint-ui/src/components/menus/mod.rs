@@ -271,7 +271,7 @@ impl MenuHost {
             opening: 0,
             waiting: None,
             #[cfg(test)]
-            shell_calls: Default::default(),
+            shell_calls: std::rc::Rc::default(),
         };
         host.read_lists(true, cx);
         cx.set_global(SharedHost(cx.weak_entity()));
@@ -317,7 +317,7 @@ impl MenuHost {
         if let (Some(aware), [entry]) = (aware::try_shared(cx), chosen) {
             aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
         }
-        ctx.probed = probed.clone();
+        ctx.probed.clone_from(&probed);
         // A marks file on this PC's disks offers to bring its marks in.
         let movable = !chosen.iter().any(|e| is_archived(e) || is_closed(e) || is_recycled(e));
         let extra: Vec<Node> = match (chosen, movable) {
@@ -818,15 +818,15 @@ impl MenuHost {
             ..ItemCtx::default()
         };
         let settings = state::settings(cx);
-        ctx.editor_path = settings.editor_path.clone();
+        ctx.editor_path.clone_from(&settings.editor_path);
         ctx.editor_name = editor_name(&settings.editor_path);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned = app.pinned.clone();
+            ctx.pinned.clone_from(&app.pinned);
         }
         let Some(explorer) = try_explorer(cx) else { return ctx };
         let ex = explorer.read(cx);
         if let Some(tab) = ex.pane_tab(pane) {
-            ctx.folder = tab.path.clone();
+            ctx.folder.clone_from(&tab.path);
             ctx.find = tab.find.is_some();
             ctx.archive = tab.archive().cloned();
         }
@@ -880,7 +880,7 @@ impl MenuHost {
         // What Undo would take back, said in the menu's Undo.
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned = app.pinned.clone();
+            ctx.pinned.clone_from(&app.pinned);
             // The top of a Windows share's connection (its own path) can be edited and removed.
             ctx.remote = app
                 .remotes
@@ -1124,8 +1124,10 @@ impl MenuHost {
 /// An editor's name for "Open with <name>": its file's name without ".exe".
 fn editor_name(editor_path: &str) -> String {
     let name = base_name(editor_path.trim());
-    let lower = name.to_lowercase();
-    if lower.ends_with(".exe") {
+    if std::path::Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+    {
         name.get(..name.len().saturating_sub(4)).unwrap_or(name).to_string()
     } else {
         name.to_string()

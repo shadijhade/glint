@@ -958,7 +958,7 @@ mod imp {
                     i32::try_from((16 * u64::from(dpi) + 48) / 96).unwrap_or(16)
                 };
                 if t.drawn != Some((light, size)) {
-                    let color = if light { 0x1F1F1F } else { 0xFFFFFF };
+                    let color = if light { 0x001F_1F1F } else { 0x00FF_FFFF };
                     let icons: Vec<isize> = BUTTONS
                         .iter()
                         .map(|&(_, glyph, _)| glyph_icon(glyph, size, color).map_or(0, |i| i.0 as isize))
@@ -1081,7 +1081,7 @@ mod imp {
                 let len = (GetTextFaceW(dc, Some(&mut chosen)).max(1) as usize - 1).min(chosen.len());
                 // GDI picks another font for one that isn't there: only the icon font itself will do.
                 if face.as_wide() == &chosen[..len] {
-                    SetTextColor(dc, COLORREF(0xFFFFFF));
+                    SetTextColor(dc, COLORREF(0x00FF_FFFF));
                     SetBkMode(dc, TRANSPARENT);
                     let mut rect = RECT {
                         left: 0,
@@ -1461,7 +1461,7 @@ mod tests {
     #[test]
     #[ignore = "draws on this PC's fonts"]
     fn draws_the_preview_buttons() {
-        for color in [0xFFFFFFu32, 0x1F1F1F] {
+        for color in [0x00FF_FFFF_u32, 0x001F_1F1F] {
             for &(_, glyph, _) in &BUTTONS {
                 let pixels = imp::glyph_pixels(glyph, 40, color);
                 assert!(

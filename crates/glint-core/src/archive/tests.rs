@@ -1,5 +1,6 @@
 use super::*;
 use codec::Codec;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use tree::{ENCRYPTED, IN_ARCHIVE, UNREADABLE};
@@ -361,7 +362,7 @@ fn copies_a_selection_out_with_its_folders() {
     assert_eq!(fs::read_to_string(folder.join("c.txt")).unwrap(), "CCC");
     // Two of the same name each keep theirs.
     assert_eq!(fs::read_to_string(&staged.paths[2]).unwrap(), "other");
-    assert!(staged.skipped.is_empty());
+    assert_eq!(staged.skipped, Vec::<Skipped>::new());
     assert_eq!(staged.bytes, 11);
     assert!(
         !fs::metadata(folder.join("c.txt")).unwrap().permissions().readonly(),
@@ -955,7 +956,7 @@ fn write_cab(path: &Path, folders: &[CabFolder]) {
     let mut builder = ::cab::CabinetBuilder::new();
     for (kind, files) in folders {
         let folder = builder.add_folder(*kind);
-        for (name, _) in files.iter() {
+        for (name, _) in *files {
             folder.add_file(*name);
         }
     }
@@ -1409,7 +1410,10 @@ fn opens_installer_packages_as_what_they_install() {
 
 fn sha256(bytes: &[u8]) -> String {
     use sha2::Digest;
-    sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    sha2::Sha256::digest(bytes).iter().fold(String::new(), |mut hex, b| {
+        let _ = write!(hex, "{b:02x}");
+        hex
+    })
 }
 
 /// The RAR fixtures are from libarchive's tests (BSD-licensed), made with WinRAR; 7-Zip gives the

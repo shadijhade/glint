@@ -33,6 +33,7 @@
 
 use super::Tab;
 use super::find_types::*;
+use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
 use super::types::*;
@@ -120,7 +121,7 @@ pub(super) fn find_scope(query: &str, path: &str) -> String {
         return path.to_string();
     }
     // The drive letter was checked above, so the first character is a letter.
-    let letter = typed.chars().next().map(|c| c.to_ascii_uppercase()).unwrap_or('C');
+    let letter = typed.chars().next().map_or('C', |c| c.to_ascii_uppercase());
     format!("{letter}:\\")
 }
 
@@ -401,7 +402,7 @@ impl Explorer {
             let mut progress = Progress {
                 kept,
                 pending: Vec::new(),
-                flagged: Default::default(),
+                flagged: Flagged::default(),
             };
             while let Ok(first) = stream.recv().await {
                 let mut batch = vec![first];

@@ -1487,7 +1487,7 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     // The runs line up with the text that is drawn, isolate mark and all: each one is exactly an inserted piece.
     let (shown, runs) = edit_runs(&diff.new, |edit| (edit == Edit::Inserted).then(HighlightStyle::default));
     assert!(shown.starts_with('\u{2067}'), "an Arabic name is isolated");
-    assert!(!runs.is_empty());
+    assert_ne!(runs, Vec::new());
     for (range, _) in &runs {
         assert!(shown.is_char_boundary(range.start) && shown.is_char_boundary(range.end));
     }

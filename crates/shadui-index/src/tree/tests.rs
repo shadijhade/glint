@@ -4,11 +4,12 @@ use super::arena::Kids;
 use super::builder::{Builder, parents_first};
 use super::{
     ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rank, Rec, RecordState,
-    Search, Tree, make_ref,
+    Search, Tree, UsageItem, make_ref,
 };
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-use crate::query::{Excludes, NameMatcher, fold};
+use crate::query::{Excludes, Filters, NameMatcher, fold};
 use std::collections::HashMap;
+use std::path::Path;
 
 const KB: u64 = 1024;
 
@@ -501,7 +502,7 @@ fn ranks_the_best_matches_first() {
     let matcher = NameMatcher::from_terms(vec!["report".into()]);
     let search = Search {
         matcher: &matcher,
-        filters: &Default::default(),
+        filters: &Filters::default(),
         now: 0,
         scope: ROOT,
         hidden: false,
@@ -535,7 +536,7 @@ fn ranks_the_best_matches_first() {
     );
     // No one waits for the answer any more: the scan gives up.
     assert_eq!(tree.search_until(&search, &|| false), found);
-    assert!(tree.search_until(&search, &|| true).is_empty());
+    assert_eq!(tree.search_until(&search, &|| true), Vec::<u32>::new());
 }
 
 #[test]
@@ -549,7 +550,7 @@ fn close_matches_come_closest_first() {
     let found: Vec<String> = tree
         .search(&Search {
             matcher: &matcher,
-            filters: &Default::default(),
+            filters: &Filters::default(),
             now: 0,
             scope: ROOT,
             hidden: false,
@@ -696,7 +697,7 @@ fn maps_disk_usage_level_by_level() {
             item("a.txt", 0, KB, false)
         ]
     );
-    assert!(tree.usage(22, 3, 100).0.is_empty());
+    assert_eq!(tree.usage(22, 3, 100).0, Vec::<UsageItem>::new());
 }
 
 #[test]
@@ -767,7 +768,7 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
     order.sort_by(|&a, &b| found[b].1.cmp(&found[a].1).then(a.cmp(&b)));
     let mut kept: Vec<u32> = order.iter().take(max).map(|&i| found[i].0).collect();
     // Their folders, up to the folder mapped.
-    for &id in kept.clone().iter() {
+    for &id in &kept.clone() {
         let mut up = tree.link(id).parent;
         while up != dir {
             let link = tree.recs[up as usize].first_link;
@@ -864,7 +865,14 @@ fn maps_every_hard_link_where_it_is() {
     let mut tree = sample();
     tree.set_record(40, &file(2 * KB, &[(21, "one.dll"), (30, "two.dll")]));
     let (items, _) = map(&tree, ROOT, 3, 100);
-    let dlls: Vec<_> = items.iter().filter(|i| i.0.ends_with(".dll")).collect();
+    let dlls: Vec<_> = items
+        .iter()
+        .filter(|i| {
+            Path::new(&i.0)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))
+        })
+        .collect();
     // Root, Data, Users, then Data's big.bin and two.dll, Users' me, and me's docs, one.dll, a.txt.
     assert_eq!(
         dlls,
@@ -902,8 +910,8 @@ fn orphans_and_stale_parents_are_not_found() {
     );
     // A name in NTFS metadata ($Extend is record 11).
     tree.set_record(61, &file(1, &[(11, "$Quota")]));
-    assert!(find(&tree, "stale", ROOT, true, &[]).is_empty());
-    assert!(find(&tree, "quota", ROOT, true, &[]).is_empty());
+    assert_eq!(find(&tree, "stale", ROOT, true, &[]), Vec::<String>::new());
+    assert_eq!(find(&tree, "quota", ROOT, true, &[]), Vec::<String>::new());
 }
 
 #[test]
@@ -935,7 +943,10 @@ fn a_folder_made_again_keeps_what_is_made_in_it() {
         }
         tree
     };
-    assert!(find(&apply(batch.clone()), "b.pdf", ROOT, true, &[]).is_empty());
+    assert_eq!(
+        find(&apply(batch.clone()), "b.pdf", ROOT, true, &[]),
+        Vec::<String>::new()
+    );
     let mut tree = apply(parents_first(batch));
     assert_eq!(find(&tree, "*.pdf", ROOT, true, &[]), [r"Users\me\docs\b.pdf"]);
     assert_eq!(size(&tree, 21), KB + 10 * KB);
@@ -982,8 +993,8 @@ fn builder_links_names_once_all_records_are_known() {
         find(&tree, "ext:TXT size:>100 dm:>1y", ROOT, true, &[]),
         [r"Folder\late.txt"]
     );
-    assert!(find(&tree, "size:>1kb", ROOT, true, &[]).is_empty());
-    assert!(find(&tree, "late dm:7d", ROOT, true, &[]).is_empty());
+    assert_eq!(find(&tree, "size:>1kb", ROOT, true, &[]), Vec::<String>::new());
+    assert_eq!(find(&tree, "late dm:7d", ROOT, true, &[]), Vec::<String>::new());
     assert_eq!(find(&tree, "folder:", ROOT, true, &[]), ["Folder"]);
 }
 
@@ -1093,7 +1104,7 @@ fn common_words_under_many_exclusions_cost_little() {
         let matcher = NameMatcher::from_terms(crate::query::terms(query));
         let search = Search {
             matcher: &matcher,
-            filters: &Default::default(),
+            filters: &Filters::default(),
             now: 0,
             scope: ROOT,
             hidden: false,
@@ -1207,7 +1218,7 @@ fn close_matches_cost_little_more() {
         let found = tree
             .search(&Search {
                 matcher,
-                filters: &Default::default(),
+                filters: &Filters::default(),
                 now: 0,
                 scope: ROOT,
                 hidden: false,
@@ -1252,7 +1263,7 @@ fn real_names_close_matches() {
             found = tree
                 .search(&Search {
                     matcher,
-                    filters: &Default::default(),
+                    filters: &Filters::default(),
                     now: 0,
                     scope: ROOT,
                     hidden: true,
@@ -1409,7 +1420,7 @@ fn plain_search_conditions() {
             found = pool.install(|| {
                 tree.search(&Search {
                     matcher: &matcher,
-                    filters: &Default::default(),
+                    filters: &Filters::default(),
                     now: 0,
                     scope: ROOT,
                     hidden: true,

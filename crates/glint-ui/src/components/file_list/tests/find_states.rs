@@ -124,7 +124,7 @@ fn search_skipped_folders_too_searches_without_exclusions_or_gitignore(cx: &mut 
     let call = last(&disk);
     assert_eq!(disk.finds().len(), 2);
     assert!(!call.options.respect_ignore);
-    assert!(call.options.exclude.is_empty());
+    assert_eq!(call.options.exclude, Vec::<String>::new());
     assert_eq!(call.roots, ["C:\\x"], "the same place");
 }
 
@@ -156,7 +156,7 @@ fn a_filter_that_hides_everything_offers_to_search_subfolders(cx: &mut TestAppCo
         Some(Role::Status)
     );
     assert_eq!(ui.role_of("Search subfolders too"), Some(Role::Button));
-    assert!(disk.finds().is_empty());
+    assert_eq!(disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
     ui.click_id("file-list-search-subfolders");
     let call = last(&disk);
     assert_eq!(
@@ -218,7 +218,7 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = empty_gallery(cx, None);
     ui.click_id("file-list-gallery-add-folder");
-    assert!(gallery_folders(&mut ui).is_empty());
+    assert_eq!(gallery_folders(&mut ui), Vec::<String>::new());
 }
 
 #[gpui_kit::test]

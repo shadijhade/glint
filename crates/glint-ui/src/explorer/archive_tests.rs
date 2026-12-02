@@ -354,8 +354,8 @@ fn compress_inside_an_archive_or_a_closed_folder_says_why_and_asks_nothing(cx: &
     // Nothing at all does nothing.
     h.task(cx, |e, cx| e.compress(Vec::new(), CompressFormat::Zip, None, cx));
     assert_eq!(h.notices().len(), 2);
-    assert!(h.disk.compressions().is_empty());
-    assert!(h.said().is_empty());
+    assert_eq!(h.disk.compressions(), []);
+    assert_eq!(h.said(), []);
 }
 
 #[gpui_kit::test]
@@ -500,7 +500,7 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
     // Stopping what has ended does nothing.
     h.run(cx, |e, _| e.stop_archive_work(id));
-    assert!(h.disk.stopped().is_empty());
+    assert_eq!(h.disk.stopped(), Vec::<String>::new());
 }
 
 // ---- Extract here --------------------------------------------------------------------------------------------------
@@ -635,7 +635,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     });
     // The staged copies are removed, and the archive is untouched.
     assert_eq!(h.disk.unstaged(), [format!("{STAGE_ROOT}1")]);
-    assert!(staged_names(&h.disk).is_empty());
+    assert_eq!(staged_names(&h.disk), Vec::<String>::new());
     assert_eq!(h.disk.names(ARCHIVE_DIR), ["docs", "inner.txt", "ملف.txt"]);
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }
@@ -677,8 +677,8 @@ fn copying_out_of_an_archive_that_cannot_be_extracted_copies_nothing_and_says_wh
         what: ArchiveFailure::Extract(Subject::One("inner.txt".into())),
         message: "The password doesn't open it.".into(),
     }));
-    assert!(h.disk.ops().is_empty());
-    assert!(h.disk.unstaged().is_empty());
+    assert_eq!(h.disk.ops(), []);
+    assert_eq!(h.disk.unstaged(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -725,7 +725,7 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert!(clipboard.paths.iter().all(|p| p.starts_with(STAGE_ROOT)));
     assert!(h.operations().contains(&OpNotice::OnClipboard { count: 2, cut: false }));
     // They stay until they are off the clipboard: Glint removes them itself.
-    assert!(h.disk.unstaged().is_empty());
+    assert_eq!(h.disk.unstaged(), Vec::<String>::new());
 }
 
 // ---- Dragging out of an archive ------------------------------------------------------------------------------------
@@ -867,7 +867,7 @@ fn opening_a_file_in_an_archive_extracts_a_read_only_copy_and_opens_that(cx: &mu
     // Enter on it hands the work over...
     h.task(cx, |e, cx| e.open_entry(&entry, cx));
     assert_eq!(h.handoffs(), [Handoff::ArchivedFile(Box::new(entry.clone()))]);
-    assert!(h.disk.opened().is_empty());
+    assert_eq!(h.disk.opened(), []);
     // ...and the workspace gives it back.
     h.task(cx, |e, cx| {
         e.handoff(Handoff::ArchivedFile(Box::new(entry.clone())), cx)
@@ -878,7 +878,7 @@ fn opening_a_file_in_an_archive_extracts_a_read_only_copy_and_opens_that(cx: &mu
         [(format!("{OPEN_ROOT}\\ملف.txt"), OpenHow::Default)],
         "the copy is opened, not the file in the archive"
     );
-    assert!(h.notices().is_empty());
+    assert_eq!(h.notices(), []);
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }
 
@@ -919,7 +919,7 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
             message: "The password doesn't open it.".into()
         }]
     );
-    assert!(h.disk.opened().is_empty());
+    assert_eq!(h.disk.opened(), []);
 
     h.disk.fail_open_next("No app is associated");
     h.task(cx, |e, cx| e.open_archived(&entry, cx));
@@ -935,7 +935,7 @@ fn stopping_the_read_of_an_archive_while_a_file_opens_says_nothing(cx: &mut Test
     h.disk.fail_archive_next(CallError::Cancelled);
     h.task(cx, |e, cx| e.open_archived(&entry, cx));
     assert!(h.notices().is_empty(), "{:?}", h.notices());
-    assert!(h.disk.opened().is_empty());
+    assert_eq!(h.disk.opened(), []);
 }
 
 // ---- Disk images ----------------------------------------------------------------------------------------------------
@@ -1012,7 +1012,7 @@ fn a_disk_image_mounts_when_windows_does_by_default_else_it_opens_in_its_app(cx:
     // Windows' Mount is not the default app: it opens in the app chosen for it.
     h.disk.on_open("C:\\a\\disc.iso", None);
     h.task(cx, |e, cx| e.handoff(Handoff::DiskImage("C:\\a\\disc.iso".into()), cx));
-    assert!(h.disk.mounted().is_empty());
+    assert_eq!(h.disk.mounted(), Vec::<String>::new());
 
     h.disk.set_mounts_by_default(true);
     h.task(cx, |e, cx| e.handoff(Handoff::DiskImage("C:\\a\\disc.iso".into()), cx));
@@ -1032,7 +1032,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
         h.disk.opened(),
         [(format!("{VERSION_ROOT}\\تقرير.pdf"), OpenHow::Default)]
     );
-    assert!(h.notices().is_empty());
+    assert_eq!(h.notices(), []);
 
     h.disk
         .fail_archive_next(CallError::Failed("Couldn't copy it out".into()));

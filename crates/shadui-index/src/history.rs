@@ -798,6 +798,7 @@ mod tests {
     use super::*;
     use crate::tree::RecordState;
     use crate::usn::REASON_CLOSE as CLOSE;
+    use std::fmt::Write as _;
 
     const OLD: u32 = REASON_RENAME_OLD_NAME;
     const NEW: u32 = REASON_RENAME_NEW_NAME;
@@ -859,13 +860,13 @@ mod tests {
             .map(|e| {
                 let mut line = format!("{:?} {}", e.kind, e.path);
                 if let Some(to) = &e.to {
-                    line += &format!(" → {to}");
+                    let _ = write!(line, " → {to}");
                 }
                 if let Some(was) = &e.was {
-                    line += &format!(" (was {was})");
+                    let _ = write!(line, " (was {was})");
                 }
                 if e.items > 0 {
-                    line += &format!(" +{}", e.items);
+                    let _ = write!(line, " +{}", e.items);
                 }
                 line
             })

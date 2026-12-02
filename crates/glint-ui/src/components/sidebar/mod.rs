@@ -504,7 +504,7 @@ impl Sidebar {
         // Saved searches' counts: when the searches or the drives change.
         let drives_changed = self.last_drives.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &drives));
         if saved != self.last_saved || drives_changed {
-            self.last_saved = saved.clone();
+            self.last_saved.clone_from(&saved);
             self.last_drives = Some(drives.clone());
             self.recount(cx);
         }
@@ -870,17 +870,15 @@ impl Sidebar {
         let ejecting = self.explorer.update(cx, |e, cx| e.eject(&path, cx));
         cx.spawn_in(window, async move |this, cx| {
             let result = ejecting.await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                match result {
-                    Ok(()) => {
-                        window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx);
-                        this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
-                    }
-                    Err(reason) => window.push_notification(
-                        Notification::error(reason).title(t!("Couldn't eject {name}", name = name)),
-                        cx,
-                    ),
-                };
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(()) => {
+                    window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx);
+                    this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
+                }
+                Err(reason) => window.push_notification(
+                    Notification::error(reason).title(t!("Couldn't eject {name}", name = name)),
+                    cx,
+                ),
             });
         })
         .detach();

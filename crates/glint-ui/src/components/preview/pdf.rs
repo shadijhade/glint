@@ -1827,6 +1827,7 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
+    use std::fmt::Write as _;
     use std::sync::{Mutex, PoisonError};
 
     // ---- Fakes ------------------------------------------------------------------------------------------
@@ -2083,7 +2084,7 @@ mod tests {
         );
         assert!((layout.fit_zoom(432.) - 0.5).abs() < 1e-6);
         assert_eq!(
-            layout.fit_zoom(100000.),
+            layout.fit_zoom(100_000.),
             MAX_FIT,
             "a small page isn't blown up past 400%"
         );
@@ -2130,7 +2131,7 @@ mod tests {
             ("line 4".to_string(), "not a page".to_string()),
         ];
         assert_eq!(pages_of(&lines), ["first\nsecond", "", "تقرير"]);
-        assert!(pages_of(&[]).is_empty());
+        assert_eq!(pages_of(&[]), Vec::<String>::new());
     }
 
     #[test]
@@ -2481,7 +2482,7 @@ mod tests {
             State::Failed(_)
         ));
         assert!(has(&mut visual, "Too big to preview here: open it to read it."));
-        assert!(big.tried().is_empty());
+        assert_eq!(big.tried(), Vec::new());
     }
 
     #[gpui_kit::test]
@@ -2728,15 +2729,16 @@ mod tests {
         let mut offsets = Vec::new();
         for (i, object) in objects.iter().enumerate() {
             offsets.push(pdf.len());
-            pdf += &format!("{} 0 obj\n{object}\nendobj\n", i + 1);
+            let _ = writeln!(pdf, "{} 0 obj\n{object}\nendobj", i + 1);
         }
         let xref = pdf.len();
-        pdf += &format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+        let _ = writeln!(pdf, "xref\n0 {}\n0000000000 65535 f ", objects.len() + 1);
         for offset in offsets {
-            pdf += &format!("{offset:010} 00000 n \n");
+            let _ = writeln!(pdf, "{offset:010} 00000 n ");
         }
-        pdf += &format!(
-            "trailer\n<< /Size {} /Root 1 0 R {trailer} >>\nstartxref\n{xref}\n%%EOF\n",
+        let _ = writeln!(
+            pdf,
+            "trailer\n<< /Size {} /Root 1 0 R {trailer} >>\nstartxref\n{xref}\n%%EOF",
             objects.len() + 1
         );
         pdf.into_bytes()

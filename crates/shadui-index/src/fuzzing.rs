@@ -6,7 +6,7 @@
 //! input that once failed is kept under tests/data/fuzz, with a test of its own next to the parser it broke.
 
 use crate::history::{self, History, Paths};
-use crate::query::{Excludes, NameMatcher};
+use crate::query::{Excludes, Filters, NameMatcher};
 use crate::record::{self, AttributeList, Parsed};
 use crate::snapshot::{self, Checksum};
 use crate::tree::{LINK_USED, ROOT, RecordState, Search, Tree, make_ref};
@@ -130,7 +130,7 @@ fn walk(tree: &Tree) {
     let _ = tree.resolve("a");
     let _ = tree.stats();
     if let Some(matcher) = NameMatcher::new("a") {
-        let (filters, excludes) = (Default::default(), Excludes::default());
+        let (filters, excludes) = (Filters::default(), Excludes::default());
         let found = tree.search(&Search {
             matcher: &matcher,
             filters: &filters,
@@ -330,6 +330,7 @@ mod tests {
     use super::*;
     use crate::record::tests::RecordBuilder;
     use crate::tree::FIRST_USER_RECORD;
+    use std::collections::HashSet;
     use std::path::{Path, PathBuf};
 
     /// A target's name, the entry it runs and the inputs it starts from.
@@ -338,7 +339,7 @@ mod tests {
     const IN_USE: u16 = 1;
     const DIRECTORY: u16 = 2;
     const WIN32: u8 = 1;
-    const ROOT_REF: u64 = 5 | 5 << 48;
+    const ROOT_REF: u64 = 0x5 | 5 << 48;
 
     /// A reference to [`mft_scan`]'s `i`th record, sequence 1.
     fn scanned(i: usize) -> u64 {
@@ -376,7 +377,7 @@ mod tests {
                 .std_info(1, 0)
                 .file_name(scanned(1), WIN32, "listed.bin")
                 .far_stream("glint.comment", 9000)
-                .attribute_list(&[(0x10, 50), (0x30, 61 | 1 << 48), (0x80, 62), (0x30, 50)])
+                .attribute_list(&[(0x10, 50), (0x30, 0x3d | 1 << 48), (0x80, 62), (0x30, 50)])
                 .build(),
             // An extension record: a name and a later extent of record 2's.
             RecordBuilder::new(1024, 3, IN_USE, scanned(2))
@@ -433,7 +434,7 @@ mod tests {
         name[0x41] = WIN32;
         name.extend("né.txt".encode_utf16().take(5).flat_map(u16::to_le_bytes));
         let mut list = Vec::new();
-        for (kind, reference) in [(0x30u32, 61u64 | 1 << 48), (0x80, 62), (0x10, 50)] {
+        for (kind, reference) in [(0x30u32, 0x3du64 | 1 << 48), (0x80, 62), (0x10, 50)] {
             let mut entry = [0u8; 0x20];
             entry[0..4].copy_from_slice(&kind.to_le_bytes());
             entry[4..6].copy_from_slice(&0x20u16.to_le_bytes());
@@ -539,7 +540,7 @@ mod tests {
         let mut mixed = 5i64.to_le_bytes().to_vec();
         mixed.extend(crate::usn::tests::record(
             1,
-            40 | 1 << 48,
+            0x28 | 1 << 48,
             ROOT_REF,
             usn::REASON_FILE_CREATE,
             "v2.txt",
@@ -661,7 +662,7 @@ mod tests {
             comment: comment.into(),
         };
         let marks = HashMap::from([(40, marked("Red", "work\nhome", "")), (41, marked("", "", "né"))]);
-        let far = std::collections::HashSet::from([41, 99]);
+        let far = HashSet::from([41, 99]);
         let mut tags = b"GLINTTAG".to_vec();
         tags.extend(2u64.to_le_bytes());
         for (n, text) in [(40u32, "work\nhome"), (41, "é")] {
@@ -671,7 +672,7 @@ mod tests {
         }
         vec![
             crate::engine::encode_marks(&marks, &far),
-            crate::engine::encode_marks(&HashMap::new(), &Default::default()),
+            crate::engine::encode_marks(&HashMap::new(), &HashSet::default()),
             tags,
         ]
     }

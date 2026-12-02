@@ -12,6 +12,7 @@ use crate::store::SearchOptions;
 use crate::text::replace_text;
 use proptest::prelude::*;
 use std::cmp::Ordering;
+use std::fmt::Write as _;
 
 /// Text as paths, names and searches are: Windows' separators and starts of paths, the filters' signs, and letters of
 /// one to four bytes, among them some whose lower case has another length, marks that join the letter before them, and
@@ -129,7 +130,10 @@ proptest! {
 
     #[test]
     fn percent_decoding_undoes_encoding(text in any_text()) {
-        let encoded: String = text.bytes().map(|byte| format!("%{byte:02x}")).collect();
+        let encoded = text.bytes().fold(String::new(), |mut encoded, byte| {
+            let _ = write!(encoded, "%{byte:02x}");
+            encoded
+        });
         prop_assert_eq!(percent_decode(&encoded), text.as_bytes());
         let plain = text.replace('%', "");
         prop_assert_eq!(percent_decode(&plain), plain.as_bytes());

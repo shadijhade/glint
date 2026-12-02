@@ -665,7 +665,7 @@ pub(crate) mod tests {
 
     fn marked_record(build: impl FnOnce(&mut RecordBuilder)) -> Parsed {
         let mut b = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0);
-        b.file_name(5 | 5 << 48, NAMESPACE_WIN32, "m.txt").data(b"x");
+        b.file_name(0x5 | 5 << 48, NAMESPACE_WIN32, "m.txt").data(b"x");
         build(&mut b);
         parse(&mut b.build(), true).unwrap()
     }
@@ -738,9 +738,9 @@ pub(crate) mod tests {
         // 0x40000 (extended attributes) is NTFS-internal and must not read as "recall on open".
         let mut record = RecordBuilder::new(1024, 7, RECORD_IN_USE, 0)
             .std_info(133_000_000_000_000_000, 0x0040_0022 | 0x0004_0000)
-            .file_name(5 | 5 << 48, NAMESPACE_WIN32, "Long file name.txt")
-            .file_name(5 | 5 << 48, NAMESPACE_DOS, "LONGFI~1.TXT")
-            .file_name(40 | 2 << 48, NAMESPACE_POSIX, "a much longer hard link name.txt")
+            .file_name(0x5 | 5 << 48, NAMESPACE_WIN32, "Long file name.txt")
+            .file_name(0x5 | 5 << 48, NAMESPACE_DOS, "LONGFI~1.TXT")
+            .file_name(0x28 | 2 << 48, NAMESPACE_POSIX, "a much longer hard link name.txt")
             .data(b"hello")
             .build();
         // The last name spans the first 512-byte fixup boundary: it decodes because fixups go first.
@@ -755,8 +755,8 @@ pub(crate) mod tests {
         assert_eq!(
             names,
             [
-                (5 | 5 << 48, "Long file name.txt"),
-                (40 | 2 << 48, "a much longer hard link name.txt")
+                (0x5 | 5 << 48, "Long file name.txt"),
+                (0x28 | 2 << 48, "a much longer hard link name.txt")
             ]
         );
     }
@@ -789,7 +789,7 @@ pub(crate) mod tests {
     fn name_value(namespace: u8, name: &str) -> Vec<u8> {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut value = vec![0u8; 0x42 + 2 * units.len()];
-        value[0..8].copy_from_slice(&(5u64 | 5 << 48).to_le_bytes());
+        value[0..8].copy_from_slice(&(0x5u64 | 5 << 48).to_le_bytes());
         value[0x40] = units.len() as u8;
         value[0x41] = namespace;
         for (i, u) in units.iter().enumerate() {
@@ -850,11 +850,14 @@ pub(crate) mod tests {
             .build();
         assert_eq!(parse(&mut record, true).unwrap().size, Some(4_700_000_000));
         // A later extent (in an extension record) says nothing about the size.
-        let mut extension = RecordBuilder::new(1024, 3, RECORD_IN_USE, 77 | 1 << 48)
+        let mut extension = RecordBuilder::new(1024, 3, RECORD_IN_USE, 0x4d | 1 << 48)
             .data_runs("", 16, 0, &runs)
             .build();
         let parsed = parse(&mut extension, true).unwrap();
-        assert_eq!((parsed.base, parsed.size, parsed.modified), (77 | 1 << 48, None, None));
+        assert_eq!(
+            (parsed.base, parsed.size, parsed.modified),
+            (0x4d | 1 << 48, None, None)
+        );
     }
 
     #[test]
@@ -894,7 +897,7 @@ pub(crate) mod tests {
             .std_info(1, 0)
             .attribute_list(&[
                 (ATTR_STANDARD_INFORMATION, 50),
-                (ATTR_FILE_NAME, 61 | 1 << 48),
+                (ATTR_FILE_NAME, 0x3d | 1 << 48),
                 (ATTR_DATA, 62),
                 (ATTR_DATA, 62),
                 (ATTR_FILE_NAME, 50),
@@ -1019,11 +1022,11 @@ pub(crate) mod tests {
                 RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
                     .std_info(133_000_000_000_000_000, 0x20)
                     .file_name(
-                        5 | 5 << 48,
+                        0x5 | 5 << 48,
                         NAMESPACE_WIN32,
                         &format!("A fairly long file name number {i}.txt"),
                     )
-                    .file_name(5 | 5 << 48, NAMESPACE_DOS, &format!("AFAIRL~{i}.TXT"))
+                    .file_name(0x5 | 5 << 48, NAMESPACE_DOS, &format!("AFAIRL~{i}.TXT"))
                     .data(b"hello")
                     .build()
             })

@@ -443,9 +443,9 @@ impl ThisPc {
     fn reveal(&self, index: usize) {
         let known = self.known.len();
         let tile = if index < known {
-            self.folder_bounds.borrow().get(index).cloned()
+            self.folder_bounds.borrow().get(index).copied()
         } else {
-            self.drive_bounds.borrow().get(index - known).cloned()
+            self.drive_bounds.borrow().get(index - known).copied()
         };
         let Some(tile) = tile else {
             return;

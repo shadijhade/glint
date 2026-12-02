@@ -878,7 +878,7 @@ impl Explorer {
     pub fn watch_server(&mut self, id: TabId, path: String, cx: &mut Context<Self>) {
         thread_local! {
             /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough).
-            static WATCHED: std::cell::RefCell<HashSet<TabId>> = Default::default();
+            static WATCHED: std::cell::RefCell<HashSet<TabId>> = std::cell::RefCell::default();
         }
         if !WATCHED.with(|w| w.borrow_mut().insert(id)) {
             return;
@@ -1227,7 +1227,10 @@ mod tests {
         );
         // The path as the listing spells it, in the order asked.
         assert_eq!(found, ["C:\\Docs\\Report.TXT", "C:\\Docs\\other.txt"]);
-        assert!(match_selection(&entries, &["C:\\Docs\\missing.txt".into()]).is_empty());
+        assert_eq!(
+            match_selection(&entries, &["C:\\Docs\\missing.txt".into()]),
+            Vec::<String>::new()
+        );
     }
 
     #[test]

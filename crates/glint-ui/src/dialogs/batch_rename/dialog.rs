@@ -667,8 +667,8 @@ impl BatchRenameDialog {
         mono: &SharedString,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let first_from = items.first().map(|i| i.name.as_str()).unwrap_or("");
-        let second_from = items.get(self.second_row).map(|i| i.name.as_str()).unwrap_or("");
+        let first_from = items.first().map_or("", |i| i.name.as_str());
+        let second_from = items.get(self.second_row).map_or("", |i| i.name.as_str());
         let has_edit = examples
             .iter()
             .any(|(&idx, to)| items.get(idx).is_some_and(|it| !to.is_empty() && *to != it.name));

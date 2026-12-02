@@ -373,7 +373,7 @@ mod tests {
         let entries = [folder("C:\\", "Downloads"), folder("C:\\", "Documents")];
         assert_eq!(names(&in_dir("C:\\Dowloads", &entries)), ["Downloads"]);
         // "dwn" is too short to forgive anything, and nothing contains it.
-        assert!(in_dir("C:\\dwn", &entries).is_empty());
+        assert_eq!(in_dir("C:\\dwn", &entries), Vec::<Suggestion>::new());
     }
 
     #[test]
@@ -446,15 +446,15 @@ mod tests {
         assert_eq!(items[0].look, Look::Known(KnownId::Downloads));
         // Nothing typed offers nothing.
         let typed = split_typed("");
-        assert!(
+        assert_eq!(
             suggest(&Ask {
                 typed: &typed,
                 entries: None,
                 drives: &drives,
                 known: &known,
                 show_hidden: false
-            })
-            .is_empty()
+            }),
+            Vec::<Suggestion>::new()
         );
     }
 

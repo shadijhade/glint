@@ -504,7 +504,7 @@ impl DataTree {
             rows: Arc::new(Vec::new()),
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
-            height: Default::default(),
+            height: std::rc::Rc::default(),
             started: Instant::now(),
             generation: 0,
             _task: Task::ready(()),
@@ -1299,7 +1299,7 @@ impl TableViewer {
         if let TableLoad::Ready { grid, .. } = &self.load {
             grid.update(cx, |grid, cx| {
                 let delegate = grid.delegate_mut();
-                delegate.query = query.clone();
+                delegate.query.clone_from(&query);
                 delegate.order = shown_rows(&delegate.table, &query, delegate.sort);
                 grid.refresh(cx);
                 cx.notify();
@@ -1999,7 +1999,10 @@ mod tests {
         ready_tree(&view, &mut visual);
         assert_eq!(rows_of(&view, &visual).len(), 502);
         let more = format!("{} more… (show {})", format_count(700), format_count(500));
-        assert!(view.read_with(&visual, |v, _| v.row_texts().last().cloned()) == Some(more));
+        assert_eq!(
+            view.read_with(&visual, |v, _| v.row_texts().last().cloned()),
+            Some(more)
+        );
         view.update_in(&mut visual, |v, _, cx| v.more("0:.\u{0}more", cx));
         assert_eq!(rows_of(&view, &visual).len(), 1 + 1000 + 1);
     }
@@ -2030,7 +2033,7 @@ mod tests {
             &mut visual,
             "This file can't be read as JSON: expected value at line 1 column 2"
         ));
-        assert!(rows_of(&view, &visual).is_empty());
+        assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
         // A file too big for the tree, said the way glint-core says it.
         let (source, _, _) = fake(Err("This file is over 64 MB, too big for the tree.".into()), no_table());
@@ -2047,7 +2050,7 @@ mod tests {
         let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
         ready_tree(&view, &mut visual);
         visual.update(|window, cx| view.update(cx, |v, cx| v.run(" .tags[] ", window, cx)));
-        settle(&mut visual, |_| asked.lock().map(|a| a.len()).unwrap_or(0) == 2);
+        settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) == 2);
         assert_eq!(
             asked.lock().ok().and_then(|a| a.last().cloned()),
             Some(("C:\\data\\project.json".to_string(), ".tags[]".to_string()))
@@ -2056,7 +2059,7 @@ mod tests {
         assert!(has(&mut visual, "1 value · jaq in 1.2 ms") || has(&mut visual, "1 value · jaq in 1.3 ms"));
         // An empty filter is the file as it is.
         visual.update(|window, cx| view.update(cx, |v, cx| v.run("", window, cx)));
-        settle(&mut visual, |_| asked.lock().map(|a| a.len()).unwrap_or(0) == 3);
+        settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) == 3);
         assert_eq!(
             asked.lock().ok().and_then(|a| a.last().map(|l| l.1.clone())).as_deref(),
             Some(".")

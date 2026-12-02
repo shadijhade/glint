@@ -244,7 +244,7 @@ fn the_search_bar_while_it_runs_has_a_spinner_and_stop_ends_the_search(cx: &mut 
         assert!(rig.has(0, label), "{label}: {:?}", rig.labels(0));
     }
     // Stop asks the source to end this tab's search.
-    assert!(rig.disk.cancelled().is_empty());
+    assert_eq!(rig.disk.cancelled(), Vec::<String>::new());
     rig.click(("pane-search-stop", 0));
     assert_eq!(rig.disk.cancelled(), ["tab1"]);
     // The stream's last words end the run: the spinner and Stop go.
@@ -395,7 +395,7 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
     // The folder compares ignoring case, as the sidebar's own list does.
     assert!(matches!(rig.bar(0), Bar::Search(SearchInfo { saved: true, .. })));
     rig.click(("pane-search-save", 0));
-    assert!(rig.saved().is_empty());
+    assert_eq!(rig.saved(), Vec::<glint_model::store::SavedSearch>::new());
     assert!(rig.has(0, "Save"));
 }
 

@@ -672,7 +672,7 @@ fn the_bars_mirror_in_arabic_and_their_words_are_translated_where_the_catalog_ha
     rig.go(1, "C:\\تقارير");
     assert!(matches!(rig.bar(0), Bar::Compare(_)));
     let arabic = rig.labels(0);
-    assert!(!arabic.is_empty());
+    assert_ne!(arabic, Vec::<String>::new());
     testing::set_rtl(false);
 }
 

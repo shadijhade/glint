@@ -481,12 +481,12 @@ mod tests {
         press(&mut visual, "enter");
         assert_eq!(text(&mut visual, &view), "first\n");
         assert!(is_open(&mut visual));
-        assert!(fake.asked().is_empty());
+        assert_eq!(fake.asked(), Vec::new());
         press(&mut visual, "escape");
         assert!(!is_open(&mut visual));
         std::thread::sleep(Duration::from_millis(20));
         visual.run_until_parked();
-        assert!(fake.asked().is_empty());
+        assert_eq!(fake.asked(), Vec::new());
     }
 
     #[gpui_kit::test]
@@ -526,7 +526,7 @@ mod tests {
         assert!(!is_open(&mut visual), "an untouched save just closes");
         std::thread::sleep(Duration::from_millis(20));
         visual.run_until_parked();
-        assert!(fake.asked().is_empty());
+        assert_eq!(fake.asked(), Vec::new());
     }
 
     #[gpui_kit::test]
@@ -561,7 +561,7 @@ mod tests {
         visual.update(|window, _| assert_eq!(window.find("comment-save").disabled(), Some(true)));
         press(&mut visual, "ctrl-enter");
         assert!(is_open(&mut visual), "a refused save leaves the dialog as it is");
-        assert!(fake.asked().is_empty());
+        assert_eq!(fake.asked(), Vec::new());
         set(&mut visual, big.clone());
         assert!(has(&mut visual, "64 KB of 64 KB"));
         visual.update(|window, _| assert_ne!(window.find("comment-save").disabled(), Some(true)));

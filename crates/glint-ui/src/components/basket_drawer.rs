@@ -467,8 +467,7 @@ impl BasketDrawer {
                 let shown = self
                     .entries
                     .get(&path)
-                    .map(|e| e.name.clone())
-                    .unwrap_or_else(|| base_name(&path).to_string());
+                    .map_or_else(|| base_name(&path).to_string(), |e| e.name.clone());
                 let place = parent_path(&path);
                 let facts = match self.entries.get(&path) {
                     Some(e) if !e.dir => format!("{} · {}", format_size(e.size), place),

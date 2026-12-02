@@ -460,7 +460,7 @@ pub fn run_tool(
             .map(str::trim)
             .filter(|l| !l.is_empty())
             .collect();
-        let tail = last.iter().rev().take(2).rev().cloned().collect::<Vec<_>>().join(" · ");
+        let tail = last.iter().rev().take(2).rev().copied().collect::<Vec<_>>().join(" · ");
         return Err(if tail.is_empty() {
             ToolError::Exit {
                 name: name.to_string(),
@@ -486,8 +486,7 @@ pub fn hide(folder: &Path) {
 pub fn renamed(folder: &Path, path: &Path, ext: &str) -> PathBuf {
     let stem = path
         .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "file".into());
+        .map_or_else(|| "file".into(), |s| s.to_string_lossy().into_owned());
     folder.join(format!("{stem}.{ext}"))
 }
 

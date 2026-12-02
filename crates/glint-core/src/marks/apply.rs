@@ -171,7 +171,7 @@ fn save(data: &Path, memory: &Memory) {
 fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, Item>, forget: &[String]) {
     let meta = std::fs::metadata(&plan.source).ok();
     let s = memory.sources.entry(path_key(&plan.source)).or_default();
-    s.path = plan.source.clone();
+    s.path.clone_from(&plan.source);
     s.modified = meta.as_ref().map_or(plan.changed, stamp);
     s.size = meta.as_ref().map_or(0, Metadata::len);
     s.at = now_ms();
@@ -1289,7 +1289,7 @@ mod tests {
         let before = glint_model::marks::default_labels();
         let new = LabelPlan {
             name: "天蓝色".into(),
-            color: 0x0ea5e9,
+            color: 0x000e_a5e9,
             to: "天蓝色".into(),
             new: true,
             takes_name: false,

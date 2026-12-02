@@ -1208,7 +1208,7 @@ mod tests {
         let (source, reads, copies) = fake(300, counting);
         let (view, mut visual) = open(cx, "C:\\backup\\old.zip", source);
         ready(&view, &mut visual);
-        assert!(copies.lock().map(|c| c.is_empty()).unwrap_or(false));
+        assert!(copies.lock().is_ok_and(|c| c.is_empty()));
         assert_eq!(
             reads.lock().ok().and_then(|r| r.first().cloned()).as_deref(),
             Some("C:\\backup\\old.zip")

@@ -244,7 +244,7 @@ fn shape(
             if next - glyph.x < 1. {
                 continue;
             }
-            let x = px((glyph.x + next) / 2. - row.left);
+            let x = px(f32::midpoint(glyph.x, next) - row.left);
             clicks.push((
                 row_ix,
                 glyph.index,
@@ -646,7 +646,7 @@ fn a_click_on_a_glyph_finds_its_character() {
         &paragraphs().mixed,
         &paragraphs().english_with_arabic,
     ] {
-        assert!(!shaped.clicks.is_empty());
+        assert_ne!(shaped.clicks.len(), 0);
         for (row, glyph_index, found, closest) in &shaped.clicks {
             assert_eq!(
                 found,

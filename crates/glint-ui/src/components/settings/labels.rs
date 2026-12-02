@@ -44,25 +44,35 @@ const MAX_NAME: usize = 64;
 /// The twelve colors a label can be given: today's seven (Tailwind's 500s, as the color tags are) and five more.
 /// A fixed palette: there is no free color.
 pub const PALETTE: [u32; 12] = [
-    0xef4444, 0xf97316, 0xeab308, 0x22c55e, 0x3b82f6, 0xa855f7, 0x9ca3af, 0x14b8a6, 0x0ea5e9, 0xec4899, 0x84cc16,
-    0xb45309,
+    0x00ef_4444,
+    0x00f9_7316,
+    0x00ea_b308,
+    0x0022_c55e,
+    0x003b_82f6,
+    0x00a8_55f7,
+    0x009c_a3af,
+    0x0014_b8a6,
+    0x000e_a5e9,
+    0x00ec_4899,
+    0x0084_cc16,
+    0x00b4_5309,
 ];
 
 /// What a palette color is called, for the button that chooses it.
 pub fn color_name(color: u32) -> SharedString {
     match color {
-        0xef4444 => t!("Red"),
-        0xf97316 => t!("Orange"),
-        0xeab308 => t!("Yellow"),
-        0x22c55e => t!("Green"),
-        0x3b82f6 => t!("Blue"),
-        0xa855f7 => t!("Purple"),
-        0x9ca3af => t!("Gray"),
-        0x14b8a6 => t!("Teal"),
-        0x0ea5e9 => t!("Sky"),
-        0xec4899 => t!("Pink"),
-        0x84cc16 => t!("Lime"),
-        0xb45309 => t!("Brown"),
+        0x00ef_4444 => t!("Red"),
+        0x00f9_7316 => t!("Orange"),
+        0x00ea_b308 => t!("Yellow"),
+        0x0022_c55e => t!("Green"),
+        0x003b_82f6 => t!("Blue"),
+        0x00a8_55f7 => t!("Purple"),
+        0x009c_a3af => t!("Gray"),
+        0x0014_b8a6 => t!("Teal"),
+        0x000e_a5e9 => t!("Sky"),
+        0x00ec_4899 => t!("Pink"),
+        0x0084_cc16 => t!("Lime"),
+        0x00b4_5309 => t!("Brown"),
         _ => t!("Another color"),
     }
 }
@@ -685,7 +695,7 @@ mod tests {
         let back = rename(&renamed, 0, "Red").unwrap();
         assert_eq!((back[0].name.as_str(), back[0].was.is_empty()), ("Red", true));
         // Only the case: still the one label, and nothing to remember.
-        assert!(rename(&seven, 0, "red").unwrap()[0].was.is_empty());
+        assert_eq!(rename(&seven, 0, "red").unwrap()[0].was, Vec::<String>::new());
     }
 
     #[test]

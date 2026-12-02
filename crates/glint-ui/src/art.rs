@@ -392,12 +392,13 @@ pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
             bgra.extend_from_slice(&[b, g, r, byte(strong * lit(x, y))]);
         }
     }
-    let image = image::RgbaImage::from_raw(LIGHT_W as u32, LIGHT_H as u32, bgra)
-        .map(|buffer| Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
-        .unwrap_or_else(|| {
+    let image = image::RgbaImage::from_raw(LIGHT_W as u32, LIGHT_H as u32, bgra).map_or_else(
+        || {
             // The buffer is exactly width x height x 4 bytes, so this isn't reached; an empty picture if it were.
             Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(1, 1))]))
-        });
+        },
+        |buffer| Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])),
+    );
     LIGHTS.with(|lights| lights.borrow_mut().insert((step, dark, rtl), image.clone()));
     image
 }

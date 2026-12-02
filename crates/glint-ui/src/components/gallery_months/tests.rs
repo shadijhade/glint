@@ -112,7 +112,7 @@ fn a_year_gets_a_heading_before_its_first_month() {
             Line::Month(2)
         ]
     );
-    assert!(lines_of(&[]).is_empty());
+    assert_eq!(lines_of(&[]), Vec::<crate::components::gallery_months::Line>::new());
 }
 
 #[test]

@@ -56,7 +56,7 @@ fn folder_sizes_measures_each_subfolder_and_the_total(cx: &mut TestAppContext) {
         assert_eq!((line.engine, line.total), ("pdu", 5257));
     });
     assert!(h.sizes_events() >= 2, "started and done were both told");
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
 }
 
 #[gpui_kit::test]
@@ -116,7 +116,7 @@ fn a_folder_has_no_sizes_where_it_is_not_a_folder_on_disk(cx: &mut TestAppContex
     assert!(h.disk.size_calls().is_empty(), "This PC has no subfolders to measure");
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     h.run(cx, Explorer::calc_sizes);
-    assert!(h.disk.size_calls().is_empty());
+    assert_eq!(h.disk.size_calls(), []);
 }
 
 #[gpui_kit::test]
@@ -126,7 +126,7 @@ fn a_folder_the_index_has_shows_its_sizes_as_it_opens_and_after_each_refresh(cx:
     h.disk.set_indexed("C:\\a");
     // The index is not known to be ready: nothing is asked.
     assert!(h.go(cx, "C:\\a"));
-    assert!(h.disk.size_calls().is_empty());
+    assert_eq!(h.disk.size_calls(), []);
 
     h.run(cx, |e, cx| {
         e.set_search_index(
@@ -158,7 +158,7 @@ fn a_folder_the_index_has_shows_its_sizes_as_it_opens_and_after_each_refresh(cx:
     h.task(cx, |e, cx| e.reload(None, cx));
     let asked: Vec<String> = h.disk.size_calls().into_iter().map(|c| c.path).collect();
     assert_eq!(asked, ["C:\\a", "C:\\b", "C:\\b"]);
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
 }
 
 #[gpui_kit::test]
@@ -179,7 +179,7 @@ fn an_index_that_cannot_answer_is_not_a_failure_and_shows_nothing(cx: &mut TestA
     assert!(h.go(cx, "C:\\a"));
     assert_eq!(h.disk.size_calls().len(), 1);
     assert!(h.read(cx, |e| e.size_run("C:\\a").is_none()));
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
 }
 
 #[gpui_kit::test]
@@ -305,5 +305,5 @@ fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppConte
     cx.executor().advance_clock(Duration::from_millis(10));
     cx.run_until_parked();
     h.read(cx, |e| assert!(!e.is_sizing()));
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
 }

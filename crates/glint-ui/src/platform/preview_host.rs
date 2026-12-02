@@ -1130,7 +1130,7 @@ mod tests {
             RegisterClassW(&raw const wc);
             register_class();
             CreateWindowExW(
-                Default::default(),
+                windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
                 class,
                 w!("owner"),
                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,

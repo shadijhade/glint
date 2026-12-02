@@ -160,7 +160,7 @@ fn a_file_on_disk_opens_with_its_app_and_a_shortcut_to_a_folder_opens_that_folde
     h.disk.on_open(REPORT, None);
     h.task(cx, |e, cx| e.open_on_disk(REPORT, OpenHow::Default, cx));
     assert_eq!(h.path(cx), "C:\\a", "the file's app opened it, the tab stayed");
-    assert!(h.notices().is_empty());
+    assert_eq!(h.notices(), []);
 
     h.disk.on_open("C:\\a\\one.txt", Some("C:\\b"));
     h.task(cx, |e, cx| e.open_on_disk("C:\\a\\one.txt", OpenHow::Default, cx));
@@ -183,7 +183,7 @@ fn the_editor_and_the_app_picker_open_a_file_and_say_why_when_they_cannot(cx: &m
             (REPORT.to_string(), OpenHow::Picker),
         ]
     );
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
 
     h.disk.fail_open_next("The editor isn't there");
     h.task(cx, |e, cx| {
@@ -359,7 +359,7 @@ fn rotating_turns_each_picture_says_nothing_when_all_turned_and_reads_the_folder
             ("C:\\a\\pic.jpg".to_string(), false),
         ]
     );
-    assert!(h.said().is_empty());
+    assert_eq!(h.said(), []);
     assert_eq!(h.listed("C:\\a"), before + 2);
 }
 

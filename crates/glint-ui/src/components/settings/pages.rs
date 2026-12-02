@@ -423,7 +423,7 @@ mod tests {
         assert!(labels("hid").contains(&"Show hidden items"));
         assert!(labels("index drives").contains(&"Instant search"));
         assert!(labels("").is_empty() && labels("   ").is_empty());
-        assert!(labels("zzzz").is_empty());
+        assert_eq!(labels("zzzz"), Vec::<&str>::new());
         // A word that names an entry outranks one that's only among its other words.
         let shortcut = labels("shortcut");
         assert_eq!(shortcut.first(), Some(&"Shortcut"));

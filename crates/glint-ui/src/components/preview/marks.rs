@@ -369,7 +369,7 @@ impl MarksBlock {
             return;
         }
         self.too_big = false;
-        self.baseline = text.clone();
+        self.baseline.clone_from(&text);
         let change = Change::Comment((!text.trim().is_empty()).then_some(text));
         set_marks(window, cx, self.paths.clone(), change);
     }
@@ -943,7 +943,7 @@ mod tests {
         env.press("escape");
         assert_eq!(env.comment(), "LACP");
         env.leave();
-        assert!(env.rec.sets().is_empty());
+        assert_eq!(env.rec.sets(), Vec::new());
         let focused = env.visual.update(|window, cx| {
             let block = env.block.read(cx);
             block.focus.is_focused(window) || block.focus.contains_focused(window, cx)
@@ -971,7 +971,7 @@ mod tests {
         let long = "x".repeat(COMMENT_CAP + 1);
         env.set_comment(&long);
         env.leave();
-        assert!(env.rec.sets().is_empty());
+        assert_eq!(env.rec.sets(), Vec::new());
         assert!(env.has("A comment can be 64 KB at most"));
         assert_eq!(env.comment().len(), long.len(), "the text is kept");
     }
@@ -1000,7 +1000,7 @@ mod tests {
         // Untouched, left: nothing is saved.
         env.type_comment("");
         env.leave();
-        assert!(env.rec.sets().is_empty());
+        assert_eq!(env.rec.sets(), Vec::new());
         env.type_comment("same");
         env.leave();
         env.sets_reach(1);

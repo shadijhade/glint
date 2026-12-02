@@ -853,7 +853,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
     let mut w = world(cx, "tags-recent");
     // Instant search is off (its answer is an error) and nothing was tagged yet: no section at all.
     w.cx.run_until_parked();
-    assert!(w.tag_rows().is_empty());
+    assert_eq!(w.tag_rows(), Vec::<(String, Option<u64>)>::new());
     assert!(!w.names().contains(&"# Tags".to_string()));
     // Tagging something makes the tag recent, and the sidebar lists it without a count.
     w.cx.update(|window, cx| {
@@ -977,9 +977,9 @@ fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_tag_name
     let _guard = testing::lock();
     let mut w = world(cx, "labels-counts");
     w.set_labels(vec![
-        mark_label("Important", 0xef4444, &["Red"]),
-        mark_label("Later", 0x3b82f6, &[]),
-        mark_label("ضريبة", 0x22c55e, &[]),
+        mark_label("Important", 0x00ef_4444, &["Red"]),
+        mark_label("Later", 0x003b_82f6, &[]),
+        mark_label("ضريبة", 0x0022_c55e, &[]),
     ]);
     // Important has 3 under its name and 5 under the one it was; Later has none but a 0.16 tag of its name has 2.
     w.count_marks(
@@ -1028,7 +1028,7 @@ fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_n
     assert_eq!(w.label_rows()[0], ("Red".to_string(), Some(6)));
     // No label in Settings: no section, no title.
     w.set_labels(Vec::new());
-    assert!(w.label_rows().is_empty());
+    assert_eq!(w.label_rows(), Vec::<(String, Option<u64>)>::new());
     assert!(!w.names().contains(&"# Labels".to_string()));
 }
 
@@ -1037,8 +1037,8 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
     let _guard = testing::lock();
     let mut w = world(cx, "labels-press");
     w.set_labels(vec![
-        mark_label("Important", 0xef4444, &[]),
-        mark_label("Later", 0x3b82f6, &[]),
+        mark_label("Important", 0x00ef_4444, &[]),
+        mark_label("Later", 0x003b_82f6, &[]),
     ]);
     w.count_marks(&[("Important", 3)], &[]);
     w.settle(|w| w.label_rows()[0].1 == Some(3));
@@ -1071,7 +1071,7 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
 fn the_mirrored_rows_of_a_label_and_a_tag_with_arabic_names_still_fill_the_sidebar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "labels-arabic");
-    w.set_labels(vec![mark_label("مهم", 0xef4444, &[])]);
+    w.set_labels(vec![mark_label("مهم", 0x00ef_4444, &[])]);
     w.count_marks(&[("مهم", 2)], &[("ضريبة", 4)]);
     w.settle(|w| w.label_rows() == [("مهم".to_string(), Some(2))] && w.tag_rows().len() == 1);
     let label_ix = w.row_of("l:مهم".to_string());
@@ -1180,7 +1180,7 @@ fn take_off_every_file_asks_with_the_number_and_yes_takes_the_tag_off_those_path
     w.click("Cancel");
     w.cx.run_until_parked();
     assert!(!w.dialog_open());
-    assert!(w.sets().is_empty());
+    assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
     // Yes: the tag comes off every path the source gave, as one change.
     w.open_tag_menu_by_key("Work");
     w.click("Take off every file…");
@@ -1238,7 +1238,7 @@ fn while_the_files_with_a_tag_are_being_found_both_dialogs_say_so_and_their_butt
         assert!(!w.dialog_open());
     }
     *w.fakes.tagged_hold.lock().unwrap() = None;
-    assert!(w.sets().is_empty());
+    assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
 }
 
 #[gpui_kit::test]
@@ -1260,14 +1260,14 @@ fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppConte
             assert!(!w.dialog_open(), "{found:?}: {row} opened nothing");
         }
     }
-    assert!(w.sets().is_empty());
+    assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
 }
 
 #[gpui_kit::test]
 fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "labels-changed");
-    w.set_labels(vec![mark_label("Important", 0xef4444, &[])]);
+    w.set_labels(vec![mark_label("Important", 0x00ef_4444, &[])]);
     w.count_marks(&[("Important", 1)], &[]);
     w.settle(|w| w.label_rows() == [("Important".to_string(), Some(1))]);
     // Something was marked: the index now counts more, and TagsChanged makes the sidebar ask again.
@@ -1458,7 +1458,7 @@ fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut Test
     let on_button =
         w.cx.update(|window, cx| sidebar.read(cx).eject_focus.values().any(|h| h.is_focused(window)));
     assert!(on_button, "Tab reaches the eject button");
-    assert!(w.disk.ejected().is_empty());
+    assert_eq!(w.disk.ejected(), Vec::<String>::new());
     w.press("enter");
     w.cx.run_until_parked();
     assert_eq!(w.disk.ejected(), ["E:\\"], "ejected through the explorer's source");
@@ -1502,7 +1502,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     w.drag_over(&answers, &moved, ("place", docs), DropEffect::Move);
     w.drop_at(&answers, &moved, ("place", docs), DropEffect::Move);
     w.settle(|w| w.disk.names(DOCS).contains(&"b.txt".to_string()));
-    assert!(w.disk.names("D:\\Box").is_empty());
+    assert_eq!(w.disk.names("D:\\Box"), Vec::<String>::new());
     // A folder in the tree takes them too, and a folder that already holds them refuses.
     w.focus();
     w.press("right");
@@ -2007,7 +2007,7 @@ fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays
     w.click("Quick access");
     w.frame();
     assert!(w.names().contains(&"Recent".to_string()));
-    assert!(w.folded().is_empty());
+    assert_eq!(w.folded(), Vec::<String>::new());
     // The keyboard: Left on a title folds its section and Right opens it, and the keyboard stays on the title.
     w.cursor_on("h:This PC");
     w.press("left");
@@ -2020,7 +2020,7 @@ fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays
     w.press("right");
     w.frame();
     assert!(w.names().contains(&"Recycle Bin".to_string()));
-    assert!(w.folded().is_empty());
+    assert_eq!(w.folded(), Vec::<String>::new());
     // Enter on This PC's title still opens This PC.
     w.press("enter");
     w.settle(|w| w.path() == THIS_PC);
@@ -2031,9 +2031,9 @@ fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestApp
     let _guard = testing::lock();
     let mut w = world(cx, "dots");
     w.set_labels(vec![
-        mark_label("Important", 0xef4444, &[]),
-        mark_label("Later", 0x3b82f6, &[]),
-        mark_label("ضريبة", 0x22c55e, &[]),
+        mark_label("Important", 0x00ef_4444, &[]),
+        mark_label("Later", 0x003b_82f6, &[]),
+        mark_label("ضريبة", 0x0022_c55e, &[]),
     ]);
     *w.fakes.tags.lock().unwrap() = Ok(vec![("work".to_string(), 3), ("home".to_string(), 1)]);
     w.sidebar.update(&mut w.cx, Sidebar::read_tags);
@@ -2074,6 +2074,6 @@ fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestApp
     w.cursor_on("h:Tags");
     w.press("left");
     w.frame();
-    assert!(w.tag_rows().is_empty());
+    assert_eq!(w.tag_rows(), Vec::<(String, Option<u64>)>::new());
     assert_eq!(w.folded(), ["Tags"]);
 }

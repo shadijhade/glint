@@ -355,13 +355,13 @@ fn an_items_menu_has_the_row_of_dots_right_after_the_strip_seven_labels_and_no_l
         names,
         ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray", "No label"]
     );
-    assert_eq!(dots(&menu)[0].tone, Some(0xef4444));
+    assert_eq!(dots(&menu)[0].tone, Some(0x00ef_4444));
     assert_eq!(dots(&menu)[7].tone, None);
     // A menu for items that can't be marked has no dots (nor the Marks submenu).
     let mut inside = marked_ctx(&[]);
     inside.archive = Some(an_archive());
     let archived = item_menu(&[with_attrs(text("a.txt"), attr::IN_ARCHIVE)], &inside);
-    assert!(dots(&archived).is_empty());
+    assert_eq!(dots(&archived), Vec::<crate::components::menus::spec::Entry>::new());
     assert!(find(&archived, "Marks").is_none());
 }
 
@@ -645,7 +645,7 @@ fn a_menu_has_no_stray_lines_whatever_the_items() {
         assert!(!all.windows(2).any(|w| w[0] == "-" && w[1] == "-"), "{all:?}");
         for node in &menu {
             if let Node::Menu { items, .. } = node {
-                assert!(!items.is_empty());
+                assert_ne!(items.as_slice(), []);
                 let inner = labels(items);
                 assert_ne!(inner.first().map(String::as_str), Some("-"), "{inner:?}");
                 assert_ne!(inner.last().map(String::as_str), Some("-"), "{inner:?}");
@@ -1396,7 +1396,7 @@ fn a_right_click_opens_the_item_menu_at_the_pointer_and_escape_closes_it(cx: &mu
     assert!(!ui.is_open());
     assert_eq!(ui.covers(), [true, false]);
     assert!(ui.list_has_keyboard(), "the keyboard goes back to the list");
-    assert!(ui.logged().is_empty());
+    assert_eq!(ui.logged(), Vec::<&str>::new());
 }
 
 #[gpui_kit::test]

@@ -290,8 +290,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         let long = pick(file_name, false).unwrap_or_else(|| key.to_string());
         let dir = text(row, "Component_")
             .and_then(|c| components.get(c))
-            .map(String::as_str)
-            .unwrap_or("TARGETDIR");
+            .map_or("TARGETDIR", String::as_str);
         let attributes = int(row, "Attributes").unwrap_or(0);
         let sequence = int(row, "Sequence").unwrap_or(0);
         let size = int(row, "FileSize").map_or(0, |s| u64::from(s as u32));

@@ -265,8 +265,14 @@ fn typed_locations_get_a_go_to_line_first() {
 fn matches_are_highlighted_by_byte_range_in_english_and_arabic() {
     assert_eq!(commands::highlight_ranges("Downloads", "dl", false), vec![0..1, 4..5]);
     assert_eq!(commands::highlight_ranges("Downloads", "down", false), vec![0..4]);
-    assert!(commands::highlight_ranges("Downloads", "", false).is_empty());
-    assert!(commands::highlight_ranges("Downloads", "zzz", false).is_empty());
+    assert_eq!(
+        commands::highlight_ranges("Downloads", "", false),
+        Vec::<std::ops::Range<usize>>::new()
+    );
+    assert_eq!(
+        commands::highlight_ranges("Downloads", "zzz", false),
+        Vec::<std::ops::Range<usize>>::new()
+    );
     // Two bytes a letter.
     let arabic = commands::highlight_ranges("تقارير", "قا", false);
     assert_eq!(arabic, vec![2..6]);
@@ -286,7 +292,7 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
         focused: true,
         grid: true,
         pinned: vec![HOME.into(), "D:\\x".into()],
-        remotes: vec![Default::default()],
+        remotes: vec![glint_model::store::RemoteConnection::default()],
         tab: Some(crate::explorer::TabId(1)),
         ..inputs()
     });

@@ -197,7 +197,7 @@ fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     // Running, nothing yet: the list shows its searching state.
     let run = r.run_of(cx).expect("a search is shown");
     assert!(run.running && run.entries.is_empty() && run.engine.is_empty());
-    assert!(r.names(cx).is_empty());
+    assert_eq!(r.names(cx), Vec::<String>::new());
 
     live.try_send(Found::Started { engine: "index".into() }).expect("open");
     live.try_send(Found::Entries(found("C:\\a", &["report.pdf", "repo.txt"])))
@@ -236,7 +236,7 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
     r.find(cx, "zzz");
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running && run.entries.is_empty() && run.error.is_empty());
-    assert!(r.names(cx).is_empty());
+    assert_eq!(r.names(cx), Vec::<String>::new());
 
     let live = r.disk.live_find("repotr");
     let waiting = r.start(cx, "repotr");
@@ -334,7 +334,7 @@ fn a_newer_query_replaces_the_older_search_and_its_late_words_are_dropped(cx: &m
     assert_eq!(r.names(cx), ["new1.txt"]);
     assert!(!r.run_of(cx).expect("a search is shown").running);
     // Core replaces the older search in the lane itself: no cancel was needed.
-    assert!(r.disk.cancelled().is_empty());
+    assert_eq!(r.disk.cancelled(), Vec::<String>::new());
     assert_eq!(r.disk.finds().len(), 2);
 }
 
@@ -373,7 +373,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
     let waiting = r.run(cx, Explorer::rerun_find);
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
-    assert!(r.names(cx).is_empty());
+    assert_eq!(r.names(cx), Vec::<String>::new());
 
     // Another scope starts empty.
     r.find(cx, "report");
@@ -458,7 +458,7 @@ fn clearing_the_search_cancels_it_and_empties_the_filter(cx: &mut TestAppContext
     assert_eq!(r.disk.cancelled(), ["tab1"]);
     assert!(r.run_of(cx).is_none());
     assert_eq!(r.names(cx), ["notes.md", "report.pdf"]);
-    r.read(cx, |e| assert!(e.active_tab().expect("a tab").filter.is_empty()));
+    r.read(cx, |e| assert_eq!(e.active_tab().expect("a tab").filter, ""));
 
     // A finished search has nothing to cancel.
     r.find(cx, "notes");
@@ -621,7 +621,7 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     let call = r.disk.finds().pop().expect("a search was started");
     assert_eq!(call.options.max_results, None);
     assert!(!call.options.respect_ignore && call.options.exclude.is_empty());
-    assert!(r.run_of(cx).expect("a search").skipped.is_empty());
+    assert_eq!(r.run_of(cx).expect("a search").skipped, Vec::<String>::new());
     assert_eq!(
         r.run_of(cx).expect("a search").entries.len(),
         3,
@@ -637,7 +637,7 @@ fn nothing_is_searched_below_the_recycle_bin(cx: &mut TestAppContext) {
     let task = r.run(cx, |e, cx| e.run_find("report", Wider::default(), cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.found_events(), [FindNotice::NothingBelowRecycleBin]);
-    assert!(r.disk.finds().is_empty());
+    assert_eq!(r.disk.finds(), []);
     assert!(r.run_of(cx).is_none());
 }
 
@@ -855,7 +855,7 @@ fn a_slow_search_without_the_index_offers_instant_search_once_when_it_could_be_t
     }));
     // A quick one says nothing.
     r.find(cx, "report");
-    assert!(r.found_events().is_empty());
+    assert_eq!(r.found_events(), []);
     // One that took over a second does.
     let live = r.disk.live_find("slow");
     let waiting = r.start(cx, "slow");
@@ -883,7 +883,7 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
     cx.run_until_parked();
-    assert!(r.found_events().is_empty());
+    assert_eq!(r.found_events(), []);
 }
 
 // ---- In comments: a plain word also finds what has it in its comment or tags -------------------------------------
@@ -1212,7 +1212,7 @@ mod in_comments {
         live.try_send(finished(1)).expect("open");
         cx.foreground_executor().block_test(waiting);
         idle(cx);
-        assert!(fake.calls().is_empty());
+        assert_eq!(fake.calls(), Vec::<Vec<String>>::new());
 
         // Two batches, each with its flagged ones (and a hit by name between them).
         let (live, waiting) = search(&r, cx, "lacp ");

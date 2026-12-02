@@ -12,6 +12,7 @@ use lzma_rust2::filter::bcj::BcjReader;
 use lzma_rust2::filter::delta::DeltaReader;
 use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, Block, BlockDecoder, EncoderMethod, Password};
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -854,7 +855,10 @@ fn sevenz_method_name(id: &[u8]) -> String {
     match EncoderMethod::by_id(id) {
         Some(m) if m.id() == EncoderMethod::ID_ZSTD => "Zstandard".into(),
         Some(m) => m.name().to_string(),
-        None => format!("method {}", id.iter().map(|b| format!("{b:02X}")).collect::<String>()),
+        None => id.iter().fold(String::from("method "), |mut name, b| {
+            let _ = write!(name, "{b:02X}");
+            name
+        }),
     }
 }
 

@@ -954,13 +954,13 @@ mod tests {
             vec![],
         ))
         .unwrap();
-        assert!(failed.is_empty());
+        assert_eq!(failed, Vec::<(String, String)>::new());
         // A color tag is a label from 0.17: it leaves `glint.tags` for `glint.label`.
         assert_eq!(crate::tags::read(Path::new(&a)), ["Work"]);
         assert_eq!(read(&a).label.as_deref(), Some("Red"));
         crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec![], vec!["work".into()]))
             .unwrap();
-        assert!(crate::tags::read(Path::new(&a)).is_empty());
+        assert_eq!(crate::tags::read(Path::new(&a)), Vec::<String>::new());
         let b = file(&dir, "b.txt");
         std::fs::write(format!("{b}:glint.tags"), "Hand\nMade\n").unwrap();
         let read = crate::host::async_runtime::block_on(crate::tags::tags_read(vec![a, b])).unwrap();

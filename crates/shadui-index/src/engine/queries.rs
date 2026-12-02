@@ -629,7 +629,7 @@ fn encode_ranked_frames(
         frame.extend_from_slice(&[0u8; 5]);
         let mut in_frame = 0usize;
         for (i, &rank) in chunk.iter().enumerate() {
-            if i & 1023 == 0 && gone() {
+            if i.trailing_zeros() >= 10 && gone() {
                 return (frames, sent);
             }
             if !tree.write_path_into(rank.id, drive, &mut dirs, &mut path_buf) {
@@ -669,7 +669,7 @@ fn encode_ranked(
     let mut out = Vec::with_capacity(ranked.len() * 96);
     let mut hits = Vec::with_capacity(ranked.len());
     for (i, &rank) in ranked.iter().enumerate() {
-        if i & 1023 == 0 && gone() {
+        if i.trailing_zeros() >= 10 && gone() {
             break;
         }
         if !tree.write_path_into(rank.id, drive, &mut dirs, &mut path_buf) {

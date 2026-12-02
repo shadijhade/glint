@@ -58,6 +58,7 @@ pub fn verify(path: &Path) -> Signature {
 mod imp {
     use super::{Signature, state_of};
     use std::ffi::OsStr;
+    use std::fmt::Write as _;
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::AsRawHandle;
     use std::path::Path;
@@ -217,7 +218,10 @@ mod imp {
                     // its size set.
                     if unsafe { CryptCATCatalogInfoFromContext(catalog, &raw mut info, 0) }.is_ok() {
                         // The catalog lists its members by their hash, in upper-case hex.
-                        let tag = wide(hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
+                        let tag = wide(hash.iter().fold(String::new(), |mut hex, b| {
+                            let _ = write!(hex, "{b:02X}");
+                            hex
+                        }));
                         let mut member = WINTRUST_CATALOG_INFO {
                             cbStruct: size_of::<WINTRUST_CATALOG_INFO>() as u32,
                             pcwszCatalogFilePath: PCWSTR(info.wszCatalogFile.as_ptr()),

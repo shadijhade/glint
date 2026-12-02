@@ -416,7 +416,7 @@ pub(super) mod inner {
                 fake.read(p)
             };
             let inside = read_before_move(&[(&from, &dst.to_string_lossy())], &same_volume, &counted);
-            assert!(inside.is_empty());
+            assert_eq!(inside, Vec::<(String, Vec<(PathBuf, Marks)>)>::new());
             assert_eq!(*reads.borrow(), 0);
             let _ = std::fs::remove_dir_all(&src);
             let _ = std::fs::remove_dir_all(&dst);

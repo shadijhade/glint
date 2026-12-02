@@ -72,7 +72,7 @@ fn plain_heading(text: &str) -> String {
     while let Some(c) = rest.chars().next() {
         // [text](url) and ![alt](url): the text.
         if c == '[' || (c == '!' && rest.cut(1..).starts_with('[')) {
-            let open = if c == '!' { 1 } else { 0 };
+            let open = usize::from(c == '!');
             if let Some(close) = rest.cut(open..).find("](") {
                 let label = rest.cut(open + 1..open + close);
                 if let Some(end) = rest.cut(open + close..).find(')') {
@@ -295,7 +295,7 @@ pub fn picture_source(
         };
         let image = cache
             .entry(src.to_string())
-            .or_insert_with(|| data_image(src).map(Arc::new).unwrap_or_else(blank))
+            .or_insert_with(|| data_image(src).map_or_else(blank, Arc::new))
             .clone();
         return ImageSource::Image(image);
     }
@@ -703,7 +703,7 @@ mod tests {
             panic!("a data picture is an image");
         };
         assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(cache.lock().map(|c| c.len()).unwrap_or(0), 1);
+        assert_eq!(cache.lock().map_or(0, |c| c.len()), 1);
         assert!(data_image("data:text/html;base64,PGI+").is_none());
         assert!(data_image("data:image/png,not-base64").is_none());
     }

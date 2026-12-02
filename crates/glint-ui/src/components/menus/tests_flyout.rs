@@ -66,7 +66,7 @@ impl Rig {
     }
 
     fn point(&mut self, at: Point<Pixels>) {
-        self.visual.simulate_mouse_move(at, None, Default::default());
+        self.visual.simulate_mouse_move(at, None, Modifiers::default());
         self.frame();
     }
 
@@ -350,7 +350,8 @@ fn a_press_outside_every_column_dismisses_the_menu(cx: &mut TestAppContext) {
     rig.press("down");
     rig.press("right");
     rig.frame();
-    rig.visual.simulate_click(point(px(900.), px(600.)), Default::default());
+    rig.visual
+        .simulate_click(point(px(900.), px(600.)), Modifiers::default());
     rig.frame();
     assert_eq!(rig.events(), vec![MenuViewEvent::Dismissed]);
 }
@@ -431,7 +432,7 @@ fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later
         frame(visual);
     }
     frame(&mut visual);
-    visual.simulate_mouse_move(point(px(50.), px(20.)), None, Default::default());
+    visual.simulate_mouse_move(point(px(50.), px(20.)), None, Modifiers::default());
     frame(&mut visual);
     rest(&mut visual, 700);
     assert!(shown(&mut visual), "the tooltip comes after its delay");
@@ -440,17 +441,17 @@ fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later
     frame(&mut visual);
     assert!(!shown(&mut visual), "dismissed");
     // One whose delay was running when the menu opened never shows.
-    visual.simulate_mouse_move(point(px(400.), px(300.)), None, Default::default());
+    visual.simulate_mouse_move(point(px(400.), px(300.)), None, Modifiers::default());
     frame(&mut visual);
-    visual.simulate_mouse_move(point(px(60.), px(20.)), None, Default::default());
+    visual.simulate_mouse_move(point(px(60.), px(20.)), None, Modifiers::default());
     frame(&mut visual);
     visual.update(|window, _| window.dismiss_tooltips());
     rest(&mut visual, 700);
     assert!(!shown(&mut visual), "asked for before the menu, so not shown");
     // Leaving and coming back asks again, under the new count: it works as usual.
-    visual.simulate_mouse_move(point(px(400.), px(300.)), None, Default::default());
+    visual.simulate_mouse_move(point(px(400.), px(300.)), None, Modifiers::default());
     frame(&mut visual);
-    visual.simulate_mouse_move(point(px(70.), px(20.)), None, Default::default());
+    visual.simulate_mouse_move(point(px(70.), px(20.)), None, Modifiers::default());
     frame(&mut visual);
     rest(&mut visual, 700);
     assert!(shown(&mut visual));

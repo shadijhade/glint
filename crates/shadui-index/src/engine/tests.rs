@@ -554,7 +554,7 @@ fn wildcards_and_paths_look_at_names_only_and_max_results_limits_marks_too() {
         by(&ask(&engine, &search(r"src\net", true)).0),
         [("net.cfg".to_string(), 0)]
     );
-    assert!(ask(&engine, &search("netpl*", true)).0.is_empty());
+    assert_eq!(ask(&engine, &search("netpl*", true)).0, Vec::<proto::Hit>::new());
     let mut one = search("lacp", true);
     one.max_results = Some(1);
     let (hits, done) = ask(&engine, &one);

@@ -526,7 +526,7 @@ msgstr[0] "{n} 个文件"
             broken("msgid \"a\"b\"\n"),
             "line 1: a \" inside \"\\\"a\\\"b\\\"\" needs a \\ before it"
         );
-        assert!(parse("").unwrap().entries.is_empty());
+        assert_eq!(parse("").unwrap().entries, []);
         // Windows line ends are fine.
         assert_eq!(
             parse("msgid \"a\"\r\nmsgstr \"b\"\r\n").unwrap().entries[0].translation,

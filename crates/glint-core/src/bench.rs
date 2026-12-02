@@ -64,9 +64,7 @@ pub fn cli() -> Option<i32> {
     }
     if options.folders.is_empty() {
         options.folders.push(
-            std::env::var("SystemRoot")
-                .map(|r| format!(r"{r}\System32"))
-                .unwrap_or_else(|_| r"C:\Windows\System32".into()),
+            std::env::var("SystemRoot").map_or_else(|_| r"C:\Windows\System32".into(), |r| format!(r"{r}\System32")),
         );
     }
     let report = run(&options);

@@ -329,7 +329,7 @@ fn click_ctrl_click_and_shift_click_select_as_the_list_does(cx: &mut TestAppCont
         window.pointer_down(at, MouseButton::Left, cx);
         window.pointer_up(at, MouseButton::Left, cx);
     });
-    assert!(env.selected().is_empty());
+    assert_eq!(env.selected(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -406,7 +406,7 @@ fn typing_jumps_to_a_name_and_escape_clears_the_selection(cx: &mut TestAppContex
     assert_eq!(env.selected(), ["b.txt"]);
     // Ctrl+Space toggles the focused one out.
     env.press("ctrl-space");
-    assert!(env.selected().is_empty());
+    assert_eq!(env.selected(), Vec::<String>::new());
     env.click(2);
     env.press("escape");
     assert!(env.selected().is_empty(), "Escape clears the selection");
@@ -1007,7 +1007,7 @@ fn a_drop_that_would_do_nothing_or_that_nothing_can_take_is_refused(cx: &mut Tes
     // A refused drop reaches nobody, even if the shell says copy.
     here.over(&mut env, below, false);
     here.drop_at(&mut env, below, DropEffect::None);
-    assert!(disk.ops().is_empty());
+    assert_eq!(disk.ops(), Vec::<FileOp>::new());
 
     // Outside the grid nothing is answered.
     let elsewhere = Dragging::new(&[r"C:\other\a.txt"]);
@@ -1696,14 +1696,14 @@ mod marked_tiles {
             let labels = state::settings(cx).labels.clone();
             let marks = marks(Some("Red"), &[], None);
             let wash = tile::pill_wash(&glint_model::marks::shown(&labels, &marks), cx).expect("a pill");
-            assert_eq!(wash, theme::label_wash(0xef4444, cx));
+            assert_eq!(wash, theme::label_wash(0x00ef_4444, cx));
             let t = theme::tokens(cx);
             assert_ne!(wash, t.primary);
             assert_ne!(wash, t.selected);
             // A label this PC lacks gets its name's tag color, washed as strongly.
             let lacking = glint_model::marks::shown(&labels, &super::marked_tiles::marks(Some("Zzz"), &[], None));
             let wash = tile::pill_wash(&lacking, cx).expect("a pill");
-            assert_eq!(wash.a, theme::label_wash(0xef4444, cx).a);
+            assert_eq!(wash.a, theme::label_wash(0x00ef_4444, cx).a);
         });
     }
 

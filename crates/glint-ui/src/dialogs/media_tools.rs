@@ -339,11 +339,11 @@ mod tests {
         }
 
         fn cancelled(&self) -> usize {
-            self.cancelled.lock().map(|n| *n).unwrap_or(0)
+            self.cancelled.lock().map_or(0, |n| *n)
         }
 
         fn made(&self) -> usize {
-            self.made.lock().map(|n| *n).unwrap_or(0)
+            self.made.lock().map_or(0, |n| *n)
         }
     }
 

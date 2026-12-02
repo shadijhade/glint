@@ -31,8 +31,7 @@ fn fake_index(answer: Index, enable: Result<Index, String>) -> (Source, Answer, 
         status: Arc::new(move || {
             let now = status_answer
                 .lock()
-                .map(|guard| guard.clone())
-                .unwrap_or_else(|poisoned| poisoned.into_inner().clone());
+                .map_or_else(|poisoned| poisoned.into_inner().clone(), |guard| guard.clone());
             Box::pin(async move { Ok(now) })
         }),
         enable: Arc::new(move || {

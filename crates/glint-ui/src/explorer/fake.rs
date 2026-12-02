@@ -1804,9 +1804,7 @@ fn walk(state: &State, call: &FindCall) -> Vec<Found> {
                 .iter()
                 .any(|name| entry.name.eq_ignore_ascii_case(name));
             let veiled = entry.attrs & attr::HIDDEN != 0 && !call.options.hidden;
-            if !skipped
-                && !veiled
-                && !(files_only && entry.dir)
+            if !(skipped || veiled || files_only && entry.dir)
                 && terms.iter().all(|term| entry.lower.contains(term.as_str()))
             {
                 found.push(entry.clone());

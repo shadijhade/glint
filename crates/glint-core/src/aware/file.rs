@@ -129,8 +129,7 @@ pub fn text(path: &Path, stop: &AtomicBool) -> Option<Text> {
     let mut file = std::fs::File::open(path).ok()?;
     let cap = file
         .metadata()
-        .map(|m| m.len().min(PIECE as u64).max(1) as usize)
-        .unwrap_or(PIECE);
+        .map_or(PIECE, |m| m.len().min(PIECE as u64).max(1) as usize);
     let mut buf = vec![0u8; cap];
     let mut lines = 0u64;
     let mut last = None;
@@ -261,6 +260,7 @@ fn friendly_name(ext: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
     use std::sync::atomic::AtomicU32;
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -365,29 +365,29 @@ mod tests {
         let mut offsets = Vec::new();
         for (n, body) in objects.iter().enumerate() {
             offsets.push(pdf.len());
-            pdf.push_str(&format!(
+            let _ = write!(
+                pdf,
                 "{} 0 obj
 {body}
 endobj
 ",
                 n + 1
-            ));
+            );
         }
         let table = pdf.len();
-        pdf.push_str(&format!(
+        let _ = write!(
+            pdf,
             "xref
 0 {}
 0000000000 65535 f 
 ",
             objects.len() + 1
-        ));
+        );
         for offset in offsets {
-            pdf.push_str(&format!(
-                "{offset:010} 00000 n 
-"
-            ));
+            let _ = writeln!(pdf, "{offset:010} 00000 n ");
         }
-        pdf.push_str(&format!(
+        let _ = write!(
+            pdf,
             "trailer
 << /Size {} /Root 1 0 R >>
 startxref
@@ -395,7 +395,7 @@ startxref
 %%EOF
 ",
             objects.len() + 1
-        ));
+        );
         pdf.into_bytes()
     }
 

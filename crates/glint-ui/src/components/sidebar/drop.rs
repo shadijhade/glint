@@ -56,7 +56,7 @@ mod tests {
             label: Label::Plain("x".into()),
             path: path.into(),
             active: false,
-            detail: Default::default(),
+            detail: gpui_kit::SharedString::default(),
             tree: None,
             capacity: None,
             eject: None,

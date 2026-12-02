@@ -431,7 +431,7 @@ mod tests {
             if self.hang {
                 return Box::pin(std::future::pending());
             }
-            let answer = self.answer.lock().map(|a| a.clone()).unwrap_or(Ok(0));
+            let answer = self.answer.lock().map_or(Ok(0), |a| a.clone());
             Box::pin(async move { answer })
         }
     }

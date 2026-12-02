@@ -637,11 +637,10 @@ impl Render for EntryView {
             .children(below.map(|views| row_start().pe(3.).ps(1.).pb(space(2.)).child(views)));
 
         let menu = self.more.as_ref().map(more::element);
-        let body = self
-            .body
-            .clone()
-            .map(|body| div().size_full().child(body).into_any_element())
-            .unwrap_or_else(|| div().into_any_element());
+        let body = self.body.clone().map_or_else(
+            || div().into_any_element(),
+            |body| div().size_full().child(body).into_any_element(),
+        );
 
         col()
             .id(format!("{prefix}-entry"))

@@ -113,6 +113,6 @@ mod tests {
                 ("C:\\b".to_string(), vec!["C:\\b\\تقرير.pdf".to_string()]),
             ]
         );
-        assert!(by_folder(&[]).is_empty());
+        assert_eq!(by_folder(&[]), []);
     }
 }

@@ -310,8 +310,7 @@ pub fn spawn_process(spawn: &Spawn) -> Result<(), String> {
 
 fn spawner(cx: &App) -> Spawner {
     cx.try_global::<Spawners>()
-        .map(|s| s.0.clone())
-        .unwrap_or_else(|| Arc::new(spawn_process))
+        .map_or_else(|| -> Spawner { Arc::new(spawn_process) }, |s| s.0.clone())
 }
 
 /// How much of the opener's size a new window gets (`0.85`), and the least it gets (`min_inner_size`).
@@ -417,9 +416,12 @@ pub fn use_main_ask(cx: &mut App, ask: MainAsk) {
 /// Settings from a secondary window (`open_main_settings`): the main window opens them, at `section` when given,
 /// and comes to the front. Says so in `window` when the main instance doesn't answer.
 pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&str>) {
-    let ask: MainAsk = cx.try_global::<MainAsks>().map(|a| a.0.clone()).unwrap_or_else(|| {
-        Arc::new(|section: Option<String>| crate::platform::launch::ask_main_for_settings(section.as_deref()))
-    });
+    let ask: MainAsk = cx.try_global::<MainAsks>().map_or_else(
+        || -> MainAsk {
+            Arc::new(|section: Option<String>| crate::platform::launch::ask_main_for_settings(section.as_deref()))
+        },
+        |a| a.0.clone(),
+    );
     let section = section.map(str::to_string);
     let asked = cx.background_spawn(async move { ask(section) });
     window
@@ -775,7 +777,7 @@ mod tests {
             refused(&["--window", "C:\\", "--tray"]),
             ArgError::Unexpected("--tray".into())
         );
-        assert!(!refused(&["--window", "C:\\", "--bogus"]).to_string().is_empty());
+        assert_ne!(refused(&["--window", "C:\\", "--bogus"]).to_string(), "");
     }
 
     #[test]

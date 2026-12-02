@@ -167,7 +167,7 @@ fn it_is_for_folders_only(cx: &mut TestAppContext) {
         !r.flat(cx) && r.run_of(cx).is_none(),
         "every file of every drive is no view"
     );
-    assert!(r.disk.finds().is_empty());
+    assert_eq!(r.disk.finds(), []);
     r.go(cx, RECYCLE_BIN);
     r.toggle(cx);
     assert!(!r.flat(cx) && r.disk.finds().is_empty());

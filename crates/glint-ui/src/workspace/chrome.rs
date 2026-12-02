@@ -570,7 +570,7 @@ impl Workspace {
                     resizable_panel().child(self.pane(1, cx)),
                 ),
             };
-            let first_idx = if rtl { 1 } else { 0 };
+            let first_idx = usize::from(rtl);
             let second_idx = 1 - first_idx;
             let seen = self.dual_split_seen.clone();
             let group = h_resizable(("panes", self.dual_split_gen)).on_resize(move |sizes, _, cx| {
@@ -607,7 +607,7 @@ impl Workspace {
                     .size(px(width))
                     .child(div().id("preview-pane").size_full().child(pane.clone()));
                 // The preview is the last panel from the start, or the first when the window is mirrored.
-                let side_index = if rtl { 0 } else { 1 };
+                let side_index = usize::from(!rtl);
                 let group = h_resizable("files-preview").on_resize(move |sizes, _, cx| {
                     if let Some(width) = sizes.read(cx).sizes().get(side_index) {
                         let saved = dragged_preview_width(f32::from(*width));

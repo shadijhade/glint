@@ -127,8 +127,7 @@ impl Transfer {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| i64::try_from(d.as_millis()).unwrap_or(0))
-            .unwrap_or(0);
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
         let day = persistence::iso_date(now).chars().take(10).collect::<String>();
         let picked = self
             .backend
@@ -378,8 +377,14 @@ mod tests {
         let with =
             offer(r#"{"glint":"settings","version":1,"labels":{"labels":[{"name":"A","color":1}],"recentTags":[]}}"#);
         assert_eq!(with, [Part::Labels]);
-        assert!(offer(r#"{"glint":"settings","version":1,"labels":{"labels":[],"recentTags":["x"]}}"#).is_empty());
-        assert!(offer(r#"{"glint":"settings","version":1}"#).is_empty());
+        assert_eq!(
+            offer(r#"{"glint":"settings","version":1,"labels":{"labels":[],"recentTags":["x"]}}"#),
+            Vec::<persistence::Part>::new()
+        );
+        assert_eq!(
+            offer(r#"{"glint":"settings","version":1}"#),
+            Vec::<persistence::Part>::new()
+        );
         assert_eq!(part_label(Part::Labels), "Labels");
     }
 }

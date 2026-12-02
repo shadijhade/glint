@@ -295,7 +295,10 @@ fn a_click_on_a_crumb_goes_there_and_the_places_have_no_chevron(cx: &mut TestApp
     assert_eq!(rig.path(), "");
     // On This PC the button says its name, and there is nothing to go up to.
     assert!(rig.has("This PC"));
-    assert!(rig.visual.update(|window, _| window.find("address-up").disabled()) == Some(true));
+    assert_eq!(
+        rig.visual.update(|window, _| window.find("address-up").disabled()),
+        Some(true)
+    );
     // The Recycle Bin is a place: one crumb, no chevron after it.
     rig.go("shell:RecycleBinFolder");
     assert_eq!(rig.role("Recycle Bin"), Some(Role::Button));
@@ -398,7 +401,7 @@ fn a_chevron_lists_the_subfolders_in_the_background_and_a_click_opens_one(cx: &m
     rig.click(("address-flyout-item", 1_usize));
     assert_eq!(rig.path(), "C:\\Users\\other");
     // The menu closed with the choice.
-    assert!(rig.roles(Role::MenuItem).is_empty());
+    assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -419,9 +422,9 @@ fn the_menu_after_this_pc_lists_drives_and_places_and_works_from_the_keyboard(cx
     assert_eq!(rig.path(), glint_model::paths::RECENT);
     // Escape closes a menu and gives the keyboard back.
     rig.click("address-roots");
-    assert!(!rig.roles(Role::MenuItem).is_empty());
+    assert_ne!(rig.roles(Role::MenuItem), Vec::<String>::new());
     rig.press("escape");
-    assert!(rig.roles(Role::MenuItem).is_empty());
+    assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -587,7 +590,7 @@ fn the_search_box_filters_as_you_type_and_tells_the_find_part_the_rest(cx: &mut 
     // isn't known to be on), so nothing is searched.
     rig.visual.executor().advance_clock(Duration::from_millis(150));
     rig.settle();
-    assert!(rig.disk.finds().is_empty());
+    assert_eq!(rig.disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
     // Enter searches the subfolders too.
     rig.press("enter");
     assert!(
@@ -835,7 +838,7 @@ fn the_box_starts_with_the_places_by_name(cx: &mut TestAppContext) {
     rig.focus_address();
     assert_eq!(rig.address_text(), "This PC");
     // Nothing offered for "This PC"; Enter goes there (it is where we are).
-    assert!(rig.roles(Role::ListBoxOption).is_empty());
+    assert_eq!(rig.roles(Role::ListBoxOption), Vec::<String>::new());
     rig.press("escape");
     rig.go("shell:Recent");
     rig.focus_address();
@@ -848,7 +851,7 @@ fn tab_with_nothing_to_complete_does_not_type_a_tab(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, 900., "C:\\Users");
     rig.focus_address();
     rig.type_text("C:\\Nowhere\\x");
-    assert!(rig.roles(Role::ListBoxOption).is_empty());
+    assert_eq!(rig.roles(Role::ListBoxOption), Vec::<String>::new());
     rig.press("tab");
     assert_eq!(rig.address_text(), "C:\\Nowhere\\x");
 }
@@ -876,9 +879,9 @@ fn escape_in_a_menu_gives_the_keyboard_back(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
     rig.focus_search();
     rig.click(("address-chevron", 1_usize));
-    assert!(!rig.roles(Role::MenuItem).is_empty());
+    assert_ne!(rig.roles(Role::MenuItem), Vec::<String>::new());
     rig.press("escape");
-    assert!(rig.roles(Role::MenuItem).is_empty());
+    assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
     // The keyboard went back to the chevron that opened the menu (the button has it once pressed), inside the bar.
     let in_bar = rig
         .visual
@@ -1082,7 +1085,7 @@ fn the_box_waits_for_enter_when_fd_would_answer(cx: &mut TestAppContext) {
     rig.type_text("read ext:txt");
     rig.visual.executor().advance_clock(Duration::from_millis(150));
     rig.settle();
-    assert!(rig.disk.finds().is_empty());
+    assert_eq!(rig.disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
 }
 
 #[test]
@@ -1164,7 +1167,7 @@ fn the_arrows_step_through_the_recent_searches_then_the_filters_and_enter_takes_
     for _ in 0..3 {
         rig.press("up");
     }
-    assert!(current_hints(&mut rig).is_empty());
+    assert_eq!(current_hints(&mut rig), Vec::<String>::new());
     assert!(!rig.events().contains(&AddressBarEvent::FocusFiles { first: true }));
 
     // Enter on a filter puts its start in the box.
@@ -1198,7 +1201,7 @@ fn the_last_hint_stays_and_escape_still_leaves_the_box(cx: &mut TestAppContext) 
     assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: false }));
     // Back in the box, the hints start over.
     rig.focus_search();
-    assert!(current_hints(&mut rig).is_empty());
+    assert_eq!(current_hints(&mut rig), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -1208,7 +1211,7 @@ fn with_text_in_the_box_down_still_goes_to_the_list_and_up_to_nothing(cx: &mut T
     rig.focus_search();
     rig.type_text("zip");
     rig.press("up");
-    assert!(current_hints(&mut rig).is_empty());
+    assert_eq!(current_hints(&mut rig), Vec::<String>::new());
     rig.press("down");
     assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: true }));
     // A search box with no hints open gives nothing to Delete.
@@ -1242,7 +1245,7 @@ fn the_x_button_and_delete_forget_a_recent_search_and_what_is_saved(cx: &mut Tes
     assert_eq!(current_hints(&mut rig), ["ext:pdf"]);
     rig.press("up");
     rig.press("delete");
-    assert!(saved_history(&mut rig).is_empty());
+    assert_eq!(saved_history(&mut rig), Vec::<String>::new());
     assert!(!rig.has("Recent searches"));
 }
 

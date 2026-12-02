@@ -266,7 +266,7 @@ fn a_click_selects_only_it_ctrl_toggles_shift_extends_and_empty_space_clears(cx:
         window.click_at("file-list-area", point(px(300.), px(400.)), cx);
     });
     ui.frame();
-    assert!(ui.selected().is_empty());
+    assert_eq!(ui.selected(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -325,11 +325,11 @@ fn ctrl_space_toggles_the_focused_item_and_escape_clears(cx: &mut TestAppContext
     let mut ui = open(cx, &small_disk(), "C:\\x");
     ui.click(1);
     ui.press("ctrl-space");
-    assert!(ui.selected().is_empty());
+    assert_eq!(ui.selected(), Vec::<String>::new());
     ui.press("ctrl-space");
     assert_eq!(ui.selected(), ["alpha.txt"]);
     ui.press("escape");
-    assert!(ui.selected().is_empty());
+    assert_eq!(ui.selected(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -386,7 +386,7 @@ fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext)
         window.right_click("file-list-area", cx);
     });
     ui.frame();
-    assert!(ui.selected().is_empty());
+    assert_eq!(ui.selected(), Vec::<String>::new());
     assert!(matches!(
         ui.events().last(),
         Some(FileListEvent::ContextMenu { target: None, .. })
@@ -579,7 +579,7 @@ fn an_empty_folder_says_so(cx: &mut TestAppContext) {
     let disk = FakeDisk::new();
     disk.folder("C:\\e", vec![]);
     let mut ui = open(cx, &disk, "C:\\e");
-    assert!(ui.labels().is_empty());
+    assert_eq!(ui.labels(), Vec::<String>::new());
     assert_eq!(ui.role_of("This folder is empty"), Some(Role::Status));
 }
 
@@ -906,7 +906,7 @@ fn where_the_list_is_scrolled_is_kept_for_the_folder_and_comes_back(cx: &mut Tes
     });
     ui.visual.foreground_executor().block_test(go);
     ui.frame();
-    assert!(ui.labels().is_empty());
+    assert_eq!(ui.labels(), Vec::<String>::new());
     let back = ui.explorer.update(&mut ui.visual, Explorer::go_back);
     ui.visual.foreground_executor().block_test(back);
     ui.frame();
@@ -1446,7 +1446,7 @@ fn a_drag_on_empty_space_selects_the_rows_it_crosses_and_ctrl_adds(cx: &mut Test
     // A press on empty space that never moves just clears the selection.
     ui.down(below);
     ui.up(below);
-    assert!(ui.selected().is_empty());
+    assert_eq!(ui.selected(), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -1606,7 +1606,7 @@ fn a_press_on_the_selection_that_moves_six_pixels_drags_it_out_of_the_window(cx:
     ui.down(start);
     // Less than the threshold is not a drag.
     ui.drag_to(point(start.x + px(3.), start.y + px(3.)));
-    assert!(started().is_empty());
+    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
     ui.drag_to(point(start.x + px(6.), start.y + px(2.)));
     assert_eq!(
         started(),
@@ -1618,7 +1618,7 @@ fn a_press_on_the_selection_that_moves_six_pixels_drags_it_out_of_the_window(cx:
     // Further moves don't start it again, and the release doesn't narrow the selection.
     ui.drag_to(point(start.x + px(60.), start.y));
     ui.up(start);
-    assert!(started().is_empty());
+    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
     assert_eq!(ui.selected(), ["alpha.txt", "berry.png"]);
 }
 
@@ -1681,7 +1681,7 @@ fn items_in_an_archive_are_extracted_first_and_those_in_the_recycle_bin_cannot_b
     ui.down(start);
     ui.drag_to(point(start.x + px(20.), start.y));
     ui.up(start);
-    assert!(started().is_empty());
+    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
 }
 
 // ---- Drops ----------------------------------------------------------------------------------------------------
@@ -2177,7 +2177,7 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
             .map(|spot| (spot.path.clone(), spot.line))
     });
     assert_eq!(spot, Some(("C:\\x\\big.rs".to_string(), 9)));
-    assert!(disk.opened().is_empty());
+    assert_eq!(disk.opened(), Vec::<(String, OpenHow)>::new());
     // Two presses, with an editor named in Settings: the editor opens the file at the line.
     ui.visual
         .update(|_, cx| crate::state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));

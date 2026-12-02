@@ -248,8 +248,8 @@ fn diff_only_leaves_out_the_identical_items_and_says_so_when_nothing_is_left(cx:
     h.run(cx, Explorer::toggle_diff_only);
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     assert!(h.go(cx, "C:\\twin"));
-    assert!(names(&h, cx, 0).is_empty());
-    assert!(names(&h, cx, 1).is_empty());
+    assert_eq!(names(&h, cx, 0), Vec::<String>::new());
+    assert_eq!(names(&h, cx, 1), Vec::<String>::new());
     let c = answer(&h, cx, 0).expect("still compared");
     assert_eq!((c.same, c.differences()), (3, 0));
 }
@@ -829,7 +829,7 @@ fn the_real_core_compares_inside_subfolders_and_by_contents(cx: &mut TestAppCont
             file(
                 dir,
                 name,
-                std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
+                std::fs::metadata(&path).map_or(0, |m| m.len()),
                 modified_ms(&path),
             )
         };

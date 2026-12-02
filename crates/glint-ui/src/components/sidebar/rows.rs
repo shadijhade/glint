@@ -1006,7 +1006,10 @@ mod tests {
         assert_eq!(shown.len(), 8);
         assert!(shown.iter().all(|t| t.count.is_none()));
         assert_eq!(shown[7].name, "recent7");
-        assert!(shown_tags(&[], &[]).is_empty());
+        assert_eq!(
+            shown_tags(&[], &[]),
+            Vec::<crate::components::sidebar::rows::Tag>::new()
+        );
     }
 
     fn mark(name: &str, color: u32, was: &[&str]) -> MarkLabel {
@@ -1020,8 +1023,8 @@ mod tests {
     #[test]
     fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_renamed_one_keeps_its_old_names_count() {
         let labels = [
-            mark("Important", 0xef4444, &["Red"]),
-            mark("Later", 0x3b82f6, &[]),
+            mark("Important", 0x00ef_4444, &["Red"]),
+            mark("Later", 0x003b_82f6, &[]),
             mark("ضريبة", 1, &[]),
         ];
         // Important's own 3, Red's 5 (what it was), and a tag of its name (a 0.16 color tag) 2; Later has nothing.
@@ -1036,10 +1039,13 @@ mod tests {
         );
         let counted: Vec<_> = shown.iter().map(|l| (l.name.as_str(), l.count)).collect();
         assert_eq!(counted, [("Important", Some(10)), ("Later", None), ("ضريبة", Some(4))]);
-        assert_eq!(shown[0].color, 0xef4444);
+        assert_eq!(shown[0].color, 0x00ef_4444);
         // Nothing counted: the labels are all there, without a number.
         assert!(shown_labels(&labels, &[], &[]).iter().all(|l| l.count.is_none()));
-        assert!(shown_labels(&[], &[("x".to_string(), 1)], &[]).is_empty());
+        assert_eq!(
+            shown_labels(&[], &[("x".to_string(), 1)], &[]),
+            Vec::<crate::components::sidebar::rows::LabelRow>::new()
+        );
         let mut world = World::new();
         world.labels = shown;
         world.tags = shown_tags(&[("Work".to_string(), 9)], &[]);
@@ -1057,7 +1063,7 @@ mod tests {
 
     #[test]
     fn a_tag_named_as_a_label_or_as_one_of_its_old_names_is_not_listed_as_a_tag() {
-        let labels = [mark("Important", 0xef4444, &["Red"])];
+        let labels = [mark("Important", 0x00ef_4444, &["Red"])];
         assert!(is_label(&labels, "important") && is_label(&labels, "RED"));
         assert!(!is_label(&labels, "Work"));
     }
@@ -1308,7 +1314,7 @@ mod tests {
         }];
         world.labels = vec![LabelRow {
             name: "Red".into(),
-            color: 0xef4444,
+            color: 0x00ef_4444,
             count: None,
         }];
         let all = describe(&world.rows("", true));
@@ -1356,7 +1362,7 @@ mod tests {
         let mut world = World::new();
         let label = |name: &str| LabelRow {
             name: name.into(),
-            color: 0xef4444,
+            color: 0x00ef_4444,
             count: None,
         };
         let tag = |name: &str| Tag {
@@ -1410,7 +1416,7 @@ mod tests {
         );
         world.labels = vec![LabelRow {
             name: "Red".into(),
-            color: 0xef4444,
+            color: 0x00ef_4444,
             count: None,
         }];
         let rows = world.rows("", true);

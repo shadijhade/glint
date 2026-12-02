@@ -128,9 +128,9 @@ pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview,
         return Err(Error::Empty);
     }
 
-    let name = path.to_string_lossy().to_ascii_lowercase();
-    let is_jsonl = name.ends_with(".jsonl")
-        || name.ends_with(".ndjson")
+    let has_extension = |wanted: &str| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(wanted));
+    let is_jsonl = has_extension("jsonl")
+        || has_extension("ndjson")
         || (lines[0].trim_start().starts_with('{') && lines[0].trim_end().ends_with('}'));
 
     if is_jsonl {
@@ -184,7 +184,7 @@ pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview,
 
     // Auto-detect delimiter from the first line (preferring \t for .tsv, otherwise most frequent of `,`, `\t`, `;`, `|`).
     let first = lines[0];
-    let delim = if name.ends_with(".tsv") || first.contains('\t') {
+    let delim = if has_extension("tsv") || first.contains('\t') {
         '\t'
     } else {
         [',', ';', '|']

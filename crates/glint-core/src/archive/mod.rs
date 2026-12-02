@@ -941,7 +941,7 @@ pub fn search(
             if stop.load(Ordering::Relaxed) {
                 break;
             }
-            for &child in archive.tree.node(folder).children.iter() {
+            for &child in &archive.tree.node(folder).children {
                 let c = archive.tree.node(child);
                 let folded = (!c.name.is_ascii()).then(|| fold(&c.name));
                 let folded = folded.as_deref().map(str::as_bytes);
@@ -1233,7 +1233,7 @@ pub fn archive_progress(path: String) -> Option<ReadProgress> {
 /// Stops the first read of the archive `path` goes into (its listing then says "cancelled").
 pub fn cancel_archive_read(path: String) {
     let path = path.to_lowercase();
-    for (key, (_, scan)) in state().scans.iter() {
+    for (key, (_, scan)) in &state().scans {
         if path.starts_with(key.as_str()) {
             scan.stop.store(true, Ordering::SeqCst);
         }
@@ -1585,8 +1585,7 @@ fn stage_into(
             .archive
             .source
             .problem(item)
-            .map(Err)
-            .unwrap_or_else(|| check_ratio(&job.archive.source, item, n.size));
+            .map_or_else(|| check_ratio(&job.archive.source, item, n.size), Err);
         match problem {
             Err(e) => {
                 skipped.push(Skipped {

@@ -167,7 +167,7 @@ mod tests {
         let mut random = Random(seed);
         let mut out: Vec<String> = (0..count)
             .map(|_| {
-                (0..1 + random.below(7))
+                (0..=random.below(7))
                     .map(|_| parts[random.below(parts.len())])
                     .collect::<String>()
                     .to_lowercase()

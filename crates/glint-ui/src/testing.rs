@@ -7,7 +7,8 @@ use crate::{actions, core_bridge, i18n, state, theme};
 use glint_model::store::Backdrop;
 use gpui_kit::base::Root;
 use gpui_kit::{
-    App, Bounds, Entity, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, px, size,
+    App, Bounds, Entity, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, px,
+    size,
 };
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -50,7 +51,7 @@ pub(crate) fn open_window<V: Render>(
     let (handle, view) = cx.update(|cx| {
         cx.set_reduce_motion(true);
         let bounds = Bounds {
-            origin: Default::default(),
+            origin: Point::default(),
             size: size(px(1000.), px(700.)),
         };
         let options = WindowOptions {

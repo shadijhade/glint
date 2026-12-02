@@ -269,7 +269,7 @@ impl Explorer {
         let path = self.current_path();
         if !path.is_empty() && path != self.reported_folder && is_folder_path(path) && !in_archive_path(path) {
             let path = path.to_string();
-            self.reported_folder = path.clone();
+            self.reported_folder.clone_from(&path);
             self.source.effect(Effect::ReportFolder(path));
         }
     }

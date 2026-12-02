@@ -163,7 +163,7 @@ mod tests {
         write(&dir, &["Projects".into()]).unwrap();
         assert_eq!(read(&dir), ["Projects"]);
         write(&file, &[]).unwrap();
-        assert!(read(&file).is_empty());
+        assert_eq!(read(&file), Vec::<String>::new());
         assert_eq!(parse("a\n\nA\n b \n"), ["a", "b"]);
         let _ = fs::remove_dir_all(&dir);
     }

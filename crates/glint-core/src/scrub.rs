@@ -86,8 +86,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
             // A negative stride: the rows come bottom up.
             let stride = current
                 .GetUINT32(&MF_MT_DEFAULT_STRIDE)
-                .map(|s| s as i32)
-                .unwrap_or((src_w * 4) as i32);
+                .map_or((src_w * 4) as i32, |s| s as i32);
             let duration: u64 = reader
                 .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
                 .ok()

@@ -745,9 +745,9 @@ mod win {
     use std::path::{Path, PathBuf};
     use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME};
     use windows::Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch,
-        FindFirstFileExW, FindNextFileW, GetFileAttributesExW, GetFileExInfoStandard, WIN32_FILE_ATTRIBUTE_DATA,
-        WIN32_FIND_DATAW,
+        FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
+        FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetFileAttributesExW, GetFileExInfoStandard,
+        WIN32_FILE_ATTRIBUTE_DATA, WIN32_FIND_DATAW,
     };
     use windows::core::PCWSTR;
 
@@ -1154,7 +1154,7 @@ mod win {
                 (&raw mut data).cast(),
                 FindExSearchNameMatch,
                 None,
-                Default::default(),
+                FIND_FIRST_EX_FLAGS::default(),
             )
         };
         match found {
@@ -1666,7 +1666,7 @@ mod tests {
         for count in [0, 1, 7, 500, 25_000] {
             let names: Vec<Entry> = (0..count)
                 .map(|_| {
-                    let name: String = (0..1 + next() % 6)
+                    let name: String = (0..=(next() % 6))
                         .map(|_| parts[(next() % parts.len() as u64) as usize])
                         .collect();
                     entry(name, next() % 5 == 0)

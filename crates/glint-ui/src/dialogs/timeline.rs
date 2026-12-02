@@ -19,6 +19,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, i18n, t, theme};
 use glint_model::format::{format_count, format_date, format_full_date, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
+use std::fmt::Write as _;
 use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
@@ -543,7 +544,7 @@ impl TimelineDialog {
         )
         .to_string();
         if report.stopped_early {
-            looked.push_str(&format!(" · {}", t!("stopped there: the folder has more")));
+            let _ = write!(looked, " · {}", t!("stopped there: the folder has more"));
         }
         let banner = row_start()
             .id("timeline-summary")

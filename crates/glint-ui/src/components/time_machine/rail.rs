@@ -92,7 +92,7 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
 /// hues Glint's places use (`theme::place_tone`), which read on both themes.
 pub fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
     match source {
-        MomentSource::VssShadow => rgb(0x8b5cf6).into(),
+        MomentSource::VssShadow => rgb(0x008b_5cf6).into(),
         MomentSource::UsnActivity => t.muted_foreground,
     }
 }
@@ -177,7 +177,7 @@ mod tests {
         assert_eq!(positions(&[5], 0.05), vec![0.5]);
         assert_eq!(positions(&[7, 7, 7], 0.05), vec![0.0, 0.5, 1.0]);
         assert_eq!(positions(&[1, 2, 3], 0.6), vec![0.0, 0.5, 1.0]);
-        assert!(positions(&[], 0.05).is_empty());
+        assert_eq!(positions(&[], 0.05), Vec::<f32>::new());
     }
 
     #[test]

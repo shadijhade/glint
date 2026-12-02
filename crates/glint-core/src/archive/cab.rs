@@ -435,10 +435,10 @@ mod tests {
     #[test]
     fn checksums_like_the_cabinet_spec() {
         // The cab crate's vectors: the two size fields, then the data.
-        assert_eq!(checksum(&[b"\x0e\0\x0e\0Hello, world!\n"]), 0x7f2e1a4c);
+        assert_eq!(checksum(&[b"\x0e\0\x0e\0Hello, world!\n"]), 0x7f2e_1a4c);
         assert_eq!(
             checksum(&[b"\x1d\0\x1d\0Hello, world!\n", b"See you later!\n"]),
-            0x3509541a
+            0x3509_541a
         );
         assert_eq!(checksum(&[b""]), 0);
     }

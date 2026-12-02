@@ -1073,7 +1073,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
                     "tag" | "tags" => Has::Tag,
                     "comment" => Has::Comment,
                     "mark" | "marks" => Has::Mark,
-                    _ => return Err(QueryError::Has(term.to_string())),
+                    _ => return Err(QueryError::Has(term.clone())),
                 }),
             }
             continue;
@@ -1087,7 +1087,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             ),
             "size" => {
                 let (op, amount) = split_op(value);
-                let bytes = size(amount).ok_or_else(|| QueryError::Size(term.to_string()))?;
+                let bytes = size(amount).ok_or_else(|| QueryError::Size(term.clone()))?;
                 match op {
                     ">" => filters.min_size = Some(bytes.saturating_add(1)),
                     ">=" => filters.min_size = Some(bytes),
@@ -1098,7 +1098,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             }
             "dm" => {
                 let (op, amount) = split_op(value);
-                let secs = duration(amount).ok_or_else(|| QueryError::Modified(term.to_string()))?;
+                let secs = duration(amount).ok_or_else(|| QueryError::Modified(term.clone()))?;
                 if op.starts_with('>') {
                     filters.older_than = Some(secs);
                 } else {
@@ -1127,7 +1127,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             }
             key if PROPS.contains(&key) => filters
                 .props
-                .push(prop(key, value).ok_or_else(|| prop_error(key, term.to_string()))?),
+                .push(prop(key, value).ok_or_else(|| prop_error(key, term.clone()))?),
             _ => names.push(term),
         }
     }
@@ -1458,7 +1458,7 @@ mod tests {
         assert!(!f.accepts(b"Q3.pdf", None, true, 11 << 20, 3600), "a size means files");
         assert!(!f.accepts(b"Q3.pdfx", None, false, 11 << 20, 3600));
         let (names, f) = parse("folder: dm:>1y size:<=1.5gb").unwrap();
-        assert!(names.is_empty());
+        assert_eq!(names, Vec::<String>::new());
         assert_eq!(
             (f.kind, f.older_than, f.max_size),
             (Some(Kind::Folders), Some(365 * 86_400), Some(3 << 29))
@@ -1467,12 +1467,12 @@ mod tests {
         assert!(!f.accepts(b"old", None, true, 0, 400 * 86_400));
         assert_eq!(parse("C:x \"a:b\"").unwrap().0, ["C:x", "a:b"], "not filters: names");
         assert!(parse("size:big").is_err() && parse("dm:7").is_err() && parse("size:").is_err());
-        assert!(
-            parse("ext: file:").unwrap().1
-                == Filters {
-                    kind: Some(Kind::Files),
-                    ..Default::default()
-                }
+        assert_eq!(
+            parse("ext: file:").unwrap().1,
+            Filters {
+                kind: Some(Kind::Files),
+                ..Default::default()
+            }
         );
     }
 
@@ -1584,7 +1584,7 @@ mod tests {
     #[test]
     fn splits_terms_with_quotes() {
         assert_eq!(terms(r#"  report "q3 final"  pdf "#), ["report", "q3 final", "pdf"]);
-        assert!(terms("   ").is_empty());
+        assert_eq!(terms("   "), Vec::<String>::new());
         assert!(NameMatcher::new(" \t ").is_none());
     }
 
@@ -1743,7 +1743,7 @@ mod tests {
             seed
         };
         for _ in 0..20_000 {
-            let word: Vec<char> = (0..1 + next() % 8)
+            let word: Vec<char> = (0..=(next() % 8))
                 .map(|_| (b'a' + (next() % 3) as u8) as char)
                 .collect();
             let text: Vec<char> = (0..next() % 12).map(|_| (b'a' + (next() % 3) as u8) as char).collect();
@@ -1888,7 +1888,7 @@ mod tests {
             assert!(e.contains(bad.trim_start_matches('!')), "{e}");
         }
         assert_eq!(parse("tag:work").unwrap().1.tags, vec![vec!["work".to_string()]]);
-        assert!(parse("!tag:work").unwrap().1.tags.is_empty());
+        assert_eq!(parse("!tag:work").unwrap().1.tags, Vec::<Vec<String>>::new());
         assert!(!parse("has:comment").unwrap().1.is_empty());
     }
 

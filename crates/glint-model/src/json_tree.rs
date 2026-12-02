@@ -6,7 +6,7 @@
 //! [`MAX_DEPTH`].
 
 use std::collections::HashMap;
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use crate::format::number_text;
 
@@ -116,7 +116,7 @@ struct Parser<'a> {
     pos: usize,
 }
 
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     fn fail<T>(&self, message: &str) -> Result<T, ParseError> {
         Err(ParseError {
             message: message.to_string(),
@@ -415,7 +415,9 @@ fn json_quote(text: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
             c => out.push(c),
         }
     }
@@ -763,8 +765,8 @@ mod tests {
         assert_eq!(number_text(1.5), "1.5");
         assert_eq!(number_text(1e21), "1e+21");
         assert_eq!(number_text(1e-7), "1e-7");
-        assert_eq!(number_text(0.000001), "0.000001");
-        assert_eq!(number_text(123456789012345680000.0), "123456789012345680000");
+        assert_eq!(number_text(0.000_001), "0.000001");
+        assert_eq!(number_text(123_456_789_012_345_680_000.0), "123456789012345680000");
         assert_eq!(big_text(parse_json("1e400").ok().as_ref()), Some("1e400"));
         assert_eq!(big_text(parse_json("-0").ok().as_ref()), Some("-0"));
     }

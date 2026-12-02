@@ -173,7 +173,7 @@ fn search_skipped_folders_too_searches_without_exclusions_or_gitignore(cx: &mut 
     let call = last(&disk);
     assert_eq!(disk.finds().len(), 2);
     assert!(!call.options.respect_ignore);
-    assert!(call.options.exclude.is_empty());
+    assert_eq!(call.options.exclude, Vec::<String>::new());
     assert_eq!(call.roots, ["C:\\x"], "the same place");
 }
 
@@ -251,7 +251,7 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = empty_gallery(cx, None);
     ui.click_id("file-grid-gallery-add-folder");
-    assert!(gallery_folders(&mut ui).is_empty());
+    assert_eq!(gallery_folders(&mut ui), Vec::<String>::new());
 }
 
 #[gpui_kit::test]

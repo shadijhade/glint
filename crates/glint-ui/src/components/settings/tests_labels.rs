@@ -289,7 +289,7 @@ fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_
         .unwrap();
     assert!(said.starts_with("3 from tag.dat, "), "{said}");
     assert_eq!(disabled(&mut visual, "settings-button-take-back-import"), Some(false));
-    let told: Arc<Mutex<Vec<Vec<String>>>> = Default::default();
+    let told: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
     let log = told.clone();
     visual.update(|_, cx| {
         let hub = tags::hub(cx);

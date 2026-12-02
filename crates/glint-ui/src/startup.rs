@@ -687,7 +687,7 @@ fn hand_labels_to_core(cx: &mut App) {
     cx.observe_global::<state::UiState>(move |cx| {
         let labels = &state::settings(cx).labels;
         if *handed.borrow() != *labels {
-            *handed.borrow_mut() = labels.clone();
+            handed.borrow_mut().clone_from(labels);
             glint_core::marks::set_labels(labels.clone());
         }
     })

@@ -26,6 +26,7 @@ use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -551,7 +552,7 @@ impl PreviewPane {
         }
         let mut sub = kinds.join(", ");
         if many.files > 0 {
-            sub.push_str(&format!(" · {}", format_size(many.bytes)));
+            let _ = write!(sub, " · {}", format_size(many.bytes));
         }
         let language = crate::i18n::language();
         let span = (many.oldest > 0 && many.newest > 0).then(|| {

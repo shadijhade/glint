@@ -666,7 +666,7 @@ fn tile_box(
             ))
         })
         .text_center()
-        .when(!dropping && !(selected && frame.inactive), |tile| {
+        .when(!(dropping || selected && frame.inactive), |tile| {
             tile.hover(move |hover| hover.bg(over))
         })
         .when_some(faded, Styled::opacity)

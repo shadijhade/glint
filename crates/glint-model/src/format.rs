@@ -775,9 +775,9 @@ mod tests {
         assert_eq!(number_text(1.5), "1.5");
         assert_eq!(number_text(-0.0), "0");
         assert_eq!(number_text(1e21), "1e+21");
-        assert_eq!(number_text(123456789012345680000.0), "123456789012345680000");
+        assert_eq!(number_text(123_456_789_012_345_680_000.0), "123456789012345680000");
         assert_eq!(number_text(5e-7), "5e-7");
-        assert_eq!(number_text(0.000001), "0.000001");
+        assert_eq!(number_text(0.000_001), "0.000001");
         assert_eq!(number_text(f64::NAN), "NaN");
     }
 

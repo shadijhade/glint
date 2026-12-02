@@ -6,6 +6,7 @@ use crate::fsx::ms_since;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::cut::Cut;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -304,16 +305,14 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
     let (a_str, b_str) = if options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case {
         (left, right)
     } else {
-        norm_a = compare
-            .left
-            .iter()
-            .map(|l| format!("{}\n", normalize_line(l, options)))
-            .collect();
-        norm_b = compare
-            .right
-            .iter()
-            .map(|r| format!("{}\n", normalize_line(r, options)))
-            .collect();
+        let joined = |lines: &[String]| {
+            lines.iter().fold(String::new(), |mut out, line| {
+                let _ = writeln!(out, "{}", normalize_line(line, options));
+                out
+            })
+        };
+        norm_a = joined(&compare.left);
+        norm_b = joined(&compare.right);
         (norm_a.as_str(), norm_b.as_str())
     };
     let input = InternedInput::new(a_str, b_str);
@@ -659,7 +658,7 @@ mod tests {
         );
         assert_eq!(compare.left_changes.keys().copied().collect::<Vec<_>>(), [1]);
         let mut right: Vec<u32> = compare.right_changes.keys().copied().collect();
-        right.sort();
+        right.sort_unstable();
         assert_eq!(right, [1, 4]);
     }
 

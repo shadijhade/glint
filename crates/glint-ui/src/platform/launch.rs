@@ -622,6 +622,7 @@ impl Endpoint {
 impl Drop for Endpoint {
     fn drop(&mut self) {
         use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
         let window = {
             let (lock, cv) = &*self.sync;
@@ -641,8 +642,8 @@ impl Drop for Endpoint {
                 PostMessageW(
                     Some(HWND(window as *mut _)),
                     WM_CLOSE,
-                    Default::default(),
-                    Default::default(),
+                    WPARAM::default(),
+                    LPARAM::default(),
                 )
             };
         }
@@ -852,7 +853,7 @@ fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &
         SendMessageTimeoutW(
             window,
             WM_COPYDATA,
-            Default::default(),
+            windows::Win32::Foundation::WPARAM::default(),
             windows::Win32::Foundation::LPARAM(&raw const data as isize),
             SMTO_ABORTIFHUNG,
             3000,
@@ -1118,7 +1119,7 @@ mod tests {
                 select: None
             }]
         );
-        assert!(!parse("shell:Downloads").open.is_empty());
+        assert_ne!(parse("shell:Downloads").open, []);
         assert_eq!(
             parse(r"file:///C:/Windows").open,
             [Target {
