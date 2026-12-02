@@ -122,12 +122,14 @@ fn js_dot(pattern: &str) -> String {
 /// them: smart case (rg's `--smart-case`), whole words, literal or pattern queries, and `^`, `$` and `.`
 /// reading line by line when the query spans lines.
 ///
-/// Errors: an invalid pattern, and JS syntax the regex crate does not support (lookaround, backreferences).
-/// The caller shows the error instead of replacing anything.
-///
 /// Differences from JS: `\b`, `\w`, `\d` and `\s` are Unicode-aware (as rg's default is). A `.` in a single-line
 /// pattern matches what JS's `.` matches: any character but `\n`, `\r`, U+2028 and U+2029. Over several lines the `.`
 /// matches every character, as with JS's `s` flag.
+///
+/// # Errors
+///
+/// When `query` isn't a valid pattern, or uses JS syntax the regex crate doesn't support (lookaround,
+/// backreferences). The caller shows the error instead of replacing anything.
 pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::Error> {
     // Over several lines, ^ and $ still mean a line's start and end, as they do in rg.
     let multi_line = query.contains('\n');
@@ -155,6 +157,10 @@ pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::
 ///
 /// A literal search inserts the replacement verbatim. A regex search reads the replacement the JS way
 /// (`$1`, `$&`, `$$`, `` $` ``, `$'`, `$<name>`). See [`expand_js_template`].
+///
+/// # Errors
+///
+/// When `query` isn't a valid pattern: see [`to_reg_exp`].
 pub fn replace_text(
     content: &str,
     query: &str,

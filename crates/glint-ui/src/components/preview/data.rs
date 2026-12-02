@@ -110,6 +110,10 @@ fn format_word(format: DataFormat) -> &'static str {
 }
 
 /// What `jq_query` answered, its values (the worker's JSON array) read as the tree shows them.
+///
+/// # Errors
+///
+/// When the worker's values aren't UTF-8 or aren't JSON (the message says which).
 pub fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, String> {
     let text = std::str::from_utf8(&queried.values).map_err(|e| e.to_string())?;
     // Numbers stay as written: a big integer or 1.50 isn't turned into a float and back.
@@ -1679,6 +1683,11 @@ mod tests {
         (source, asked, stopped)
     }
 
+    /// A table read that failed.
+    ///
+    /// # Errors
+    ///
+    /// Always: the file isn't a table.
     fn no_table() -> Result<TablePreview, String> {
         Err("not a table".to_string())
     }

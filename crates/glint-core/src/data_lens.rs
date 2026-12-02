@@ -43,6 +43,11 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Reads the start of a delimited or JSON Lines file as a table, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from [`parse_tabular_file`], or from the task that runs it.
 pub async fn inspect_tabular(path: PathBuf, max_bytes: usize) -> Result<TablePreview, Error> {
     spawn_blocking(move || parse_tabular_file(&path, max_bytes)).await?
 }
@@ -106,6 +111,11 @@ fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
     }
 }
 
+/// Reads the start of a delimited or JSON Lines file (at most `max_bytes`) as a table.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read, holds no lines, or, as JSON Lines, no objects.
 pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview, Error> {
     let start = Instant::now();
     let limit = max_bytes.clamp(16 * 1024, 1024 * 1024);
@@ -143,6 +153,10 @@ pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview,
 }
 
 /// A table of the first objects of a JSON Lines file, one column per key.
+///
+/// # Errors
+///
+/// When none of the lines is a JSON object.
 fn jsonl_preview(lines: &[&str], truncated: bool) -> Result<TablePreview, Error> {
     let mut col_names: Vec<String> = Vec::new();
     let mut parsed_objs: Vec<serde_json::Map<String, serde_json::Value>> = Vec::new();

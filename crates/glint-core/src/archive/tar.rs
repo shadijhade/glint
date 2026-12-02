@@ -106,6 +106,10 @@ fn name(bytes: &[u8]) -> String {
 }
 
 /// Reads exactly `n` bytes into a buffer, failing at the end of the tar.
+///
+/// # Errors
+///
+/// When the tar ends before `n` bytes or can't be read.
 fn read_vec(reader: &mut impl Read, n: u64) -> Result<Vec<u8>, Failure> {
     let mut buf = Vec::with_capacity(usize_from_u64(n));
     reader.take(n).read_to_end(&mut buf)?;
@@ -120,10 +124,19 @@ fn read_vec(reader: &mut impl Read, n: u64) -> Result<Vec<u8>, Failure> {
 pub type Skip<'a, R> = &'a mut dyn FnMut(&mut R, u64) -> io::Result<u64>;
 
 /// Passes over `n` bytes by reading them.
+///
+/// # Errors
+///
+/// When `reader` fails.
 pub fn read_through<R: Read>(reader: &mut R, n: u64) -> io::Result<u64> {
     io::copy(&mut reader.take(n), &mut io::sink())
 }
 
+/// Passes over `n` bytes with `skip_by`.
+///
+/// # Errors
+///
+/// When the tar ends first, or `skip_by` fails.
 fn skip<R: Read>(reader: &mut R, n: u64, skip_by: Skip<'_, R>) -> Result<(), Failure> {
     if n > 0 && skip_by(reader, n)? != n {
         return Err(Failure::Damaged("it ends too early (is it complete?)".into()));
@@ -189,6 +202,10 @@ struct Pending {
 
 /// Reads the data of an extended header of `kind` (`size` bytes, padded to blocks) into `pending`,
 /// and returns the bytes it took in the stream.
+///
+/// # Errors
+///
+/// When the header is bigger than a tar's names or extended headers may be, or the tar ends in it or can't be read.
 fn read_extended<R: Read>(
     reader: &mut R,
     kind: u8,
@@ -305,6 +322,11 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
 /// Walks a tar's headers from the start of `reader` (decompressed), passing over its data with
 /// `skip_by`, and returns every entry in the order stored. `max_entries` keeps a crafted tar from
 /// filling memory.
+///
+/// # Errors
+///
+/// When a header's checksum or size is wrong, a name or extended header is too big, the tar ends too early or can't be
+/// read, or it has more than `max_entries` entries.
 pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -> Result<Vec<Entry>, Failure> {
     let mut entries = Vec::new();
     let mut at = 0u64;
@@ -342,6 +364,10 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
 }
 
 /// Reads one block; false at a clean end of the stream.
+///
+/// # Errors
+///
+/// When `reader` fails.
 fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Failure> {
     let mut got = 0;
     while got < 512 {

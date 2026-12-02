@@ -28,6 +28,11 @@ pub fn install(data: &Path) {
     }));
 }
 
+/// Appends what a panic says to the crash log.
+///
+/// # Errors
+///
+/// When no log was set up, or the log can't be opened or written.
 fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
     let path = LOG.get().ok_or(std::io::ErrorKind::NotFound)?;
     if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG) {

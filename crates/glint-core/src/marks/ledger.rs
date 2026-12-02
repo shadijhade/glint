@@ -292,6 +292,10 @@ impl Ledger {
     /// Writes it if it changed (`write_ledger`, `crate::replace_contents`); with no lines the file is removed. If
     /// another process wrote the file since it was read, its lines are read first and this one's changes go over
     /// them (the file is written whole, so a line it holds that we never touched stays).
+    ///
+    /// # Errors
+    ///
+    /// When the ledger's file can't be written, or removed once it has no line.
     pub fn save(&mut self) -> std::io::Result<()> {
         if !self.changed {
             return Ok(());

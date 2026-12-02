@@ -202,6 +202,10 @@ fn count_text(n: u64) -> String {
 }
 
 /// Runs `f`, turning a panic in an archive reader into an error: a damaged archive mustn't take the app down.
+///
+/// # Errors
+///
+/// Whatever `f` returns, or `Failure::Damaged` when `f` panics.
 fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
         .unwrap_or_else(|_| Err(Failure::Damaged("Glint couldn't make sense of it".into())))
@@ -331,6 +335,10 @@ pub fn is_read_only(path: &str) -> bool {
 
 /// One file out of a gzip-compressed tar (a tool's release, checked already): its bytes. `member` is
 /// its path in the tar, "./" in front or not; at most `limit` bytes of the tar are read.
+///
+/// # Errors
+///
+/// When `file` can't be read or isn't a gzip of a readable tar, or `member` isn't in it or is cut short.
 pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec<u8>, MemberError> {
     let mut tar = Vec::new();
     flate2::read::GzDecoder::new(io::BufReader::new(std::fs::File::open(file)?))
@@ -406,6 +414,10 @@ fn state() -> MutexGuard<'static, State> {
 /// The archive at `path` (lowercase key `key`), from memory when it was read before and its archive
 /// file hasn't changed since; otherwise read from the file `file()` gives. Also says whether it was
 /// in memory.
+///
+/// # Errors
+///
+/// When the archive can't be copied out by `file` or read.
 fn opened(
     path: &str,
     outer: &str,
@@ -489,6 +501,10 @@ fn opened(
 }
 
 /// The size and date of the archive file on disk: a change means reading it again.
+///
+/// # Errors
+///
+/// `Failure::NotFound` when `outer` isn't a file.
 fn stamp_of(outer: &str) -> Result<(u64, i64), Failure> {
     fsx::stat(Path::new(outer))
         .filter(|e| !e.dir)
@@ -517,6 +533,11 @@ fn spot(path: &str) -> Option<Result<Spot, Failure>> {
     Some(guarded(|| spot_in(&found.outer, &found.inner, found.format)))
 }
 
+/// The place `inner` names in the archive file `outer`, opening the archives on the way.
+///
+/// # Errors
+///
+/// When `outer` isn't a file, an archive on the way can't be opened, or `inner` isn't in it.
 fn spot_in(outer: &str, inner: &str, format: Format) -> Result<Spot, Failure> {
     let stamp = stamp_of(outer)?;
     let (mut archive, mut cached) = opened(outer, outer, stamp, format, || Ok(PathBuf::from(outer)))?;
@@ -544,6 +565,10 @@ fn spot_in(outer: &str, inner: &str, format: Format) -> Result<Spot, Failure> {
 
 /// The archive that the file `node` of `parent` is, opened from a temp copy of it: one named like
 /// an archive (a .jar too), or one whose first bytes say it's one.
+///
+/// # Errors
+///
+/// When the file isn't an archive Glint reads, or can't be copied out and read.
 fn enter(parent: &Arc<Opened>, node: u32) -> Result<(Arc<Opened>, bool), Failure> {
     let n = parent.tree.node(node);
     let format = match Format::claimed(&n.name) {
@@ -581,6 +606,10 @@ impl Purpose {
 
 /// Refuses an entry that looks like a bomb: one that expands more than `MAX_RATIO` times over
 /// what's stored of it, once it's past `RATIO_FLOOR`.
+///
+/// # Errors
+///
+/// `Failure::Bomb` when the entry expands too far.
 fn check_ratio(source: &Source, item: ItemIndex, size: u64) -> Result<(), Failure> {
     let ratio = source.ratio(item, size);
     if size > RATIO_FLOOR && ratio > MAX_RATIO {
@@ -620,6 +649,10 @@ fn read_together(archive: &Opened, node: u32, purpose: Purpose, is_copied: &dyn 
 }
 
 /// A temp copy of the file `node` of `archive`, read-only, made once and reused while the app runs.
+///
+/// # Errors
+///
+/// When the entry is a folder, has a problem of its own, is over the budget or a bomb, or can't be extracted.
 fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf, Failure> {
     let n = archive.tree.node(node);
     if n.dir {
@@ -849,6 +882,10 @@ pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), F
 }
 
 /// The first `limit` bytes of the file `node` of `archive`, and whether there's more.
+///
+/// # Errors
+///
+/// When the entry is a folder, has a problem of its own, is over the preview budget, or can't be read.
 fn head_of(archive: &Opened, node: u32, limit: usize) -> Result<(Vec<u8>, bool), Failure> {
     let n = archive.tree.node(node);
     if n.dir {
@@ -1106,6 +1143,10 @@ pub fn finish() {
 
 /// A file in an archive extracted to a temp copy: to preview it (`purpose` "preview", within a
 /// budget) or open it ("open"). The copy is read-only: changes to it can't go back into the archive.
+///
+/// # Errors
+///
+/// When `path` isn't in an archive, or the entry can't be extracted (too big, encrypted, damaged).
 pub async fn archive_extract(path: String, purpose: String) -> Result<String, Error> {
     let purpose = if purpose == "open" {
         Purpose::Open
@@ -1123,10 +1164,19 @@ pub async fn archive_extract(path: String, purpose: String) -> Result<String, Er
 /// Keeps `password` for the archive `path` goes into, once it opens what's there: the archive's list
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
 /// forgotten again. Passwords stay in memory, until Glint closes.
+///
+/// # Errors
+///
+/// When `path` isn't in an archive, or `password` doesn't open what it's kept for.
 pub async fn archive_unlock(path: String, password: String) -> Result<(), Error> {
     Ok(spawn_blocking(move || guarded(|| unlock(&path, &password))).await??)
 }
 
+/// Keeps `password` for the archive that locks `path`, when it opens what's there.
+///
+/// # Errors
+///
+/// When `path` isn't in an archive, or `password` doesn't open it.
 fn unlock(path: &str, password: &str) -> Result<(), Failure> {
     let archive = match spot(path).ok_or(Failure::NotFound)? {
         Err(Failure::EncryptedList(archive) | Failure::WrongPassword(archive)) if !archive.is_empty() => archive,
@@ -1177,6 +1227,10 @@ fn locked_by(spot: &Spot) -> Option<String> {
 /// Whether, with the password now kept for the archive `key` (lowercase), what `spot` is opens: its list
 /// of files (read to get to a folder), a file's first byte when the password is for the archive it's in,
 /// or else the list of files of the archive the file is.
+///
+/// # Errors
+///
+/// When what `spot` is can't be opened with the password.
 fn opens(spot: &Spot, key: &str) -> Result<(), Failure> {
     if spot.node().dir {
         Ok(())
@@ -1262,6 +1316,12 @@ pub struct Peek {
     pub unpacked: Option<u64>,
 }
 
+/// What an archive holds at a glance: its format, sizes and entries, read from the archive or, for a big compressed
+/// stream not in memory yet, from its name and size.
+///
+/// # Errors
+///
+/// When `path` isn't an archive Glint reads, or the archive can't be read.
 pub async fn archive_peek(path: String) -> Result<Peek, Error> {
     spawn_blocking(move || {
         let found = locate(&path).ok_or(Error::NotAnArchive)?;
@@ -1336,6 +1396,10 @@ struct Job {
 /// deleted after the copy) or for other apps ("out": the clipboard, a drag). Reports progress, and
 /// stops when the tab `lane` cancels. Files that can't be extracted (encrypted, damaged…) are left out
 /// and reported; fails when nothing could be.
+///
+/// # Errors
+///
+/// When a path isn't in an archive, the files don't fit on the drive, nothing could be extracted, or the tab cancels.
 pub async fn archive_stage(
     paths: Vec<String>,
     purpose: String,
@@ -1347,6 +1411,10 @@ pub async fn archive_stage(
 
 /// Runs `work` with a Cancel of its own for the tab `lane` (`cancel_archive_stage`); a newer run in
 /// the tab cancels it.
+///
+/// # Errors
+///
+/// Any error from `work`, or when its task fails.
 async fn in_lane<T: Send + 'static>(
     lane: String,
     work: impl FnOnce(&AtomicBool) -> Result<T, Error> + Send + 'static,
@@ -1373,6 +1441,11 @@ async fn in_lane<T: Send + 'static>(
 /// numbered like Explorer's if it's taken ("photos (2).zip"), with progress. Cancel (the tab `lane`)
 /// or a failure leaves nothing behind; files that can't be read are left out and reported. The
 /// zip is `paths[0]` of what comes back.
+///
+/// # Errors
+///
+/// When `folder` or a path is inside an archive, a tar is given a password, the new archive can't be made, nothing
+/// could be read, or the tab cancels.
 pub async fn archive_compress(
     paths: Vec<String>,
     folder: String,
@@ -1423,6 +1496,11 @@ pub async fn archive_compress(
 /// it instead ("notes.txt" for notes.txt.gz), as gzip -d would. Cancel (the tab `lane`) or a failure
 /// leaves nothing behind; files that can't be extracted are left out and reported. The folder (or the
 /// one file) is `folder` of what comes back.
+///
+/// # Errors
+///
+/// When `path` isn't an archive Glint reads or is empty, the new folder can't be made, nothing could be extracted, or
+/// the tab cancels.
 pub async fn archive_extract_here(
     path: String,
     lane: String,
@@ -1433,6 +1511,11 @@ pub async fn archive_extract_here(
 
 /// Extract here's work: the archive at `path` (on disk) into a new folder next to it, or a single
 /// compressed file as the file itself; `folder` of what comes back is what was made.
+///
+/// # Errors
+///
+/// When `path` isn't an archive Glint reads or is empty, the new folder can't be made, nothing could be extracted, or
+/// `cancel` is set.
 pub(crate) fn extract_beside(
     path: &str,
     cancel: &AtomicBool,
@@ -1509,6 +1592,12 @@ fn without_tar(stem: &str) -> &str {
     }
 }
 
+/// Extracts `paths` into a new folder for the copy engine to take from: one of this run's (`purpose` "copy") or one
+/// that outlasts it (any other, for other apps). The folder is removed again unless something was extracted.
+///
+/// # Errors
+///
+/// When a path isn't in an archive, the files don't fit on the drive, nothing could be extracted, or `cancel` is set.
 fn stage(
     paths: &[String],
     purpose: &str,
@@ -1538,6 +1627,10 @@ fn stage(
 
 /// The files to extract for `paths`, each with where it goes below `folder`, and the paths that
 /// land in `folder` (one per path asked for).
+///
+/// # Errors
+///
+/// When a path isn't in an archive, or a folder can't be made.
 fn plan_jobs(folder: &Path, paths: &[String], named: Option<&str>) -> Result<(Vec<Job>, Vec<String>), Failure> {
     let mut jobs = Vec::new();
     let mut staged = Vec::new();
@@ -1625,6 +1718,10 @@ fn work_of(jobs: &[Job]) -> u64 {
 
 /// Extracts `jobs` archive by archive (a selection can come from search results in nested
 /// archives), reports what failed in `skipped`, and sends progress against `total` bytes.
+///
+/// # Errors
+///
+/// `Failure::Cancelled` when `cancel` is set.
 fn extract_jobs(
     jobs: &[Job],
     total: u64,
@@ -1695,6 +1792,10 @@ fn extract_jobs(
 
 /// Extracts `paths` into `folder`, each by its own name, or by `named` (one path only: Extract here's
 /// single file, under the free name it found).
+///
+/// # Errors
+///
+/// When a path isn't in an archive, the files don't fit on the drive, every file failed, or `cancel` is set.
 fn stage_into(
     folder: &Path,
     paths: &[String],
@@ -1742,6 +1843,10 @@ pub fn cancel_archive_stage(lane: &str) {
 }
 
 /// Deletes a staging folder once Windows' file engine has copied what's in it.
+///
+/// # Errors
+///
+/// `Error::NotExtracted` when `folder` isn't one Glint extracted to.
 pub async fn archive_unstage(folder: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || {
         if !extract::is_ours(&folder) {

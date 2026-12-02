@@ -88,6 +88,11 @@ pub struct AppState {
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write.
+///
+/// # Errors
+///
+/// When the temp file can't be made or swapped in, or `path` isn't a file; a folder that refuses a new file gets a
+/// plain write, whose error is returned.
 pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let name = path
@@ -142,6 +147,10 @@ pub static QUICK_AT_START: std::sync::atomic::AtomicBool = std::sync::atomic::At
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
 /// from, and instant search's state. No file names, beyond what an error may quote.
+///
+/// # Errors
+///
+/// When the task that gathers it fails.
 pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinError> {
     use std::fmt::Write;
     let version = app.package_info().version.clone();
@@ -285,6 +294,10 @@ pub enum SearchError {
 
 /// The folder a text search runs in (absolute, with %VARS% and ~ expanded), once it's known to be
 /// there. Looking can take seconds on a sleeping share, so it's never done on the UI thread.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or no folder is there ([`SearchError::NotFound`]).
 pub fn text_folder(path: &str) -> Result<String, SearchError> {
     let folder = fsx::normalize(path)?;
     if std::fs::metadata(&folder).is_err() {
@@ -302,6 +315,10 @@ pub fn cancel_search(state: &State<AppState>) {
 /// Stops every sidecar that runs (the text search, and each tab's file search, folder sizes and
 /// disk-usage map) and waits until they've ended, so an update's installer can replace rg, fd and Glint.exe
 /// (the sizing workers are copies of it).
+///
+/// # Errors
+///
+/// When waiting for the tools to end fails; the message says why.
 pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
     TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
     state.search.kill();
@@ -375,6 +392,11 @@ pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
 
 /// Starts a text search; its results arrive as `search-event`s. Returns the folder as searched
 /// (absolute, with %VARS% and ~ expanded), which the results show their paths relative to.
+///
+/// # Errors
+///
+/// When the folder isn't there, ripgrep can't be found or started, the search is replaced by a newer one, or the task
+/// fails.
 pub async fn run_ripgrep_batched(
     window: Window,
     request: TextSearch,
@@ -513,6 +535,10 @@ fn cut_long(found: &mut TextMatch) {
 /// A Documents search: PDFs', Office's, OpenDocument's and EPUBs' text, read by worker processes (doctext.rs).
 /// Its matches arrive as `Event::Search`es, each with a label ("p. 3"), then a summary and the end. Returns the
 /// folder as searched.
+///
+/// # Errors
+///
+/// When the folder isn't there, the query isn't a valid pattern, or the search is replaced by a newer one.
 pub async fn run_doc_search(
     window: Window,
     request: doctext::DocSearch,
@@ -525,6 +551,12 @@ pub async fn run_doc_search(
     spawn_blocking(move || doc_search(window, request, search_id, max_results, &search, ticket)).await?
 }
 
+/// Searches the documents below the request's folder, on the calling thread; the folder as searched.
+///
+/// # Errors
+///
+/// When the folder isn't there, the query isn't a valid pattern, or the search is replaced by a newer one
+/// ([`SearchError::Cancelled`]).
 pub fn doc_search(
     window: Window,
     request: doctext::DocSearch,
@@ -561,6 +593,11 @@ pub fn doc_search(
 /// Sends what ripgrep finds to the window as `Event::Search`es: its matches in batches, until it ends or
 /// `max_results` matches came, then its summary, any error it gave, and the end. The search replaces the one
 /// before, and Documents' run, unless a newer one (or Stop) came while it started: then it's stopped instead.
+///
+/// # Errors
+///
+/// When ripgrep's output can't be taken, or a newer search (or Stop) came while it started
+/// ([`SearchError::Cancelled`]).
 pub fn stream_search(
     window: Window,
     search_id: String,

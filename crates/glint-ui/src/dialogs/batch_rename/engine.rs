@@ -430,6 +430,9 @@ fn regex_message(error: &str) -> String {
 /// not the same thing. Plain text is escaped and its replacement's `$` doubled, so a `$` in a name (price$&tax.txt)
 /// stays a `$`. The stems go through one compile of the pattern, one per line, which is how `replace_text` reads a text
 /// without a newline in its query.
+///
+/// # Errors
+/// The message for a pattern that isn't a valid regular expression.
 fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String> {
     if rules.find.is_empty() {
         return Ok(stems.iter().map(ToString::to_string).collect());

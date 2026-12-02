@@ -2062,6 +2062,10 @@ mod tests {
 
     #[gpui_kit::test]
     fn a_backend_that_only_knows_tags_answers_marks_from_its_tags_and_nothing_else(cx: &mut TestAppContext) {
+        /// Runs `fut` to its end.
+        ///
+        /// # Errors
+        /// Whatever error `fut` ends with.
         fn wait<T>(cx: &TestAppContext, fut: Fut<T>) -> Result<T, String> {
             cx.foreground_executor().block_test(fut)
         }

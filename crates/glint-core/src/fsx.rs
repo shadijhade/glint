@@ -62,6 +62,10 @@ pub enum Error {
 
 /// Runs blocking file-system work off the async runtime's worker threads. This is for modules whose errors are still
 /// text. With typed errors, `spawn_blocking(f).await?` does the same.
+///
+/// # Errors
+///
+/// The error `f` returns, or a message when its thread fails.
 pub async fn blocking<T, F>(f: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -143,6 +147,10 @@ pub enum Listing {
 /// look inside), lists where it points; a folder Windows keeps this user out of lists what instant search's index
 /// has in it, if it can. The Recycle Bin (`recycle::PLACE`), Recent (`recent::PLACE`) and the Gallery list their
 /// items, each with a path of its own.
+///
+/// # Errors
+///
+/// When the folder can't be listed ([`ListError`]), or when its thread fails.
 pub async fn list_folder<T, F>(path: String, shape: F) -> Result<T, ListError>
 where
     T: Send + 'static,
@@ -162,6 +170,10 @@ where
 }
 
 /// The blocking part of `list_folder`.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or listed, or is a share Windows refuses.
 fn read_listing(path: &str) -> Result<Listing, ListError> {
     let started = Instant::now();
     if crate::recycle::is_place(path.trim()) {
@@ -278,6 +290,10 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
 
 /// A folder's own last-write time, in ms: every add, delete and rename in it changes it. Prefetched
 /// listings are used only while it's as it was when they were read.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or its folder can't be read.
 pub fn folder_stamp(path: &str) -> Result<f64, Error> {
     let modified = folder_modified(path)?;
     Ok(modified
@@ -286,6 +302,10 @@ pub fn folder_stamp(path: &str) -> Result<f64, Error> {
 }
 
 /// A folder's own last-write time, as the file system gave it.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or its folder can't be read.
 pub fn folder_modified(path: &str) -> Result<std::time::SystemTime, Error> {
     Ok(std::fs::metadata(normalize(path)?)?.modified()?)
 }
@@ -312,6 +332,10 @@ impl DirCounts {
 /// Counts what a folder holds (the preview of a selected folder) when it's a folder on disk that can be read: as
 /// it's read, neither sorted nor packed into a listing. `None` for anything else (an archive, a remote, a place,
 /// one Windows keeps closed), which the caller lists and counts.
+///
+/// # Errors
+///
+/// When the task that counts fails.
 pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
     spawn_blocking(move || {
         let dir = normalize(path.trim()).ok()?;
@@ -330,6 +354,10 @@ pub struct Subfolder {
 /// The folders in `path` for the sidebar's tree, in the list's order (hidden and system ones only when
 /// asked), each with whether it has folders of its own: told within a fifth of a second for the first
 /// ones, as File Explorer's tree does.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or its folders can't be listed, or from the task that lists them.
 pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder>, Error> {
     spawn_blocking(move || {
         let path = normalize(&path)?;
@@ -387,6 +415,10 @@ fn server_of(path: &str) -> Option<&str> {
 
 /// The folders `server` shares, as File Explorer lists them; its administrative ones (C$, ADMIN$) are
 /// marked hidden, and show with hidden files.
+///
+/// # Errors
+///
+/// When Windows can't list the server's shares.
 fn shares(server: &str) -> io::Result<Vec<Entry>> {
     use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
@@ -470,6 +502,10 @@ pub struct Resolved {
 
 /// Checks a typed or pasted location; a file resolves too, so the caller can open its folder. An
 /// archive is a folder, as are the folders in it.
+///
+/// # Errors
+///
+/// When `path` can't be resolved, doesn't exist ([`Error::NotFound`]), or is an archive that can't be opened.
 pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
     spawn_blocking(move || {
         if crate::recycle::is_place(path.trim()) {
@@ -538,6 +574,10 @@ pub(crate) fn describe(e: &io::Error) -> String {
 
 /// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,
 /// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots.
+///
+/// # Errors
+///
+/// When `input` is empty ([`Error::NoFolder`]) or its absolute path can't be made.
 pub fn normalize(input: &str) -> Result<String, Error> {
     let trimmed = input.trim().trim_matches('"').trim();
     if trimmed.is_empty() {
@@ -605,6 +645,10 @@ pub(crate) fn expand_vars(text: &str) -> String {
 /// start, such as WinSxS's, and where the rest of it is), not whole entries. A big folder's keys are made
 /// and sorted on several threads (WinSxS's names are full of hex digits, each run a step of the key).
 /// Then each entry moves once, into its place.
+///
+/// # Panics
+///
+/// If a folder has 2^32 or more entries, or a block's keys pass 4 GB, which no folder does.
 pub fn sort_entries(entries: &mut Vec<Entry>) {
     use rayon::prelude::*;
     struct Item {
@@ -929,6 +973,10 @@ mod win {
 
     /// `FindFirstFileExW` with `FindExInfoBasic` (no 8.3 names) and `LARGE_FETCH`: 20–35% faster than `std::fs::read_dir`.
     /// Cloud files come with their states (`shown`).
+    ///
+    /// # Errors
+    ///
+    /// When `dir` can't be opened or listed.
     pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
         let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
@@ -987,6 +1035,10 @@ mod win {
     }
 
     /// Counts folders, files, and total bytes in `dir` without allocating filenames or cloud-state queries.
+    ///
+    /// # Errors
+    ///
+    /// When `dir` can't be opened or listed.
     pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
         let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
@@ -1040,6 +1092,10 @@ mod win {
     }
 
     /// Lists only subdirectories of `dir`, skipping UTF-16 filename allocation for all files and hidden entries.
+    ///
+    /// # Errors
+    ///
+    /// When `dir` can't be opened or listed.
     pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
         let pattern = wide(&dir.join("*"));
@@ -1147,6 +1203,10 @@ mod win {
     }
 
     /// Whether `read_dir` can list `dir`, from its first entry only, and why not.
+    ///
+    /// # Errors
+    ///
+    /// When `dir` can't be opened or its first entry can't be read.
     pub fn probe(dir: &Path) -> io::Result<()> {
         let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
@@ -1213,6 +1273,11 @@ pub struct Drive {
     pub free: u64,
 }
 
+/// The drives of this PC, on a thread of the engine's.
+///
+/// # Errors
+///
+/// When the task that lists the drives fails.
 pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
     spawn_blocking(drives).await
 }
@@ -1384,6 +1449,10 @@ pub struct TextPreview {
 
 /// The start of a file as text for the preview pane: in its own encoding (detected, or `encoding` when
 /// one's chosen), and binary files are detected, not decoded.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read, or from the task that reads it.
 pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<String>) -> Result<TextPreview, Error> {
     spawn_blocking(move || {
         let limit = max_bytes.clamp(1024, 4 << 20);
@@ -1433,11 +1502,20 @@ fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> Text
 }
 
 /// Creates a folder or an empty file in `parent`, numbering the name like Explorer ("New folder (2)") if it's taken.
+///
+/// # Errors
+///
+/// Any error from [`create_numbered`], or from the task that runs it.
 pub async fn create_entry(parent: String, name: String, dir: bool) -> Result<String, Error> {
     spawn_blocking(move || create_numbered(&parent, &name, dir)).await?
 }
 
 /// What [`create_entry`] does, for Compress (a zip) and Extract here (a folder) too.
+///
+/// # Errors
+///
+/// When `name` isn't a valid name ([`Error::BadName`]), `parent` is a read-only archive, no free name is left, or
+/// Windows can't create it.
 pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, Error> {
     if name.is_empty() || name.contains(['\\', '/', ':']) || name == "." || name == ".." {
         return Err(Error::BadName);

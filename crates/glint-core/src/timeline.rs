@@ -125,6 +125,11 @@ pub fn cancel_timeline() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
+/// What changed below `root` within `window_ms`, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from [`build_timeline`], or from the task that runs it.
 pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
     spawn_blocking(move || build_timeline(&root, window_ms, &CANCEL)).await?
@@ -142,6 +147,11 @@ fn first_folder(root: &Path) -> String {
     }
 }
 
+/// Lists what changed below `root` within `window_ms`, and the folders with the most change.
+///
+/// # Errors
+///
+/// When `root` doesn't exist ([`Error::NotFound`]) or `cancel` is set ([`Error::Cancelled`]).
 pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
     let start = Instant::now();
     if !root.exists() {

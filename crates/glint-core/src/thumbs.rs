@@ -559,6 +559,10 @@ fn work(shared: &Shared, makes: bool) {
 /// `modified` and `bytes` are the file's, from its listing, so a file
 /// that changed isn't answered from memory. Waits in `lane` (the tab asking) as request `seq`, until
 /// it's answered or dropped ([`Error::Cancelled`]).
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when the tab drops the request before it is answered.
 #[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail(
     state: State<'_, Thumbs>,
@@ -586,6 +590,10 @@ pub async fn thumbnail(
 /// request, is made on a few threads only, becomes a real request when the same thumbnail is asked for
 /// with [`thumbnail`], and goes with [`cancel_prefetches`]. A file in an archive, which would cost a
 /// copy, is left for when it is really shown (the answer is "none yet").
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when the tab drops the request before it is answered.
 #[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail_ahead(
     state: State<'_, Thumbs>,
@@ -620,6 +628,12 @@ struct Ask {
     seq: u32,
 }
 
+/// Queues a thumbnail request and waits for its answer.
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when the tab drops the request before it is answered, or the task that opens an archive
+/// fails.
 async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thumbnail, Error> {
     let Ask {
         path,
@@ -859,6 +873,10 @@ pub(crate) mod win {
     /// that's all the cache has), otherwise made by the file type's thumbnail handler where Windows runs
     /// it (an isolated process, usually, which makes about 50 a second however many ask), and cached.
     /// Never an icon: the UI has its own for those.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't open the item or make or read its thumbnail.
     pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> windows::core::Result<Pixels> {
         // SAFETY: COM is initialized on the threads that call this (`init_thread`). The path is a NUL-terminated
         // `HSTRING` that lives until the item is made; the bitmap `GetImage` returns is ours: read, then deleted once.
@@ -881,6 +899,10 @@ pub(crate) mod win {
     /// A photo's thumbnail made on this thread by Windows' own photo provider (`WTS_EXTRACTINPROC`), and
     /// cached by Windows as if Explorer had made it. One thread makes as many a second as the
     /// isolated process does; each thread more adds as many again.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't open the item or its photo provider can't make a thumbnail.
     pub fn made_here(path: &Path, size: u32) -> windows::core::Result<Pixels> {
         thread_local! {
             static CACHE: std::cell::OnceCell<Option<IThumbnailCache>> = const { std::cell::OnceCell::new() };
@@ -967,6 +989,10 @@ pub(crate) mod win {
     /// A PDF's first page, `size` pixels on its long side: drawn by Windows' own PDF renderer (Windows.Data.Pdf,
     /// Edge's) and read back to pixels by its own decoder, on a thread of the multithreaded apartment, where their
     /// async calls are waited for. A PDF that needs a password to open has none.
+    ///
+    /// # Errors
+    ///
+    /// When the file isn't a PDF Windows can open, or its first page can't be drawn or read.
     pub fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
         use std::sync::atomic::Ordering;
         use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};

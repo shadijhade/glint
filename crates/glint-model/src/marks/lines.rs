@@ -99,6 +99,10 @@ fn text_of(v: Option<&Value>) -> Option<String> {
 }
 
 /// One line read: Err when refused, else its name and the line (None when it has no marks and nothing else).
+///
+/// # Errors
+///
+/// When `s` isn't a JSON object, or its name is missing or isn't allowed for `kind`.
 fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     let Ok(Value::Object(mut o)) = serde_json::from_str::<Value>(s) else {
         return Err(());
@@ -290,6 +294,10 @@ impl fmt::Display for NotAnExport {
 impl std::error::Error for NotAnExport {}
 
 /// Reads a Glint export's text.
+///
+/// # Errors
+///
+/// When `text` is empty, or its first line isn't the header of a Glint export.
 pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
     let (text, mut refused) = capped(text, LEDGER_MAX_BYTES);
     let mut it = nonempty(text);

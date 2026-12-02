@@ -62,6 +62,11 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Renames the files of `ops` together, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from [`execute_batch_rename`], or from the task that runs it.
 pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
     spawn_blocking(move || {
         // A preview handler may hold one of them open.
@@ -73,6 +78,10 @@ pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Err
 
 /// Renames without replacing anything at `to` (std's rename would): if something appeared there after
 /// the checks, the batch rolls back instead of overwriting it.
+///
+/// # Errors
+///
+/// When Windows can't move `from` to `to`, such as when something is already at `to`.
 pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     use crate::fsx::wide;
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
@@ -112,6 +121,11 @@ fn is_reserved_dos_name(stem: &str) -> bool {
     )
 }
 
+/// Checks that `name` is a file name Windows accepts.
+///
+/// # Errors
+///
+/// When `name` is empty, ends in a dot or a space, holds a character Windows doesn't allow, or is a reserved name.
 fn validate_filename(name: &str) -> Result<(), Error> {
     if name.is_empty() || name == "." || name == ".." {
         return Err(Error::EmptyName);
@@ -132,6 +146,12 @@ fn validate_filename(name: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Renames every pair of `ops`, all or none: a failure puts back what was renamed.
+///
+/// # Errors
+///
+/// When a source is missing or named twice, a destination isn't a valid name or is in another folder, a name is
+/// taken, or Windows refuses a rename.
 pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
     let started = Instant::now();
     // Only a pair that is the same byte for byte is left out: a change of case is still a rename.

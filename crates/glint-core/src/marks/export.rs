@@ -41,12 +41,21 @@ pub enum Error {
 const XY_GRAY: u32 = 0xB5_B5B5;
 
 /// Writes the marks of everything below `root` to `to`; how many items were written.
+///
+/// # Errors
+///
+/// The same as `marks_export_with`'s.
 pub async fn marks_export(root: PathBuf, to: PathBuf, format: Format) -> Result<u64, Error> {
     marks_export_with(root, to, format, default_labels(), Arc::new(AtomicBool::new(false))).await
 }
 
 /// [`marks_export`] with the labels of the PC (the interface hands them in: core has no settings) and a flag
 /// that ends it with [`Error::Stopped`] when set, leaving nothing behind.
+///
+/// # Errors
+///
+/// `Error::Stopped` when `stop` is set, `TagDat` when `to` is XYplorer's own tag.dat, `Outside` when `to` isn't in
+/// `root` or a folder above it, and an I/O error when the file can't be written. Also when the task fails.
 pub async fn marks_export_with(
     root: PathBuf,
     to: PathBuf,
@@ -91,6 +100,10 @@ fn is_link(md: &std::fs::Metadata) -> bool {
 }
 
 /// Every item below `root`, files and folders, without following a link; a `.glint-marks` is no item.
+///
+/// # Errors
+///
+/// `Error::Stopped` when `stop` is set.
 fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
     let (mut items, mut todo) = (Vec::new(), vec![root.to_path_buf()]);
     while let Some(dir) = todo.pop() {
@@ -164,6 +177,11 @@ fn encode(format: Format, found: Vec<(String, Marks)>, labels: &[Label]) -> Vec<
     }
 }
 
+/// The work of `marks_export_with`.
+///
+/// # Errors
+///
+/// The same as `marks_export_with`'s, but for the task.
 fn export_in(
     root: &Path,
     to: &Path,
@@ -248,6 +266,10 @@ fn export_in(
 }
 
 /// Writes `bytes` whole or not at all: to a temporary file beside `to` that then takes its name.
+///
+/// # Errors
+///
+/// `Error::Stopped` when `stop` is set, or an I/O error when `to` can't be written.
 fn put(to: &Path, bytes: &[u8], stop: &AtomicBool) -> Result<(), Error> {
     let tmp = to.with_file_name(format!(
         "{}.glint-tmp",
@@ -330,6 +352,11 @@ mod tests {
         work(vec![(path.to_string(), Change::Put(m))], w);
     }
 
+    /// Exports `root` to `to` with the error as text.
+    ///
+    /// # Errors
+    ///
+    /// The message of any error from `export_in`.
     fn run(root: &Path, to: &Path, format: Format, labels: &[Label], w: &World) -> Result<u64, String> {
         export_in(root, to, format, labels, &AtomicBool::new(false), w).map_err(|e| e.to_string())
     }

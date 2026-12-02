@@ -102,6 +102,10 @@ fn split() -> Failure {
 }
 
 /// A NUL-ended name, read a byte at a time (the reader is buffered).
+///
+/// # Errors
+///
+/// When the reader ends before the name does, or the name is longer than a cabinet allows.
 fn read_name(r: &mut impl Read) -> Result<Vec<u8>, Failure> {
     let mut name = Vec::new();
     let mut byte = [0u8; 1];
@@ -127,6 +131,11 @@ struct Header {
 }
 
 /// Reads the header, and the names of the neighbouring cabinets of a split set after it.
+///
+/// # Errors
+///
+/// When the data isn't a cabinet of format version 1, lists more than `max_entries` files, ends in its header, or can't
+/// be read.
 fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header, Failure> {
     let mut head = [0u8; 36];
     r.read_exact(&mut head)
@@ -169,6 +178,10 @@ fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header,
 }
 
 /// Each folder's first data block, block count and method, as its entry in the list says.
+///
+/// # Errors
+///
+/// When the data ends in its list of folders or can't be read.
 fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u16, Method)>, Failure> {
     let mut spans = Vec::with_capacity(header.folder_count);
     for _ in 0..header.folder_count {
@@ -182,6 +195,10 @@ fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u
 }
 
 /// Reads the list of files, which starts at `header.files_at` in a cabinet `len` bytes long.
+///
+/// # Errors
+///
+/// When the list of files is past the end of the cabinet or is cut short, or the data can't be read.
 fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<Vec<CabFile>, Failure> {
     if header.files_at >= len {
         return Err(damaged("its list of files is past its end"));
@@ -260,6 +277,11 @@ fn sized_folders(spans: &[(u64, u16, Method)], files: &[CabFile], len: u64) -> V
 }
 
 /// Reads a cabinet's header, folders and files (nothing is decompressed).
+///
+/// # Errors
+///
+/// When the data isn't a cabinet of format version 1, lists more than `max_entries` files, is cut short, or can't be
+/// read.
 pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, Failure> {
     let len = r.seek(SeekFrom::End(0))?;
     r.seek(SeekFrom::Start(0))?;
@@ -334,6 +356,11 @@ impl MsZip {
         }
     }
 
+    /// Inflates the MSZIP block `data`, which holds `size` bytes once decompressed, into `out`.
+    ///
+    /// # Errors
+    ///
+    /// When the block doesn't start with MSZIP's signature, can't be inflated, or doesn't inflate to `size` bytes.
     fn decode(&mut self, data: &[u8], size: usize, out: &mut Vec<u8>) -> io::Result<()> {
         let deflated = data
             .strip_prefix(b"CK")
@@ -393,6 +420,10 @@ impl<R: Read> FolderReader<R> {
     }
 
     /// Decompresses the next data block; false after the last.
+    ///
+    /// # Errors
+    ///
+    /// When the block can't be read or decompressed, goes on in the next cabinet file, or fails its checksum.
     fn next_block(&mut self) -> io::Result<bool> {
         if self.blocks_left == 0 {
             return Ok(false);

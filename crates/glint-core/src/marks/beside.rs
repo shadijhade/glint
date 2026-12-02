@@ -82,6 +82,10 @@ pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
 }
 
 /// Gives each named item of `folder` these marks, in one read and one write: empty marks take the line away.
+///
+/// # Errors
+///
+/// `Error::NotAFolder` when `folder` isn't a folder, or the error from reading or writing its `.glint-marks`.
 pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(), Error> {
     if !folder.is_dir() {
         return Err(Error::NotAFolder);
@@ -204,6 +208,10 @@ fn waiting(folder: &Path) -> Vec<(String, Marks)> {
 ///
 /// An item that can't be written (read-only, in use) keeps its line and isn't counted. A line also holds keys a
 /// later version wrote (`Line::rest`): they leave with the line, since the streams have no place for them.
+///
+/// # Errors
+///
+/// When the `.glint-marks` can't be written once the marks have moved.
 pub fn move_in(folder: &Path) -> Result<u64, Error> {
     let mut moved: Vec<(String, Marks)> = Vec::new();
     for (name, marks) in waiting(folder) {

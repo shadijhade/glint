@@ -262,6 +262,10 @@ pub fn folder_of(id: &str) -> Option<PathBuf> {
 }
 
 /// A tool, ready to run without a console window; an error that says it isn't installed otherwise.
+///
+/// # Errors
+///
+/// When no tool has that id, or it isn't installed.
 pub fn command(id: &str) -> Result<Command, Error> {
     let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
     let (exe, _) = proc::locate(tool.exe).ok_or(Error::NotInstalled(tool.name))?;
@@ -350,6 +354,10 @@ fn older(have: &str, pinned: &str) -> bool {
 }
 
 /// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest).
+///
+/// # Errors
+///
+/// When the task that asks for the versions fails.
 pub async fn tools_status() -> Result<Vec<ToolStatus>, JoinError> {
     spawn_blocking(|| {
         std::thread::scope(|scope| {
@@ -486,6 +494,10 @@ impl Installs {
 
 /// Installs or updates a tool (or puts a bundled one back): from the tool's own release, else, when that can't be
 /// had, with winget.
+///
+/// # Errors
+///
+/// Any error from `install`.
 pub async fn tool_install(
     id: String,
     on_progress: Channel<Progress>,
@@ -494,6 +506,11 @@ pub async fn tool_install(
     install(&id, on_progress, &installs).await
 }
 
+/// Installs or updates the tool `id`, from its release or else with winget.
+///
+/// # Errors
+///
+/// When the id is unknown, every way of installing fails ([`Error::AllFailed`]), or the install is cancelled.
 pub(crate) async fn install(
     id: &str,
     on_progress: Channel<Progress>,
@@ -534,6 +551,10 @@ pub(crate) async fn install(
 }
 
 /// Installs a tool with winget; its status, once Glint finds it.
+///
+/// # Errors
+///
+/// When winget can't install it or Glint can't find the tool afterwards.
 async fn with_winget(
     tool: &'static Tool,
     winget: PathBuf,
@@ -548,6 +569,10 @@ async fn with_winget(
 }
 
 /// Downloads a tool's release; its status, once Glint finds it.
+///
+/// # Errors
+///
+/// When the release can't be downloaded or the tool isn't found afterwards.
 async fn from_release(
     tool: &'static Tool,
     progress: &Channel<Progress>,
@@ -561,6 +586,10 @@ async fn from_release(
 }
 
 /// A tool's status once it's installed, or an error when Glint can't find it yet.
+///
+/// # Errors
+///
+/// When Glint can't find the tool ([`Error::NotFound`]).
 async fn found(tool: &'static Tool) -> Result<ToolStatus, Error> {
     proc::forget_locations();
     let found = spawn_blocking(move || status(tool)).await?;
@@ -591,6 +620,11 @@ pub fn tool_cancel_install(id: &str, installs: &State<Installs>) {
 /// winget's "no installer for that scope": the package only installs for every user.
 const NO_APPLICABLE_INSTALLER: i32 = 0x8A15_0010_u32.cast_signed();
 
+/// Installs `package` with winget, reporting its progress.
+///
+/// # Errors
+///
+/// When winget can't be run or ends with an error.
 fn winget_install(
     winget: &Path,
     package: &str,
@@ -623,6 +657,10 @@ struct Ended {
 }
 
 /// Runs winget, reporting what it says as progress.
+///
+/// # Errors
+///
+/// When winget can't be started, or ends with an error or without a status.
 fn run_winget(
     winget: &Path,
     args: &[&str],
@@ -730,6 +768,10 @@ const MAX_DOWNLOAD: u64 = 512 << 20;
 
 /// Downloads a tool's release into its own folder in Glint's tools folder: the program, under the tool's
 /// name, and anything it needs beside it.
+///
+/// # Errors
+///
+/// When the release can't be downloaded or checked, Glint's data folder isn't known, or its files can't be unpacked.
 async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<(), Error> {
     let release = &tool.release;
     let temp = fetch(release.url, release.sha256, tool.id, tool.name, stop, progress).await?;
@@ -767,6 +809,10 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
 /// Downloads `url` (what `name` is) into a file of its own in Glint's data folder, with progress, and
 /// checks it against its pinned `sha256`: the file, or why not (one that doesn't match is thrown away).
 /// A download that can't connect, or breaks off, is tried again over IPv4 alone.
+///
+/// # Errors
+///
+/// When the download can't connect, breaks off, is cancelled or is too big, or its checksum doesn't match `sha256`.
 pub(crate) async fn fetch(
     url: &str,
     sha256: &str,
@@ -793,6 +839,11 @@ pub(crate) async fn fetch(
 }
 
 /// Downloads `url` into `temp` with progress: its SHA-256.
+///
+/// # Errors
+///
+/// When the request can't be made or is refused, the download is too big, breaks off or is cancelled, or the file
+/// can't be written.
 async fn fetch_into(
     temp: &Path,
     url: &str,
@@ -858,6 +909,10 @@ pub fn install_tls_provider() {
 /// The HTTP client Glint downloads with: the TLS the updater uses, and the PC's proxy. With `ipv4`, it
 /// connects over IPv4 alone, as a network whose IPv6 is broken (connections reset, or never answered)
 /// still gets through that way.
+///
+/// # Errors
+///
+/// When the HTTP client can't be built.
 pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
     install_tls_provider();
     let builder = reqwest::Client::builder()
@@ -900,6 +955,10 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
 
 /// Takes only the files named, `(member, name)`, out of a checked release zip, into a fresh folder that
 /// then replaces the old one.
+///
+/// # Errors
+///
+/// When the zip can't be read, lacks one of `files`, or a file can't be written.
 pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
     let mut archive = zip::ZipArchive::new(File::open(zip)?)?;
     fresh_folder(into, |fresh| {
@@ -928,6 +987,10 @@ pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<
 
 /// Everything below `folder` in a zip, into `fresh\<folder's name>`, kept inside it (names that would
 /// leave it are refused).
+///
+/// # Errors
+///
+/// When the zip can't be read, lacks the folder, or a file can't be written.
 fn unpack_folder<R: Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     folder: &str,
@@ -975,6 +1038,11 @@ fn unpack_folder<R: Read + std::io::Seek>(
 
 /// The files named, `(member, name)`, out of a checked 7z self-extractor (7-Zip's own installer): the 7z
 /// archive after its program, read with Glint's own 7z reader. Nothing in it runs.
+///
+/// # Errors
+///
+/// When the installer can't be read, holds no 7z archive, lacks one of `files`, or a file is too big or can't be
+/// written.
 fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
     let bytes = fs::read(exe)?;
     // The signature's bytes also appear in the self-extractor's own code (it looks for them): the
@@ -1007,6 +1075,10 @@ fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Err
 
 /// Takes only the files named, `(member, name)`, out of a checked release tarball (.tar.gz), into a fresh
 /// folder that then replaces the old one.
+///
+/// # Errors
+///
+/// When the tarball can't be read, lacks one of `files`, or a file can't be written.
 fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
     fresh_folder(into, |fresh| {
         for (member, name) in files {
@@ -1018,6 +1090,10 @@ fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result
 }
 
 /// Fills a fresh folder beside `into`, which then replaces it; one that couldn't be filled is removed.
+///
+/// # Errors
+///
+/// When the fresh folder can't be made, `fill` fails, or it can't replace `into`.
 fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
     let fresh = into.with_extension("new");
     let _ = fs::remove_dir_all(&fresh);
@@ -1030,6 +1106,10 @@ fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), Error>) -> R
 }
 
 /// Puts a checked download that's the program itself in place, in a fresh folder that then replaces the old one.
+///
+/// # Errors
+///
+/// When the program can't be copied or the fresh folder can't replace `into`.
 fn place(download: &Path, into: &Path, exe: &str) -> Result<(), Error> {
     fresh_folder(into, |fresh| {
         fs::copy(download, fresh.join(format!("{exe}.exe")))?;
@@ -1042,6 +1122,10 @@ fn place(download: &Path, into: &Path, exe: &str) -> Result<(), Error> {
 /// making), with the files before it already gone. When the folder itself can't be moved, because a program in it
 /// is running, its files are moved aside one by one (Windows lets a running program's file be renamed, not
 /// deleted) and the fresh ones take their place. What can't be deleted yet is swept at the next start ([`sweep`]).
+///
+/// # Errors
+///
+/// When the old folder can't be moved aside or deleted, or `fresh` can't be moved.
 fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
     if fs::symlink_metadata(into).is_err() {
         return Ok(fs::rename(fresh, into)?);
@@ -1122,6 +1206,10 @@ fn sweep_in(dir: &Path, settled: Duration) {
 
 /// Removes a copy Glint downloaded. One installed with winget may be the person's own, used outside
 /// Glint too, so it's theirs to uninstall.
+///
+/// # Errors
+///
+/// When no tool has the id, it wasn't downloaded by Glint, or its folder can't be removed.
 pub async fn tool_remove(id: String) -> Result<ToolStatus, Error> {
     let tool = get(&id).ok_or(Error::Unknown(id))?;
     spawn_blocking(move || {
@@ -1210,6 +1298,10 @@ fn identifier() -> String {
 
 /// Installs one for `tools install`, and what to say once it's done. One that stops making progress for
 /// a few minutes (a download that stalled, winget waiting on something) is stopped.
+///
+/// # Errors
+///
+/// When the id is unknown, or the install fails or stops making progress.
 async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusLine>) -> Result<String, Error> {
     const STALLED: Duration = Duration::from_secs(300);
     let heard = Arc::new(Mutex::new(Instant::now()));

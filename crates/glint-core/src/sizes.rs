@@ -68,6 +68,10 @@ struct Output {
 }
 
 /// The worker's whole tree.
+///
+/// # Errors
+///
+/// When `json` isn't the tree pdu's worker writes ([`Error::Unexpected`]).
 pub(crate) fn parse_tree(json: &str) -> Result<Node, Error> {
     serde_json::from_str::<Output>(json.trim())
         .map(|o| o.tree)
@@ -180,6 +184,10 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
 
 /// Glint itself as the sizing worker ([`worker`]), measuring `paths` `max_depth` levels down and leaving out
 /// what's under `min_ratio` of the whole (pdu's options of the same names); its tree comes on stdout.
+///
+/// # Errors
+///
+/// When this program can't be found ([`Error::NoProgram`]).
 fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) -> Result<Command, Error> {
     let exe = std::env::current_exe().map_err(Error::NoProgram)?;
     let mut command = Command::new(exe);
@@ -197,6 +205,10 @@ fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) 
 }
 
 /// Starts the sizing worker ([`worker_command`]). Its tree comes on the pipe.
+///
+/// # Errors
+///
+/// When the worker can't be started or its output can't be taken.
 pub(crate) fn start_worker<P: AsRef<OsStr>>(
     max_depth: u32,
     min_ratio: f32,
@@ -209,6 +221,11 @@ pub(crate) fn start_worker<P: AsRef<OsStr>>(
     Ok((child, stdout))
 }
 
+/// The total and the sizes of the first level of a tree pdu's worker wrote.
+///
+/// # Errors
+///
+/// When `json` isn't the tree pdu's worker writes.
 fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), Error> {
     let root = parse_tree(json)?;
     let sizes = root.children.iter().map(|c| (c.name.clone(), c.size)).collect();
@@ -225,6 +242,10 @@ fn index_sizes(path: &str) -> Option<(u64, Vec<(String, u64)>)> {
 
 /// The worker measuring what's in `path`, one level deep (files come too: the list takes folders' sizes
 /// only), in bytes, nothing left out.
+///
+/// # Errors
+///
+/// When the worker can't be started.
 fn pdu_sizes(path: &str) -> Result<(Child, ChildStdout), Error> {
     start_worker(2, 0.0, &[path])
 }
@@ -232,6 +253,11 @@ fn pdu_sizes(path: &str) -> Result<(Child, ChildStdout), Error> {
 /// Sizes of every subfolder of `path`. With `index_only`, fails instead of running pdu when the
 /// index can't answer (for sizing every folder as it opens, which only makes sense when it's instant).
 /// Each tab asks in its own `lane`, so sizing a folder in one pane doesn't stop the other's.
+///
+/// # Errors
+///
+/// When the index can't answer with `index_only` ([`Error::NotIndexed`]), the worker fails, the answer isn't a tree,
+/// or a newer run in the lane stops it ([`Error::Cancelled`]).
 pub async fn folder_sizes(
     state: State<'_, AppState>,
     path: String,

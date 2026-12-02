@@ -71,6 +71,11 @@ fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> In
 /// each item held at the index's daily mark closest to then comes along. Each tab maps in its own `lane`, so one
 /// pane's pdu run doesn't stop the other's. Fails with [`sizes::Error::Cancelled`] when a newer map in the lane, or
 /// Stop, ended its pdu run.
+///
+/// # Errors
+///
+/// [`sizes::Error::Cancelled`] when a newer map in the tab or Stop ends it; otherwise when the worker can't be
+/// started or its tree can't be read.
 pub async fn disk_usage(
     state: State<'_, AppState>,
     path: String,
@@ -163,6 +168,10 @@ pub fn cancel_disk_usage(state: &State<AppState>, lane: &str) {
 /// together and biggest first, empty ones left out; each with its full path (pdu names what's in a
 /// folder by its own name, the top `top`). Only items with something below them are known to be
 /// folders yet (see `fill_in`).
+///
+/// # Panics
+///
+/// If the listing has more than `u32::MAX` nodes, which `max_items` rules out.
 fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
     let mut nodes = Vec::new();
     let mut queue = VecDeque::from([(root, NO_PARENT, top.to_string())]);
@@ -198,6 +207,10 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
 
 /// The biggest `most` of `nodes` (a folder is at least as big as what's in it, so each one kept has
 /// its folder kept too), in their order. What's cut goes into its folder's smaller items.
+///
+/// # Panics
+///
+/// If more than `u32::MAX` nodes are kept, which the number of nodes rules out.
 fn biggest(nodes: Vec<(UsageNode, String)>, most: usize) -> Vec<(UsageNode, String)> {
     if nodes.len() <= most {
         return nodes;
@@ -226,6 +239,10 @@ fn biggest(nodes: Vec<(UsageNode, String)>, most: usize) -> Vec<(UsageNode, Stri
 /// items", as Explorer's Properties and the index count it; left in, folders would show smaller items
 /// that aren't there, most of the map for a folder of tiny files. Folders that then hold nothing go.
 /// Also says whether anything was left out.
+///
+/// # Panics
+///
+/// If more than `u32::MAX` nodes are kept, which the number of nodes rules out.
 fn without_folder_entries(mut nodes: Vec<UsageNode>, own: &[u64], depth: u32) -> (Vec<UsageNode>, bool) {
     let mut level = vec![0u32; nodes.len()];
     for i in 1..nodes.len() {

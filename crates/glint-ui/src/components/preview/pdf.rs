@@ -138,18 +138,30 @@ pub trait Document {
     /// Page `page`'s size (0 is the first), if it can be told.
     fn page_size(&mut self, page: usize) -> Option<PageSize>;
     /// Page `page` drawn `width` by `height` pixels, on white.
+    ///
+    /// # Errors
+    ///
+    /// When the page can't be drawn (the message says why).
     fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, String>;
 }
 
 /// Where PDFs are opened: Windows' renderer in the app, a fake in tests. `open` runs on the worker thread.
 pub trait PdfEngine: Send + Sync + 'static {
     /// Opens the PDF at `path`, with `password` when the person typed one.
+    ///
+    /// # Errors
+    ///
+    /// When the file isn't a PDF, needs a password that was missing or wrong, can't be read, or is damaged.
     fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError>;
 }
 
 /// Where a PDF's text comes from, for Copy text and Find: the text of each page.
 pub trait PdfText: Send + Sync + 'static {
     /// One string a page, in order (a page without text is an empty string).
+    ///
+    /// # Errors
+    ///
+    /// When the text can't be read out of the file (the message says why).
     fn pages(&self, path: &str) -> Result<Vec<String>, String>;
 }
 
@@ -227,6 +239,10 @@ impl PdfEngine for WindowsPdf {
 }
 
 /// Whether the first kilobyte holds `%PDF-` (the header may follow some junk, within that).
+///
+/// # Errors
+///
+/// When `path` can't be opened or read.
 fn looks_like_pdf(path: &str) -> std::io::Result<bool> {
     use std::io::Read;
     let mut head = Vec::with_capacity(1024);
@@ -257,6 +273,10 @@ impl Document for WindowsDocument {
 }
 
 /// Page `page` as BGRA pixels: drawn to a BMP in memory (no compression to undo), decoded to a bitmap, copied out.
+///
+/// # Errors
+///
+/// When the page doesn't exist, or any step of drawing, decoding or copying it fails (Windows' error).
 fn render_page(
     document: &windows::Data::Pdf::PdfDocument,
     page: usize,

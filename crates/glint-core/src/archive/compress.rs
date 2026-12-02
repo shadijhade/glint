@@ -180,6 +180,10 @@ const HIDDEN_ENTRY: u32 = 0x22;
 /// Writes `paths` (files and folders on disk) into the zip at `dest`, which exists (empty). Reports
 /// (bytes read, bytes in all) as it goes; stops when `cancel` is set. Files that can't be read (in use,
 /// no permission) are left out and reported; fails when nothing could be read.
+///
+/// # Errors
+///
+/// Any error from `compress_as` into a zip.
 #[cfg(test)]
 pub fn compress(
     paths: &[PathBuf],
@@ -191,6 +195,11 @@ pub fn compress(
 }
 
 /// `compress`, into `format`, encrypted with `password` (a zip or a 7z) when one is given.
+///
+/// # Errors
+///
+/// When the archive can't be created or written, a file can't be read to its end, no file could be read, or `cancel` is
+/// set.
 pub fn compress_as(
     paths: &[PathBuf],
     dest: &Path,
@@ -302,6 +311,10 @@ pub fn compress_as(
 }
 
 /// Fails when there are files to add but none of them was read.
+///
+/// # Errors
+///
+/// `Error::NoneRead` with the first file that was left out, or `Error::NothingRead` when none was.
 fn check_read(written: usize, items: &[Item], skipped: &[Skipped]) -> Result<(), Error> {
     if written > 0 || items.iter().all(|i| i.dir) {
         return Ok(());
@@ -343,6 +356,11 @@ fn cancelled_or(e: impl Into<Error>, cancel: &AtomicBool) -> Error {
 }
 
 /// A 7z (LZMA2), its contents and its list of files encrypted with AES-256 when there's a password.
+///
+/// # Errors
+///
+/// When the archive can't be created or written, a file can't be read to its end, no file could be read, or `cancel` is
+/// set.
 fn seven_z(
     items: &[Item],
     mut skipped: Vec<Skipped>,
@@ -446,6 +464,11 @@ impl Read for Drain {
 }
 
 /// A tar compressed with Zstandard (its fastest level, about zstd's 1), written as it's made.
+///
+/// # Errors
+///
+/// When the file can't be created or written, a file can't be read to its end, no file could be read, the compressor
+/// fails, or `cancel` is set.
 fn tar_zst(
     items: &[Item],
     mut skipped: Vec<Skipped>,

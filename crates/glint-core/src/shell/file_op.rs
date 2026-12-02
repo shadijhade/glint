@@ -68,6 +68,11 @@ pub struct Performed {
 /// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or
 /// taken out of one this way (Windows' own zip folders would): archives open read-only, and what's
 /// copied out of them is extracted first (`archive::archive_stage`).
+///
+/// # Errors
+///
+/// When Windows' copy engine can't be started or fails, a path doesn't exist, a share refuses the sign-in, or the task
+/// fails.
 pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
@@ -140,6 +145,10 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
 }
 
 /// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went.
+///
+/// # Errors
+///
+/// Any error from the operation.
 pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, Error> {
     imp::file_op(
         owner,

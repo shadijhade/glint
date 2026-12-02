@@ -400,6 +400,11 @@ pub enum DecodeError {
     OutOfOrder,
 }
 
+/// Reads search results written by `encode_hit` back.
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` end inside a hit, and `NotUtf8` when a path isn't UTF-8.
 pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
     const WHAT: &str = "search results";
     let mut hits = Vec::with_capacity(bytes.len() / 64);
@@ -438,6 +443,11 @@ pub fn encode_usage_node(out: &mut Vec<u8>, node: &UsageNode) {
 
 /// Reads a map back, checking it's a tree: the folder mapped first, every other item after the
 /// folder it's in.
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` end inside an item, `NotUtf8` when a name isn't UTF-8, and `OutOfOrder` when an item comes
+/// before its folder, or in a file.
 pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, DecodeError> {
     const WHAT: &str = "disk-usage map";
     let mut nodes: Vec<UsageNode> = Vec::new();
@@ -473,6 +483,11 @@ pub fn encode_growth(previous: &[u64]) -> Vec<u8> {
     previous.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
+/// Reads a frame of earlier sizes (`encode_growth`).
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` isn't a whole number of sizes.
 pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
     let (words, rest) = bytes.as_chunks::<8>();
     if !rest.is_empty() {
@@ -482,10 +497,19 @@ pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
 }
 
 /// A frame's length as the four bytes that start it.
+///
+/// # Errors
+///
+/// `InvalidInput` when `len` doesn't fit four bytes.
 fn frame_len(len: usize) -> io::Result<u32> {
     u32::try_from(len).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "a frame is longer than 4 GB"))
 }
 
+/// Writes one frame: its length, its `kind`, then the `payload`.
+///
+/// # Errors
+///
+/// `InvalidInput` when the frame is longer than 4 GB, and any error from writing to `w`.
 pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io::Result<()> {
     let mut frame = Vec::with_capacity(5 + payload.len());
     frame.extend_from_slice(&frame_len(payload.len() + 1)?.to_le_bytes());
@@ -495,6 +519,10 @@ pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io
 }
 
 /// Writes a frame whose first 5 bytes were reserved for the length and kind header, avoiding a full-payload copy.
+///
+/// # Errors
+///
+/// As `write_frame`.
 pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [u8]) -> io::Result<()> {
     debug_assert!(buf.len() >= 5);
     let len = frame_len(buf.len() - 4)?;
@@ -503,11 +531,21 @@ pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [
     w.write_all(buf)
 }
 
+/// Writes `message` as a JSON frame.
+///
+/// # Errors
+///
+/// Any error from encoding it, or as `write_frame`.
 pub fn write_message<W: Write + ?Sized>(w: &mut W, message: &Message) -> io::Result<()> {
     write_frame(w, FRAME_JSON, &serde_json::to_vec(message).map_err(io::Error::other)?)
 }
 
 /// The next frame, or None once the other side has finished.
+///
+/// # Errors
+///
+/// Any error from reading `r`, other than that it ends before a frame starts, and `InvalidData` when a frame's length
+/// is 0 or more than `max`.
 pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<(u8, Vec<u8>)>> {
     // The length (which counts the kind) and the kind in one read; then the payload straight into its buffer,
     // not shifted down a byte after (a search's batch of hits is hundreds of KB).
@@ -530,6 +568,11 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
     Ok(Some((head[4], payload)))
 }
 
+/// Writes `request` as its length and JSON.
+///
+/// # Errors
+///
+/// `InvalidInput` when it is longer than 4 GB, and any other error from encoding it or writing to `w`.
 pub fn write_request<W: Write + ?Sized>(w: &mut W, request: &Request) -> io::Result<()> {
     let json = serde_json::to_vec(request).map_err(io::Error::other)?;
     let mut frame = frame_len(json.len())?.to_le_bytes().to_vec();
@@ -537,6 +580,11 @@ pub fn write_request<W: Write + ?Sized>(w: &mut W, request: &Request) -> io::Res
     w.write_all(&frame)
 }
 
+/// Reads a request written by `write_request`.
+///
+/// # Errors
+///
+/// `InvalidData` when the request is too large or isn't a request, and any error from reading `r`.
 pub fn read_request<R: Read + ?Sized>(r: &mut R) -> io::Result<Request> {
     let mut len = [0u8; 4];
     r.read_exact(&mut len)?;

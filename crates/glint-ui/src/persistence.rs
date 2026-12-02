@@ -170,6 +170,11 @@ pub fn load_from(path: &Path) -> Loaded {
 /// Writes `bytes` to `path` so a reader sees the old file or the new one, never half of it: a temp file in
 /// the same folder, flushed to disk, then renamed over. Tries a few times, since a virus scanner or an
 /// indexer may hold the target for a moment.
+///
+/// # Errors
+///
+/// When `path` has no folder, the folder can't be made, or the file can't be written, flushed or renamed into place
+/// after a few tries.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
     let dir = path.parent().ok_or("no folder to write in")?;
@@ -208,6 +213,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Writes `state` to `path` in the saved shape.
+///
+/// # Errors
+///
+/// When `state` can't be encoded or the file can't be written: see [`write_atomic`].
 pub fn save_to(path: &Path, state: &AppState) -> Result<(), String> {
     let json = persisted_json(state).map_err(|e| format!("couldn't encode the state: {e}"))?;
     write_atomic(path, json.as_bytes())
@@ -734,6 +743,10 @@ pub fn iso_date(unix_ms: i64) -> String {
 }
 
 /// The text of a settings file holding `parts` of `state`.
+///
+/// # Errors
+///
+/// When the settings or the file can't be encoded as JSON.
 pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<String, String> {
     let has = |p: Part| parts.contains(&p);
     let settings = if has(Part::Settings) {
@@ -768,6 +781,10 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
 }
 
 /// Writes a settings file to `path`. Blocks: call it from a background task.
+///
+/// # Errors
+///
+/// When the file can't be encoded ([`export_settings`]) or written ([`write_atomic`]).
 pub fn write_settings_file(path: &Path, state: &AppState, parts: &[Part]) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -785,6 +802,10 @@ pub struct SettingsFile {
 
 impl SettingsFile {
     /// Reads the text of a settings file: what's in it, or why it isn't one Glint can take.
+    ///
+    /// # Errors
+    ///
+    /// When `text` isn't JSON, isn't a Glint settings file, or is from a newer Glint.
     pub fn parse(text: &str) -> Result<SettingsFile, String> {
         let not_one = || "That isn't a Glint settings file".to_string();
         let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
@@ -845,6 +866,11 @@ impl SettingsFile {
 }
 
 /// Reads a settings file from disk. Blocks: call it from a background task.
+///
+/// # Errors
+///
+/// When `path` can't be read, is over the size a settings file can have, isn't UTF-8, or isn't a settings file: see
+/// [`SettingsFile::parse`].
 pub fn read_settings_file(path: &Path) -> Result<SettingsFile, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("couldn't read {}: {e}", path.display()))?;
     if meta.len() > MAX_SETTINGS_FILE {

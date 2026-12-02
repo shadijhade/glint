@@ -96,6 +96,10 @@ mod imp {
 
     /// Through VSS: every shadow copy of every volume, with the time VSS took it. Takes an administrator
     /// (the service).
+    ///
+    /// # Errors
+    ///
+    /// `NotAdministrator` when the caller isn't one, and `Vss` when VSS fails to list the copies.
     pub fn list() -> Result<Vec<Snapshot>, ListError> {
         // SAFETY: COM is initialized on this thread before `query` (where the thread has it already in another mode,
         // the call fails and COM is there all the same), and uninitialized after it only if this call succeeded.
@@ -113,6 +117,10 @@ mod imp {
     ///
     /// # Safety
     /// Must be called on a thread where COM is initialized.
+    ///
+    /// # Errors
+    ///
+    /// `Vss` when VSS can't be reached or fails to list a volume's copies.
     unsafe fn query() -> Result<Vec<Snapshot>, ListError> {
         // SAFETY: COM is initialized, by this function's contract. `name` ends in a NUL and outlives the call it is
         // passed to; `props` goes as a slice of one. A copy's strings are Windows' allocations: the device's name is

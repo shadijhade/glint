@@ -40,6 +40,11 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// How File Explorer's entries stand now, after repairing any that point at a missing program.
+///
+/// # Errors
+///
+/// When the task that reads the state fails.
 pub async fn explorer_integration(app: AppHandle) -> Result<Integration, JoinError> {
     spawn_blocking(move || {
         // As the check at start does (it may still be running): so this tells how things are after it.
@@ -51,6 +56,11 @@ pub async fn explorer_integration(app: AppHandle) -> Result<Integration, JoinErr
 
 /// Turns the menu entries, opening folders by default, and Win+E takeover on or off; folders open
 /// here by default only with the menu entries on (the default action is the folder's entry).
+///
+/// # Errors
+///
+/// [`Error::NotInstalled`] for a copy that isn't installed, [`Error::NoExe`] when the app can't be found, or when a
+/// registry entry can't be written.
 pub async fn set_explorer_integration(
     app: AppHandle,
     menu: bool,
@@ -154,6 +164,11 @@ mod imp {
             (menu, menu && self.is_default())
         }
 
+        /// Turns the folder menu entries and the default action on or off.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be read, written or deleted.
         pub fn set(&self, menu: bool, by_default: bool) -> io::Result<()> {
             if by_default {
                 self.add()?;
@@ -172,6 +187,11 @@ mod imp {
             Ok(())
         }
 
+        /// Adds the menu entries.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be written.
         fn add(&self) -> io::Result<()> {
             for place in PLACES {
                 let key = self.key(place);
@@ -183,6 +203,11 @@ mod imp {
             Ok(())
         }
 
+        /// Removes the menu entries.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be deleted.
         fn remove(&self) -> io::Result<()> {
             for place in PLACES {
                 reg::delete_tree(&self.key(place))?;
@@ -194,6 +219,10 @@ mod imp {
         }
 
         /// Makes the folder entry the default, keeping what was the default (if anything) to put back.
+        ///
+        /// # Errors
+        ///
+        /// When a registry value can't be read or written.
         fn take_default(&self) -> io::Result<()> {
             if self.is_default() {
                 return Ok(());
@@ -207,6 +236,10 @@ mod imp {
         }
 
         /// Puts back the default from before, unless something else has changed it since.
+        ///
+        /// # Errors
+        ///
+        /// When a registry value can't be read, written or deleted.
         fn give_back_default(&self) -> io::Result<()> {
             let verb = self.key(FOLDERS);
             if self.is_default() {
@@ -249,6 +282,11 @@ mod imp {
                 .is_some_and(|exe| exe.eq_ignore_ascii_case(&self.exe.to_string_lossy()))
         }
 
+        /// Turns the Win+E takeover on or off.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be written or deleted.
         pub fn set_win_e(&self, enabled: bool) -> io::Result<()> {
             if enabled {
                 let cmd = self.win_e_command_key();
@@ -292,6 +330,12 @@ mod imp {
         }
     }
 
+    /// Turns the menu entries, the default action and the Win+E takeover on or off.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotInstalled`] for a copy that isn't installed, [`Error::NoExe`] when the app can't be found, or when
+    /// a registry entry can't be written.
     pub fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
         if installed_exe().is_none() {
             return Err(Error::NotInstalled);
@@ -400,6 +444,11 @@ mod imp {
             pub data: Vec<u8>,
         }
 
+        /// Turns a registry status into an `io::Result`.
+        ///
+        /// # Errors
+        ///
+        /// When `status` isn't success.
         fn check(status: WIN32_ERROR) -> io::Result<()> {
             if status.is_ok() {
                 Ok(())
@@ -409,6 +458,10 @@ mod imp {
         }
 
         /// Missing is fine for deleting.
+        ///
+        /// # Errors
+        ///
+        /// When `status` is an error other than the key or value being missing.
         fn gone(status: WIN32_ERROR) -> io::Result<()> {
             if status == ERROR_FILE_NOT_FOUND {
                 Ok(())
@@ -426,6 +479,11 @@ mod imp {
             }
         }
 
+        /// Opens the registry key `path` with `access`.
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be opened.
         fn open(path: &str, access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> io::Result<Key> {
             let mut key = HKEY::default();
             // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
@@ -491,6 +549,10 @@ mod imp {
         }
 
         /// Opens the key to write values, making it (and any above it) if needed.
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be created or opened.
         pub fn create(path: &str) -> io::Result<Key> {
             let mut key = HKEY::default();
             // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
@@ -511,6 +573,11 @@ mod imp {
             Ok(Key(key))
         }
 
+        /// Writes the registry value `name` of the key `path`.
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be created or the value can't be written.
         pub fn set(path: &str, name: &str, value: &Value) -> io::Result<()> {
             let key = create(path)?;
             // SAFETY: `key` is open until it drops, after the call; the name is a NUL-terminated `HSTRING`, and the
@@ -518,22 +585,41 @@ mod imp {
             check(unsafe { RegSetValueExW(key.0, &HSTRING::from(name), None, value.kind, Some(&value.data)) })
         }
 
+        /// Writes a string value.
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be created or the value can't be written.
         pub fn set_string(path: &str, name: &str, text: &str) -> io::Result<()> {
             let data = text.encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect();
             set(path, name, &Value { kind: REG_SZ, data })
         }
 
+        /// Deletes a registry value; one that isn't there is fine.
+        ///
+        /// # Errors
+        ///
+        /// When the value can't be deleted.
         pub fn delete_value(path: &str, name: &str) -> io::Result<()> {
             // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns.
             gone(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(path), &HSTRING::from(name)) })
         }
 
+        /// Deletes a registry key and everything under it.
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be deleted.
         pub fn delete_tree(path: &str) -> io::Result<()> {
             // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns.
             gone(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(path)) })
         }
 
         /// Deletes the key if it has no subkeys and no values (a default value counts).
+        ///
+        /// # Errors
+        ///
+        /// When the key can't be opened, read or deleted.
         pub fn delete_if_empty(path: &str) -> io::Result<()> {
             let key = match open(path, KEY_QUERY_VALUE) {
                 Ok(key) => key,

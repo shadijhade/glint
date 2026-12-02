@@ -54,6 +54,10 @@ fn parse(text: &str) -> Vec<String> {
 }
 
 /// Writes `tags` as `path`'s (none: the stream goes), with the file's dates kept as they were.
+///
+/// # Errors
+///
+/// When the stream can't be written or removed.
 #[cfg(test)]
 fn write(path: &Path, tags: &[String]) -> std::io::Result<()> {
     use std::io::Write;
@@ -111,6 +115,10 @@ pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
 }
 
 /// Each path's tags, for the rows on screen.
+///
+/// # Errors
+///
+/// When the task that reads them fails.
 pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, JoinError> {
     Ok(crate::marks::marks_read(paths)
         .await?
@@ -121,6 +129,10 @@ pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, JoinError
 
 /// Adds `add` to each path's tags and takes `remove` off (any case). Returns the paths that couldn't
 /// be tagged, each with why.
+///
+/// # Errors
+///
+/// When the task that sets them fails; what couldn't be tagged comes back in the list.
 pub async fn tags_set(
     paths: Vec<String>,
     add: Vec<String>,
@@ -135,6 +147,10 @@ pub async fn tags_set(
 
 /// Every tag on the drives instant search covers, with how many items have it, most used first; Err
 /// when instant search is off (or from before tags).
+///
+/// # Errors
+///
+/// When instant search is off or older than tags, or the task fails.
 pub async fn tags_all() -> Result<Vec<(String, u64)>, Error> {
     Ok(spawn_blocking(client::tags).await??)
 }

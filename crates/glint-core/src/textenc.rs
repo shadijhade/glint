@@ -166,6 +166,11 @@ static STOP: AtomicBool = AtomicBool::new(false);
 
 /// Convert to UTF-8: each file read as `encoding` (or as guessed, when None) and written as UTF-8,
 /// with a byte order mark for CSV and TSV files (Excel reads UTF-8 by it). Line endings and the date stay.
+///
+/// # Errors
+///
+/// When `output` isn't valid, a file has nothing to convert, or the task fails; what couldn't be converted comes back
+/// in the report.
 pub async fn text_to_utf8(
     window: crate::host::Window,
     files: Vec<PathBuf>,

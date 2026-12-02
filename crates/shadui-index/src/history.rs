@@ -705,6 +705,10 @@ pub fn encode(history: &History) -> Vec<u8> {
 }
 
 /// Writes already-encoded history bytes atomically (temporary file + fsync + rename).
+///
+/// # Errors
+///
+/// Any error from creating the temporary file, writing and syncing it, or renaming it to `path`.
 pub fn write_encoded(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temp = path.with_extension("hist.tmp");
     let mut file = fs::File::create(&temp)?;
@@ -718,14 +722,29 @@ pub fn write_encoded(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// (little-endian): magic, format, the journal id and next USN, the count, then each event (time,
 /// kind, folder, burst, items, file reference, then its path, where it went and where it was, each
 /// a u32 length, `u32::MAX` for none, and UTF-8), and a checksum of everything before it.
+///
+/// # Errors
+///
+/// As `write_encoded`.
 pub fn save(path: &Path, history: &History) -> io::Result<()> {
     write_encoded(path, &encode(history))
 }
 
+/// Reads the history saved at `path`.
+///
+/// # Errors
+///
+/// `Io` when the file can't be read, and the error `decode` gives when it isn't a history.
 pub fn load(path: &Path) -> Result<History, LoadError> {
     decode(&fs::read(path)?)
 }
 
+/// Reads a history written by `save`.
+///
+/// # Errors
+///
+/// `Format` when `bytes` aren't a history of this format, `Checksum` when its checksum doesn't match, and `Damaged`
+/// when its events don't read.
 pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
     let bad = || LoadError::Damaged("its events don't read");
     if bytes.len() < 40 || &bytes[..8] != MAGIC || bytes[8..12] != FORMAT.to_le_bytes() {

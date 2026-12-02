@@ -455,6 +455,10 @@ static SYNC: Mutex<()> = Mutex::new(());
 /// Rebuilds the taskbar button's Jump List: Tasks, then Folders (`pinned`, then `frequent`). Blocks (it runs
 /// on a fresh COM apartment), so call it from a background thread, or use [`sync_jump_list_in_background`].
 /// The most-used folders stay out when Windows is set not to show recently opened items.
+///
+/// # Errors
+///
+/// The message of the failure to build or save the Jump List.
 pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), String> {
     // The Jump List is the main window's.
     if crate::platform::secondary::is_secondary() {
@@ -798,6 +802,11 @@ mod imp {
     // The Jump List's COM objects want a single-threaded apartment of their own.
     use glint_core::shell::in_sta;
 
+    /// Builds the Jump List on a fresh COM apartment and saves it.
+    ///
+    /// # Errors
+    ///
+    /// When Glint's own path can't be found, or the Jump List can't be built or saved.
     pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), String> {
         // What its entries start (a Microsoft Store copy's alias), and the exe whose icon they show.
         let exe = launch_exe().ok_or("Couldn't tell where Glint is")?;

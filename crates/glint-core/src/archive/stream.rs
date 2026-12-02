@@ -158,6 +158,11 @@ impl StreamSource {
     /// Reads the archive's entries: a tar's headers (for a compressed one, the whole stream, with
     /// progress and Stop through `scan`), or a single file's size. `name` is what the single file is
     /// called inside (the archive's name without its codec's extension).
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be opened or read, isn't what `kind` says, has more than `max_entries` entries, or `scan`
+    /// stops it.
     pub fn open(
         path: &Path,
         kind: Kind,

@@ -269,6 +269,11 @@ fn rebase(path: &str, share: &str, reached: &str) -> Option<String> {
 /// connection's user name and password, once a session. Nothing for any other path, nor for a share no connection
 /// is for (Windows answers those as it would File Explorer). Returns `path` as it's reached when that's on another
 /// name of its server (Windows was signed in to it as someone else), else None.
+///
+/// # Errors
+///
+/// A `Refusal` when Windows doesn't let this account into the share (a wrong user name or password, say) or can't reach
+/// it.
 pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
     let Some(share) = share_of(path) else { return Ok(None) };
     let key = share.to_lowercase();
@@ -325,6 +330,10 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
 }
 
 /// [`ensure`] for each share among `paths`, once each.
+///
+/// # Errors
+///
+/// The first `Refusal` from `ensure`.
 pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), Refusal> {
     let mut seen = HashSet::new();
     for path in paths {
@@ -372,6 +381,11 @@ pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connecti
 
 /// Tries a share's connection as typed: signs in with `password` (Glint's own earlier sign-in to it signed out
 /// first, so these are the ones tried) and says what's at its top, or why it didn't connect.
+///
+/// # Errors
+///
+/// `TestError::NoShare` when the connection names no share, `Refused` when Windows doesn't sign in to it, and `Folder`
+/// when its top can't be read.
 pub fn test(connection: &Connection, password: &str) -> Result<String, TestError> {
     let path = address(&connection.endpoint).ok_or(TestError::NoShare)?;
     let share = share_of(&path).ok_or(TestError::NoShare)?;
@@ -465,6 +479,10 @@ pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
 /// Signs in to `share` (`\\server\share`) with Windows' SMB client, deviceless and not remembered: with `user` and
 /// `password`, or with neither as this account (or what Windows keeps for the server). Returns the share as reached:
 /// itself, or the same share on another name of its server when Windows was signed in there as someone else.
+///
+/// # Errors
+///
+/// A `Refusal` when Windows doesn't sign in to the share.
 pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusal> {
     let user = user.trim();
     // Neither: this account's sign-in, or what Windows keeps for the server.
@@ -825,6 +843,10 @@ pub enum WakeError {
 
 /// Wakes `server` with a Wake-on-LAN packet to its noted network card: on this PC's network (sent from the address
 /// this PC reaches it by), to its /24 network and straight to its address, on ports 9 and 7.
+///
+/// # Errors
+///
+/// When Glint hasn't seen `server`'s network card or address, or the packet can't be sent.
 pub fn wake(server: &str) -> Result<(), WakeError> {
     let no_card = || WakeError::NoCard(server.to_string());
     let seen = noted(server).filter(|s| !s.mac.is_empty()).ok_or_else(no_card)?;
@@ -843,6 +865,11 @@ pub fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
     packet
 }
 
+/// Sends the magic packet for `mac` to the network of `ip`.
+///
+/// # Errors
+///
+/// When a socket can't be made or set up, or the packet reached no network.
 fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), WakeError> {
     let packet = magic_packet(mac);
     // The address this PC reaches the server's network by (a UDP "connection" sends nothing), so a broadcast leaves

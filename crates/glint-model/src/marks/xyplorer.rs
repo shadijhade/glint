@@ -179,6 +179,10 @@ impl fmt::Display for XyError {
 impl std::error::Error for XyError {}
 
 /// Reads a `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`.
+///
+/// # Errors
+///
+/// When `bytes` are too many to be a tag database, or don't start with the `XYplorer File Tags` header.
 pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
     #[derive(PartialEq)]
     enum In {

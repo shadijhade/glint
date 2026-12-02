@@ -37,6 +37,10 @@ pub enum Error {
 }
 
 /// Verifies `file` against its entry in `sums_file` (`.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum`).
+///
+/// # Errors
+///
+/// Any error from `verify_single_sync`, or from the task that runs it.
 pub async fn verify_single_against_sums(file: PathBuf, sums_file: PathBuf) -> Result<SingleCheckResult, Error> {
     spawn_blocking(move || verify_single_sync(&file, &sums_file)).await?
 }
@@ -51,6 +55,12 @@ fn algo_label(algo: Algo) -> &'static str {
     }
 }
 
+/// Checks `file` against its entry in `sums_file`.
+///
+/// # Errors
+///
+/// When `file` isn't a file, the sums file's kind is unknown or it can't be read, it has no entry for `file`, or
+/// `file` can't be read.
 pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<SingleCheckResult, Error> {
     if !file.is_file() {
         return Err(Error::NotAFile);

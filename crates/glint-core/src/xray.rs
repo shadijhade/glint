@@ -67,11 +67,21 @@ pub fn cancel_xray() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
+/// Reads a file's attributes, streams and signatures, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from [`analyze_file`], or from the task that runs it.
 pub async fn inspect_file_xray(path: PathBuf, full: Option<bool>) -> Result<FileXRayReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
     spawn_blocking(move || analyze_file(&path, full.unwrap_or(false), &CANCEL)).await?
 }
 
+/// Deletes one named stream of a file, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from removing the stream, or from the task that runs it.
 pub async fn remove_ntfs_stream(path: PathBuf, stream_name: String) -> Result<(), Error> {
     spawn_blocking(move || delete_ads(&path, &stream_name)).await?
 }
@@ -92,6 +102,11 @@ fn stream_path(path: &Path, name: &str) -> PathBuf {
 
 /// Deletes one named stream, and only one the file really has: a name that NTFS would read as the
 /// file's own data (`::$DATA`, `:$DATA`…) can never get here and delete the file instead.
+///
+/// # Errors
+///
+/// When `stream_name` isn't a plain stream name ([`Error::BadName`]), the file has no such stream, or it can't be
+/// removed.
 fn delete_ads(path: &Path, stream_name: &str) -> Result<(), Error> {
     let clean = clean_stream_name(stream_name);
     if clean.is_empty() || clean.contains([':', '\\', '/']) || clean.eq_ignore_ascii_case("$DATA") {
@@ -217,6 +232,11 @@ fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
     })
 }
 
+/// Reads a file's attributes, streams and signatures; `full` reads all of it.
+///
+/// # Errors
+///
+/// When `path` can't be read, or `cancel` is set ([`Error::Cancelled`]).
 pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, Error> {
     let started = Instant::now();
     let meta = fs::metadata(path)?;

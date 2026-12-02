@@ -83,6 +83,10 @@ pub fn snapshots() -> Vec<Snapshot> {
 
 /// A file or folder in each shadow copy that has it, newest first: a file only where it differs from
 /// the copy after it (and from now), a folder in every copy.
+///
+/// # Errors
+///
+/// When `path` can't be resolved, isn't on a drive that has shadow copies, or the task fails.
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
     spawn_blocking(move || {
         let path = crate::fsx::normalize(&path)?;
@@ -127,6 +131,11 @@ pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
 
 /// Copies an item out of a shadow copy to `to`: beside what's there under the next free name, or, with
 /// `replace`, in its place (what's there goes to the Recycle Bin first). Where it went.
+///
+/// # Errors
+///
+/// When the item isn't a shadow copy's ([`Error::NotAVersion`]), `to` can't be resolved, the old file can't be
+/// recycled, or the copy fails.
 pub async fn restore_version(
     window: crate::host::Window,
     from: String,
@@ -155,6 +164,10 @@ pub async fn restore_version(
 
 /// A file from a shadow copy, copied to a temp folder (read-only) for its app to open: apps can't open
 /// it where it is.
+///
+/// # Errors
+///
+/// When `path` isn't in a shadow copy ([`Error::NotAVersion`]) or has no name, or the copy can't be made.
 pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
     spawn_blocking(move || {
         let text = path.to_string_lossy();
@@ -196,6 +209,10 @@ fn stamp(path: &str) -> String {
 
 /// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
 /// name when the name's taken.
+///
+/// # Errors
+///
+/// When a source has no name or can't be copied.
 pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, shell::Error> {
     let mut items = Vec::new();
     for source in sources {
@@ -220,6 +237,10 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
 
 /// Compare panes' Sync out of a shadow copy: each item into its folder as its name, replacing (what's
 /// replaced goes to the Recycle Bin first).
+///
+/// # Errors
+///
+/// When the old file can't be recycled, the folder can't be made, or the copy fails.
 pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error> {
     let mut done = Vec::new();
     for item in items {
@@ -244,6 +265,10 @@ pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error
 }
 
 /// A file, or a folder and all in it, copied (`CopyFileEx` keeps dates and attributes).
+///
+/// # Errors
+///
+/// When something can't be read, made or copied.
 fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     if std::fs::metadata(from)?.is_dir() {
         std::fs::create_dir_all(to)?;

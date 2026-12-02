@@ -109,6 +109,10 @@ fn pair(text: &str, separators: &[char]) -> Option<(i32, i32)> {
 
 /// Reads a command line (without the program's own path). `Ok(None)` is a plain Glint start (no `--window`);
 /// `Ok(Some(..))` a secondary window; an error says what is wrong, and the window isn't opened.
+///
+/// # Errors
+///
+/// An [`ArgError`] when an option has no value or a bad one, is given twice, comes without `--window`, or the command line has something else.
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<SecondaryWindow>, ArgError> {
     let args: Vec<String> = args.into_iter().collect();
     let mut folder: Option<String> = None;
@@ -301,6 +305,10 @@ pub fn use_spawner(cx: &mut App, spawner: Spawner) {
 }
 
 /// Starts the process and lets it go: the new window outlives nothing of this one.
+///
+/// # Errors
+///
+/// When the process can't be started.
 pub fn spawn_process(spawn: &Spawn) -> Result<(), String> {
     std::process::Command::new(&spawn.exe)
         .args(&spawn.args)
@@ -562,6 +570,10 @@ impl Drop for ProcessWatch {
 
 /// Calls `gone` (on the watching thread) when process `pid` ends. Fails with [`WatchError::Gone`] when there is
 /// no such process now.
+///
+/// # Errors
+///
+/// [`WatchError::Gone`] when there is no such process; [`WatchError::Other`] when Windows won't let it be watched.
 pub fn watch_process(pid: u32, gone: impl FnOnce() + Send + 'static) -> Result<ProcessWatch, WatchError> {
     use windows::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, WAIT_OBJECT_0, WAIT_TIMEOUT};
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};

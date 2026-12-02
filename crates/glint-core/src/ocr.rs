@@ -29,6 +29,10 @@ pub const PICTURES: &[&str] = &[
 
 /// The lines of text in a picture, as Windows reads them (turned as its EXIF says, made smaller first if
 /// it's bigger than OCR takes).
+///
+/// # Errors
+///
+/// When the picture can't be opened or decoded, or Windows' OCR can't read it.
 pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
     use windows::Graphics::Imaging::{
         BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode,
@@ -89,6 +93,10 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
 }
 
 /// A picture's text, a line each, for Copy text.
+///
+/// # Errors
+///
+/// Any error from [`lines`], or from the task that runs it.
 pub async fn ocr_text(path: PathBuf) -> Result<Vec<String>, Error> {
     spawn_blocking(move || lines(&path)).await?
 }

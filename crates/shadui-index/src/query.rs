@@ -1010,6 +1010,11 @@ pub enum QueryError {
 /// A query's name terms and its filters. A `word:` term that isn't a filter stays a name term (which
 /// can't match: names can't hold a colon); a filter that doesn't read right is an error saying how
 /// it goes.
+///
+/// # Errors
+///
+/// A `QueryError` for a filter that doesn't read right: a `size:`, `dm:`, `has:` or property term that can't be
+/// understood, or an empty `label:`, `tag:`, `comment:` or `path:`.
 pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
     let mut names = Vec::new();
     let mut filters = Filters::default();
@@ -1084,6 +1089,10 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
 }
 
 /// Adds one `label:`, `tag:`, `comment:` or `has:` term (`not`: after a `!`) to the marks filter.
+///
+/// # Errors
+///
+/// The `QueryError` for a term that is empty or doesn't read right, as `parse` gives it.
 fn add_mark_filter(
     filters: &mut Filters,
     mark_key: &str,

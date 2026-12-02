@@ -57,6 +57,11 @@ pub fn cancel_compare() {
     LATEST.fetch_add(1, Ordering::Relaxed);
 }
 
+/// Compares two folders on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from [`compare`], or from the task that runs it.
 pub async fn compare_folders(
     left: PathBuf,
     right: PathBuf,
@@ -90,6 +95,11 @@ pub struct Options<'a> {
     pub stop: &'a (dyn Fn() -> bool + Sync),
 }
 
+/// Compares the folders `left` and `right` as `options` says.
+///
+/// # Errors
+///
+/// When a folder can't be listed, the walk is cancelled, or it meets too many files ([`Error::TooManyFiles`]).
 pub fn compare(left: &Path, right: &Path, options: &Options) -> Result<FolderDiff, Error> {
     let started = Instant::now();
     let mut diff = FolderDiff::default();
@@ -108,6 +118,10 @@ struct Top {
 
 /// Compares two folders' items; true when they hold the same things. At the top (`top`), it says how
 /// each item compares, for the panes' rows.
+///
+/// # Errors
+///
+/// When a folder can't be listed, the walk is cancelled, or it meets too many files.
 fn compare_dirs(
     left: &Path,
     right: &Path,
@@ -216,6 +230,10 @@ fn compare_files(
 }
 
 /// Reads both until they differ.
+///
+/// # Errors
+///
+/// When either file can't be opened or read.
 fn same_contents(left: &Path, right: &Path) -> io::Result<bool> {
     let (mut left_file, mut right_file) = (File::open(left)?, File::open(right)?);
     let (mut left_buf, mut right_buf) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
@@ -231,6 +249,11 @@ fn same_contents(left: &Path, right: &Path) -> io::Result<bool> {
     }
 }
 
+/// Reads into `buf` until it is full or `file` ends: how many bytes it got.
+///
+/// # Errors
+///
+/// When `file` can't be read.
 fn read_full(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
     let mut filled = 0;
     while filled < buf.len() {

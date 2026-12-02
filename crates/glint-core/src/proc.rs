@@ -125,6 +125,10 @@ pub fn wait_stopped() {
 /// Starts a bundled tool's `command` in a Windows job that ends it when Glint ends, however Glint ends: an rg
 /// or fd still running after Glint was closed or killed (a search going on) held its exe, and an update's setup couldn't write it ("Error opening file for writing"). Only rg and fd go in it:
 /// a winget install mustn't be cut off because Glint closed.
+///
+/// # Errors
+///
+/// When the tool can't be started.
 pub fn spawn_tool(command: &mut Command) -> std::io::Result<Child> {
     let child = command.spawn()?;
     if let Some(job) = helpers() {
@@ -146,6 +150,10 @@ fn helpers() -> Option<&'static Job> {
 pub struct Missing(&'static str);
 
 /// A bundled CLI tool (`rg`, `fd`), run without a console window. Start it with [`spawn_tool`].
+///
+/// # Errors
+///
+/// When the tool can't be found ([`Missing`]).
 pub fn tool(name: &'static str) -> Result<Command, Missing> {
     let (exe, _) = locate(name).ok_or(Missing(name))?;
     let mut command = Command::new(exe);
@@ -293,6 +301,10 @@ unsafe impl Sync for Job {}
 impl Job {
     /// One that also holds its process to `memory` and to no child processes of its own: jq's, the RAR
     /// worker's and Documents search's workers' (doctext.rs).
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't make the job or limit it.
     pub(crate) fn new(memory: usize) -> windows::core::Result<Self> {
         use windows::Win32::System::JobObjects::{
             CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
@@ -321,6 +333,10 @@ impl Job {
     }
 
     /// One that only ends what it holds: programs that mustn't outlive Glint.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't make the job or set it up.
     pub(crate) fn ending() -> windows::core::Result<Self> {
         use windows::Win32::System::JobObjects::{
             CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -342,6 +358,11 @@ impl Job {
         }
     }
 
+    /// Puts `child` in the job.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't assign the process to the job.
     pub(crate) fn assign(&self, child: &Child) -> windows::core::Result<()> {
         use std::os::windows::io::AsRawHandle;
         // SAFETY: the job's handle is open as long as `self`, and the child's as long as the borrowed `Child`.

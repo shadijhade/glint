@@ -221,6 +221,11 @@ impl Listing {
 
 /// Lists the archive (from its first volume, when `path` is a later one and the first is there), with
 /// `password` for encrypted names and entries.
+///
+/// # Errors
+///
+/// When the archive can't be opened or read (not RAR, damaged, a password missing or wrong, a volume missing), or it
+/// has more than `max_entries` entries.
 pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
     let first = first_volume(path);
     let mut worker = Worker::start(&ask(&first, password, What::List))?;

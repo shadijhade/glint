@@ -103,6 +103,10 @@ const MAX_TARGET: usize = 32 << 10;
 
 /// Answers `ask` on `out`. The archive is closed before the last thing said, so whoever asked may then move or delete
 /// it. An error is `out` gone: whoever asked has what it wanted.
+///
+/// # Errors
+///
+/// When `out` can't be written to (whoever asked is gone).
 pub(super) fn answer(ask: &Ask, out: &mut dyn Write) -> io::Result<()> {
     let last = match Opened::open(ask, &mut *out) {
         Ok(mut archive) => Say::Done(match &ask.what {
@@ -115,6 +119,10 @@ pub(super) fn answer(ask: &Ask, out: &mut dyn Write) -> io::Result<()> {
 }
 
 /// Says each header, and what ended the list early, if anything did.
+///
+/// # Errors
+///
+/// When `out` can't be written to.
 fn list(archive: &mut Opened) -> io::Result<Option<Trouble>> {
     let solid = archive.flags & codes::ROADF_SOLID != 0;
     archive.say(&Say::Opened { solid })?;
@@ -132,6 +140,10 @@ fn list(archive: &mut Opened) -> io::Result<Option<Trouble>> {
 }
 
 /// Tests each header wanted, in order, sending its bytes; reads through (a solid archive) or skips the rest.
+///
+/// # Errors
+///
+/// When `out` can't be written to.
 fn read(archive: &mut Opened, headers: &[usize], solid: bool) -> io::Result<Option<Trouble>> {
     let Some(&last) = headers.last() else {
         return Ok(None);
@@ -242,6 +254,10 @@ struct Opened<'a> {
 
 impl<'a> Opened<'a> {
     /// Opens the archive asked about, its data going to `out`.
+    ///
+    /// # Errors
+    ///
+    /// The trouble UnRAR reports when it can't open the archive.
     fn open(ask: &Ask, out: &'a mut dyn Write) -> Result<Opened<'a>, Trouble> {
         let name: Vec<u16> = ask.path.iter().copied().chain([0]).collect();
         let feed = Box::into_raw(Box::new(Feed {
@@ -286,6 +302,11 @@ impl<'a> Opened<'a> {
         unsafe { &mut *self.feed }
     }
 
+    /// Says `what` to whoever asked.
+    ///
+    /// # Errors
+    ///
+    /// When the output can't be written to.
     fn say(&mut self, what: &Say) -> io::Result<()> {
         say(self.feed().out, what)
     }
@@ -298,6 +319,10 @@ impl<'a> Opened<'a> {
     }
 
     /// The next header; None at the end.
+    ///
+    /// # Errors
+    ///
+    /// The trouble UnRAR reports when the next header can't be read.
     fn next(&mut self) -> Result<Option<Header>, Trouble> {
         // SAFETY: an all-zero Header is a valid one; boxed, as it's 10 KB.
         let mut raw: Box<ffi::Header> = Box::new(unsafe { std::mem::zeroed() });
@@ -336,6 +361,10 @@ impl<'a> Opened<'a> {
 
     /// Skips the current file (a seek, or in a solid archive a decompression), or tests it (its
     /// data to the callback, its checksum checked).
+    ///
+    /// # Errors
+    ///
+    /// The trouble UnRAR reports when the file can't be skipped or tested.
     fn process(&mut self, operation: i32) -> Result<(), Trouble> {
         // SAFETY: `self.handle` is the archive this `Opened` holds open until it is dropped; UnRAR takes null for both
         // paths when nothing is written to disk.

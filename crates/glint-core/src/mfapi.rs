@@ -76,6 +76,11 @@ pub fn available() -> bool {
     API.is_some()
 }
 
+/// Media Foundation's functions, loaded on first use.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded: Windows' N editions don't have it.
 fn api() -> Result<&'static Api> {
     API.as_ref().ok_or_else(|| {
         // ERROR_MOD_NOT_FOUND, as Windows itself would say.
@@ -100,6 +105,10 @@ pub fn keep_started() {
 
 /// `MFStartup`, looked up.
 ///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it fails to start.
+///
 /// # Safety
 /// No more than `MFStartup` itself asks (it is `unsafe` to stand in for the windows crate's): each success is to
 /// be paired with an [`MFShutdown`].
@@ -110,6 +119,10 @@ pub unsafe fn MFStartup(version: u32, flags: u32) -> Result<()> {
 
 /// `MFShutdown`, looked up.
 ///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it fails to shut down.
+///
 /// # Safety
 /// It ends one [`MFStartup`]: once the last one is ended, nothing Media Foundation made may be used.
 pub unsafe fn MFShutdown() -> Result<()> {
@@ -118,6 +131,10 @@ pub unsafe fn MFShutdown() -> Result<()> {
 }
 
 /// `MFCreateAttributes`, looked up.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it can't make the attributes.
 ///
 /// # Safety
 /// `attributes` must be valid for writing an `Option<IMFAttributes>`.
@@ -128,6 +145,10 @@ pub unsafe fn MFCreateAttributes(attributes: *mut Option<IMFAttributes>, initial
 }
 
 /// `MFCreateMediaType`, looked up.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it can't make the type.
 ///
 /// # Safety
 /// No more than `MFCreateMediaType` itself asks: it is `unsafe` to stand in for the windows crate's.
@@ -142,6 +163,10 @@ pub unsafe fn MFCreateMediaType() -> Result<IMFMediaType> {
 }
 
 /// `MFCreateFile`, looked up.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it can't open the file.
 ///
 /// # Safety
 /// `url` must be a NUL-terminated string.
@@ -166,6 +191,10 @@ where
 
 /// `MFCreateDXGIDeviceManager`, looked up.
 ///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it can't make the manager.
+///
 /// # Safety
 /// `reset_token` must be valid for writing a `u32`, and `manager` for writing an `Option<IMFDXGIDeviceManager>`.
 pub unsafe fn MFCreateDXGIDeviceManager(
@@ -178,6 +207,10 @@ pub unsafe fn MFCreateDXGIDeviceManager(
 }
 
 /// `MFCreateSourceReaderFromURL`, looked up.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it can't open the source.
 ///
 /// # Safety
 /// `url` must be a NUL-terminated string.

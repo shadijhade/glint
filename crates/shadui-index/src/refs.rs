@@ -80,6 +80,10 @@ impl Ids {
     }
 
     /// Saved next to the snapshot: the root's id, then every record's, by number.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the file, or from syncing and renaming it.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let tmp = path.with_extension("ids.tmp");
         let mut out = io::BufWriter::new(fs::File::create(&tmp)?);
@@ -93,6 +97,11 @@ impl Ids {
         fs::rename(tmp, path)
     }
 
+    /// Reads the ids `save` wrote.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading `path`, and `InvalidData` when it isn't a file of record ids.
     pub fn load(path: &Path) -> io::Result<Ids> {
         let mut bytes = Vec::new();
         fs::File::open(path)?.read_to_end(&mut bytes)?;
@@ -117,6 +126,10 @@ impl Ids {
 }
 
 /// The 128-bit id of an open folder.
+///
+/// # Errors
+///
+/// When Windows can't give the folder's file id, or its answer is too short to hold one.
 fn id_of(folder: &Handle) -> io::Result<u128> {
     let mut info = AlignedBuf::new(size_of::<FILE_ID_INFO>());
     win::file_information(folder, FileIdInfo, &mut info).map_err(os_error)?;
@@ -124,6 +137,11 @@ fn id_of(folder: &Handle) -> io::Result<u128> {
     le::u128_at(&info, 8).ok_or_else(|| io::ErrorKind::InvalidData.into())
 }
 
+/// Opens the folder `path` for listing.
+///
+/// # Errors
+///
+/// Any error from opening it, such as a folder that isn't there.
 fn open_dir(path: &str) -> io::Result<Handle> {
     fs::OpenOptions::new()
         .access_mode((FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
@@ -143,6 +161,10 @@ pub(crate) struct Found {
 }
 
 /// Lists one folder; its subfolders (path, id) go to `subfolders`.
+///
+/// # Errors
+///
+/// Any error from opening the folder `path` or reading its entries, other than that there are no more.
 fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(String, u128)>) -> io::Result<()> {
     let handle = open_dir(path)?;
     let mut buf = AlignedBuf::new(64 << 10);
@@ -214,6 +236,10 @@ pub(crate) fn entries(
 
 /// Reads the whole volume `letter:` into an index, with the record numbers it gave each id.
 /// `progress` gets (items found, 0) and returns false to stop.
+///
+/// # Errors
+///
+/// Any error from opening the volume's root folder or reading its id, and `Interrupted` when `progress` says to stop.
 pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
     struct Queue {
         folders: VecDeque<(String, u128)>,
@@ -389,6 +415,10 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 /// What record `number` holds now: its size, date and attributes from the file (opened by its id on
 /// `volume`), its name and folder from the journal (or, not told there, from the file's own path).
 /// None once the file is gone.
+///
+/// # Errors
+///
+/// Any error from opening the file by its id, other than that it is gone, or from reading its attributes.
 pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let descriptor = FILE_ID_DESCRIPTOR {

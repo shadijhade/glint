@@ -241,6 +241,11 @@ impl Source {
     /// Stop through `scan`). The format comes back corrected by the file's first bytes: a ".zip" that's
     /// a 7z, a ".gz" that holds a tar. With `password`, password-protected entries (and a 7z's or RAR's
     /// encrypted list of entries) are read with it, and aren't marked as locked.
+    ///
+    /// # Errors
+    ///
+    /// When the archive can't be read: it's damaged, isn't what it says it is, has too many entries, or needs a
+    /// password or a tool that isn't there.
     pub fn open(
         path: &Path,
         format: Format,
@@ -417,6 +422,11 @@ struct ZipTail {
 }
 
 impl ZipTail {
+    /// Reads the end of the zip at `path`, where its list of entries is.
+    ///
+    /// # Errors
+    ///
+    /// When `path` can't be opened or read.
     fn open(path: &Path) -> io::Result<ZipTail> {
         let mut file = File::open(path)?;
         let len = file.metadata()?.len();
@@ -539,6 +549,11 @@ fn zip_method_name(method: u16) -> String {
     }
 }
 
+/// Lists the zip at `path`, with `password` for encrypted entries.
+///
+/// # Errors
+///
+/// When it isn't a readable zip, has more than `MAX_ENTRIES` entries, or can't be read.
 fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
     let tail = ZipTail::open(path)?;
     let archive = ZipArchive::new(tail).map_err(zip_failure)?;
@@ -913,6 +928,12 @@ fn block_infos(archive: &SevenZ) -> Vec<BlockInfo> {
         .collect()
 }
 
+/// Lists the 7z at `path`, with `password` for an encrypted list of entries.
+///
+/// # Errors
+///
+/// When it isn't a readable 7z, has more than `MAX_ENTRIES` entries, or needs a password it wasn't given, or was given
+/// wrong.
 fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), Failure> {
     let mut reader = BufReader::new(File::open(path)?);
     let encrypted_list = check_7z_header(&mut reader, password.is_some())?;
@@ -1007,6 +1028,11 @@ fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
 /// That's checked before the archive is read: a crafted few-kilobyte header could otherwise unpack
 /// to more memory than the PC has. Also spots a list of entries that's encrypted, which takes a
 /// password to read (true when it is, and there's one).
+///
+/// # Errors
+///
+/// When the file ends before its header or its list of entries, isn't a 7z, has a list that unpacks past the limit or
+/// is damaged, or is encrypted and `password` is false.
 fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bool, Failure> {
     let len = reader.seek(SeekFrom::End(0))?;
     reader.seek(SeekFrom::Start(0))?;
@@ -1331,6 +1357,10 @@ impl SevenZSource {
 /// sevenz-rust2's `for_each_entries` does: the packed stream goes through each coder in turn (none
 /// past the size the archive gives its output), and each entry is cut to its size and checked against
 /// its CRC32 once read to its end.
+///
+/// # Errors
+///
+/// When the block can't be read or decoded, an entry fails its CRC32, or `each` fails.
 fn block_entries_here<R: Read + Seek>(
     archive: &SevenZ,
     block: usize,
@@ -1434,6 +1464,11 @@ pub struct CabSource {
     cabinet: Cabinet,
 }
 
+/// Lists the cabinet at `path`.
+///
+/// # Errors
+///
+/// When `path` can't be opened or isn't a readable cabinet.
 fn open_cab(path: &Path) -> Result<(Source, Vec<Item>), Failure> {
     let cabinet = cab::read(&mut BufReader::new(File::open(path)?), MAX_ENTRIES)?;
     let items = cabinet.files.iter().map(|f| f.item.clone()).collect();

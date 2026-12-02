@@ -225,6 +225,10 @@ pub fn pick(request: Request) -> Fut<Result<Vec<String>, String>> {
 }
 
 /// Shows the picker and waits. UI thread, from the message pump only.
+///
+/// # Errors
+///
+/// The message of the COM error when the picker can't be made or shown.
 fn show(request: &Request) -> Result<Vec<String>, String> {
     // SAFETY: COM calls on the UI thread, which GPUI has already put in a single-threaded apartment (a second
     // CoInitializeEx with the same mode is harmless; a different mode is reported and ignored). The owner is a
@@ -236,6 +240,10 @@ fn show(request: &Request) -> Result<Vec<String>, String> {
     }
 }
 
+/// # Errors
+///
+/// Any error from COM making or showing the dialog, or reading what was picked.
+///
 /// # Safety
 /// UI thread; see [`show`].
 unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {

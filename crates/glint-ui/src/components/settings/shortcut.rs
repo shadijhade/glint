@@ -13,6 +13,10 @@ use gpui_kit::SharedString;
 pub const PRESETS: [&str; 3] = ["Ctrl+Alt+F", "Ctrl+Alt+Space", "Ctrl+Shift+Space"];
 
 /// Why `typed` can't be the shortcut, or the shortcut written the way the settings keep it ("Ctrl+Alt+Space").
+///
+/// # Errors
+///
+/// When the tray can't read `typed` as modifiers and a key: the message names `typed`.
 pub fn check(typed: &str) -> Result<String, SharedString> {
     let typed = typed.trim();
     match tray::parse(typed) {

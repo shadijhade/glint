@@ -36,10 +36,19 @@ pub enum Error {
 }
 
 /// `count` frames of the video at `path`, evenly spaced, each `width` pixels wide.
+///
+/// # Errors
+///
+/// Any error from `frames`, or from the task that runs it.
 pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<VideoFrames, Error> {
     spawn_blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await?
 }
 
+/// The frames of the video at `path`, evenly spaced, read with Media Foundation.
+///
+/// # Errors
+///
+/// When Media Foundation isn't there or can't start, or the video can't be read, decoded or has no picture.
 fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     use crate::mfapi::{MFShutdown, MFStartup};
     use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE};
@@ -75,6 +84,10 @@ struct Geometry {
 }
 
 /// The frames of the video at `path`, evenly spaced.
+///
+/// # Errors
+///
+/// When the video can't be opened, decoded or read, or has no picture.
 ///
 /// # Safety
 /// COM and Media Foundation must be started on this thread and stay started until it returns.
@@ -138,6 +151,10 @@ unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames,
 
 /// A reader of the video's first stream, decoded straight to RGB whatever the video's own format, and the
 /// media type it gives.
+///
+/// # Errors
+///
+/// When the video can't be opened or decoded to RGB.
 ///
 /// # Safety
 /// COM and Media Foundation must be started on this thread.
@@ -211,6 +228,10 @@ unsafe fn next_sample(reader: &IMFSourceReader) -> Option<IMFSample> {
 }
 
 /// The frame's pixels, scaled to the size of the tile.
+///
+/// # Errors
+///
+/// When the frame can't be read or locked.
 ///
 /// # Safety
 /// COM and Media Foundation must be started on this thread.

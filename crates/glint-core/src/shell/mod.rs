@@ -29,6 +29,10 @@ pub(crate) fn owner(window: &Window) -> isize {
 }
 
 /// Runs `f` on the UI thread, which owns the window and has COM set up.
+///
+/// # Errors
+///
+/// When the window can't run it on the UI thread, or the thread ends before answering.
 pub(crate) async fn on_main<T, F>(window: &Window, f: F) -> Result<T, Error>
 where
     T: Send + 'static,
@@ -43,6 +47,10 @@ where
 }
 
 /// Explorer's Properties dialog.
+///
+/// # Errors
+///
+/// When the UI thread can't be reached, or Windows can't show the dialog.
 pub async fn show_properties(window: Window, path: String) -> Result<(), Error> {
     let owner = owner(&window);
     on_main(&window, move || imp::show_properties(owner, &path)).await?
@@ -52,12 +60,20 @@ pub async fn show_properties(window: Window, path: String) -> Result<(), Error> 
 /// thread with COM set up and the window as owner, so app-store apps, programs that ask for
 /// administrator approval and shortcuts all open as they do there, and a type no app opens yet gets
 /// Windows' app picker. A shortcut to a folder comes back as that folder, for the tab to open.
+///
+/// # Errors
+///
+/// When Windows can't open the file, or the task fails.
 pub async fn open_item(window: Window, path: PathBuf) -> Result<Option<String>, Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::open_item(owner, path)).await?
 }
 
 /// Windows' "Open with" app picker.
+///
+/// # Errors
+///
+/// When the picker can't be shown, or the task fails.
 pub async fn open_with(window: Window, path: PathBuf) -> Result<(), Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::open_with(owner, path)).await?
@@ -65,6 +81,10 @@ pub async fn open_with(window: Window, path: PathBuf) -> Result<(), Error> {
 
 /// Runs a program or script as administrator, as File Explorer's "Run as administrator" does: Windows
 /// asks for approval, and declining it is no error. It starts in the folder it's in.
+///
+/// # Errors
+///
+/// When Windows can't start the program, or the task fails.
 pub async fn run_as_admin(window: Window, path: PathBuf) -> Result<(), Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::run_as_admin(owner, path)).await?
@@ -74,6 +94,10 @@ pub async fn run_as_admin(window: Window, path: PathBuf) -> Result<(), Error> {
 /// as Explorer does. Must start while the mouse button is down; resolves once the drop or cancel
 /// happens with "copy", "move", "link" or "none", or with "released" when the button was already up.
 /// `copy_only` offers only a copy (files extracted from an archive, which are copies anyway).
+///
+/// # Errors
+///
+/// When the UI thread can't be reached, or the drag can't start.
 pub async fn start_drag(window: Window, paths: Vec<PathBuf>, copy_only: Option<bool>) -> Result<String, Error> {
     let owner = owner(&window);
     let copy_only = copy_only.unwrap_or(false);
@@ -81,29 +105,49 @@ pub async fn start_drag(window: Window, paths: Vec<PathBuf>, copy_only: Option<b
 }
 
 /// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.
+///
+/// # Errors
+///
+/// When neither Terminal nor a Command Prompt can be started, or the task fails.
 pub async fn open_terminal(path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || imp::open_terminal(&path)).await?
 }
 
 /// Opens the native Windows 11 Share flyout (Nearby Sharing, Phone Link, Outlook, Teams…) for `paths`.
+///
+/// # Errors
+///
+/// When the UI thread can't be reached, or the flyout can't be shown.
 pub async fn windows_share(window: Window, paths: Vec<PathBuf>) -> Result<(), Error> {
     let owner = owner(&window);
     on_main(&window, move || imp::windows_share(owner, &paths)).await?
 }
 
 /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
+///
+/// # Errors
+///
+/// When the drive can't be ejected, or the task fails.
 pub async fn eject_drive(window: Window, path: PathBuf) -> Result<(), Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::eject_drive(owner, &path)).await?
 }
 
 /// Mounts a `.iso`, `.img`, `.vhd` or `.vhdx` image as a drive: the drive (`"F:\\"`), if one shows up.
+///
+/// # Errors
+///
+/// When the image can't be mounted, or the task fails.
 pub async fn mount_disk_image(window: Window, path: PathBuf) -> Result<Option<String>, Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::mount_disk_image(owner, &path)).await?
 }
 
 /// Whether opening a disc or disk image mounts it (Windows' own Mount is its default app).
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn mounts_by_default(path: PathBuf) -> Result<bool, JoinError> {
     spawn_blocking(move || imp::mounts_by_default(&path)).await
 }
@@ -111,16 +155,28 @@ pub async fn mounts_by_default(path: PathBuf) -> Result<bool, JoinError> {
 /// Cloud files (OneDrive's, iCloud's, Dropbox's): `state` "keep" keeps them on this device (Always keep
 /// on this device), "free" frees up their space (online only), and "auto" leaves them on this device
 /// until Windows frees up space. Their app does it, told by their attributes.
+///
+/// # Errors
+///
+/// When a path's cloud attributes can't be set, or the task fails.
 pub async fn set_cloud_pin(paths: Vec<PathBuf>, state: String) -> Result<(), Error> {
     spawn_blocking(move || imp::set_cloud_pin(&paths, &state)).await?
 }
 
 /// Sets `path` as the Windows desktop wallpaper (`SPI_SETDESKWALLPAPER`).
+///
+/// # Errors
+///
+/// When Windows doesn't take the wallpaper, or the task fails.
 pub async fn set_desktop_wallpaper(path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || imp::set_desktop_wallpaper(&path)).await?
 }
 
 /// Turns a picture a quarter clockwise, or back, in place (a JPEG by its EXIF orientation, losslessly).
+///
+/// # Errors
+///
+/// When the picture can't be opened, turned or written back, or the task fails.
 pub async fn rotate_image(path: PathBuf, clockwise: bool) -> Result<(), Error> {
     spawn_blocking(move || imp::rotate_image(&path, clockwise)).await?
 }

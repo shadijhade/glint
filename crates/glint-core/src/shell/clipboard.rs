@@ -34,6 +34,10 @@ pub(super) fn clipboard_pause(
 
 /// Tries `attempt` until it is done with something other than a busy clipboard or [`CLIPBOARD_PATIENCE`] is spent,
 /// waiting with `pause` between tries.
+///
+/// # Errors
+///
+/// The last error from `attempt` that isn't a busy clipboard, or the busy one when [`CLIPBOARD_PATIENCE`] is spent.
 pub(super) async fn patiently<T, A, AF, P, PF>(mut attempt: A, mut pause: P) -> Result<T, Error>
 where
     A: FnMut() -> AF,
@@ -59,6 +63,10 @@ where
 
 /// A clipboard call on the UI thread (see [`on_main`]), tried again while another app holds the clipboard. A try
 /// never waits on the UI thread; the waits between tries are spent off it.
+///
+/// # Errors
+///
+/// Any error from `f`, or from running it on the UI thread.
 async fn on_main_clipboard<T, F>(window: &Window, f: F) -> Result<T, Error>
 where
     T: Send + 'static,
@@ -90,12 +98,20 @@ pub fn clipboard_paths() -> Vec<String> {
 }
 
 /// Puts files on the clipboard the way Explorer does, so they can be pasted there too.
+///
+/// # Errors
+///
+/// When the clipboard stays busy or can't be written.
 pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, cut: bool) -> Result<(), Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, cut)).await
 }
 
 /// Files copied or cut here or in Explorer, if the clipboard holds any.
+///
+/// # Errors
+///
+/// When the clipboard stays busy or can't be read.
 pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::clipboard_files(owner)).await
@@ -114,6 +130,10 @@ pub enum Clip {
 /// "Pasted image <date and time>.png" (a bitmap Glint can't make a PNG of, .bmp) or "Pasted text
 /// <date and time>.txt" (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
 /// there's nothing to paste.
+///
+/// # Errors
+///
+/// When the clipboard stays busy or can't be read, the file can't be written, or the task fails.
 pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Option<String>, Error> {
     let owner = owner(&window);
     let Some(clip) = on_main_clipboard(&window, move || imp::clipboard_content(owner)).await? else {
@@ -223,6 +243,11 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     Some(png)
 }
 
+/// Empties the clipboard.
+///
+/// # Errors
+///
+/// When the clipboard stays busy or can't be emptied.
 pub async fn clipboard_clear(window: Window) -> Result<(), Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::clear_clipboard(owner)).await

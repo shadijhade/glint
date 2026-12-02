@@ -26,6 +26,10 @@ pub enum Error {
 
 /// Watches exactly `paths`: folders no longer listed stop being watched, the rest keep their
 /// watcher. Each emits "dir-changed" with its path, at most every 200 ms.
+///
+/// # Errors
+///
+/// When a folder can't be watched; the others are still watched.
 pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: Vec<String>) -> Result<(), Error> {
     let watchers = state.0.clone();
     spawn_blocking(move || {
@@ -64,6 +68,11 @@ fn removable(path: &str) -> bool {
     false
 }
 
+/// A watcher of `path` that tells `window` when it changes.
+///
+/// # Errors
+///
+/// When the watcher can't be made or the folder can't be watched.
 fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
     let pending = Arc::new(AtomicBool::new(false));
     let (window, changed) = (window.clone(), path.to_string());

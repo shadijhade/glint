@@ -57,6 +57,11 @@ pub fn fill(packaged: bool, roaming: &Path, local: &Path) {
 /// (one the other copy has locked, say) is left out and the folder isn't marked done, so the next start tries
 /// again; what was copied stays, which is safe because nothing already there is replaced. A `shared` that isn't
 /// there leaves nothing to copy, and `own` is marked done.
+///
+/// # Errors
+///
+/// When `own` can't be made, `shared` exists but can't be read, or `own` can't be marked done. A file that can't be
+/// copied isn't an error here: it's left out.
 pub fn copy_shared_into(shared: &Path, own: &Path, skip: &[&str]) -> io::Result<Copied> {
     let mut copied = Copied::default();
     if own.join(DONE).exists() {
@@ -98,6 +103,10 @@ pub fn copy_shared_into(shared: &Path, own: &Path, skip: &[&str]) -> io::Result<
 }
 
 /// One file, unless `target` is there already.
+///
+/// # Errors
+///
+/// When the file can't be copied (it's counted in `copied.left`).
 fn copy_file(from: &Path, target: &Path, copied: &mut Copied) -> io::Result<()> {
     if target.exists() {
         return Ok(());
@@ -115,6 +124,10 @@ fn copy_file(from: &Path, target: &Path, copied: &mut Copied) -> io::Result<()> 
 }
 
 /// A folder and what's in it, by the same rules. An error on one file doesn't stop the rest; the first is returned.
+///
+/// # Errors
+///
+/// When the folder can't be made or read, or the first error from copying what's in it.
 fn copy_folder(from: &Path, target: &Path, copied: &mut Copied) -> io::Result<()> {
     fs::create_dir_all(target)?;
     let mut first = Ok(());

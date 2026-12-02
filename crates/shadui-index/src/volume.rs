@@ -72,11 +72,21 @@ pub fn fixed_indexed_drives() -> Vec<char> {
 }
 
 /// Opens the volume itself, which needs an administrator. Other programs can keep using it.
+///
+/// # Errors
+///
+/// Any error from opening `\\.\X:`, such as `PermissionDenied` when the caller isn't an administrator.
 fn open_volume(letter: char, options: &OpenOptions) -> io::Result<Handle> {
     options.open(format!(r"\\.\{letter}:")).map(Handle::from)
 }
 
 impl Volume {
+    /// Opens the volume `letter` and reads its geometry. A ReFS volume has none, and is read by `refs`.
+    ///
+    /// # Errors
+    ///
+    /// Any error from opening the volume or asking it for its data (unless it is ReFS), and an error when an NTFS
+    /// volume's record or cluster size can't be right.
     pub fn open(letter: char) -> io::Result<Volume> {
         let unbuffered = FILE_FLAG_NO_BUFFERING.0;
         let handle = open_volume(letter, OpenOptions::new().read(true).custom_flags(unbuffered))?;
@@ -131,6 +141,10 @@ impl Volume {
     }
 
     /// A ReFS volume's record numbers, saved next to its snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the ids file; none for a volume that isn't ReFS.
     pub fn save_ids(&self, path: &Path) -> io::Result<()> {
         match &self.refs {
             Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).save(path),
@@ -152,6 +166,10 @@ impl Volume {
     }
 
     /// Reads `buf.len()` bytes at `offset` (both sector-aligned, as unbuffered reads require).
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the volume at `offset`.
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         let mut overlapped = OVERLAPPED::default();
         let [l0, l1, l2, l3, h0, h1, h2, h3] = offset.to_le_bytes();
@@ -177,6 +195,10 @@ impl Volume {
 
     /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units (a
     /// cluster, or 4 KB if that is larger) and copies the requested bytes out of them.
+    ///
+    /// # Errors
+    ///
+    /// Any error from `read_at`, and an error when the bytes read don't reach what was asked for.
     fn read_bytes(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         let unit = self.cluster().max(4096);
         let before = offset % unit;
@@ -190,6 +212,11 @@ impl Volume {
     }
 
     /// Where the $MFT's bytes are on disk, and its size.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the $MFT's first record, an error when that record is damaged or its size is missing,
+    /// and one when part of the $MFT can't be found.
     fn mft_layout(&self) -> io::Result<(Vec<Extent>, u64)> {
         let record_size = self.geometry.record_size as usize;
         let start = self.geometry.mft_lcn * self.cluster();
@@ -284,6 +311,10 @@ impl Volume {
     }
 
     /// Fills `buf` with the $MFT's bytes from `start`, whichever extents they're in.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the volume.
     fn read_mft(&self, layout: &[Extent], start: u64, buf: &mut [u8]) -> io::Result<()> {
         let end = start + buf.len() as u64;
         let covered: u64 = layout
@@ -314,6 +345,10 @@ impl Volume {
     /// Reads every record of the $MFT in one sequential pass (parsing in parallel while the next
     /// chunk is read) and builds the index. `progress` gets (records read, records in all) and
     /// returns false to stop.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the $MFT (or, for ReFS, the folders), and `Interrupted` when `progress` says to stop.
     pub fn scan(&self, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<Tree> {
         if let Some(ids) = &self.refs {
             let (tree, found) = refs::scan(self.letter, progress)?;
@@ -397,6 +432,10 @@ impl Volume {
 
     /// A record as the file system has it now (not the possibly older copy on disk). None when it
     /// isn't in use.
+    ///
+    /// # Errors
+    ///
+    /// Any error from asking the file system for the record.
     fn file_record(&self, number: u64) -> io::Result<Option<Vec<u8>>> {
         let input = NTFS_FILE_RECORD_INPUT_BUFFER {
             FileReferenceNumber: number.cast_signed(),
@@ -416,6 +455,10 @@ impl Volume {
     }
 
     /// What record `number` holds now: None for a deleted file (or one the index doesn't keep).
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the record or the file's attributes, other than that the record is gone.
     pub fn record_state(&self, number: u32) -> io::Result<Option<RecordState>> {
         if let Some(ids) = &self.refs {
             return refs::record_state(
@@ -475,6 +518,11 @@ impl Volume {
     }
 
     /// The bytes of a non-resident attribute.
+    ///
+    /// # Errors
+    ///
+    /// An error when `size` is more than an attribute list can be, when a run lies past any volume's end, or when the
+    /// volume can't be read.
     fn read_runs(&self, runs: &[Run], size: u64) -> io::Result<Vec<u8>> {
         // Only attribute lists are read this way, and NTFS keeps those under 256 KiB.
         if size > 256 << 10 {
@@ -503,6 +551,10 @@ impl Volume {
     }
 
     /// The journal's position, or None when the volume has none.
+    ///
+    /// # Errors
+    ///
+    /// Any error from asking the volume for its journal, other than that it has none.
     pub fn journal(&self) -> io::Result<Option<Journal>> {
         let mut data = USN_JOURNAL_DATA_V0::default();
         // SAFETY: `USN_JOURNAL_DATA_V0` is seven 64-bit integers, with no padding.
@@ -527,6 +579,10 @@ impl Volume {
 
     /// Turns the journal on, with Windows' own default size (32 MiB). That changes the volume, so it
     /// takes a handle with write access.
+    ///
+    /// # Errors
+    ///
+    /// Any error from opening the volume with write access or turning the journal on.
     pub fn create_journal(&self) -> io::Result<()> {
         let handle = open_volume(self.letter, OpenOptions::new().read(true).write(true))?;
         let input = CREATE_USN_JOURNAL_DATA {
@@ -538,6 +594,10 @@ impl Volume {
 
     /// A second handle on the volume for waiting on the journal (`Waiter`): a blocking read holds its handle's
     /// file object, so it can't share the one the index reads records through.
+    ///
+    /// # Errors
+    ///
+    /// Any error from opening the volume a second time.
     pub fn waiter(&self) -> io::Result<Waiter> {
         let handle = open_volume(self.letter, OpenOptions::new().read(true))?;
         Ok(Waiter { handle })
@@ -545,6 +605,11 @@ impl Volume {
 
     /// Reads journal records from `start` into `buf`; returns the bytes filled (the next USN, then
     /// records, as `usn::parse_page` takes them).
+    ///
+    /// # Errors
+    ///
+    /// `Lost` when the records at `start` are gone (the journal was deleted, or wrapped past them), and `Io` for any
+    /// other error from reading it.
     pub fn read_journal(&self, start: i64, id: u64, buf: &mut [u8]) -> Result<usize, JournalError> {
         let input = READ_USN_JOURNAL_DATA_V1 {
             StartUsn: start,
@@ -584,6 +649,11 @@ impl Waiter {
     /// Blocks until the journal has a record at or after `start` (at once if it has), then returns the bytes
     /// read into `buf` (the next USN, and whatever records fit). An error also ends the wait: the journal went
     /// away, its records at `start` were deleted, the volume left, or `cancel` was called.
+    ///
+    /// # Errors
+    ///
+    /// When the journal went away, its records at `start` were deleted, the volume left, `cancel` was called, or the
+    /// journal can't be read.
     pub fn wait(&self, start: i64, id: u64, buf: &mut [u8]) -> io::Result<usize> {
         let input = READ_USN_JOURNAL_DATA_V1 {
             StartUsn: start,
@@ -708,6 +778,10 @@ const NO_INPUT: Option<&()> = None;
 
 /// `DeviceIoControl` on a synchronous handle, its input a structure (or [`NO_INPUT`]); returns the bytes written to
 /// `output`.
+///
+/// # Errors
+///
+/// Any error from the call.
 fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
     let mut returned = 0u32;
     // SAFETY: the input is a live structure, passed by its address and its size: Windows reads it as it is, and no

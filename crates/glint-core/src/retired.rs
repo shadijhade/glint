@@ -207,6 +207,10 @@ const LINK_HANDLER: &str = "URL:Glint link";
 
 /// Removes Glint's handler of `glint://` links under `classes` if it runs `this_copy` or a program that is gone. One
 /// that runs another copy stays, because an older Glint still opens its links.
+///
+/// # Errors
+///
+/// When the registry keys can't be read or deleted.
 fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Result<()> {
     use crate::verbs::reg;
     let key = format!(r"{classes}\glint");
@@ -227,6 +231,10 @@ fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Resul
 }
 
 /// The handler as Glint 0.15 to 0.18 registered it, for the tests here and those of the uninstallers (verbs.rs).
+///
+/// # Errors
+///
+/// When the registry keys can't be written.
 #[cfg(test)]
 pub(crate) fn register_link_handler(classes: &str, exe: &Path) -> std::io::Result<()> {
     use crate::verbs::reg;

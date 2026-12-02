@@ -34,6 +34,11 @@ pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> 
     out
 }
 
+/// Writes the marks file `path`, replacing the one there.
+///
+/// # Errors
+///
+/// Any error from writing the temporary file or renaming it to `path`.
 pub(super) fn write_marks(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("marks.tmp");
     fs::write(&tmp, bytes)?;
@@ -43,6 +48,11 @@ pub(super) fn write_marks(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Writes the marks of a snapshot to `path`.
+///
+/// # Errors
+///
+/// As `write_marks`.
 #[cfg(test)]
 pub(super) fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> io::Result<()> {
     write_marks(path, &encode_marks(marks, far))

@@ -511,6 +511,11 @@ pub struct WindowsAccent {
     pub dark: [[u8; 3]; 3],
 }
 
+/// Reads the accent color and its shades from `settings`.
+///
+/// # Errors
+///
+/// Any error from reading one of Windows' accent colors.
 fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Result<WindowsAccent, String> {
     use windows::UI::ViewManagement::UIColorType;
     let color = |kind: UIColorType| {
@@ -536,6 +541,10 @@ fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Resul
 
 /// Reads Windows' accent color (Settings → Personalization → Colors). Blocking and COM-initialising: call it
 /// from a background thread, as [`init`] does.
+///
+/// # Errors
+///
+/// Any error from creating the UI settings or from reading one of its colors.
 pub fn read_windows_accent() -> Result<WindowsAccent, String> {
     use windows::UI::ViewManagement::UISettings;
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};

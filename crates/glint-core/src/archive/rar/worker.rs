@@ -86,6 +86,10 @@ pub(super) struct Header {
 }
 
 /// Writes a frame. Headers come by the thousand and wait for the buffer to fill; the rest goes at once.
+///
+/// # Errors
+///
+/// When `out` can't be written to, or `what` can't be encoded.
 pub(super) fn say(out: &mut dyn Write, what: &Say) -> io::Result<()> {
     frame(out, SAY, &serde_json::to_vec(what)?)?;
     if matches!(what, Say::Header(_)) {
@@ -96,6 +100,10 @@ pub(super) fn say(out: &mut dyn Write, what: &Say) -> io::Result<()> {
 }
 
 /// Writes an entry's data, in as many frames as it takes.
+///
+/// # Errors
+///
+/// When `out` can't be written to.
 pub(super) fn data(out: &mut dyn Write, bytes: &[u8]) -> io::Result<()> {
     for piece in bytes.chunks(MAX_FRAME) {
         frame(out, DATA, piece)?;
@@ -103,6 +111,11 @@ pub(super) fn data(out: &mut dyn Write, bytes: &[u8]) -> io::Result<()> {
     out.flush()
 }
 
+/// Writes one frame: its `kind`, the length of `bytes`, and `bytes`.
+///
+/// # Errors
+///
+/// When `out` can't be written to, or `bytes` is longer than a frame's length can say.
 fn frame(out: &mut dyn Write, kind: u8, bytes: &[u8]) -> io::Result<()> {
     out.write_all(&[kind])?;
     let len = u32::try_from(bytes.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
@@ -116,6 +129,12 @@ pub(super) enum Frame {
     Say(Say),
 }
 
+/// Reads one frame from `from`.
+///
+/// # Errors
+///
+/// When `from` ends or can't be read, the frame is longer than `MAX_FRAME` or of a kind that isn't known, or what it
+/// says can't be decoded.
 fn read_frame(from: &mut impl Read) -> io::Result<Frame> {
     let mut head = [0; 5];
     from.read_exact(&mut head)?;
@@ -158,10 +177,15 @@ enum Run {
 }
 
 impl Worker {
+    /// Starts a worker for `ask`: a process of its own (in the tests, a thread).
+    ///
+    /// # Errors
+    ///
+    /// When the process can't be started or asked.
     pub fn start(ask: &Ask) -> Result<Worker, Failure> {
         #[cfg(test)]
         if !tests::IN_A_PROCESS.get() {
-            return Ok(Worker::thread(ask.clone()));
+            return Worker::thread(ask.clone()).map_err(|e| Failure::Io(e.to_string()));
         }
         let started = command().and_then(|command| Worker::process(command, ask));
         #[cfg(test)]
@@ -169,6 +193,11 @@ impl Worker {
         started.map_err(|e| Failure::Io(format!("Glint couldn't start the process that reads RAR archives: {e}")))
     }
 
+    /// Starts `command` as a worker in a job of its own, and asks it `ask`.
+    ///
+    /// # Errors
+    ///
+    /// When the process can't be started, put in its job or written to.
     fn process(mut command: Command, ask: &Ask) -> io::Result<Worker> {
         let asked = serde_json::to_vec(ask)?;
         crate::proc::no_window(&mut command);
@@ -185,20 +214,26 @@ impl Worker {
                 return Err(io::Error::other(e));
             }
         };
-        // Both were asked for as pipes just above, so each is there to take.
-        let mut stdin = child.stdin.take().expect("stdin is a pipe");
-        let stdout = child.stdout.take().expect("stdout is a pipe");
+        let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            let _ = child.kill();
+            return Err(io::Error::other("the worker's pipes are missing"));
+        };
         let worker = Worker::reading(stdout, Run::Process { child, _job: job });
         // Closing the pipe, as `stdin` drops, ends the ask.
         stdin.write_all(&asked)?;
         Ok(worker)
     }
 
+    /// A worker that answers `ask` from a thread of this process.
+    ///
+    /// # Errors
+    ///
+    /// When the pipe to it can't be made.
     #[cfg(test)]
-    fn thread(ask: Ask) -> Worker {
-        let (from, mut to) = io::pipe().unwrap();
+    fn thread(ask: Ask) -> io::Result<Worker> {
+        let (from, mut to) = io::pipe()?;
         let thread = std::thread::spawn(move || drop(unrar::answer(&ask, &mut to)));
-        Worker::reading(from, Run::Thread(Some(thread)))
+        Ok(Worker::reading(from, Run::Thread(Some(thread))))
     }
 
     fn reading(from: impl Read + Send + 'static, run: Run) -> Worker {
@@ -209,6 +244,10 @@ impl Worker {
     }
 
     /// The next thing it says.
+    ///
+    /// # Errors
+    ///
+    /// When the worker has stopped, or what it said can't be read.
     pub fn next(&mut self) -> Result<Frame, Failure> {
         self.from
             .as_mut()
@@ -234,6 +273,10 @@ impl Drop for Worker {
 }
 
 /// Glint, as the worker.
+///
+/// # Errors
+///
+/// When Glint's own path can't be found.
 fn command() -> io::Result<Command> {
     let exe = std::env::current_exe()?;
     let mut command = Command::new(exe);
@@ -271,6 +314,10 @@ fn run() -> i32 {
 /// Lowers this process to low integrity. Windows still lets it read what the person's programs can, but lets it write
 /// only where low-integrity programs may: not the person's files, their registry or their other programs. It can't be
 /// raised again.
+///
+/// # Errors
+///
+/// When the process's token can't be opened or lowered to low integrity.
 fn restrict() -> windows::core::Result<()> {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Security::{

@@ -420,7 +420,7 @@ impl RowFacts {
                 }
                 // A folder read whole is one call, however long (core reads a long list on every core).
                 for whole in &batch.whole {
-                    let read = read_whole(&batch.backend, whole).await;
+                    let read = Ok(read_whole(&batch.backend, whole).await);
                     let landed = this.update(cx, |this, cx| this.whole_arrived(whole.ticket, &whole.asks, read, cx));
                     if landed.is_err() {
                         return;
@@ -710,7 +710,7 @@ fn common_parent<'a>(paths: impl Iterator<Item = &'a str>) -> Option<String> {
 
 /// What a whole read of a folder's marks says, in the order of its asks: the index's answer where it can give one,
 /// the files' for the rest and for every item with a comment (the index never sends a comment's text).
-async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Result<Vec<Marks>, String> {
+async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> {
     let mut marks = vec![Marks::default(); whole.asks.len()];
     let mut files: Vec<usize> = Vec::new();
     let mut indexed: Vec<usize> = Vec::new();
@@ -754,7 +754,7 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Result<Vec<
             }
         }
     }
-    Ok(marks)
+    marks
 }
 
 /// Queues `path` for a read of its tags if they are neither fresh nor on their way.
@@ -1723,8 +1723,8 @@ mod tests {
             (&last, marked(Some("Last"), &[], None)),
         ]);
         let facts = marks_app(cx, &backend);
-        let list = entries(MOST_PER_FOLDER + 100);
-        facts.update(cx, |f, cx| f.ask_all(DIR, &list, cx));
+        let batch = entries(MOST_PER_FOLDER + 100);
+        facts.update(cx, |f, cx| f.ask_all(DIR, &batch, cx));
         fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.has_all(DIR)));
         facts.read_with(cx, |f, _| {
             assert_eq!(f.marks_of(DIR, first).and_then(|m| m.label.as_deref()), Some("First"));

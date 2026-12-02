@@ -354,6 +354,9 @@ impl PicturesPane {
 }
 
 /// Reads and decodes a picture (on a background thread), with GPUI's own decoders.
+///
+/// # Errors
+/// When the file can't be read, or isn't a picture GPUI can decode.
 pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();

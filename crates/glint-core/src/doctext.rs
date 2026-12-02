@@ -110,6 +110,10 @@ pub fn worker() -> Option<i32> {
 }
 
 /// A document's lines, read as its kind is.
+///
+/// # Errors
+///
+/// When `path` can't be read, is over the size limit ([`Error::TooBig`]), or can't be read as its kind.
 pub fn read(path: &Path) -> Result<Lines, Error> {
     match std::fs::metadata(path)?.len() {
         // Office's own blank documents (its New menu's) are empty files.
@@ -181,6 +185,11 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
     parts
 }
 
+/// Reads a PDF's pages as lines.
+///
+/// # Errors
+///
+/// When the file can't be read or the PDF's text can't be extracted.
 fn pdf(path: &Path) -> Result<Lines, Error> {
     let bytes = std::fs::read(path)?;
     let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)?;
@@ -199,17 +208,30 @@ fn pdf(path: &Path) -> Result<Lines, Error> {
 /// A zip-based document, opened once for the parts read from it.
 type Zip = zip::ZipArchive<std::fs::File>;
 
+/// Opens a zip-based document.
+///
+/// # Errors
+///
+/// When `path` can't be opened or isn't a zip.
 fn open_zip(path: &Path) -> Result<Zip, Error> {
     Ok(zip::ZipArchive::new(std::fs::File::open(path)?)?)
 }
 
 /// A file inside a zip-based document, as text.
+///
+/// # Errors
+///
+/// When the zip can't be opened or has no `member`.
 fn part(path: &Path, member: &str) -> Result<String, Error> {
     part_in(&mut open_zip(path)?, member)
 }
 
 /// A file inside an open zip-based document, as text: a deck's slides and a book's chapters are read from the one
 /// opening (each opening reads the zip's whole directory again).
+///
+/// # Errors
+///
+/// When the zip has no `member` or it can't be read.
 fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
     let mut entry = archive.by_name(member).map_err(|error| Error::Part {
         member: member.to_string(),
@@ -303,6 +325,11 @@ fn numbered(paragraphs: Vec<String>) -> Lines {
         .collect()
 }
 
+/// Reads a deck's slides in order.
+///
+/// # Errors
+///
+/// When the file isn't a readable zip or a slide can't be read.
 fn slides(path: &Path) -> Result<Lines, Error> {
     let mut archive = open_zip(path)?;
     let mut numbers: Vec<u32> = archive
@@ -361,6 +388,10 @@ fn odf_slides(xml: &str) -> Lines {
 }
 
 /// A workbook's rows, a line each: its cells with two spaces between, labelled "Sheet, row 7".
+///
+/// # Errors
+///
+/// When the workbook can't be opened or read.
 fn sheets(path: &Path) -> Result<Lines, Error> {
     let mut lines = Vec::new();
     for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
@@ -394,6 +425,10 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
 
 /// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
 /// (id → file) and spine (the order).
+///
+/// # Errors
+///
+/// When the file isn't a readable zip, or holds no package file ([`Error::NoPackage`]) or a part that can't be read.
 fn epub(path: &Path) -> Result<Lines, Error> {
     use quick_xml::events::Event;
     // A div's own text too (some books have no paragraphs); the paragraphs in it are their own.
@@ -515,6 +550,10 @@ const NOTES: &[&str] = &["txt", "md", "markdown", "rst", "org", "adoc"];
 
 /// The pattern as ripgrep would take it: smart case unless case-sensitive, a literal unless a regular
 /// expression, whole words when asked.
+///
+/// # Errors
+///
+/// When the query isn't a valid regular expression, or is too large to compile.
 pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
     let body = if search.regex {
         search.query.clone()
@@ -776,6 +815,11 @@ pub enum WorkerError {
 
 /// A document's lines, read by a worker process of its own (kept for the next one), as Documents search
 /// reads them: the way to read a document without risking the app on a hostile one (the PDF preview's too).
+///
+/// # Errors
+///
+/// When the worker can't be started ([`WorkerError::Start`]), ends before answering ([`WorkerError::Ended`]), or
+/// can't read the document ([`WorkerError::Unread`]).
 pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
     static READER: Mutex<Option<Reader>> = Mutex::new(None);
     let mut slot = READER.lock().unwrap_or_else(PoisonError::into_inner);
@@ -801,6 +845,11 @@ struct Reader {
 }
 
 impl Reader {
+    /// Starts a worker process for reading documents.
+    ///
+    /// # Errors
+    ///
+    /// When this program can't be found or started, or the worker can't be talked to.
     fn start() -> io::Result<Self> {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -842,6 +891,11 @@ impl Reader {
 
     /// A document's lines, or why not; `Ended` when the worker died on it, took too long or `run`
     /// stopped (then it's ended, and a new one reads the next).
+    ///
+    /// # Errors
+    ///
+    /// [`WorkerError::Ended`] when the worker died, took too long or `run` stopped; [`WorkerError::Unread`] when it
+    /// can't read the document.
     fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, WorkerError> {
         let mut line = path.to_string_lossy().into_owned();
         line.push('\n');

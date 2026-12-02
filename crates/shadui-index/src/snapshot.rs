@@ -83,6 +83,10 @@ impl Checksum {
 }
 
 /// Writes the snapshot to `path` atomically (a temporary file, then a rename).
+///
+/// # Errors
+///
+/// Any error from creating, writing or syncing the temporary file, or from renaming it to `path`.
 pub fn save(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<()> {
     write(path, tree, meta)?.finish()
 }
@@ -98,6 +102,10 @@ impl Written {
     /// Waits for the disk to have it (`FlushFileBuffers`: up to half a second for a big index), then puts it in
     /// its place. Needs no tree: the engine calls it after letting go of the tree's lock, so a change arriving
     /// meanwhile (a writer) doesn't hold every search up behind it.
+    ///
+    /// # Errors
+    ///
+    /// Any error from syncing the file or renaming it into place.
     pub fn finish(self) -> io::Result<()> {
         self.file.sync_all()?;
         drop(self.file);
@@ -106,6 +114,10 @@ impl Written {
 }
 
 /// Writes the snapshot of `tree` to `path`'s temporary file; [`Written::finish`] completes [`save`].
+///
+/// # Errors
+///
+/// Any error from creating or writing the temporary file.
 pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     let temp = path.with_extension("tmp");
     let mut file = io::BufWriter::with_capacity(1 << 20, fs::File::create(&temp)?);
@@ -208,6 +220,12 @@ pub enum LoadError {
     Damaged(&'static str),
 }
 
+/// Reads the snapshot saved at `path`.
+///
+/// # Errors
+///
+/// `Io` when the file can't be read, `Format` when it isn't a snapshot of this format, `Size` or `Checksum` when its
+/// size or checksum doesn't match, and `Damaged` when what it says can't be followed.
 pub fn load(path: &Path) -> Result<(Tree, Meta), LoadError> {
     let file = fs::File::open(path)?;
     let len = file.metadata()?.len();
@@ -215,6 +233,11 @@ pub fn load(path: &Path) -> Result<(Tree, Meta), LoadError> {
     decode_from(io::BufReader::with_capacity(1 << 20, file), len)
 }
 
+/// A snapshot read from `bytes`.
+///
+/// # Errors
+///
+/// As `load`, but for `Io`.
 #[cfg(any(test, fuzzing))]
 pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), LoadError> {
     decode_from(bytes, bytes.len() as u64)
@@ -227,6 +250,11 @@ struct Input<R> {
 }
 
 impl<R: io::Read> Input<R> {
+    /// Reads exactly `buf.len()` bytes, and sums them.
+    ///
+    /// # Errors
+    ///
+    /// When the input ends before `buf` is full, or can't be read.
     fn fill(&mut self, buf: &mut [u8]) -> io::Result<()> {
         self.from.read_exact(buf)?;
         self.sum.update(buf);
@@ -234,6 +262,10 @@ impl<R: io::Read> Input<R> {
     }
 
     /// `count` items of `size` bytes, each made by `item` from its index and bytes.
+    ///
+    /// # Errors
+    ///
+    /// As `fill`.
     fn items<T>(&mut self, count: usize, size: usize, mut item: impl FnMut(usize, &[u8]) -> T) -> io::Result<Vec<T>> {
         let mut items = Vec::with_capacity(count);
         let mut chunk = vec![0u8; size * 4096];
@@ -253,19 +285,39 @@ impl<R: io::Read> Input<R> {
 // `chunks_exact`): a field past their end would be a mistake in this file's own layouts, not in a snapshot.
 const WITHIN: &str = "the field lies inside its fixed-size header or item";
 
+/// The 16-bit little-endian number in `bytes` at `at`.
+///
+/// # Panics
+///
+/// If `bytes` holds no number at `at`. Every caller reads inside a header or a chunk it has sized.
 fn u16_in(bytes: &[u8], at: usize) -> u16 {
     le::u16_at(bytes, at).expect(WITHIN)
 }
 
+/// The 32-bit little-endian number in `bytes` at `at`.
+///
+/// # Panics
+///
+/// If `bytes` holds no number at `at`. Every caller reads inside a header or a chunk it has sized.
 fn u32_in(bytes: &[u8], at: usize) -> u32 {
     le::u32_at(bytes, at).expect(WITHIN)
 }
 
+/// The 64-bit little-endian number in `bytes` at `at`.
+///
+/// # Panics
+///
+/// If `bytes` holds no number at `at`. Every caller reads inside a header or a chunk it has sized.
 fn u64_in(bytes: &[u8], at: usize) -> u64 {
     le::u64_at(bytes, at).expect(WITHIN)
 }
 
 /// Checks that everything the index will follow stays in bounds.
+///
+/// # Errors
+///
+/// `Damaged` when a record or link points outside the links, records or names, or when a record's names don't form a
+/// chain of its own links that ends.
 fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &IdMap) -> Result<(), LoadError> {
     const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     // Everything the index will follow must stay in bounds, whatever the file says.
@@ -322,6 +374,10 @@ struct Header {
 
 impl Header {
     /// Reads the header of a snapshot of `len` bytes, and checks that its counts add up to `len`.
+    ///
+    /// # Errors
+    ///
+    /// `Format` when `h` isn't a snapshot header of this format, and `Size` when its counts can't add up to `len`.
     fn parse(h: &[u8], len: u64) -> Result<Header, LoadError> {
         let format = u32_in(h, 8);
         if !h.starts_with(MAGIC) || ![FORMAT, UNSHARED].contains(&format) {
@@ -362,6 +418,10 @@ impl Header {
 }
 
 /// A snapshot of `len` bytes from `from`.
+///
+/// # Errors
+///
+/// As `load`, but for what the reader raises: `Io` when `from` ends early or can't be read.
 fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError> {
     let mut input = Input {
         from,

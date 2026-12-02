@@ -78,6 +78,10 @@ impl Explorer {
 }
 
 /// Runs `op` as slow work: its toast, and a copy or move into the queue where Settings say so.
+///
+/// # Errors
+///
+/// The message of the file engine's failure, as [`run_op`] gives it.
 pub(super) async fn run_op_busy(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -95,6 +99,10 @@ pub(super) async fn run_op_busy(
 /// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done); anything
 /// else goes through Windows' file engine, then Undo is offered for what it did. Resolves `false` when the person
 /// cancelled in one of Windows' dialogs (what was done by then can still be undone).
+///
+/// # Errors
+///
+/// The message of the failure from Windows' file engine, or from the copy queue.
 pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, String> {
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
         return Ok(false);

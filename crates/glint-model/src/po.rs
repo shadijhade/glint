@@ -124,6 +124,11 @@ struct Partial {
 }
 
 /// Reads a catalog. An error says where: "line 12: …".
+///
+/// # Errors
+///
+/// When a line isn't one a catalog has, a string is badly quoted, or an entry has no `msgstr`. The error holds the
+/// line number.
 pub fn parse(text: &str) -> Result<Catalog, ParseError> {
     let mut catalog = Catalog::default();
     let mut entry = Partial::default();
@@ -221,6 +226,11 @@ pub fn parse(text: &str) -> Result<Catalog, ParseError> {
     Ok(catalog)
 }
 
+/// Adds the finished `entry` to `catalog`: a header and an entry with no msgid are left out.
+///
+/// # Errors
+///
+/// When the entry has a msgid but no `msgstr`.
 fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), ParseError> {
     let Some(english) = entry.english else {
         return Ok(());
@@ -247,6 +257,10 @@ fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), ParseError> {
 }
 
 /// A quoted PO string's text: `"a \"b\"\n"` is `a "b"` and a line break.
+///
+/// # Errors
+///
+/// When `quoted` holds an unknown or unfinished escape, or a bare quote.
 fn unquote(quoted: &str) -> Result<String, Problem> {
     let inner = quoted
         .strip_prefix('"')

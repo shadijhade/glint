@@ -310,6 +310,10 @@ impl Fake {
         lock(&self.files).insert(path.to_string(), bytes.to_vec());
     }
 
+    /// The bytes of a file the fake holds.
+    ///
+    /// # Errors
+    /// When no file was put at `path`.
     fn read(&self, path: &str) -> Result<Vec<u8>, String> {
         lock(&self.files)
             .get(path)

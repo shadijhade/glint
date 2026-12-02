@@ -202,6 +202,11 @@ struct Gpu {
 impl Gpu {
     /// A device (the GPU's, else the software one), shared with the engine through a DXGI device manager.
     ///
+    /// # Errors
+    ///
+    /// When neither a hardware nor a software device can be made, or the device manager can't be set up (the message
+    /// names the step).
+    ///
     /// # Safety
     /// Media Foundation is started on this thread.
     unsafe fn new() -> Result<Gpu, String> {
@@ -293,6 +298,10 @@ impl Gpu {
 
 /// `D3D11CreateDevice` for one kind of driver.
 ///
+/// # Errors
+///
+/// When Windows can't make a device for `driver` (its error message).
+///
 /// # Safety
 /// Plain FFI; the out parameters are the callers'.
 unsafe fn make_device(
@@ -370,6 +379,10 @@ struct Session<'a> {
 
 impl<'a> Session<'a> {
     /// Creates the engine on `path` and starts it opening.
+    ///
+    /// # Errors
+    ///
+    /// When the engine, its attributes or its source can't be set up (the message names the step).
     ///
     /// # Safety
     /// Media Foundation is started on this thread.

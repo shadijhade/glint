@@ -23,6 +23,11 @@ pub enum Error {
 /// "granted": the folder opens now. "refused": even administrators may not change who opens it
 /// (System Volume Information, `WindowsApps`). "stillDenied": the account may open it now, yet a rule in
 /// its permissions denies it. Fails with [`Failure::Cancelled`] when the approval was declined.
+///
+/// # Errors
+///
+/// When `path` can't be resolved, the helper that grants access can't be found or started, or the approval is
+/// declined ([`Failure::Cancelled`]).
 pub async fn grant_access(window: Window, path: String) -> Result<&'static str, Error> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {

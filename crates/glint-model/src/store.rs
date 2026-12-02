@@ -824,6 +824,10 @@ struct PersistedIn {
 }
 
 /// The text saved for `state`: `{"state":{...},"version":0}`.
+///
+/// # Errors
+///
+/// When `state` can't be written as JSON.
 pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
     serde_json::to_string(&PersistedOut {
         state,

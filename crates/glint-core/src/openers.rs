@@ -119,6 +119,10 @@ fn find(places: &[&str], exe: &str) -> Option<PathBuf> {
 }
 
 /// The editors and terminals on this PC (cached briefly so repeated menu / palette opens avoid rescanning PATH).
+///
+/// # Errors
+///
+/// When the task that looks for them fails.
 pub async fn openers() -> Result<Vec<Opener>, JoinError> {
     if let Some((at, list)) = CACHED.lock().unwrap_or_else(PoisonError::into_inner).as_ref()
         && at.elapsed() < CACHE_FOR
@@ -188,6 +192,10 @@ pub enum Error {
 }
 
 /// Opens `path` (a folder or a file) in the editor or terminal `id`.
+///
+/// # Errors
+///
+/// When `id` is unknown, the program isn't installed or can't be started, or the task fails.
 pub async fn open_in(id: String, path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || {
         let &(_, name, _, places, exe) = KNOWN.iter().find(|k| k.0 == id).ok_or(Error::Unknown)?;

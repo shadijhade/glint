@@ -59,6 +59,12 @@ pub enum BootSectorError {
     Geometry(Geometry),
 }
 
+/// Reads an NTFS boot sector.
+///
+/// # Errors
+///
+/// `NotNtfs` when `b` isn't an NTFS boot sector, `CutShort` when a field it needs is missing, and `Geometry` when its
+/// sector, cluster or record size, or where the $MFT starts, can't be right.
 pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, BootSectorError> {
     if b.get(3..11) != Some(b"NTFS    ".as_slice()) {
         return Err(BootSectorError::NotNtfs);
@@ -138,6 +144,11 @@ fn le_number(bytes: &[u8], fill: i64) -> i64 {
 }
 
 /// Decodes a non-resident attribute's mapping pairs.
+///
+/// # Errors
+///
+/// `Malformed` when a run's header or fields are cut short or out of range, `PastEnd` or `BeforeStart` when a run's
+/// start leaves the volume, `Empty` when a run has no clusters, and `Unterminated` when the runs don't end.
 pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
     let mut runs = Vec::new();
     let mut lcn: i64 = 0;

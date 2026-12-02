@@ -113,6 +113,11 @@ pub fn warm(cx: &mut App) {
     .detach();
 }
 
+/// Opens the Quick Search window, hidden.
+///
+/// # Errors
+///
+/// When the window can't be opened or has no native handle: the message says which.
 fn make(cx: &mut App) -> Result<QuickWindow, String> {
     let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
     let options = WindowOptions {

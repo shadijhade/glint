@@ -71,6 +71,10 @@ pub trait Source {
 }
 
 /// What core measured, as the map the view draws.
+///
+/// # Errors
+///
+/// [`CallError::Failed`], when an item's parent doesn't come before it, so the items make no map.
 fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, CallError> {
     use glint_core::usage::{NEW, WRITTEN};
     use glint_model::entries::attr;

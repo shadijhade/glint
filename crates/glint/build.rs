@@ -41,6 +41,10 @@ fn main() {
 }
 
 /// Writes the FILEVERSION numbers and the version text the .rc file shows: "0.10.0" becomes 0,10,0,0.
+///
+/// # Errors
+///
+/// When the header file can't be written in `out_dir`.
 fn write_version_header(out_dir: &Path, version: &str) -> std::io::Result<()> {
     let mut parts = version
         .split(['.', '-', '+'])

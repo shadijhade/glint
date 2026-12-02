@@ -166,6 +166,10 @@ impl Finds {
 
 /// fd arguments for a query: every term must match the file name (like Everything), case-insensitively.
 /// Terms with * or ? are globs over the whole name; the rest match anywhere in it.
+///
+/// # Errors
+///
+/// When the query is empty ([`Error::NoQuery`]) or can't be parsed.
 pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, Error> {
     let (terms, filters) = parse(query)?;
     if terms.is_empty() && filters.is_empty() {
@@ -562,6 +566,10 @@ fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
 }
 
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
+///
+/// # Errors
+///
+/// When fd can't be started or its output can't be read, or the query has no terms.
 fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, out: &mut Out) -> Result<bool, Error> {
     let args = fd_args(query, roots, options)?;
     let mut command = proc::tool("fd")?;
@@ -603,6 +611,10 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
 }
 
 /// Narrows the query to the files that can say what the properties ask, and parses it again.
+///
+/// # Errors
+///
+/// When no file can say what the properties ask ([`Error::NoSuchFiles`]), or the narrowed query can't be parsed.
 fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(String, Filters), Error> {
     if props.is_empty() {
         return Ok((query, filters));
@@ -800,6 +812,10 @@ impl Pass<'_> {
 
 /// Searches `roots` by name for the tab `lane`, stopping that tab's previous search (another tab's
 /// keeps going).
+///
+/// # Errors
+///
+/// When the query is empty or can't be parsed, or no file can say what its property filters ask.
 pub fn find_files(
     state: &State<'_, AppState>,
     roots: Vec<String>,

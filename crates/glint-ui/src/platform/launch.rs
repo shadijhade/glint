@@ -159,10 +159,19 @@ fn parse_explorer_switch(
 }
 
 /// What the app opens for one argument, or else what File Explorer should get.
+///
+/// # Errors
+///
+/// The argument, or the path it resolves to, when Glint doesn't open it: a shell location, a path that doesn't exist, or one that is left to File Explorer.
 fn target(arg: &str, cwd: &Path) -> Result<Target, String> {
     target_with_mode(arg, cwd, false)
 }
 
+/// [`target`], where `force_select` (`/select`) highlights a folder or an archive file instead of opening it.
+///
+/// # Errors
+///
+/// The argument, or the path it resolves to, when Glint doesn't open it: a shell location, a path that doesn't exist, or one that is left to File Explorer.
 fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target, String> {
     // File Explorer passes a drive as "C:\" in quotes, which the command line reads as C:" since a
     // backslash before a quote escapes it.
@@ -440,6 +449,10 @@ pub fn begin() -> Startup {
 
 /// The secondary window a command line asks for, and how it starts: its folder is its one tab, and nothing else
 /// of a launch applies. `Ok(None)` for a plain start; an error for a `--window` command line that isn't one.
+///
+/// # Errors
+///
+/// The [`ArgError`](crate::platform::secondary::ArgError) saying what is wrong with a `--window` command line.
 fn secondary_startup(
     args: Vec<String>,
 ) -> Result<Option<(crate::platform::secondary::SecondaryWindow, Startup)>, crate::platform::secondary::ArgError> {

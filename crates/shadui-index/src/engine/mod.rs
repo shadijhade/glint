@@ -194,6 +194,11 @@ impl std::ops::Deref for Stop {
 /// What a drive's change journal can be waited on with.
 trait JournalWait: Send + Sync + 'static {
     /// Blocks until the journal has a record at or after `start` (an error ends the wait too).
+    ///
+    /// # Errors
+    ///
+    /// When the journal can't be read: it went away, its records at `start` were deleted, the volume left, or the
+    /// wait was cancelled.
     fn wait(&self, start: i64, id: u64) -> io::Result<()>;
     /// Ends a wait in progress on another thread.
     fn cancel(&self);
@@ -682,6 +687,10 @@ impl Engine {
     }
 
     /// Feeds journal records to the history of the first drive, as following the journal does: for tests.
+    ///
+    /// # Panics
+    ///
+    /// If the engine has no drive, or a lock is poisoned.
     #[cfg(test)]
     pub(crate) fn feed_history(&self, records: &[crate::usn::UsnRecord]) {
         let slot = self.slots.read().unwrap()[0].clone();
@@ -785,6 +794,11 @@ impl Engine {
     }
 
     /// Builds the drive's index and keeps it current until stopped.
+    ///
+    /// # Errors
+    ///
+    /// `Retry` when the drive, its change journal or the disk can't be read; `Rescan` when the journal no longer
+    /// reaches back far enough to bring the index up to date.
     fn follow(&self, slot: &Slot, rescan: bool) -> Result<(), Restart> {
         let volume = Volume::open(slot.letter).map_err(|e| retry("can't open the drive", &e))?;
         let journal = self.open_journal(&volume, slot.letter)?;
@@ -826,6 +840,10 @@ impl Engine {
     }
 
     /// The drive's change journal, turned on if it was off.
+    ///
+    /// # Errors
+    ///
+    /// `Retry` when the journal can't be read or turned on, or is still missing after it was turned on.
     fn open_journal(&self, volume: &Volume, letter: char) -> Result<Journal, Restart> {
         let read = || volume.journal().map_err(|e| retry("can't read the change journal", &e));
         if let Some(journal) = read()? {
@@ -863,6 +881,10 @@ impl Engine {
 
     /// Puts the drive's index in the slot, from its snapshot or by reading the disk. `None` when
     /// stopped while reading.
+    ///
+    /// # Errors
+    ///
+    /// `Retry` when the disk can't be read.
     fn build_index(
         &self,
         slot: &Slot,
@@ -925,6 +947,10 @@ impl Engine {
     }
 
     /// Applies the journal up to its end. Returns how many records it read, or `None` when stopped.
+    ///
+    /// # Errors
+    ///
+    /// `Rescan` when the journal no longer reaches back far enough, and `Retry` when it can't be read.
     fn replay_journal(
         &self,
         slot: &Slot,
@@ -994,6 +1020,10 @@ impl Engine {
 
     /// Applies the journal as it grows, saves the snapshot now and then, and recounts folder totals,
     /// until stopped.
+    ///
+    /// # Errors
+    ///
+    /// `Rescan` when the journal no longer reaches back far enough, and `Retry` when it can't be read.
     fn keep_current(
         &self,
         slot: &Slot,
@@ -1245,6 +1275,10 @@ impl Engine {
 
     /// Reads the next page of the journal and brings every record it touched up to date. Returns
     /// how many journal records it read: 0 once caught up.
+    ///
+    /// # Errors
+    ///
+    /// `Rescan` when the journal no longer reaches back to `cursor`, and `Retry` when it can't be read.
     fn apply(
         volume: &Volume,
         slot: &Slot,

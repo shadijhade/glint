@@ -878,6 +878,11 @@ fn numbered(name: &str, dir: bool, n: u32) -> String {
     }
 }
 
+/// Makes a file or folder in `folder` under the first free numbered name.
+///
+/// # Errors
+///
+/// When `folder` isn't on the fake disk, or no free name is found.
 fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Result<String, String> {
     if !state.folders.contains_key(&key(folder)) {
         return Err("The system cannot find the path specified".to_string());
@@ -908,6 +913,10 @@ fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Resu
 }
 
 /// Does what Windows' file engine would, on the fake disk. A name that's taken is skipped (Windows would ask).
+///
+/// # Errors
+///
+/// The message a test set to fail the next operation, or when an item to copy, move, delete or rename isn't on the fake disk, or a rename's name is taken.
 fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
     if let Some(message) = state.fail.take() {
         return Err(message);
@@ -936,6 +945,10 @@ fn missing(path: &str) -> String {
 }
 
 /// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
+///
+/// # Errors
+///
+/// When a source isn't on the fake disk.
 fn transfer(state: &mut State, sources: &[String], dest: &str, moving: bool) -> Result<Vec<ItemResult>, String> {
     let mut items = Vec::new();
     for from in sources {
@@ -960,6 +973,10 @@ fn transfer(state: &mut State, sources: &[String], dest: &str, moving: bool) -> 
 }
 
 /// Deletes `paths` for good, or moves them to the fake Recycle Bin.
+///
+/// # Errors
+///
+/// When a path isn't on the fake disk.
 fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<ItemResult>, String> {
     let mut items = Vec::new();
     for from in paths {
@@ -1001,6 +1018,10 @@ fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<It
 }
 
 /// Gives `path` the name `name`, in the same folder.
+///
+/// # Errors
+///
+/// When `path` isn't on the fake disk, or its folder already has an item named `name`.
 fn rename(state: &mut State, path: &str, name: &str) -> Result<Vec<ItemResult>, String> {
     let entry = entry_of(state, path).ok_or_else(|| missing(path))?;
     let folder = parent_path(path);
@@ -1027,6 +1048,10 @@ enum Placing {
 }
 
 /// Puts `back` into the folders the items name; one whose name is taken there is skipped.
+///
+/// # Errors
+///
+/// When an item isn't on the fake disk.
 fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, String> {
     let mut items = Vec::new();
     for item in back {
@@ -1072,6 +1097,10 @@ fn purge(state: &mut State, paths: &[String]) -> Vec<ItemResult> {
 }
 
 /// Waits while staging is held, then stops if the lane was asked to (the ask is used up).
+///
+/// # Errors
+///
+/// [`CallError::Cancelled`] when the lane was asked to stop; otherwise the error a test set for staging.
 async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), CallError> {
     let gate = state.borrow().arch.gate.clone();
     if let Some(gate) = gate {

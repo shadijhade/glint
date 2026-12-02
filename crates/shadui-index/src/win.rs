@@ -138,6 +138,10 @@ impl DerefMut for AlignedBuf {
 }
 
 /// Fills `buf` with the information that `class` names about an open file.
+///
+/// # Errors
+///
+/// Any error from Windows for `class` on `file`.
 pub fn file_information(
     file: &Handle,
     class: FILE_INFO_BY_HANDLE_CLASS,
@@ -177,6 +181,10 @@ pub fn fixed_drives() -> impl Iterator<Item = char> {
 }
 
 /// The serial number and file system ("NTFS") of the volume whose root folder is `root`.
+///
+/// # Errors
+///
+/// Any error from Windows for the volume `root`.
 pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
     let root = wide(root);
     let mut serial = 0;
@@ -216,6 +224,10 @@ impl Drop for LocalMemory {
 }
 
 /// Opens this process's token.
+///
+/// # Errors
+///
+/// Any error from opening the token, such as `access` that the process doesn't have.
 fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
     let mut token = HANDLE::default();
     // SAFETY: the process's own pseudo-handle; `token` is a local the call writes.
@@ -225,6 +237,10 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
 
 /// Enables a privilege of this process by name, such as "`SeBackupPrivilege`". It can only enable one the process
 /// already has.
+///
+/// # Errors
+///
+/// When the process's token can't be opened, `name` isn't a privilege Windows knows, or the token can't be adjusted.
 pub fn enable_privilege(name: &str) -> io::Result<()> {
     let token = process_token(TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY)?;
     let name = wide(name);
@@ -266,6 +282,10 @@ pub fn is_elevated() -> bool {
 ///
 /// # Safety
 /// `sid` must point to a valid SID.
+///
+/// # Errors
+///
+/// When Windows can't convert `sid`, or the text it gives isn't readable.
 unsafe fn sid_string(sid: PSID) -> io::Result<String> {
     let mut text = PWSTR::null();
     // SAFETY: `sid` is valid by this function's contract, and `text` is a local the call writes.
@@ -283,6 +303,10 @@ struct TokenUserAndSid {
 }
 
 /// The user this process runs as, e.g. "S-1-5-21-…-1001".
+///
+/// # Errors
+///
+/// When the process's token can't be opened or read.
 pub fn current_user_sid() -> io::Result<String> {
     let token = process_token(TOKEN_QUERY)?;
     let mut info = TokenUserAndSid {
@@ -312,6 +336,10 @@ pub struct Sid(LocalMemory);
 impl Sid {
     /// Converts `text`, such as "S-1-5-18". Anything but "S-1-", digits and dashes is refused, so `text` can't add
     /// other SDDL to a security descriptor that includes it.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidInput` when `text` isn't a SID in the form above, and any error from Windows for converting it.
     pub fn parse(text: &str) -> io::Result<Sid> {
         if !text.starts_with("S-1-") || !text.bytes().skip(4).all(|b| b.is_ascii_digit() || b == b'-') {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a user's SID"));
@@ -343,6 +371,11 @@ unsafe impl Send for SecurityDescriptor {}
 unsafe impl Sync for SecurityDescriptor {}
 
 impl SecurityDescriptor {
+    /// A security descriptor made from `sddl`, as Windows converts it.
+    ///
+    /// # Errors
+    ///
+    /// Any error from Windows for `sddl`, such as one that isn't a security descriptor.
     pub fn from_sddl(sddl: &str) -> io::Result<Self> {
         let sddl = wide(sddl);
         let mut sd = PSECURITY_DESCRIPTOR::default();
@@ -370,6 +403,10 @@ impl SecurityDescriptor {
 }
 
 /// The owner of a kernel object such as a pipe, as a string SID.
+///
+/// # Errors
+///
+/// Any error from Windows for the object's security information, or when its owner can't be written out.
 pub fn owner_of(handle: HANDLE) -> io::Result<String> {
     let mut owner = PSID::default();
     let mut sd = PSECURITY_DESCRIPTOR::default();
@@ -395,6 +432,11 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
     unsafe { sid_string(owner) }
 }
 
+/// The path of the known folder `id`.
+///
+/// # Errors
+///
+/// Any error from Windows for the folder, such as an `id` it doesn't know, and one when its path isn't readable.
 pub fn known_folder(id: &GUID) -> io::Result<PathBuf> {
     // SAFETY: `id` is a live reference, and no token is passed.
     let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.map_err(os_error)?;
@@ -420,6 +462,11 @@ impl Drop for Key {
     }
 }
 
+/// A registry status as a result.
+///
+/// # Errors
+///
+/// A `WIN32_ERROR` other than success, as its OS error.
 fn reg(result: windows::Win32::Foundation::WIN32_ERROR) -> io::Result<()> {
     if result == ERROR_SUCCESS {
         Ok(())
@@ -430,6 +477,10 @@ fn reg(result: windows::Win32::Foundation::WIN32_ERROR) -> io::Result<()> {
 
 impl Key {
     /// Opens (creating if needed) `HKLM\{path}`.
+    ///
+    /// # Errors
+    ///
+    /// Any error from Windows for creating or opening the key.
     pub fn create(path: &str, write: bool) -> io::Result<Key> {
         let mut key = HKEY::default();
         let access = if write { KEY_READ | KEY_WRITE } else { KEY_READ };
@@ -452,6 +503,10 @@ impl Key {
     }
 
     /// Reads a value of one of the types in `types`.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` when the key has no such value, and any other error from reading it.
     fn get(&self, name: &str, types: REG_ROUTINE_FLAGS) -> io::Result<Vec<u16>> {
         let name = wide(name);
         let read = |buf: Option<&mut [u16]>| {
@@ -480,6 +535,11 @@ impl Key {
         Ok(buf)
     }
 
+    /// Writes a value of the type `kind`.
+    ///
+    /// # Errors
+    ///
+    /// Any error from Windows for writing the value.
     fn set(&self, name: &str, kind: REG_VALUE_TYPE, value: &[u16]) -> io::Result<()> {
         let name = wide(name);
         let value: Vec<u8> = value.iter().flat_map(|u| u.to_le_bytes()).collect();
@@ -488,6 +548,10 @@ impl Key {
     }
 
     /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded).
+    ///
+    /// # Errors
+    ///
+    /// As `get`: `NotFound` when the key has no such value, and any other error from reading it.
     pub fn string(&self, name: &str) -> io::Result<String> {
         let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
         // Windows expands a value in place, which can leave characters of the original after the NUL.
@@ -495,6 +559,11 @@ impl Key {
         Ok(String::from_utf16_lossy(text))
     }
 
+    /// A `REG_MULTI_SZ` value's strings.
+    ///
+    /// # Errors
+    ///
+    /// As `string`.
     pub fn strings(&self, name: &str) -> io::Result<Vec<String>> {
         let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
         Ok(buf
@@ -504,11 +573,20 @@ impl Key {
             .collect())
     }
 
+    /// Sets a `REG_SZ` value.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the value.
     pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
         self.set(name, REG_SZ, &wide(value))
     }
 
     /// Deletes a value; one that isn't there is fine. True if there was one.
+    ///
+    /// # Errors
+    ///
+    /// Any error from deleting the value other than that there is none.
     pub fn delete(&self, name: &str) -> io::Result<bool> {
         // SAFETY: the key is open as long as `self`; the name ends in a NUL, and the temporary that holds it lives
         // until the call has returned.
@@ -519,6 +597,11 @@ impl Key {
         }
     }
 
+    /// Sets a `REG_MULTI_SZ` value.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the value.
     pub fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
         // Each string ends in a NUL, and one more ends the list.
         let mut list: Vec<u16> = values.iter().flat_map(wide).collect();
@@ -529,6 +612,10 @@ impl Key {
 
 /// Where the service keeps its snapshots and log: LocalSystem's own local app data, which only
 /// SYSTEM and administrators can open (the snapshots list every file name on the drives).
+///
+/// # Errors
+///
+/// When LocalSystem's profile list can't be read.
 pub fn data_dir() -> io::Result<PathBuf> {
     let profiles = Key::create(
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",

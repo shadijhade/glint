@@ -446,6 +446,11 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
     true
 }
 
+/// Opens `path` for reading.
+///
+/// # Errors
+///
+/// When `path` can't be opened.
 fn open(path: &Path) -> Result<File, Error> {
     File::open(path).map_err(|error| Error::Open {
         path: path.to_string_lossy().into_owned(),
@@ -453,6 +458,11 @@ fn open(path: &Path) -> Result<File, Error> {
     })
 }
 
+/// Reads at most `TEXT_BYTES` of `path`, and whether there was more.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read.
 fn read_capped(path: &Path) -> Result<(Vec<u8>, bool), Error> {
     let file = open(path)?;
     let size = file.metadata()?.len();
@@ -464,6 +474,11 @@ fn read_capped(path: &Path) -> Result<(Vec<u8>, bool), Error> {
     Ok((bytes, false))
 }
 
+/// Two text files side by side as lines, and which of them changed.
+///
+/// # Errors
+///
+/// When either file can't be opened or read.
 fn compare_text(left: &Path, right: &Path, options: CompareOptions) -> Result<TextCompare, Error> {
     let started = Instant::now();
     let mut compare = TextCompare::default();
@@ -491,6 +506,10 @@ fn compare_text(left: &Path, right: &Path, options: CompareOptions) -> Result<Te
 }
 
 /// Two text files side by side; `binary` or `too_big` when they're to be compared by their bytes.
+///
+/// # Errors
+///
+/// Any error from reading the files, or from the task that runs it.
 pub async fn compare_text_files(
     left: PathBuf,
     right: PathBuf,
@@ -499,6 +518,11 @@ pub async fn compare_text_files(
     spawn_blocking(move || compare_text(&left, &right, options.unwrap_or_default())).await?
 }
 
+/// Reads `len` bytes of `path` from `offset`, and the file's size.
+///
+/// # Errors
+///
+/// When `path` can't be opened, sought in or read.
 fn read_at(path: &Path, offset: u64, len: usize) -> Result<(u64, Vec<u8>), Error> {
     let mut file = open(path)?;
     let size = file.metadata()?.len();
@@ -518,6 +542,10 @@ pub struct BytesWindow {
 }
 
 /// `len` bytes of each file from `offset` (at most 1 MB), for the hex view.
+///
+/// # Errors
+///
+/// When either file can't be opened or read, or from the task that runs it.
 pub async fn compare_bytes(left: PathBuf, right: PathBuf, offset: u64, len: u32) -> Result<BytesWindow, Error> {
     spawn_blocking(move || {
         let len = len.min(1 << 20) as usize;
@@ -533,12 +561,20 @@ pub async fn compare_bytes(left: PathBuf, right: PathBuf, offset: u64, len: u32)
 }
 
 /// `len` bytes of a file from `offset` (at most 1 MB), for the preview's hex view, and its size.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read, or from the task that runs it.
 pub async fn file_bytes(path: PathBuf, offset: u64, len: u32) -> Result<(u64, Vec<u8>), Error> {
     spawn_blocking(move || read_at(&path, offset, len.min(1 << 20) as usize)).await?
 }
 
 /// The first offset at or after `from` where the files differ (a byte, or one ending before the
 /// other); None when they're the same from there on.
+///
+/// # Errors
+///
+/// When either file can't be opened, sought in or read.
 fn next_difference(left: &Path, right: &Path, from: u64) -> Result<Option<u64>, Error> {
     let open_at = |path: &Path| -> Result<File, Error> {
         let mut file = open(path)?;
@@ -583,6 +619,10 @@ fn next_difference(left: &Path, right: &Path, from: u64) -> Result<Option<u64>, 
 
 /// The last offset before `before` where the files differ (the first differing byte in that 16-byte
 /// row); None when they're the same up to `before`.
+///
+/// # Errors
+///
+/// When either file can't be opened, sought in or read.
 fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>, Error> {
     if before == 0 {
         return Ok(None);
@@ -638,10 +678,20 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
     Ok(None)
 }
 
+/// Finds the first byte at or after `from` where the files differ, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from `next_difference`, or from the task that runs it.
 pub async fn next_byte_difference(left: PathBuf, right: PathBuf, from: u64) -> Result<Option<u64>, Error> {
     spawn_blocking(move || next_difference(&left, &right, from)).await?
 }
 
+/// Finds the last row before `before` where the files differ, on a thread of the engine's.
+///
+/// # Errors
+///
+/// Any error from `prev_difference`, or from the task that runs it.
 pub async fn prev_byte_difference(left: PathBuf, right: PathBuf, before: u64) -> Result<Option<u64>, Error> {
     spawn_blocking(move || prev_difference(&left, &right, before)).await?
 }

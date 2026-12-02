@@ -115,6 +115,10 @@ fn hwnd(owner: isize) -> HWND {
 }
 
 /// Runs `f` on a fresh single-threaded COM apartment, which the shell's dialogs need.
+///
+/// # Errors
+///
+/// When COM can't be initialized on the thread, or `f` panics.
 pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
     // SAFETY: COM is initialized on this new thread and, once that has succeeded, uninitialized on it after `f`,
     // which is all else the thread does.
@@ -132,6 +136,10 @@ pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Resu
 ///
 /// # Safety
 /// Must be called on a thread where COM is initialized.
+///
+/// # Errors
+///
+/// `Error::Item` when Windows can't make an item of `path` (it isn't there, say).
 unsafe fn item(path: &str) -> Result<IShellItem, Error> {
     // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
     unsafe {
@@ -150,6 +158,12 @@ fn parent_is(path: &str, dir: &str) -> bool {
     })
 }
 
+/// Does the operation `op` with Windows' copy engine on a thread of its own, and carries the marks kept apart from the
+/// files to where the items went.
+///
+/// # Errors
+///
+/// When an item can't be found, a folder can't be made, or the copy engine fails.
 pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // Marks kept beside the files or on this PC, and not in them, go where the items went (marks::carry). An
     // item in the Recycle Bin keeps its line where it was, for when it comes back.
@@ -380,6 +394,10 @@ fn forget_recycled(recycled: &str) {
 ///
 /// # Safety
 /// Must be called on a thread in a single-threaded COM apartment, with an engine made on it.
+///
+/// # Errors
+///
+/// When an item can't be found, a folder can't be made, or the copy engine refuses an item.
 unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
     // SAFETY: COM calls on this thread's apartment, on the engine the caller made.
     unsafe {
@@ -473,6 +491,11 @@ unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
 /// # Safety
 /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
 /// handle.
+///
+/// # Errors
+///
+/// When an item can't be found, a folder can't be made, or the copy engine fails or refuses an item. Declining a
+/// question isn't an error: the result says it wasn't completed.
 unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
     // caller's.
@@ -544,6 +567,10 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
 /// # Safety
 /// `owner` must be zero or a window handle. When this succeeds the clipboard is open, and the caller has to close
 /// it (`CloseClipboard`).
+///
+/// # Errors
+///
+/// `Error::ClipboardBusy` when another app holds the clipboard.
 unsafe fn open_clipboard(owner: isize) -> Result<(), Error> {
     // SAFETY: `owner` is zero or a live window, as OpenClipboard asks.
     unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| Error::ClipboardBusy) }
@@ -553,6 +580,10 @@ unsafe fn open_clipboard(owner: isize) -> Result<(), Error> {
 ///
 /// # Safety
 /// The clipboard must be open, by this thread (`open_clipboard`).
+///
+/// # Errors
+///
+/// `Error::OutOfMemory` when the block can't be made, or the error from the clipboard taking it.
 unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
     // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
@@ -573,6 +604,11 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     }
 }
 
+/// Puts the files `paths` on the clipboard, as cut when `cut` is set, the way Explorer does.
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be written, or memory runs out.
 pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
     // CF_HDROP is a DROPFILES header followed by double-NUL-terminated UTF-16 paths.
     let header = DROPFILES {
@@ -612,6 +648,11 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
     }
 }
 
+/// The files on the clipboard, and whether they were cut; None when it holds none.
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be read.
 pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
     // SAFETY: the clipboard is opened before `read_clipboard_files` is called (a failure to open returns first) and
     // closed after it.
@@ -675,6 +716,10 @@ unsafe fn global_bytes(format: u32) -> Option<Vec<u8>> {
 /// What's on the clipboard to paste as a file when it holds no files: a "PNG" first (what browsers
 /// and the Snipping Tool add to a picture), then text (Excel's cells come with a picture of
 /// themselves), then a bitmap (a screenshot).
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be read.
 pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
     // SAFETY: the format's name is a NUL-terminated literal; the clipboard is opened before `read_clip` is called
     // (a failure to open returns first) and closed after it.
@@ -726,6 +771,10 @@ unsafe fn read_clip(png: u32) -> Option<Clip> {
 ///
 /// # Safety
 /// The clipboard must be open, by this thread, until this returns.
+///
+/// # Errors
+///
+/// When the clipboard's file list can't be read.
 unsafe fn read_clipboard_files() -> Result<ClipboardFiles, Error> {
     // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
     // path is, plus its NUL.
@@ -760,6 +809,11 @@ unsafe fn read_clipboard_files() -> Result<ClipboardFiles, Error> {
     }
 }
 
+/// Empties the clipboard.
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be emptied.
 pub fn clear_clipboard(owner: isize) -> Result<(), Error> {
     // SAFETY: the clipboard is opened before it is emptied (a failure to open returns first) and closed after.
     unsafe {
@@ -770,6 +824,11 @@ pub fn clear_clipboard(owner: isize) -> Result<(), Error> {
     }
 }
 
+/// Shows the Properties dialog of `path`.
+///
+/// # Errors
+///
+/// `Error::NoProperties` when Windows can't show it.
 pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
     let shown =
         // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the owner window goes
@@ -782,6 +841,11 @@ pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
     }
 }
 
+/// Shows the app picker for `path`.
+///
+/// # Errors
+///
+/// When the thread for the dialog can't be made or the dialog fails.
 pub fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
     // SAFETY: `pick_app`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
     // caller's window or zero.
@@ -793,6 +857,10 @@ pub fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
 /// # Safety
 /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
 /// handle.
+///
+/// # Errors
+///
+/// When Windows can't show the picker.
 unsafe fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
     // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
     unsafe {
@@ -809,6 +877,11 @@ unsafe fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
     }
 }
 
+/// Opens `path` as a double-click in File Explorer does, and gives the folder of a shortcut to a folder.
+///
+/// # Errors
+///
+/// When the thread for it can't be made, or Windows can't open the file.
 pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
     // SAFETY: this is `in_sta`'s thread, a single-threaded apartment, as `shortcut_folder`, the shell's verbs and
     // `pick_app` need. `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives both
@@ -852,6 +925,11 @@ pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
     })?
 }
 
+/// Runs `path` as administrator, from its own folder.
+///
+/// # Errors
+///
+/// When the thread for it can't be made, or Windows can't start it (declining the approval isn't an error).
 pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
     // SAFETY: this is `in_sta`'s thread. `info` has its size set and points to a NUL-terminated literal and to
     // `file` and `folder`, NUL-terminated `HSTRING`s that outlive the call.
@@ -897,6 +975,10 @@ unsafe fn shortcut_folder(path: &Path) -> Option<String> {
 }
 
 /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
+///
+/// # Errors
+///
+/// When the shell items or the drag data can't be made, or the drag fails.
 pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
     // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` and the drag loop need. Each
     // ID list comes from `ILCreateFromPathW` and is freed once below, after the data object made from them (which
@@ -1266,6 +1348,11 @@ fn digit_glyph(ch: char) -> [u8; 7] {
     }
 }
 
+/// Opens Windows Terminal in `path`, or a Command Prompt where it isn't installed.
+///
+/// # Errors
+///
+/// When neither can be started.
 pub fn open_terminal(path: &Path) -> Result<(), Error> {
     const CREATE_NEW_CONSOLE: u32 = 0x10;
     let text: &str = &path.to_string_lossy();
@@ -1308,6 +1395,10 @@ pub fn open_terminal(path: &Path) -> Result<(), Error> {
 /// # Safety
 /// Must be called on a thread where COM is initialized, in a single-threaded apartment when the verb shows a
 /// window; `owner` must be zero or a window handle.
+///
+/// # Errors
+///
+/// When the items or the verb can't be found, or the verb fails.
 unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, wait: bool) -> Result<(), Error> {
     // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
     // `verb` is NUL-terminated.
@@ -1351,6 +1442,11 @@ unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, w
     }
 }
 
+/// Shows the Windows Share flyout for `paths`.
+///
+/// # Errors
+///
+/// When the Share verb can't be found or run.
 pub fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
     // SAFETY: `context_verb`'s contract is the caller's here: Share is asked for from the UI thread, where COM is
     // initialized; `owner` is its window or zero.
@@ -1360,6 +1456,10 @@ pub fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
 /// Ejects a drive as its right-click menu's Eject does: a USB drive is made safe to remove, a
 /// disc image unmounted, a disc drive opened. Windows tells why it can't (a file on it is still
 /// open) in a message of its own; this waits for the drive, or its disc, to go.
+///
+/// # Errors
+///
+/// When the drive can't be ejected: Windows says why (a file on it is open, say).
 pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
     use windows::Win32::Storage::FileSystem::{GetLogicalDrives, GetVolumeInformationW};
 
@@ -1427,6 +1527,10 @@ pub fn mounts_by_default(path: &Path) -> bool {
 /// Mounts a disc or disk image and returns its drive (`"F:\"`), if one shows up. A disc image is
 /// attached read-only the way File Explorer's Mount does it (no administrator needed), without the
 /// File Explorer window Mount opens; a VHD goes through Windows' own Mount, which asks for one.
+///
+/// # Errors
+///
+/// When the image can't be attached or Windows can't mount it.
 pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Error> {
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
@@ -1459,6 +1563,10 @@ pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Err
 }
 
 /// Attaches an ISO (or a CD .img) read-only, for good: it stays mounted until it's ejected.
+///
+/// # Errors
+///
+/// When the disk can't be opened or attached.
 fn attach_disc_image(path: &Path) -> Result<(), Error> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Storage::Vhd::{
@@ -1500,6 +1608,12 @@ fn attach_disc_image(path: &Path) -> Result<(), Error> {
     Ok(attached?)
 }
 
+/// Sets the cloud files `paths` to stay on this device ("keep"), to free their space ("free"), or to leave that to
+/// Windows (anything else).
+///
+/// # Errors
+///
+/// `Error::CloudFileNotFound` for a path that isn't there, and `CloudPin` when its attributes can't be set.
 pub fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
     use windows::Win32::Storage::FileSystem::{
         FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
@@ -1531,6 +1645,11 @@ pub fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Sets `path` as the desktop wallpaper.
+///
+/// # Errors
+///
+/// When Windows doesn't take it.
 pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
     use windows::Win32::UI::WindowsAndMessaging::{
         SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
@@ -1552,6 +1671,10 @@ pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
 /// Turns a picture a quarter in place. A JPEG turns by its EXIF orientation, which Windows,
 /// browsers and photo apps follow, so its pixels aren't encoded again (each time loses quality);
 /// the others (PNG, BMP, TIFF) are lossless, and their pixels turn.
+///
+/// # Errors
+///
+/// When the picture can't be opened, decoded, turned or written back.
 pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     use windows::Foundation::{PropertyType, PropertyValue};
     use windows::Graphics::Imaging::{

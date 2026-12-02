@@ -118,6 +118,10 @@ pub fn init() {
 ///
 /// Returns at once: the handler is created from a posted job. The receiver gets [`Event::Ready`] or
 /// [`Event::Unavailable`], and [`Event::Released`] later if core needs the file.
+///
+/// # Errors
+///
+/// [`PreviewError::NoWindow`] when the window has no Win32 handle yet.
 pub fn show(
     window: &Window,
     claimant: u32,
@@ -433,6 +437,10 @@ fn watchdog(thread: u32) {
 }
 
 /// A call into the handler, watched by the watchdog.
+///
+/// # Errors
+///
+/// Any error from `call`.
 fn watched<T>(call: impl FnOnce() -> WinResult<T>) -> WinResult<T> {
     BUSY.store(now_ms().cast_unsigned(), Ordering::Relaxed);
     let result = call();
@@ -552,6 +560,10 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
 
 /// An owned, never-activated pop-up at `at` (screen coordinates), hidden until placed. `dark` is the
 /// pane's background color.
+///
+/// # Errors
+///
+/// When the pop-up window can't be created.
 fn create_popup(owner: HWND, at: RECT, dark: bool) -> Result<HWND, String> {
     // SAFETY: plain window creation on the UI thread with the class registered by `ui_ready`.
     unsafe {
@@ -820,6 +832,10 @@ fn release_job(paths: &[String]) {
 
 /// Why `path` gets no preview (empty when the type simply has none), or the preview made, hidden until
 /// `apply` places it.
+///
+/// # Errors
+///
+/// Words for the person saying why there is no preview; empty when the type simply has none.
 fn open(
     claimant: u32,
     path: &str,
@@ -936,6 +952,10 @@ fn close_current(released: bool) {
 
 /// Creates the handler out of process, gives it the file (as a stream, a path or a shell item, whichever
 /// it takes) and has it draw in `host`.
+///
+/// # Errors
+///
+/// Any error from creating the handler, giving it the file, or having it draw in `host`.
 ///
 /// # Safety
 /// `host` must be a live window of the calling thread.

@@ -40,6 +40,10 @@ pub struct NewKind {
 }
 
 /// The kinds File Explorer's New menu has on this PC, in its order.
+///
+/// # Errors
+///
+/// When the shell's New menu can't be read, or the task fails.
 pub async fn new_kinds() -> Result<Vec<NewKind>, Error> {
     Ok(spawn_blocking(|| shell::in_sta(imp::kinds)).await??)
 }
@@ -47,6 +51,10 @@ pub async fn new_kinds() -> Result<Vec<NewKind>, Error> {
 /// Makes a file of the kind with extension `ext` in `folder`, named as File Explorer names it ("New
 /// Microsoft Word Document.docx", numbered when that's taken): its path. One its app makes is waited
 /// for a few seconds: None when it hasn't appeared by then.
+///
+/// # Errors
+///
+/// Any error from making the file: see `make`, or from the task that runs it.
 pub async fn new_file(folder: String, ext: String) -> Result<Option<String>, Error> {
     spawn_blocking(move || imp::make(&folder, &ext)).await?
 }
@@ -483,6 +491,12 @@ mod imp {
             .collect()
     }
 
+    /// Makes the file of the kind with extension `ext` in `folder`.
+    ///
+    /// # Errors
+    ///
+    /// When no kind has the extension, `folder` is a read-only archive or the name is invalid, no free name is left,
+    /// or the file can't be made.
     pub fn make(folder: &str, ext: &str) -> Result<Option<String>, Error> {
         let entry = entry(ext).ok_or(Error::NoSuchKind)?;
         if crate::archive::is_read_only(folder) {
@@ -520,6 +534,10 @@ mod imp {
 
     /// A new file named `name` in `folder` (numbered when that's taken), filled by `fill`: its path. It
     /// goes again if filling it fails.
+    ///
+    /// # Errors
+    ///
+    /// When no free name is left or the file can't be made or filled.
     fn written(
         folder: &str,
         name: &str,
@@ -547,6 +565,10 @@ mod imp {
     }
 
     /// Runs a command line as File Explorer would, in `folder`, without waiting for it.
+    ///
+    /// # Errors
+    ///
+    /// When the command can't be started.
     fn run(command: &str, folder: &str) -> Result<(), Error> {
         let mut line: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
         let startup = STARTUPINFOW {

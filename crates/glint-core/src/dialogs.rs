@@ -107,6 +107,10 @@ mod win {
     }
 
     /// Puts `dialog` in `folder`, then gives its file name box back what it held.
+    ///
+    /// # Errors
+    ///
+    /// When the dialog has no file name box, or Windows doesn't take the keystrokes posted to it.
     pub fn jump(dialog: HWND, folder: &str) -> Result<(), Error> {
         let edit = name_box(dialog).ok_or(Error::NoNameBox)?;
         // SAFETY: every text sent ends in a NUL and is alive while its message is handled (`SendMessageW` returns only
@@ -161,6 +165,10 @@ pub fn quick_dialog() -> bool {
 }
 
 /// Puts the file dialog quick search was summoned over in `folder`; false when there was none.
+///
+/// # Errors
+///
+/// Any error from putting the dialog in `folder`.
 pub fn quick_jump(folder: &str) -> Result<bool, Error> {
     let dialog = DIALOG.swap(0, Ordering::SeqCst);
     if dialog == 0 {

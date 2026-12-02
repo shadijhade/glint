@@ -64,6 +64,12 @@ impl Engine {
     }
 
     /// The marked items right inside `path`, never with a comment's text.
+    ///
+    /// # Errors
+    ///
+    /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
+    /// it doesn't exist, `NotAFolder` when it isn't a folder, and `MarksPending` when some marks are still being
+    /// read.
     pub fn marks_in(&self, path: &str) -> Result<Vec<crate::proto::MarkedChild>, FolderError> {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
@@ -202,6 +208,10 @@ impl Engine {
 
     /// Sends the plan of a search: which of its folders the index covers, and which it doesn't. Returns
     /// the drives and folders to search, the ones the matcher can match on.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the plan to `out`.
     fn plan_search(
         &self,
         request: &SearchRequest,
@@ -230,6 +240,11 @@ impl Engine {
 
     /// Folder sizes: the folder's total and the total of each folder in it; with `count`, how many files
     /// and folders are below it too (O(1) lookup).
+    ///
+    /// # Errors
+    ///
+    /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
+    /// it doesn't exist, and `NotAFolder` when it isn't a folder.
     pub fn sizes(&self, path: &str, count: bool) -> Result<Sizes, FolderError> {
         let _req = self.begin_request();
         let started = Instant::now();
@@ -251,6 +266,10 @@ impl Engine {
     }
 
     /// Answers what's right inside a folder: result frames, as for a search, then a summary.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`.
     pub fn list(&self, path: &str, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
@@ -290,6 +309,10 @@ impl Engine {
 
     /// Answers a disk-usage map: one frame with the map, one with what its items held at the mark
     /// closest to `since` when that's asked for, then a summary.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`.
     pub fn usage(&self, request: &UsageRequest, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         match self.map(request) {
@@ -304,6 +327,13 @@ impl Engine {
         }
     }
 
+    /// The disk-usage map a request asks for: its frame, what its items held at the mark closest to `since`, and a
+    /// summary.
+    ///
+    /// # Errors
+    ///
+    /// `NotLocal` when the path isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, and `NotThere`
+    /// when it doesn't exist.
     pub(super) fn map(&self, request: &UsageRequest) -> Result<MapAnswer, FolderError> {
         let started = Instant::now();
         let (letter, rest) = split_drive(&request.path).ok_or(FolderError::NotLocal)?;
@@ -472,6 +502,10 @@ struct SearchRun<'a> {
 
 impl SearchRun<'_> {
     /// A broken-pipe error once the client has gone.
+    ///
+    /// # Errors
+    ///
+    /// A broken-pipe error once the client has gone.
     fn check(&self) -> io::Result<()> {
         if (self.gone)() {
             Err(io::Error::from_raw_os_error(ERROR_BROKEN_PIPE))
@@ -494,6 +528,10 @@ impl SearchRun<'_> {
 
     /// Sends the matches of one pass: with `words`, those whose tags, labels or comments hold them follow
     /// the ones whose names match. Returns how many were sent, and whether there were more.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`, and a broken-pipe error once the client has gone.
     fn send(
         &self,
         matcher: &NameMatcher,
@@ -514,6 +552,10 @@ impl SearchRun<'_> {
     }
 
     /// Sends the names that match, drive by drive, as they come.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`, and a broken-pipe error once the client has gone.
     fn send_unranked(
         &self,
         matcher: &NameMatcher,
@@ -546,6 +588,10 @@ impl SearchRun<'_> {
 
     /// Sends the items whose tags, labels or comments hold `words`, after the ones whose names match.
     /// `sent` is how many have been sent so far, and whether there were more.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`, and a broken-pipe error once the client has gone.
     fn send_marks(
         &self,
         matcher: &NameMatcher,
@@ -577,6 +623,10 @@ impl SearchRun<'_> {
     }
 
     /// Counts the `found` matches of one drive towards the limit, and sends its frames.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`.
     fn send_frames(
         &self,
         frames: &mut [Vec<u8>],
@@ -597,6 +647,10 @@ impl SearchRun<'_> {
     /// A ranked search's answer: every drive's matches ranked, and the best of them all sent, best first.
     /// How many were sent, and whether there were more.
     /// Gives up (a broken-pipe error) once the client has gone, between drives and before ranking.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`, and a broken-pipe error once the client has gone.
     fn send_ranked(&self, matcher: &NameMatcher, filters: &Filters, out: &mut dyn Write) -> io::Result<(usize, bool)> {
         let (targets, max, gone) = (self.targets, self.max, self.gone);
         // Single-drive fast path: `rank_edits_until` already returns the best `max` in rank order,

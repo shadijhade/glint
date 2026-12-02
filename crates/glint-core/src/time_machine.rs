@@ -123,6 +123,10 @@ pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 
 /// Streams every historical moment available for `folder` to `sink`: Windows shadow copies and the NTFS USN
 /// journal, each reported the moment it is known. Returns when both have answered.
+///
+/// # Errors
+///
+/// When the task that finds the moments fails.
 pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), JoinError> {
     spawn_blocking(move || stream_local_moments(&folder, &*sink)).await
 }
@@ -173,10 +177,19 @@ fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
 }
 
 /// Inspects `folder` at `moment`, returning entries diffed against the live folder today.
+///
+/// # Errors
+///
+/// Any error from `inspect_moment_sync`, or from the task that runs it.
 pub async fn inspect_moment(folder: PathBuf, moment: Moment) -> Result<Vec<TimeEntry>, Error> {
     spawn_blocking(move || inspect_moment_sync(&folder, &moment)).await?
 }
 
+/// Compares `folder` as it was at `moment` with today's.
+///
+/// # Errors
+///
+/// When the moment has no shadow copy path or the folder can't be read there, or the journal can't be read.
 pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
     let text = folder.to_string_lossy();
     let now_raw = fsx::read_dir(folder).unwrap_or_default();
@@ -195,6 +208,11 @@ pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<
     }
 }
 
+/// Compares `folder` now with the change journal's record up to `moment`.
+///
+/// # Errors
+///
+/// When the change journal can't be opened or read.
 fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) -> Result<Vec<TimeEntry>, Error> {
     let clean = folder.trim_end_matches(['\\', '/']);
     let day = day_bucket(moment.timestamp_ms);
@@ -263,6 +281,10 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
 }
 
 /// Restores `item` into `folder`, under the next free name when its own is taken.
+///
+/// # Errors
+///
+/// When the item is gone, its folder moved, or it can't be copied out of the shadow copy.
 pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Result<String, Error> {
     let dest = join_path(&folder, &item.name);
     match item.restore {
@@ -290,6 +312,10 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
 
 /// A file to read `item` from for Compare with today, Quick Look, or Drag-out: a read-only copy out of a shadow
 /// copy, or the file itself where the journal says it is now.
+///
+/// # Errors
+///
+/// When `item` isn't a file, or the copy can't be made.
 pub async fn stage_item(item: TimeEntry) -> Result<String, Error> {
     if item.dir {
         return Err(Error::NotAFile);

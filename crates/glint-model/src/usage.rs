@@ -108,6 +108,10 @@ impl UsageMap {
     /// The map of `path` made of its items as measured: the folder first, each item after the folder it's in.
     /// Who drew it and how (`engine`, `elapsed`, the flags, `growth`) are the caller's to set: it's drawn by pdu,
     /// at once, until then. An item whose parent doesn't come before it makes no map.
+    ///
+    /// # Errors
+    ///
+    /// When an item's parent doesn't come before it.
     pub fn of_items(path: String, items: Vec<UsageItem>) -> Result<UsageMap, UsageError> {
         let count = items.len();
         let (mut size, mut modified) = (Vec::with_capacity(count), Vec::with_capacity(count));

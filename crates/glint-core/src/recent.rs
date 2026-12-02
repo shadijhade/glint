@@ -66,6 +66,10 @@ pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
 }
 
 /// Recent as a listing: each item at its own path, newest first.
+///
+/// # Errors
+///
+/// When the shell can't list Recent.
 pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let entries = if kept() {
         shell::in_sta(|| imp::items(&shortcuts()))?
@@ -82,6 +86,10 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
 
 /// Takes items out of Recent (their shortcuts deleted, as File Explorer's Remove from Recent does): the
 /// files themselves stay where they are.
+///
+/// # Errors
+///
+/// When the shortcuts can't be deleted, or the task fails.
 pub async fn recent_forget(paths: Vec<String>) -> Result<(), shell::Error> {
     spawn_blocking(move || {
         shell::in_sta(move || {

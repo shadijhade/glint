@@ -135,6 +135,10 @@ mod imp {
 
     /// Registers the stand-in for `folder` among the shell's windows, answers until `hold` ends or an item was told,
     /// and takes it out again. The item it was told, if any.
+    ///
+    /// # Errors
+    ///
+    /// Any error from parsing `folder`, making the window, or registering the stand-in with the shell.
     fn stand(folder: &str, hold: Duration) -> windows::core::Result<Option<String>> {
         let pidl = Pidl::parse(folder)?;
         let location = Location::of(&pidl)?;
@@ -223,6 +227,11 @@ mod imp {
     struct Window(HWND);
 
     impl Window {
+        /// A hidden window for the stand-in to answer the shell through.
+        ///
+        /// # Errors
+        ///
+        /// When the window class can't be registered or the window can't be created.
         fn new() -> windows::core::Result<Window> {
             // SAFETY: class registration and window creation on this thread, with a static class name and a procedure
             // of the required signature.
@@ -276,6 +285,11 @@ mod imp {
     struct Pidl(*mut ITEMIDLIST);
 
     impl Pidl {
+        /// The item ID list of `path`.
+        ///
+        /// # Errors
+        ///
+        /// When the shell can't parse `path`.
         fn parse(path: &str) -> windows::core::Result<Pidl> {
             let mut pidl = std::ptr::null_mut();
             // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
@@ -310,6 +324,11 @@ mod imp {
     struct Location(VARIANT);
 
     impl Location {
+        /// `pidl` as a variant the shell's window list takes.
+        ///
+        /// # Errors
+        ///
+        /// When the ID list can't be put in a variant.
         fn of(pidl: &Pidl) -> windows::core::Result<Location> {
             // SAFETY: a valid ID list, whose size (its terminator included) ILGetSize says.
             let variant = unsafe { InitVariantFromBuffer(pidl.0 as *const c_void, ILGetSize(Some(pidl.0))) }?;
@@ -337,6 +356,11 @@ mod imp {
     }
 
     impl Stand_Impl {
+        /// The stand-in as an `IDispatch`.
+        ///
+        /// # Errors
+        ///
+        /// When the stand-in can't be cast to `IDispatch`.
         fn dispatch(&self) -> windows::core::Result<IDispatch> {
             self.to_interface::<IWebBrowserApp>().cast()
         }

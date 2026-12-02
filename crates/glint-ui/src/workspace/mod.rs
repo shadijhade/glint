@@ -688,6 +688,10 @@ pub fn run_menu_command(event: &MenuEvent, window: &mut Window, cx: &mut App) {
 /// Opens the main window, hidden: start-up puts it where it was last time and then shows it (or leaves it in
 /// the tray), so it never flashes up somewhere else first. Mica material, minimum size, the title bar the kit
 /// draws. Returns the window and its workspace.
+///
+/// # Errors
+///
+/// Any error from GPUI opening the window.
 pub fn open_main_window(cx: &mut App) -> gpui_kit::Result<(AnyWindowHandle, Entity<Workspace>)> {
     let bounds = Bounds::centered(None, size(px(1240.), px(780.)), cx);
     let options = WindowOptions {

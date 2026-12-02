@@ -1230,6 +1230,10 @@ impl Explorer {
 }
 
 /// Reads a folder: the listing read ahead if it's still as the folder is, else a fresh one.
+///
+/// # Errors
+///
+/// The [`ListFailure`] of reading the folder, when no listing read ahead can be used.
 async fn read_folder(
     source: &dyn super::source::Source,
     target: &str,

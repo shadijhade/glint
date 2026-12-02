@@ -82,6 +82,10 @@ pub fn color_name(color: u32) -> SharedString {
 /// Label `at` called `name`: the old name goes to `was` (nothing on disk is rewritten: files that say it still show
 /// this label), and a name that was in its own `was` comes out of it (going back to a name empties it). Refused, in
 /// words: empty, over 64 characters or with a line break, or a name another label has or had (any case).
+///
+/// # Errors
+///
+/// When `name` is empty, longer than 64 characters, has a line break, or is a name another label has or had.
 pub fn rename(labels: &[Label], at: usize, name: &str) -> Result<Vec<Label>, SharedString> {
     let name = name.trim();
     if name.is_empty() {
@@ -130,6 +134,10 @@ pub fn recolor(labels: &[Label], at: usize, color: u32) -> Vec<Label> {
 
 /// A new label at the end: "New label" (with a number while one is called that), in the first color of the
 /// palette no label has. Refused at [`MAX_LABELS`].
+///
+/// # Errors
+///
+/// When there are [`MAX_LABELS`] labels already.
 pub fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
     if labels.len() >= MAX_LABELS {
         return Err(t!("32 labels at most"));

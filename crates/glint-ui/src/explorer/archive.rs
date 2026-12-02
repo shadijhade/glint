@@ -159,6 +159,10 @@ impl Explorer {
 /// Runs `work` as a job with a notice, progress and Stop (`staging`): afterwards says which files had to be left
 /// out and, on failure, why. Resolves the result: `Err(CallError::Cancelled)` when stopped (said by nothing), the
 /// reason when it failed (said as `failure`).
+///
+/// # Errors
+///
+/// [`CallError::Cancelled`] when the job was stopped or the explorer is gone; otherwise what `work` failed with.
 async fn staging(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -194,6 +198,10 @@ async fn staging(
 
 /// A small job with a notice but no progress or Stop (`busy`): opening a file from an archive, mounting, copying
 /// out a version. Resolves what the work did; its failure is the caller's to say.
+///
+/// # Errors
+///
+/// [`CallError::Cancelled`] when the explorer is gone; otherwise what `work` failed with.
 async fn busy_work<T>(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -225,6 +233,10 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
 
 /// Extracts `paths` (in an archive) for Windows' file engine to copy, with progress once it takes a moment and a
 /// Stop button (`extracting`).
+///
+/// # Errors
+///
+/// [`CallError::Cancelled`] when the extraction was stopped; otherwise why it failed.
 async fn extracting(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -679,6 +691,10 @@ impl Explorer {
 }
 
 /// Opens the temporary copy the way `how` says.
+///
+/// # Errors
+///
+/// The message of the failure to open `copy` the way `how` says.
 async fn open_copy(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, copy: &str, how: &OpenHow) -> Result<(), String> {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return Ok(());

@@ -48,6 +48,10 @@ fn with_id(id: &str) -> Vec<Connection> {
 }
 
 /// Keeps a connection's password in Credential Manager.
+///
+/// # Errors
+///
+/// When Credential Manager can't keep the password.
 pub fn remote_secret_set(id: &str, secret: &str) -> Result<(), WindowsError> {
     secrets::write(id, secret)?;
     // The share signs in again with the new password.
@@ -67,6 +71,11 @@ pub fn remote_secret_saved(id: &str) -> bool {
 
 /// Tries a connection as it's typed (with `secret`, or the one kept when there's none): says what's at its top, or
 /// why it didn't connect. Windows' sign-in waits on the network: off the async threads.
+///
+/// # Errors
+///
+/// When the connection names no share, Windows refuses the sign-in or can't read the share's top (see `smb::test`), or
+/// the task fails.
 pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<String, smb::TestError> {
     let secret = secret.unwrap_or_else(|| secrets::read(&connection.id).unwrap_or_default());
     spawn_blocking(move || smb::test(&connection, &secret)).await?
@@ -93,6 +102,11 @@ pub(crate) mod secrets {
         format!("{}/remote/{id}", super::APP.get().map_or("Glint", String::as_str))
     }
 
+    /// Keeps the secret of connection `id` in Credential Manager.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager can't keep the secret.
     pub fn write(id: &str, secret: &str) -> Result<(), WindowsError> {
         write_target(&target(id), secret)
     }
@@ -101,10 +115,20 @@ pub(crate) mod secrets {
         read_target(&target(id))
     }
 
+    /// Deletes the secret of connection `id` from Credential Manager.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager can't delete the entry (it has none for `id`, say).
     pub fn delete(id: &str) -> Result<(), WindowsError> {
         delete_target(&target(id))
     }
 
+    /// Keeps `secret` in Credential Manager under `target`.
+    ///
+    /// # Errors
+    ///
+    /// When `secret` is too long for a credential, or Credential Manager can't keep it.
     pub fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
         let user = HSTRING::from(target.rsplit('/').next().unwrap_or(target));
         let target = HSTRING::from(target);
@@ -146,6 +170,11 @@ pub(crate) mod secrets {
         String::from_utf8(bytes).ok()
     }
 
+    /// Deletes the entry `target` from Credential Manager.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager has no entry for `target`, or can't delete it.
     pub fn delete_target(target: &str) -> Result<(), WindowsError> {
         // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns.
         unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(WindowsError::from)

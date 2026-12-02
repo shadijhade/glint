@@ -199,6 +199,10 @@ impl Drop for DropTarget {
 /// Takes over drops on the GPUI window `hwnd` (get it with `core_bridge::hwnd_of(window)`): revokes GPUI's
 /// target and registers Glint's. Call on the UI thread, once per window, after its first frame. OLE must be
 /// initialized there (GPUI does it).
+///
+/// # Errors
+///
+/// When Windows refuses to register the drop target on `hwnd`.
 pub fn register(hwnd: HWND) -> Result<DropTarget, String> {
     // The picture dragged over the window, with the words on it; without it the drag still works.
     // SAFETY: creating the shell's drag-drop helper object in-process.
@@ -586,6 +590,10 @@ unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: 
 /// from an archive). The modal drag loop runs from the UI thread's message pump (glint-core posts it through
 /// `core_bridge::post_to_ui`), never inside the GPUI callback that called this; the returned future resolves
 /// once it ends with "copy", "move", "link", "none" or "released" (the button was already up).
+///
+/// # Errors
+///
+/// The future resolves to an error when the window isn't registered with core, or the shell's drag fails to start.
 pub fn drag_out(
     cx: &App,
     label: &str,

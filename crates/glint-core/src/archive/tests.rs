@@ -122,11 +122,21 @@ fn names(listed: &Decoded) -> Vec<&str> {
     listed.items.iter().map(|(n, ..)| n.as_str()).collect()
 }
 
+/// A temp copy of the file at `path`, as `purpose` makes it.
+///
+/// # Errors
+///
+/// Any failure of copying the entry out.
 fn copy(path: &str, purpose: Purpose) -> Result<PathBuf, Failure> {
     let spot = spot(path).expect("an archive path")?;
     copy_of(&spot.archive, spot.node, purpose)
 }
 
+/// Stages `paths` for a copy, as the window does.
+///
+/// # Errors
+///
+/// Any failure of extracting them.
 fn stage_all(paths: &[String]) -> Result<Staged, Failure> {
     let channel = Channel::new(|_| Ok(()));
     stage(paths, "copy", &AtomicBool::new(false), &channel)

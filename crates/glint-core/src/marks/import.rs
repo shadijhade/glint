@@ -129,6 +129,11 @@ pub struct ImportReport {
 }
 
 /// Reads `source` and plans the import, finding each item (reading only: nothing is written, anywhere).
+///
+/// # Errors
+///
+/// When `source` can't be read, is too big to be a tag database, or isn't an export or an XYplorer file Glint reads, or
+/// the task fails.
 pub async fn import_plan(source: PathBuf, options: ImportOptions) -> Result<ImportPlan, PlanError> {
     spawn_blocking(move || {
         let history = real_history();
@@ -535,6 +540,10 @@ fn is_glint_export(bytes: &[u8]) -> bool {
 
 /// The source's labels, its items as written, and how its paths are written (an XYplorer file's version
 /// and extras go into `plan`).
+///
+/// # Errors
+///
+/// When `bytes` isn't an export or an XYplorer file Glint reads.
 fn read_source(
     bytes: &[u8],
     options: &ImportOptions,
@@ -611,6 +620,10 @@ fn locate(made: Vec<Made>, up: &HashSet<String>, env: &Env) -> Vec<(String, At)>
 }
 
 /// Reads `source` and plans what importing it would do. Reads only.
+///
+/// # Errors
+///
+/// When `source` can't be read or is too big, or isn't an export or an XYplorer file Glint reads.
 fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
     let bytes = xy_find::read_shared(source, env.cap).map_err(PlanError::Unreadable)?;
     if bytes.len() > env.cap {
@@ -701,6 +714,10 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
 }
 
 /// [`import_plan`]'s work for another module's test: no index history, no XYplorer folder, no drive by serial.
+///
+/// # Errors
+///
+/// When `source` can't be read or planned (see `import_plan`).
 #[cfg(test)]
 pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportPlan, PlanError> {
     let env = Env {
@@ -713,6 +730,10 @@ pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportP
 }
 
 /// Applies `plan` in batches on background threads, saying how far it is.
+///
+/// # Errors
+///
+/// When the task fails.
 pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Result<ImportReport, JoinError> {
     spawn_blocking(move || super::apply::apply(&plan, &progress)).await
 }
@@ -762,6 +783,10 @@ mod tests {
     }
 
     /// The plan with no XYplorer known, no drive with a serial, and the history this test gives.
+    ///
+    /// # Errors
+    ///
+    /// When `source` can't be read or planned (see `plan`).
     fn plan_with(
         source: &Path,
         options: ImportOptions,
@@ -777,6 +802,11 @@ mod tests {
         plan(source, options, &env)
     }
 
+    /// `plan_with` with the size cap of a real import and no history.
+    ///
+    /// # Errors
+    ///
+    /// When `source` can't be read or planned (see `plan`).
     fn plan_of(source: &Path, options: ImportOptions) -> Result<ImportPlan, PlanError> {
         plan_with(source, options, XY_MAX_BYTES, &no_history)
     }

@@ -65,6 +65,12 @@ pub(crate) fn trusted(owner: &str) -> bool {
 }
 
 /// Opens the service's pipe, refusing any server it can't trust.
+///
+/// # Errors
+///
+/// `NotRunning` when neither the service's pipe nor its legacy one exists, `NoAccess` when this user may not open it,
+/// `Untrusted` when the system doesn't own it, and `Io` when it can't be opened or its owner read, or when it stays
+/// busy.
 pub fn connect() -> Result<Handle, Error> {
     match connect_to(crate::PIPE_NAME, &trusted) {
         // A service from before 0.6, which can then be offered its update.
@@ -73,6 +79,11 @@ pub fn connect() -> Result<Handle, Error> {
     }
 }
 
+/// Opens the pipe `name`, if `trust` accepts the account that owns it.
+///
+/// # Errors
+///
+/// As `connect`, with `trust` deciding who may own the pipe.
 pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Handle, Error> {
     for _ in 0..4 {
         // Identification only: the service can see who's asking, never act as them.
@@ -146,6 +157,11 @@ fn pool_clear() {
 /// Runs a framed read-only RPC on a pooled keepalive connection, transparently retrying once on a
 /// fresh connection if a reused pipe was closed (idle timeout, service restart, or an older 1-shot
 /// service that disconnects after each reply).
+///
+/// # Errors
+///
+/// Any error from connecting, and any from `f` on the fresh connection. An error from a reused pipe that isn't the
+/// service's own is retried on a fresh connection first.
 fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, Error> {
     if let Some(pipe) = pool_take() {
         match f(&pipe) {
@@ -175,15 +191,30 @@ fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, E
     }
 }
 
+/// Sends `request` on the pipe.
+///
+/// # Errors
+///
+/// When the request can't be written to the pipe.
 fn ask_ref(pipe: &Handle, request: &Request) -> Result<(), Error> {
     proto::write_request(&mut PipeIo(pipe), request).map_err(Error::Io)
 }
 
+/// Sends `request`, and hands the pipe back to wait for the answer.
+///
+/// # Errors
+///
+/// As `ask_ref`.
 fn ask(pipe: Handle, request: &Request) -> Result<Handle, Error> {
     ask_ref(&pipe, request)?;
     Ok(pipe)
 }
 
+/// A reply frame as a message.
+///
+/// # Errors
+///
+/// `Io` when the frame isn't a JSON one or doesn't read as a message, and `Service` when the message is an error.
 fn message(kind: u8, payload: &[u8]) -> Result<Message, Error> {
     if kind != FRAME_JSON {
         return Err(Error::Io(io::Error::new(
@@ -197,6 +228,11 @@ fn message(kind: u8, payload: &[u8]) -> Result<Message, Error> {
     }
 }
 
+/// The next message on the pipe.
+///
+/// # Errors
+///
+/// `NotRunning` when the pipe is closed before a frame comes, and the errors of `message` and of reading the frame.
 fn reply(pipe: &Handle) -> Result<Message, Error> {
     let (kind, payload) = proto::read_frame(&mut PipeIo(pipe), MAX_FRAME)
         .map_err(Error::Io)?
@@ -211,10 +247,23 @@ fn unexpected() -> Error {
     ))
 }
 
+/// The service's status.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn status() -> Result<Status, Error> {
     call_pooled(status_ref)
 }
 
+/// The service's status, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn status_ref(pipe: &Handle) -> Result<Status, Error> {
     ask_ref(pipe, &Request::Status)?;
     match reply(pipe)? {
@@ -223,6 +272,12 @@ pub(crate) fn status_ref(pipe: &Handle) -> Result<Status, Error> {
     }
 }
 
+/// `status_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
     status_ref(&pipe)
@@ -231,6 +286,12 @@ pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
 /// Says this copy of Glint, not the Microsoft Store's, uses the service, so it stays when the Store's
 /// copy that installed it goes; answers the status, as `status` does. None from a service from before
 /// it, which closes the pipe without a word (where `reply` would say it isn't running).
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn claim() -> Result<Option<Status>, Error> {
     let pipe = ask(connect()?, &Request::Claim)?;
     match proto::read_frame(&mut PipeIo(&pipe), MAX_FRAME).map_err(Error::Io)? {
@@ -242,16 +303,35 @@ pub fn claim() -> Result<Option<Status>, Error> {
     }
 }
 
+/// The sizes of the folder `path` and of each folder in it.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn sizes(path: &str) -> Result<Sizes, Error> {
     call_pooled(|pipe| sizes_ref(pipe, path, false))
 }
 
 /// `sizes`, with how many files and folders are below the folder (`Sizes::files` and `folders`). A service
 /// from before answers without them.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn sizes_counted(path: &str) -> Result<Sizes, Error> {
     call_pooled(|pipe| sizes_ref(pipe, path, true))
 }
 
+/// `sizes` (or `sizes_counted`), asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes, Error> {
     ask_ref(
         pipe,
@@ -266,6 +346,12 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
     }
 }
 
+/// `sizes_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn sizes_on(pipe: Handle, path: &str, count: bool) -> Result<Sizes, Error> {
     sizes_ref(&pipe, path, count)
@@ -274,10 +360,22 @@ pub(crate) fn sizes_on(pipe: Handle, path: &str, count: bool) -> Result<Sizes, E
 /// A disk-usage map of a folder (see `UsageRequest`). An older service that doesn't know the request
 /// closes the pipe without an answer: an error like any other. One from before growth leaves out
 /// what items held at a mark.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn usage(request: &UsageRequest) -> Result<UsageMap, Error> {
     call_pooled(|pipe| usage_ref(pipe, request))
 }
 
+/// `usage`, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
     ask_ref(pipe, &Request::Usage(request.clone()))?;
     let mut io = PipeIo(pipe);
@@ -308,6 +406,12 @@ pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMa
     )))
 }
 
+/// `usage_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn usage_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
     usage_ref(&pipe, request)
@@ -315,10 +419,22 @@ pub(crate) fn usage_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMap,
 
 /// Everything right inside a folder, for one Windows keeps this user out of. An older service that
 /// doesn't know the request closes the pipe without an answer: an error like any other.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn list(path: &str) -> Result<Vec<Hit>, Error> {
     call_pooled(|pipe| list_ref(pipe, path))
 }
 
+/// `list`, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
     ask_ref(pipe, &Request::List { path: path.to_string() })?;
     let mut io = PipeIo(pipe);
@@ -339,6 +455,12 @@ pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
     )))
 }
 
+/// `list_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
     list_ref(&pipe, path)
@@ -346,10 +468,22 @@ pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
 
 /// What was renamed, moved and deleted on the indexed drives (see `HistoryRequest`). An older service
 /// that doesn't know the request closes the pipe without an answer: an Io error, `UnexpectedEof`.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn history(request: &HistoryRequest) -> Result<HistoryAnswer, Error> {
     call_pooled(|pipe| history_ref(pipe, request))
 }
 
+/// `history`, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn history_ref(pipe: &Handle, request: &HistoryRequest) -> Result<HistoryAnswer, Error> {
     match answer_ref(pipe, &Request::History(request.clone()))? {
         Message::History(answer) => Ok(answer),
@@ -357,6 +491,12 @@ pub(crate) fn history_ref(pipe: &Handle, request: &HistoryRequest) -> Result<His
     }
 }
 
+/// `history_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn history_on(pipe: Handle, request: &HistoryRequest) -> Result<HistoryAnswer, Error> {
     history_ref(&pipe, request)
@@ -364,6 +504,12 @@ pub(crate) fn history_on(pipe: Handle, request: &HistoryRequest) -> Result<Histo
 
 /// Every tag on the indexed drives with how many items have it, most used first. An older service closes
 /// the pipe on it: an Io error.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn tags() -> Result<Vec<(String, u64)>, Error> {
     call_pooled(|pipe| match answer_ref(pipe, &Request::Tags)? {
         Message::Tags { tags } => Ok(tags),
@@ -373,11 +519,21 @@ pub fn tags() -> Result<Vec<(String, u64)>, Error> {
 
 /// Every label and tag on the indexed drives with how many items have it, most used first, and how many items
 /// have a comment. An older service closes the pipe on it: an Io error.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn marks() -> Result<proto::MarkCounts, Error> {
     call_pooled(marks_ref)
 }
 
 /// One request, one answer; a pipe closed without one is an `UnexpectedEof`, as the others give.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`).
 fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
     ask_ref(pipe, request)?;
     match proto::read_frame(&mut PipeIo(pipe), MAX_FRAME).map_err(Error::Io)? {
@@ -389,6 +545,12 @@ fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
     }
 }
 
+/// `marks`, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn marks_ref(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
     match answer_ref(pipe, &Request::Marks)? {
         Message::Marks(counts) => Ok(counts),
@@ -396,6 +558,12 @@ pub(crate) fn marks_ref(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
     }
 }
 
+/// `marks_ref`, for a test.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn marks_on(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
     marks_ref(pipe)
@@ -403,10 +571,22 @@ pub(crate) fn marks_on(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
 
 /// The marked items right inside the folder `path`: their names, labels and tags, and whether each has a
 /// comment (never its text). An older service closes the pipe on it: an Io error.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn marks_in(path: &str) -> Result<Vec<proto::MarkedChild>, Error> {
     call_pooled(|pipe| marks_in_ref(pipe, path))
 }
 
+/// `marks_in`, asked on the pipe given.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 pub(crate) fn marks_in_ref(pipe: &Handle, path: &str) -> Result<Vec<proto::MarkedChild>, Error> {
     match answer_ref(pipe, &Request::MarksIn { path: path.to_string() })? {
         Message::MarksIn { items } => Ok(items),
@@ -414,6 +594,12 @@ pub(crate) fn marks_in_ref(pipe: &Handle, path: &str) -> Result<Vec<proto::Marke
     }
 }
 
+/// `marks_in_ref`, for a test.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn marks_in_on(pipe: &Handle, path: &str) -> Result<Vec<proto::MarkedChild>, Error> {
     marks_in_ref(pipe, path)
@@ -421,6 +607,12 @@ pub(crate) fn marks_in_on(pipe: &Handle, path: &str) -> Result<Vec<proto::Marked
 
 /// Windows' shadow copies of every volume, newest first, with the times VSS took them (which only an
 /// administrator, the service, may ask). An older service closes the pipe on it: an Io error.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn snapshots() -> Result<Vec<crate::shadow::Snapshot>, Error> {
     call_pooled(|pipe| match answer_ref(pipe, &Request::Snapshots)? {
         Message::Snapshots { snapshots } => Ok(snapshots),
@@ -432,11 +624,22 @@ pub fn snapshots() -> Result<Vec<crate::shadow::Snapshot>, Error> {
 /// app, and `signature`, its .sig file's text (update.rs). Ok(Some(version)) once the service has taken
 /// it and is restarting into it; Ok(None) from a service from before it could update itself, which
 /// hangs up on the request.
+///
+/// # Errors
+///
+/// `NotRunning`, `NoAccess` or `Untrusted` when the service can't be reached, `Io` when the request or `exe` can't be
+/// sent (other than by the service hanging up, which is `Ok(None)`) or the answer can't be read, and `Service` when
+/// the service answers with an error.
 pub fn update(exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
     pool_clear();
     update_on(connect()?, exe, signature)
 }
 
+/// `update` on a pipe it takes.
+///
+/// # Errors
+///
+/// As `update`, for all but connecting.
 pub(crate) fn update_on(pipe: Handle, exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
     use std::io::Write;
     let mut io = PipeIo(&pipe);
@@ -460,6 +663,11 @@ pub(crate) fn update_on(pipe: Handle, exe: &[u8], signature: &str) -> Result<Opt
 }
 
 /// After an update: waits for the service to answer as `version`, up to `limit`.
+///
+/// # Errors
+///
+/// `Io` of kind `TimedOut` when the service hasn't answered as `version` by `limit`, and the errors of `status` that
+/// don't mean it is stopping or not up yet (`NoAccess`, `Untrusted`, `Service`).
 pub fn wait_for_version(version: &str, limit: std::time::Duration) -> Result<Status, Error> {
     let started = std::time::Instant::now();
     loop {
@@ -498,6 +706,12 @@ pub enum Event {
 
 /// Runs a search, handing each event to `on` as it arrives; `on` returns false to stop listening
 /// (closing the pipe stops the service's work too).
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`).
 pub fn search(request: &SearchRequest, on: impl FnMut(Event) -> bool) -> Result<(), Error> {
     search_on(connect()?, request, on)
 }
@@ -505,6 +719,12 @@ pub fn search(request: &SearchRequest, on: impl FnMut(Event) -> bool) -> Result<
 /// [`search`], which another thread can end at once with [`Cancel::cancel`] (a newer key press): the read it
 /// waits in is cancelled and the pipe closed, so the service (from 0.12) stops scanning for it. An older service
 /// finds the pipe closed at its next write, as before. Ending it this way is not an error.
+///
+/// # Errors
+///
+/// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
+/// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
+/// error (`Service`). Ending the search with `cancel` is not an error.
 pub fn search_until(request: &SearchRequest, cancel: &Cancel, on: impl FnMut(Event) -> bool) -> Result<(), Error> {
     if cancel.is_cancelled() {
         return Ok(());
@@ -564,10 +784,23 @@ impl Drop for Reading<'_> {
     }
 }
 
+/// `search`, on a pipe it takes.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request. `on` returning false ends the search without an error.
 pub(crate) fn search_on(pipe: Handle, request: &SearchRequest, on: impl FnMut(Event) -> bool) -> Result<(), Error> {
     search_on_until(pipe, request, &Cancel::default(), on)
 }
 
+/// `search_until`, on a pipe it takes.
+///
+/// # Errors
+///
+/// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
+/// answers isn't the reply to this request. Ending the search with `cancel`, or `on` returning false, is not an
+/// error.
 pub(crate) fn search_on_until(
     pipe: Handle,
     request: &SearchRequest,
@@ -654,6 +887,10 @@ pub enum ElevatedError {
 }
 
 /// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
+///
+/// # Errors
+///
+/// `Cancelled` when the UAC prompt is declined, and `Io` when `exe` can't be started, or its exit code can't be read.
 pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevatedError> {
     let verb = wide("runas");
     let file = wide(exe);
@@ -690,6 +927,11 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
 
 /// Installs and starts the service for the current user, from the executable bundled with the app:
 /// `package` is the Microsoft Store copy's package family, when it's that one (store.rs).
+///
+/// # Errors
+///
+/// `Io` when the user's SID can't be read or `bundled` can't be run elevated, `Cancelled` when the prompt is
+/// declined, and `Step` when the installer fails at a step.
 pub fn enable(bundled: &Path, owner: Option<isize>, package: Option<&str>) -> Result<(), ElevatedError> {
     let sid = win::current_user_sid()?;
     match run_elevated(bundled, &install_args(&sid, package), owner)? {
@@ -704,6 +946,10 @@ fn install_args(sid: &str, package: Option<&str>) -> String {
 }
 
 /// Stops and removes the service and its snapshots.
+///
+/// # Errors
+///
+/// As `enable`.
 pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), ElevatedError> {
     match run_elevated(bundled, "uninstall", owner)? {
         0 => Ok(()),

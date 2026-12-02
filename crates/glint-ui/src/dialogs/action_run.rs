@@ -21,6 +21,9 @@ use std::sync::Arc;
 pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// The main window core's calls take as their owner, or why there is none.
+///
+/// # Errors
+/// When the main window isn't open.
 pub fn main_window(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, String> {
     app.window(crate::workspace::MAIN)
         .ok_or_else(|| t!("Glint's window isn't open").to_string())

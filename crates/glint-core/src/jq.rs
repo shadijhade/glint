@@ -111,6 +111,10 @@ pub fn worker() -> Option<i32> {
 }
 
 /// A file's text: UTF-8 without its byte order mark, or UTF-16 by its mark.
+///
+/// # Errors
+///
+/// When the bytes aren't valid UTF-8 or, with a UTF-16 mark, UTF-16.
 fn decode(bytes: Vec<u8>) -> Result<String, Error> {
     let utf16 = |bytes: &[u8], le: bool| {
         let units: Vec<u16> = bytes
@@ -135,6 +139,11 @@ fn decode(bytes: Vec<u8>) -> Result<String, Error> {
     }
 }
 
+/// A file's text, up to the size limit.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read, or is over the size limit ([`Error::TooBig`]).
 fn read_text(path: &Path) -> Result<String, Error> {
     let file = std::fs::File::open(path)?;
     let mut bytes = Vec::new();
@@ -147,6 +156,10 @@ fn read_text(path: &Path) -> Result<String, Error> {
 
 /// Reads the file as its format and writes each document in it as a line of JSON to `out`; the
 /// documents before one that can't be read are written.
+///
+/// # Errors
+///
+/// When the file can't be read as its format ([`Error::Unreadable`]) or `out` can't be written to.
 fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), Error> {
     use jaq_json::Val;
     let text = read_text(&ask.path)?;
@@ -259,6 +272,16 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     rx
 }
 
+/// Runs `filter` over the documents of the file in a worker process, until it ends, is stopped or runs too long.
+///
+/// # Errors
+///
+/// When `format` isn't a known one, the file is too big or can't be read, the worker or jaq can't be started, the
+/// filter fails, or the query is stopped or too slow.
+///
+/// # Panics
+///
+/// If the spawned worker has no stdout, stderr or stdin pipe, which its command asks for.
 fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -359,6 +382,10 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
 }
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
+///
+/// # Errors
+///
+/// Any error from `query`, or from the task that runs it.
 pub async fn jq_query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
     spawn_blocking(move || query(path, format, &filter)).await?
 }
@@ -372,6 +399,11 @@ pub fn jq_stop() {
 mod tests {
     use super::*;
 
+    /// Reads `text` as `format` in a worker: what it wrote.
+    ///
+    /// # Errors
+    ///
+    /// When the worker ends with an error; what it wrote before comes with the message.
     fn read(text: &[u8], format: &str) -> Result<String, (String, String)> {
         let dir = std::env::temp_dir().join(format!(
             "glint-jq-{}-{}",

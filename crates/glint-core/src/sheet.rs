@@ -57,6 +57,10 @@ pub struct SheetPreview {
 }
 
 /// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), as a table.
+///
+/// # Errors
+///
+/// When the workbook can't be opened or read, or the task fails.
 pub async fn inspect_sheet(path: PathBuf, sheet: Option<usize>) -> Result<SheetPreview, Error> {
     spawn_blocking(move || {
         let started = Instant::now();
@@ -369,6 +373,11 @@ enum Book {
 }
 
 impl Book {
+    /// Opens the workbook at `path`, as its extension says.
+    ///
+    /// # Errors
+    ///
+    /// When the file is too big for its format, can't be opened, or isn't the format its extension says.
     fn open(path: &Path, ext: &str) -> Result<Book, Error> {
         let file = || File::open(path).map(BufReader::new);
         // .xls and .ods are read whole.
@@ -416,6 +425,10 @@ impl Book {
     }
 
     /// A sheet's first `limit` rows (and a header), and its rows and columns in all.
+    ///
+    /// # Errors
+    ///
+    /// When the sheet can't be read.
     fn grid(&mut self, name: &str, limit: usize) -> Result<(Grid, u64, u64), Error> {
         macro_rules! streamed {
             ($book:expr, $error:path) => {{
@@ -456,6 +469,11 @@ impl Book {
     }
 }
 
+/// A sheet's table (the first one not hidden, unless `sheet` says which) and the workbook's sheet names.
+///
+/// # Errors
+///
+/// When the workbook can't be opened, has no such sheet, or the sheet can't be read.
 fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, Error> {
     let mut book = Book::open(path, ext)?;
     let sheets = book.sheets();
@@ -473,6 +491,10 @@ fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<Shee
 }
 
 /// Every sheet one can see, whole (up to `limit` rows each), for SQL.
+///
+/// # Errors
+///
+/// When the workbook can't be opened or a sheet can't be read.
 pub(crate) fn load_workbook(path: &Path, limit: usize) -> Result<Vec<Loaded>, Error> {
     let mut book = Book::open(path, &extension(path))?;
     let mut tables = Vec::new();

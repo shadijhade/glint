@@ -90,11 +90,19 @@ pub struct Report {
 }
 
 /// Links every source into `dest`, on a thread of its own. Nothing is replaced.
+///
+/// # Errors
+///
+/// When the task that makes the links fails.
 pub async fn paste_as_links(sources: Vec<PathBuf>, dest: PathBuf) -> Result<Report, JoinError> {
     spawn_blocking(move || make_links(&sources, &dest)).await
 }
 
 /// Takes links made by [`paste_as_links`] away again, each by its own kind of removal (see the module's note).
+///
+/// # Errors
+///
+/// The first error from [`remove_links`], or from the task that runs it.
 pub async fn undo_links(paths: Vec<PathBuf>) -> Result<(), Error> {
     spawn_blocking(move || remove_links(&paths)).await?
 }
@@ -125,6 +133,10 @@ fn same_drive(a: &str, b: &str) -> bool {
 }
 
 /// The first name in `dest` for `name` that nothing (not even a broken link) has.
+///
+/// # Errors
+///
+/// When the folder can't be read or no free name is left.
 fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
     (1..10_000)
         .map(|n| dest.join(fsx::numbered(name, dir, n)))
@@ -132,6 +144,11 @@ fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
         .ok_or(fsx::Error::NoFreeName)
 }
 
+/// Makes the link for `source` in `dest`: a shortcut for a file, a junction for a folder.
+///
+/// # Errors
+///
+/// When `source` can't be read, is a drive, no free name is left, or the shortcut or junction can't be made.
 fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     let meta = std::fs::metadata(source).map_err(Error::item(source))?;
     let name = source
@@ -188,6 +205,10 @@ fn unsupported(e: &io::Error) -> bool {
 }
 
 /// `mklink /J link target`. A drive that can't hold a junction (FAT, exFAT, a share) is told in plain words.
+///
+/// # Errors
+///
+/// When `mklink` can't be started, or it fails (a drive that can't hold a junction is told in plain words).
 fn junction(target: &Path, link: &Path) -> Result<(), Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -213,6 +234,10 @@ fn junction(target: &Path, link: &Path) -> Result<(), Error> {
 }
 
 /// Writes a `.lnk` at `link` that points at `target`.
+///
+/// # Errors
+///
+/// When Windows has no shortcut object, or the shortcut can't be pointed at `target` or saved at `link`.
 fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
@@ -244,6 +269,10 @@ fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
 
 /// Removes the links at `paths`, and only the links (see the module's note). The first that can't be removed
 /// stops the rest and is told.
+///
+/// # Errors
+///
+/// When a link can't be removed; the links after it stay.
 pub fn remove_links(paths: &[PathBuf]) -> Result<(), Error> {
     for path in paths {
         remove_link(path).map_err(Error::item(path))?;
@@ -251,6 +280,11 @@ pub fn remove_links(paths: &[PathBuf]) -> Result<(), Error> {
     Ok(())
 }
 
+/// Removes the link at `path`, and only the link.
+///
+/// # Errors
+///
+/// When Windows can't remove it, or `path` isn't a link; a path that is already gone is fine.
 fn remove_link(path: &Path) -> io::Result<()> {
     use std::os::windows::fs::MetadataExt;
     let meta = match std::fs::symlink_metadata(path) {

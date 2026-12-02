@@ -104,6 +104,10 @@ fn int(row: &Row, column: &str) -> Option<i32> {
 }
 
 /// The rows of `table` (none when the package has no such table).
+///
+/// # Errors
+///
+/// When the table can't be read.
 fn rows(package: &mut Package<File>, table: &str) -> Result<Vec<Row>, Failure> {
     if !package.has_table(table) {
         return Ok(Vec::new());
@@ -365,6 +369,11 @@ impl Layout<'_> {
 }
 
 /// Reads the package's tables and its cabinets' lists of files (nothing is decompressed).
+///
+/// # Errors
+///
+/// When the file isn't a Windows Installer package, is a patch or a transform, lists more than `max_entries` files, or
+/// a table or cabinet can't be read.
 pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
     let mut package = msi::open(path).map_err(|e| match e.kind() {
         io::ErrorKind::InvalidData => Failure::Unreadable("it isn't a Windows Installer package".into()),

@@ -65,6 +65,11 @@ impl Failure {
     }
 }
 
+/// A Win32 status as a result.
+///
+/// # Errors
+///
+/// `Refused` for access denied, and `Other` for any other status but success.
 fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
     match error {
         ERROR_SUCCESS => Ok(()),
@@ -74,6 +79,11 @@ fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
 }
 
 /// Whether `path` is a folder on a drive of this PC (not a share, not a link to somewhere else).
+///
+/// # Errors
+///
+/// `NotAFolder` when `path` isn't a folder on a drive of this PC, or is a link; `Other` when its attributes can't be
+/// read.
 fn local_folder(path: &str) -> Result<(), Failure> {
     let a_root = |root: &&str| root.starts_with(|c: char| c.is_ascii_alphabetic()) && root.ends_with(":\\");
     let root = path.get(..3).filter(a_root).ok_or(Failure::NotAFolder)?;
@@ -93,6 +103,11 @@ fn local_folder(path: &str) -> Result<(), Failure> {
 
 /// Gives the account `sid` read access to the folder `path` and everything in it, keeping whatever
 /// else its permissions say (whether it inherits its parent's too, and every other entry).
+///
+/// # Errors
+///
+/// `NotAFolder` when `path` isn't a local folder; `Refused` when Windows won't let its permissions change; `Other`
+/// when `sid` isn't a SID or Windows fails any other way.
 pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
     let user = Sid::parse(sid)?;
     local_folder(path)?;
@@ -176,6 +191,12 @@ pub(crate) fn quote(arg: &str) -> String {
 /// Gets the user running the app into the folder: as themselves when they may change its
 /// permissions, else elevated with the `bundled` executable (Windows asks for administrator approval
 /// over `owner`).
+///
+/// # Errors
+///
+/// Any error from `grant` but `Refused`, which is tried again elevated: then `Cancelled` when the administrator
+/// approval is declined, what the elevated run failed with (`NotAFolder`, `Refused` or `Other`), and `Other` when the
+/// user's SID or the bundled executable can't be had or the run can't start.
 pub fn request(bundled: impl FnOnce() -> io::Result<PathBuf>, path: &str, owner: Option<isize>) -> Result<(), Failure> {
     let sid = win::current_user_sid()?;
     match grant(path, &sid) {

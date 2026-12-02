@@ -33,6 +33,10 @@ pub fn split(family: &str) -> Option<(&str, &str)> {
 /// Whether `apps` (Program Files\WindowsApps) holds a folder of the package family's: each version
 /// installed, or on its way, has one, `Name_Version_Architecture_ResourceId_PublisherId`. A family it
 /// can't read counts as there.
+///
+/// # Errors
+///
+/// Any error from reading the folder `apps`.
 pub fn installed_in(apps: &Path, family: &str) -> io::Result<bool> {
     let Some((name, publisher)) = split(family) else {
         return Ok(true);

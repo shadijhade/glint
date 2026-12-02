@@ -628,11 +628,22 @@ pub fn last_import() -> Option<LastImport> {
 }
 
 /// Puts back what the import with this journal changed: each item's marks as they were before it.
+///
+/// # Errors
+///
+/// When Glint's data folder isn't there, `journal` isn't one of its import journals or can't be read, or the task
+/// fails.
 pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackError> {
     let data = crate::tools::data_dir();
     spawn_blocking(move || real(|w| take_back_in(&journal, data.as_deref(), w))).await?
 }
 
+/// Puts back what the import `journal` records, which has to be one of the journals in `data`'s imports folder.
+///
+/// # Errors
+///
+/// `TakeBackError::NoDataFolder` without a data folder, `NotAJournal` for any other file, and `Unreadable` when the
+/// journal can't be read.
 fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Outcome>, TakeBackError> {
     let data = data.ok_or(TakeBackError::NoDataFolder)?;
     // A journal is only read from where Glint keeps them.
@@ -693,6 +704,10 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
 
 /// Following XYplorer: one `stat` of the source that was brought in; when it changed since, what is new
 /// or changed in it comes in. None when nothing is followed or nothing changed.
+///
+/// # Errors
+///
+/// When the source can't be read or planned (see `import_plan`), or the task fails.
 pub async fn follow() -> Result<Option<Followed>, PlanError> {
     follow_in(None).await
 }
@@ -700,10 +715,19 @@ pub async fn follow() -> Result<Option<Followed>, PlanError> {
 /// [`follow`], planned with Glint's labels as they are now (`have`, from Settings) and not as they were at the
 /// import: a label renamed in Glint since is matched by its new name and `was`, and one XYplorer gained since is
 /// named new in `Followed::labels`.
+///
+/// # Errors
+///
+/// The same as `follow`'s.
 pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError> {
     follow_in(Some(have)).await
 }
 
+/// The work of `follow` and `follow_with`: `have`, when given, replaces the labels the import was made with.
+///
+/// # Errors
+///
+/// When the source can't be read or planned (see `import_plan`), or the task fails.
 async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, PlanError> {
     let Some(data) = crate::tools::data_dir() else {
         return Ok(None);

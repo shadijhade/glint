@@ -24,6 +24,10 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
 }
 
 /// Shows the items in File Explorer, selected: one window for each folder they are in.
+///
+/// # Errors
+///
+/// When Windows doesn't know one of the folders, or File Explorer can't open it and select the items.
 #[cfg(windows)]
 pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, IBindCtx};

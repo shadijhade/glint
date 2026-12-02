@@ -216,6 +216,11 @@ fn told(job: &Job) -> JobView {
     }
 }
 
+/// The job `id` of the queue.
+///
+/// # Errors
+///
+/// When there is no job with that id.
 fn job(id: u64) -> Result<Arc<Job>, Error> {
     queue()
         .jobs
@@ -227,6 +232,11 @@ fn job(id: u64) -> Result<Arc<Job>, Error> {
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
 /// Off the UI thread: a sleeping network share can take seconds to say it's a folder.
+///
+/// # Errors
+///
+/// When `kind` isn't a known one, a source or the destination can't be reached, `dest` isn't a folder, or a folder
+/// would be copied into itself.
 pub async fn queue_add(
     app: AppHandle,
     kind: String,
@@ -237,6 +247,12 @@ pub async fn queue_add(
     spawn_blocking(move || add(app, kind, sources, dest, verify)).await?
 }
 
+/// Adds a copy or move of `sources` into `dest` to the queue: its id.
+///
+/// # Errors
+///
+/// When `kind` isn't a known one, a source or the destination can't be reached, `dest` isn't a folder, or a folder
+/// would be copied into itself.
 fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
     if kind != "copy" && kind != "move" {
         return Err(Error::UnknownKind(kind));
@@ -288,6 +304,11 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
     Ok(start.1)
 }
 
+/// Pauses the job `id`.
+///
+/// # Errors
+///
+/// When there is no job with that id.
 pub fn queue_pause(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(true, Ordering::SeqCst);
@@ -300,6 +321,11 @@ pub fn queue_pause(id: u64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Resumes the paused job `id`.
+///
+/// # Errors
+///
+/// When there is no job with that id.
 pub fn queue_resume(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(false, Ordering::SeqCst);
@@ -317,6 +343,11 @@ pub fn queue_resume(id: u64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Cancels the job `id`, leaving the files it copied or moved as they are.
+///
+/// # Errors
+///
+/// When there is no job with that id.
 pub fn queue_cancel(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.cancelled.store(true, Ordering::SeqCst);
@@ -338,6 +369,10 @@ pub fn queue_cancel(id: u64) -> Result<(), Error> {
 }
 
 /// Answers a job asking about a name that's taken: "replace", "skip" or "both", for the rest too if `all`.
+///
+/// # Errors
+///
+/// When there is no job with that id.
 pub fn queue_answer(id: u64, answer: &str, all: bool) -> Result<(), Error> {
     let job = job(id)?;
     let answer = match answer {
@@ -1029,6 +1064,11 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
     }
 }
 
+/// Renames `from` to `to`.
+///
+/// # Errors
+///
+/// When Windows can't move it.
 fn rename(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
@@ -1068,6 +1108,10 @@ fn small_workers(count: usize) -> usize {
 
 /// Copies one small file with Windows' `CopyFileEx`, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).
+///
+/// # Errors
+///
+/// When Windows can't copy the file.
 fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
@@ -1155,6 +1199,10 @@ unsafe extern "system" fn progress(
 
 /// Copies one file with Windows' `CopyFileEx` (its streams, attributes and dates go too; a link is copied
 /// as the link).
+///
+/// # Errors
+///
+/// [`FileError::Cancelled`] when the job was stopped; [`FileError::Copy`] when Windows can't copy the file.
 fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), FileError> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
@@ -1202,12 +1250,21 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
 
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
 /// cache, which would answer with what was written), both by BLAKE3.
+///
+/// # Errors
+///
+/// When either file can't be read, or the job is stopped.
 fn same(original: &Path, copy: &Path, job: &Job) -> Result<bool, FileError> {
     let a = hash(original, false, job)?;
     let b = hash(copy, true, job)?;
     Ok(a == b)
 }
 
+/// BLAKE3 of the file, read from the disk past Windows' cache when `from_disk` is set.
+///
+/// # Errors
+///
+/// When the file can't be opened or read, memory for the buffer runs out, or the job is stopped.
 fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileError> {
     use std::cell::RefCell;
     use std::io::Read;
@@ -1218,9 +1275,13 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileErr
         layout: std::alloc::Layout,
     }
     impl AlignedBuf {
+        /// A zeroed buffer of `CHUNK` bytes, aligned to a page.
+        ///
+        /// # Errors
+        ///
+        /// When memory for it runs out ([`FileError::OutOfMemory`]).
         fn new() -> Result<Self, FileError> {
-            let layout =
-                std::alloc::Layout::from_size_align(CHUNK, 4096).expect("4096 is a power of two and CHUNK is small");
+            let layout = std::alloc::Layout::from_size_align(CHUNK, 4096).map_err(|_| FileError::OutOfMemory)?;
             // SAFETY: the layout's size is `CHUNK`, which isn't zero.
             let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
             if ptr.is_null() {

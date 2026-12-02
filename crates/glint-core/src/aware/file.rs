@@ -111,6 +111,10 @@ const PIECE: usize = 1 << 20;
 const SNIFF: usize = 8 << 10;
 
 /// Reads until `buf` is full or the file ends; how many bytes it got.
+///
+/// # Errors
+///
+/// When reading the file fails (being interrupted doesn't count).
 fn fill(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
     let mut got = 0;
     while got < buf.len() {
@@ -193,6 +197,10 @@ pub fn pages(path: &Path) -> Option<u32> {
 }
 
 /// The page count of the PDF at `path`; `Ok(None)` when it has a password. Must run in the MTA.
+///
+/// # Errors
+///
+/// When Windows can't open the file as a PDF or count its pages.
 fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u32>> {
     use windows::Data::Pdf::PdfDocument;
     use windows::Storage::StorageFile;

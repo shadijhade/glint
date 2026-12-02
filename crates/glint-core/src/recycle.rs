@@ -70,6 +70,10 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
 
 /// The Recycle Bin as a listing: each item at its own path, with its name and the folder it was deleted from,
 /// sorted as a folder's listing is.
+///
+/// # Errors
+///
+/// When the shell can't list the Recycle Bin.
 pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let mut items: Vec<(Entry, String)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
     items.sort_by_cached_key(|(e, _)| (!e.dir, fsx::natural_key(&e.name.to_lowercase()), e.name.clone()));
@@ -84,6 +88,10 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
 
 /// Empties the Recycle Bin, every drive's, as File Explorer does: Windows asks first, then shows its
 /// progress. Whether it's empty now (false when the person said no).
+///
+/// # Errors
+///
+/// When Windows can't empty the Recycle Bin (saying no isn't an error), or the task fails.
 pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::Error> {
     let owner = shell::owner(&window);
     spawn_blocking(move || imp::empty(owner)).await?
@@ -105,6 +113,10 @@ mod imp {
 
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// When the shell can't list the Recycle Bin.
     pub fn recycled() -> Result<Vec<String>, Error> {
         // SAFETY: this runs on `in_sta`'s thread, where COM is initialized. `batch` goes as a slice, so `Next` fills no
         // more than it holds; each name is a NUL-terminated string Windows allocated, copied and then freed once with
@@ -147,6 +159,11 @@ mod imp {
         }
     }
 
+    /// Empties the Recycle Bin: false when the person said no.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't empty it; declining is not an error.
     pub fn empty(owner: isize) -> Result<bool, Error> {
         // SAFETY: this runs on `in_sta`'s thread; the owner window goes by value (one that is gone only leaves the
         // dialog without a parent), and a null root means every drive.

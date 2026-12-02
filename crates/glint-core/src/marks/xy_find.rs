@@ -18,6 +18,10 @@ pub fn base_of(tag_dat: &Path) -> Option<PathBuf> {
 
 /// A file read whole, at most `cap` bytes plus one (so the caller can tell it was more). Opened for reading with
 /// every kind of sharing, so XYplorer can write while this reads; closed when it returns.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read.
 pub(crate) fn read_shared(path: &Path, cap: usize) -> std::io::Result<Vec<u8>> {
     use std::os::windows::fs::OpenOptionsExt;
     let mut options = std::fs::OpenOptions::new();

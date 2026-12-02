@@ -444,6 +444,11 @@ struct Run {
 }
 
 impl Run {
+    /// Whether this run is still wanted.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Cancelled`] once this run was ended by a newer scan in its tab or by Stop.
     fn stopped(&self) -> Result<(), Error> {
         if self.stop.load(Ordering::Relaxed) {
             Err(Error::Cancelled)
@@ -530,6 +535,10 @@ fn index_search(
 
 /// What fd prints for `flags` (and `pattern`) below `roots`, in one run, not looking into
 /// [`OFF_LIMITS`] or folders named as in `skip`.
+///
+/// # Errors
+///
+/// When fd can't be found or started, its output can't be read, or the run is stopped.
 fn fd_paths(
     flags: &[&str],
     pattern: Option<&str>,
@@ -576,6 +585,10 @@ fn fd_paths(
 
 /// Sizes of `paths` (full paths) with pdu's engine in the sizing worker (sizes.rs): a run per hundred, so
 /// the command line stays short.
+///
+/// # Errors
+///
+/// When the sizing worker can't be started, its answer can't be read, or the run is stopped.
 fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, Error> {
     let mut sizes = HashMap::new();
     for chunk in paths.chunks(100) {
@@ -700,6 +713,10 @@ fn projects_changed(projects: &[PathBuf], skip: &HashSet<String>, stop: &AtomicB
 }
 
 /// Developer junk below `root`, biggest first.
+///
+/// # Errors
+///
+/// When the run is stopped, or the sizes of what was found can't be measured (see [`sizes`]).
 fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
@@ -843,6 +860,10 @@ fn empty_from_index(root: &str, run: &Run) -> Option<(Vec<Dated>, Vec<String>)> 
 
 /// Empty folders from fd: the ones with nothing in them at all, then up from each while a folder
 /// holds only empty ones. Hidden folders aren't looked into, nor counted as empty.
+///
+/// # Errors
+///
+/// When fd fails (see [`fd_paths`]) or the run is stopped.
 fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
     let leaves = fd_paths(&["--type=directory", "--type=empty"], None, roots, &[], run)?;
     let tops: Vec<String> = roots.iter().map(|r| folder_key(r)).collect();
@@ -884,6 +905,10 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
 }
 
 /// Empty folders below `root` (not `root` itself), outermost only, each checked on disk.
+///
+/// # Errors
+///
+/// When fd fails or the run is stopped.
 fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
@@ -950,6 +975,10 @@ fn held(path: &str) -> bool {
 }
 
 /// What programs left behind below `root`, biggest first, less what a program still has open.
+///
+/// # Errors
+///
+/// When the run is stopped.
 fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
@@ -1018,6 +1047,10 @@ const NOT_FOR_BIG: &[&str] = &["AppData"];
 /// Files of `at_least` bytes or more below `root`, biggest first, less Windows' own (the page file,
 /// the hibernation file: system files). Hidden folders and [`NOT_FOR_BIG`] aren't looked into:
 /// what's big there is a program's, not a file to recycle.
+///
+/// # Errors
+///
+/// When the run is stopped.
 fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
@@ -1064,6 +1097,11 @@ fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Rep
     Ok(report(items, false, &engines, 0, started))
 }
 
+/// Runs the search `mode` names below `root`.
+///
+/// # Errors
+///
+/// Any error from that search: see [`find_junk`], [`find_empty`], [`find_leftovers`] and [`find_big`].
 fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Error> {
     match mode {
         Mode::Junk => find_junk(root, run, use_index),
@@ -1075,6 +1113,11 @@ fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Er
 
 /// What Clean up's `mode` finds below `root`, for the tab `lane` (a newer scan there, or Stop, ends
 /// it). Nothing is removed.
+///
+/// # Errors
+///
+/// Any error from `scan`, such as [`Error::Cancelled`] when a newer scan in the tab or Stop ends it, or from the
+/// task that runs it.
 pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Report, Error> {
     let run = start(&lane);
     spawn_blocking(move || {

@@ -115,6 +115,11 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    /// An error at the current position, with `message`.
+    ///
+    /// # Errors
+    ///
+    /// Always, with `message` and the current offset.
     fn fail<T>(&self, message: &str) -> Result<T, ParseError> {
         Err(ParseError {
             message: message.to_string(),
@@ -132,6 +137,11 @@ impl Parser<'_> {
         }
     }
 
+    /// Takes `word` at the current position and gives `value`.
+    ///
+    /// # Errors
+    ///
+    /// When the text at the current position isn't `word`.
     fn expect_word(&mut self, word: &str, value: JsonValue) -> Result<JsonValue, ParseError> {
         match self.bytes.get(self.pos..self.pos + word.len()) {
             Some(found) if found == word.as_bytes() => {
@@ -142,6 +152,11 @@ impl Parser<'_> {
         }
     }
 
+    /// The value at the current position, after any white space.
+    ///
+    /// # Errors
+    ///
+    /// When the data ends, a value is malformed, or it nests deeper than [`MAX_DEPTH`].
     fn value(&mut self, depth: usize) -> Result<JsonValue, ParseError> {
         self.skip_space();
         match self.peek() {
@@ -157,6 +172,11 @@ impl Parser<'_> {
         }
     }
 
+    /// The array at the current position, from its `[`.
+    ///
+    /// # Errors
+    ///
+    /// When `depth` is [`MAX_DEPTH`] or more, an item is malformed, or an item isn't followed by `,` or `]`.
     fn array(&mut self, depth: usize) -> Result<JsonValue, ParseError> {
         if depth >= MAX_DEPTH {
             return self.fail("nested too deeply");
@@ -182,6 +202,12 @@ impl Parser<'_> {
         }
     }
 
+    /// The object at the current position, from its `{`.
+    ///
+    /// # Errors
+    ///
+    /// When `depth` is [`MAX_DEPTH`] or more, a key isn't a string, a key isn't followed by `:`, a value is
+    /// malformed, or a pair isn't followed by `,` or `}`.
     fn object(&mut self, depth: usize) -> Result<JsonValue, ParseError> {
         if depth >= MAX_DEPTH {
             return self.fail("nested too deeply");
@@ -218,6 +244,11 @@ impl Parser<'_> {
         }
     }
 
+    /// Four hexadecimal digits at the current position, as a number.
+    ///
+    /// # Errors
+    ///
+    /// When the next four bytes aren't hexadecimal digits.
     fn hex4(&mut self) -> Result<u32, ParseError> {
         let Some(digits) = self.bytes.get(self.pos..self.pos + 4) else {
             return self.fail("bad unicode escape");
@@ -235,6 +266,10 @@ impl Parser<'_> {
 
     /// A string starting at its opening quote. A lone surrogate escape becomes U+FFFD, since a Rust
     /// string can't hold one.
+    ///
+    /// # Errors
+    ///
+    /// When the string isn't closed, holds a control character or a bad escape, or has a bad `\u` escape.
     fn string(&mut self) -> Result<String, ParseError> {
         self.pos += 1; // opening quote
         let mut out = String::new();
@@ -314,6 +349,11 @@ impl Parser<'_> {
         self.pos > start
     }
 
+    /// The number at the current position: a plain one, or one kept as written.
+    ///
+    /// # Errors
+    ///
+    /// When the digits, fraction or exponent are malformed.
     fn number(&mut self) -> Result<JsonValue, ParseError> {
         let start = self.pos;
         if self.peek() == Some(b'-') {
@@ -355,7 +395,10 @@ impl Parser<'_> {
 }
 
 /// JSON text as values, its numbers kept as written where JavaScript's would differ.
-/// Errors (never panics) on bad JSON, trailing text, or nesting deeper than [`MAX_DEPTH`].
+///
+/// # Errors
+///
+/// When `text` isn't valid JSON, has data after the value, or nests deeper than [`MAX_DEPTH`].
 pub fn parse_json(text: &str) -> Result<JsonValue, ParseError> {
     let mut parser = Parser {
         text,

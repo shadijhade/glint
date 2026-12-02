@@ -328,6 +328,10 @@ pub enum Error {
 }
 
 /// Checks every file the sums file at `sums_file` lists, in its folder.
+///
+/// # Errors
+///
+/// When the sums file's kind is unknown or it can't be read, or when `stop` is set ([`Error::Stopped`]).
 pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
     let algo = algo_of(sums_file).ok_or(Error::UnknownKind)?;
     let bytes = std::fs::read(sums_file).map_err(Error::Read)?;
@@ -379,6 +383,10 @@ pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
 
 /// [`check`] on a thread of the engine's, for a window to wait for (nothing here is slow enough to hold the UI
 /// thread, and nothing here is asked to be stopped: closing the window just stops waiting).
+///
+/// # Errors
+///
+/// Any error from [`check`], or from the task that runs it.
 pub async fn check_sums(sums_file: PathBuf) -> Result<Report, Error> {
     spawn_blocking(move || check(&sums_file, &AtomicBool::new(false))).await?
 }

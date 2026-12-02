@@ -346,6 +346,10 @@ struct Busy;
 /// three streams as `record`'s readers read them, each field empty when it has none. `Ok(None)` when it can't be
 /// opened (gone, another file's now, or kept from the service): its record is then left as it is. `Err(Busy)`
 /// when a program holds it with an oplock: it is not waited for, and tried again next round.
+///
+/// # Errors
+///
+/// `Busy` when a program holds the file open with an oplock.
 fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
     let probe = match open_ref(root, reference, FILE_READ_ATTRIBUTES) {
         Opened::File(h) => h,

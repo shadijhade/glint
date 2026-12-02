@@ -43,6 +43,11 @@ struct Session {
 static SESSION: OnceLock<io::Result<Session>> = OnceLock::new();
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// This run's folder for extractions, made on first use.
+///
+/// # Errors
+///
+/// When the folder or its lock file can't be made. The first attempt's error is kept and returned every time.
 fn session() -> Result<&'static Path, Failure> {
     let session = SESSION.get_or_init(|| {
         let path = root().join(format!("s{}-{}", std::process::id(), now_ms()));
@@ -56,6 +61,12 @@ fn session() -> Result<&'static Path, Failure> {
         .map_err(|e| Failure::Io(e.to_string()))
 }
 
+/// Creates the lock file at `path`, which nothing else may open while it is, so that a sweep can tell this
+/// run's folder is in use.
+///
+/// # Errors
+///
+/// When `path` can't be created or opened without sharing.
 #[cfg(not(test))]
 fn lock_file(path: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
@@ -68,6 +79,10 @@ fn lock_file(path: &Path) -> io::Result<File> {
 }
 
 /// Tests delete their whole temp folder when they're done, lock included.
+///
+/// # Errors
+///
+/// When `path` can't be created.
 #[cfg(test)]
 fn lock_file(path: &Path) -> io::Result<File> {
     File::create(path)
@@ -75,6 +90,10 @@ fn lock_file(path: &Path) -> io::Result<File> {
 
 /// A new empty folder for one extraction: in this run's folder under `kind` (see the module's
 /// comment), or under `out` for copies handed to other apps.
+///
+/// # Errors
+///
+/// When this run's folder or the new folder can't be made.
 pub fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
     let path = if kind == "out" {
@@ -184,6 +203,10 @@ pub fn free_space(dir: &Path) -> Option<u64> {
 }
 
 /// Fails unless `bytes` fit on the drive `dir` is on, with room to spare.
+///
+/// # Errors
+///
+/// `Failure::NoSpace` when `bytes` and a margin don't fit in the free space of the drive.
 pub fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
     match free_space(dir) {
         Some(free) if bytes.saturating_add(SPACE_MARGIN) > free => Err(Failure::NoSpace { need: bytes, free }),
@@ -196,6 +219,11 @@ pub fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
 /// gives fewer. `progress` gets the bytes as they're written and stops the copy by returning false.
 /// The file gets the entry's date, and is made read-only when it's a copy for opening. On any
 /// failure, the partial file is deleted.
+///
+/// # Errors
+///
+/// When `dest` can't be made or written, `reader` fails or gives more or fewer bytes than `declared`, or `progress`
+/// returns false (`Failure::Cancelled`).
 pub fn write_entry(
     reader: &mut dyn Read,
     dest: &Path,
@@ -272,6 +300,10 @@ fn read_failure(e: &io::Error) -> Failure {
 
 /// `dest` joined below `root` from names that are already safe (see `tree::clean_name`), checked
 /// once more: nothing may land outside the folder it's extracted to.
+///
+/// # Errors
+///
+/// When a name isn't a single plain file or folder name.
 pub fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
     let mut path = root.to_path_buf();
     for name in names {

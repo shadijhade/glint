@@ -35,6 +35,10 @@ pub enum Error {
 }
 
 /// Who has `paths` open, on the calling thread: the aware probes run on threads of their own.
+///
+/// # Errors
+///
+/// Any error from `who_locks`.
 pub fn who_locks_now(paths: &[PathBuf]) -> Result<LockReport, Error> {
     imp::who_locks(paths)
 }
@@ -126,6 +130,11 @@ mod imp {
     struct RmSession(u32);
 
     impl RmSession {
+        /// Starts a Restart Manager session.
+        ///
+        /// # Errors
+        ///
+        /// When Windows can't start the session.
         fn start() -> Result<Self, Error> {
             let mut handle = 0u32;
             let mut key = [0u16; CCH_RM_SESSION_KEY + 1];
@@ -252,6 +261,11 @@ mod imp {
         }
     }
 
+    /// Who has `paths` open, found through the Restart Manager.
+    ///
+    /// # Errors
+    ///
+    /// When the session can't be started, a file can't be registered or the list of processes can't be read.
     pub fn who_locks(paths: &[PathBuf]) -> Result<LockReport, Error> {
         let start = Instant::now();
         if paths.is_empty() {
@@ -284,6 +298,14 @@ mod imp {
     }
 
     /// Registers every file with the Restart Manager session, a batch at a time.
+    ///
+    /// # Errors
+    ///
+    /// When Windows refuses to register a batch of files.
+    ///
+    /// # Panics
+    ///
+    /// If a batch holds more than `u32::MAX` files, which `RM_BATCH_SIZE` rules out.
     fn register_files(session: &RmSession, candidates: &[PathBuf]) -> Result<(), Error> {
         let wide_files: Vec<Vec<u16>> = candidates.iter().map(|p| wide_nul(p.as_os_str())).collect();
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
@@ -309,6 +331,10 @@ mod imp {
     }
 
     /// The processes using the registered files, asking again with room for as many as the first answer said.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't list the processes.
     fn list_processes(session: &RmSession) -> Result<Vec<RmProcessInfo>, Error> {
         let mut needed = 0u32;
         let mut count = 0u32;

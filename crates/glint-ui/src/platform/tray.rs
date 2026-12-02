@@ -343,6 +343,10 @@ fn show_menu(window: HWND, at: POINT) {
 
 /// Settings → Quick search → keep running in the tray: shows or removes the icon. UI thread. An error if the
 /// window or the icon couldn't be made.
+///
+/// # Errors
+///
+/// When the tray's window or its icon can't be made.
 pub fn set_tray(on: bool) -> Result<(), String> {
     if crate::platform::secondary::is_secondary() {
         return Ok(());
@@ -449,6 +453,10 @@ fn stop((id, thread): Listener) {
 /// first. Errors say what to tell the person (an unknown shortcut, or one another app has). Blocks briefly
 /// while the listener thread starts or stops: call it off the UI thread if it matters (`core_bridge::run`), or
 /// accept a few milliseconds.
+///
+/// # Errors
+///
+/// Words to tell the person: the shortcut is unknown, or another app has it.
 pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
     if crate::platform::secondary::is_secondary() {
         return Ok(());
@@ -476,6 +484,10 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
 
 /// Settings → Quick search: keeps running in the tray as `tray_icon` says, and the shortcut (`None`: off). The tray
 /// goes first; an error from the shortcut still leaves the tray set. UI thread.
+///
+/// # Errors
+///
+/// Any error from [`set_tray`] or [`set_hotkey`].
 #[cfg(test)]
 pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), String> {
     if crate::platform::secondary::is_secondary() {
@@ -498,6 +510,10 @@ const STARTUP_TASK: &str = "GlintTray";
 /// package's startup task; every other copy the Run key, under the app's name, running the exe File Explorer's
 /// entries run, as the uninstallers expect. Blocking (the Store's task waits on Windows): call it off the UI
 /// thread, e.g. `core_bridge::run(async { tray::set_start_with_windows(on) })`'s blocking variant.
+///
+/// # Errors
+///
+/// When the Run key or the Store's startup task can't be changed; the message is Windows'.
 pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
     // What starts with Windows is the main process's to decide.
     if crate::platform::secondary::is_secondary() {
@@ -529,6 +545,11 @@ fn run_command(exe: &std::path::Path) -> String {
 /// link. A portable copy or a dev build has none.
 use glint_core::verbs::installed_exe;
 
+/// Ok for a successful Win32 status, else its error.
+///
+/// # Errors
+///
+/// The system's message for a failed status.
 fn win32(error: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
     if error.0 == 0 {
         Ok(())
@@ -538,6 +559,10 @@ fn win32(error: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
 }
 
 /// Writes a string value under `key` in `HKEY_CURRENT_USER` (making the key if needed).
+///
+/// # Errors
+///
+/// When the command is too long to store, or the registry refuses the write.
 fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
     let data: Vec<u8> = command
         .encode_utf16()
@@ -560,6 +585,10 @@ fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
 }
 
 /// Deletes a value; one that isn't there (or a missing key) counts as done.
+///
+/// # Errors
+///
+/// When the registry refuses to delete the value.
 fn delete_run(key: &str, name: &str) -> Result<(), String> {
     // SAFETY: plain registry call with NUL-terminated strings.
     let error = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name)) };
@@ -609,6 +638,10 @@ fn read_run(key: &str, name: &str) -> Option<String> {
 /// The Microsoft Store copy starts at sign-in by its package's startup task (`GlintTray`, which starts it with
 /// --tray), as a Run key it wrote would be its own alone. Windows' Startup apps can turn it off, and then only
 /// they can turn it on again.
+///
+/// # Errors
+///
+/// When the startup task can't be found, enabled or disabled; the message is Windows'.
 fn startup_task(enabled: bool) -> Result<(), String> {
     use windows::ApplicationModel::{StartupTask, StartupTaskState};
     let task = StartupTask::GetAsync(&STARTUP_TASK.into())

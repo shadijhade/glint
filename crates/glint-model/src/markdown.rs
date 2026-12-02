@@ -18,6 +18,10 @@ const JS_DOT: &str = r"[^\n\r\x{2028}\x{2029}]";
 /// Compiles one of this file's patterns. The patterns are constants written in this file, so a failure
 /// to compile would be a bug here, not something the input can cause. Each one is compiled once, on
 /// first use, and kept in a `static`.
+///
+/// # Panics
+///
+/// If `source` isn't a valid pattern.
 fn compile(source: &str) -> Regex {
     Regex::new(source).expect("markdown.rs patterns are constants and always compile")
 }

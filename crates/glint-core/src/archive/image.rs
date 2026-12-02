@@ -27,6 +27,11 @@ pub struct ImageSource {
     names: Vec<String>,
 }
 
+/// The command that runs 7-Zip.
+///
+/// # Errors
+///
+/// When 7-Zip isn't installed.
 fn seven_zip() -> Result<Command, Failure> {
     crate::tools::command("7zip").map_err(|_| {
         Failure::Unreadable(
@@ -62,6 +67,10 @@ fn parse_time(text: &str) -> i64 {
 }
 
 /// 7-Zip's technical listing: the entries, and each one's name as 7-Zip calls it.
+///
+/// # Errors
+///
+/// When the listing has more than `max_entries` entries.
 fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<String>), Failure> {
     let mut items = Vec::new();
     let mut names = Vec::new();
@@ -113,6 +122,11 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
     Ok((items, names))
 }
 
+/// Lists the archive at `path` with 7-Zip (its technical listing, read from its output).
+///
+/// # Errors
+///
+/// When 7-Zip isn't installed or can't be run, or can't open the file as an archive.
 pub fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>), Failure> {
     let mut command = seven_zip()?;
     command
@@ -226,6 +240,10 @@ impl ImageSource {
     }
 
     /// `item` straight out of 7-Zip's standard output.
+    ///
+    /// # Errors
+    ///
+    /// When 7-Zip isn't installed or can't be run, or fails on the item.
     fn stream(&self, item: ItemIndex, each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool) -> Result<bool, Failure> {
         let mut command = seven_zip()?;
         command

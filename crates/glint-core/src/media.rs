@@ -81,6 +81,10 @@ fn kind_of(path: &Path) -> Option<&'static str> {
 }
 
 /// A photo's, video's or song's details; None for other files, or when it says nothing.
+///
+/// # Errors
+///
+/// When the task that reads the details fails.
 pub async fn media_details(path: PathBuf) -> Result<Option<MediaDetails>, JoinError> {
     spawn_blocking(move || details_kept(&path)).await
 }
@@ -122,6 +126,10 @@ fn details_kept(path: &Path) -> Option<MediaDetails> {
 }
 
 /// Many files' details at once, without covers (batch rename, the Date taken sort), four at a time.
+///
+/// # Errors
+///
+/// When a task that reads the details fails.
 pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaDetails>>, JoinError> {
     spawn_blocking(move || {
         // JPEGs keep what's asked of them in their first bytes: with many, those are read all at once

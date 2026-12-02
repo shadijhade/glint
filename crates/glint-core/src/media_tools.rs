@@ -50,11 +50,20 @@ pub fn media_cancel() {
     STOP.store(true, Ordering::SeqCst);
 }
 
+/// FFmpeg, ready to run without a console window.
+///
+/// # Errors
+///
+/// When FFmpeg isn't installed.
 fn ffmpeg() -> Result<Command, tools::Error> {
     tools::command("ffmpeg")
 }
 
 /// ffprobe, from beside the FFmpeg that runs (every FFmpeg build has it), else any on the PC.
+///
+/// # Errors
+///
+/// When no ffprobe is on this PC.
 pub(crate) fn ffprobe() -> Result<Command, tools::Error> {
     let beside = crate::proc::locate("ffmpeg")
         .map(|(exe, _)| exe.with_file_name("ffprobe.exe"))
@@ -87,6 +96,11 @@ pub struct Probe {
     pub playable: bool,
 }
 
+/// What ffprobe says of the file at `path`.
+///
+/// # Errors
+///
+/// When ffprobe isn't installed or can't be started, or it fails (its message says why).
 pub fn probe(path: &Path) -> Result<Probe, Error> {
     let mut command = ffprobe()?;
     command
@@ -167,6 +181,10 @@ fn rate(text: &str) -> Option<f64> {
 static H264: Mutex<Option<String>> = Mutex::new(None);
 
 /// The H.264 encoder to convert with on this PC: the first hardware one that works, else x264.
+///
+/// # Errors
+///
+/// When FFmpeg isn't installed or can't be started to list its encoders.
 fn h264_encoder() -> Result<String, Error> {
     if let Some(known) = H264.lock().unwrap_or_else(PoisonError::into_inner).clone() {
         return Ok(known);
@@ -214,6 +232,10 @@ fn test_encoder(name: &str) -> bool {
 }
 
 /// FFmpeg with what every run gets: no prompts, quiet, progress as key=value lines on stdout.
+///
+/// # Errors
+///
+/// When FFmpeg isn't installed.
 fn base() -> Result<Command, tools::Error> {
     let mut command = ffmpeg()?;
     command.args([
@@ -230,6 +252,10 @@ fn base() -> Result<Command, tools::Error> {
 }
 
 /// Runs FFmpeg, turning its `out_time_us` into how far along `seconds` of output it is.
+///
+/// # Errors
+///
+/// When the tool can't be started, is stopped, or ends with an error (see [`ToolError`]).
 fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<(), ToolError> {
     actions::run_tool(command, "FFmpeg", &STOP, |line| {
         if let Some(us) = line
@@ -261,11 +287,20 @@ fn h264_args(encoder: &str) -> Vec<OsString> {
 /// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
 /// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
 /// is.
+///
+/// # Errors
+///
+/// Any error from `playable`, or from the task that runs it.
 pub async fn media_playable(path: PathBuf, on_progress: Channel<f32>) -> Result<String, Error> {
     STOP.store(false, Ordering::SeqCst);
     spawn_blocking(move || playable(&path, &|p| drop(on_progress.send(p)))).await?
 }
 
+/// The path of a copy of `path` the preview can play: remuxed or converted into MP4.
+///
+/// # Errors
+///
+/// When `path` can't be read or probed, has nothing to play, or FFmpeg fails or is stopped.
 fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
     let meta = fs::metadata(path)?;
     let info = probe(path)?;

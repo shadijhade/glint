@@ -9,6 +9,10 @@ use std::path::PathBuf;
 /// Windows' context menu for `paths` (in one folder) at a point in the window, in CSS pixels. The shell runs
 /// what's chosen, except Rename and Delete, which come back ("rename", "delete") for Glint's own, with
 /// Undo; "none" when nothing was chosen, otherwise the item's verb ("open", "7-zip.extract"…) or "other".
+///
+/// # Errors
+///
+/// When the shell can't make the menu or run what was chosen, or the window's thread fails.
 pub async fn shell_menu(window: Window, paths: Vec<PathBuf>, x: f64, y: f64) -> Result<String, Error> {
     let owner = shell::owner(&window);
     let scale = window.scale_factor().unwrap_or(1.0);
@@ -91,6 +95,10 @@ mod imp {
     }
 
     /// Runs on the UI thread: the window that owns the menu gets its messages there, and COM is set up.
+    ///
+    /// # Errors
+    ///
+    /// When the items can't be found, or Windows can't make or show the menu or run its command.
     pub fn show(owner: isize, paths: &[PathBuf], x: i32, y: i32) -> Result<String, Error> {
         let hwnd = HWND(owner as *mut _);
         // SAFETY: this is the UI thread, where COM is initialized and `hwnd`'s messages are handled. Each ID list comes

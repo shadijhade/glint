@@ -87,20 +87,14 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
         {
             return img.clone();
         }
-        let mut buf = vec![0u8; (TILE * TILE * 4) as usize];
-        for y in 0..TILE {
-            let row = y / cell_px;
-            let row_off = (y * TILE * 4) as usize;
-            for x in 0..TILE {
-                if (row + x / cell_px).is_multiple_of(2) {
-                    let off = row_off + (x * 4) as usize;
-                    buf[off..off + 4].copy_from_slice(&on);
-                }
+        let tile = image::RgbaImage::from_fn(TILE, TILE, |x, y| {
+            if (y / cell_px + x / cell_px).is_multiple_of(2) {
+                image::Rgba(on)
+            } else {
+                image::Rgba([0; 4])
             }
-        }
-        let image = Arc::new(RenderImage::new(vec![image::Frame::new(
-            image::RgbaImage::from_raw(TILE, TILE, buf).expect("the buffer holds TILE x TILE RGBA pixels"),
-        )]));
+        });
+        let image = Arc::new(RenderImage::new(vec![image::Frame::new(tile)]));
         if let Some((_, old)) = slot.replace((on, image.clone())) {
             retire(old);
         }
@@ -639,6 +633,11 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
 }
 
 /// Reads and decodes a picture file (on a background thread).
+///
+/// # Errors
+///
+/// When the file can't be read, its bytes aren't a format GPUI decodes, or decoding them fails (the message says
+/// which).
 fn decode_file(path: &str, ext: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let format = sniff(&bytes, ext).ok_or_else(|| "a picture format GPUI doesn't decode".to_string())?;

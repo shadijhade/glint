@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 
 /// Runs an operation as the window does. These tests never need a dialog, and nobody could answer one, so this fails
 /// after a minute instead of waiting for an answer.
+///
+/// # Errors
+///
+/// Any error from the operation.
 fn run(op: FileOp) -> Result<Performed, Error> {
     let app = AppHandle::new(|_| {}, |task| task(), |_| {});
     let window = Window::new(app, "test", 0, || true, || true, || 1.0);

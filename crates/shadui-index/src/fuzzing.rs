@@ -17,6 +17,10 @@ use std::collections::HashMap;
 /// One file record of the $MFT: fixups, header, attributes, names, sizes and marks, both the way a scan reads it
 /// (a torn record fails) and the way a record from the file system is read; then its attribute list and where
 /// its data runs put it on the disk.
+///
+/// # Panics
+///
+/// If a record that parses breaks what the parsers promise: a free record that names or sizes anything, say.
 pub fn mft_record(data: &[u8]) {
     for strict in [true, false] {
         let mut record = data.to_vec();
@@ -148,6 +152,11 @@ fn walk(tree: &Tree) {
 
 /// The parts of the NTFS format that are read on their own: the boot sector, a run list, a $`FILE_NAME` value, an
 /// attribute list, and the three streams Glint keeps a file's marks in.
+///
+/// # Panics
+///
+/// If a part that reads breaks what the format allows: a geometry that isn't a power of two, a run with no clusters,
+/// a name past 255 units, a label, tag list or comment past its limit.
 pub fn ntfs_parts(data: &[u8]) {
     if let Ok(geometry) = record::parse_boot_sector(data) {
         assert!(geometry.record_size.is_power_of_two() && geometry.bytes_per_cluster.is_power_of_two());
@@ -202,6 +211,10 @@ fn small_tree() -> Tree {
 
 /// A page of the change journal: its records, the records they touched, and what was renamed, moved and deleted
 /// as the history tells it, written and read back.
+///
+/// # Panics
+///
+/// If a history written from the records doesn't read back, or reads back with other events.
 pub fn usn_page(data: &[u8]) {
     let Some((_, records)) = usn::parse_page(data) else {
         return;
@@ -219,6 +232,10 @@ pub fn usn_page(data: &[u8]) {
 }
 
 /// A page of a ReFS volume's journal (128-bit ids), rewritten in place as the index reads it.
+///
+/// # Panics
+///
+/// If translating a page makes it longer, or a length past the page's end reads further than the page.
 #[cfg(windows)]
 pub fn refs_journal(data: &[u8]) {
     let mut page = data.to_vec();
@@ -239,6 +256,10 @@ pub fn refs_ids(data: &[u8]) {
 }
 
 /// One buffer of a ReFS folder's entries, as the first read of a volume lists them.
+///
+/// # Panics
+///
+/// If more entries come out of a buffer than it can hold.
 #[cfg(windows)]
 pub fn refs_listing(data: &[u8]) {
     let (mut found, mut subfolders) = (Vec::new(), Vec::new());
@@ -288,6 +309,10 @@ pub fn history_file(data: &[u8]) {
 }
 
 /// The marks kept beside a snapshot, and the tags file 0.16 kept there.
+///
+/// # Panics
+///
+/// If more marks or far numbers come out of the file than its length can hold.
 #[cfg(windows)]
 pub fn marks_file(data: &[u8]) {
     if let Some((marks, far)) = crate::engine::read_marks(data) {
@@ -319,6 +344,10 @@ impl crate::far::Backup for Streams<'_> {
 }
 
 /// A file's stream listing, and its streams as a backup read walks them for the three that are marks.
+///
+/// # Panics
+///
+/// If a label or comment past its limit comes out of the streams.
 #[cfg(windows)]
 pub fn far_streams(data: &[u8]) {
     let _ = crate::far::walk_listing(data);

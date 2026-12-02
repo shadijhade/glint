@@ -142,6 +142,10 @@ pub fn valid_name(name: &str, empty: bool) -> bool {
 }
 
 /// Checks `output`'s names before anything starts.
+///
+/// # Errors
+///
+/// When `output`'s suffix or folder name isn't a name Windows accepts ([`Error::BadSuffix`], [`Error::BadFolder`]).
 pub fn check(output: &Output) -> Result<(), Error> {
     match output {
         Output::Beside { suffix } if !valid_name(suffix, true) => Err(Error::BadSuffix(suffix.clone())),
@@ -171,6 +175,10 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, Stri
 }
 
 /// Puts `made` at `folder\name`, or at "name (2)" and so on when that's taken: where it went.
+///
+/// # Errors
+///
+/// When `folder` can't be created, no free name can be made in it, or `made` can be neither renamed nor copied there.
 pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, PlaceError> {
     fs::create_dir_all(folder).map_err(|error| PlaceError::Folder {
         folder: folder.to_path_buf(),
@@ -215,6 +223,10 @@ pub struct Batch<'a> {
 
 /// Runs `jobs` as `batch` says, each made by `make(job, part, work)` into `work` (a folder of its own; `part`
 /// reports how far the job is), then placed as `output` says.
+///
+/// # Errors
+///
+/// When `output`'s names aren't valid (see [`check`]) or a job has no files.
 pub fn run<E, F>(
     batch: &Batch,
     jobs: &[Job],
@@ -436,6 +448,11 @@ pub struct Said {
 /// Runs `command` without a console window, in a job that ends it with Glint, until it ends or `stop`
 /// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line` (and is kept too); its
 /// error output is kept. A tool that fails says so with its last error lines.
+///
+/// # Errors
+///
+/// When the tool can't be started or its output can't be read, when `stop` is set ([`ToolError::Cancelled`]), or when
+/// it ends with an error.
 pub fn run_tool(
     mut command: Command,
     name: &str,

@@ -98,6 +98,10 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
 
 /// The recording's waveform: [`BARS`] bars from 0 to 1. On a thread that has nothing else of COM's or Media
 /// Foundation's.
+///
+/// # Errors
+///
+/// When Media Foundation can't start, or `decode` fails.
 pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
     // SAFETY: COM and Media Foundation are started and stopped here, on this thread, and every object made in
     // between is dropped before they stop.
@@ -119,6 +123,10 @@ pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
 }
 
 /// Reads the sound through a source reader into [`Peaks`].
+///
+/// # Errors
+///
+/// When Windows can't read the file, it has no sound, or reading its samples fails (the message names the step).
 ///
 /// # Safety
 /// Media Foundation is started on this thread.

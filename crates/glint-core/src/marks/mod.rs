@@ -334,16 +334,28 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
 }
 
 /// Each path's marks, for the rows on screen (one per path, in order).
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_read(paths: Vec<String>) -> Result<Vec<Marks>, JoinError> {
     spawn_blocking(move || real(|w| read_all(&paths, w))).await
 }
 
 /// Changes each path's marks, in its home: what each had before, and after with where it is now, or why not.
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_set(paths: Vec<String>, change: Change) -> Result<Vec<Outcome>, JoinError> {
     spawn_blocking(move || real(|w| work(paths.into_iter().map(|p| (p, change.clone())).collect(), w))).await
 }
 
 /// Gives each path exactly these marks (undo, paste, an import's batch).
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, JoinError> {
     spawn_blocking(move || real(|w| work(items.into_iter().map(|(p, m)| (p, Change::Put(m))).collect(), w))).await
 }
@@ -422,6 +434,10 @@ pub struct MarkedIn {
 /// The marked items right inside `folder`, from the index's memory (the head's chips, a sort from the index):
 /// None where instant search doesn't cover the folder, isn't running, is older than marks, or is still reading
 /// some item's marks. The index knows the files' own streams; marks beside the files or in the ledger are added.
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, JoinError> {
     spawn_blocking(move || {
         shadui_index::client::marks_in(&folder).ok().map(|items| {
@@ -471,16 +487,28 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
 }
 
 /// How many items of `folder` have their marks beside them though the drive keeps streams.
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_beside(folder: String) -> Result<u64, JoinError> {
     spawn_blocking(move || beside::waiting_in(Path::new(&folder))).await
 }
 
 /// Moves the marks beside the files of `folder` into the files; how many moved.
+///
+/// # Errors
+///
+/// When the `.glint-marks` can't be written once the marks have moved, or the task fails.
 pub async fn marks_move_in(folder: String) -> Result<u64, beside::Error> {
     spawn_blocking(move || beside::move_in(Path::new(&folder))).await?
 }
 
 /// Every label and tag in use, and how many items have a comment.
+///
+/// # Errors
+///
+/// When the task panics or is stopped.
 pub async fn marks_all() -> Result<Counts, JoinError> {
     spawn_blocking(|| {
         let index = shadui_index::client::marks()

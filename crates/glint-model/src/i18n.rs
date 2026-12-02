@@ -234,6 +234,11 @@ impl std::error::Error for CatalogError {}
 /// Reads a catalog file (`GLINT_LANGUAGE=D:\work\zh-CN.po`) for its language, named by the file ("zh-CN.po"),
 /// to read instead of the one built in: a translator's latest work in Glint as installed. Its entries are kept
 /// as build.rs keeps them ([`crate::po::usable`]). Once per run, at start, before [`set_current`].
+///
+/// # Errors
+///
+/// When the file's name isn't a language Glint has besides English, when the file can't be read, or when it isn't a
+/// valid catalog.
 pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, CatalogError> {
     let stem = path
         .file_stem()

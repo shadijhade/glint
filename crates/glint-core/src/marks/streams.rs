@@ -45,6 +45,11 @@ pub fn read(path: &Path) -> Option<Marks> {
 }
 
 /// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept.
+///
+/// # Errors
+///
+/// `Error::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root, and an
+/// I/O error when a stream can't be written.
 pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     use std::io::Write;
@@ -328,6 +333,11 @@ mod tests {
         }
     }
 
+    /// The text of the stream `name` of `path`.
+    ///
+    /// # Errors
+    ///
+    /// When the stream isn't there or can't be read.
     fn stream(path: &str, name: &str) -> std::io::Result<String> {
         fs::read_to_string(format!("{path}:{name}"))
     }

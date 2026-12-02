@@ -345,6 +345,10 @@ pub fn unregister_window(cx: &App, label: &str) {
 /// Runs a core future on core's runtime and gives back its answer, awaitable from a GPUI task. The UI thread
 /// is never held: core's runtime does the work (its blocking parts on blocking threads), and the GPUI task
 /// just waits to be woken. A core task that panicked comes back as an `Err` with the reason, not a crash.
+///
+/// # Errors
+///
+/// When the core task panicked or was cancelled, with the reason.
 pub fn run<T: Send + 'static>(
     future: impl Future<Output = T> + Send + 'static,
 ) -> impl Future<Output = Result<T, String>> + 'static {

@@ -160,19 +160,37 @@ impl<T: Send + Sync + 'static> Clone for State<'_, T> {
 pub struct PathResolver;
 
 impl PathResolver {
+    /// Reads the environment variable `var` as a path.
+    ///
+    /// # Errors
+    ///
+    /// When `var` isn't set.
     fn known(var: &str) -> Result<PathBuf> {
         std::env::var_os(var)
             .map(PathBuf::from)
             .ok_or_else(|| Error(format!("{var} isn't set")))
     }
     /// %APPDATA%\com.shado.shadui-ripgrep
+    ///
+    /// # Errors
+    ///
+    /// When `APPDATA` isn't set.
     pub fn app_data_dir(&self) -> Result<PathBuf> {
         Ok(Self::known("APPDATA")?.join(identifier()))
     }
     /// %LOCALAPPDATA%\com.shado.shadui-ripgrep
+    ///
+    /// # Errors
+    ///
+    /// When `LOCALAPPDATA` isn't set.
     pub fn app_local_data_dir(&self) -> Result<PathBuf> {
         Ok(Self::known("LOCALAPPDATA")?.join(identifier()))
     }
+    /// The folder for temporary files.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn temp_dir(&self) -> Result<PathBuf> {
         Ok(std::env::temp_dir())
     }
@@ -241,6 +259,11 @@ pub trait Manager {
         }
     }
 
+    /// Runs `run` on the main thread.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
         (self.app_handle().0.main_thread)(Box::new(run));
         Ok(())
@@ -267,6 +290,11 @@ impl AppHandle {
         Manager::exit(self, code);
     }
 
+    /// Runs `run` on the main thread.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
         Manager::run_on_main_thread(self, run)
     }
@@ -315,20 +343,39 @@ impl Window {
     }
 
     /// The window's HWND (the windows crate's type).
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn hwnd(&self) -> Result<windows::Win32::Foundation::HWND> {
         Ok(windows::Win32::Foundation::HWND(self.hwnd as *mut _))
     }
 
+    /// Shows the window.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn show(&self) -> Result<()> {
         (self.show)();
         Ok(())
     }
 
+    /// Gives the window the focus.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn set_focus(&self) -> Result<()> {
         (self.focus)();
         Ok(())
     }
 
+    /// The window's scale factor.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn scale_factor(&self) -> Result<f64> {
         Ok((self.scale)())
     }
@@ -342,6 +389,11 @@ impl Window {
         &self.app
     }
 
+    /// Runs `run` on the main thread.
+    ///
+    /// # Errors
+    ///
+    /// Never: it always returns `Ok`.
     pub fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
         Manager::run_on_main_thread(&self.app, run)
     }
@@ -392,6 +444,11 @@ pub mod ipc {
             Self::new(|_| Ok(()))
         }
 
+        /// Hands `message` to whoever listens.
+        ///
+        /// # Errors
+        ///
+        /// The error the listener gives back.
         pub fn send(&self, message: T) -> Result<()> {
             (self.0)(message)
         }

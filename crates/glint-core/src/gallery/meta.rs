@@ -193,6 +193,10 @@ fn old_geo_in(dir: &Path) -> PathBuf {
 }
 
 /// Writes the records so that a reader never sees half a file: to a temp file beside it, then renamed over it.
+///
+/// # Errors
+///
+/// When the temp file can't be written or renamed over `file`.
 pub fn save_to(file: &Path, records: &Records) -> std::io::Result<()> {
     let bytes = encode(records);
     let temp = file.with_extension("bin.tmp");
