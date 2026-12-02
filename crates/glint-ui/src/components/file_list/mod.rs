@@ -71,7 +71,7 @@ use glint_model::columns::{ColumnId, FolderKind, GridTrack};
 use glint_model::entries::{FileEntry, Sort, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::groups::GroupBy;
-use glint_model::num::saturating_usize;
+use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::{THIS_PC, in_archive_path, is_gallery, is_recent, same_path};
 use glint_model::store::Column;
 use incoming::DropAt;
@@ -394,7 +394,7 @@ impl Peek {
             .iter()
             .zip(shares(&kinds))
             .map(|(kind, share)| {
-                let color = theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.).opacity(0.85);
+                let color = theme::hsl(nearest_f32(kind.group.hue), nearest_f32(kind.group.sat), 54.).opacity(0.85);
                 (color, share)
             })
             .collect();
@@ -677,7 +677,7 @@ impl FileList {
         let at = rows.row_of(path)?;
         let area = self.area.get();
         let row = ROW_HEIGHT.to_pixels(window.rem_size());
-        let top = area.origin.y + row * layout_rows::line_of_row(rows, at) as f32 - px(self.scroll_top());
+        let top = area.origin.y + row * nearest_f32(layout_rows::line_of_row(rows, at)) - px(self.scroll_top());
         let width = area.size.width.min(row * SPOT_ROWS_WIDE);
         let left = if crate::i18n::is_rtl() {
             area.right() - width
@@ -696,7 +696,7 @@ impl FileList {
         let area = self.area.get();
         let row = ROW_HEIGHT.to_pixels(rem);
         let side = px(self.frame.box_px);
-        let top = area.origin.y + row * layout_rows::line_of_row(rows, at) as f32 - px(self.scroll_top());
+        let top = area.origin.y + row * nearest_f32(layout_rows::line_of_row(rows, at)) - px(self.scroll_top());
         let left = if crate::i18n::is_rtl() {
             area.right() - cells::PICTURE_AT - side
         } else {
@@ -877,7 +877,7 @@ impl FileList {
             && let Some(index) = view.rows.position_of(&path)
         {
             let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
-            let line = layout_rows::line_of_row(&view.rows, index) as f32;
+            let line = nearest_f32(layout_rows::line_of_row(&view.rows, index));
             let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
             let shown_at = line * row - scrolled;
             if shown_at < 0. || shown_at + row > f32::from(self.area.get().size.height) {
@@ -1247,7 +1247,7 @@ impl FileList {
                 Some(line) => {
                     let row = ROW_HEIGHT.to_pixels(window.rem_size());
                     // The bottom of the row, kept inside the list.
-                    let bottom = area.origin.y + row * (line as f32 + 1.) - px(self.scroll_top());
+                    let bottom = area.origin.y + row * (nearest_f32(line) + 1.) - px(self.scroll_top());
                     bottom.clamp(area.origin.y, area.bottom())
                 }
                 None => area.origin.y + space(2.).to_pixels(window.rem_size()),

@@ -267,13 +267,12 @@ pub struct MenuView {
     told: Told,
 }
 
-/// How far the menu has come: it is told it is open (tooltips under it are dismissed once), and says it was
-/// dismissed (a press outside is noticed by every column).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Told {
-    Fresh,
-    Open,
-    Dismissed,
+/// What the menu has said and been told: it is told it is open (tooltips under it are dismissed once), and says it
+/// was dismissed (a press outside is noticed by every column).
+#[derive(Clone, Copy, Default)]
+struct Told {
+    announced: bool,
+    dismissed: bool,
 }
 
 impl MenuView {
@@ -302,7 +301,7 @@ impl MenuView {
             opening: None,
             closing: None,
             trail: None,
-            told: Told::Fresh,
+            told: Told::default(),
         }
     }
 
@@ -650,8 +649,8 @@ impl MenuView {
 
     /// Tells the host the menu was dismissed (once).
     fn say_dismissed(&mut self, cx: &mut Context<Self>) {
-        if self.told != Told::Dismissed {
-            self.told = Told::Dismissed;
+        if !self.told.dismissed {
+            self.told.dismissed = true;
             cx.emit(MenuViewEvent::Dismissed);
         }
     }
@@ -1806,10 +1805,10 @@ impl Focusable for MenuView {
 impl Render for MenuView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        if self.told == Told::Fresh {
+        if !self.told.announced {
             // The pointer is where the menu opened: the tooltip of what it opened over (up already, or about to
             // come after its delay) must not cover it.
-            self.told = Told::Open;
+            self.told.announced = true;
             window.dismiss_tooltips();
             window.defer(cx, gpui_kit::component::tooltip::dismiss_all);
         }

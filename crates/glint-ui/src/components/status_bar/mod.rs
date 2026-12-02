@@ -1312,10 +1312,15 @@ impl StatusBar {
             .iter()
             .enumerate()
             .map(|(i, category)| {
-                let color = theme::hsl(category.group.hue as f32, category.group.sat as f32, 52.);
+                let color = theme::hsl(
+                    glint_model::num::nearest_f32(category.group.hue),
+                    glint_model::num::nearest_f32(category.group.sat),
+                    52.,
+                );
                 let clickable = !category.query.is_empty();
                 let query = category.query.clone();
-                let fraction = (category.count as f32 / total as f32).max(0.04);
+                let fraction =
+                    (glint_model::num::nearest_f32(category.count) / glint_model::num::nearest_f32(total)).max(0.04);
                 let title = segment_title(category);
                 let segment = div()
                     .id(("status-segment", i))
@@ -1466,7 +1471,11 @@ impl StatusBar {
     /// A kind's chip in the popover: its color, name and count; clicking it filters the folder to that kind.
     fn chip(i: usize, category: &Category, filter: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let active = chip_active(category, filter);
-        let color = theme::hsl(category.group.hue as f32, category.group.sat as f32, 52.);
+        let color = theme::hsl(
+            glint_model::num::nearest_f32(category.group.hue),
+            glint_model::num::nearest_f32(category.group.sat),
+            52.,
+        );
         let title = chip_title(category);
         let query = category.query.clone();
         Button::new(("status-chip", i))

@@ -10,7 +10,7 @@
 //! i18n catalog for the given `Language`, and so do [`plural`]'s counts.
 
 use crate::cut::Cut;
-use crate::num::saturating_u64;
+use crate::num::{nearest_f64, saturating_u64};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -48,7 +48,7 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     }
     // The size as a float would hold it (whole, and exact below 2^53). Its value in a unit is that over a power of two,
     // which a float divides exactly, so integers give the same answers without rounding errors.
-    let held = bytes as f64;
+    let held = nearest_f64(bytes);
     // Only the largest sizes round up to 2^64, which a `u64` can't hold.
     let whole = u128::from(saturating_u64(held)) + u128::from(held >= 18_446_744_073_709_551_616.0);
     let mut unit = 1;
@@ -1012,7 +1012,7 @@ mod tests {
             if bytes < 1024 {
                 return format!("{bytes} B");
             }
-            let (mut value, mut unit) = (bytes as f64, 0);
+            let (mut value, mut unit) = (nearest_f64(bytes), 0);
             while value >= 1024.0 && unit < UNITS.len() - 1 {
                 value /= 1024.0;
                 unit += 1;
@@ -1027,7 +1027,10 @@ mod tests {
         let time = |write: &dyn Fn(u64) -> String| {
             let started = std::time::Instant::now();
             let length: usize = sizes.iter().map(|&bytes| write(bytes).len()).sum();
-            (started.elapsed().as_nanos() as f64 / sizes.len() as f64, length)
+            (
+                nearest_f64(started.elapsed().as_nanos()) / nearest_f64(sizes.len()),
+                length,
+            )
         };
         assert!(
             sizes.iter().all(|&bytes| format_size(bytes) == before(bytes)),
@@ -1091,10 +1094,10 @@ mod tests {
                     length += per_row(ms);
                 }
             }
-            let rows = (FRAMES * ROWS) as f64;
+            let rows = nearest_f64(FRAMES * ROWS);
             (
-                started.elapsed().as_nanos() as f64 / rows,
-                (allocations() - allocated) as f64 / rows,
+                nearest_f64(started.elapsed().as_nanos()) / rows,
+                nearest_f64(allocations() - allocated) / rows,
                 length,
             )
         };

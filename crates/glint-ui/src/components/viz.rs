@@ -39,7 +39,8 @@ pub fn roll_value(from: u64, to: u64, delta: f32) -> u64 {
         return to;
     }
     let (low, high) = (from.min(to), from.max(to));
-    let at = from as f64 + (to as f64 - from as f64) * f64::from(delta);
+    let at = glint_model::num::nearest_f64(from)
+        + (glint_model::num::nearest_f64(to) - glint_model::num::nearest_f64(from)) * f64::from(delta);
     glint_model::num::saturating_u64(at.round()).clamp(low, high)
 }
 
@@ -81,12 +82,12 @@ pub fn spark_points(values: &[u8], width: f32, height: f32) -> Vec<(f32, f32)> {
         return Vec::new();
     }
     let max = f32::from(values.iter().copied().max().unwrap_or(0).max(1));
-    let steps = (values.len() - 1) as f32;
+    let steps = glint_model::num::nearest_f32(values.len() - 1);
     values
         .iter()
         .enumerate()
         .map(|(i, value)| {
-            let x = width * i as f32 / steps;
+            let x = width * glint_model::num::nearest_f32(i) / steps;
             let y = height - 1. - (f32::from(*value) / max) * (height - 2.);
             (x, y)
         })

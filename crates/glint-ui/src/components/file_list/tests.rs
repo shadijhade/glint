@@ -8,6 +8,7 @@ use crate::testing;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
 use glint_model::groups::GroupBy;
+use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -2282,15 +2283,15 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
             peeks.generation = None;
             std::hint::black_box(peeks.read(e));
         }
-        walked_ns = started.elapsed().as_nanos() as f64 / f64::from(FRAMES);
-        walked_allocs = (ALLOCATIONS.with(Cell::get) - before) as f64 / f64::from(FRAMES);
+        walked_ns = nearest_f64(started.elapsed().as_nanos()) / f64::from(FRAMES);
+        walked_allocs = nearest_f64(ALLOCATIONS.with(Cell::get) - before) / f64::from(FRAMES);
         let before = ALLOCATIONS.with(Cell::get);
         let started = std::time::Instant::now();
         for _ in 0..FRAMES {
             std::hint::black_box(peeks.read(e));
         }
-        steady_ns = started.elapsed().as_nanos() as f64 / f64::from(FRAMES);
-        steady_allocs = (ALLOCATIONS.with(Cell::get) - before) as f64 / f64::from(FRAMES);
+        steady_ns = nearest_f64(started.elapsed().as_nanos()) / f64::from(FRAMES);
+        steady_allocs = nearest_f64(ALLOCATIONS.with(Cell::get) - before) / f64::from(FRAMES);
     });
     println!(
         "a frame's peeks: {steady_ns:.0} ns and {steady_allocs:.1} allocations now; {walked_ns:.0} ns and {walked_allocs:.1} before"

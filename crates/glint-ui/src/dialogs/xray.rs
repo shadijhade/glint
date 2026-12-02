@@ -434,7 +434,7 @@ impl XRayDialog {
             )
     }
 
-    /// A [`Self::pill`] a screen reader reads as a status.
+    /// The checksums card: the three hashes, a box to paste a published checksum and whether it matches.
     fn checksums(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let complete = report.hashes_complete;
         let pasted = self.expected.read(cx).value().to_string();

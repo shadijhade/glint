@@ -435,7 +435,11 @@ impl PicturesPane {
                 } else {
                     t!(
                         "{percent}% ({count} px) differ",
-                        percent = format!("{:.2}", d.changed as f64 / d.total.max(1) as f64 * 100.),
+                        percent = format!(
+                            "{:.2}",
+                            glint_model::num::nearest_f64(d.changed) / glint_model::num::nearest_f64(d.total.max(1))
+                                * 100.
+                        ),
                         count = format_count(usize::try_from(d.changed).unwrap_or(usize::MAX))
                     )
                 };
@@ -591,7 +595,7 @@ impl PicturesPane {
             }
             (mode, Some(a), Some(b)) => {
                 let area = self.area.get();
-                let fraction = self.amount as f32 / 100.;
+                let fraction = glint_model::num::nearest_f32(self.amount) / 100.;
                 let second: AnyElement = if mode == PictureMode::Swipe {
                     // Only the part of the second picture right of the line shows; it stays where it would be whole.
                     let (full_w, full_h) = (area.width, area.height);

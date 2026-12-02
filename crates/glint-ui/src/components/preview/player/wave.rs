@@ -88,7 +88,9 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
     match (bits, bytes) {
         (8, [b, ..]) => (f32::from(*b) - 128.).abs() / 128.,
         (16, [lo, hi, ..]) => f32::from(i16::from_le_bytes([*lo, *hi])).abs() / 32768.,
-        (24, [a, b, c, ..]) => (i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs() as f32 / 8_388_608.,
+        (24, [a, b, c, ..]) => {
+            glint_model::num::nearest_f32((i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs()) / 8_388_608.
+        }
         (32, [a, b, c, d, ..]) => {
             glint_model::num::nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2_147_483_648.
         }
@@ -215,16 +217,16 @@ pub fn bars(peaks: Arc<Vec<f32>>, played: f64, rtl: bool, played_color: Hsla, re
                 return;
             }
             let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-            let step = width / count as f32;
+            let step = width / glint_model::num::nearest_f32(count);
             for (i, loudness) in peaks.iter().enumerate() {
                 let h = (loudness * height * 0.95).max(1.);
                 let w = (step - 0.5).max(1.);
                 let from = if rtl {
-                    width - (i as f32 + 1.) * step
+                    width - (glint_model::num::nearest_f32(i) + 1.) * step
                 } else {
-                    i as f32 * step
+                    glint_model::num::nearest_f32(i) * step
                 };
-                let colour = if (i as f64 / count as f64) <= played {
+                let colour = if (glint_model::num::nearest_f64(i) / glint_model::num::nearest_f64(count)) <= played {
                     played_color
                 } else {
                     rest_color
@@ -252,7 +254,14 @@ mod tests {
         // Four blocks: quiet, loud, quieter, silent.
         for (block, loudness) in [0.1f32, 0.8, 0.4, 0.].iter().enumerate() {
             for frame in 0..BLOCK {
-                peaks.sample(0, if frame == 7 { *loudness } else { 0.01 * block as f32 });
+                peaks.sample(
+                    0,
+                    if frame == 7 {
+                        *loudness
+                    } else {
+                        0.01 * glint_model::num::nearest_f32(block)
+                    },
+                );
             }
         }
         let bars = peaks.finish(4);

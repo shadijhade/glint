@@ -43,7 +43,7 @@ use crate::theme;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
 use glint_model::file_types::Kind;
 use glint_model::grid::thumb_step;
-use glint_model::num::saturating_i32;
+use glint_model::num::{nearest_f32, nearest_f64, saturating_i32};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
@@ -125,8 +125,8 @@ impl ThumbSource for CoreThumbs {
                     state,
                     ask.path,
                     ask.size,
-                    ask.modified as f64,
-                    ask.bytes as f64,
+                    nearest_f64(ask.modified),
+                    nearest_f64(ask.bytes),
                     ask.cached_only,
                     ask.lane,
                     ask.seq,
@@ -137,8 +137,8 @@ impl ThumbSource for CoreThumbs {
                     state,
                     ask.path,
                     ask.size,
-                    ask.modified as f64,
-                    ask.bytes as f64,
+                    nearest_f64(ask.modified),
+                    nearest_f64(ask.bytes),
                     ask.cached_only,
                     ask.lane,
                     ask.seq,
@@ -1070,7 +1070,7 @@ impl Thumbnails {
                     since,
                     ..
                 }) => {
-                    let (w, h) = (px.0 as f32 / scale, px.1 as f32 / scale);
+                    let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
                     let (width, height) = fit(w, h, css_box, css_box, false);
                     let shown = match since.filter(|_| arriving) {
                         Some(since) => (since.elapsed().as_secs_f32() / ARRIVE.as_secs_f32()).min(1.),
@@ -1102,7 +1102,7 @@ impl Thumbnails {
                 css_box: asked,
                 ..
             }) if asked * 4.0 >= css_box => {
-                let (w, h) = (px.0 as f32 / scale, px.1 as f32 / scale);
+                let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
                 let (width, height) = fit(w, h, *asked, css_box, true);
                 Look::StandIn(Drawn {
                     image: image.clone(),

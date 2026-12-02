@@ -10,7 +10,7 @@ use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes, Origin};
-use glint_model::num::saturating_u64;
+use glint_model::num::{nearest_f64, saturating_u64};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -1365,7 +1365,7 @@ fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Ch
 }
 
 fn megabytes(bytes: u64) -> String {
-    format!("{:.1} MB", bytes as f64 / f64::from(1 << 20))
+    format!("{:.1} MB", nearest_f64(bytes) / f64::from(1 << 20))
 }
 
 /// A line for whoever ran `tools install`. The installer reads it in the PC's ANSI code page, so it's

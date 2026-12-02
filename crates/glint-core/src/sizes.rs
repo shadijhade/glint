@@ -7,6 +7,7 @@ use crate::archive::Failure;
 use crate::fsx::ms_since;
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::num::nearest_f32;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{self, Read};
@@ -172,8 +173,8 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
     };
     // pdu's `par_cull_insignificant_data`, which the crate builds only with its command line.
     if min_ratio > 0.0 {
-        let minimal = u64::from(tree.size()) as f32 * min_ratio;
-        tree.par_retain(|descendant, _| u64::from(descendant.size()) as f32 >= minimal);
+        let minimal = nearest_f32(u64::from(tree.size())) * min_ratio;
+        tree.par_retain(|descendant, _| nearest_f32(u64::from(descendant.size())) >= minimal);
     }
     tree.par_sort_by(|left, right| left.size().cmp(&right.size()).reverse());
     let mut top = node(&tree);

@@ -647,7 +647,7 @@ pub fn zoom_out(zoom: f32) -> f32 {
 pub fn device_size(width: f32, height: f32, scale: f32) -> (u32, u32) {
     let (w, h) = ((width * scale).round().max(1.), (height * scale).round().max(1.));
     let pixels = f64::from(w) * f64::from(h);
-    let cap = MAX_PAGE_PIXELS as f64;
+    let cap = glint_model::num::nearest_f64(MAX_PAGE_PIXELS);
     let k = if pixels > cap { (cap / pixels).sqrt() } else { 1. };
     (
         glint_model::num::saturating_u32((f64::from(w) * k).floor().max(1.)),
@@ -2152,7 +2152,7 @@ mod tests {
         let (w, h) = device_size(4080., 5280., 1.5);
         assert!(u64::from(w) * u64::from(h) <= MAX_PAGE_PIXELS, "{w} x {h}");
         // The shape is kept.
-        assert!((w as f32 / h as f32 - 4080. / 5280.).abs() < 0.001);
+        assert!((glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 4080. / 5280.).abs() < 0.001);
     }
 
     #[test]
@@ -2871,7 +2871,7 @@ mod tests {
         assert_eq!(centre, [255, 0, 0, 255], "blue in the middle of a {w} x {h} page");
         assert_eq!(corner, [255, 255, 255, 255]);
         assert!(
-            (w as f32 / h as f32 - 2.).abs() < 0.01,
+            (glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 2.).abs() < 0.01,
             "the page is twice as wide as it is tall"
         );
         drop(view);

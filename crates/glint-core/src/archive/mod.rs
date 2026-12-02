@@ -174,7 +174,7 @@ pub enum MemberError {
 /// "1.5 GB", like the UI's sizes.
 fn size_text(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
+    let mut value = glint_model::num::nearest_f64(bytes);
     let mut unit = 0;
     while value >= 1024.0 && unit < UNITS.len() - 1 {
         value /= 1024.0;

@@ -64,7 +64,7 @@ impl Grid {
                     .unwrap_or(0)
                     .max(column.name.chars().count() + 4)
                     .min(40);
-                rem * (widest as f32 * 0.42 + 1.75).clamp(3., 16.)
+                rem * (glint_model::num::nearest_f32(widest) * 0.42 + 1.75).clamp(3., 16.)
             })
             .collect();
         let order = shown_rows(&table, "", None);

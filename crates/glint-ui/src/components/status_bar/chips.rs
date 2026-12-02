@@ -33,5 +33,5 @@ pub fn insight(folder: &str, changing: bool, pulse: Option<[u8; 30]>, drives: &[
 
 /// A drive is nearly full: under a tenth and under 15 GB free (a big drive with 100 GB left is fine).
 fn nearly_full(drive: &Drive) -> bool {
-    drive.total > 0 && (drive.free as f64) < drive.total as f64 * 0.10 && drive.free < 15 << 30
+    drive.total > 0 && drive.free.saturating_mul(10) < drive.total && drive.free < 15 << 30
 }

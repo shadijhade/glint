@@ -780,8 +780,8 @@ pub(crate) mod tests {
             m.taken = m.modified - 86_400_000;
             if i % 3 != 0 {
                 m.set_place(Some([
-                    35.0 + (i % 1000) as f64 * 0.001,
-                    139.0 + (i % 777) as f64 * 0.001,
+                    35.0 + glint_model::num::nearest_f64(i % 1000) * 0.001,
+                    139.0 + glint_model::num::nearest_f64(i % 777) * 0.001,
                 ]));
             }
             (m.width, m.height) = (4000, 3000);
@@ -826,10 +826,10 @@ pub(crate) mod tests {
             "{n} records. JSON: save {:.0} ms, load {:.0} ms, {:.1} MB in two files. Binary: save {:.0} ms, load {:.0} ms, {:.1} MB in one.",
             json_save.as_secs_f64() * 1e3,
             json_load.as_secs_f64() * 1e3,
-            json_bytes as f64 / 1e6,
+            glint_model::num::nearest_f64(json_bytes) / 1e6,
             bin_save.as_secs_f64() * 1e3,
             bin_load.as_secs_f64() * 1e3,
-            bin_bytes as f64 / 1e6,
+            glint_model::num::nearest_f64(bin_bytes) / 1e6,
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

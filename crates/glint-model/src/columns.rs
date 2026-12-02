@@ -5,6 +5,7 @@
 
 use crate::entries::{FileEntry, Sort, SortKey};
 use crate::file_types::{TYPE_GROUPS, type_group};
+use crate::num::nearest_f64;
 use crate::store::{Column, ViewMode};
 
 /// The list's columns besides the name (and, in a list of items from many folders, where each is).
@@ -426,9 +427,9 @@ pub fn folder_kind_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>, plac
         }
     }
     let (kind, count) = best;
-    let files = files as f64;
+    let files = nearest_f64(files);
     // Photos and videos together (a phone's camera folder): the kind there's more of.
-    let media = (pictures + videos) as f64;
+    let media = nearest_f64(pictures + videos);
     if matches!(kind, FolderKind::Pictures | FolderKind::Videos) && media >= files * 0.6 {
         return if pictures >= videos {
             FolderKind::Pictures
@@ -436,7 +437,7 @@ pub fn folder_kind_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>, plac
             FolderKind::Videos
         };
     }
-    if count as f64 >= files * 0.6 {
+    if nearest_f64(count) >= files * 0.6 {
         kind
     } else {
         FolderKind::General

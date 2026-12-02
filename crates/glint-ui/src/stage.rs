@@ -702,6 +702,7 @@ pub fn step_toward(above: &str, below: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::nearest_f32;
 
     fn near(a: Point<Pixels>, b: Point<Pixels>) -> bool {
         (f32::from(a.x) - f32::from(b.x)).abs() < 0.01 && (f32::from(a.y) - f32::from(b.y)).abs() < 0.01
@@ -746,7 +747,7 @@ mod tests {
         for scale in [4., 0.25, 1.] {
             let flight = a_flight(scale);
             for step in 0..=10 {
-                let moment = flight.at(step as f32 / 10.);
+                let moment = flight.at(nearest_f32(step) / 10.);
                 let (arriving, _) = moment.arriving;
                 if let Some((leaving, _)) = moment.leaving {
                     assert!(near(leaving.apply(flight.from), arriving.apply(flight.to)), "at {step}");
@@ -797,7 +798,7 @@ mod tests {
             ..a_flight(1.)
         };
         for step in 0..=10 {
-            let moment = flight.at(step as f32 / 10.);
+            let moment = flight.at(nearest_f32(step) / 10.);
             // The new view is in its place and wholly there throughout: its items do the moving.
             assert!(moment.arriving.0.is_identity() && (moment.arriving.1 - 1.).abs() < 1e-3);
             if let Some((leaving, _)) = moment.leaving {
@@ -823,7 +824,7 @@ mod tests {
         assert!(near(start.apply(flight.to), flight.from));
         let mut last = 0.;
         for step in 0..=20 {
-            let scale = flight.at(step as f32 / 20.).arriving.0.scale;
+            let scale = flight.at(nearest_f32(step) / 20.).arriving.0.scale;
             assert!(scale + 1e-4 >= last, "{scale} after {last}");
             last = scale;
         }

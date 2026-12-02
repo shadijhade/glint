@@ -379,7 +379,7 @@ impl Render for Palette {
         let list_height = {
             let row = ROW.to_pixels(window.rem_size());
             let cap = (menu_max_height(window) - INPUT_BAND).max(row);
-            (row * rows.min(MOST_ROWS) as f32).min(cap)
+            (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
         };
         let list = if self.results.is_empty() {
             div()

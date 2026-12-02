@@ -12,6 +12,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::grid::{Point as ContentPoint, marquee_lines};
+use glint_model::num::nearest_f32;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::future::Future;
@@ -367,7 +368,7 @@ impl FileList {
                 .read(cx)
                 .pane_tab(self.pane)
                 .map_or(0, |tab| layout_rows::line_count(&tab.rows));
-            let most = (lines as f32 * row - f32::from(area.size.height)).max(0.);
+            let most = (nearest_f32(lines) * row - f32::from(area.size.height)).max(0.);
             let top = (self.scroll_top() + step * row / 2.).clamp(0., most);
             self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
             self.update_marquee(window, cx);

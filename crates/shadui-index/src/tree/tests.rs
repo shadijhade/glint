@@ -1424,7 +1424,9 @@ fn plain_search_conditions() {
         let [created, exited, kernel, user] = &mut times;
         // SAFETY: `process` is this process's pseudo-handle, and the four times are locals the call fills.
         unsafe { GetProcessTimes(process, created, exited, kernel, user) }.unwrap();
-        let ms = |t: &FILETIME| (u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) as f64 / 10_000.0;
+        let ms = |t: &FILETIME| {
+            crate::num::nearest_f64(u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) / 10_000.0
+        };
         ms(&times[2]) + ms(&times[3])
     };
     let mut report = format!(
@@ -1467,7 +1469,7 @@ fn plain_search_conditions() {
             });
             times.push(started.elapsed().as_secs_f64() * 1000.0);
         }
-        let cpu = (cpu_ms() - before) / runs as f64;
+        let cpu = (cpu_ms() - before) / crate::num::nearest_f64(runs);
         times.sort_by(f64::total_cmp);
         let pass = if near { "close" } else { "plain" };
         writeln!(

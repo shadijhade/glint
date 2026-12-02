@@ -11,7 +11,7 @@ use std::hash::BuildHasher;
 use std::ops::Range;
 
 use crate::entries::{FileEntry, RawEntry, attr, with_details};
-use crate::num::nearest_f32;
+use crate::num::{nearest_f32, nearest_f64};
 use crate::paths::join_path;
 
 /// The folder mapped has no parent.
@@ -119,8 +119,8 @@ impl UsageMap {
         let (mut names, mut paths) = (Vec::with_capacity(count), Vec::<String>::with_capacity(count));
         let (mut first, mut end) = (vec![0u32; count], vec![0u32; count]);
         for (i, item) in items.into_iter().enumerate() {
-            size.push(item.size as f64);
-            modified.push(item.modified as f64);
+            size.push(nearest_f64(item.size));
+            modified.push(nearest_f64(item.modified));
             attrs.push(item.attrs);
             parent.push(item.parent);
             if i == 0 {

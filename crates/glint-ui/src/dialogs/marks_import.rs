@@ -1123,15 +1123,18 @@ impl Render for WhatHappened {
             .text_start()
             .pt(space(1.))
             .child(
-                div().relative().h(rems(ROW_HEIGHT * total.clamp(3, 12) as f32)).child(
-                    div()
-                        .id("marks-happened-list")
-                        .role(Role::List)
-                        .aria_label(t!("Items"))
-                        .test_support()
-                        .size_full()
-                        .child(list),
-                ),
+                div()
+                    .relative()
+                    .h(rems(ROW_HEIGHT * glint_model::num::nearest_f32(total.clamp(3, 12))))
+                    .child(
+                        div()
+                            .id("marks-happened-list")
+                            .role(Role::List)
+                            .aria_label(t!("Items"))
+                            .test_support()
+                            .size_full()
+                            .child(list),
+                    ),
             )
             .child(
                 row_start()

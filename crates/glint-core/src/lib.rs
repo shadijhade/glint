@@ -67,6 +67,7 @@ pub mod xray;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{State, Window};
 use glint_model::cut::Cut;
+use glint_model::num::nearest_f64;
 use proc::{Lanes, Slot};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
@@ -499,7 +500,7 @@ fn rg_said(line: &str) -> Option<TextSaid> {
             elapsed_ms: parsed
                 .data
                 .elapsed_total
-                .map(|e| e.secs as f64 * 1000. + e.nanos as f64 / 1e6),
+                .map(|e| nearest_f64(e.secs) * 1000. + nearest_f64(e.nanos) / 1e6),
         }),
         _ => None,
     }

@@ -664,7 +664,12 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
         let list = window.find("columns-parent-drop").bounds();
         view.update(cx, |v, _| v.side_mut(which).list_at = list);
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
-        let row_at = |i: usize| point(list.origin.x + px(20.), list.origin.y + px(height * (i as f32 + 0.5)));
+        let row_at = |i: usize| {
+            point(
+                list.origin.x + px(20.),
+                list.origin.y + px(height * (glint_model::num::nearest_f32(i) + 0.5)),
+            )
+        };
         let v = view.read(cx);
         (
             v.drop_target(which, row_at(index.unwrap()), list, &elsewhere, window),

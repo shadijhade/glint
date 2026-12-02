@@ -26,17 +26,21 @@ pub fn positions(times: &[i64], min_gap: f32) -> Vec<f32> {
         1 => return vec![0.5],
         _ => {}
     }
-    let even = || (0..n).map(|i| i as f32 / (n - 1) as f32).collect::<Vec<_>>();
+    let even = || {
+        (0..n)
+            .map(|i| glint_model::num::nearest_f32(i) / glint_model::num::nearest_f32(n - 1))
+            .collect::<Vec<_>>()
+    };
     // A stop without a date (0) is drawn with the oldest dated one rather than stretching the rail back to 1970.
     let floor = times.iter().copied().filter(|&t| t > 0).min().unwrap_or(0);
     let ceil = times.iter().copied().max().unwrap_or(0);
-    if ceil <= floor || (n - 1) as f32 * min_gap >= 1.0 {
+    if ceil <= floor || glint_model::num::nearest_f32(n - 1) * min_gap >= 1.0 {
         return even();
     }
-    let span = (ceil - floor) as f64;
+    let span = glint_model::num::nearest_f64(ceil - floor);
     let mut at: Vec<f32> = times
         .iter()
-        .map(|&t| glint_model::num::nearest_f32((t.max(floor) - floor) as f64 / span))
+        .map(|&t| glint_model::num::nearest_f32(glint_model::num::nearest_f64(t.max(floor) - floor) / span))
         .collect();
     for i in 1..n {
         at[i] = at[i].max(at[i - 1] + min_gap);
@@ -68,9 +72,11 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
     if times.is_empty() {
         return bars;
     }
-    let span = (ceil - floor).max(1) as f64;
+    let span = glint_model::num::nearest_f64((ceil - floor).max(1));
     for &t in times {
-        let slice = glint_model::num::saturating_usize(((t.max(floor) - floor) as f64 / span) * BARS as f64);
+        let slice = glint_model::num::saturating_usize(
+            (glint_model::num::nearest_f64(t.max(floor) - floor) / span) * glint_model::num::nearest_f64(BARS),
+        );
         bars[slice.min(BARS - 1)] += 1.0;
     }
     let mut smooth = [0f32; BARS];

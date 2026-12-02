@@ -182,6 +182,7 @@ pub mod motion {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use glint_model::num::nearest_f32;
 
         #[test]
         fn the_curves_start_at_nothing_end_at_everything_and_front_load() {
@@ -190,7 +191,7 @@ pub mod motion {
                 // Never backwards.
                 let mut last = 0.;
                 for step in 1..=20 {
-                    let now = curve(step as f32 / 20.);
+                    let now = curve(nearest_f32(step) / 20.);
                     assert!(now + 1e-3 >= last, "{now} after {last}");
                     last = now;
                 }

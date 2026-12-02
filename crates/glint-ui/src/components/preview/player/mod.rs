@@ -777,7 +777,10 @@ impl PlayerView {
         .size_full();
         let picture = self.frame.clone().map(|frame| {
             // One image pixel to one device pixel: the engine made it the size it is drawn at.
-            let (w, h) = (px(frame.width as f32 / scale), px(frame.height as f32 / scale));
+            let (w, h) = (
+                px(glint_model::num::nearest_f32(frame.width) / scale),
+                px(glint_model::num::nearest_f32(frame.height) / scale),
+            );
             img(frame.image)
                 .object_fit(ObjectFit::Fill)
                 .w(w)

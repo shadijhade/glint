@@ -171,7 +171,7 @@ pub fn effect_for(keys: u32, allowed: u32, always_move: bool) -> DropEffect {
 /// window it can't find, counts as 96).
 pub fn to_logical(physical: i32, dpi: u32) -> f32 {
     let dpi = if dpi == 0 { 96 } else { dpi };
-    physical as f32 * 96.0 / dpi as f32
+    glint_model::num::nearest_f32(physical) * 96.0 / glint_model::num::nearest_f32(dpi)
 }
 
 /// A registered drop target on one Glint window. Keep it for as long as the window lives: dropping it

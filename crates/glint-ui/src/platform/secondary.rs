@@ -335,7 +335,7 @@ pub fn new_window_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
     let one = |size: f32, least: f32| {
         let size = if size.is_finite() { size } else { least };
         let pixels = (size * scale * SIZE_SHARE).max(least * scale).round();
-        saturating_i32(pixels.clamp(1., MAX_SIZE as f32))
+        saturating_i32(pixels.clamp(1., glint_model::num::nearest_f32(MAX_SIZE)))
     };
     (one(logical.0, MIN_SIZE.0), one(logical.1, MIN_SIZE.1))
 }

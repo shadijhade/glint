@@ -34,7 +34,11 @@ pub fn describe_progress(fetch: &Fetch) -> SharedString {
 
 /// How far a download has come, 0 to 1; None while the install does something it can't measure.
 fn fraction(fetch: &Fetch) -> Option<f32> {
-    (fetch.total > 0).then(|| glint_model::num::nearest_f32((fetch.done as f64 / fetch.total as f64).clamp(0., 1.)))
+    (fetch.total > 0).then(|| {
+        glint_model::num::nearest_f32(
+            (glint_model::num::nearest_f64(fetch.done) / glint_model::num::nearest_f64(fetch.total)).clamp(0., 1.),
+        )
+    })
 }
 
 /// What Install will do, for its tooltip.

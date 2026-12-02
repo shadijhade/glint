@@ -24,6 +24,7 @@
 //! and [`forward_icon`].
 
 use crate::{i18n, theme};
+use glint_model::num::nearest_f64;
 use gpui_kit::component::{h_flex, v_flex};
 
 /// Everything a view imports.
@@ -134,7 +135,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, quiet: bool, cx: &App) 
         return None;
     }
     let t = theme::tokens(cx);
-    let used = (total.saturating_sub(free) as f64 / total as f64).clamp(0., 1.);
+    let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
     // One even color for a drive with room; plain red for one nearly full (matching
     // `this_pc::model::nearly_full`), quiet or not.
     let fill = if (used * 100. + 0.5).floor() >= 90. {

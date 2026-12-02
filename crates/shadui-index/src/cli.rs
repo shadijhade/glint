@@ -403,7 +403,7 @@ fn usage(args: &[String]) -> i32 {
                 summary.total, summary.path, summary.items, request.depth, summary.elapsed
             );
             if let Some(growth) = summary.growth {
-                let days = |at: i64| (engine::now_ms() - at) as f64 / 86_400_000.0;
+                let days = |at: i64| crate::num::nearest_f64(engine::now_ms() - at) / 86_400_000.0;
                 println!(
                     "    compared with {:.1} days ago (marks go back {:.1} days); the drive: {} then, {} now",
                     days(growth.since),
@@ -483,12 +483,15 @@ fn history(args: &[String]) -> i32 {
             let _ = write!(line, ", now {}", e.now.as_deref().unwrap_or_default());
         }
         let kind = format!("{:?}", e.kind).to_lowercase();
-        println!("{:>7.1} h ago  {kind:<9} {line}", (now - e.time) as f64 / 3_600_000.0);
+        println!(
+            "{:>7.1} h ago  {kind:<9} {line}",
+            crate::num::nearest_f64(now - e.time) / 3_600_000.0
+        );
     }
     let since = if answer.oldest > 0 {
         format!(
             "; kept from {:.1} days ago",
-            (now - answer.oldest) as f64 / 86_400_000.0
+            crate::num::nearest_f64(now - answer.oldest) / 86_400_000.0
         )
     } else {
         String::new()

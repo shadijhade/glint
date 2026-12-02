@@ -10,6 +10,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{AppHandle, Event};
 use crate::remote::smb::Refusal;
 use glint_model::format::now_ms;
+use glint_model::num::nearest_f64;
 use std::collections::VecDeque;
 use std::io;
 use std::num::NonZero;
@@ -691,7 +692,7 @@ impl Work<'_> {
             let (new_files, new_checked) = (files - reported.0, checked - reported.1);
             *reported = (files, checked);
             let bytes = done.load(Ordering::Relaxed);
-            let speed = bytes as f64 / started.elapsed().as_secs_f64().max(0.001);
+            let speed = nearest_f64(bytes) / started.elapsed().as_secs_f64().max(0.001);
             job.set(|v| {
                 v.files_done += new_files;
                 v.verified += new_checked;
@@ -848,7 +849,7 @@ impl Work<'_> {
             let now = done.load(Ordering::Relaxed);
             let elapsed = window.0.elapsed().as_secs_f64();
             if elapsed >= 1.0 {
-                let speed = (now - window.1) as f64 / elapsed;
+                let speed = nearest_f64(now - window.1) / elapsed;
                 window = (Instant::now(), now);
                 job.set(|v| v.speed = speed);
             }
@@ -963,7 +964,7 @@ fn clones_blocks(sources: &[String], dest: &Path) -> bool {
 /// "1.5 GB", "320 KB": a size in words.
 fn size_text(bytes: u64) -> String {
     let units = ["bytes", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
+    let mut value = nearest_f64(bytes);
     let mut unit = 0;
     while value >= 1024.0 && unit < units.len() - 1 {
         value /= 1024.0;
@@ -1536,7 +1537,7 @@ mod tests {
             println!(
                 "queue copy of {count} small files, {workers} worker(s): {:.0} ms ({:.0} files/s)",
                 seconds * 1000.0,
-                count as f64 / seconds
+                nearest_f64(count) / seconds
             );
             assert_eq!(view.state, "done");
             assert_eq!(view.files, count as u64);

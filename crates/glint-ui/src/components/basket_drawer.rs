@@ -85,7 +85,7 @@ fn ensure_bound(cx: &mut App) {
 /// What the drawer tells the dock.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BasketDrawerEvent {
-    /// A job was chosen: the window does it (`Workspace::on_menu_event`).
+    /// A job was chosen: the window does it (`Workspace::menu_command`).
     Menu(MenuEvent),
     /// The drawer closed itself (Escape, its close button, the last item leaving): give the keyboard back.
     Closed,
@@ -687,7 +687,7 @@ impl Render for BasketDrawer {
             cx.processor(|this, range: Range<usize>, window, cx| this.rows(range, window, cx)),
         )
         .track_scroll(&self.scroll)
-        .h(space(ROW) * rows as f32);
+        .h(space(ROW) * glint_model::num::nearest_f32(rows));
 
         let hint = div()
             .px(space(2.))

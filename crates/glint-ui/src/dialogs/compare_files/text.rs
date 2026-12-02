@@ -556,13 +556,15 @@ impl TextPane {
             return;
         }
         let ratio = ((y - bounds.origin.y) / bounds.size.height).clamp(0., 1.);
-        let target = ratio * total as f32;
+        let target = ratio * glint_model::num::nearest_f32(total);
         let best = analysis
             .blocks
             .iter()
             .enumerate()
             .min_by(|(_, a), (_, b)| {
-                let distance = |block: &ChangeBlock| ((block.start_row + block.end_row) as f32 / 2. - target).abs();
+                let distance = |block: &ChangeBlock| {
+                    (glint_model::num::nearest_f32(block.start_row + block.end_row) / 2. - target).abs()
+                };
                 distance(a).total_cmp(&distance(b))
             })
             .map_or(0, |(index, _)| index);
@@ -1178,7 +1180,7 @@ impl TextPane {
     /// right's, amber for both; click to go there.
     fn minimap_strip(&self, analysis: &Arc<Analysis>, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let (blocks, at) = (analysis.clone(), self.at);
-        let total = analysis.compare.rows.len().max(1) as f32;
+        let total = glint_model::num::nearest_f32(analysis.compare.rows.len().max(1));
         let colors = (
             theme::tailwind("amber-500").unwrap_or(t.warning),
             side_tone(0, t),
@@ -1209,9 +1211,10 @@ impl TextPane {
                     move |bounds, (), window, _| {
                         let mut last: Option<(i32, usize)> = None;
                         for (index, block) in blocks.blocks.iter().enumerate() {
-                            let top = bounds.size.height * (block.start_row as f32 / total);
-                            let height =
-                                (bounds.size.height * ((block.end_row - block.start_row) as f32 / total)).max(px(2.));
+                            let top = bounds.size.height * (glint_model::num::nearest_f32(block.start_row) / total);
+                            let height = (bounds.size.height
+                                * (glint_model::num::nearest_f32(block.end_row - block.start_row) / total))
+                                .max(px(2.));
                             // Past a thousand changes many share a pixel; one quad per pixel is enough.
                             let bucket = glint_model::num::saturating_i32(f32::from(top).floor());
                             let kind = usize::from(block.left_range.1 > block.left_range.0) * 2

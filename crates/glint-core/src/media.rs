@@ -6,7 +6,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
-use glint_model::num::{saturating_i64, saturating_u64};
+use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use shadui_index::query::{Prop, Taken};
@@ -255,12 +255,9 @@ fn when(value: &ExifDateTime) -> (String, Option<f64>) {
     match value {
         ExifDateTime::Aware(t) => (
             format!("{} {}", t.format("%Y-%m-%d %H:%M:%S"), t.offset()),
-            Some(t.timestamp_millis() as f64),
+            Some(nearest_f64(t.timestamp_millis())),
         ),
-        ExifDateTime::Naive(t) => (
-            t.format("%Y-%m-%d %H:%M:%S").to_string(),
-            local_ms(t).map(|ms| ms as f64),
-        ),
+        ExifDateTime::Naive(t) => (t.format("%Y-%m-%d %H:%M:%S").to_string(), local_ms(t).map(nearest_f64)),
     }
 }
 
@@ -362,7 +359,7 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
     if let Some(mm) = rational(ExifTag::FocalLength) {
         let full = get(ExifTag::FocalLengthIn35mmFilm)
             .and_then(nom_exif::EntryValue::try_as_integer)
-            .filter(|i| *i > 0 && (*i as f64 - mm).abs() > 1.0);
+            .filter(|i| *i > 0 && (nearest_f64(*i) - mm).abs() > 1.0);
         settings.push(match full {
             Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
             None => format!("{} mm", mm.round()),
@@ -422,8 +419,8 @@ fn video_details<R: std::io::Read + std::io::Seek>(
         .and_then(nom_exif::EntryValue::try_as_integer)
         .filter(|ms| *ms > 0)
     {
-        out.duration = Some(ms as f64 / 1000.0);
-        out.rows.push(["Length".into(), duration(ms as f64 / 1000.0)]);
+        out.duration = Some(nearest_f64(ms) / 1000.0);
+        out.rows.push(["Length".into(), duration(nearest_f64(ms) / 1000.0)]);
     }
     let pixels = |tag| {
         track
@@ -608,7 +605,7 @@ fn midnight((year, month, day): shadui_index::query::Day) -> Option<f64> {
     Local
         .with_ymd_and_hms(year, month, day, 0, 0, 0)
         .earliest()
-        .map(|t| t.timestamp_millis() as f64)
+        .map(|t| nearest_f64(t.timestamp_millis()))
 }
 
 fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
@@ -621,8 +618,8 @@ fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
         Prop::Artist(wanted) => text(&facts.artist, wanted),
         Prop::Album(wanted) => text(&facts.album, wanted),
         Prop::Taken(taken) => facts.taken.is_some_and(|ms| match *taken {
-            Taken::Within(secs) => ms >= now - secs as f64 * 1000.0,
-            Taken::Before(secs) => ms < now - secs as f64 * 1000.0,
+            Taken::Within(secs) => ms >= now - nearest_f64(secs) * 1000.0,
+            Taken::Before(secs) => ms < now - nearest_f64(secs) * 1000.0,
             Taken::Days { from, to } => {
                 from.is_none_or(|day| midnight(day).is_some_and(|m| ms >= m))
                     && to.is_none_or(|day| midnight(day).is_some_and(|m| ms < m))
@@ -633,7 +630,7 @@ fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
 
 /// Whether a file (this version of it) says all `props` hold: read once, then from memory.
 pub(crate) fn matches(path: &str, size: u64, modified: i64, props: &[Prop]) -> bool {
-    let now = Local::now().timestamp_millis() as f64;
+    let now = nearest_f64(Local::now().timestamp_millis());
     facts(path, size, modified).is_some_and(|facts| props.iter().all(|p| holds(p, &facts, now)))
 }
 
@@ -677,7 +674,7 @@ mod tests {
             aware(t),
             (
                 "2026-01-02 08:30:15 +02:00".to_string(),
-                Some(t.timestamp_millis() as f64)
+                Some(nearest_f64(t.timestamp_millis()))
             )
         );
         assert_eq!(kind_of(Path::new("C:\\a\\IMG_1.HEIC")), Some("picture"));

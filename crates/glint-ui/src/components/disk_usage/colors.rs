@@ -180,7 +180,7 @@ pub fn age_band(modified: i64, now: f64) -> TypeGroup {
         return frozen;
     }
     // A date in the future counts as just now.
-    let age = (now - modified as f64).max(0.0);
+    let age = (now - glint_model::num::nearest_f64(modified)).max(0.0);
     AGE_BANDS
         .iter()
         .find(|band| age <= band.max_age_ms)
@@ -285,14 +285,22 @@ impl MapColors {
 
     /// The fill of a band or group at this theme's lightness (a legend swatch, an age or growth tile).
     pub fn band(&self, group: &TypeGroup) -> Hsla {
-        hsl(group.hue as f32, group.sat as f32, self.lightness)
+        hsl(
+            glint_model::num::nearest_f32(group.hue),
+            glint_model::num::nearest_f32(group.sat),
+            self.lightness,
+        )
     }
 
     /// A file's tile color: its group's, or for a file of a type nobody listed, a muted color of its own from its
     /// extension.
     pub fn tile(&self, entry: &FileEntry, group: &TypeGroup) -> Hsla {
         if *group == TYPE_GROUPS.other && !entry.ext().is_empty() {
-            hsl(extension_hue(entry.ext()) as f32, 22., self.lightness)
+            hsl(
+                glint_model::num::nearest_f32(extension_hue(entry.ext())),
+                22.,
+                self.lightness,
+            )
         } else {
             self.band(group)
         }
@@ -409,7 +417,10 @@ mod tests {
         let file = |name: &str| crate::explorer::fake::file("C:\\x", name, 1, 1);
         let unlisted = file("data.qqq");
         let other = colors.tile(&unlisted, &TYPE_GROUPS.other);
-        assert_eq!(other, hsl(extension_hue("qqq") as f32, 22., 43.));
+        assert_eq!(
+            other,
+            hsl(glint_model::num::nearest_f32(extension_hue("qqq")), 22., 43.)
+        );
         let plain = file("README");
         assert_eq!(colors.tile(&plain, &TYPE_GROUPS.other), colors.band(&TYPE_GROUPS.other));
         let picture = file("a.png");

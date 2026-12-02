@@ -4,6 +4,7 @@ use super::sort::{FactsOf, MarksOf};
 use super::{FileEntry, MediaFacts};
 use crate::format::now_ms;
 use crate::marks::{Marks, Wanted};
+use crate::num::nearest_f64;
 use crate::text::{is_line_break, is_space, trim};
 use chrono::{Datelike, Days, Local, Months, NaiveDate, TimeZone};
 use regex::Regex;
@@ -297,11 +298,11 @@ pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
                 .and_then(|(at, unit)| Some((amount.get(..at)?, age_unit(unit.encode_utf8(&mut [0; 4]))?)))
                 .filter(|(count, _)| all_digits(count));
             if let Some((count, unit)) = aged {
-                let since = now as f64 - count.parse::<f64>().ok()? * unit * 1000.0;
+                let since = nearest_f64(now) - count.parse::<f64>().ok()? * unit * 1000.0;
                 return Some(if op.starts_with('>') {
-                    Box::new(move |f| f.taken.is_some_and(|t| (t as f64) < since))
+                    Box::new(move |f| f.taken.is_some_and(|t| nearest_f64(t) < since))
                 } else {
-                    Box::new(move |f| f.taken.is_some_and(|t| t as f64 >= since))
+                    Box::new(move |f| f.taken.is_some_and(|t| nearest_f64(t) >= since))
                 });
             }
             let (start, end) = period(amount)?;
@@ -407,7 +408,7 @@ fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64)
         let op = op.to_string();
         // Only files have a size of their own.
         return Some(Box::new(move |e| {
-            let s = e.size as f64;
+            let s = nearest_f64(e.size);
             !e.dir
                 && match op.as_str() {
                     ">" => s > bytes,
@@ -431,11 +432,11 @@ fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64)
         return nothing();
     };
     let ms = count * scale * 1000.0;
-    let now = now as f64;
+    let now = nearest_f64(now);
     Some(if op.starts_with('>') {
-        Box::new(move |e| now - (e.modified as f64) > ms)
+        Box::new(move |e| now - nearest_f64(e.modified) > ms)
     } else {
-        Box::new(move |e| now - (e.modified as f64) < ms)
+        Box::new(move |e| now - nearest_f64(e.modified) < ms)
     })
 }
 

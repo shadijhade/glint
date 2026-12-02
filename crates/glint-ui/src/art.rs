@@ -19,7 +19,7 @@ use crate::kit::IconName;
 use crate::theme;
 use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
-use glint_model::num::{saturating_u8, saturating_u16};
+use glint_model::num::{nearest_f32, saturating_u8, saturating_u16};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize, div, img, px, size};
 use std::cell::{Cell, RefCell};
@@ -400,9 +400,9 @@ pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
     let (blue, green, red) = (byte(color.b), byte(color.g), byte(color.r));
     let mut bgra = Vec::with_capacity(LIGHT_W * LIGHT_H * 4);
     for row in 0..LIGHT_H {
-        let y = (row as f32 + 0.5) / LIGHT_H as f32;
+        let y = (nearest_f32(row) + 0.5) / nearest_f32(LIGHT_H);
         for col in 0..LIGHT_W {
-            let across = (col as f32 + 0.5) / LIGHT_W as f32;
+            let across = (nearest_f32(col) + 0.5) / nearest_f32(LIGHT_W);
             let x = if rtl { 1. - across } else { across };
             bgra.extend_from_slice(&[blue, green, red, byte(strong * lit(x, y))]);
         }

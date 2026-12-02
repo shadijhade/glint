@@ -19,11 +19,6 @@ pub const DRIVE_TILE_REM: f32 = 21.;
 /// See [`DRIVE_TILE_REM`].
 pub const DRIVE_GAP_REM: f32 = 0.75;
 
-/// `Math.round` for a value that is not negative: halves go up.
-fn round_half_up(value: f64) -> u32 {
-    glint_model::num::saturating_u32((value + 0.5).floor())
-}
-
 /// How much of a drive is used, as a whole percentage (`Math.round(((total - free) / total) * 100)`). A drive
 /// with no size reads 0. Free space above the size (which Windows never reports) counts as nothing used.
 pub fn used_percent(total: u64, free: u64) -> u32 {
@@ -31,7 +26,9 @@ pub fn used_percent(total: u64, free: u64) -> u32 {
         return 0;
     }
     let used = total.saturating_sub(free);
-    round_half_up(used as f64 / total as f64 * 100.)
+    // Rounded half up: `(2 * used * 100 + total) / (2 * total)`, wide enough that no size overflows.
+    let percent = (u128::from(used) * 200 + u128::from(total)) / (u128::from(total) * 2);
+    u32::try_from(percent).unwrap_or(u32::MAX)
 }
 
 /// A drive nearly full: its tile and its percentage turn red.
@@ -126,7 +123,7 @@ pub fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
     if width.is_nan() || width <= 0. {
         return None;
     }
-    let columns = grid_columns(width, min, gap) as f32;
+    let columns = glint_model::num::nearest_f32(grid_columns(width, min, gap));
     Some(((width - gap * (columns - 1.)) / columns).max(0.))
 }
 

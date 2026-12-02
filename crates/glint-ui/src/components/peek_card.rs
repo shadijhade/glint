@@ -76,7 +76,12 @@ impl Facts {
             .iter()
             .zip(shares(&kinds))
             .map(|(kind, share)| {
-                let color = theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.).opacity(0.85);
+                let color = theme::hsl(
+                    glint_model::num::nearest_f32(kind.group.hue),
+                    glint_model::num::nearest_f32(kind.group.sat),
+                    54.,
+                )
+                .opacity(0.85);
                 (color, share)
             })
             .collect();

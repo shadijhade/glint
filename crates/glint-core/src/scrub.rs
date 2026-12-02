@@ -4,7 +4,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
-use glint_model::num::saturating_i64;
+use glint_model::num::{nearest_f64, saturating_i64};
 use std::path::{Path, PathBuf};
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, IMFSample, IMFSourceReader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
@@ -128,7 +128,7 @@ unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames,
         let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
         for i in 0..count {
             // The middle of each stretch, so the first frame isn't a black lead-in.
-            let at = saturating_i64(duration as f64 * (f64::from(i) + 0.5) / f64::from(count));
+            let at = saturating_i64(nearest_f64(duration) * (f64::from(i) + 0.5) / f64::from(count));
             let _ = reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at));
             let pixels = match next_sample(&reader) {
                 Some(sample) => sample_pixels(&sample, geometry)?,
@@ -143,7 +143,7 @@ unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames,
         Ok(VideoFrames {
             width,
             height: u32::try_from(geometry.out_h).unwrap_or(u32::MAX),
-            seconds: duration as f64 / 10_000_000.0,
+            seconds: nearest_f64(duration) / 10_000_000.0,
             frames,
         })
     }

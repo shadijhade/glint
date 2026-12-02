@@ -1063,7 +1063,7 @@ pub(crate) mod tests {
         }
         println!(
             "parse of {RECORDS} records (one kept name, one DOS alias each): {best:?}, {:.0} ns each",
-            best.as_nanos() as f64 / RECORDS as f64
+            crate::num::nearest_f64(best.as_nanos()) / crate::num::nearest_f64(RECORDS)
         );
     }
 }

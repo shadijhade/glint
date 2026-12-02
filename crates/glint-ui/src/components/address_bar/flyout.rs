@@ -545,7 +545,7 @@ impl AddressBar {
                 cx.processor(|this, range: Range<usize>, _, cx| this.flyout_rows(range, cx)),
             )
             .track_scroll(&flyout.scroll)
-            .h(space(7.) * fit as f32)
+            .h(space(7.) * glint_model::num::nearest_f32(fit))
             .into_any_element()
         }
     }

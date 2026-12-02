@@ -4,6 +4,7 @@
 //! Strings are walked as `char`s, never by UTF-16 indices. The highlight positions `fuzzy_indices`
 //! returns are UTF-8 byte offsets into the text, ready for GPUI text runs.
 
+use crate::num::nearest_f64;
 use crate::text::is_space;
 
 /// How often and how recently a folder was opened.
@@ -50,7 +51,7 @@ pub fn frecency(visit: &Visit, now: i64) -> f64 {
     } else {
         0.25
     };
-    visit.count as f64 * weight
+    nearest_f64(visit.count) * weight
 }
 
 /// The query as it is matched: lowercase, with every space removed.
@@ -151,7 +152,7 @@ fn run_from(folded: &Folded, q: &[char], start: usize) -> Option<Run> {
         found_at.push(found);
         streak = if found == at { streak + 1 } else { 0 };
         let boundary = if folded.is_boundary(found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * (found - at) as f64;
+        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
         at = found + 1;
     }
     Some(Run {
@@ -170,7 +171,7 @@ fn run_score(folded: &Folded, q: &[char], start: usize) -> Option<(f64, usize)> 
         let found = folded.index_of(c, at)?;
         streak = if found == at { streak + 1 } else { 0 };
         let boundary = if folded.is_boundary(found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * (found - at) as f64;
+        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
         at = found + 1;
     }
     Some((score, at))
@@ -197,7 +198,7 @@ fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> 
         let found = orig.get(at..)?.iter().position(|b| b.to_ascii_lowercase() == qc)? + at;
         streak = if found == at { streak + 1 } else { 0 };
         let boundary = if is_ascii_boundary(orig, found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * (found - at) as f64;
+        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
         at = found + 1;
     }
     Some((score, at))
@@ -256,9 +257,9 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         }
         let Some(best) = best else {
             let edits = typo_distance(query, text)?;
-            return Some(-1.0 - edits as f64);
+            return Some(-1.0 - nearest_f64(edits));
         };
-        return Some(best - 0.01 * orig.len() as f64);
+        return Some(best - 0.01 * nearest_f64(orig.len()));
     }
 
     let q = clean_query(query);
@@ -283,10 +284,10 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     }
     let Some(best) = best else {
         let edits = typo_distance(query, text)?;
-        return Some(-1.0 - edits as f64);
+        return Some(-1.0 - nearest_f64(edits));
     };
     // Among equal matches, the shorter text wins.
-    Some(best - 0.01 * text.encode_utf16().count() as f64)
+    Some(best - 0.01 * nearest_f64(text.encode_utf16().count()))
 }
 
 /// Character positions in `text` that match `query`'s letters in order (preferring word boundaries

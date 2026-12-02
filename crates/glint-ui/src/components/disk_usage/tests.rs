@@ -48,7 +48,7 @@ fn build_map(path: &str, engine: &'static str, nodes: &[Node]) -> UsageMap {
         }
         end[p] = at + 1;
     }
-    let now = now_ms() as f64;
+    let now = glint_model::num::nearest_f64(now_ms());
     UsageMap {
         path: path.to_string(),
         engine,
@@ -471,7 +471,10 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
     // The index would have been asked for what grew: this many days back.
     let since = env.fake.asked()[0].since.expect("growth is asked for");
     let week = 7. * DAY_MS;
-    assert!((now_ms() as f64 - since - week).abs() < 60_000., "7 days by default");
+    assert!(
+        (glint_model::num::nearest_f64(now_ms()) - since - week).abs() < 60_000.,
+        "7 days by default"
+    );
 
     // The photos folder is a frame around its two pictures; the other two files are tiles.
     let plan = env.plan();
@@ -744,8 +747,8 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
         ],
     );
     map.growth = Some(UsageGrowth {
-        since: now_ms() as f64 - DAY_MS,
-        oldest: now_ms() as f64 - 20. * DAY_MS,
+        since: glint_model::num::nearest_f64(now_ms()) - DAY_MS,
+        oldest: glint_model::num::nearest_f64(now_ms()) - 20. * DAY_MS,
         drive_then: 100. * mb,
         drive_now: 108. * mb,
         previous: vec![6. * mb, 2. * mb, 3. * mb, WAS_NOT_THERE],
@@ -775,7 +778,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
     let asked = env.fake.asked();
     assert_eq!(asked.len(), before + 1, "the folder is mapped again for the new span");
     let since = asked.last().and_then(|a| a.since).expect("since");
-    assert!((now_ms() as f64 - since - 30. * DAY_MS).abs() < 60_000.);
+    assert!((glint_model::num::nearest_f64(now_ms()) - since - 30. * DAY_MS).abs() < 60_000.);
     // Growth in words.
     let (shown, headline) = (env.shown(), words::growth_headline("data", 4. * mb, 0.));
     assert!(headline.starts_with("data grew 4.0 MB since "), "{headline}");

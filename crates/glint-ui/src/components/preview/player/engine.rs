@@ -159,11 +159,16 @@ pub fn across(x: f32, left: f32, width: f32, rtl: bool) -> f64 {
 /// The size a video of `native` pixels is copied out at to fill `area` (device pixels) without going past it or
 /// past its own size: what [`super::super::picture::fit`] draws a picture at. At least 2 x 2.
 pub fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
-    let (w, h) = (native.0 as f32, native.1 as f32);
+    let (w, h) = (
+        glint_model::num::nearest_f32(native.0),
+        glint_model::num::nearest_f32(native.1),
+    );
     if w <= 0. || h <= 0. || area.0 == 0 || area.1 == 0 {
         return (0, 0);
     }
-    let scale = (area.0 as f32 / w).min(area.1 as f32 / h).min(1.);
+    let scale = (glint_model::num::nearest_f32(area.0) / w)
+        .min(glint_model::num::nearest_f32(area.1) / h)
+        .min(1.);
     (
         glint_model::num::saturating_u32((w * scale).round()).max(2),
         glint_model::num::saturating_u32((h * scale).round()).max(2),

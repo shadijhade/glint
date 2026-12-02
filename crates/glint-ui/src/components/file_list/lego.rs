@@ -13,7 +13,7 @@ use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
 use crate::{state, t, theme};
 use glint_model::file_lego::LegoRecipe;
-use glint_model::num::{saturating_usize, usize_from_u64};
+use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
 use gpui_kit::AnimationExt as _;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -82,7 +82,7 @@ fn arc(bounds: Bounds<Pixels>, fraction: f32) -> Option<Path<Pixels>> {
     let steps = saturating_usize((fraction * 64.).ceil()).max(2);
     let mut path = PathBuilder::stroke(px(STROKE));
     for step in 0..=steps {
-        let angle = -FRAC_PI_2 + fraction * TAU * (step as f32 / steps as f32);
+        let angle = -FRAC_PI_2 + fraction * TAU * (nearest_f32(step) / nearest_f32(steps));
         let at = point(centre.x + px(radius * angle.cos()), centre.y + px(radius * angle.sin()));
         if step == 0 {
             path.move_to(at);

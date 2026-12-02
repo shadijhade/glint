@@ -4,6 +4,8 @@
 //! Pixel values are `f32`; counts and indices are `usize`. Where `-1` means "none" (a cursor, a
 //! focused tile) the argument is an `i64`.
 
+use crate::num::nearest_f32;
+
 /// One of the grid's tile sizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -151,19 +153,19 @@ pub fn marquee_hits(
     let rows = count.div_ceil(cols);
     // Below the last row is the list's empty part: a marquee only there covers nothing.
     let r0 = (a.y.min(b.y) / row_height).floor().max(0.0);
-    let r1 = (a.y.max(b.y) / row_height).floor().min((rows - 1) as f32);
+    let r1 = (a.y.max(b.y) / row_height).floor().min(nearest_f32(rows - 1));
     if r1.is_nan() || r0.is_nan() || r1 < r0 {
         return Vec::new();
     }
     let col_width = if cols > 1 {
-        (width - 2.0 * pad) / cols as f32
+        (width - 2.0 * pad) / nearest_f32(cols)
     } else {
         0.0
     };
     let clamp_col = |x: f32| -> usize {
         if cols > 1 && col_width > 0.0 {
             // A grid with a zero or negative column width selects column 0.
-            crate::num::saturating_usize(((x - pad) / col_width).floor().clamp(0.0, (cols - 1) as f32))
+            crate::num::saturating_usize(((x - pad) / col_width).floor().clamp(0.0, nearest_f32(cols - 1)))
         } else {
             0
         }
@@ -191,7 +193,7 @@ pub fn marquee_lines(a: Point, b: Point, count: usize, row_height: f32) -> Optio
         return None;
     }
     let first = (a.y.min(b.y) / row_height).floor().max(0.0);
-    let last = (a.y.max(b.y) / row_height).floor().min((count - 1) as f32);
+    let last = (a.y.max(b.y) / row_height).floor().min(nearest_f32(count - 1));
     (first <= last).then_some((crate::num::saturating_usize(first), crate::num::saturating_usize(last)))
 }
 
@@ -213,14 +215,14 @@ pub fn place_of(top: f32, at: GridLayout) -> f32 {
         return 0.0;
     }
     let row = (top / at.row_height).floor();
-    row * at.cols.max(1) as f32 + top / at.row_height - row
+    row * nearest_f32(at.cols.max(1)) + top / at.row_height - row
 }
 
 /// The scroll position of `place` (see `place_of`) in a grid laid out `at`.
 #[must_use]
 pub fn top_of(place: f32, at: GridLayout) -> f32 {
     let first = place.floor();
-    ((first / at.cols.max(1) as f32).floor() + place - first) * at.row_height
+    ((first / nearest_f32(at.cols.max(1))).floor() + place - first) * at.row_height
 }
 
 /// Where a grid scrolls to when its layout changes under it (its tiles zoom, its pane narrows), so it
@@ -231,7 +233,7 @@ pub fn top_of(place: f32, at: GridLayout) -> f32 {
 pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: i64) -> f32 {
     let kept = usize::try_from(keep).unwrap_or(0);
     let row = if keep >= 0 {
-        (kept / was.cols.max(1)) as f32
+        nearest_f32(kept / was.cols.max(1))
     } else {
         -1.0
     };
@@ -241,11 +243,11 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
         let at = (y + (was.row_height - now.row_height) / 2.0)
             .max(0.0)
             .min((height - now.row_height).max(0.0));
-        (kept / now.cols.max(1)) as f32 * now.row_height - at
+        nearest_f32(kept / now.cols.max(1)) * now.row_height - at
     } else {
         top_of(place_of(top, was), now)
     };
-    next.min(rows as f32 * now.row_height - height).max(0.0)
+    next.min(nearest_f32(rows) * now.row_height - height).max(0.0)
 }
 
 /// The thumbnail size to ask for, in device pixels, for a square of `css` pixels at a device pixel ratio

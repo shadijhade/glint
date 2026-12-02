@@ -263,7 +263,7 @@ impl Service for NoService {
 /// How much of a job is done, in percent: by bytes, all of a finished job, none before the size is known.
 fn share_of(job: &JobView) -> f64 {
     if job.bytes > 0 {
-        ((job.bytes_done as f64 / job.bytes as f64) * 100.0).min(100.0)
+        ((glint_model::num::nearest_f64(job.bytes_done) / glint_model::num::nearest_f64(job.bytes)) * 100.0).min(100.0)
     } else if finished(job) {
         100.0
     } else {
@@ -405,7 +405,9 @@ impl CopyQueue {
             t!("The copy queue asks you")
         } else {
             let percent = if bytes > 0 {
-                saturating_u64((done as f64 / bytes as f64 * 100.0).round())
+                saturating_u64(
+                    (glint_model::num::nearest_f64(done) / glint_model::num::nearest_f64(bytes) * 100.0).round(),
+                )
             } else {
                 0
             };

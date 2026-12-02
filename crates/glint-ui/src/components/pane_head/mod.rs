@@ -769,7 +769,11 @@ impl PaneHead {
 
     fn chip(i: usize, head: &Head, kind: &Category, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let lit = chip_active(kind, &head.filter);
-        let color = theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.);
+        let color = theme::hsl(
+            glint_model::num::nearest_f32(kind.group.hue),
+            glint_model::num::nearest_f32(kind.group.sat),
+            54.,
+        );
         let title = chip_title(kind);
         // Read out as what it is and how many: "Images: 2".
         let said = t!(
@@ -810,7 +814,7 @@ impl PaneHead {
 
 /// A chip's width, reckoned from its `letters` (name, count and the space between), a little over what it draws at.
 fn chip_width(letters: usize, first: bool, rem: f32) -> f32 {
-    (letters as f32 * 0.42 + 3.2) * rem + if first { 0. } else { rem * 0.375 }
+    (glint_model::num::nearest_f32(letters) * 0.42 + 3.2) * rem + if first { 0. } else { rem * 0.375 }
 }
 
 fn kind_letters(kind: &Category) -> usize {
@@ -855,10 +859,10 @@ pub fn split_room(kinds: &[Category], labels: &[LabelChip], room: f32, rem: f32)
 
 /// The band's parts: each kind's share of the items, none so thin it can't be seen, together the whole width.
 pub fn shares(kinds: &[Category]) -> Vec<f32> {
-    let total = kinds.iter().map(|kind| kind.count).sum::<usize>().max(1) as f32;
+    let total = glint_model::num::nearest_f32(kinds.iter().map(|kind| kind.count).sum::<usize>().max(1));
     let raw: Vec<f32> = kinds
         .iter()
-        .map(|kind| (kind.count as f32 / total).max(0.015))
+        .map(|kind| (glint_model::num::nearest_f32(kind.count) / total).max(0.015))
         .collect();
     let sum: f32 = raw.iter().sum();
     raw.into_iter().map(|share| share / sum).collect()
@@ -999,7 +1003,12 @@ impl PaneHead {
                     .flex_shrink(1.)
                     .w(relative(share))
                     .rounded_full()
-                    .bg(theme::hsl(kind.group.hue as f32, kind.group.sat as f32, 54.).opacity(BAND_STRENGTH))
+                    .bg(theme::hsl(
+                        glint_model::num::nearest_f32(kind.group.hue),
+                        glint_model::num::nearest_f32(kind.group.sat),
+                        54.,
+                    )
+                    .opacity(BAND_STRENGTH))
             }));
         div().w_full().child(band)
     }

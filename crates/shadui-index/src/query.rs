@@ -1417,7 +1417,7 @@ fn size(text: &str) -> Option<u64> {
         "t" | "tb" => 1 << 40,
         _ => return None,
     };
-    Some(num::saturating_u64(number * unit as f64))
+    Some(num::saturating_u64(number * num::nearest_f64(unit)))
 }
 
 /// "12h", "7d", "2w" or "1y", in seconds.

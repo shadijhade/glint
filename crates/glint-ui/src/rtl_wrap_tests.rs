@@ -12,6 +12,7 @@
 //! `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
 
 use glint_model::cut::Cut as _;
+use glint_model::num::nearest_f32;
 use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, WrappedLine, point, px};
 use std::sync::OnceLock;
 
@@ -232,7 +233,7 @@ fn row_clicks(line: &WrappedLine, rows: &[Row]) -> (Vec<Click>, Vec<EdgeClick>) 
     let mut clicks = Vec::new();
     let mut edge_clicks = Vec::new();
     for (row_ix, row) in rows.iter().enumerate() {
-        let y = px(row_ix as f32 * LINE_HEIGHT + LINE_HEIGHT / 2.);
+        let y = px(nearest_f32(row_ix) * LINE_HEIGHT + LINE_HEIGHT / 2.);
         // Spaces inside the row are glyphs to click on; the ones that hang at its end have no width
         // and are skipped below.
         let mut sorted: Vec<&Glyph> = row.glyphs.iter().collect();
@@ -412,7 +413,7 @@ fn a_long_arabic_paragraph_wraps_into_rows_between_words() {
         shaped.rows.len(),
         shaped.unwrapped.last().map_or(0., |glyph| glyph.x)
     );
-    assert_eq!(shaped.height, shaped.rows.len() as f32 * LINE_HEIGHT);
+    assert_eq!(shaped.height, nearest_f32(shaped.rows.len()) * LINE_HEIGHT);
     assert_breaks_between_words(shaped);
     assert_rows_cover_text(shaped);
     assert_rows_fit(shaped);
@@ -643,7 +644,7 @@ fn the_caret_is_where_the_text_is_drawn() {
                 .unwrap()
                 .1
                 .unwrap();
-            assert_eq!(y, row_ix as f32 * LINE_HEIGHT);
+            assert_eq!(y, nearest_f32(row_ix) * LINE_HEIGHT);
             // A row that starts with an Arabic letter starts at its right edge (one that starts with
             // an English word starts at the left edge of that word).
             let first = shaped.text.cut(row.start..).chars().next().unwrap();
@@ -656,7 +657,7 @@ fn the_caret_is_where_the_text_is_drawn() {
             }
         }
         let (x_end, y_end) = shaped.positions.last().unwrap().1.unwrap();
-        assert_eq!(y_end, (shaped.rows.len() - 1) as f32 * LINE_HEIGHT);
+        assert_eq!(y_end, nearest_f32(shaped.rows.len() - 1) * LINE_HEIGHT);
         assert!(x_end < 1.5, "the end of the text is at x {x_end}");
     }
 }

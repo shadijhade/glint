@@ -1134,6 +1134,7 @@ pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Repo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::nearest_f64;
     use std::fs;
 
     /// A fresh folder for a test, removed with what's in it when it's dropped.
@@ -1457,7 +1458,7 @@ mod tests {
             report.items.len(),
             report.more,
             report.held,
-            report.total as f64 / (1u64 << 30) as f64,
+            nearest_f64(report.total) / f64::from(1u32 << 30),
             report.engine,
             report.elapsed
         );
@@ -1474,7 +1475,7 @@ mod tests {
             };
             println!(
                 "{:>10.1} MB  {}  ({}, {days} ago)",
-                item.size as f64 / f64::from(1 << 20),
+                nearest_f64(item.size) / f64::from(1 << 20),
                 item.path,
                 item.kind
             );

@@ -430,8 +430,10 @@ impl PictureView {
         if width == 0 || height == 0 {
             return None;
         }
-        let px_x = glint_model::num::saturating_i64((rel_x * ready.width as f32).floor()).clamp(0, width - 1);
-        let px_y = glint_model::num::saturating_i64((rel_y * ready.height as f32).floor()).clamp(0, height - 1);
+        let px_x = glint_model::num::saturating_i64((rel_x * glint_model::num::nearest_f32(ready.width)).floor())
+            .clamp(0, width - 1);
+        let px_y = glint_model::num::saturating_i64((rel_y * glint_model::num::nearest_f32(ready.height)).floor())
+            .clamp(0, height - 1);
         let at_pixel = |x: i64, y: i64| -> u32 {
             if x < 0 || y < 0 || x >= width || y >= height {
                 return 0;
@@ -699,7 +701,10 @@ impl PictureView {
     fn frame(&self, ready: &Ready, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = self.area.get();
         let (fit_width, fit_height) = fit(
-            (ready.width as f32, ready.height as f32),
+            (
+                glint_model::num::nearest_f32(ready.width),
+                glint_model::num::nearest_f32(ready.height),
+            ),
             (f32::from(area.width), f32::from(area.height)),
         );
         let (frame_w, frame_h) = (px(fit_width), px(fit_height));
@@ -775,8 +780,8 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement + use<> 
                     for col in 0..cols {
                         let tile_bounds = Bounds {
                             origin: point(
-                                bounds.origin.x + tile_px * col as f32,
-                                bounds.origin.y + tile_px * row as f32,
+                                bounds.origin.x + tile_px * glint_model::num::nearest_f32(col),
+                                bounds.origin.y + tile_px * glint_model::num::nearest_f32(row),
                             ),
                             size: size(tile_px, tile_px),
                         };
@@ -845,14 +850,17 @@ impl Render for PictureView {
 
 /// The magnifier by the pointer: the pixels around it, and the color's name.
 fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoElement {
-    let side = (2 * RADIUS + 1) as f32 * CELL;
+    let side = glint_model::num::nearest_f32(2 * RADIUS + 1) * CELL;
     let cells = loupe.cells.clone();
     let lens = canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
             let n = usize::try_from(2 * RADIUS + 1).unwrap_or(1);
             for (i, color) in cells.iter().enumerate() {
-                let (x, y) = ((i % n) as f32, (i / n) as f32);
+                let (x, y) = (
+                    glint_model::num::nearest_f32(i % n),
+                    glint_model::num::nearest_f32(i / n),
+                );
                 let cell = Bounds {
                     origin: point(bounds.origin.x + px(x * CELL), bounds.origin.y + px(y * CELL)),
                     size: size(px(CELL), px(CELL)),
@@ -862,8 +870,8 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
             // The pixel under the pointer, outlined.
             let middle = Bounds {
                 origin: point(
-                    bounds.origin.x + px(RADIUS as f32 * CELL),
-                    bounds.origin.y + px(RADIUS as f32 * CELL),
+                    bounds.origin.x + px(glint_model::num::nearest_f32(RADIUS) * CELL),
+                    bounds.origin.y + px(glint_model::num::nearest_f32(RADIUS) * CELL),
                 ),
                 size: size(px(CELL), px(CELL)),
             };
@@ -1108,14 +1116,14 @@ impl PictureView {
         }
         // Logical pixels, as the small buttons are drawn: a character about 7, an icon and the padding 30, a gap 6.
         let gap = 6.;
-        let mut left = width - dims_chars as f32 * 6.5 - 8.;
+        let mut left = width - glint_model::num::nearest_f32(dims_chars) * 6.5 - 8.;
         if self.zoom > 1. {
             left -= 44. + gap;
         }
         let more = 28. + gap;
         let mut fit = 0;
         for (i, tool) in order.iter().enumerate() {
-            let cost = tool.look(false).2.chars().count() as f32 * 7. + 30. + gap;
+            let cost = glint_model::num::nearest_f32(tool.look(false).2.chars().count()) * 7. + 30. + gap;
             let rest = if i + 1 < order.len() { more } else { 0. };
             if left - cost < rest {
                 break;

@@ -2,7 +2,7 @@
 
 use super::{Clip, ClipboardFiles, Done, Error, FileOp, Performed};
 use glint_model::cut::after_prefix;
-use glint_model::num::{saturating_u8, size_u32};
+use glint_model::num::{nearest_f32, saturating_u8, size_u32};
 use std::collections::HashSet;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
@@ -1216,10 +1216,10 @@ fn rounded_rect(
 ) {
     for y in y0..y0 + height {
         for x in x0..x0 + width {
-            let lx = (x - x0) as f32 + 0.5;
-            let ly = (y - y0) as f32 + 0.5;
-            let dx = (lx - rad).max(0.0).max(lx - (width as f32 - rad));
-            let dy = (ly - rad).max(0.0).max(ly - (height as f32 - rad));
+            let lx = nearest_f32(x - x0) + 0.5;
+            let ly = nearest_f32(y - y0) + 0.5;
+            let dx = (lx - rad).max(0.0).max(lx - (nearest_f32(width) - rad));
+            let dy = (ly - rad).max(0.0).max(ly - (nearest_f32(height) - rad));
             let dist = (dx * dx + dy * dy).sqrt() - rad;
             if dist <= 0.5 {
                 let edge_cov = (0.5 - dist).clamp(0.0, 1.0);

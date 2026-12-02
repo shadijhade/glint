@@ -2658,6 +2658,7 @@ name = "glint-model"
 version = "0.19.0"
 dependencies = [
  "chrono",
+ "num-traits",
  "proptest",
  "regex",
  "serde",
@@ -7573,6 +7574,7 @@ dependencies = [
  "base64 0.22.1",
  "memchr",
  "minisign-verify",
+ "num-traits",
  "rayon",
  "semver",
  "serde",

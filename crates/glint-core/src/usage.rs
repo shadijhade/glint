@@ -7,7 +7,7 @@ use crate::fsx::{ms_since, stat_sized};
 use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
-use glint_model::num::saturating_i64;
+use glint_model::num::{nearest_f32, saturating_i64};
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
@@ -130,7 +130,7 @@ pub async fn disk_usage(
     let ratio = if max_items == 0 {
         0.0
     } else {
-        1.0 / (max_items as f32 * 5.0)
+        1.0 / (nearest_f32(max_items) * 5.0)
     };
     let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path])?;
     let pid = slot.replace(child);

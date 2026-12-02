@@ -1781,7 +1781,7 @@ impl Sidebar {
     fn draw_folder(&self, ix: usize, f: &rows::Folder, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let Look { focused, dropping } = look;
         // How far in a folder `depth` levels below a place is: past the place's own icon, a step a level.
-        let indent = TREE_INDENT + f.depth as f32 * TREE_STEP;
+        let indent = TREE_INDENT + glint_model::num::nearest_f32(f.depth) * TREE_STEP;
         let (lit, lit_ring) = (t.primary.opacity(0.2), t.primary);
         let tip = tooltip_of(f.name.clone(), &f.path);
         let (active, accent, pressed, foreground) = (f.active, t.accent, t.pressed, t.foreground);
@@ -1856,7 +1856,7 @@ impl Sidebar {
             .id(("note", ix))
             .w_full()
             .py(space(1.))
-            .ps(TREE_INDENT + depth as f32 * TREE_STEP)
+            .ps(TREE_INDENT + glint_model::num::nearest_f32(depth) * TREE_STEP)
             .truncate()
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)

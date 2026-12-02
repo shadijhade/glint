@@ -43,7 +43,7 @@ pub fn left(job: &JobView) -> String {
     if job.speed <= 0.0 || job.speed.is_nan() || job.bytes_done >= job.bytes {
         return String::new();
     }
-    let seconds = (job.bytes - job.bytes_done) as f64 / job.speed;
+    let seconds = glint_model::num::nearest_f64(job.bytes - job.bytes_done) / job.speed;
     if seconds < 60.0 {
         t!("{n} s left", n = saturating_u64(seconds.round().max(1.0))).to_string()
     } else if seconds < 3600.0 {
@@ -63,7 +63,7 @@ pub fn took(job: &JobView) -> String {
     let (Some(started), Some(finished)) = (job.started.filter(|&s| s != 0), job.finished.filter(|&f| f != 0)) else {
         return String::new();
     };
-    let seconds = (finished - started) as f64 / 1000.0;
+    let seconds = glint_model::num::nearest_f64(finished - started) / 1000.0;
     if seconds < 60.0 {
         t!("{n} s", n = saturating_u64(seconds.round().max(1.0))).to_string()
     } else {
@@ -186,6 +186,8 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
 /// What changed about the taskbar bar: the same string means the same bar, which keeps it from being set again for
 /// every event (it moves in steps of half a percent).
 pub fn taskbar_key(state: ProgressState, done: u64, total: u64) -> String {
-    let steps = saturating_u64((done as f64 / total.max(1) as f64 * 200.0).round());
+    let steps = saturating_u64(
+        (glint_model::num::nearest_f64(done) / glint_model::num::nearest_f64(total.max(1)) * 200.0).round(),
+    );
     format!("{state:?} {steps}")
 }

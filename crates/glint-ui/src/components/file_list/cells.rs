@@ -17,7 +17,7 @@ use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_count, format_date_shared, format_full_date, format_size};
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
-use glint_model::num::saturating_u32;
+use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
 use glint_model::paths::parent_path;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
@@ -84,7 +84,7 @@ pub fn size_percent(size: Option<u64>, max: u64) -> u32 {
     if max == 0 {
         return 0;
     }
-    let share = size as f64 / max as f64 * 100.;
+    let share = nearest_f64(size) / nearest_f64(max) * 100.;
     if share >= BAR_FROM {
         // Math.round for positive values.
         saturating_u32((share + 0.5).floor())
@@ -1043,9 +1043,9 @@ pub(super) fn chips_fit(tags: &[String], width: f32, rem: f32) -> usize {
     // A chip: its dot, the gap after it and its letters; the gap between chips; what "+N" takes.
     const BETWEEN: f32 = 0.375;
     const MORE: f32 = 1.75;
-    let chip = |tag: &String| 1. + 0.45 * tag.chars().count() as f32;
+    let chip = |tag: &String| 1. + 0.45 * nearest_f32(tag.chars().count());
     let room = if rem > 0. { width / rem } else { 0. };
-    let all: f32 = tags.iter().map(chip).sum::<f32>() + BETWEEN * tags.len().saturating_sub(1) as f32;
+    let all: f32 = tags.iter().map(chip).sum::<f32>() + BETWEEN * nearest_f32(tags.len().saturating_sub(1));
     if all <= room && tags.len() <= MOST_CHIPS {
         return tags.len();
     }
@@ -1428,7 +1428,7 @@ fn size_cell(width: Pixels, text: String, percent: u32, t: &Tokens) -> AnyElemen
             .absolute()
             .top(space(0.5))
             .bottom(space(0.5))
-            .w(relative(percent as f32 / 100.))
+            .w(relative(nearest_f32(percent) / 100.))
             .rounded(theme::size::RADIUS_SM)
             // A meter, not a mark: the hover's own gray, so the accent stays for what is selected.
             .bg(t.accent);

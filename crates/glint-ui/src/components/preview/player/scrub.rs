@@ -43,8 +43,9 @@ pub struct Frames {
 impl Frames {
     /// The picture for the pointer `at` (0 to 1) across the tile: the frame whose tenth it falls in.
     pub fn at(&self, at: f32) -> Option<&Arc<RenderImage>> {
-        let index = glint_model::num::saturating_usize((at.clamp(0., 1.) * self.count as f32).floor())
-            .min(self.count.saturating_sub(1));
+        let index =
+            glint_model::num::saturating_usize((at.clamp(0., 1.) * glint_model::num::nearest_f32(self.count)).floor())
+                .min(self.count.saturating_sub(1));
         self.images.get(index)
     }
 

@@ -284,7 +284,11 @@ impl Logical {
     fn on_screen(self, owner: HWND) -> RECT {
         // SAFETY: GetDpiForWindow takes any handle and returns 0 for one that isn't a window.
         let dpi = unsafe { GetDpiForWindow(owner) };
-        let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
+        let scale = if dpi == 0 {
+            1.0
+        } else {
+            glint_model::num::nearest_f32(dpi) / 96.0
+        };
         // Both edges are rounded, not the size, so neighbouring rectangles still meet without a gap.
         let edge = |v: f32| glint_model::num::saturating_i32((v * scale).round());
         let (left, top) = (edge(self.x), edge(self.y));
@@ -1063,7 +1067,7 @@ mod tests {
         .on_screen(owner);
         // SAFETY: a plain query.
         let dpi = unsafe { GetDpiForWindow(owner) }.max(96);
-        let scale = dpi as f32 / 96.0;
+        let scale = glint_model::num::nearest_f32(dpi) / 96.0;
         assert_eq!(at.left, origin.x + saturating_i32((10.0 * scale).round()));
         assert_eq!(at.top, origin.y + saturating_i32((20.0 * scale).round()));
         assert_eq!(

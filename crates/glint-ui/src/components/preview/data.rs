@@ -970,7 +970,7 @@ impl DataTree {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let selected = Some(&row.id) == self.selected.as_ref();
-        let indent = 1.5 + row.depth as f32 * 4.;
+        let indent = 1.5 + glint_model::num::nearest_f32(row.depth) * 4.;
         let id = row.id.clone();
         let click_id = id.clone();
         let base = row_start()

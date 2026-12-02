@@ -81,7 +81,7 @@ use glint_model::grid::{
     GridLayout, GridTile, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of,
     tile_layout, top_of, zoom_tiles,
 };
-use glint_model::num::saturating_usize;
+use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -434,14 +434,14 @@ impl FileGrid {
         let (row, col) = (at / cols, at % cols);
         let body = self.body.get();
         // The tile's start edge, from the body's start edge (its left, or its right in Arabic).
-        let along = metrics.pad + col as f32 * metrics.col_w + metrics.inset;
+        let along = metrics.pad + nearest_f32(col) * metrics.col_w + metrics.inset;
         let width = (metrics.col_w - 2. * metrics.inset).max(1.);
         let left = if i18n::is_rtl() {
             f32::from(body.origin.x) + metrics.content_w - along - width
         } else {
             f32::from(body.origin.x) + along
         };
-        let top = f32::from(body.origin.y) + row as f32 * metrics.row_height + metrics.inset - self.scroll_top();
+        let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + metrics.inset - self.scroll_top();
         let height = (metrics.row_height - 2. * metrics.inset).max(1.);
         let spot = Bounds::new(point(px(left), px(top)), size(px(width), px(height))).intersect(&body);
         (!spot.is_empty()).then_some(spot)
@@ -457,13 +457,13 @@ impl FileGrid {
         let body = self.body.get();
         let side = self.thumb;
         // The picture is in the middle of its cell, across (from the body's start edge: its right in Arabic).
-        let along = metrics.pad + (col as f32 + 0.5) * metrics.col_w - side / 2.;
+        let along = metrics.pad + (nearest_f32(col) + 0.5) * metrics.col_w - side / 2.;
         let left = if i18n::is_rtl() {
             f32::from(body.origin.x) + metrics.content_w - along - side
         } else {
             f32::from(body.origin.x) + along
         };
-        let top = f32::from(body.origin.y) + row as f32 * metrics.row_height + tile::picture_top(metrics.rem)
+        let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + tile::picture_top(metrics.rem)
             - self.scroll_top();
         Some(Bounds::new(point(px(left), px(top)), size(px(side), px(side))))
     }
@@ -826,7 +826,7 @@ impl FileGrid {
             return;
         };
         let rows = self.snapshot(cx).map_or(0, |(rows, _)| rows.len());
-        let content = rows.div_ceil(metrics.cols.max(1)) as f32 * metrics.row_height;
+        let content = nearest_f32(rows.div_ceil(metrics.cols.max(1))) * metrics.row_height;
         let most = (content - f32::from(body.size.height)).max(0.0);
         let to = (self.scroll_top() + step * metrics.row_height / 2.0).clamp(0.0, most);
         if (to - self.scroll_top()).abs() > f32::EPSILON {
@@ -1124,14 +1124,15 @@ impl FileGrid {
         let (row, col) = (at / cols, at % cols);
         let body = self.body.get();
         // The tile's start edge, from the body's start edge (its left, or its right in Arabic).
-        let along = metrics.pad + col as f32 * metrics.col_w + metrics.inset;
+        let along = metrics.pad + nearest_f32(col) * metrics.col_w + metrics.inset;
         let x = if i18n::is_rtl() {
             f32::from(body.origin.x) + metrics.content_w - along
         } else {
             f32::from(body.origin.x) + along
         };
         let (top, bottom) = (f32::from(body.origin.y), f32::from(body.origin.y + body.size.height));
-        let y = (top + (row + 1) as f32 * metrics.row_height - metrics.inset - self.scroll_top()).clamp(top, bottom);
+        let y =
+            (top + nearest_f32(row + 1) * metrics.row_height - metrics.inset - self.scroll_top()).clamp(top, bottom);
         cx.emit(FileGridEvent::ContextMenu {
             path: entry.path.clone(),
             position: point(px(x), px(y)),
@@ -1156,7 +1157,7 @@ impl FileGrid {
         };
         let col = ((x - metrics.pad) / metrics.col_w).floor();
         let row = (point.y / metrics.row_height).floor();
-        if !(col >= 0.0 && row >= 0.0 && col < metrics.cols as f32) {
+        if !(col >= 0.0 && row >= 0.0 && col < nearest_f32(metrics.cols)) {
             return None;
         }
         // Both are whole and non-negative, and the column is below the column count: the conversions are exact (a row
@@ -1559,7 +1560,7 @@ struct Measured {
 impl Measured {
     /// `top`, kept inside the content (when the body has been measured).
     fn wanted_top(&self, top: f32) -> f32 {
-        let most = (self.line_count as f32 * self.layout.row_height - self.body_height).max(0.0);
+        let most = (nearest_f32(self.line_count) * self.layout.row_height - self.body_height).max(0.0);
         top.clamp(0.0, if self.body_height > 0.0 { most } else { f32::MAX })
     }
 }
@@ -1758,7 +1759,7 @@ impl FileGrid {
             width,
             gutter,
             cols,
-            col_w: inner / cols as f32,
+            col_w: inner / nearest_f32(cols),
             layout: GridLayout {
                 cols,
                 row_height: tile.height,
@@ -1818,7 +1819,7 @@ impl FileGrid {
         if let Some((path, under)) = self.landing.take()
             && let Some(at) = pane.rows.position_of(&path)
         {
-            let row_top = (at / m.cols) as f32 * m.layout.row_height;
+            let row_top = nearest_f32(at / m.cols) * m.layout.row_height;
             let shown_at = row_top - self.scroll_top();
             if shown_at < 0.0 || shown_at + m.layout.row_height > m.body_height {
                 let top = under.map_or(row_top, |y| row_top + m.layout.row_height / 2.0 - y);

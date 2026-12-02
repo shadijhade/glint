@@ -1021,7 +1021,7 @@ pub(crate) mod win {
                     // from the first page that comes out another size, and that page alone is drawn again.
                     let draw =
                         |per_unit: f32| -> windows::core::Result<(windows::Graphics::Imaging::SoftwareBitmap, f32)> {
-                            let scale = size as f32 / long / per_unit;
+                            let scale = nearest_f32(size) / long / per_unit;
                             let units = |side: f32| saturating_u32((side * scale).round()).max(1);
                             options.SetDestinationWidth(units(page_size.Width))?;
                             options.SetDestinationHeight(units(page_size.Height))?;
@@ -1032,8 +1032,8 @@ pub(crate) mod win {
                                 .join()?
                                 .GetSoftwareBitmapConvertedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Straight)?
                                 .join()?;
-                            let drawn = bitmap.PixelWidth()?.max(bitmap.PixelHeight()?) as f32;
-                            Ok((bitmap, drawn / units(long) as f32))
+                            let drawn = nearest_f32(bitmap.PixelWidth()?.max(bitmap.PixelHeight()?));
+                            Ok((bitmap, drawn / nearest_f32(units(long))))
                         };
                     let known = f32::from_bits(PDF_PIXELS_PER_UNIT.load(Ordering::Relaxed));
                     let (mut bitmap, per_unit) = draw(known)?;

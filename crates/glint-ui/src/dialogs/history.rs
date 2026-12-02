@@ -213,7 +213,7 @@ pub fn core_source(app: &AppHandle) -> Source {
     Source {
         answer: Arc::new(|query: String, since: i64, max: u32| {
             Box::pin(async move {
-                glint_core::index::index_history(query, since as f64, max)
+                glint_core::index::index_history(query, glint_model::num::nearest_f64(since), max)
                     .await
                     .map_err(Problem::from)
             })

@@ -540,7 +540,7 @@ pub fn thumbs_title(th: &Thumbs) -> SharedString {
     let elapsed = format_duration(th.elapsed_ms);
     // Math.round of the rate, halves up; no rate when no time has passed.
     let rate = if th.elapsed_ms > 0.0 {
-        (th.found as f64 / (th.elapsed_ms / 1000.0) + 0.5).floor()
+        (glint_model::num::nearest_f64(th.found) / (th.elapsed_ms / 1000.0) + 0.5).floor()
     } else {
         0.0
     };
@@ -560,7 +560,7 @@ pub fn thumbs_title(th: &Thumbs) -> SharedString {
         from.push(t!("{count} from Windows' thumbnail cache", count = format_count(th.cache)).to_string());
     }
     if th.made > 0 {
-        let each = format_duration(th.made_ms / th.made as f64);
+        let each = format_duration(th.made_ms / glint_model::num::nearest_f64(th.made));
         from.push(
             t!(
                 "{count} made from their files ({each} each)",

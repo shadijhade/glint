@@ -111,7 +111,7 @@ const SAME_PRESS: Duration = Duration::from_millis(300);
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommandBarEvent {
     /// A menu row chose something a dialog or another part does: hand it to the window's `MenuEvent` handler
-    /// (`Workspace::on_menu_event`), which already knows every one the bar sends: the Tools menu's dialogs
+    /// (`Workspace::menu_command`), which already knows every one the bar sends: the Tools menu's dialogs
     /// (`XRay`, `Timeline`, `History`, `Cleanup`, `Share`,
     /// `Defender`), the New menu's kinds (`NewTextDocument`,
     /// `NewOfKind`), `Compare`, `EmptyRecycleBin` and `InstallTool` (a project needs a tool Glint can fetch).

@@ -97,16 +97,16 @@ fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, CallError> 
         service_too_old: measured.service_too_old,
         growth_too_old: measured.growth_too_old,
         growth: measured.growth.map(|(previous, mark)| UsageGrowth {
-            since: mark.since as f64,
-            oldest: mark.oldest as f64,
-            drive_then: mark.drive_then as f64,
-            drive_now: mark.drive_now as f64,
+            since: glint_model::num::nearest_f64(mark.since),
+            oldest: glint_model::num::nearest_f64(mark.oldest),
+            drive_then: glint_model::num::nearest_f64(mark.drive_then),
+            drive_now: glint_model::num::nearest_f64(mark.drive_now),
             previous: previous
                 .into_iter()
                 .map(|then| match then {
                     NEW => WAS_NOT_THERE,
                     WRITTEN => WRITTEN_SINCE,
-                    then => then as f64,
+                    then => glint_model::num::nearest_f64(then),
                 })
                 .collect(),
         }),
@@ -449,7 +449,7 @@ impl Usage {
             depth: DEPTH,
             items: ITEMS,
             lane: tab.to_string(),
-            since: Some(now_ms() as f64 - growth_days * 86_400_000.0),
+            since: Some(glint_model::num::nearest_f64(now_ms()) - growth_days * 86_400_000.0),
         };
         let measuring = self.source.measure(ask);
         cx.spawn(async move |this, cx| {

@@ -5,6 +5,7 @@
 //! `npm run bench -- --start` measures it: with `GLINT_BENCH_START` naming a file, the window reports its first
 //! folder painted, and Glint writes the time since it started there and quits.
 
+use glint_model::num::nearest_f64;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -164,7 +165,7 @@ fn process_age_ms() -> Option<f64> {
     // SAFETY: the call takes nothing and returns the time by value.
     let now = unsafe { GetSystemTimePreciseAsFileTime() };
     // FILETIME counts 100 ns.
-    Some(ticks(now).saturating_sub(ticks(made)) as f64 / 10_000.0)
+    Some(nearest_f64(ticks(now).saturating_sub(ticks(made))) / 10_000.0)
 }
 
 #[cfg(test)]

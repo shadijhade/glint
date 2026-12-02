@@ -359,7 +359,7 @@ fn a_recording_has_its_cover_a_waveform_and_no_pictures(cx: &mut TestAppContext)
     testing::set_rtl(false);
     let mut env = open_entry(cx, entry("أغنية.mp3", 5_000_000), Kind::Audio, |answers| {
         *answers.cover.borrow_mut() = Some(fake::picture(64, 64, [1, 2, 3, 255]));
-        *answers.peaks.borrow_mut() = Some((0..48).map(|i| i as f32 / 47.).collect());
+        *answers.peaks.borrow_mut() = Some((0..48).map(|i| glint_model::num::nearest_f32(i) / 47.).collect());
     });
     assert_eq!(env.opening.opened.borrow()[0].1, Kind::Audio);
     assert!(env.has("Recording: أغنية.mp3"));

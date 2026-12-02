@@ -704,6 +704,7 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::num::nearest_f64;
 
     const DOC: &str = r#"{"name":"glint","big":123456789012345678901234567890,"price":1.50,"n":3,"tools":["fd","rg"],"odd key":{"x":[]}}"#;
 
@@ -796,7 +797,7 @@ mod tests {
 
     #[test]
     fn pages_big_arrays() {
-        let long = JsonValue::Array((0..PAGE + 5).map(|i| JsonValue::Number(i as f64)).collect());
+        let long = JsonValue::Array((0..PAGE + 5).map(|i| JsonValue::Number(nearest_f64(i))).collect());
         let values = [long];
         let open: HashMap<String, usize> = HashMap::from([("0:.".to_string(), PAGE)]);
         let paged = tree_rows(&values, &open);

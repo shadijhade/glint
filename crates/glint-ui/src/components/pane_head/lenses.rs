@@ -53,6 +53,6 @@ impl Lens {
     /// Roughly how wide the pill is, in rem (an icon, the word, the padding), so the chips beside it can be fitted
     /// before it is measured.
     pub fn width_rems(self) -> f32 {
-        self.label().chars().count() as f32 * 0.5 + 3.2
+        glint_model::num::nearest_f32(self.label().chars().count()) * 0.5 + 3.2
     }
 }
