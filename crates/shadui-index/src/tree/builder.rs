@@ -57,6 +57,7 @@ pub struct Builder {
 }
 
 impl Builder {
+    #[must_use]
     pub fn new(records: usize) -> Self {
         // About 25 bytes of name per record on a typical system drive.
         let mut recs = vec![Rec::default(); records];
@@ -141,6 +142,7 @@ impl Builder {
         self.pending.push((n, parent, at, len, flags));
     }
 
+    #[must_use]
     pub fn finish(mut self) -> Tree {
         let mut tree = std::mem::take(&mut self.tree);
         for (i, rec) in tree.recs.iter_mut().enumerate() {

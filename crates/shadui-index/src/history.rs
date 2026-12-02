@@ -109,6 +109,7 @@ pub struct Paths<'a> {
 }
 
 impl<'a> Paths<'a> {
+    #[must_use]
     pub fn new(tree: &'a Tree, letter: char) -> Self {
         Paths {
             tree,
@@ -214,6 +215,7 @@ fn join(folder: &str, name: &str) -> String {
 }
 
 /// The folder a path is in (`C:\` for what's right in the root).
+#[must_use]
 pub fn parent_of(path: &str) -> &str {
     match path.rsplit_once('\\') {
         // The root keeps its separator.
@@ -627,6 +629,7 @@ impl History {
 
     /// The newest first: what happened since `since` (Unix ms) with `query` in its paths (any case),
     /// at most `max` of it; and whether more matched.
+    #[must_use]
     pub fn find(&self, query: &str, since: i64, max: usize) -> (Vec<&Event>, bool) {
         let query = query.trim().to_lowercase();
         let matches = |e: &&Event| {
@@ -644,18 +647,22 @@ impl History {
     }
 
     /// When the oldest event kept happened.
+    #[must_use]
     pub fn oldest(&self) -> Option<i64> {
         self.events.front().map(|e| e.time)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
+    #[must_use]
     pub fn memory(&self) -> u64 {
         self.bytes as u64
     }
@@ -665,6 +672,7 @@ const MAGIC: &[u8; 8] = b"SHUIHIS\0";
 const FORMAT: u32 = 1;
 
 /// Serializes `history` into bytes ready to be written to disk without holding the history lock.
+#[must_use]
 pub fn encode(history: &History) -> Vec<u8> {
     let mut out = Vec::with_capacity(40 + history.bytes);
     out.extend_from_slice(MAGIC);

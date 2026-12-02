@@ -6,6 +6,7 @@
 use crate::text::is_space;
 
 /// White or near-black text on #rrggbb, whichever reads better (WCAG contrast), as a color token.
+#[must_use]
 pub fn text_on(hex: &str) -> &'static str {
     let units: Vec<u16> = hex.encode_utf16().collect();
     let lum = |c: f64| {

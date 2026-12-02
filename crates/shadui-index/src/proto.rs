@@ -353,6 +353,7 @@ pub struct Hit {
 }
 
 /// FILETIME (100 ns since 1601) to Unix milliseconds.
+#[must_use]
 pub fn unix_ms(filetime: i64) -> i64 {
     if filetime <= 0 {
         0
@@ -479,6 +480,7 @@ pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, DecodeError> {
     Ok(nodes)
 }
 
+#[must_use]
 pub fn encode_growth(previous: &[u64]) -> Vec<u8> {
     previous.iter().flat_map(|v| v.to_le_bytes()).collect()
 }

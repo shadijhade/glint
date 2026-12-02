@@ -425,6 +425,7 @@ const TEXT_NAMES: [&str; 8] = [
 ];
 
 /// The folder's kind (its icon, label and tone), for drawing a folder that isn't an entry (a place, a tab).
+#[must_use]
 pub fn folder_kind() -> &'static Kind {
     &FOLDER
 }
@@ -446,6 +447,7 @@ pub fn kind_of(entry: &FileEntry) -> &'static Kind {
 
 /// The Type column's text, in the interface's language: the kind's label with `%` replaced by the uppercased
 /// extension ("File" without one).
+#[must_use]
 pub fn type_label(entry: &FileEntry) -> String {
     let mut out = String::new();
     push_type_label(entry, &mut out);
@@ -474,17 +476,20 @@ pub fn push_type_label(entry: &FileEntry, out: &mut String) {
 }
 
 /// What the preview pane can show for a file.
+#[must_use]
 #[cfg(test)]
 pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
     kind_of(entry).preview
 }
 
 /// Markdown, which the preview shows as it reads (or as written).
+#[must_use]
 pub fn is_markdown(entry: &FileEntry) -> bool {
     !entry.dir && matches!(entry.ext(), "md" | "markdown" | "mdown" | "mkd" | "mkdn")
 }
 
 /// JSON, YAML and TOML files, which the preview shows as a tree to run jq filters over.
+#[must_use]
 pub fn data_format(entry: &FileEntry) -> Option<DataFormat> {
     if entry.dir {
         return None;
@@ -498,16 +503,19 @@ pub fn data_format(entry: &FileEntry) -> Option<DataFormat> {
 }
 
 /// False for extensions we know nothing about (the preview tries those as text).
+#[must_use]
 pub fn is_known_type(entry: &FileEntry) -> bool {
     !std::ptr::eq(kind_of(entry), &raw const GENERIC)
 }
 
 /// A file's color group on the disk-usage map.
+#[must_use]
 pub fn type_group(entry: &FileEntry) -> &'static TypeGroup {
     kind_of(entry).group
 }
 
 /// Pictures and videos: what a thumbnail in the list's icon column tells apart better than an icon.
+#[must_use]
 pub fn is_picture_or_video(entry: &FileEntry) -> bool {
     if entry.dir {
         return false;
@@ -517,11 +525,13 @@ pub fn is_picture_or_video(entry: &FileEntry) -> bool {
 }
 
 /// A video (by its type), whose tile can be scrubbed.
+#[must_use]
 pub fn is_video_entry(entry: &FileEntry) -> bool {
     !entry.dir && *kind_of(entry).group == G.video
 }
 
 /// Filter string (`ext:png;jpg;...`) for all extensions belonging to `group`.
+#[must_use]
 pub fn group_filter(group: &TypeGroup) -> String {
     if *group == G.other {
         return String::new();

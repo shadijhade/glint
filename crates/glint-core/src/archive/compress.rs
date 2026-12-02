@@ -583,10 +583,11 @@ mod tests {
             tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(Into::into),
         };
-        crate::marks::set_many(vec![(
+        let outcomes = crate::marks::set_many(vec![(
             path.to_string_lossy().into_owned(),
             glint_model::marks::Change::Put(marks),
         )]);
+        assert!(outcomes.iter().all(|outcome| outcome.after.is_ok()), "{outcomes:?}");
     }
 
     fn zip_text(zip: &Path, entry: &str) -> Option<String> {

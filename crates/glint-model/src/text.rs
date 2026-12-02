@@ -12,6 +12,7 @@ use crate::store::SearchOptions;
 
 /// Whether `c` is white space, as [`char::is_whitespace`] says, except that the byte order mark (U+FEFF) is and the
 /// next line character (U+0085) isn't.
+#[must_use]
 pub fn is_space(c: char) -> bool {
     c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace())
 }
@@ -22,6 +23,7 @@ pub fn trim(text: &str) -> &str {
 }
 
 /// Whether `c` ends a line.
+#[must_use]
 pub fn is_line_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
@@ -59,6 +61,7 @@ const LONG_LEAD: usize = 40;
 const TAIL_KEEP: usize = 30;
 
 /// Escapes the characters that mean something in a regular expression (the set `.*+?^${}()|[]\`).
+#[must_use]
 pub fn escape_regex(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

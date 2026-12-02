@@ -22,6 +22,7 @@ pub enum Error {
 }
 
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
+#[must_use]
 pub fn read(path: &Path) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
     let text = path.to_string_lossy();

@@ -40,16 +40,19 @@ pub struct CharDiff {
 
 impl CharDiff {
     /// The old name's text.
+    #[must_use]
     pub fn old_text(&self) -> String {
         self.old.iter().map(|p| p.text.as_str()).collect()
     }
 
     /// The new name's text.
+    #[must_use]
     pub fn new_text(&self) -> String {
         self.new.iter().map(|p| p.text.as_str()).collect()
     }
 
     /// Whether anything is deleted or inserted.
+    #[must_use]
     pub fn changed(&self) -> bool {
         self.old.iter().any(|p| p.edit != Edit::Same) || self.new.iter().any(|p| p.edit != Edit::Same)
     }
@@ -92,6 +95,7 @@ fn clusters(text: &str) -> Vec<&str> {
 }
 
 /// What `old` becomes as `new`, character by character.
+#[must_use]
 pub fn diff(old: &str, new: &str) -> CharDiff {
     let (a, b) = (clusters(old), clusters(new));
     let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();

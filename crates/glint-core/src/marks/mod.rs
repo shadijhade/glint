@@ -172,6 +172,7 @@ fn home_in(path: &str, streams: &dyn Fn(&Path) -> bool) -> Home {
 }
 
 /// Where `path`'s marks would be kept (PLAN 5.4).
+#[must_use]
 pub fn home_of(path: &str) -> Home {
     home_in(path, &caps::has_streams)
 }
@@ -362,22 +363,26 @@ pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, Join
 
 /// Each path's marks, synchronously (the archive writer): `marks_read`'s twin.
 /// A folder's `.glint-marks` is read once a call.
+#[must_use]
 pub fn read_many(paths: &[String]) -> Vec<Marks> {
     real(|w| read_all(paths, w))
 }
 
 /// Changes each path's marks, synchronously: `marks_set`'s and `marks_put`'s twin, one change a path.
 /// A folder's `.glint-marks` is written once a call.
+#[must_use]
 pub fn set_many(items: Vec<(String, Change)>) -> Vec<Outcome> {
     real(|w| work(items, w))
 }
 
 /// An item's marks: its streams', else its line beside it, else the ledger's. None known is no marks.
+#[must_use]
 pub fn read(path: &str) -> Marks {
     real(|w| find(path, w, &Sidecars::default()).0)
 }
 
 /// Whether the item at `path` is what `wanted` asks for (fd's drives, where there is no index).
+#[must_use]
 pub fn matches(path: &str, wanted: &Wanted) -> bool {
     wanted.is_empty() || wanted.accepts(&read(path))
 }

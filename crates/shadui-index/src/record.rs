@@ -264,6 +264,7 @@ pub fn label_text(value: &[u8]) -> Option<String> {
 
 /// A file's comment from its comment stream: the first 4 KB (a character the cut breaks is dropped), line ends
 /// as `\n`, trailing white space trimmed.
+#[must_use]
 pub fn comment_text(value: &[u8]) -> Option<String> {
     let head = value.get(..COMMENT_KEPT).unwrap_or(value);
     // A cut inside a character leaves an incomplete one at the end: it is dropped, not made a U+FFFD.
@@ -309,15 +310,18 @@ pub struct Header {
 }
 
 impl Header {
+    #[must_use]
     pub fn in_use(&self) -> bool {
         self.flags & RECORD_IN_USE != 0
     }
+    #[must_use]
     pub fn dir(&self) -> bool {
         self.flags & RECORD_IS_DIRECTORY != 0
     }
 }
 
 /// The header of a record (fixups already applied), if it is one.
+#[must_use]
 pub fn header(record: &[u8]) -> Option<Header> {
     if record.get(0..4)? != b"FILE" {
         return None;
@@ -379,6 +383,7 @@ pub struct FileName {
 /// Reads a $`FILE_NAME` value. None for a DOS 8.3 alias (the index keeps the long name beside it) and for a value too
 /// short for the name it claims. The alias is told apart before anything is decoded: a drive has millions of them
 /// and each used to cost two heap allocations to be thrown away.
+#[must_use]
 pub fn file_name(value: &[u8]) -> Option<FileName> {
     if value.get(0x41) == Some(&NAMESPACE_DOS) {
         return None;
@@ -497,6 +502,7 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
 }
 
 /// The records an attribute list points to for names and data (the base record's own number excluded).
+#[must_use]
 pub fn extension_records(list: &[u8], base: u64) -> Vec<u64> {
     let mut records = Vec::new();
     let mut at = 0;
@@ -517,6 +523,7 @@ pub fn extension_records(list: &[u8], base: u64) -> Vec<u64> {
 
 /// The unnamed $DATA extents of a record as (first VCN, data size when it's the first extent, runs):
 /// how the $MFT finds itself.
+#[must_use]
 pub fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
     let Some(header) = header(record) else {
         return Vec::new();

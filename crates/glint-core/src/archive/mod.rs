@@ -114,6 +114,7 @@ impl From<io::Error> for Failure {
 }
 
 impl Failure {
+    #[must_use]
     pub fn from_io(e: &io::Error) -> Failure {
         match e.kind() {
             io::ErrorKind::NotFound => Failure::NotFound,
@@ -213,6 +214,7 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
 
 /// Whether Enter opens files with this name like folders (zip, 7z…). A .docx or .jar is a zip too,
 /// but Enter opens it in its app; "Open as archive" looks inside.
+#[must_use]
 pub fn is_archive_name(name: &str) -> bool {
     Format::of(name).is_some()
 }
@@ -229,6 +231,7 @@ pub struct Located {
 /// The archive file on disk that `path` goes into (or is). None for anything else, including a
 /// folder named like an archive. Only parts of the path named like archives (or found to be one by
 /// `sniff`) are looked at on disk, so plain folders cost nothing.
+#[must_use]
 pub fn locate(path: &str) -> Option<Located> {
     let any_sniffed = !state().sniffed.is_empty();
     let mut start = 0;
@@ -286,6 +289,7 @@ fn detect_file(path: &Path) -> Option<Format> {
 /// a 7z, an archive opened with "Open as archive"): reads the first bytes of the deepest file on the
 /// way, and remembers it when it's an archive, so `locate` finds it from then on. True when it is one.
 /// Called only once a path fails as a folder, so plain folders never pay for it.
+#[must_use]
 pub fn sniff(path: &str) -> bool {
     let mut end = path.trim_end_matches(['\\', '/']).len();
     loop {
@@ -310,6 +314,7 @@ pub fn sniff(path: &str) -> bool {
 }
 
 /// Whether `path` is something inside an archive (not the archive file itself).
+#[must_use]
 pub fn is_inside(path: &str) -> bool {
     locate(path).is_some_and(|found| !found.inner.is_empty())
 }
@@ -317,6 +322,7 @@ pub fn is_inside(path: &str) -> bool {
 /// Whether `path` could be inside an archive, told from its names alone, without the disk: a folder on its way is
 /// named like an archive, or some file has been found to be one by its first bytes. [`is_inside`] is the answer;
 /// this says when asking it (which looks at the disk) can be skipped.
+#[must_use]
 pub fn maybe_inside(path: &str) -> bool {
     !state().sniffed.is_empty() || named_inside(path)
 }
@@ -329,6 +335,7 @@ fn named_inside(path: &str) -> bool {
 }
 
 /// Whether files can't be written into `path`: an archive, or a folder in one.
+#[must_use]
 pub fn is_read_only(path: &str) -> bool {
     locate(path).is_some()
 }
@@ -811,6 +818,7 @@ fn parts(path: &str) -> usize {
 
 /// Lists a folder in an archive (or an archive's top) for `fsx::list_folder`. None when `path` doesn't go into an
 /// archive.
+#[must_use]
 pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure>> {
     let found = spot(path)?;
     Some(found.and_then(|mut spot| {
@@ -864,6 +872,7 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure
 
 /// Checks a typed path that goes into an archive: the archive file itself and its folders are
 /// folders. None when it doesn't go into one.
+#[must_use]
 pub fn resolve(path: &str) -> Option<Result<Resolved, Failure>> {
     let found = spot(path)?;
     Some(found.map(|spot| Resolved {
@@ -873,6 +882,7 @@ pub fn resolve(path: &str) -> Option<Result<Resolved, Failure>> {
 }
 
 /// The first `limit` bytes of a file in an archive (and whether there's more), for text previews.
+#[must_use]
 pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), Failure>> {
     if !is_inside(path) {
         return None;
@@ -933,6 +943,7 @@ pub type Sizes = (u64, Vec<(String, u64)>, &'static str);
 
 /// Every subfolder's total, from the archive's own sizes, for `sizes::folder_sizes`. None when
 /// `path` doesn't go into an archive.
+#[must_use]
 pub fn folder_sizes(path: &str) -> Option<Result<Sizes, Failure>> {
     let found = spot(path)?;
     Some(found.and_then(|spot| {
@@ -1032,6 +1043,7 @@ pub type Usage = (Vec<UsageNode>, bool, Format);
 /// together and biggest first, empty ones left out, `depth` levels down. When there are more than
 /// `max_items`, the biggest are kept (with the folders they're in), and the flag says so. Also gives
 /// the archive's format, the engine that answered.
+#[must_use]
 pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, Failure>> {
     let found = spot(path)?;
     Some(found.and_then(|spot| {
@@ -1117,6 +1129,7 @@ pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, Fai
 
 /// For `thumbs`: the temp copy of a file in an archive to make a thumbnail from. None when `path`
 /// isn't in an archive; an error when there's none to make (too big, encrypted…).
+#[must_use]
 pub fn thumbnail_source(path: &str) -> Option<Result<String, Failure>> {
     if !is_inside(path) {
         return None;
@@ -1260,6 +1273,7 @@ pub struct StageProgress {
 
 impl StageProgress {
     /// The whole percent `done` of `total` is, at most 100; 0 while the total isn't known.
+    #[must_use]
     pub fn percent(&self) -> u8 {
         if self.total == 0 {
             return 0;
@@ -1279,6 +1293,7 @@ pub struct ReadProgress {
 
 /// The first read of the archive `path` goes into, while it runs (a compressed tar is read whole to
 /// list it): compressed bytes read of the file's size. None when nothing is being read.
+#[must_use]
 pub fn archive_progress(path: &str) -> Option<ReadProgress> {
     let path = path.to_lowercase();
     let state = state();

@@ -17,6 +17,7 @@ pub const PLACE: &str = "shell:RecycleBinFolder";
 /// restored or deleted for good, not opened or changed where it is.
 const RECYCLED: u32 = 0x0800_0000;
 
+#[must_use]
 pub fn is_place(path: &str) -> bool {
     path.eq_ignore_ascii_case(PLACE)
 }

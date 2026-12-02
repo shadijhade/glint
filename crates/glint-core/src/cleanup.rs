@@ -578,7 +578,7 @@ fn fd_paths(
             found.push(path.to_string());
         }
     }
-    run.child.finish(pid);
+    let _ = run.child.finish(pid);
     run.stopped()?;
     Ok(found)
 }
@@ -596,7 +596,7 @@ fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, Error> {
         let pid = run.child.replace(child);
         let mut json = String::new();
         let _ = stdout.read_to_string(&mut json);
-        run.child.finish(pid);
+        let _ = run.child.finish(pid);
         run.stopped()?;
         let tree = crate::sizes::parse_tree(&json)?;
         // Several paths are children of a "(total)", each by its path as asked; one is the tree itself.

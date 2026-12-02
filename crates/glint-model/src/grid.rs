@@ -22,6 +22,7 @@ pub enum TileSize {
 
 impl TileSize {
     /// The name stored in settings.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             TileSize::Small => "small",
@@ -80,6 +81,7 @@ fn tile_index(size: &str) -> usize {
 }
 
 /// The size `steps` up from `size` (down when negative), as far as the smallest and the biggest.
+#[must_use]
 pub fn zoom_tiles(size: &str, steps: i64) -> TileSize {
     let by = crate::num::usize_from_u64(steps.unsigned_abs());
     let from = tile_index(size);
@@ -107,6 +109,7 @@ pub struct GridTile {
 /// A grid tile at `size`, in pixels for a rem of `rem` pixels: the narrowest it gets (tiles widen to
 /// fill the row), its height, the square its thumbnail or icon fits in, and the grid's side padding.
 /// Its name, size and margins take the same room at every size.
+#[must_use]
 pub fn tile_layout(rem: f32, size: &str) -> GridTile {
     let thumb = rem * TILE_SIZES[tile_index(size)].rem;
     GridTile {
@@ -130,6 +133,7 @@ pub struct Point {
 /// from its top, scrolled part included), in order: in a list, every row it touches; in a grid, the tiles
 /// of its `cols` equal columns, `pad` in from each side of `width`. Pass `cols` 1 (and `width`, `pad` 0)
 /// for a list.
+#[must_use]
 pub fn marquee_hits(
     a: Point,
     b: Point,
@@ -181,6 +185,7 @@ pub fn marquee_hits(
 /// The first and the last line of a list that a marquee touches, its corners `a` and `b` in the list's content
 /// pixels: what [`marquee_hits`] lists for one column, as two numbers, so a pointer moving within the same rows is
 /// told apart without a list made of them. None when it touches none.
+#[must_use]
 pub fn marquee_lines(a: Point, b: Point, count: usize, row_height: f32) -> Option<(usize, usize)> {
     if count == 0 || row_height.is_nan() || row_height <= 0.0 {
         return None;
@@ -202,6 +207,7 @@ pub struct GridLayout {
 /// Where a grid is scrolled to, as a place that outlasts its layout: the first tile of the row at the
 /// top, plus how far into that row it's scrolled. A tab keeps this for when it's shown again.
 /// A layout with no row height has no place: 0.
+#[must_use]
 pub fn place_of(top: f32, at: GridLayout) -> f32 {
     if at.row_height.is_nan() || at.row_height <= 0.0 {
         return 0.0;
@@ -211,6 +217,7 @@ pub fn place_of(top: f32, at: GridLayout) -> f32 {
 }
 
 /// The scroll position of `place` (see `place_of`) in a grid laid out `at`.
+#[must_use]
 pub fn top_of(place: f32, at: GridLayout) -> f32 {
     let first = place.floor();
     ((first / at.cols.max(1) as f32).floor() + place - first) * at.row_height
@@ -220,6 +227,7 @@ pub fn top_of(place: f32, at: GridLayout) -> f32 {
 /// keeps its place: tile `keep` (the focused one, -1 for none) stays about where it was if any of it
 /// was on screen, whole if it fits; otherwise the tiles at the top stay at the top. `top` and `height`
 /// are where the view was scrolled to and how tall it is, `rows` how many rows there are now.
+#[must_use]
 pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: i64) -> f32 {
     let kept = usize::try_from(keep).unwrap_or(0);
     let row = if keep >= 0 {
@@ -243,6 +251,7 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
 /// The thumbnail size to ask for, in device pixels, for a square of `css` pixels at a device pixel ratio
 /// of `dpr`: what the screen shows one to one, so it's sharp (rounded up to a multiple of 4, so a few
 /// sizes cover every text size and scale).
+#[must_use]
 pub fn thumb_step(css: f32, dpr: f32) -> u32 {
     let px = (css * dpr - 0.01).ceil();
     let stepped = (px / 4.0).ceil() * 4.0;
@@ -253,6 +262,7 @@ pub fn thumb_step(css: f32, dpr: f32) -> u32 {
 }
 
 /// How many tiles at least `tile` pixels wide fit across `width`: one at the least.
+#[must_use]
 pub fn grid_columns(width: f32, tile: f32) -> usize {
     if tile.is_nan() || tile <= 0.0 || width.is_nan() {
         return 1;
@@ -264,6 +274,7 @@ pub fn grid_columns(width: f32, tile: f32) -> usize {
 /// focused), with `page` rows on screen; `None` for a key that doesn't move it. Left and Right step through the items
 /// (only in a grid), Up and Down go a row, and Down from above a short last row goes to its last item. Keys have the
 /// DOM's names ("`ArrowDown`", "`PageUp`"...).
+#[must_use]
 pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> Option<usize> {
     if count == 0 {
         return None;

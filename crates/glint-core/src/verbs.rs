@@ -88,6 +88,7 @@ pub use imp::{installed_exe, launch_exe};
 
 /// Whether a double-click on a folder opens it in Glint (its entry is the folders' default): then File Explorer's
 /// callers reach Glint too, an app's "Show in folder" among them.
+#[must_use]
 pub fn folders_open_here() -> bool {
     imp::folders_open_here()
 }
@@ -368,6 +369,7 @@ mod imp {
     /// The exe the entries can run for as long as this copy is installed: the one the setup program
     /// installed, or a Scoop copy's through its `current` link. A portable copy or a dev build has
     /// none, as it could be moved or deleted with nothing to take the entries out.
+    #[must_use]
     pub fn installed_exe() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;
         if crate::installed_by_setup() {

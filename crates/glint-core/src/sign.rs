@@ -51,6 +51,7 @@ fn state_of(status: i32) -> &'static str {
     }
 }
 
+#[must_use]
 pub fn verify(path: &Path) -> Signature {
     imp::verify(path)
 }

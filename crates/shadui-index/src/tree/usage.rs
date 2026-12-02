@@ -89,6 +89,7 @@ impl Tree {
     }
 
     /// The folder at `relative` (below the root, any case, `\` or `/`), if the index has it.
+    #[must_use]
     pub fn resolve(&self, relative: &str) -> Option<u32> {
         let mut dir = ROOT;
         for part in relative.split(['\\', '/']).filter(|p| !p.is_empty()) {
@@ -99,6 +100,7 @@ impl Tree {
     }
 
     /// The folders right inside `dir`, with the total size of each.
+    #[must_use]
     pub fn child_dirs(&self, dir: u32) -> Vec<(String, u64)> {
         self.kids
             .of(dir)
@@ -129,6 +131,7 @@ impl Tree {
 
     /// Every name right inside folder `dir`, files and folders, empty ones too, as a listing of the
     /// folder shows them (NTFS's own records left out): for a folder Windows keeps a user out of.
+    #[must_use]
     pub fn list(&self, dir: u32) -> Vec<u32> {
         const CHUNK: usize = 1 << 14;
         let folders = self.kids.of(dir);
@@ -170,6 +173,7 @@ impl Tree {
     /// How many files and folders are below folder `dir`, all the way down, as a walk of it counts them: a
     /// file with names in more than one place below it once for each, and NTFS's own records left out.
     /// Maintained incrementally in `desc_counts`, so this is an O(1) lookup.
+    #[must_use]
     pub fn count_below(&self, dir: u32) -> (u64, u64) {
         self.desc_counts
             .get(&dir)
@@ -181,6 +185,7 @@ impl Tree {
     /// in; the rest still count in their folders' sizes, and the second value says whether any were
     /// left out. The first item is `dir` itself; then each folder's items follow together, biggest
     /// first, and every folder comes before what's in it.
+    #[must_use]
     pub fn usage(&self, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
         let Some(top) = self.rec(dir).filter(|r| r.used() && r.dir()) else {
             return (Vec::new(), false);

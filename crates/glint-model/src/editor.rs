@@ -8,6 +8,7 @@ use crate::paths::base_name;
 
 /// The arguments that open `path` in the editor at `editor` (its program, as Settings has it), at `line`
 /// (from 1). The file alone for a program whose way of taking a line isn't known, or when `line` is 0.
+#[must_use]
 pub fn editor_args(editor: &str, path: &str, line: u64) -> Vec<String> {
     if line == 0 {
         return vec![path.to_string()];

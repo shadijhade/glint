@@ -188,6 +188,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
 
 /// The zone Windows marked a downloaded file with (3: the internet, 4: restricted sites), if it was;
 /// a mark that can't be read counts as the internet.
+#[must_use]
 pub fn zone_of(path: &Path) -> Option<u32> {
     let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
     Some(parse_zone_identifier(&String::from_utf8_lossy(&bytes)).map_or(3, |z| z.zone_id))
@@ -195,6 +196,7 @@ pub fn zone_of(path: &Path) -> Option<u32> {
 
 /// What Windows marked a downloaded file with: its zone and where it came from. None for a file with no mark
 /// (one made on this PC), or one that can't be read.
+#[must_use]
 pub fn zone_info(path: &Path) -> Option<ZoneIdentifier> {
     let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
     parse_zone_identifier(&String::from_utf8_lossy(&bytes))

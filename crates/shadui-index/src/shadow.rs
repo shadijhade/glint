@@ -23,6 +23,7 @@ pub struct Snapshot {
 }
 
 /// Newest first, each copy once.
+#[must_use]
 pub fn sorted(mut all: Vec<Snapshot>) -> Vec<Snapshot> {
     all.sort_by(|a, b| {
         b.created
@@ -234,6 +235,7 @@ mod imp {
 
     /// Without an administrator: the copies' devices by name, each matched to its drive by serial number
     /// (a copy has its volume's) and dated by the newest entry at its top.
+    #[must_use]
     pub fn probe() -> Vec<Snapshot> {
         let drives: Vec<(u32, String)> = win::fixed_drives()
             .filter_map(|letter| Some((serial(&format!(r"{letter}:\"))?, format!("{letter}:"))))

@@ -204,6 +204,7 @@ fn jpeg_details(bytes: Vec<u8>) -> Option<MediaDetails> {
 
 /// [`media_details`] on the calling thread, without a song's cover: for the aware probes, which run on threads
 /// of their own.
+#[must_use]
 pub fn details_now(path: &Path) -> Option<MediaDetails> {
     details(path, false)
 }

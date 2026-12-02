@@ -274,6 +274,7 @@ fn group_in(
 }
 
 /// The group `entry` falls in. `now` is when the grouping is made (Unix ms, for dates), `size_of` a folder's size.
+#[must_use]
 #[cfg(test)]
 pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Group {
     let bounds = if by == GroupBy::Date {
@@ -318,6 +319,7 @@ fn line_number(n: usize) -> i32 {
 /// `rows` (sorted) grouped `by`: group order first, the sort within each.
 ///
 /// The `rows` are copies of the caller's entries. The list itself uses [`group_order`], which copies nothing.
+#[must_use]
 pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Grouped {
     let GroupedOrder {
         order,

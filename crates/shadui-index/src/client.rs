@@ -853,6 +853,7 @@ pub(crate) fn search_on_until(
 }
 
 /// Whether the service is registered with Windows (running or not).
+#[must_use]
 pub fn installed() -> bool {
     // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
     // temporary that holds it lives until `OpenServiceW` has returned.

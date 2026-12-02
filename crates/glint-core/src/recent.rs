@@ -17,6 +17,7 @@ pub const PLACE: &str = "shell:Recent";
 /// The most it lists: the latest.
 const MOST: usize = 300;
 
+#[must_use]
 pub fn is_place(path: &str) -> bool {
     path.eq_ignore_ascii_case(PLACE)
 }
@@ -49,6 +50,7 @@ fn shortcuts() -> Vec<(PathBuf, i64)> {
 }
 
 /// Whether Windows keeps recently opened items (Recent is empty when it doesn't).
+#[must_use]
 pub fn recent_kept() -> bool {
     kept()
 }
@@ -57,6 +59,7 @@ pub fn recent_kept() -> bool {
 /// can't be read. Asked in an apartment of its own, as the shell wants; a probe lane's thread has COM already (the
 /// multithreaded apartment, which Windows' shortcut object takes), so a selection of shortcuts starts no thread and
 /// no apartment for each.
+#[must_use]
 pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
     if crate::aware::pool::in_mta() {
         return imp::target(shortcut);

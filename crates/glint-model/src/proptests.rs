@@ -101,10 +101,10 @@ proptest! {
         // These only mustn't panic.
         parent_path(&path);
         crumbs(&path);
-        share_root(&path);
-        shadow_root_of(&path);
+        let _ = share_root(&path);
+        let _ = shadow_root_of(&path);
         linked_path(&path, r"C:\docs", r"C:\");
-        droppable(&[path, other.clone()], &other);
+        let _ = droppable(&[path, other.clone()], &other);
     }
 
     #[test]
@@ -147,8 +147,8 @@ proptest! {
 
     #[test]
     fn any_search_can_be_read(query in any_text()) {
-        terms(&query);
-        plain_query(&query);
+        let _ = terms(&query);
+        let _ = plain_query(&query);
         let syntax = ascii_syntax(&query);
         if query.is_ascii() {
             prop_assert_eq!(&syntax, &query);
@@ -169,7 +169,7 @@ proptest! {
         if let Some((rule, doubt)) = synthesize_with_doubt(&[example], &[from.clone(), other.clone()]) {
             prop_assert_eq!(rule.apply(&from, 0), to);
             prop_assert_eq!(doubt.len(), 2);
-            rule.apply(&other, 1);
+            let _ = rule.apply(&other, 1);
         }
     }
 

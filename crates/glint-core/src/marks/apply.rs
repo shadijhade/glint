@@ -567,6 +567,7 @@ fn batch(
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
+#[must_use]
 pub fn apply(plan: &ImportPlan, progress: &Channel<Progress>) -> ImportReport {
     let data = crate::tools::data_dir();
     real(|w| import_in(plan, Some(progress), data.as_deref(), w))
@@ -623,6 +624,7 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
 }
 
 /// The last import whose journal is still kept (30 days), if any.
+#[must_use]
 pub fn last_import() -> Option<LastImport> {
     last_import_in(&crate::tools::data_dir()?)
 }

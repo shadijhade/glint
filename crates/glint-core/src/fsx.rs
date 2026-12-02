@@ -76,6 +76,7 @@ where
         .map_err(|e| e.to_string())?
 }
 
+#[must_use]
 pub fn ms_since(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
 }
@@ -394,6 +395,7 @@ fn link_target(path: &Path) -> Option<String> {
 }
 
 /// On a network share or a mapped network drive: that computer decides who may open what.
+#[must_use]
 pub fn on_other_computer(path: &str) -> bool {
     use windows::Win32::Storage::FileSystem::GetDriveTypeW;
     use windows::core::PCWSTR;
@@ -763,6 +765,7 @@ fn trim_zeros(digits: &[u8]) -> &[u8] {
 }
 
 /// Builds a search result from a path, with metadata when it can still be read.
+#[must_use]
 pub fn entry_for_path(path: &Path, dir_hint: bool) -> Entry {
     let text = path.to_string_lossy();
     let name = path
@@ -1152,6 +1155,7 @@ mod win {
 
     /// Whether `dir` has a folder in it (a hidden or system one only when `hidden`), from its first 512
     /// entries: None when those are all files, or it can't be listed.
+    #[must_use]
     pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
         let pattern = wide(&dir.join("*"));
@@ -1236,12 +1240,14 @@ mod win {
     }
 
     /// Metadata without opening the file (`GetFileAttributesExW`), so it's cheap and never triggers a cloud download.
+    #[must_use]
     pub fn stat(path: &Path) -> Option<Entry> {
         stat_sized(path).map(|(entry, _)| entry)
     }
 
     /// `stat`, and the size Windows gives the item itself: for a folder, which `stat` sizes as 0, its own
     /// entry (its index of names: none for the smallest on NTFS, 4 KB and up for the rest).
+    #[must_use]
     pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
         let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
         let wide = wide(path);
@@ -1472,6 +1478,7 @@ pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<
     .await?
 }
 
+#[must_use]
 #[cfg(test)]
 pub fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
     decode_text_as(bytes, truncated, None)

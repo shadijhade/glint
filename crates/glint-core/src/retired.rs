@@ -246,6 +246,7 @@ pub(crate) fn register_link_handler(classes: &str, exe: &Path) -> std::io::Resul
 }
 
 /// Whether `arg` is a `glint://` link, which an old handler still passes to Glint.
+#[must_use]
 pub fn is_link(arg: &str) -> bool {
     after_prefix(arg, "glint://").is_some()
 }
@@ -257,6 +258,7 @@ pub fn is_link(arg: &str) -> bool {
 ///   left to fill their placeholders in.
 /// - `Glint.exe mcp`, by an AI agent still set up to start the MCP server: it ends with an error instead of opening
 ///   a window each time the agent starts.
+#[must_use]
 pub fn cli() -> Option<i32> {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     match args.iter().map(|arg| arg.to_str()).collect::<Vec<_>>().as_slice() {

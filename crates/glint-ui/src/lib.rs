@@ -61,6 +61,7 @@ pub(crate) mod testing;
 
 /// Starts the app and runs until it quits. Returns the exit code core asked for (0 normally); the caller
 /// (`Glint.exe`) passes it to the process.
+#[must_use]
 pub fn run() -> i32 {
     // One Glint per session: a later launch hands its folders to the running copy and ends here, before any
     // window or GPUI. (Glint.exe has already answered as a worker if it was started as one.)

@@ -14,6 +14,7 @@ impl Tree {
     }
 
     /// Record `n`'s marks, if it has any.
+    #[must_use]
     pub fn marked(&self, n: u32) -> Option<&Marked> {
         self.marks.get(&n)
     }
@@ -26,6 +27,7 @@ impl Tree {
     }
 
     /// Whether record `n` has, for each group, one of its tags (any case).
+    #[must_use]
     pub fn tagged(&self, n: u32, wanted: &[Vec<String>]) -> bool {
         let Some(marked) = self.marks.get(&n) else { return false };
         wanted.iter().all(|any| {
@@ -37,11 +39,13 @@ impl Tree {
     }
 
     /// Every label in the index with how many items have it, most used first.
+    #[must_use]
     pub fn label_counts(&self) -> Vec<(String, u64)> {
         self.counted(|m| if m.label.is_empty() { None } else { Some(&*m.label) })
     }
 
     /// How many items have a comment.
+    #[must_use]
     pub fn comments(&self) -> u64 {
         self.marks
             .iter()
@@ -54,6 +58,7 @@ impl Tree {
     }
 
     /// Every tag in the index, with how many items have it, most used first.
+    #[must_use]
     pub fn tag_counts(&self) -> Vec<(String, u64)> {
         self.counted(|m| Some(&*m.tags))
     }

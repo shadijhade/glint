@@ -84,6 +84,7 @@ where
 /// The files on the clipboard (copied or cut), if any; what extracted copies may not be deleted for. Asked off the
 /// UI thread, so while another app holds the clipboard it is tried again a few times with a moment between: a
 /// clipboard that is busy isn't one with nothing on it.
+#[must_use]
 pub fn clipboard_paths() -> Vec<String> {
     let mut tries = 0;
     loop {

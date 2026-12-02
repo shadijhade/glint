@@ -126,6 +126,7 @@ impl Trouble {
     ];
 
     /// Its word in a listing's error (`ListError::kind`), which the app reads back with [`Trouble::from_kind`].
+    #[must_use]
     pub fn kind(self) -> &'static str {
         match self {
             Trouble::SignIn => "share-sign-in",
@@ -142,6 +143,7 @@ impl Trouble {
         }
     }
 
+    #[must_use]
     pub fn from_kind(kind: &str) -> Option<Trouble> {
         Self::ALL.iter().copied().find(|t| t.kind() == kind)
     }
@@ -156,6 +158,7 @@ impl Trouble {
 }
 
 /// What Windows' answer `code` (a Win32 error, or the NTSTATUS some SMB answers come as) says about a share.
+#[must_use]
 pub fn trouble_of(code: u32) -> Option<Trouble> {
     Some(match code {
         // ERROR_LOGON_FAILURE, ERROR_INVALID_PASSWORD, ERROR_BAD_USERNAME, ERROR_NOT_AUTHENTICATED,
@@ -179,6 +182,7 @@ pub fn trouble_of(code: u32) -> Option<Trouble> {
 
 /// Windows 11 24H2 or later, which requires SMB signing by default and signs in as a guest on no edition: the folder
 /// view says so when a server lets in guests only or doesn't sign.
+#[must_use]
 pub fn strict_windows() -> bool {
     windows_version::OsVersion::current().build >= 26100
 }
@@ -192,6 +196,7 @@ fn unanswered(code: u32) -> bool {
 
 /// The share a path is on (`\\server\share`, as the path spells it); None for a path that isn't on one, a server
 /// on its own included, and for this PC's `\\?\` and `\\.\` paths and WSL's.
+#[must_use]
 pub fn share_of(path: &str) -> Option<String> {
     let rest = path.strip_prefix("\\\\")?;
     let mut parts = rest.split('\\');
@@ -221,6 +226,7 @@ pub fn address(typed: &str) -> Option<String> {
 }
 
 /// The server of a share or a path on one (`nas` for `\\nas\photos\a`).
+#[must_use]
 pub fn server_of(share: &str) -> &str {
     share.trim_start_matches('\\').split('\\').next().unwrap_or(share)
 }
@@ -417,6 +423,7 @@ pub fn test(connection: &Connection, password: &str) -> Result<String, TestError
 
 /// What Glint says when Windows answered `code` to signing in to (or opening) `share`; a server that doesn't answer
 /// is asked once more (a quick knock) to tell asleep from not found.
+#[must_use]
 pub fn refusal(share: &str, code: u32) -> Refusal {
     let (server, name) = (server_of(share), name_of(share));
     let trouble = trouble_of(code);
@@ -462,6 +469,7 @@ fn message_of(code: u32) -> String {
 
 /// Why Windows wouldn't list `path` (its error `code`), when it's on a share or names a server: the trouble the
 /// folder view can help with, or None to say it as before.
+#[must_use]
 pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
     let share = share_of(path).or_else(|| path.strip_prefix(r"\\").map(|_| format!(r"\\{}\", server_of(path))))?;
     // A folder that isn't there (anymore) and the like keep their own words.
@@ -608,6 +616,7 @@ fn literal(ip: Ipv6Addr, zone: u32) -> String {
 
 /// Other names of `server` that Windows' SMB client takes for another server, and that lead to the same one: the
 /// addresses its name has, IPv4 first. Nothing for an address (it has no other name Glint can be sure of).
+#[must_use]
 pub fn aliases(server: &str) -> Vec<String> {
     if ip_of(server).is_some() {
         return Vec::new();
@@ -782,6 +791,7 @@ fn knock(server: &str) -> Knock {
 /// Before Glint opens `path`: when it's on a server noted before that hasn't answered in the last minute, knocks
 /// (a second at most) and says it's asleep when nothing answers, instead of waiting on Windows' half-minute try.
 /// None when it answered, or isn't a server Glint knows.
+#[must_use]
 pub fn asleep(path: &str) -> Option<Refusal> {
     if !path.starts_with(r"\\") || path.starts_with(r"\\?\") || path.starts_with(r"\\.\") {
         return None;
@@ -824,6 +834,7 @@ static SILENT: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default
 const SILENT_FOR: Duration = Duration::from_secs(5);
 
 /// Whether `server` answers now, for the folder view to open a share there as soon as it does.
+#[must_use]
 pub fn answers(server: &str) -> bool {
     matches!(knock(server), Knock::Answered)
 }
@@ -857,6 +868,7 @@ pub fn wake(server: &str) -> Result<(), WakeError> {
 }
 
 /// A Wake-on-LAN packet: six 0xFF bytes, then the network card's address sixteen times.
+#[must_use]
 pub fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
     let mut packet = [0xFF; 102];
     for copy in packet[6..].as_chunks_mut::<6>().0 {

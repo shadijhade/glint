@@ -49,26 +49,31 @@ impl<V> Default for OrderedMap<V> {
 
 impl<V> OrderedMap<V> {
     /// An empty map.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// How many entries there are.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether there are none.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// The value under `key`.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&V> {
         self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
     /// Whether `key` is there.
+    #[must_use]
     pub fn contains_key(&self, key: &str) -> bool {
         self.entries.iter().any(|(k, _)| k == key)
     }
@@ -232,6 +237,7 @@ pub struct Workspace {
 
 /// A workspace's name as it is kept: the words with single spaces between them, at most
 /// [`LONGEST_WORKSPACE_NAME`] characters.
+#[must_use]
 pub fn clean_workspace_name(name: &str) -> String {
     clean_name(name, LONGEST_WORKSPACE_NAME)
 }
@@ -241,6 +247,7 @@ pub const LONGEST_PIN_NAME: usize = 60;
 
 /// A pinned place's name in the sidebar as it is kept: the words with single spaces between them, at most
 /// [`LONGEST_PIN_NAME`] characters.
+#[must_use]
 pub fn clean_pin_name(name: &str) -> String {
     clean_name(name, LONGEST_PIN_NAME)
 }
@@ -837,12 +844,14 @@ pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
 
 /// The state kept in `text`, with defaults for what it lacks. Text that isn't a saved state, or one of another
 /// version, gives the defaults.
+#[must_use]
 pub fn load_persisted(text: &str) -> AppState {
     parse_persisted(text).unwrap_or_default()
 }
 
 /// [`load_persisted`] that says whether `text` was a saved state of this version with a state in it: None for
 /// anything else. One parse of the text, so a caller that must know which it was doesn't read it twice.
+#[must_use]
 pub fn parse_persisted(text: &str) -> Option<AppState> {
     let PersistedIn {
         state: Some(mut state),
@@ -946,6 +955,7 @@ impl AppState {
     }
 
     /// The workspace with this id.
+    #[must_use]
     pub fn workspace(&self, id: &str) -> Option<&Workspace> {
         self.workspaces.iter().find(|w| w.id == id && !w.id.is_empty())
     }

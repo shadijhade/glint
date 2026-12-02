@@ -15,6 +15,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// The names of the apps that have the file open, each once, in the order Windows lists them. `Some(empty)`
 /// means nobody has it open; `None` that Windows couldn't be asked.
+#[must_use]
 pub fn locked_by(path: &Path) -> Option<Vec<String>> {
     let report = crate::locks::who_locks_now(&[path.to_path_buf()]).ok()?;
     let mut names: Vec<String> = Vec::new();
@@ -27,6 +28,7 @@ pub fn locked_by(path: &Path) -> Option<Vec<String>> {
 }
 
 /// Whether any app has any of these files open, in one question. `None` when Windows couldn't be asked.
+#[must_use]
 pub fn any_locked(paths: &[PathBuf]) -> Option<bool> {
     Some(!crate::locks::who_locks_now(paths).ok()?.processes.is_empty())
 }
@@ -74,6 +76,7 @@ pub fn sums(path: &Path, want: SumsWant, most: u64, stop: &AtomicBool) -> Option
 /// The folder an archive at `path` was extracted to: the one beside it that has its name (`foo.zip` and `foo`; for
 /// `foo.tar.gz` too, `foo`), as Extract here makes it. `Some(None)` when there is no such folder; `None` for a
 /// path with no name or no folder to look in.
+#[must_use]
 pub fn extracted(path: &Path) -> Option<Option<String>> {
     let (parent, stem) = (path.parent()?, path.file_stem()?.to_string_lossy());
     let stem = match stem
@@ -92,6 +95,7 @@ pub fn extracted(path: &Path) -> Option<Option<String>> {
 
 /// A picture's or video's size and a video's or song's length, as the media reader has them (zero for what it
 /// doesn't say). `None` when it says none of the three.
+#[must_use]
 pub fn media(path: &Path) -> Option<Media> {
     let details = crate::media::details_now(path)?;
     if details.width.is_none() && details.height.is_none() && details.duration.is_none() {
@@ -172,6 +176,7 @@ pub fn text(path: &Path, stop: &AtomicBool) -> Option<Text> {
 /// The reader's calls are waited on, which Windows allows only in the multithreaded apartment. The probe lanes'
 /// threads are in it already (`pool::begin_thread`), so there the work runs where it is; any other thread (a
 /// lane that couldn't be made, a test) gets a scoped thread of its own, as ocr.rs does.
+#[must_use]
 pub fn pages(path: &Path) -> Option<u32> {
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::core::HSTRING;
@@ -214,6 +219,7 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
 }
 
 /// Where a shortcut points.
+#[must_use]
 pub fn target(path: &Path) -> Option<String> {
     crate::recent::link_target(path).filter(|t| !t.is_empty())
 }

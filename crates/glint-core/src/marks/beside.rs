@@ -30,6 +30,7 @@ pub struct IndexedBeside {
 }
 
 impl IndexedBeside {
+    #[must_use]
     pub fn from_beside(beside: Beside) -> Self {
         let mut index = HashMap::with_capacity(beside.lines.len());
         for (i, line) in beside.lines.iter().enumerate() {
@@ -39,6 +40,7 @@ impl IndexedBeside {
     }
 
     /// O(1) case-insensitive lookup, using a stack buffer for ASCII filenames to avoid heap allocations.
+    #[must_use]
     pub fn line(&self, name: &str) -> Option<&Line> {
         let idx = if name.is_ascii() && name.len() <= 256 {
             let mut buf = [0u8; 256];
@@ -61,6 +63,7 @@ pub fn read_indexed(folder: &Path) -> Option<IndexedBeside> {
 }
 
 /// The folder's `.glint-marks` as it reads; None when there is none (or it can't be opened).
+#[must_use]
 pub fn read(folder: &Path) -> Option<Beside> {
     let mut bytes = Vec::new();
     let file = std::fs::File::open(folder.join(BESIDE_NAME)).ok()?;
@@ -77,6 +80,7 @@ fn same_name(a: &str, b: &str) -> bool {
 }
 
 /// The line for the item named `name` (names alike in `to_lowercase()` are one).
+#[must_use]
 pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
     beside.lines.iter().find(|l| same_name(&l.name, name))
 }
@@ -181,6 +185,7 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
 
 /// How many items of `folder` have their marks in its `.glint-marks` though the drive keeps streams: what
 /// the pane's head offers to move into the files. 0 where there is no such file or the drive keeps none.
+#[must_use]
 pub fn waiting_in(folder: &Path) -> u64 {
     waiting(folder).len() as u64
 }

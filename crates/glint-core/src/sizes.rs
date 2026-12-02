@@ -86,6 +86,7 @@ const WORKER_ARG: &str = "--sizes-worker";
 /// the app starts (main.rs). A process rather than a thread because the crate's walk can't be stopped part
 /// way, and a process can: a run no longer wanted (another folder, Stop, a closed tab) ends with it
 /// (`proc::Slot`), however big the drive. Its author's suggestion (KSXGitHub/parallel-disk-usage#461).
+#[must_use]
 pub fn worker() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
     if args.next().as_deref() != Some(OsStr::new(WORKER_ARG)) {

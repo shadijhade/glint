@@ -79,6 +79,7 @@ pub(super) fn trim_zeros(digits: &[u8]) -> &[u8] {
 }
 
 /// Names in natural order, ties by the name as written (code point order, as the core's sort does).
+#[must_use]
 pub fn by_name(a: &FileEntry, b: &FileEntry) -> Ordering {
     natural_compare(&a.lower, &b.lower).then_with(|| a.name.cmp(&b.name))
 }
@@ -107,6 +108,7 @@ pub struct MarkReads<'a, 'f> {
 /// Sorts for display. `presorted` entries already come folders-first in name order (listings sort in Rust), so
 /// the default view costs nothing (the vector comes back as it is) and ties keep name order. `size_of` lets
 /// folders sort by their calculated size.
+#[must_use]
 pub fn sort_entries<'a, 'f: 'a>(
     mut entries: Vec<FileEntry>,
     sort: Sort,

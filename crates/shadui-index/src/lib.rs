@@ -52,12 +52,14 @@ mod volume;
 mod win;
 
 /// Windows as a bug report names it, e.g. "Windows 11 Home 25H2 (build 26300)".
+#[must_use]
 #[cfg(windows)]
 pub fn windows_version() -> String {
     win::windows_version()
 }
 
 /// The service's log, in LocalSystem's profile (administrators can open it).
+#[must_use]
 #[cfg(windows)]
 pub fn log_path() -> Option<std::path::PathBuf> {
     win::data_dir().ok().map(|dir| dir.join("service.log"))

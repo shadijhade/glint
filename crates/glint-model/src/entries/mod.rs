@@ -76,6 +76,7 @@ pub const NO_EXT: u16 = u16::MAX;
 
 /// Where the extension of a lowercased name starts: after its last dot, unless the dot starts the name
 /// (".gitignore") or the entry is a folder. `NO_EXT` when there is none or the offset doesn't fit.
+#[must_use]
 pub fn ext_start(lower: &str, dir: bool) -> u16 {
     match lower.rfind('.') {
         Some(dot) if !dir && dot > 0 => u16::try_from(dot + 1).ok().filter(|&at| at != NO_EXT).unwrap_or(NO_EXT),
@@ -104,6 +105,7 @@ pub struct FileEntry {
 
 impl FileEntry {
     /// Lowercased extension without the dot; "" for folders and names without one. (A slice of `lower`.)
+    #[must_use]
     pub fn ext(&self) -> &str {
         self.lower.get(usize::from(self.ext_at)..).unwrap_or("")
     }
@@ -122,6 +124,7 @@ pub struct RawEntry {
 }
 
 /// Fills in path, lower and ext. The raw entry's strings move into the result, so nothing is copied.
+#[must_use]
 pub fn with_details(raw: RawEntry, dir: &str) -> FileEntry {
     let path = raw.path.unwrap_or_else(|| join_path(dir, &raw.name));
     let lower = raw.name.to_lowercase();
@@ -157,42 +160,50 @@ pub struct InArchive {
 }
 
 /// An archive file (on disk or in another archive) Enter opens like a folder: a zip, a 7z...
+#[must_use]
 pub fn is_archive_file(e: &FileEntry) -> bool {
     !e.dir && is_browsed_ext(e.ext())
 }
 
 /// A file that's an archive by another name (a .docx, a .jar...): Enter opens it in its app, "Open as archive"
 /// looks inside.
+#[must_use]
 pub fn is_browsable(e: &FileEntry) -> bool {
     !e.dir && is_on_request_ext(e.ext())
 }
 
 /// Something inside an archive: read-only, and extracted to be opened or copied.
+#[must_use]
 pub fn is_archived(e: &FileEntry) -> bool {
     e.attrs & attr::IN_ARCHIVE != 0
 }
 
 /// Listed from the index, in a folder Windows keeps closed to this account: read-only, and it can't be opened.
+#[must_use]
 pub fn is_closed(e: &FileEntry) -> bool {
     e.attrs & attr::CLOSED != 0
 }
 
 /// In the Recycle Bin: restored, or deleted for good, but not opened or changed where it is.
+#[must_use]
 pub fn is_recycled(e: &FileEntry) -> bool {
     e.attrs & attr::RECYCLED != 0
 }
 
 /// In an archive, but can't be extracted: password-protected, or compressed in a way Glint can't read.
+#[must_use]
 pub fn is_locked(e: &FileEntry) -> bool {
     e.attrs & (attr::ENCRYPTED | attr::UNREADABLE) != 0
 }
 
 /// Hidden (the Windows attribute).
+#[must_use]
 pub fn is_hidden(e: &FileEntry) -> bool {
     e.attrs & attr::HIDDEN != 0
 }
 
 /// OneDrive-style placeholders: reading them would start a download.
+#[must_use]
 pub fn is_online_only(e: &FileEntry) -> bool {
     e.attrs & (attr::OFFLINE | attr::RECALL_ON_OPEN | attr::RECALL_ON_DATA_ACCESS) != 0
 }
@@ -208,6 +219,7 @@ pub enum CloudState {
 }
 
 /// The cloud state of an entry, or `None` when it isn't a cloud file.
+#[must_use]
 pub fn cloud_state(e: &FileEntry) -> Option<CloudState> {
     if e.attrs & attr::CLOUD_PENDING != 0 {
         return Some(CloudState::Pending);
@@ -231,6 +243,7 @@ pub fn cloud_state(e: &FileEntry) -> Option<CloudState> {
 }
 
 /// In a cloud-synced folder (OneDrive...): synced, on its way, or kept on this device or only online.
+#[must_use]
 pub fn is_cloud_file(e: &FileEntry) -> bool {
     cloud_state(e).is_some()
 }
@@ -248,6 +261,7 @@ pub enum DiffStatus {
 
 /// Compares an item in one pane with the matching name in the other pane (`other`). Allows a 2-second timestamp
 /// tolerance for FAT/archive rounding when sizes match.
+#[must_use]
 pub fn compare_entries(
     own: &FileEntry,
     other: Option<&FileEntry>,

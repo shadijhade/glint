@@ -16,6 +16,7 @@ pub struct Label {
 }
 
 /// The labels Glint starts with: 0.16's color tags (glint-ui's `COLOR_TAGS`), which are also XYplorer's seven.
+#[must_use]
 pub fn default_labels() -> Vec<Label> {
     [
         ("Red", 0x00ef_4444),
@@ -36,6 +37,7 @@ pub fn default_labels() -> Vec<Label> {
 }
 
 /// The label a file's `name` means, with its place in `labels`: by its name or one it `was`, in any case.
+#[must_use]
 pub fn label_of<'a>(labels: &'a [Label], name: &str) -> Option<(usize, &'a Label)> {
     let want = name.trim();
     if want.is_empty() {
@@ -115,6 +117,7 @@ pub struct Shown {
 
 /// What a row draws: the label, or for a file without one the first of its tags that names a label (a 0.16
 /// color tag, then not drawn again among the tags), and the tags.
+#[must_use]
 pub fn shown(labels: &[Label], marks: &Marks) -> Shown {
     if let Some(l) = &marks.label {
         let found = label_of(labels, l);
@@ -144,6 +147,7 @@ pub fn shown(labels: &[Label], marks: &Marks) -> Shown {
 
 /// What a file's marks are written as the next time they are written: tidy, a 0.16 color tag made
 /// the label, and an old name of a label made its new name. A label this PC lacks stays as the file says it.
+#[must_use]
 pub fn settled(labels: &[Label], marks: &Marks) -> Marks {
     let mut m = super::tidy(marks);
     match m.label.clone() {

@@ -668,7 +668,7 @@ pub fn stream_search(
 
         // Surface real failures (e.g. an invalid regex); per-file errors are silenced by --no-messages.
         let errors = stderr_reader.join().unwrap_or_default();
-        search.finish(pid);
+        let _ = search.finish(pid);
         if total_matches == 0 && !errors.trim().is_empty() {
             emit(TextSaid::Error(errors.trim().to_string()));
         }
@@ -680,6 +680,7 @@ pub fn stream_search(
 /// Whether the setup program installed this copy (it leaves `uninstall.exe` next to the app; the Scoop
 /// manifest deletes the one 7-Zip extracts). Only those update themselves: a Scoop or portable copy, or
 /// a dev build, is updated by whatever put it there, so the app just links to the new release.
+#[must_use]
 #[cfg(desktop)]
 pub fn installed_by_setup() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())
@@ -705,6 +706,7 @@ pub fn package_family() -> Option<&'static str> {
         .as_deref()
 }
 
+#[must_use]
 pub fn packaged() -> bool {
     package_family().is_some()
 }
@@ -725,6 +727,7 @@ pub fn store_package() -> Option<&'static str> {
 
 /// Whether the Microsoft Store keeps this copy up to date (see `package_family`): then the app doesn't
 /// look for updates itself.
+#[must_use]
 pub fn store_copy() -> bool {
     packaged()
 }

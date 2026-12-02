@@ -15,6 +15,7 @@ pub enum MomentSource {
 
 impl MomentSource {
     /// Short human-readable badge text for the source.
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             MomentSource::VssShadow => "Windows Restore",
@@ -123,6 +124,7 @@ fn delta_rank(delta: &EntryDelta) -> u8 {
 }
 
 /// Returns `(deleted, modified, unchanged)` counts for a moment's diffed entries.
+#[must_use]
 pub fn summarize_entries(entries: &[TimeEntry]) -> (usize, usize, usize) {
     let (mut deleted, mut modified, mut unchanged) = (0usize, 0usize, 0usize);
     for entry in entries {
@@ -137,6 +139,7 @@ pub fn summarize_entries(entries: &[TimeEntry]) -> (usize, usize, usize) {
 }
 
 /// Sorts [`Moment`]s newest-first and deduplicates identical `(source, id)` entries.
+#[must_use]
 pub fn merge_moments(mut moments: Vec<Moment>) -> Vec<Moment> {
     moments.sort_by(|a, b| b.timestamp_ms.cmp(&a.timestamp_ms).then_with(|| a.id.cmp(&b.id)));
     let mut seen: HashSet<(MomentSource, String)> = HashSet::with_capacity(moments.len());

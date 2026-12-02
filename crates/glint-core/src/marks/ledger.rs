@@ -79,6 +79,7 @@ fn parent_key(path: &str) -> String {
 
 impl Ledger {
     /// Reads the file (at most `LEDGER_MAX_BYTES`, `read_ledger`). No file, or one that doesn't read: empty.
+    #[must_use]
     pub fn open(path: Option<PathBuf>) -> Ledger {
         let mut ledger = Ledger {
             path,
@@ -157,6 +158,7 @@ impl Ledger {
     }
 
     /// Whether a line waits for an item right inside `folder`, in any case: no scan of the lines.
+    #[must_use]
     pub fn waits_in(&self, folder: &str) -> bool {
         self.away > 0
             && self
@@ -174,11 +176,13 @@ impl Ledger {
     }
 
     /// How many lines wait for their item (`Why::Away`).
+    #[must_use]
     pub fn away(&self) -> usize {
         self.away
     }
 
     /// The waiting lines whose item is right inside `folder`, in any case.
+    #[must_use]
     pub fn away_in(&self, folder: &str) -> Vec<Line> {
         if !self.waits_in(folder) {
             return Vec::new();
@@ -192,6 +196,7 @@ impl Ledger {
     }
 
     /// The line for `path`, in any case.
+    #[must_use]
     pub fn get(&self, path: &str) -> Option<&Line> {
         self.lines.get(&path_key(path))
     }
@@ -285,6 +290,7 @@ impl Ledger {
         self.lines.values()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
     }

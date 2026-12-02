@@ -56,6 +56,7 @@ pub struct Meta {
 
 impl Meta {
     /// Nothing read of a file of this size and date.
+    #[must_use]
     pub fn new(size: u64, modified: i64) -> Self {
         Self {
             size,
@@ -70,6 +71,7 @@ impl Meta {
     }
 
     /// Where it was taken, as degrees.
+    #[must_use]
     pub fn place(&self) -> Option<[f64; 2]> {
         (self.flags & F_GEO != 0 && self.lat != NO_COORD && self.lon != NO_COORD)
             .then(|| [f64::from(self.lat) / 1e6, f64::from(self.lon) / 1e6])
@@ -87,6 +89,7 @@ impl Meta {
     }
 
     /// Whether this record still describes a file of this size and date.
+    #[must_use]
     pub fn is_of(&self, size: u64, modified: i64) -> bool {
         self.size == size && self.modified == modified
     }
@@ -96,6 +99,7 @@ impl Meta {
 pub type Records = HashMap<String, Meta>;
 
 /// The file's bytes: the header, then each record (path length, path, then its numbers), all little-endian.
+#[must_use]
 pub fn encode(records: &Records) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + records.len() * 80);
     out.extend_from_slice(MAGIC);
@@ -143,6 +147,7 @@ impl<'a> Reader<'a> {
 
 /// The records in a file's bytes. None when it is not this layout (another file, or another version); a file cut
 /// short gives the records before the cut, since each is checked against its file when used.
+#[must_use]
 pub fn decode(bytes: &[u8]) -> Option<Records> {
     if bytes.get(..MAGIC.len())? != MAGIC {
         return None;
@@ -180,6 +185,7 @@ pub fn decode(bytes: &[u8]) -> Option<Records> {
 }
 
 /// The cache's file in `dir`.
+#[must_use]
 pub fn file_in(dir: &Path) -> PathBuf {
     dir.join("gallery-meta.bin")
 }
@@ -255,6 +261,7 @@ pub fn remove_old(dir: &Path) {
 
 /// The records in `dir`'s cache file, with the old JSON files' folded in. The second value is true when old files
 /// were found: the caller should save soon so they can go.
+#[must_use]
 pub fn load(dir: &Path) -> (Records, bool) {
     let mut records = std::fs::read(file_in(dir))
         .ok()

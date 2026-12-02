@@ -65,6 +65,7 @@ pub fn remote_secret_delete(id: &str) {
 }
 
 /// Whether a connection has a secret kept.
+#[must_use]
 pub fn remote_secret_saved(id: &str) -> bool {
     secrets::read(id).is_some()
 }

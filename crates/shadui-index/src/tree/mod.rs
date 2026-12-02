@@ -81,6 +81,7 @@ impl Default for Rec {
 }
 
 impl Rec {
+    #[must_use]
     pub fn new(size: u64, modified: i64, attrs: u32, first_link: u32, seq: u16, flags: u16) -> Rec {
         let mut rec = Rec {
             modified,
@@ -93,14 +94,17 @@ impl Rec {
         rec.set_flags(flags);
         rec
     }
+    #[must_use]
     pub fn used(&self) -> bool {
         self.flags() & REC_USED != 0
     }
+    #[must_use]
     pub fn dir(&self) -> bool {
         self.flags() & REC_DIR != 0
     }
     /// Files: bytes in the unnamed data stream. Folders: everything below them, every hard link counted
     /// where it is (as Explorer and pdu count them).
+    #[must_use]
     pub fn size(&self) -> u64 {
         self.size_seq & MAX_SIZE
     }
@@ -108,6 +112,7 @@ impl Rec {
         self.size_seq = self.size_seq & !MAX_SIZE | size.min(MAX_SIZE);
     }
     /// Bumped by NTFS whenever the record is reused for another file.
+    #[must_use]
     pub fn seq(&self) -> u16 {
         (self.size_seq >> 48) as u16
     }
@@ -115,6 +120,7 @@ impl Rec {
         self.size_seq = self.size_seq & MAX_SIZE | u64::from(seq) << 48;
     }
     /// `FILE_ATTRIBUTE`_* bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
+    #[must_use]
     pub fn attrs(&self) -> u32 {
         self.attrs_flags & ATTRS
     }
@@ -122,6 +128,7 @@ impl Rec {
         self.attrs_flags = self.attrs_flags & !ATTRS | attrs & ATTRS;
     }
     /// `REC_USED` and `REC_DIR`.
+    #[must_use]
     pub fn flags(&self) -> u16 {
         (self.attrs_flags >> 30) as u16
     }
@@ -168,10 +175,12 @@ pub struct RecordState {
 }
 
 /// Splits a 64-bit file reference into the record number and its sequence number.
+#[must_use]
 pub fn split_ref(reference: u64) -> (u64, u16) {
     (reference & 0xFFFF_FFFF_FFFF, (reference >> 48) as u16)
 }
 
+#[must_use]
 pub fn make_ref(number: u32, seq: u16) -> u64 {
     u64::from(number) | u64::from(seq) << 48
 }
@@ -320,14 +329,17 @@ impl Tree {
         }
     }
 
+    #[must_use]
     pub fn rec(&self, n: u32) -> Option<&Rec> {
         self.recs.get(n as usize)
     }
 
+    #[must_use]
     pub fn link(&self, id: u32) -> &Link {
         &self.links[id as usize]
     }
 
+    #[must_use]
     pub fn record_count(&self) -> usize {
         self.recs.len()
     }
@@ -345,6 +357,7 @@ impl Tree {
     }
 
     /// The record's name after link `id`, NONE after its last.
+    #[must_use]
     pub fn next_name(&self, id: u32) -> u32 {
         self.next_names.get(&id).copied().unwrap_or(NONE)
     }
@@ -358,6 +371,7 @@ impl Tree {
     }
 
     /// A folder's parent folder (NONE for the root or a record with no name).
+    #[must_use]
     pub fn parent(&self, n: u32) -> u32 {
         match self.recs.get(n as usize) {
             Some(r) if n != ROOT && r.first_link != NONE => self.links[r.first_link as usize].parent,
@@ -762,6 +776,7 @@ impl Tree {
         depths
     }
 
+    #[must_use]
     pub fn stats(&self) -> TreeStats {
         TreeStats {
             files: self.files,

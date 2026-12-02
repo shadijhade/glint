@@ -15,6 +15,7 @@ impl Slot {
     }
 
     /// Stops whatever is running and tracks `child` instead; returns its pid.
+    #[must_use]
     pub fn replace(&self, child: Child) -> u32 {
         let pid = child.id();
         if let Some(old) = self.lock().replace(child) {
@@ -56,6 +57,7 @@ impl Slot {
 
     /// Reaps `pid` after it ended on its own, with its exit status. None if it was stopped or
     /// replaced instead.
+    #[must_use]
     pub fn finish(&self, pid: u32) -> Option<std::process::ExitStatus> {
         let mut current = self.lock();
         let mut child = current.take_if(|child| child.id() == pid)?;
@@ -74,6 +76,7 @@ impl Lanes {
     }
 
     /// The lane's slot, made on first use.
+    #[must_use]
     pub fn slot(&self, lane: &str) -> Slot {
         self.lock().entry(lane.to_string()).or_default().clone()
     }
@@ -180,6 +183,7 @@ pub enum Origin {
 /// ask often. A copy found is looked at (one check) before it's given again; a program that wasn't found is
 /// looked for again after [`NOT_FOUND_FOR`] (one installed outside Glint turns up), and at once after Glint
 /// installs or removes a tool ([`forget_locations`]).
+#[must_use]
 pub fn locate(name: &str) -> Option<(PathBuf, Origin)> {
     let key = name.to_ascii_lowercase();
     let kept = located().get(&key).cloned();

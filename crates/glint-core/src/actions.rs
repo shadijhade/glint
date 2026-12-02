@@ -135,6 +135,7 @@ impl Job {
 }
 
 /// A name Windows takes for a file or a folder (`suffix` may be empty).
+#[must_use]
 pub fn valid_name(name: &str, empty: bool) -> bool {
     (empty || !name.trim().is_empty())
         && !name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|'])
@@ -552,6 +553,7 @@ pub fn hide(folder: &Path) {
 }
 
 /// `path`'s name with another extension (`ext` without the dot), in `folder`.
+#[must_use]
 pub fn renamed(folder: &Path, path: &Path, ext: &str) -> PathBuf {
     let stem = path
         .file_stem()

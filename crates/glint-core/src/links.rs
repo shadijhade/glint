@@ -108,6 +108,7 @@ pub async fn undo_links(paths: Vec<PathBuf>) -> Result<(), Error> {
 }
 
 /// The synchronous work of [`paste_as_links`].
+#[must_use]
 pub fn make_links(sources: &[PathBuf], dest: &Path) -> Report {
     let mut report = Report::default();
     for source in sources {

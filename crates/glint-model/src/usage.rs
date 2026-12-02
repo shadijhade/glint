@@ -164,6 +164,7 @@ impl UsageMap {
 impl std::error::Error for UsageError {}
 
 /// Whether node `i` is a folder (it has the directory bit).
+#[must_use]
 pub fn is_folder(map: &UsageMap, i: usize) -> bool {
     map.attrs.get(i).is_some_and(|a| a & attr::DIRECTORY != 0)
 }
@@ -204,6 +205,7 @@ fn ancestors(map: &UsageMap, i: usize) -> impl Iterator<Item = usize> + '_ {
 }
 
 /// How much item `i` grew since the mark (all of it, if it wasn't there); 0 for a file written since.
+#[must_use]
 pub fn grew_by(map: &UsageMap, i: usize) -> f64 {
     let now = size_at(map, i);
     let then = map
@@ -222,6 +224,7 @@ pub fn grew_by(map: &UsageMap, i: usize) -> f64 {
 
 /// Where most of the growth went: the deepest folders that grew by at least 5% of what the folder mapped grew and that
 /// no folder in them holds 70% of. Biggest first, at most `max`.
+#[must_use]
 pub fn growth_leaders(map: &UsageMap, max: usize) -> Vec<usize> {
     let total = grew_by(map, 0);
     if map.growth.is_none() || total <= 0.0 {
@@ -257,6 +260,7 @@ pub fn growth_leaders(map: &UsageMap, max: usize) -> Vec<usize> {
 }
 
 /// Every node as a file-list entry (the folder mapped first), for selection, menus and Quick Look.
+#[must_use]
 pub fn usage_entries(map: &UsageMap) -> Vec<FileEntry> {
     (0..map.count)
         .map(|i| {
@@ -471,6 +475,7 @@ impl Placer<'_> {
 }
 
 /// Lays the map out in a `width` × `height` box (CSS pixels).
+#[must_use]
 pub fn layout_usage(map: &UsageMap, width: f64, height: f64) -> UsageLayout {
     let n = map.count;
     let layout = UsageLayout {
@@ -517,6 +522,7 @@ pub struct Hit {
 
 /// What's under a point: the innermost item, and whether the point is on its frame's smaller items.
 /// `layout` must be the layout of `map`.
+#[must_use]
 pub fn hit_test(map: &UsageMap, layout: &UsageLayout, x: f64, y: f64) -> Option<Hit> {
     if map.count == 0 || layout.kind.len() < map.count || !inside(layout, 0, x, y) {
         return None;
@@ -635,6 +641,7 @@ pub fn prune_usage<'a, S: BuildHasher>(map: &'a UsageMap, gone: &HashSet<String,
 
 /// The part of `map` below its folder `node`, as a map of that folder (one level shallower).
 /// `None` when `node` is not a node of the map.
+#[must_use]
 pub fn sub_usage(map: &UsageMap, node: usize) -> Option<UsageMap> {
     if node >= map.count {
         return None;

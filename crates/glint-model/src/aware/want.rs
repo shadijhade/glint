@@ -66,6 +66,7 @@ fn on_a_drive(path: &str) -> bool {
 }
 
 /// What is worth asking about `entry`: nothing for what isn't a plain file or folder on one of this PC's drives.
+#[must_use]
 pub fn want_for(entry: &FileEntry) -> Want {
     if is_archived(entry) || is_recycled(entry) || is_closed(entry) || is_online_only(entry) || !on_a_drive(&entry.path)
     {

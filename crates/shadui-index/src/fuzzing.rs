@@ -66,6 +66,7 @@ pub fn mft_record(data: &[u8]) {
 pub const SCAN_RECORD: usize = 1024;
 
 /// The record number [`mft_scan`] gives its `i`th record: the root first, then the first records that are files'.
+#[must_use]
 #[cfg(windows)]
 pub fn scan_number(i: usize) -> u32 {
     if i == 0 {

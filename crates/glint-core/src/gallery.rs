@@ -29,6 +29,7 @@ const KINDS: &[&str] = &[
     "3gp", "3g2", "mkv", "webm", "avi", "wmv", "mpg", "mpeg", "m2ts", "mts",
 ];
 
+#[must_use]
 pub fn is_place(path: &str) -> bool {
     path.eq_ignore_ascii_case(PLACE)
 }

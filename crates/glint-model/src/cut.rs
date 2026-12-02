@@ -21,6 +21,7 @@ impl Cut for str {
 }
 
 /// What follows `prefix` in `text`, when it starts with it in any ASCII case.
+#[must_use]
 pub fn after_prefix<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let (start, rest) = text.split_at_checked(prefix.len())?;
     start.eq_ignore_ascii_case(prefix).then_some(rest)

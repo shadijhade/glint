@@ -45,6 +45,7 @@ pub enum Failure {
 
 impl Failure {
     /// The process exit code: what failed << 16, with the Windows error for anything else.
+    #[must_use]
     pub fn exit_code(&self) -> i32 {
         match self {
             Failure::NotAFolder => 2 << 16,
@@ -55,6 +56,7 @@ impl Failure {
     }
 
     /// Back from an exit code.
+    #[must_use]
     pub fn from_exit_code(code: u32) -> Failure {
         match code >> 16 {
             2 => Failure::NotAFolder,

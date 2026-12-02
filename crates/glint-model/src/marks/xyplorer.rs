@@ -294,6 +294,7 @@ pub fn write(items: &[XyItem], labels: &[Label]) -> Vec<u8> {
 
 /// What one item brings: its label by XYplorer's name, its tags, its comment with line breaks, and,
 /// when `extras`, its extra fields as tags and comment lines.
+#[must_use]
 pub fn marks_of(file: &XyFile, item: &XyItem, extras: bool) -> Marks {
     let label = (item.label as usize)
         .checked_sub(1)

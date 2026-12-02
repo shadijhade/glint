@@ -388,6 +388,7 @@ pub fn queue_answer(id: u64, answer: &str, all: bool) -> Result<(), Error> {
     Ok(())
 }
 
+#[must_use]
 pub fn queue_jobs() -> Vec<JobView> {
     queue().jobs.iter().map(|j| j.view().clone()).collect()
 }

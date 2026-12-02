@@ -15,6 +15,7 @@ pub const THIS_PC: &str = "";
 /// of their own (recycle.rs).
 pub const RECYCLE_BIN: &str = "shell:RecycleBinFolder";
 /// Whether `path` is the Recycle Bin (any case).
+#[must_use]
 pub fn is_recycle_bin(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:recyclebinfolder")
 }
@@ -23,6 +24,7 @@ pub fn is_recycle_bin(path: &str) -> bool {
 /// path (recent.rs).
 pub const RECENT: &str = "shell:Recent";
 /// Whether `path` is Recent (any case).
+#[must_use]
 pub fn is_recent(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:recent")
 }
@@ -31,6 +33,7 @@ pub fn is_recent(path: &str) -> bool {
 /// (gallery.rs).
 pub const GALLERY: &str = "shell:Gallery";
 /// Whether `path` is the Gallery (any case).
+#[must_use]
 pub fn is_gallery(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:gallery")
 }
@@ -38,6 +41,7 @@ pub fn is_gallery(path: &str) -> bool {
 /// On another computer: a share or a folder in one (`\\nas\photos\2024`), or a server's list of shares (`\\nas`).
 /// Not `\\?\` and `\\.\` paths (this PC's long paths, devices and shadow copies), nor WSL's (`\\wsl.localhost\…`,
 /// `\\wsl$\…`), which are on this PC.
+#[must_use]
 pub fn is_network_path(path: &str) -> bool {
     let Some(rest) = path.strip_prefix("\\\\") else {
         return false;
@@ -52,6 +56,7 @@ pub fn is_network_path(path: &str) -> bool {
 
 /// A share's server and name: `\\nas\photos` (with or without a closing backslash) gives `("nas", "photos")`. None
 /// for anything else: a folder in a share, a server on its own, a drive.
+#[must_use]
 pub fn share_root(path: &str) -> Option<(&str, &str)> {
     if !is_network_path(path) {
         return None;
@@ -100,11 +105,13 @@ fn is_shadow_root(path: &str) -> bool {
 
 /// Whether `path` is in a shadow copy (Windows' earlier state of a drive: previous versions, versions.rs),
 /// read-only.
+#[must_use]
 pub fn is_shadow_path(path: &str) -> bool {
     shadow_match(path).is_some()
 }
 
 /// A shadow copy's top, with its closing backslash ("" for any other path).
+#[must_use]
 pub fn shadow_root_of(path: &str) -> String {
     match shadow_match(path) {
         Some((end, _)) => format!("{}\\", path.get(..end).unwrap_or("")),
@@ -150,6 +157,7 @@ pub fn shadow_name(path: &str) -> String {
 
 /// A folder on this PC (on disk, or in an archive) rather than This PC, the Recycle Bin, Recent or the Gallery:
 /// what's in it has its path, for other tools too.
+#[must_use]
 pub fn is_folder_path(path: &str) -> bool {
     path != THIS_PC && !is_recycle_bin(path) && !is_recent(path) && !is_gallery(path)
 }
@@ -164,6 +172,7 @@ fn trim_separators(path: &str) -> &str {
 }
 
 /// In an archive (or the archive itself), by its names: read-only, and not on disk for other tools.
+#[must_use]
 pub fn in_archive_path(path: &str) -> bool {
     crate::archives::archive_in_path(path)
 }
@@ -259,16 +268,19 @@ pub fn parent_path(path: &str) -> String {
 }
 
 /// What a path is filed under: without the separators at its end, in lower case.
+#[must_use]
 pub fn path_key(path: &str) -> String {
     trim_separators(path).to_lowercase()
 }
 
 /// Same location, ignoring case and a trailing separator (Windows paths are case-insensitive).
+#[must_use]
 pub fn same_path(a: &str, b: &str) -> bool {
     path_key(a) == path_key(b)
 }
 
 /// The drive ("C:") or share ("\\server\share") a path is on ("" for any other path).
+#[must_use]
 pub fn volume_of(path: &str) -> &str {
     let b = path.as_bytes();
     if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
@@ -290,6 +302,7 @@ pub fn volume_of(path: &str) -> &str {
 }
 
 /// The bytes of `text` with its `%XX` escapes decoded. A `%` that isn't followed by two hexadecimal digits stays.
+#[must_use]
 pub fn percent_decode(text: &str) -> Vec<u8> {
     let digit = |byte: &u8| char::from(*byte).to_digit(16).and_then(|d| u8::try_from(d).ok());
     let mut out = Vec::with_capacity(text.len());
@@ -523,6 +536,7 @@ fn split_server(path: &str) -> Option<(&str, &str)> {
 
 /// Of `paths`, those a drop on `dest` would do something with: not already in it, nor it or a folder
 /// above it.
+#[must_use]
 pub fn droppable(paths: &[String], dest: &str) -> Vec<String> {
     let dest_lower = dest.to_lowercase();
     let below = |p: &str| dest_lower.starts_with(&format!("{}\\", trim_separators(p).to_lowercase()));
@@ -540,6 +554,7 @@ const COMPOUND_EXTENSION_ENDS: [&str; 5] = ["gz", "zst", "xz", "bz2", "lz4"];
 /// with no extension (a dot at the very start, ".gitignore", starts the name rather than an extension). A
 /// compressed tar keeps both parts as its extension ("backup.tar.gz" starts at ".tar.gz", not at ".gz"). The one
 /// place that says what a name's extension is, for the rename box's selection and the batch rename.
+#[must_use]
 pub fn extension_start(name: &str, dir: bool) -> Option<usize> {
     if dir {
         return None;
@@ -560,6 +575,7 @@ pub fn extension_start(name: &str, dir: bool) -> Option<usize> {
 }
 
 /// A name and its extension, without its dot (see [`extension_start`]).
+#[must_use]
 pub fn split_extension(name: &str, dir: bool) -> (&str, &str) {
     extension_start(name, dir)
         .and_then(|dot| name.split_at_checked(dot))

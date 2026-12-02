@@ -27,6 +27,7 @@ const LOOK: usize = 256 * 1024;
 
 /// Decodes `bytes` as the text they are. `truncated` says they're only the start of the file (a
 /// character cut at the end then isn't an error).
+#[must_use]
 pub fn decode(bytes: &[u8], truncated: bool) -> Decoded {
     if let Some((encoding, bom)) = Encoding::for_bom(bytes) {
         let (text, _) = encoding.decode_without_bom_handling(&bytes[bom..]);
@@ -75,6 +76,7 @@ pub fn decode(bytes: &[u8], truncated: bool) -> Decoded {
 }
 
 /// Decodes `bytes` as `label` says (an encoding's name), for choosing another than the guess.
+#[must_use]
 pub fn decode_as(bytes: &[u8], label: &str) -> Option<String> {
     let encoding = Encoding::for_label(label.as_bytes())?;
     let (bom_encoding, bom) = Encoding::for_bom(bytes).unwrap_or((encoding, 0));

@@ -5,16 +5,19 @@ use crate::num;
 use crate::query::fold;
 
 impl Tree {
+    #[must_use]
     pub fn name_bytes(&self, id: u32) -> &[u8] {
         let link = &self.links[id as usize];
         &self.names[link.name as usize..link.name as usize + link.len as usize]
     }
 
+    #[must_use]
     pub fn name(&self, id: u32) -> &str {
         std::str::from_utf8(self.name_bytes(id)).unwrap_or_default()
     }
 
     /// The lowercase name, kept only for names that aren't ASCII.
+    #[must_use]
     pub fn folded(&self, id: u32) -> Option<&[u8]> {
         Tree::folded_in(&self.names, &self.links[id as usize])
     }
@@ -52,6 +55,7 @@ impl Tree {
     }
 
     /// Whether the name arena has enough dead bytes to be worth compacting.
+    #[must_use]
     pub fn needs_compact(&self) -> bool {
         self.garbage >= 1 << 20 && self.garbage >= self.names.len() / 2
     }

@@ -20,6 +20,7 @@ pub enum Algo {
 
 impl Algo {
     /// As a person writes it.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Algo::Md5 => "MD5",
@@ -31,6 +32,7 @@ impl Algo {
     }
 
     /// How many hexadecimal characters its checksum has.
+    #[must_use]
     pub fn hex_len(self) -> usize {
         match self {
             Algo::Md5 => 32,
@@ -51,6 +53,7 @@ pub struct CopiedHash {
 impl CopiedHash {
     /// The ways it could have been made, from its length: 32 characters is MD5, 40 SHA-1, 128 SHA-512, and 64
     /// SHA-256 or BLAKE3 (a file that matches either is said to match it).
+    #[must_use]
     pub fn candidates(&self) -> &'static [Algo] {
         match self.hex.len() {
             32 => &[Algo::Md5],
@@ -62,6 +65,7 @@ impl CopiedHash {
     }
 
     /// The checksums of a file worth making to compare it with this one: none when no candidate can be made.
+    #[must_use]
     pub fn sums_wanted(&self) -> SumsWant {
         let mut want = SumsWant::default();
         for algo in self.candidates() {
@@ -79,6 +83,7 @@ impl CopiedHash {
 
 /// The checksum on the clipboard, when the text is one: a single line whose first word is 32, 40, 64 or 128
 /// hexadecimal characters (what `sha256sum` and `certutil` print, with or without the file's name after it).
+#[must_use]
 pub fn copied_hash(text: &str) -> Option<CopiedHash> {
     let text = text.trim();
     if text.is_empty() || text.len() > 512 || text.contains(['\n', '\r']) {
@@ -142,6 +147,7 @@ impl SumsWant {
     }
 
     /// Nothing is wanted.
+    #[must_use]
     pub fn is_empty(self) -> bool {
         self == SumsWant::default()
     }
@@ -178,6 +184,7 @@ impl Sums {
     }
 
     /// The checksum made with `algo`, if it was.
+    #[must_use]
     pub fn get(&self, algo: Algo) -> Option<&str> {
         match algo {
             Algo::Md5 => self.md5.as_deref(),
@@ -200,6 +207,7 @@ pub enum Verdict {
 }
 
 /// What `sums` says about `copied`: None until the file's checksums of every way it could have been made are in.
+#[must_use]
 pub fn verdict(sums: &Sums, copied: &CopiedHash) -> Option<Verdict> {
     let ways = copied.candidates();
     let likeliest = *ways.first()?;

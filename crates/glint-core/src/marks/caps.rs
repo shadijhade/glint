@@ -2,6 +2,7 @@
 //! named streams (`GetVolumeInformationByHandleW`'s `FILE_NAMED_STREAMS`).
 
 /// Whether the volume `path` is on keeps named streams; false when it can't be asked.
+#[must_use]
 pub fn has_streams(path: &std::path::Path) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;

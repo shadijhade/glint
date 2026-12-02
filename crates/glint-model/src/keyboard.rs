@@ -81,6 +81,7 @@ fn term_of(term: &str) -> Cow<'_, str> {
 
 /// `query` with its filters' syntax as ASCII (see the module's notes). The words between the filters, and the
 /// spaces, are as typed, but for the quotes (`“ ”` become `"`) and the ideographic space (a space).
+#[must_use]
 pub fn ascii_syntax(query: &str) -> Cow<'_, str> {
     if !may_need(query) {
         return Cow::Borrowed(query);
@@ -146,6 +147,7 @@ fn by_color<'a>(word: &str, labels: &[&'a str]) -> Option<&'a str> {
 
 /// `query` with each `label:` name that is a color word of another language than the label's own replaced by the
 /// label's name (`labels`: Settings' labels' names). Expects ASCII syntax ([`ascii_syntax`]).
+#[must_use]
 pub fn label_names<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
     let lower = query.to_lowercase();
     if !(lower.contains("label:") || lower.contains("lbl:")) || labels.is_empty() {
@@ -201,6 +203,7 @@ pub fn label_names<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
 }
 
 /// What `query` means as typed on any keyboard: [`ascii_syntax`], then [`label_names`].
+#[must_use]
 pub fn as_meant<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
     match ascii_syntax(query) {
         Cow::Borrowed(same) => label_names(same, labels),

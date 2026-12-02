@@ -16,6 +16,7 @@ pub const BROWSED_OWN: [&str; 15] = [
 ];
 
 /// Whether Enter opens a file with this extension (no dot, any case) like a folder. Covers `BROWSED`.
+#[must_use]
 pub fn is_browsed_ext(ext: &str) -> bool {
     let lower = ext.to_ascii_lowercase();
     BROWSED_OWN.contains(&lower.as_str()) || IMAGES_BROWSED.contains(&lower.as_str())
@@ -69,6 +70,7 @@ pub const ON_REQUEST_OWN: [&str; 38] = [
 ];
 
 /// Whether a file with this extension (no dot, any case) is an archive by another name. Covers `ON_REQUEST`.
+#[must_use]
 pub fn is_on_request_ext(ext: &str) -> bool {
     let lower = ext.to_ascii_lowercase();
     ON_REQUEST_OWN.contains(&lower.as_str()) || IMAGES_ON_REQUEST.contains(&lower.as_str())
@@ -77,6 +79,7 @@ pub fn is_on_request_ext(ext: &str) -> bool {
 /// Whether `path` goes into an archive, by its names: a dot, one of the extensions of `BROWSED` or `ON_REQUEST` (any
 /// case), and then a separator or the end. Every `.` is tried, and what follows it up to the next separator must be
 /// exactly one of the extensions (so ".tar.gz" counts through its ".gz", and ".zipper" does not).
+#[must_use]
 pub fn archive_in_path(path: &str) -> bool {
     path.split(['\\', '/']).any(|segment| {
         segment.match_indices('.').any(|(at, _)| {
@@ -89,6 +92,7 @@ pub fn archive_in_path(path: &str) -> bool {
 
 /// Whether an error from an archive asks for its password: password-protected, or the one given doesn't
 /// open it.
+#[must_use]
 pub fn needs_password(error: &str) -> bool {
     let lower = error.to_ascii_lowercase();
     lower.contains("password-protected") || lower.contains("password doesn't open")

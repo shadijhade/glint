@@ -151,6 +151,7 @@ impl FolderScan {
 impl Tree {
     /// Every name below `search.scope` that matches, in index order; close matches (a matcher with
     /// typos allowed) the closest first.
+    #[must_use]
     pub fn search(&self, search: &Search) -> Vec<u32> {
         self.search_until(search, &|| false)
     }
@@ -384,6 +385,7 @@ impl Tree {
     /// that is the first word typed (`word`, folded) or whose stem is, then one that starts with it, then
     /// one with a word that does, then any other, then close matches by their typos; each a little
     /// behind when it's in Windows' own folders or a cache, and when it's hidden; then the shorter path.
+    #[must_use]
     pub fn rank(&self, found: &[u32], search: &Search, word: &[u8], max: usize) -> Vec<Rank> {
         self.rank_impl(found.len(), |i| (found[i], None), Some(search), word, max, &|| false)
     }

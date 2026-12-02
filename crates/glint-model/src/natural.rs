@@ -8,6 +8,7 @@ use std::cmp::Ordering;
 /// A name's key (`lower` is lowercase; ASCII letters are lowercased here too, so an ASCII name needn't be copied
 /// first): each digit run becomes '0', its length, then its digits without leading zeros. Since digits are the
 /// only bytes from '0' to '9', a run still sorts against other characters exactly where a digit would.
+#[must_use]
 pub fn natural_key(lower: &str) -> Vec<u8> {
     let mut key = Vec::with_capacity(lower.len() + 4);
     natural_key_into(lower, &mut key);
@@ -51,6 +52,7 @@ pub fn natural_key_into(lower: &str, key: &mut Vec<u8>) {
 
 /// A key's first 32 bytes (zero-padded) as four numbers: comparing them settles nearly every comparison, even among
 /// names that share a long start, such as WinSxS's, without touching the key.
+#[must_use]
 pub fn head(key: &[u8]) -> [u64; 4] {
     let mut bytes = [0u8; 32];
     let n = key.len().min(32);
@@ -98,6 +100,7 @@ impl NameKeys {
     }
 
     /// How the `a`th and the `b`th name compare in natural order.
+    #[must_use]
     pub fn compare(&self, a: usize, b: usize) -> Ordering {
         let (Some(a), Some(b)) = (self.items.get(a), self.items.get(b)) else {
             return Ordering::Equal;

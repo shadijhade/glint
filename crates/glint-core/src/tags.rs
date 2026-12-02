@@ -32,6 +32,7 @@ fn stream_of(path: &Path) -> PathBuf {
 }
 
 /// A file's tags (none when it has no tags stream, or it can't be read).
+#[must_use]
 pub fn read(path: &Path) -> Vec<String> {
     let Ok(file) = fs::File::open(stream_of(path)) else {
         return Vec::new();

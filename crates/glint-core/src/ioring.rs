@@ -37,11 +37,13 @@ pub struct Got {
 const BATCH: usize = 128;
 
 /// Reads every file's slices through an I/O ring; None where Windows has none.
+#[must_use]
 pub fn read_many(asks: &[Ask]) -> Option<Vec<Option<Got>>> {
     read_many_opts(asks, true)
 }
 
 /// Reads every file's slices through a thread-reused I/O ring; skips `GetFileInformationByHandle` when `!want_id`.
+#[must_use]
 pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     let api = ring_api()?;
     let cached = RING

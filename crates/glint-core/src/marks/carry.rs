@@ -75,6 +75,7 @@ pub fn carry_one(source: &str, destination: &str, moved: bool) {
 }
 
 /// The marks of an original about to be recycled (or otherwise replaced), to hand to `given`.
+#[must_use]
 pub fn taken(original: &str) -> Marks {
     real(|w| find(original, w, &Sidecars::default()).0)
 }

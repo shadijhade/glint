@@ -55,6 +55,7 @@ fn has_drive_letter(s: &str) -> bool {
 
 /// Links a Markdown preview may follow: anchors within the file, web and e-mail addresses, and paths.
 /// Returns the link trimmed, or `None` when it goes nowhere (a script, data or file URL, or nothing at all).
+#[must_use]
 pub fn safe_href(href: &str) -> Option<&str> {
     let value = trim(href);
     if value.is_empty() {

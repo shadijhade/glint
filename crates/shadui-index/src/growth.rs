@@ -80,16 +80,19 @@ pub struct Growth {
 
 impl Growth {
     /// Whether marks are kept (once the first is taken).
+    #[must_use]
     pub fn tracking(&self) -> bool {
         !self.marks.is_empty()
     }
 
     /// The mark that started the day in progress.
+    #[must_use]
     pub fn last(&self) -> Option<Mark> {
         self.marks.last().copied()
     }
 
     /// Every mark kept, oldest first, for the drive's total over time.
+    #[must_use]
     pub fn marks(&self) -> &[Mark] {
         &self.marks
     }
@@ -160,6 +163,7 @@ impl Growth {
 
     /// The mark folders can be compared with that's closest to `since` (Unix ms); the earlier of two
     /// as close.
+    #[must_use]
     pub fn closest(&self, since: i64) -> Option<Mark> {
         self.marks
             .iter()
@@ -169,12 +173,14 @@ impl Growth {
     }
 
     /// The oldest mark folders can be compared with.
+    #[must_use]
     pub fn oldest(&self) -> Option<Mark> {
         self.marks.iter().find(|m| m.epoch >= self.horizon).copied()
     }
 
     /// How big folder `rec` (now `seq`, `now` bytes) was at the mark of `epoch`: None if it wasn't
     /// there.
+    #[must_use]
     pub fn then(&self, rec: u32, seq: u16, epoch: u16, now: u64) -> Option<u64> {
         // The first note after that mark tells; with none, nothing changed since.
         let at = self.notes.partition_point(|n| (n.rec, n.epoch) < (rec, epoch));
@@ -231,6 +237,7 @@ impl Growth {
         })
     }
 
+    #[must_use]
     pub fn memory(&self) -> u64 {
         (self.notes.capacity() * size_of::<Note>()
             + self.current.capacity() * 20

@@ -262,6 +262,7 @@ impl Found {
 
 /// What plain words in the box mean as filters, or `None` when they read as names: nothing recognized,
 /// or the box holds filters, quotes or wildcards already.
+#[must_use]
 pub fn plain_query(text: &str) -> Option<Plain> {
     plain_query_with(text, &[])
 }

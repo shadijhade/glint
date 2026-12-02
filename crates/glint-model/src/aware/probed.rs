@@ -199,6 +199,7 @@ impl Want {
     }
 
     /// Nothing is asked for.
+    #[must_use]
     pub fn is_empty(self) -> bool {
         self == Want::default()
     }

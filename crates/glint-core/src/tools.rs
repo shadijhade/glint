@@ -231,10 +231,12 @@ pub static TOOLS: &[Tool] = &[
     },
 ];
 
+#[must_use]
 pub fn get(id: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.id == id)
 }
 
+#[must_use]
 pub fn by_exe(exe: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.exe.eq_ignore_ascii_case(exe))
 }

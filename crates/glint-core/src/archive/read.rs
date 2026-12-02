@@ -94,6 +94,7 @@ const ZIP_INSIDE: [&str; 36] = [
 impl Format {
     /// What a name claims, by its extension. Every folder listed asks for every part of its path, so
     /// no copy of the name is made.
+    #[must_use]
     pub fn claimed(name: &str) -> Option<(Format, Claim)> {
         let (stem, ext) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty())?;
         let is = |e: &str| ext.eq_ignore_ascii_case(e);
@@ -139,6 +140,7 @@ impl Format {
     }
 
     /// What Enter opens like a folder, by the name.
+    #[must_use]
     pub fn of(name: &str) -> Option<Format> {
         Format::claimed(name)
             .filter(|&(_, claim)| claim == Claim::Browse)
@@ -147,6 +149,7 @@ impl Format {
 
     /// What a file is, by its first bytes, whatever it's called. A compressed stream is taken for a
     /// single file until opening it shows whether it unpacks to a tar (`stream::kind_of`).
+    #[must_use]
     pub fn detect(head: &[u8]) -> Option<Format> {
         if head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") {
             Some(Format::Zip)
@@ -165,6 +168,7 @@ impl Format {
         }
     }
 
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Format::Zip => "zip",

@@ -193,6 +193,7 @@ fn read_items<'a>(
 }
 
 /// A .glint-marks's text, read as far as it can be.
+#[must_use]
 pub fn read_beside(text: &str) -> Beside {
     let (text, mut refused) = capped(text, BESIDE_MAX_BYTES);
     let mut it = nonempty(text).peekable();
@@ -254,6 +255,7 @@ fn lines_text(lines: &[Line], key: &str) -> String {
 }
 
 /// The text of a .glint-marks: the first line, then the lines sorted by name.
+#[must_use]
 pub fn write_beside(b: &Beside) -> String {
     let body = lines_text(&b.lines, "name");
     if body.is_empty() {
@@ -263,6 +265,7 @@ pub fn write_beside(b: &Beside) -> String {
 }
 
 /// The ledger's text, read as far as it can be.
+#[must_use]
 pub fn read_ledger(text: &str) -> Vec<Line> {
     let (text, mut refused) = capped(text, LEDGER_MAX_BYTES);
     let mut it = nonempty(text).peekable();
@@ -273,6 +276,7 @@ pub fn read_ledger(text: &str) -> Vec<Line> {
 }
 
 /// The ledger's text: one line per item, by path.
+#[must_use]
 pub fn write_ledger(lines: &[Line]) -> String {
     let body = lines_text(lines, "path");
     if body.is_empty() {
@@ -322,6 +326,7 @@ pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
 }
 
 /// The text of a Glint export.
+#[must_use]
 pub fn write_export(export: &Export) -> String {
     let labels = serde_json::to_string(&export.labels).unwrap_or_else(|_| "[]".into());
     format!(
@@ -332,6 +337,7 @@ pub fn write_export(export: &Export) -> String {
 
 /// One item's marks as a line of text for the clipboard (Copy marks): the line a `.glint-marks` would hold
 /// for it, so that what is copied can be read, kept and pasted back. Empty when there are no marks.
+#[must_use]
 pub fn clip_text(name: &str, marks: &Marks) -> String {
     let one = Beside {
         version: 1,
@@ -346,6 +352,7 @@ pub fn clip_text(name: &str, marks: &Marks) -> String {
 }
 
 /// The marks in a line [`clip_text`] made (Paste marks); None when the text is not such a line or holds no marks.
+#[must_use]
 pub fn clip_marks(text: &str) -> Option<Marks> {
     let line = text.lines().find(|l| !l.trim().is_empty())?;
     read_beside(line)

@@ -11,6 +11,7 @@
 use crate::num;
 
 /// Splits a query into terms; "double quotes" keep spaces in one term.
+#[must_use]
 pub fn terms(query: &str) -> Vec<String> {
     let mut terms = Vec::new();
     let mut current = String::new();
@@ -33,6 +34,7 @@ pub fn terms(query: &str) -> Vec<String> {
 }
 
 /// The lowercase form names and terms are compared in.
+#[must_use]
 pub fn fold(text: &str) -> String {
     text.to_lowercase()
 }
@@ -53,6 +55,7 @@ pub struct Glob {
 }
 
 impl Glob {
+    #[must_use]
     pub fn new(pattern: &str) -> Self {
         let tokens = fold(pattern)
             .chars()
@@ -66,6 +69,7 @@ impl Glob {
     }
 
     /// `name` is the name as stored; `folded` its lowercase form, given when the name isn't ASCII.
+    #[must_use]
     pub fn matches(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
         glob(&self.tokens, folded.unwrap_or(name))
     }
@@ -163,6 +167,7 @@ fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
 
 /// How many edits a word of a search for close matches may be from a name's: one from 4 letters, two
 /// from 8 (as search engines allow typos); a shorter word must be there as typed.
+#[must_use]
 pub fn edits(letters: usize) -> u8 {
     match letters {
         0..=3 => 0,
@@ -456,6 +461,7 @@ struct PathTerm {
 
 /// Whether a query term matches against the item's path rather than its base name alone: any term
 /// containing a path separator (`\` or `/`) or starting with `path:`.
+#[must_use]
 pub fn is_path_term(term: &str) -> bool {
     term.contains(['\\', '/']) || after_path_key(term).is_some()
 }
@@ -468,6 +474,7 @@ fn after_path_key(term: &str) -> Option<&str> {
 
 /// Normalizes a path term (`/` to `\`, strips `path:` and `\\?\`, collapses duplicate slashes, and
 /// trims a trailing backslash below the root); leaves plain name terms unchanged.
+#[must_use]
 pub fn clean_term(term: &str) -> String {
     if !is_path_term(term) {
         return term.to_string();
@@ -514,12 +521,14 @@ pub struct NameMatcher {
 
 impl NameMatcher {
     /// None when the query has no terms.
+    #[must_use]
     pub fn new(query: &str) -> Option<Self> {
         let matcher = NameMatcher::from_terms(terms(query));
         (!matcher.terms.is_empty() || !matcher.paths.is_empty()).then_some(matcher)
     }
 
     /// Every term must match; with none, every name does (a query of filters only).
+    #[must_use]
     pub fn from_terms(raw_terms: Vec<String>) -> Self {
         let mut terms = Vec::new();
         let mut paths = Vec::new();
@@ -568,6 +577,7 @@ impl NameMatcher {
     /// The same terms with typos allowed: each word of 4 letters or more may be an edit or two from
     /// the start of a word of the name (see `edits`); globs, numbers and shorter words match as typed.
     /// None when no word is long enough to have typos looked for.
+    #[must_use]
     pub fn near(raw_terms: Vec<String>) -> Option<Self> {
         let mut near = false;
         let mut terms = Vec::new();
@@ -594,16 +604,19 @@ impl NameMatcher {
     }
 
     /// Whether this looks for close matches rather than the terms as typed.
+    #[must_use]
     pub fn is_near(&self) -> bool {
         self.near
     }
 
     /// Whether the query includes any path terms (`\` / `/` or `path:`).
+    #[must_use]
     pub fn has_paths(&self) -> bool {
         !self.paths.is_empty()
     }
 
     /// Whether drive `letter` satisfies any drive prefixes in the query's path terms.
+    #[must_use]
     pub fn wants_drive(&self, letter: char) -> bool {
         let upper = letter.to_ascii_uppercase();
         self.paths.iter().all(|p| p.drive.is_none_or(|d| d == upper))
@@ -611,6 +624,7 @@ impl NameMatcher {
 
     /// Whether `path` (with non-ASCII characters folded to lowercase and `\` separators) matches all
     /// path terms in the query.
+    #[must_use]
     pub fn matches_path(&self, path: &[u8]) -> bool {
         self.paths.iter().all(|p| match &p.term {
             Term::Contains { folded: needle, .. } => contains_ascii(path, needle.as_bytes()),
@@ -620,16 +634,19 @@ impl NameMatcher {
     }
 
     /// `name` is the name as stored; `folded` its lowercase form, given when the name isn't ASCII.
+    #[must_use]
     pub fn matches(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
         self.distance(name, folded).is_some() && (self.paths.is_empty() || self.matches_path(folded.unwrap_or(name)))
     }
 
     /// Matches both name terms against `(name, folded)` and path terms against `path`.
+    #[must_use]
     pub fn matches_in(&self, name: &[u8], folded: Option<&[u8]>, path: &[u8]) -> bool {
         self.distance(name, folded).is_some() && self.matches_path(path)
     }
 
     /// How many edits away the name is, when it matches (0 for terms matched as typed).
+    #[must_use]
     pub fn distance(&self, name: &[u8], folded: Option<&[u8]>) -> Option<u32> {
         // Close matches: a name lacking too many of a word's characters, or with no word starting as the word
         // does, is ruled out from a pass over its bytes, before any edit table is filled (most names, on a
@@ -748,6 +765,7 @@ pub struct MarksFilter {
 }
 
 impl MarksFilter {
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.yes.is_empty() && self.no.is_empty()
     }
@@ -804,6 +822,7 @@ impl MarksFilter {
     }
 
     /// This filter with the names nothing has replaced by the nearest that something has; None when none is.
+    #[must_use]
     pub fn nearest(&self, labels: &[&str], tags: &[&str]) -> Option<MarksFilter> {
         let labels: Vec<String> = labels.iter().map(|l| fold(l)).collect();
         // A tag: also answers to a label.
@@ -919,6 +938,7 @@ pub struct Range {
 }
 
 impl Range {
+    #[must_use]
     pub fn holds(&self, n: u64) -> bool {
         self.min.is_none_or(|min| n >= min) && self.max.is_none_or(|max| n <= max)
     }
@@ -940,6 +960,7 @@ pub enum Taken {
 const PROPS: &[&str] = &["width", "height", "duration", "taken", "camera", "artist", "album"];
 
 impl Filters {
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.exts.is_empty()
             && self.min_size.is_none()
@@ -953,6 +974,7 @@ impl Filters {
     }
 
     /// `file:`, or a size or a `Prop`, which only files have.
+    #[must_use]
     pub fn files_only(&self) -> bool {
         self.kind == Some(Kind::Files) || self.min_size.is_some() || self.max_size.is_some() || !self.props.is_empty()
     }
@@ -960,6 +982,7 @@ impl Filters {
     /// Whether an item passes by name, size and date. Marks are asked of `marks`, with the record's.
     /// `folded` is its name's lowercase form when the name isn't ASCII, and
     /// `age` how many seconds ago it was modified.
+    #[must_use]
     pub fn accepts(&self, name: &[u8], folded: Option<&[u8]>, dir: bool, size: u64, age: i64) -> bool {
         if (dir && self.files_only()) || (!dir && self.kind == Some(Kind::Folders)) {
             return false;
@@ -1309,6 +1332,7 @@ fn taken(value: &str) -> Option<Taken> {
 }
 
 /// The query without its `Prop` filters, for the index and fd, which can't read them.
+#[must_use]
 pub fn without_props(query: &str) -> String {
     terms(query)
         .into_iter()
@@ -1328,6 +1352,7 @@ pub fn without_props(query: &str) -> String {
 }
 
 /// The query without its `tag:` terms, for what can't read tags (fd).
+#[must_use]
 pub fn without_tags(query: &str) -> String {
     terms(query)
         .into_iter()
@@ -1348,6 +1373,7 @@ pub fn without_tags(query: &str) -> String {
 
 /// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for what can't
 /// read marks (fd).
+#[must_use]
 pub fn without_marks(query: &str) -> String {
     terms(query)
         .into_iter()
@@ -1419,6 +1445,7 @@ pub struct Excludes {
 }
 
 impl Excludes {
+    #[must_use]
     pub fn new(patterns: &[String]) -> Self {
         let mut excludes = Excludes::default();
         for pattern in patterns.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
@@ -1433,15 +1460,18 @@ impl Excludes {
         excludes
     }
 
+    #[must_use]
     pub fn name(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
         self.names.iter().any(|g| g.matches(name, folded))
     }
 
+    #[must_use]
     pub fn has_paths(&self) -> bool {
         !self.paths.is_empty()
     }
 
     /// `relative` is a path below the searched folder, with `\` separators.
+    #[must_use]
     pub fn path(&self, relative: &str) -> bool {
         let folded = (!relative.is_ascii()).then(|| fold(relative));
         self.paths
@@ -1451,6 +1481,7 @@ impl Excludes {
 }
 
 /// Hidden the way fd sees it: the hidden attribute, or a name starting with a dot.
+#[must_use]
 pub fn is_hidden(attrs: u32, name: &[u8]) -> bool {
     attrs & 0x2 != 0 || name.first() == Some(&b'.')
 }

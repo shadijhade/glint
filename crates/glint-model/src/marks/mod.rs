@@ -53,6 +53,7 @@ pub struct Marks {
 
 impl Marks {
     /// No label, no tag, no comment.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.label.is_none() && self.tags.is_empty() && self.comment.is_none()
     }
@@ -78,6 +79,7 @@ pub enum Change {
 
 impl Change {
     /// What `marks` become with this change.
+    #[must_use]
     pub fn apply(&self, marks: &Marks) -> Marks {
         let mut m = marks.clone();
         match self {
@@ -111,6 +113,7 @@ impl Change {
 /// What a row or a tile holds of a comment, for its tooltip and for a screen reader: all of a short one, the
 /// first kilobyte of a long one (cut on a character). The whole of it is in Edit comment… and in the preview. A
 /// row is made again every frame it is on screen, and a comment can be 64 KB.
+#[must_use]
 pub fn comment_brief(comment: &str) -> std::borrow::Cow<'_, str> {
     const MOST: usize = 1024;
     if comment.len() <= MOST {
@@ -188,6 +191,7 @@ pub enum Meet {
 
 /// What an item gets when `incoming` meets what it `has`, and whether a different comment of Glint's was
 /// kept (the report says so).
+#[must_use]
 pub fn meet(has: &Marks, incoming: &Marks, how: Meet) -> (Marks, bool) {
     let (has, incoming) = (tidy(has), tidy(incoming));
     match how {

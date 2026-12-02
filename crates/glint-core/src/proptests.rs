@@ -84,7 +84,7 @@ proptest! {
         if let Ok(full) = normalize(&path) {
             prop_assert!(!full.is_empty());
         }
-        is_shadow_root(&path);
+        let _ = is_shadow_root(&path);
         prop_assert!(!is_shadow(&path) || path.to_ascii_lowercase().starts_with(&DEVICES.to_ascii_lowercase()));
     }
 

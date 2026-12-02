@@ -46,6 +46,7 @@ impl Wanted {
     /// A term that doesn't read right (no value left, or a `has:` that is none of the four) matches nothing here, as
     /// every filter of `entries/filter.rs` does (the service answers an error): it becomes an empty group of
     /// `yes.labels`, which no item satisfies.
+    #[must_use]
     pub fn parse(terms: &[String]) -> (Wanted, Vec<String>) {
         let mut wanted = Wanted::default();
         let mut rest = Vec::new();
@@ -124,6 +125,7 @@ impl Wanted {
     }
 
     /// Nothing asked about marks.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Wanted::default()
     }

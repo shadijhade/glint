@@ -414,11 +414,13 @@ pub fn parse_json(text: &str) -> Result<JsonValue, ParseError> {
 }
 
 /// True for objects and arrays (not for a [`JsonNumber`] or any plain value).
+#[must_use]
 pub fn is_container(value: &JsonValue) -> bool {
     matches!(value, JsonValue::Array(_) | JsonValue::Object(_))
 }
 
 /// How many children an array or object has; 0 for anything else.
+#[must_use]
 pub fn size_of(value: &JsonValue) -> usize {
     match value {
         JsonValue::Array(items) => items.len(),
@@ -467,6 +469,7 @@ fn json_quote(text: &str) -> String {
 }
 
 /// A step in a jq path: `.name`, `.["two words"]` or `[3]`.
+#[must_use]
 pub fn jq_step(key: RowKey) -> String {
     match key {
         RowKey::Index(i) => format!("[{i}]"),
@@ -476,6 +479,7 @@ pub fn jq_step(key: RowKey) -> String {
 }
 
 /// The jq path of `key` inside the value at `parent` (`.` is a document itself).
+#[must_use]
 pub fn jq_path(parent: &str, key: RowKey) -> String {
     let step = jq_step(key);
     if parent == "." {
@@ -597,6 +601,7 @@ pub fn tree_rows<'a, S: BuildHasher>(values: &'a [JsonValue], open: &HashMap<Str
 
 /// Which objects and arrays start open: the values themselves, and what's in a small one. Returned in the order they
 /// are met; each is `(row id, how many children show)`.
+#[must_use]
 pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
     let mut open = Vec::new();
     for (root, value) in values.iter().enumerate() {
@@ -628,6 +633,7 @@ fn utf16_len(text: &str) -> usize {
 
 /// A value in one line, for a row: strings quoted, objects and arrays as their first few items.
 /// `room` counts UTF-16 units; pass 80 for the usual width.
+#[must_use]
 pub fn preview(value: &JsonValue, room: usize) -> String {
     match value {
         JsonValue::Null => "null".to_string(),

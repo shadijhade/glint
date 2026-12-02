@@ -38,6 +38,7 @@ const HOUR: i64 = 3_600_000;
 
 /// zoxide-style rank: the number of visits, weighted by how recent the last one was.
 /// `now` is the current time in Unix milliseconds.
+#[must_use]
 pub fn frecency(visit: &Visit, now: i64) -> f64 {
     let age = now.saturating_sub(visit.last);
     let weight = if age < HOUR {
@@ -208,6 +209,7 @@ fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> 
 /// `tight` (for a path, where letters typed turn up anywhere): only letters close together match, as
 /// zf matches a path.
 // Gaps are counted in characters, so two emoji in a row count as a run.
+#[must_use]
 pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     // Zero-allocation ASCII fast path (covers almost all filenames and commands).
     if query.is_ascii() && text.is_ascii() {
@@ -290,6 +292,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
 /// Character positions in `text` that match `query`'s letters in order (preferring word boundaries
 /// and consecutive runs), or `None`. The positions are UTF-8 byte offsets of the matched characters
 /// in `text`, each on a character boundary, ready for highlighting.
+#[must_use]
 pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>> {
     let q = clean_query(query);
     let head = *q.first()?;

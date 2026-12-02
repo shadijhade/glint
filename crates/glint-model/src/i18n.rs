@@ -57,6 +57,7 @@ pub enum Language {
 impl Language {
     /// The language's code, as `GLINT_LANGUAGE` and its catalog's file name have it: "en", "zh-CN", "de", "ar",
     /// "qps-ploc".
+    #[must_use]
     pub fn code(self) -> &'static str {
         match self {
             Language::En => "en",
@@ -72,6 +73,7 @@ impl Language {
     /// Chinese (Simplified) for "zh", "zh-CN", "zh-SG", "zh-Hans-…" and any other Chinese but these: "zh-TW",
     /// "zh-HK", "zh-MO" and "zh-Hant-…" are Traditional, which has no catalog yet, and `None` lets them fall
     /// through to the next language (English, not Simplified). The pseudo-language for "qps-ploc".
+    #[must_use]
     pub fn from_code(code: &str) -> Option<Language> {
         let code = code.trim().to_ascii_lowercase().replace('_', "-");
         let mut parts = code.split('-');
@@ -97,6 +99,7 @@ impl Language {
 
 /// The language for Windows' display languages, in their order of preference: the first Glint has a catalog for
 /// (English counts), else English. Never the pseudo-language.
+#[must_use]
 pub fn language_of(os_languages: &[&str]) -> Language {
     os_languages
         .iter()
@@ -130,6 +133,7 @@ pub fn set_current(language: Language) {
 }
 
 /// Written right to left: Arabic. The window mirrors itself for it.
+#[must_use]
 pub fn is_rtl(language: Language) -> bool {
     match language {
         Language::Ar => true,
@@ -140,6 +144,7 @@ pub fn is_rtl(language: Language) -> bool {
 /// The form a count of `n` takes in `language` where it has more than English's "one" and "other": Arabic's
 /// "zero", "two", "few" (3 to 10, and 103 to 110…) and "many" (11 to 99, and 111 to 199…), by CLDR's rules.
 /// `None` for one and other, the two texts every language has ("{n} file" and "{n} files").
+#[must_use]
 pub fn count_form(language: Language, n: usize) -> Option<&'static str> {
     match language {
         Language::Ar => match (n, n % 100) {
@@ -155,6 +160,7 @@ pub fn count_form(language: Language, n: usize) -> Option<&'static str> {
 
 /// A count in one of `language`'s other forms ([`count_form`]): the catalog's entry for `other` (the English
 /// "{n} files") with `form` as its context, if it has one.
+#[must_use]
 pub fn translate_form(language: Language, form: &str, other: &str) -> Option<&'static str> {
     let mut sep_buf = [0u8; 4];
     let sep = crate::po::FORM_SEPARATOR.encode_utf8(&mut sep_buf);
@@ -170,6 +176,7 @@ pub fn translate_form(language: Language, form: &str, other: &str) -> Option<&'s
 }
 
 /// `text` in `language` before any `{name}` parts are filled in: the catalog's translation, else the English.
+#[must_use]
 pub fn translate(language: Language, text: &str) -> &str {
     match language {
         Language::En => text,
@@ -283,12 +290,14 @@ fn lookup(catalog: &'static [(&'static str, &'static str)], text: &str) -> Optio
 }
 
 /// How many texts `language`'s catalog translates (English: none, it is the text).
+#[must_use]
 pub fn translated_count(language: Language) -> usize {
     catalog(language).len()
 }
 
 /// `text` in `language`, with its `{name}` parts filled from `vars`. Each `(name, value)` replaces every `{name}` in
 /// order, so a value that itself contains `{other}` can be filled by a later pair. Numbers are passed as their text.
+#[must_use]
 pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     let out = translate(language, text);
     if vars.is_empty() || !out.contains('{') {

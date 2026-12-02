@@ -68,6 +68,7 @@ pub async fn marks_export_with(
 
 /// What `path` is below `folder`, as a marks file writes it (`Sub\Photos`; empty for `folder` itself), compared in
 /// any case; None when `path` isn't `folder` or below it. Reads nothing.
+#[must_use]
 pub fn rest_under(folder: &str, path: &str) -> Option<String> {
     let mut rest = Path::new(path).components();
     for part in Path::new(folder).components() {

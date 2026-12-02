@@ -10,6 +10,7 @@ use windows::Win32::Globalization::{
 use windows::core::PCWSTR;
 
 /// `a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })` in the user's own locale.
+#[must_use]
 pub fn compare_base_numeric(a: &str, b: &str) -> Ordering {
     compare_base_numeric_in(None, a, b)
 }
@@ -36,6 +37,7 @@ const LCMAP_SORTKEY: u32 = 0x400;
 /// What [`compare_base_numeric`] goes by, made once for a text: two texts' keys compare as plain bytes the way the
 /// texts compare there (Windows says so of `LCMapStringEx`'s sort keys made with `CompareStringEx`'s flags). A sort
 /// makes one key a row with it, instead of asking Windows about two texts at every comparison.
+#[must_use]
 pub fn sort_key(text: &str) -> Vec<u8> {
     let wide: Vec<u16> = text.encode_utf16().collect();
     let Ok(len) = i32::try_from(wide.len()) else {
@@ -77,6 +79,7 @@ pub fn sort_key(text: &str) -> Vec<u8> {
 }
 
 /// The same in a named locale ("en-US", "ar-SA"), for tests and callers that pick one.
+#[must_use]
 pub fn compare_base_numeric_in(locale: Option<&str>, a: &str, b: &str) -> Ordering {
     // The same text needs no asking (a sort by a column most rows have nothing in compares "" with "").
     if a == b {

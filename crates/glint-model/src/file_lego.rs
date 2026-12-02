@@ -27,6 +27,7 @@ pub struct LegoRecipe {
 impl LegoRecipe {
     /// The name of what dropping fills, when the recipe fills one: the archive a pack goes into. Nothing for the
     /// recipes that open a window or only say a result.
+    #[must_use]
     pub fn makes(&self) -> Option<String> {
         match &self.action {
             LegoAction::PackArchive { target_archive, .. } => Some(base_name(target_archive).to_string()),
@@ -113,6 +114,7 @@ fn is_virtual_or_readonly_location(path: &str) -> bool {
 ///
 /// Returns `None` if `target_is_dir`, `sources` is empty, `target_path` is among `sources`, or
 /// the target resides in an archive or a virtual shell location.
+#[must_use]
 pub fn classify_drop(sources: &[String], target_path: &str, target_is_dir: bool) -> Option<LegoRecipe> {
     if target_is_dir || sources.is_empty() || target_path.is_empty() {
         return None;

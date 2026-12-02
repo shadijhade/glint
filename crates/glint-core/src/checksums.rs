@@ -180,6 +180,7 @@ pub(crate) fn want_of(algo: Algo) -> SumsWant {
 }
 
 /// The way a sums file's name says its checksums were made: by its extension. None for what can't be checked here.
+#[must_use]
 pub fn algo_of(sums_file: &Path) -> Option<Algo> {
     let ext = sums_file.extension()?.to_string_lossy().to_lowercase();
     match ext.as_str() {
@@ -193,6 +194,7 @@ pub fn algo_of(sums_file: &Path) -> Option<Algo> {
 }
 
 /// Whether Glint offers to check the files of a sums file with this name: one whose checksums it can make.
+#[must_use]
 pub fn is_sums_file(name: &str) -> bool {
     algo_of(Path::new(name)).is_some()
 }
@@ -207,6 +209,7 @@ pub struct Line {
 /// The lines of a sums file made with `algo`: GNU's (`<hex> <name>`, `<hex> *<name>`) and BSD's (`SHA256 (<name>) =
 /// <hex>`). Blank lines and `#` comments are skipped. `skipped` counts the lines that were neither: a checksum of the
 /// wrong length or kind, or a name that isn't a file below the sums file's folder.
+#[must_use]
 pub fn parse(text: &str, algo: Algo) -> (Vec<Line>, usize) {
     let (mut lines, mut skipped) = (Vec::new(), 0);
     for raw in text.trim_start_matches('\u{feff}').lines() {
@@ -295,6 +298,7 @@ pub struct Report {
 
 impl Report {
     /// Everything it lists is there and matches (and something was listed).
+    #[must_use]
     pub fn all_good(&self) -> bool {
         self.listed > 0
             && self.ok == self.listed

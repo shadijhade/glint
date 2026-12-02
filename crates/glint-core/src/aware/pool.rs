@@ -113,6 +113,7 @@ pub fn install<R: Send>(lane: Lane, work: impl FnOnce() -> R + Send) -> R {
 }
 
 /// How many threads the lane has.
+#[must_use]
 pub fn threads(lane: Lane) -> usize {
     match pool(lane) {
         Some(pool) => pool.current_num_threads(),

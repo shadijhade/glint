@@ -63,6 +63,7 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
 }
 
 /// A page of journal output: the USN to continue from, then the records.
+#[must_use]
 pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
     let next = i64_at(page, 0)?;
     let mut records = Vec::new();
@@ -82,6 +83,7 @@ pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
 /// indexed before what was created in it; `tree::parents_first` sees to the rest): every changed
 /// file, and every folder that gained or lost a name.
 /// `since`, when given, skips records stamped before it (a FILETIME).
+#[must_use]
 pub fn touched(records: &[UsnRecord], since: Option<i64>) -> Vec<u32> {
     let mut seen = std::collections::HashSet::new();
     let mut touched = Vec::new();

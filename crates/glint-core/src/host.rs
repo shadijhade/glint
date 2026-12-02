@@ -137,6 +137,7 @@ impl AppHandle {
 pub struct State<'a, T: Send + Sync + 'static>(Arc<T>, std::marker::PhantomData<&'a T>);
 
 impl<T: Send + Sync + 'static> State<'_, T> {
+    #[must_use]
     pub fn inner(&self) -> &T {
         &self.0
     }
@@ -282,6 +283,7 @@ impl Manager for AppHandle {
 
 // On the handle itself too, so modules call them without importing a trait.
 impl AppHandle {
+    #[must_use]
     pub fn package_info(&self) -> PackageInfo {
         Manager::package_info(self)
     }
@@ -299,6 +301,7 @@ impl AppHandle {
         Manager::run_on_main_thread(self, run)
     }
 
+    #[must_use]
     pub fn path(&self) -> PathResolver {
         PathResolver
     }
@@ -338,6 +341,7 @@ impl Window {
         }
     }
 
+    #[must_use]
     pub fn label(&self) -> &str {
         &self.label
     }
@@ -385,6 +389,7 @@ impl Window {
         self.app.emit(event);
     }
 
+    #[must_use]
     pub fn app_handle(&self) -> &AppHandle {
         &self.app
     }
@@ -440,6 +445,7 @@ pub mod ipc {
         }
 
         /// A channel nobody listens to.
+        #[must_use]
         pub fn ignored() -> Self {
             Self::new(|_| Ok(()))
         }
@@ -507,6 +513,7 @@ pub mod async_runtime {
     impl std::error::Error for JoinError {}
 
     impl<T> JoinHandle<T> {
+        #[must_use]
         pub fn is_finished(&self) -> bool {
             self.task.is_finished()
         }

@@ -305,6 +305,7 @@ pub struct Rejected {
 /// The key is the English, and a count's form is keyed "few\u{4}{n} files" ([`FORM_SEPARATOR`]). A count of
 /// one ("{n} file", beside "{n} files") and the forms "zero" and "two" may leave `{n}` out ("ملفان" is "two
 /// files"): the number is known.
+#[must_use]
 pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
     let englishes: std::collections::HashSet<String> = catalog
         .entries
@@ -395,6 +396,7 @@ pub fn placeholders_differ(english: &str, translation: &str) -> Option<String> {
 }
 
 /// The `{name}`, `%1` and `%` placeholders in a text, each once, in order.
+#[must_use]
 pub fn placeholders(text: &str) -> Vec<String> {
     let name_char = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut found: Vec<String> = Vec::new();

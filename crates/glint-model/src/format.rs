@@ -34,6 +34,7 @@ const MAX_CACHE_SIZE: usize = 4096;
 
 /// 1536 becomes "1.5 KB", and 12345678 becomes "12 MB". Plain bytes stay whole: "512 B".
 // A value of 10 or more in its unit is rounded to a whole number: 12345678 gives "12 MB", not "11.8 MB".
+#[must_use]
 pub fn format_size(bytes: u64) -> String {
     format_size_in(bytes, None)
 }
@@ -74,6 +75,7 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
 }
 
 /// A count in the user's own grouping: 1234 becomes "1,234" in en-US.
+#[must_use]
 pub fn format_count(n: usize) -> String {
     format_count_in(n, None)
 }
@@ -102,6 +104,7 @@ fn ascii_digits(mut n: u64, buf: &mut [u8; 20]) -> &str {
 /// texts, "{n} item" for one and "{n} items" for any other count (Chinese: "{n} 项" for both).
 /// `node scripts/i18n.mjs` lists the two for each noun written here as text, as in `plural(n, "file")`; where
 /// a catalog has neither, the English shows.
+#[must_use]
 pub fn plural(n: usize, word: &str) -> String {
     plural_in(n, word, None, crate::i18n::current())
 }
@@ -127,6 +130,7 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
 }
 
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
+#[must_use]
 pub fn format_duration(ms: f64) -> String {
     if ms < 10.0 {
         format!("{} ms", fixed(ms, 1))
@@ -139,6 +143,7 @@ pub fn format_duration(ms: f64) -> String {
 
 /// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
 /// alone rounds it to the even digit.
+#[must_use]
 pub fn fixed(x: f64, digits: usize) -> String {
     // Only the odd multiples of this are exactly halfway between two answers.
     let half = 0.5f64.powi(i32::try_from(digits).unwrap_or(i32::MAX).saturating_add(1));
@@ -172,6 +177,7 @@ pub(crate) fn number_text(x: f64) -> String {
 /// `ms` is Unix milliseconds, and 0 means no date at all, which gives an empty string. `now` is the time to judge
 /// "today" against; `None` means the clock, and then the labels are cached (per language, since "Today" is a word).
 /// `language` is the interface language for "Today" and "Yesterday".
+#[must_use]
 pub fn format_date(ms: i64, now: Option<i64>, language: Language) -> String {
     format_date_in(ms, now, None, language)
 }
@@ -189,6 +195,7 @@ fn format_date_in(ms: i64, now: Option<i64>, locale: Option<&str>, language: Lan
 /// The same label as `format_date(ms, None, language)`, for the caller that already knows the time (`now`, Unix
 /// milliseconds): a list reads the clock once a frame instead of once a row. The text is shared with the cache, so
 /// asking again for a date costs a hash lookup and a reference count, and no allocation.
+#[must_use]
 pub fn format_date_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
     if ms == 0 {
         return empty_text();
@@ -229,6 +236,7 @@ fn cached_date(ms: i64, now: i64, locale: Option<&str>, language: Language) -> A
 }
 
 /// The long form with the date and the time in full, for tooltips: "Saturday, October 3, 2026 4:15:00 PM".
+#[must_use]
 pub fn format_full_date(ms: i64) -> String {
     format_full_date_in(ms, None)
 }
@@ -390,6 +398,7 @@ fn local_start_of(date: NaiveDate, hour: u32) -> Option<i64> {
 }
 
 /// The time now, in Unix milliseconds.
+#[must_use]
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

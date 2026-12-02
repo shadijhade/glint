@@ -29,6 +29,7 @@ pub enum ColumnId {
 
 impl ColumnId {
     /// The id settings files hold: "modified", "taken"...
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             ColumnId::Modified => "modified",
@@ -46,11 +47,13 @@ impl ColumnId {
     }
 
     /// The column with this id, if there is one (one [`COLUMN_ORDER`] doesn't list yet is none).
+    #[must_use]
     pub fn parse(id: &str) -> Option<ColumnId> {
         COLUMN_ORDER.iter().copied().find(|c| c.as_str() == id)
     }
 
     /// This column's definition (`COLUMNS[id]`).
+    #[must_use]
     pub fn def(self) -> &'static ColumnDef {
         &COLUMNS[self as usize].1
     }
@@ -363,6 +366,7 @@ pub static KINDS: [(FolderKind, KindDef); 7] = [
 
 impl FolderKind {
     /// This kind's definition (`KINDS[kind]`).
+    #[must_use]
     pub fn def(self) -> &'static KindDef {
         // Every kind has a row, in discriminant order.
         &KINDS[self as usize].1
@@ -379,6 +383,7 @@ pub enum FolderPlace {
 
 /// What kind of folder a listing is: Recent and Downloads by where they are, else by what's in it: mostly
 /// pictures, videos or songs (at least five files, three in five of them of one kind), or any.
+#[must_use]
 #[cfg(test)]
 pub fn folder_kind(entries: &[FileEntry], place: Option<FolderPlace>) -> FolderKind {
     folder_kind_of(entries, place)
@@ -448,6 +453,7 @@ fn drop_of(id: ColumnId, located: bool) -> Option<DropAt> {
 }
 
 /// The class that leaves a column's cells out as the list narrows: "col-optional", "col-narrow", or none.
+#[must_use]
 #[cfg(test)]
 pub fn drop_class(id: ColumnId, located: bool) -> Option<&'static str> {
     match drop_of(id, located) {
@@ -481,6 +487,7 @@ pub struct GridTracks {
 
 /// The row's grid: the name, where each item is (in a list of items from many folders), then the columns;
 /// as wide as it is, narrow (under 42rem) and in a narrow pane (under 26rem).
+#[must_use]
 pub fn grid_tracks(columns: &[ColumnId], located: bool) -> GridTracks {
     let start = || {
         let mut tracks = vec![GridTrack::Name];
@@ -502,6 +509,7 @@ pub fn grid_tracks(columns: &[ColumnId], located: bool) -> GridTracks {
 }
 
 /// The CSS name of a column's width: `--col-<name>`.
+#[must_use]
 pub fn width_name(width: Column) -> &'static str {
     match width {
         Column::Date => "date",
@@ -540,6 +548,7 @@ pub struct GridTemplates {
 }
 
 /// `grid_tracks` written as CSS grid templates.
+#[must_use]
 #[cfg(test)]
 pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
     let tracks = grid_tracks(columns, located);
@@ -551,6 +560,7 @@ pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
 }
 
 /// A song's or a video's length: "3:05", "1:02:03".
+#[must_use]
 pub fn clock_time(seconds: f64) -> String {
     let seconds = crate::num::saturating_u64(seconds.round());
     let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);

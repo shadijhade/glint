@@ -58,6 +58,7 @@ fn after_devices(path: &str) -> Option<&str> {
 }
 
 /// Whether a path is in a shadow copy (`HarddiskVolumeShadowCopyN`, below `DEVICES`).
+#[must_use]
 pub fn is_shadow(path: &str) -> bool {
     after_devices(path).is_some_and(|rest| after_prefix(rest, SHADOW_COPY).is_some())
 }
@@ -66,11 +67,13 @@ pub fn is_shadow(path: &str) -> bool {
 const SHADOW_COPY: &str = "HarddiskVolumeShadowCopy";
 
 /// A copy's top itself, with or without its closing backslash.
+#[must_use]
 pub fn is_shadow_root(path: &str) -> bool {
     is_shadow(path) && after_devices(path).is_some_and(|rest| !rest.trim_end_matches('\\').contains('\\'))
 }
 
 /// Every shadow copy: the service's answer (exact times), VSS's (as an administrator), or found by name.
+#[must_use]
 pub fn snapshots() -> Vec<Snapshot> {
     if let Ok(all) = shadui_index::client::snapshots() {
         return all;

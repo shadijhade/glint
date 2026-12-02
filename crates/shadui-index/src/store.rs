@@ -23,6 +23,7 @@ pub const EVERY: Duration = Duration::from_mins(30);
 pub const AGAIN: Duration = Duration::from_mins(10);
 
 /// A package family name (`Name_PublisherId`), split into its two parts; None for anything else.
+#[must_use]
 pub fn split(family: &str) -> Option<(&str, &str)> {
     let (name, publisher) = family.rsplit_once('_')?;
     let name_fits = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
@@ -58,6 +59,7 @@ pub fn installed_in(apps: &Path, family: &str) -> io::Result<bool> {
 /// Whether the package is still there, from Windows' record of what's installed for any account
 /// (`registered`) and its folders in `WindowsApps` (`folder`); None when it can't tell. The folder alone
 /// never says it's gone: an archived app has none.
+#[must_use]
 pub fn present(registered: Option<bool>, folder: Option<bool>) -> Option<bool> {
     match (registered, folder) {
         (Some(true), _) | (_, Some(true)) => Some(true),

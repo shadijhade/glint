@@ -66,6 +66,7 @@ pub struct SynthesizedRule {
 
 impl SynthesizedRule {
     /// Applies the synthesized program to `input` at 0-based batch position `index`.
+    #[must_use]
     pub fn apply(&self, input: &str, index: usize) -> String {
         let parsed = ParsedName::parse(input);
         let mut out = String::new();
@@ -869,6 +870,7 @@ fn describe_atoms(atoms: &[Atom]) -> String {
 /// `all_inputs` lets single-example synthesis prefer rules that generalize across varying token
 /// counts and avoid duplicate output names. Returns `None` when `examples` is empty or mutually
 /// inconsistent.
+#[must_use]
 pub fn synthesize(examples: &[Example], all_inputs: &[String]) -> Option<SynthesizedRule> {
     let scored = rank(examples, all_inputs)?;
     let (_, _, _, atoms) = scored.into_iter().next()?;
@@ -887,6 +889,7 @@ const MAX_RIVALS: usize = 6;
 /// and that a rival rule, one as plausible as the chosen one and just as true to every example, would name
 /// differently (a token counted from the start or from the end gives the same name for the examples and another
 /// for a name with more words). The chosen rule is the one `synthesize` gives.
+#[must_use]
 pub fn synthesize_with_doubt(examples: &[Example], all_inputs: &[String]) -> Option<(SynthesizedRule, Vec<bool>)> {
     let scored = rank(examples, all_inputs)?;
     let (best_penalty, _, _, best_atoms) = scored.first()?.clone();

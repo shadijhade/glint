@@ -21,6 +21,7 @@ pub enum ByteClass {
 }
 
 /// Which class a byte is in, as hexyl colors it.
+#[must_use]
 pub fn byte_class(byte: u8) -> ByteClass {
     if byte == 0 {
         ByteClass::Null
@@ -37,6 +38,7 @@ pub fn byte_class(byte: u8) -> ByteClass {
 
 /// A byte in the text column, as hexyl draws it: ⋄ for zero, _ for whitespace but a space, the byte itself for
 /// printable ASCII, • for other ASCII, and × above it.
+#[must_use]
 pub fn byte_char(byte: u8) -> char {
     match byte_class(byte) {
         ByteClass::Null => '⋄',
@@ -54,6 +56,7 @@ pub fn byte_char(byte: u8) -> char {
 }
 
 /// A number in upper-case hex, padded with zeros to `width`: hex(255, 2) is "FF", hex(0x1f00, 8) is "00001F00".
+#[must_use]
 pub fn hex(n: u64, width: usize) -> String {
     format!("{n:0width$X}")
 }
@@ -63,6 +66,7 @@ pub fn hex(n: u64, width: usize) -> String {
 /// Spaces and underscores are ignored, so " `1_000` " is 1000. Returns None when the text is none of these, or
 /// when the number does not fit in a u64.
 // A number above u64::MAX gives None, which the UI treats as "not an offset".
+#[must_use]
 pub fn parse_offset(text: &str) -> Option<u64> {
     let value: String = text.chars().filter(|&c| !is_space(c) && c != '_').collect();
     let prefixed = strip_0x(&value)

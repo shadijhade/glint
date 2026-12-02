@@ -9,6 +9,7 @@ use chrono::{Datelike, Days, Local, Months, NaiveDate, TimeZone};
 use regex::Regex;
 
 /// Splits a query into terms; "double quotes" keep spaces in one term (matches the Rust side).
+#[must_use]
 pub fn terms(query: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut current = String::new();
@@ -239,12 +240,14 @@ fn split_prop(term: &str) -> Option<(&str, &str)> {
 }
 
 /// Whether a search holds a property filter (width:, taken:...), which needs files read to apply.
+#[must_use]
 pub fn has_prop_filter(query: &str) -> bool {
     terms(&query.to_lowercase()).iter().any(|t| split_prop(t).is_some())
 }
 
 /// Whether a search holds a filter (ext:, size:, dm:, file:, folder:) or a path (src\lib, path:docs), which an
 /// instant search service older than the app doesn't read.
+#[must_use]
 pub fn has_filter_or_path(query: &str) -> bool {
     terms(&query.to_lowercase()).iter().any(|t| {
         let keyed = t.split_once(':').is_some_and(|(key, _)| {
@@ -261,6 +264,7 @@ pub fn has_filter_or_path(query: &str) -> bool {
 pub type FactsTest = Box<dyn Fn(&MediaFacts) -> bool>;
 
 /// `prop_test` at the time of the call.
+#[must_use]
 #[cfg(test)]
 pub fn prop_test_now(key: &str, value: &str) -> Option<FactsTest> {
     prop_test(key, value, now_ms())
@@ -477,16 +481,19 @@ fn path_pattern(term: &str) -> String {
 /// case-insensitively; terms with * or ? match the whole name, others any part of it. Filters (ext:pdf,
 /// size:>10mb, dm:7d, file:, folder:) narrow it as the index does; width:, taken: and the like by `facts`, what
 /// files say. `None` when the query filters nothing (empty, or asking the models).
+#[must_use]
 pub fn matcher<'a, 'f: 'a>(query: &str, facts: Option<&'a FactsOf<'f>>) -> Option<EntryTest<'a>> {
     matcher_at(query, facts, now_ms())
 }
 
 /// `matcher` at a given time (ms since the epoch), for the age filters (`dm:7d`).
+#[must_use]
 pub fn matcher_at<'a, 'f: 'a>(query: &str, facts: Option<&'a FactsOf<'f>>, now: i64) -> Option<EntryTest<'a>> {
     matcher_marks(query, facts, None, now)
 }
 
 /// Whether a search holds a marks filter, which needs every row's marks read to apply (`RowFacts::ask_all`).
+#[must_use]
 pub fn has_marks_filter(query: &str) -> bool {
     !Wanted::parse(&terms(&query.to_lowercase())).0.is_empty()
 }
@@ -494,6 +501,7 @@ pub fn has_marks_filter(query: &str) -> bool {
 /// `matcher_at`, with the rows' marks for `label:`, `tag:`, `comment:` and `has:` (and `!` before them). An entry
 /// whose marks aren't read yet (`None`) is asked as one with none; without a reader the marks terms accept every
 /// entry (they are left to the search, as a property filter without `facts` is).
+#[must_use]
 pub fn matcher_marks<'a, 'f: 'a>(
     query: &str,
     facts: Option<&'a FactsOf<'f>>,
