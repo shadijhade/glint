@@ -30,6 +30,7 @@ use crate::components::menus::Node;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
@@ -126,7 +127,7 @@ pub struct EntryView {
     more: Option<OpenMore>,
     _media: Option<Task<()>>,
     /// The picture or text being read tells the frame when it is in, for [`EntryView::ready`].
-    _body_watch: Option<Subscription>,
+    body_watch: Keep<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -185,7 +186,7 @@ impl EntryView {
             marks,
             more: None,
             _media: media,
-            _body_watch: None,
+            body_watch: Keep::default(),
             _subscriptions: subscriptions,
         };
         view.build(window, cx);
@@ -326,7 +327,7 @@ impl EntryView {
             return;
         }
         self.key = Some(key);
-        self._body_watch = None;
+        self.body_watch.hold(None);
         let entry = self.entry.clone();
         let path = entry.path.clone();
         let claimant = self.place.claimant();
@@ -343,13 +344,13 @@ impl EntryView {
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => {
                 let view = cx.new(|cx| PictureView::new(entry.clone(), window, cx));
-                self._body_watch = Some(cx.observe(&view, |_, _, cx| cx.notify()));
+                self.body_watch.hold(cx.observe(&view, |_, _, cx| cx.notify()));
                 view.into()
             }
             Body::Text | Body::Markdown => {
                 let kind = if kind == Body::Text { As::Text } else { As::Markdown };
                 let view = cx.new(|cx| TextProbe::new(&entry, kind, claimant, window, cx));
-                self._body_watch = Some(cx.observe(&view, |_, _, cx| cx.notify()));
+                self.body_watch.hold(cx.observe(&view, |_, _, cx| cx.notify()));
                 view.into()
             }
             Body::Data => cx.new(|cx| DataPreview::new(path, window, cx)).into(),

@@ -29,6 +29,7 @@ mod dialogs;
 mod drops;
 mod explorer;
 mod i18n;
+mod keep;
 mod kit;
 /// Marking what is selected, from the keys, the menus and the palette.
 mod marking;
