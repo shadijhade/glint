@@ -29,7 +29,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 
 /// The catalogs from build.rs: `ZH_CN`, `DE` and `AR` (locales/zh-CN.po, de.po, ar.po), and `REJECTED`, the
 /// entries it left out.
@@ -332,7 +332,7 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
 /// The pseudo-language's `text`, made once and kept: the window asks for the same texts every frame.
 fn pseudo(text: &str) -> &'static str {
     static MADE: LazyLock<Mutex<HashMap<String, &'static str>>> = LazyLock::new(Default::default);
-    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut made = MADE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(&done) = made.get(text) {
         return done;
     }

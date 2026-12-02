@@ -6,7 +6,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// How long discovered editors/terminals stay cached before rescanning PATH.
@@ -120,7 +120,7 @@ fn find(places: &[&str], exe: &str) -> Option<PathBuf> {
 
 /// The editors and terminals on this PC (cached briefly so repeated menu / palette opens avoid rescanning PATH).
 pub async fn openers() -> Result<Vec<Opener>, JoinError> {
-    if let Some((at, list)) = CACHED.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+    if let Some((at, list)) = CACHED.lock().unwrap_or_else(PoisonError::into_inner).as_ref()
         && at.elapsed() < CACHE_FOR
     {
         return Ok(list.clone());
@@ -139,7 +139,7 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
                 })
             })
             .collect();
-        *CACHED.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), found.clone()));
+        *CACHED.lock().unwrap_or_else(PoisonError::into_inner) = Some((Instant::now(), found.clone()));
         found
     })
     .await

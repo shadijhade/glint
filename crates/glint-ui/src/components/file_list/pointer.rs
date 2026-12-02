@@ -314,10 +314,7 @@ impl FileList {
             let scroller = cx.spawn_in(window, async move |this, cx| {
                 loop {
                     cx.background_executor().timer(SCROLL_EVERY).await;
-                    if !matches!(
-                        this.update_in(cx, |this, window, cx| this.scroll_tick(window, cx)),
-                        Ok(true)
-                    ) {
+                    if !matches!(this.update_in(cx, FileList::scroll_tick), Ok(true)) {
                         break;
                     }
                 }

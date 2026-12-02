@@ -458,7 +458,7 @@ impl World {
     }
 
     fn is_open(&mut self) -> bool {
-        self.cx.update(|window, cx| window.has_active_dialog(cx))
+        self.cx.update(WindowExt::has_active_dialog)
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {

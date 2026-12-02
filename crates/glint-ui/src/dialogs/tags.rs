@@ -14,7 +14,7 @@
 //! (`glint_core::tags::tags_read`, a batch of the rows on screen) and subscribes to the [`TagsChanged`] event of
 //! [`hub`] to read the changed paths again.
 
-use crate::explorer::{self, UndoAction, UndoId};
+use crate::explorer::{self, Tab, UndoAction, UndoId};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::format::plural;
@@ -526,7 +526,7 @@ fn tags_here(cx: &App) -> std::collections::HashSet<String> {
     let explorer = explorer.read(cx);
     let paths = explorer
         .active_tab()
-        .map(|tab| tab.entries())
+        .map(Tab::entries)
         .unwrap_or_default()
         .iter()
         .take(MOST_ROWS_LOOKED_AT)
@@ -854,7 +854,7 @@ impl Render for TagsDialog {
         let chips = offered(self.tags.read(cx).recent(), &crate::state::settings(cx).labels);
         let suggested = self.suggestions(cx);
         let picked = self.picked;
-        super::main_action(cx, state != State::Loading, |this, window, cx| this.save(window, cx));
+        super::main_action(cx, state != State::Loading, TagsDialog::save);
 
         col()
             .id("tags-dialog")

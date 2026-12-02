@@ -736,7 +736,7 @@ mod tests {
         visual.run_until_parked();
         assert_eq!(role_of(&mut visual, "Reading the file…"), Some(Role::Status));
         drop(view);
-        visual.update(|window, cx| window.close_dialog(cx));
+        visual.update(WindowExt::close_dialog);
         settle(&mut visual, "the cancel", |_| {
             fake.cancelled.load(Ordering::SeqCst) >= 1
         });

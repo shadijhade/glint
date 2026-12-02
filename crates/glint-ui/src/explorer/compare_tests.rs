@@ -170,7 +170,7 @@ fn ctrl_shift_m_opens_a_second_pane_and_marks_both_panes(cx: &mut TestAppContext
     let h = harness(cx);
     two_folders(&h, cx);
     assert!(answer(&h, cx, 0).is_none(), "nothing is compared in one pane");
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| assert!(e.is_dual() && e.compare_panes && !e.diff_only));
     // The new pane starts on the folder you're in: nothing is compared with itself.
     assert!(answer(&h, cx, 0).is_none(), "the same folder in both panes");
@@ -194,21 +194,21 @@ fn the_flag_toggles_in_two_panes_and_takes_the_marks_with_it(cx: &mut TestAppCon
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, R));
     assert!(answer(&h, cx, 1).is_none(), "off until asked");
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(answer(&h, cx, 1).is_some());
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 1).len(), 2);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| {
         assert!(!e.compare_panes && !e.diff_only, "turning it off shows everything")
     });
     assert!(answer(&h, cx, 1).is_none());
     assert_eq!(names(&h, cx, 1).len(), 3);
     // On again: starts with every item shown.
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| assert!(e.compare_panes && !e.diff_only));
     assert!(answer(&h, cx, 1).is_some());
 }
@@ -218,10 +218,10 @@ fn diff_only_leaves_out_the_identical_items_and_says_so_when_nothing_is_left(cx:
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     assert_eq!(names(&h, cx, 1), ["extra.txt", "newer.txt", "same.txt"]);
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(
         names(&h, cx, 1),
         ["extra.txt", "newer.txt"],
@@ -233,7 +233,7 @@ fn diff_only_leaves_out_the_identical_items_and_says_so_when_nothing_is_left(cx:
     assert_eq!(names(&h, cx, 1), ["newer.txt"]);
     h.run(cx, |e, cx| e.set_filter("", Some(e.pane_tab_id(1)), cx));
     // Back to every item.
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 1).len(), 3);
 
     // A folder that matches the other pane entirely: no rows, and the answer says how many match.
@@ -245,7 +245,7 @@ fn diff_only_leaves_out_the_identical_items_and_says_so_when_nothing_is_left(cx:
             file("C:\\twin", "same.txt", 10, 100_000),
         ],
     );
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     assert!(h.go(cx, "C:\\twin"));
     assert!(names(&h, cx, 0).is_empty());
@@ -259,9 +259,9 @@ fn diff_only_follows_a_folder_that_changes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 0), ["newer.txt", "تقرير.txt"]);
     // The other pane's folder gets what was missing: the Arabic file matches now.
     h.disk.folder(
@@ -283,16 +283,16 @@ fn leaving_two_panes_ends_the_comparison_and_the_same_folder_twice_has_none(cx: 
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 1).len(), 2);
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     h.read(cx, |e| assert!(!e.compare_panes && !e.diff_only));
     assert!(answer(&h, cx, 0).is_none());
     assert_eq!(names(&h, cx, 0).len(), 3, "the left pane has all of its items again");
     // Both panes on one folder: nothing to compare.
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| assert!(e.is_dual() && e.compare_panes));
     assert!(answer(&h, cx, 0).is_some(), "the panes are on two folders again");
     h.run(cx, |e, cx| e.focus_pane(0, cx));
@@ -306,7 +306,7 @@ fn showing_hidden_items_changes_what_is_compared(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     assert!(!answer(&h, cx, 0).expect("left").diffs.contains_key(".hidden"));
     cx.update(|cx| crate::state::update(cx, |settings| settings.show_hidden = true));
@@ -419,7 +419,7 @@ fn compared(h: &Harness, cx: &mut TestAppContext) -> FakeDeep {
     two_folders(h, cx);
     let fake = FakeDeep::default();
     h.run(cx, |e, _| e.set_deep_core(fake.core()));
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     options(cx, false, false);
     fake
@@ -441,7 +441,7 @@ fn the_deeper_comparison_is_asked_only_while_subfolders_or_contents_is_on(cx: &m
     let h = harness(cx);
     let fake = compared(&h, cx);
     assert_eq!(fake.asks(), 0, "both options are off");
-    assert!(!h.read(cx, |e| e.deep_running()));
+    assert!(!h.read(cx, Explorer::deep_running));
 
     options(cx, true, false);
     assert_eq!(fake.asks(), 1);
@@ -458,7 +458,7 @@ fn the_deeper_comparison_is_asked_only_while_subfolders_or_contents_is_on(cx: &m
         },
         "the left pane's folder first, with the options that change the answer"
     );
-    assert!(h.read(cx, |e| e.deep_running()), "waiting for core");
+    assert!(h.read(cx, Explorer::deep_running), "waiting for core");
 
     // Contents alone asks too (and is another ask: the key has changed).
     options(cx, false, true);
@@ -476,7 +476,7 @@ fn turning_the_options_off_or_the_comparison_off_cancels_what_core_is_doing(cx: 
 
     options(cx, false, false);
     assert_eq!(fake.cancels.get(), 1, "it was running: core is told to stop");
-    assert!(!h.read(cx, |e| e.deep_running()));
+    assert!(!h.read(cx, Explorer::deep_running));
     assert_eq!(h.read(cx, |e| e.deep_error().to_string()), "");
 
     // Asked again, answered, and then the panes stop being compared: nothing runs, so nothing is cancelled, and
@@ -486,14 +486,14 @@ fn turning_the_options_off_or_the_comparison_off_cancels_what_core_is_doing(cx: 
     cx.run_until_parked();
     assert!(h.read(cx, |e| e.deep_sync_items(0).is_some()));
     let before = fake.cancels.get();
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert_eq!(fake.cancels.get(), before);
     assert!(h.read(cx, |e| e.deep_sync_items(0).is_none() && !e.deep_running()));
 
     // Stopped while running: cancelled.
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert_eq!(fake.asks(), 3);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert_eq!(fake.cancels.get(), before + 1);
 }
 
@@ -507,7 +507,7 @@ fn it_is_not_asked_for_the_same_folder_in_both_panes(cx: &mut TestAppContext) {
     // The right pane goes to the left pane's folder: nothing to compare, so the ask is withdrawn.
     assert!(h.go(cx, L));
     assert_eq!(fake.cancels.get(), 1);
-    assert!(!h.read(cx, |e| e.deep_running()));
+    assert!(!h.read(cx, Explorer::deep_running));
     assert_eq!(fake.asks(), 1);
     // And back to another folder: asked again.
     assert!(h.go(cx, R));
@@ -561,7 +561,7 @@ fn the_last_answer_stays_while_it_is_worked_out_again_for_the_same_folders(cx: &
     let right = h.read(cx, |e| e.pane_tab_id(1));
     h.task(cx, |e, cx| e.reload(Some(right), cx));
     assert_eq!(fake.asks(), 2);
-    assert!(h.read(cx, |e| e.deep_running()));
+    assert!(h.read(cx, Explorer::deep_running));
     assert!(
         h.read(cx, |e| e.deep_sync_items(0).is_some()),
         "the answer before is still there"
@@ -605,7 +605,7 @@ fn the_rows_and_sync_come_from_the_deeper_answer(cx: &mut TestAppContext) {
     assert_eq!(right.diffs["newer.txt"], DiffStatus::Older);
 
     // "Only the differences" now keeps same.txt.
-    h.run(cx, |e, cx| e.toggle_diff_only(cx));
+    h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 0), ["newer.txt", "same.txt", "تقرير.txt"]);
 
     // Sync is what core said, each into its folder (Windows' file engine makes the folders as needed).
@@ -654,7 +654,7 @@ fn select_differences_selects_every_item_that_is_not_the_same_and_focuses_the_fi
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     h.run(cx, |e, cx| e.select_differences(0, cx));
     h.read(cx, |e| {
@@ -671,7 +671,7 @@ fn sync_without_a_deeper_answer_copies_the_unique_and_newer_items_to_the_other_p
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     h.task(cx, |e, cx| e.sync_pane(0, cx));
     assert_eq!(
@@ -683,7 +683,7 @@ fn sync_without_a_deeper_answer_copies_the_unique_and_newer_items_to_the_other_p
     );
     assert!(h.disk.exists("C:\\right\\تقرير.txt"));
     assert_eq!(
-        h.read(cx, |e| e.active_pane()),
+        h.read(cx, Explorer::active_pane),
         0,
         "the pane that was asked has the keyboard"
     );
@@ -718,7 +718,7 @@ fn sync_deeper_copies_what_core_said_into_the_folders_it_goes_in_and_reads_both_
     assert!(h.go(cx, L));
     let fake = FakeDeep::default();
     h.run(cx, |e, _| e.set_deep_core(fake.core()));
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     options(cx, true, false);
     fake.answer(
@@ -759,7 +759,7 @@ fn a_sync_that_fails_says_so_and_still_reads_the_panes(cx: &mut TestAppContext) 
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, R));
     h.disk.fail_next("Access is denied");
     let before = h.listed(R);
@@ -847,7 +847,7 @@ fn the_real_core_compares_inside_subfolders_and_by_contents(cx: &mut TestAppCont
     );
     h.disk.folder(&in_right("sub\\inner"), vec![]);
     assert!(h.go(cx, &left));
-    h.run(cx, |e, cx| e.toggle_compare_panes(cx));
+    h.run(cx, Explorer::toggle_compare_panes);
     assert!(h.go(cx, &right));
     let before = answer(&h, cx, 0).expect("compared by name, date and size");
     assert_eq!(
@@ -860,7 +860,7 @@ fn the_real_core_compares_inside_subfolders_and_by_contents(cx: &mut TestAppCont
     options(cx, true, true);
     for _ in 0..1000 {
         cx.run_until_parked();
-        if !h.read(cx, |e| e.deep_running()) {
+        if !h.read(cx, Explorer::deep_running) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));

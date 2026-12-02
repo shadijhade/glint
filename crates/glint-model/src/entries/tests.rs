@@ -821,7 +821,7 @@ fn marked(list: &[Row]) -> HashMap<String, Marks> {
         .map(|(n, l, t, c)| {
             let m = Marks {
                 label: l.map(String::from),
-                tags: t.iter().map(|x| x.to_string()).collect(),
+                tags: t.iter().map(ToString::to_string).collect(),
                 comment: c.map(String::from),
             };
             (n.to_string(), m)
@@ -840,7 +840,7 @@ fn passing(query: &str, map: Option<&HashMap<String, Marks>>, files: &[&str]) ->
     files
         .iter()
         .filter(|f| test(&entry(f)))
-        .map(|f| f.to_string())
+        .map(ToString::to_string)
         .collect()
 }
 

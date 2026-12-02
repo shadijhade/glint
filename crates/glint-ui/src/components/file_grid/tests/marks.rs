@@ -2,6 +2,7 @@
 //! "diff only".
 
 use super::*;
+use gpui_kit::test::TestWindowExt;
 
 const ARABIC: &str = "تقرير الربع.pdf";
 
@@ -41,9 +42,9 @@ fn side_by_side(cx: &mut TestAppContext) -> Env {
         ],
     );
     let mut env = env(cx, &disk, plain());
-    env.explorer.update(&mut env.visual, |e, cx| e.toggle_dual(cx));
+    env.explorer.update(&mut env.visual, Explorer::toggle_dual);
     env.go("C:\\y");
-    env.explorer.update(&mut env.visual, |e, cx| e.toggle_compare_panes(cx));
+    env.explorer.update(&mut env.visual, Explorer::toggle_compare_panes);
     env.explorer.update(&mut env.visual, |e, cx| e.focus_pane(0, cx));
     env.settle(|env| env.has_label(&format!("Only here: {ARABIC}")));
     env
@@ -73,7 +74,7 @@ fn the_diff_pill_is_at_the_end_in_both_directions(cx: &mut TestAppContext) {
         let mut env = side_by_side(cx);
         // The language is set once the app is (starting it resets it).
         testing::set_rtl(rtl);
-        env.visual.update(|window, cx| window.render_frame(cx));
+        env.visual.update(TestWindowExt::render_frame);
         // The Arabic file is the fourth tile.
         let pill = env.middle(("file-grid-diff", 3usize));
         let tile = env.middle(("file-grid-tile", 3usize));
@@ -90,7 +91,7 @@ fn the_diff_pill_is_at_the_end_in_both_directions(cx: &mut TestAppContext) {
 fn diff_only_with_nothing_different_says_so_and_a_button_shows_the_identical_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = side_by_side(cx);
-    env.explorer.update(&mut env.visual, |e, cx| e.toggle_diff_only(cx));
+    env.explorer.update(&mut env.visual, Explorer::toggle_diff_only);
     env.settle(|env| env.tile_names().len() == 2);
     assert_eq!(env.tile_names().len(), 2, "b.txt and the Arabic file");
     // The left pane goes to a folder that matches the right one.

@@ -405,7 +405,7 @@ impl Render for GalleryMonths {
         let list = uniform_list(
             "gallery-months-list",
             self.lines.len(),
-            cx.processor(|this, range, window, cx| this.render_lines(range, window, cx)),
+            cx.processor(GalleryMonths::render_lines),
         )
         .track_scroll(&self.scroll)
         .size_full();

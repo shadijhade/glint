@@ -6,6 +6,7 @@
 
 use super::{Inside, Lane, pool};
 use std::path::Path;
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -195,7 +196,7 @@ struct NotifyOnDrop<'a>(&'a (std::sync::Mutex<bool>, std::sync::Condvar));
 
 impl Drop for NotifyOnDrop<'_> {
     fn drop(&mut self) {
-        let mut done = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut done = self.0.0.lock().unwrap_or_else(PoisonError::into_inner);
         *done = true;
         self.0.1.notify_one();
     }
@@ -265,12 +266,12 @@ fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) 
             });
         });
         let mut last = Instant::now();
-        let mut guard = done.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
         while !*guard {
             let wait = REPORT_EVERY
                 .saturating_sub(last.elapsed())
                 .min(Duration::from_millis(50));
-            let (next, _) = done.1.wait_timeout(guard, wait).unwrap_or_else(|e| e.into_inner());
+            let (next, _) = done.1.wait_timeout(guard, wait).unwrap_or_else(PoisonError::into_inner);
             guard = next;
             if *guard {
                 break;
@@ -282,7 +283,7 @@ fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) 
                 drop(guard);
                 on(counts.report(false));
                 last = Instant::now();
-                guard = done.0.lock().unwrap_or_else(|e| e.into_inner());
+                guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
             }
         }
     });

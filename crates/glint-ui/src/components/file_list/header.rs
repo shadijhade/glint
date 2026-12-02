@@ -68,7 +68,7 @@ impl FileList {
                     };
                     cells.push(
                         self.sort_cell(def.sort, label, sort, Some((id, def.width)), Some(width), t, cx)
-                            .when(def.end, |this| this.justify_end())
+                            .when(def.end, Styled::justify_end)
                             .test_support()
                             .into_any_element(),
                     );

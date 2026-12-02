@@ -6,6 +6,7 @@
 
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use std::cell::Cell;
 use std::rc::Rc;
 
 /// What a control does when changed, with the window and app it is changed in.
@@ -31,7 +32,7 @@ pub fn mark(label: Option<SharedString>) {
 
 /// Where the marked row was drawn last, if it was.
 pub fn marked_at() -> Option<Bounds<Pixels>> {
-    MARKED_AT.with(|at| at.get())
+    MARKED_AT.with(Cell::get)
 }
 
 fn marked(label: &str) -> bool {
@@ -142,7 +143,7 @@ pub fn setting_row(
         .id(id(&["settings-row", &label]))
         .role(Role::Group)
         .aria_label(label.clone())
-        .when_some(hint.clone(), |this, hint| this.aria_description(hint))
+        .when_some(hint.clone(), StatefulInteractiveElement::aria_description)
         .test_support()
         .relative()
         .flex_wrap()
@@ -194,7 +195,7 @@ pub fn switch_row(
         .id(id(&["settings-label", slot]))
         .test_support()
         .flex_1()
-        .when(!disabled, |this| this.cursor_pointer())
+        .when(!disabled, Styled::cursor_pointer)
         .on_click(move |_, window, cx| {
             if !disabled {
                 toggled(!checked, window, cx);

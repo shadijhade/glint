@@ -194,7 +194,7 @@ impl Render for CommentDialog {
         } else {
             None
         };
-        super::main_action(cx, can_save, |this, window, cx| this.save(window, cx));
+        super::main_action(cx, can_save, CommentDialog::save);
 
         col()
             .id("comment-dialog")
@@ -312,7 +312,7 @@ mod tests {
     use crate::dialogs::tags::{Backend, Fut};
     use crate::testing;
     use glint_model::marks::{Marks, Outcome};
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -425,7 +425,7 @@ mod tests {
     }
 
     fn is_open(cx: &mut VisualTestContext) -> bool {
-        cx.update(|window, cx| window.has_active_dialog(cx))
+        cx.update(WindowExt::has_active_dialog)
     }
 
     fn press(cx: &mut VisualTestContext, key: &str) {
@@ -554,7 +554,7 @@ mod tests {
         let set = |visual: &mut VisualTestContext, text: String| {
             let comment = view.read_with(visual, |view, _| view.comment.clone());
             visual.update(|window, cx| comment.update(cx, |comment, cx| comment.set_value(text, window, cx)));
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
         };
         set(&mut visual, format!("{big}y"));
         assert!(has(&mut visual, "A comment can be 64 KB at most"));

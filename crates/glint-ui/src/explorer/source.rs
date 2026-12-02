@@ -17,7 +17,7 @@ use glint_core::host::{AppHandle, Manager as _, Window};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// A future the model awaits on the UI thread (so it needn't be `Send`).
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
@@ -632,7 +632,7 @@ impl Source for CoreSource {
                 .try_send(found_from(event))
                 .map_err(|_| glint_core::host::Error::from("the search was left"))
         });
-        let waits = std::mem::take(&mut *self.cancels.lock().unwrap_or_else(|e| e.into_inner()));
+        let waits = std::mem::take(&mut *self.cancels.lock().unwrap_or_else(PoisonError::into_inner));
         let (app, lane) = (self.app.clone(), lane.to_string());
         let running = core_bridge::run(async move {
             for wait in waits {
@@ -661,7 +661,7 @@ impl Source for CoreSource {
     fn cancel_find(&self, lane: &str) {
         let (done, wait) = async_channel::bounded::<()>(1);
         {
-            let mut cancels = self.cancels.lock().unwrap_or_else(|e| e.into_inner());
+            let mut cancels = self.cancels.lock().unwrap_or_else(PoisonError::into_inner);
             cancels.retain(|w| !w.is_closed());
             cancels.push(wait);
         }

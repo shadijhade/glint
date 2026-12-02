@@ -7,7 +7,7 @@ use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_be
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 /// Why marks couldn't be kept beside a folder's items, or moved into them.
 #[derive(Debug, thiserror::Error)]
@@ -86,7 +86,7 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     if !folder.is_dir() {
         return Err(Error::NotAFolder);
     }
-    let _held = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let _held = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let was = read(folder).unwrap_or_default();
     let mut now = was.clone();
     if changes.len().saturating_mul(now.lines.len()) > 256 {

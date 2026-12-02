@@ -224,7 +224,7 @@ impl BatchRenameDialog {
     /// "Reset": every rule (or typed examples) and box back to its start.
     fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.model.read(cx).mode() == RenameMode::ByExample {
-            self.model.update(cx, |model, cx| model.reset_examples(cx));
+            self.model.update(cx, BatchRename::reset_examples);
             let (first_name, second_name) = {
                 let m = self.model.read(cx);
                 (
@@ -239,7 +239,7 @@ impl BatchRenameDialog {
                 .update(cx, |input, cx| input.set_value(second_name, window, cx));
             return;
         }
-        self.model.update(cx, |model, cx| model.reset_rules(cx));
+        self.model.update(cx, BatchRename::reset_rules);
         let rules = self.model.read(cx).rules().clone();
         for (input, text) in [
             (&self.find, rules.find),
@@ -258,7 +258,7 @@ impl BatchRenameDialog {
     /// The work is spawned on the window, not on this view, so closing the dialog meanwhile (Escape) still
     /// reads the folders and offers Undo.
     pub fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(asked) = self.model.update(cx, |model, cx| model.begin(cx)) else {
+        let Some(asked) = self.model.update(cx, BatchRename::begin) else {
             return;
         };
         let source = self.model.read(cx).source.clone();
@@ -269,7 +269,7 @@ impl BatchRenameDialog {
             .spawn(cx, async move |cx| {
                 let result = core_bridge::run(renaming).await.and_then(|inner| inner);
                 let _ = cx.update(|window, cx| {
-                    model.update(cx, |model, cx| model.end(cx));
+                    model.update(cx, BatchRename::end);
                     match result {
                         Ok(done) => {
                             // Only close what is still this dialog.

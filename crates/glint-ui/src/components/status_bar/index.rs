@@ -221,7 +221,7 @@ pub fn shared_model(cx: &mut App) -> Entity<IndexModel> {
     }
     let source = shared_source(cx);
     let model = cx.new(move |_| IndexModel::new(source));
-    model.update(cx, |model, cx| model.refresh(cx));
+    model.update(cx, IndexModel::refresh);
     cx.set_global(SharedModel(model.clone()));
     model
 }
@@ -303,7 +303,7 @@ impl IndexModel {
         self.poll = delay.map(|delay| {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(delay).await;
-                this.update(cx, |this, cx| this.refresh(cx)).ok();
+                this.update(cx, IndexModel::refresh).ok();
             })
         });
     }

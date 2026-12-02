@@ -1067,7 +1067,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
         )
         .node(),
         one.map(|_| Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook))
-            .and_then(|e| e.node()),
+            .and_then(Entry::node),
         one.and_then(|e| e.origin.clone()).and_then(|origin| {
             Entry::task(
                 t!("Open the folder it was deleted from"),

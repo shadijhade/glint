@@ -8,9 +8,9 @@ use crate::testing;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
 use glint_model::groups::GroupBy;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 /// A window with a list on a folder of a fake disk, and the events the list raised.
 mod diff_marks;
@@ -98,7 +98,7 @@ impl Ui {
     /// Lets the explorer's work and a frame finish.
     fn frame(&mut self) {
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn focus(&mut self) {
@@ -349,7 +349,7 @@ fn enter_and_a_double_click_open_a_folder(cx: &mut TestAppContext) {
     assert_eq!(ui.path(), "C:\\x\\docs");
     assert_eq!(ui.labels(), ["inner.txt"]);
     // Back, then a double-click on the same folder.
-    let back = ui.explorer.update(&mut ui.visual, |e, cx| e.go_back(cx));
+    let back = ui.explorer.update(&mut ui.visual, Explorer::go_back);
     ui.visual.foreground_executor().block_test(back);
     ui.frame();
     assert_eq!(ui.path(), "C:\\x");
@@ -907,7 +907,7 @@ fn where_the_list_is_scrolled_is_kept_for_the_folder_and_comes_back(cx: &mut Tes
     ui.visual.foreground_executor().block_test(go);
     ui.frame();
     assert!(ui.labels().is_empty());
-    let back = ui.explorer.update(&mut ui.visual, |e, cx| e.go_back(cx));
+    let back = ui.explorer.update(&mut ui.visual, Explorer::go_back);
     ui.visual.foreground_executor().block_test(back);
     ui.frame();
     ui.frame();
@@ -1009,14 +1009,14 @@ fn each_pane_has_its_own_list_and_a_click_in_one_makes_it_the_active_pane(cx: &m
     let explorer = cx.update(|cx| explorer::explorer(cx));
     let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\x", NavOptions::default(), cx));
     cx.foreground_executor().block_test(task);
-    explorer.update(cx, |e, cx| e.toggle_dual(cx));
+    explorer.update(cx, Explorer::toggle_dual);
     let (mut visual, _) = testing::open_window(cx, |window, cx| {
         let left = cx.new(|cx| FileList::new(0, window, cx));
         let right = cx.new(|cx| FileList::new(1, window, cx));
         cx.new(|_| Two { left, right })
     });
     visual.run_until_parked();
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(
         explorer.read_with(&visual, |e, _| e.active_pane()),
         1,
@@ -1695,7 +1695,7 @@ impl Ui {
 
     /// Files come over `at`, and what the list answered.
     fn over(&mut self, answers: &DropAnswers, paths: &[&str], at: Point<Pixels>, effect: DropEffect) -> Answer {
-        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
         // Each drag starts anew: GPUI keeps the files of the first one entered until the drag exits.
         self.dispatch(answers, DropEvent::Leave);
         self.dispatch(
@@ -2014,7 +2014,7 @@ fn a_folder_row_shows_its_measured_size_and_an_ellipsis_while_it_is_measured(cx:
     assert_eq!(ui.said(0).as_deref(), Some("File folder"));
     let gate = disk.hold_sizes();
     let explorer = ui.explorer.clone();
-    ui.visual.update(|_, cx| explorer.update(cx, |e, cx| e.calc_sizes(cx)));
+    ui.visual.update(|_, cx| explorer.update(cx, Explorer::calc_sizes));
     ui.frame();
     assert_eq!(ui.said(0).as_deref(), Some("File folder, …"), "while it is measured");
     // Files keep their sizes meanwhile.
@@ -2276,21 +2276,21 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
     let (mut walked_ns, mut walked_allocs, mut steady_ns, mut steady_allocs) = (0.0, 0.0, 0.0, 0.0);
     ui.explorer.read_with(&ui.visual, |e, _| {
         assert_eq!(peeks.read(e).len(), 8);
-        let before = ALLOCATIONS.with(|n| n.get());
+        let before = ALLOCATIONS.with(Cell::get);
         let started = std::time::Instant::now();
         for _ in 0..FRAMES {
             peeks.generation = None;
             std::hint::black_box(peeks.read(e));
         }
         walked_ns = started.elapsed().as_nanos() as f64 / FRAMES as f64;
-        walked_allocs = (ALLOCATIONS.with(|n| n.get()) - before) as f64 / FRAMES as f64;
-        let before = ALLOCATIONS.with(|n| n.get());
+        walked_allocs = (ALLOCATIONS.with(Cell::get) - before) as f64 / FRAMES as f64;
+        let before = ALLOCATIONS.with(Cell::get);
         let started = std::time::Instant::now();
         for _ in 0..FRAMES {
             std::hint::black_box(peeks.read(e));
         }
         steady_ns = started.elapsed().as_nanos() as f64 / FRAMES as f64;
-        steady_allocs = (ALLOCATIONS.with(|n| n.get()) - before) as f64 / FRAMES as f64;
+        steady_allocs = (ALLOCATIONS.with(Cell::get) - before) as f64 / FRAMES as f64;
     });
     println!(
         "a frame's peeks: {steady_ns:.0} ns and {steady_allocs:.1} allocations now; {walked_ns:.0} ns and {walked_allocs:.1} before"
@@ -2648,17 +2648,17 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
         Some(r"C:\pack\bundle.zip")
     );
     assert_eq!(ui.frame_of().drop_pill, None);
-    assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 0);
+    assert_eq!(super::lego::SNAPS.with(Cell::get), 0);
     // A move within the dwell doesn't restart it, nor arm it early.
     ui.visual.background_executor.advance_clock(Duration::from_millis(100));
     assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
     assert_eq!(ui.frame_of().lego_arming, arming);
-    assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 0);
+    assert_eq!(super::lego::SNAPS.with(Cell::get), 0);
 
     // After the dwell: armed, the cue fires once, and the pill names the archive the pack goes into.
     ui.visual.background_executor.advance_clock(Duration::from_millis(200));
     ui.frame();
-    assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 1);
+    assert_eq!(super::lego::SNAPS.with(Cell::get), 1);
     assert_eq!(ui.frame_of().lego_arming, None);
     let words = "Pack archive → bundle.zip";
     assert_eq!(
@@ -2679,7 +2679,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
             effect: DropEffect::Copy,
         },
     );
-    assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 1);
+    assert_eq!(super::lego::SNAPS.with(Cell::get), 1);
 }
 
 #[gpui_kit::test]

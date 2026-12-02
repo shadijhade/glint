@@ -425,7 +425,7 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
 
     h.run(cx, |e, cx| e.remove_from_basket("C:\\a\\two.txt", cx));
     assert_eq!(h.read(cx, |e| e.basket().len()), 2);
-    h.run(cx, |e, cx| e.empty_basket(cx));
+    h.run(cx, Explorer::empty_basket);
     assert!(h.read(cx, |e| e.basket().is_empty()));
 }
 
@@ -436,7 +436,7 @@ fn the_basket_drops_what_was_moved_or_deleted_meanwhile(cx: &mut TestAppContext)
     h.run(cx, |e, cx| {
         e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\gone.txt".into()], cx)
     });
-    h.task(cx, |e, cx| e.prune_basket(cx));
+    h.task(cx, Explorer::prune_basket);
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), ["C:\\a\\one.txt"]);
 }
 
@@ -493,12 +493,12 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
 fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.task(cx, |e, cx| e.basket_batch_rename(cx));
+    h.task(cx, Explorer::basket_batch_rename);
     assert!(!h.events().iter().any(|e| matches!(e, ExplorerEvent::BatchRename(_))));
     h.run(cx, |e, cx| {
         e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\b\\b1.txt".into()], cx)
     });
-    h.task(cx, |e, cx| e.basket_batch_rename(cx));
+    h.task(cx, Explorer::basket_batch_rename);
     assert!(h.events().contains(&ExplorerEvent::BatchRename(vec![
         "C:\\a\\one.txt".into(),
         "C:\\b\\b1.txt".into()
@@ -980,7 +980,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
 /// Two panes: the left on `C:\a`, the right on `C:\b`, the keyboard in the left.
 fn two_panes(h: &Harness, cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
 }
@@ -1025,7 +1025,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
     assert_eq!(h.said(), [OpNotice::OtherPane(OtherPane::NoFolder)]);
 
     // The other pane is on This PC, which has no folder to copy into either.
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, ""));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     h.task(cx, |e, cx| {
@@ -1134,7 +1134,7 @@ fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &m
     h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
     h.run(cx, |e, cx| e.begin_rename(None, cx));
     assert!(h.renaming(cx).is_some());
-    h.run(cx, |e, cx| e.cancel_rename(cx));
+    h.run(cx, Explorer::cancel_rename);
     assert_eq!(h.renaming(cx), None);
     assert!(h.disk.ops().is_empty());
 
@@ -1261,7 +1261,7 @@ fn escape_while_a_tab_rename_runs_leaves_the_box_closed(cx: &mut TestAppContext)
     // Enter or Tab again while it runs does nothing.
     assert!(h.read(cx, |e| e.rename_busy(e.active_tab_id())));
     assert!(!h.task(cx, |e, cx| e.commit_rename("other.txt", cx)));
-    h.explorer.update(cx, |e, cx| e.cancel_rename(cx));
+    h.explorer.update(cx, Explorer::cancel_rename);
     cx.foreground_executor().block_test(task);
     cx.run_until_parked();
     assert!(h.disk.exists("C:\\a\\uno.txt"));
@@ -1299,7 +1299,7 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
         Some("new folder “New folder”")
     );
     // Another one is numbered like Explorer does.
-    h.run(cx, |e, cx| e.cancel_rename(cx));
+    h.run(cx, Explorer::cancel_rename);
     h.task(cx, |e, cx| e.new_item(true, cx));
     assert_eq!(h.disk.names("C:\\c"), ["New folder", "New folder (2)"]);
     assert_eq!(h.renaming(cx).as_deref(), Some("C:\\c\\New folder (2)"));
@@ -1374,7 +1374,7 @@ fn the_new_menu_makes_files_of_its_kinds_and_an_apps_own_file_is_not_renamed_at_
     );
 
     // A kind whose app makes it: selected, not renamed.
-    h.run(cx, |e, cx| e.cancel_rename(cx));
+    h.run(cx, Explorer::cancel_rename);
     let app_kind = NewKind {
         ext: ".gdoc".into(),
         name: "Google Docs".into(),
@@ -1411,14 +1411,14 @@ fn the_new_menus_kinds_are_read_in_the_background_and_not_asked_again_for_30_sec
     let h = harness(cx);
     h.disk.set_new_kinds(vec![word()]);
     // The first look gets nothing yet and starts the read.
-    let first = h.run(cx, |e, cx| e.new_kinds(cx));
+    let first = h.run(cx, Explorer::new_kinds);
     assert!(first.is_empty());
-    let second = h.run(cx, |e, cx| e.new_kinds(cx));
+    let second = h.run(cx, Explorer::new_kinds);
     assert_eq!(&second[..], &[word()]);
     assert!(h.events().contains(&ExplorerEvent::NewKindsChanged));
     // A new app is installed; a look within 30 s doesn't see it.
     h.disk.set_new_kinds(vec![]);
-    let third = h.run(cx, |e, cx| e.new_kinds(cx));
+    let third = h.run(cx, Explorer::new_kinds);
     assert_eq!(&third[..], &[word()]);
 }
 
@@ -1516,18 +1516,18 @@ fn emptying_the_recycle_bin_says_so_only_when_windows_emptied_it(cx: &mut TestAp
 
     // Windows asked and the answer was no.
     h.disk.set_recycle_answer(false);
-    h.task(cx, |e, cx| e.empty_recycle_bin(cx));
+    h.task(cx, Explorer::empty_recycle_bin);
     assert!(!h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), ["one.txt"]);
 
     h.disk.set_recycle_answer(true);
-    h.task(cx, |e, cx| e.empty_recycle_bin(cx));
+    h.task(cx, Explorer::empty_recycle_bin);
     assert!(h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());
     assert_eq!(h.names(cx), Vec::<String>::new(), "the bin on screen is read again");
 
     h.disk.fail_next("The Recycle Bin is in use");
-    h.task(cx, |e, cx| e.empty_recycle_bin(cx));
+    h.task(cx, Explorer::empty_recycle_bin);
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::EmptyBin,
         message: "The Recycle Bin is in use".into()
@@ -1613,7 +1613,7 @@ fn slow_work_shows_its_toast_after_half_a_second_and_takes_it_away(cx: &mut Test
     h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], false);
     let pasting = h.explorer.update(cx, |e, cx| e.paste(None, cx));
     cx.run_until_parked();
-    assert_eq!(h.read(cx, |e| e.busy_count()), 1);
+    assert_eq!(h.read(cx, Explorer::busy_count), 1);
     // A quick one would be done by now; this one is not.
     let busy = |h: &Harness| -> Vec<BusyEvent> {
         h.events()
@@ -1637,7 +1637,7 @@ fn slow_work_shows_its_toast_after_half_a_second_and_takes_it_away(cx: &mut Test
     gate.close();
     cx.foreground_executor().block_test(pasting);
     cx.run_until_parked();
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
     assert!(matches!(
         &busy(&h)[..],
         [

@@ -224,14 +224,14 @@ fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
 mod tests {
     use super::*;
     use glint_model::aware::Want;
-    use std::sync::Mutex;
+    use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
     fn collector() -> (Channel<Answer>, Arc<Mutex<Vec<Answer>>>) {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let into = seen.clone();
         let channel = Channel::new(move |answer| {
-            into.lock().unwrap_or_else(|e| e.into_inner()).push(answer);
+            into.lock().unwrap_or_else(PoisonError::into_inner).push(answer);
             Ok(())
         });
         (channel, seen)
@@ -243,13 +243,13 @@ mod tests {
         // every other test of the crate an answer has taken more than five seconds. It returns as soon as the
         // answers are in, so a healthy run waits no longer for it.
         while start.elapsed() < Duration::from_secs(30) {
-            let now = seen.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let now = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
             if now.len() >= count {
                 return now;
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        seen.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn scratch(name: &str) -> std::path::PathBuf {
@@ -298,7 +298,7 @@ mod tests {
         let (out, seen) = collector();
         probe(asks(), Lane::Now, Arc::new(AtomicBool::new(true)), out);
         std::thread::sleep(Duration::from_millis(200));
-        assert!(seen.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+        assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -446,7 +446,7 @@ mod tests {
             out_none(),
         );
         std::thread::sleep(Duration::from_millis(200));
-        assert!(seen.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+        assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -467,7 +467,7 @@ mod tests {
         };
         probe(vec![ask(&path, want)], Lane::Now, Arc::new(AtomicBool::new(false)), out);
         std::thread::sleep(Duration::from_millis(300));
-        assert!(seen.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+        assert!(seen.lock().unwrap_or_else(PoisonError::into_inner).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

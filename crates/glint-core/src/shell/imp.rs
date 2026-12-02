@@ -8,7 +8,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{
     COLORREF, ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION, ERROR_PATH_NOT_FOUND,
@@ -86,11 +86,11 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
     std::thread::spawn(move || {
         let (lock, wake) = &*done;
         let mut shown = ours.clone();
-        let mut finished = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut finished = lock.lock().unwrap_or_else(PoisonError::into_inner);
         while !*finished {
             let (guard, _) = wake
                 .wait_timeout(finished, Duration::from_millis(100))
-                .unwrap_or_else(|e| e.into_inner());
+                .unwrap_or_else(PoisonError::into_inner);
             finished = guard;
             if *finished {
                 break;
@@ -105,7 +105,7 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
             }
             // A dialog that closes and opens again (the next conflict) is raised again.
             shown = now.union(&ours).copied().collect();
-            finished = lock.lock().unwrap_or_else(|e| e.into_inner());
+            finished = lock.lock().unwrap_or_else(PoisonError::into_inner);
         }
     })
 }
@@ -476,12 +476,12 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let done = Arc::new((Mutex::new(false), Condvar::new()));
         let raiser = raise_new_dialogs(done.clone());
         let performed = fo.PerformOperations();
-        *done.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        *done.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
         done.1.notify_one();
         let _ = raiser.join();
         let _ = fo.Unadvise(cookie);
         let completed = match performed {
-            Ok(()) => !fo.GetAnyOperationsAborted().is_ok_and(|aborted| aborted.as_bool()),
+            Ok(()) => !fo.GetAnyOperationsAborted().is_ok_and(windows_core::BOOL::as_bool),
             Err(e) if e.code() == ERROR_CANCELLED.to_hresult() || e.code().0 == COPYENGINE_E_USER_CANCELLED => false,
             Err(e) => return Err(e.into()),
         };
@@ -826,7 +826,7 @@ pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
     // `file` and `folder`, NUL-terminated `HSTRING`s that outlive the call.
     in_sta(move || unsafe {
         let file = HSTRING::from(path.as_os_str());
-        let folder = HSTRING::from(path.parent().map(|p| p.as_os_str()).unwrap_or_default());
+        let folder = HSTRING::from(path.parent().map(Path::as_os_str).unwrap_or_default());
         let mut info = SHELLEXECUTEINFOW {
             cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
             fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,

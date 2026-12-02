@@ -7,10 +7,10 @@ use crate::core_bridge::CallError;
 use crate::testing;
 use glint_core::{openers, verbs};
 use glint_model::store::{Backdrop, Theme};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -> Fut<T, E> {
@@ -18,7 +18,7 @@ pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A backend with canned answers that remembers what it was asked.
@@ -256,7 +256,7 @@ pub(crate) fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut Visua
 }
 
 pub(super) fn frame(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| window.render_frame(cx));
+    cx.update(TestWindowExt::render_frame);
 }
 
 pub(super) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
@@ -270,10 +270,7 @@ pub(super) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
 pub(super) fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
     cx.update(|window, cx| {
         window.render_frame(cx);
-        window
-            .find_all_by_label(label)
-            .first()
-            .and_then(|element| element.role())
+        window.find_all_by_label(label).first().and_then(ElementSnapshot::role)
     })
 }
 

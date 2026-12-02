@@ -1261,7 +1261,7 @@ mod tests {
         }
 
         fn dialog(&mut self) -> bool {
-            self.window.update(|window, cx| window.has_active_dialog(cx))
+            self.window.update(WindowExt::has_active_dialog)
         }
 
         /// Whether a control of that name is on screen (the notifications' buttons are).

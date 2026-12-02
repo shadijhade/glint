@@ -18,8 +18,9 @@
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::num::NonZero;
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
 
 /// Where a thumbnail came from: Glint's memory of it, Windows' cache, or made from the file just now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -495,14 +496,14 @@ impl Thumbs {
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Queue<Reply>> {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner())
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 /// Threads that only look thumbnails up (always free for the next screenful), and threads that make
 /// them, at lower priority, and look up too when there's nothing to make.
 fn workers() -> (usize, usize) {
-    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
     (2, (cores / 2).clamp(2, 8))
 }
 
@@ -530,10 +531,10 @@ fn work(shared: &Shared, makes: bool) {
                     break task;
                 }
                 if makes {
-                    queue = shared.makers.wait(queue).unwrap_or_else(|e| e.into_inner());
+                    queue = shared.makers.wait(queue).unwrap_or_else(PoisonError::into_inner);
                 } else {
                     shared.idle_lookups.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    queue = shared.work.wait(queue).unwrap_or_else(|e| e.into_inner());
+                    queue = shared.work.wait(queue).unwrap_or_else(PoisonError::into_inner);
                     shared.idle_lookups.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
                 }
             }

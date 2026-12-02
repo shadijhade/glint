@@ -10,6 +10,7 @@ use crate::sizes::{self, Node};
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
+use std::num::NonZero;
 use std::path::Path;
 use std::time::Instant;
 
@@ -265,7 +266,7 @@ fn without_folder_entries(mut nodes: Vec<UsageNode>, own: &[u64], depth: u32) ->
 /// threads, since a map can have thousands of items.
 fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
     let mut own = vec![0u64; nodes.len()];
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16);
+    let threads = std::thread::available_parallelism().map_or(4, NonZero::get).min(16);
     let chunk = nodes.len().div_ceil(threads).max(256);
     std::thread::scope(|scope| {
         for (part, own) in nodes.chunks_mut(chunk).zip(own.chunks_mut(chunk)) {

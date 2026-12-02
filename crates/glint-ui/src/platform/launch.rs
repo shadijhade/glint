@@ -31,8 +31,8 @@ use glint_model::paths::percent_decode;
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A folder to open in a new tab, and the file to select in it when a file was given.
@@ -562,7 +562,7 @@ fn stand_in_for(
 static INSTANCE: Mutex<Option<Endpoint>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 enum Claim {
@@ -612,9 +612,9 @@ struct Endpoint {
 impl Endpoint {
     fn wait_ready(&self) {
         let (lock, cv) = &*self.sync;
-        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         while matches!(guard.state, ListenerState::Starting) {
-            guard = cv.wait(guard).unwrap_or_else(|e| e.into_inner());
+            guard = cv.wait(guard).unwrap_or_else(PoisonError::into_inner);
         }
     }
 }
@@ -625,10 +625,10 @@ impl Drop for Endpoint {
         use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
         let window = {
             let (lock, cv) = &*self.sync;
-            let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+            let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             guard.stop = true;
             while matches!(guard.state, ListenerState::Starting) {
-                guard = cv.wait(guard).unwrap_or_else(|e| e.into_inner());
+                guard = cv.wait(guard).unwrap_or_else(PoisonError::into_inner);
             }
             match guard.state {
                 ListenerState::Ready(hwnd) => Some(hwnd),
@@ -749,7 +749,7 @@ fn listen(
     };
     let Ok(window) = window else {
         let (lock, cv) = &*sync;
-        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         guard.state = ListenerState::Failed;
         cv.notify_all();
         return;
@@ -758,7 +758,7 @@ fn listen(
     lock(&SINKS).push((raw, sink));
     let stopped_early = {
         let (lock, cv) = &*sync;
-        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         guard.state = ListenerState::Ready(raw);
         cv.notify_all();
         guard.stop
@@ -1008,7 +1008,7 @@ mod tests {
         let dir = scratch("folders");
         let sub = dir.join("sub folder");
         let file = sub.join("notes.txt");
-        let parse = |args: &[&str]| Request::parse(args.iter().map(|a| a.to_string()), &dir);
+        let parse = |args: &[&str]| Request::parse(args.iter().map(ToString::to_string), &dir);
 
         assert_eq!(parse(&[&sub.to_string_lossy()]).open, [open(&sub)]);
         // Relative to the folder the launch ran in, with any trailing separator dropped.
@@ -1057,7 +1057,7 @@ mod tests {
         let folder = dir.join("公司相关");
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("文档.txt"), "hi").unwrap();
-        let parse = |args: &[&str]| Request::parse(args.iter().map(|a| a.to_string()), &dir);
+        let parse = |args: &[&str]| Request::parse(args.iter().map(ToString::to_string), &dir);
         assert_eq!(parse(&["公司相关"]).open, [open(&folder)]);
         assert_eq!(
             parse(&[r"公司相关\文档.txt"]).open,
@@ -1315,7 +1315,7 @@ mod tests {
 
     #[test]
     fn a_window_command_line_starts_a_secondary_window_that_takes_no_name_and_gives_nothing_to_file_explorer() {
-        let args = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        let args = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
         let (window, startup) = secondary_startup(args(&["--window", r"C:\Work", "--at", "5,6", "--main", "77"]))
             .expect("a good line")
             .expect("a window");

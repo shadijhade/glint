@@ -40,6 +40,7 @@
 //! - An error is kept for the bar to say ("Couldn't compare deeper: ..."), but a cancel is not one.
 //! - Core is reached through [`DeepCore`], which tests replace.
 
+use super::Tab;
 use super::model::{Explorer, Prefs};
 use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{Failing, FileOp, MoveItem, Working};
@@ -421,7 +422,7 @@ impl Explorer {
         let t = self.tabs.get(&tab);
         let path = t.map(|t| t.path.clone()).unwrap_or_default();
         let searching = t.is_some_and(|t| t.find.is_some());
-        let listed = t.and_then(|t| t.shared_entries());
+        let listed = t.and_then(Tab::shared_entries);
         let run = self.size_run(&path).filter(|_| !searching);
         Side {
             tab,
@@ -433,7 +434,7 @@ impl Explorer {
             ready: t.is_some_and(|t| t.ready),
             searching,
             archive: t.is_some_and(|t| t.archive().is_some()),
-            closed: t.is_some_and(|t| t.is_closed()),
+            closed: t.is_some_and(Tab::is_closed),
         }
     }
 

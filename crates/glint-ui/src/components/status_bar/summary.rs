@@ -256,7 +256,7 @@ impl Summary {
             find,
             filter: tab.filter.clone(),
             spectrum: Vec::new(),
-            sized: sizes.and_then(|run| run.sized()).map(|line| Sized {
+            sized: sizes.and_then(SizeRun::sized).map(|line| Sized {
                 engine: line.engine.to_string(),
                 total: line.total,
                 elapsed: line.elapsed,

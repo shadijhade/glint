@@ -8,7 +8,7 @@ use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
 use glint_model::store::RemoteConnection;
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -280,7 +280,7 @@ impl World {
     }
 
     fn frame(&mut self) {
-        self.cx.update(|window, cx| window.render_frame(cx));
+        self.cx.update(TestWindowExt::render_frame);
     }
 
     fn rows(&mut self) -> Vec<Row> {
@@ -704,7 +704,7 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
         window
             .find_all_by_label("Reports")
             .iter()
-            .map(|e| e.selected())
+            .map(ElementSnapshot::selected)
             .collect::<Vec<_>>()
     });
     assert_eq!(marked, [Some(true), Some(true)]);
@@ -811,7 +811,7 @@ fn the_tags_instant_search_lists_show_with_their_counts_and_a_click_finds_what_h
     // 15 tags in the index, most used first: the sidebar shows twelve, with how many items have each.
     let all: Vec<(String, u64)> = (0..15).map(|n| (format!("tag{n:02}"), 100 - n)).collect();
     *w.fakes.tags.lock().unwrap() = Ok(all);
-    w.sidebar.update(&mut w.cx, |s, cx| s.read_tags(cx));
+    w.sidebar.update(&mut w.cx, Sidebar::read_tags);
     w.settle(|w| w.tag_rows().len() == 12);
     assert_eq!(w.tag_rows()[0], ("tag00".to_string(), Some(100)));
     assert_eq!(w.tag_rows()[11], ("tag11".to_string(), Some(89)));
@@ -888,7 +888,7 @@ fn an_arabic_tag_draws_with_its_name_and_the_mirrored_row_still_fills_the_sideba
     let _guard = testing::lock();
     let mut w = world(cx, "tags-arabic");
     *w.fakes.tags.lock().unwrap() = Ok(vec![("ضريبة".to_string(), 4)]);
-    w.sidebar.update(&mut w.cx, |s, cx| s.read_tags(cx));
+    w.sidebar.update(&mut w.cx, Sidebar::read_tags);
     w.settle(|w| w.tag_rows().len() == 1);
     assert_eq!(w.role_of("ضريبة"), Some(Role::Button));
     let ix = w.rows().iter().position(|r| matches!(r, Row::Tag(_))).unwrap();
@@ -934,7 +934,7 @@ impl World {
     fn count_marks(&mut self, labels: &[(&str, u64)], tags: &[(&str, u64)]) {
         let own = |list: &[(&str, u64)]| list.iter().map(|(n, c)| ((*n).to_string(), *c)).collect::<Vec<_>>();
         *self.fakes.marks.lock().unwrap() = Ok((own(labels), own(tags)));
-        self.sidebar.update(&mut self.cx, |s, cx| s.read_tags(cx));
+        self.sidebar.update(&mut self.cx, Sidebar::read_tags);
         self.settle(|w| w.fakes.marks.lock().unwrap().is_ok());
         self.cx.run_until_parked();
     }
@@ -949,7 +949,7 @@ impl World {
     }
 
     fn dialog_open(&mut self) -> bool {
-        self.cx.update(|window, cx| window.has_active_dialog(cx))
+        self.cx.update(WindowExt::has_active_dialog)
     }
 
     fn type_into_dialog(&mut self, text: &str) {
@@ -1023,7 +1023,7 @@ fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_n
     assert_eq!(w.role_of("Label Red"), Some(Role::Button));
     // Marks fail, so the tags are asked of instant search as before, and a tag of a label's name counts for it.
     *w.fakes.tags.lock().unwrap() = Ok(vec![("Work".to_string(), 4), ("red".to_string(), 6)]);
-    w.sidebar.update(&mut w.cx, |s, cx| s.read_tags(cx));
+    w.sidebar.update(&mut w.cx, Sidebar::read_tags);
     w.settle(|w| w.tag_rows() == [("Work".to_string(), Some(4))]);
     assert_eq!(w.label_rows()[0], ("Red".to_string(), Some(6)));
     // No label in Settings: no section, no title.
@@ -1446,13 +1446,13 @@ fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut Test
     // Tab moves from the list through the Workspaces button (at the top) on to the eject button of the removable
     // drive, which then shows.
     w.focus();
-    w.cx.update(|window, cx| window.focus_next(cx));
+    w.cx.update(Window::focus_next);
     w.frame();
     let sidebar = w.sidebar.clone();
     let on_button =
         w.cx.update(|window, cx| sidebar.read(cx).eject_focus.values().any(|h| h.is_focused(window)));
     assert!(!on_button, "the Workspaces button comes first");
-    w.cx.update(|window, cx| window.focus_next(cx));
+    w.cx.update(Window::focus_next);
     w.frame();
     let sidebar = w.sidebar.clone();
     let on_button =
@@ -1625,7 +1625,7 @@ mod workspace_tests {
         act(&mut w, |e, cx| e.new_tab(Some(DOCS), cx));
         w.settle(|w| w.path() == DOCS && !w.tab_loading());
         act(&mut w, |e, cx| e.set_view(ViewMode::Grid, None, cx));
-        act(&mut w, |e, cx| e.toggle_dual(cx));
+        act(&mut w, Explorer::toggle_dual);
         act(&mut w, |e, cx| {
             e.navigate("C:\\".to_string(), NavOptions::default(), cx);
         });
@@ -2036,7 +2036,7 @@ fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestApp
         mark_label("ضريبة", 0x22c55e, &[]),
     ]);
     *w.fakes.tags.lock().unwrap() = Ok(vec![("work".to_string(), 3), ("home".to_string(), 1)]);
-    w.sidebar.update(&mut w.cx, |s, cx| s.read_tags(cx));
+    w.sidebar.update(&mut w.cx, Sidebar::read_tags);
     w.settle(|w| w.tag_rows().len() == 2);
     w.frame();
     // The dots follow their title on its line, in the labels' order.

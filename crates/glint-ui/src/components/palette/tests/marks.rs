@@ -13,7 +13,7 @@ use gpui_kit::TestAppContext;
 const HERE: &str = r"C:\work";
 
 fn names(labels: &[&str]) -> Vec<String> {
-    labels.iter().map(|l| l.to_string()).collect()
+    labels.iter().map(ToString::to_string).collect()
 }
 
 /// Inputs for a writable folder with two files selected, and the labels Glint starts with.
@@ -120,7 +120,7 @@ fn a_label_renamed_in_the_settings_is_listed_and_found_under_its_new_name() {
 fn the_commands_show_the_keys_that_do_the_same() {
     let _guard = testing::lock();
     let all = commands::actions_with(&inputs(), &red_to_gray());
-    let key = |id: &str| find(&all, id).shortcut.as_ref().map(|k| k.to_string());
+    let key = |id: &str| find(&all, id).shortcut.as_ref().map(ToString::to_string);
     assert_eq!(key("label-0").as_deref(), Some("Alt+1"));
     assert_eq!(key("label-6").as_deref(), Some("Alt+7"));
     assert_eq!(key("label-none").as_deref(), Some("Alt+0"));

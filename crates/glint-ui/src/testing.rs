@@ -9,14 +9,14 @@ use gpui_kit::base::Root;
 use gpui_kit::{
     App, Bounds, Entity, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, px, size,
 };
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 static LOCK: Mutex<()> = Mutex::new(());
 
 /// Serialises tests that read or change the language. Survives a failed test (poisoning is ignored), so one
 /// failure doesn't turn every later test red.
 pub(crate) fn lock() -> MutexGuard<'static, ()> {
-    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Sets the interface direction without an app: Arabic when `rtl`, else English.

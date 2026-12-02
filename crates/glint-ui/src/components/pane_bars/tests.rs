@@ -127,7 +127,7 @@ impl Rig {
 
     fn bar(&mut self, pane: usize) -> Bar {
         let view = self.view(pane);
-        view.read_with(&self.visual, |bars, cx| bars.bar(cx))
+        view.read_with(&self.visual, PaneBars::bar)
     }
 
     /// The accessible labels inside the bar over `pane`, the frame's first, then top to bottom, start to end.
@@ -541,7 +541,7 @@ fn the_closed_bar_says_why_and_get_access_opens_the_folder(cx: &mut TestAppConte
     let mut rig = closed_rig(cx, "closed", false, false, true);
     assert!(
         rig.explorer
-            .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(|t| t.is_closed()))
+            .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(Tab::is_closed))
     );
     assert_eq!(
         rig.label_of(("pane-closed-text", 0)).as_deref(),

@@ -199,7 +199,7 @@ impl CleanupDialog {
         crate::dialogs::refresh_on_f5(cx, |this, window, cx| {
             {
                 this.park_focus(window, cx);
-                this.model.update(cx, |model, cx| model.refresh(cx));
+                this.model.update(cx, Cleanup::refresh);
             };
         });
         let thumbs = thumbnail::thumbnails(cx);
@@ -463,7 +463,7 @@ impl CleanupDialog {
                     .loading(refreshing)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.park_focus(window, cx);
-                        this.model.update(cx, |model, cx| model.refresh(cx));
+                        this.model.update(cx, Cleanup::refresh);
                     })),
             )
     }
@@ -860,7 +860,7 @@ impl CleanupDialog {
                         .label(t!("Look again"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.park_focus(window, cx);
-                            this.model.update(cx, |model, cx| model.refresh(cx));
+                            this.model.update(cx, Cleanup::refresh);
                         })),
                 )
                 .into_any_element(),
@@ -1034,7 +1034,7 @@ impl CleanupDialog {
                     ))
                     .loading(snap.busy)
                     .disabled(snap.busy || chosen_count == 0)
-                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, |model, cx| model.recycle(cx)); }));
+                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::recycle); }));
             align_row(1.5)
                 .flex_none()
                 .children(helpers)
@@ -1044,7 +1044,7 @@ impl CleanupDialog {
                         .small()
                         .label(t!("None"))
                         .disabled(snap.chosen.is_empty())
-                        .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, |model, cx| model.choose_none(cx)); })),
+                        .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::choose_none); })),
                 )
                 .child(main)
         });

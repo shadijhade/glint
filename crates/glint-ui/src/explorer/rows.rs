@@ -1042,7 +1042,7 @@ mod tests {
                     format!("C:\\x\\{name}"),
                     glint_model::marks::Marks {
                         label: label.map(String::from),
-                        tags: tags.iter().map(|t| t.to_string()).collect(),
+                        tags: tags.iter().map(ToString::to_string).collect(),
                         comment: None,
                     },
                 )

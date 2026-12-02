@@ -36,6 +36,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -218,7 +219,7 @@ static MESSAGE_WINDOW_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// process starts many (each test's own app, on its own thread), and none of them may take the window away from
 /// the thread that is pumping it.
 pub(crate) fn ensure_message_window() -> Option<HWND> {
-    let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let current = MESSAGE_WINDOW.load(Ordering::Acquire);
     // SAFETY: `IsWindow` takes any handle, a stale one included, and says whether it is a window.
     if current != 0 && unsafe { IsWindow(Some(HWND(current as *mut _))) }.as_bool() {
@@ -232,7 +233,7 @@ pub(crate) fn ensure_message_window() -> Option<HWND> {
 /// to have one of their own.
 #[cfg(test)]
 pub(crate) fn create_message_window() -> Option<HWND> {
-    let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     make_message_window()
 }
 
@@ -487,7 +488,7 @@ mod tests {
     fn jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump() {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool;
-        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(PoisonError::into_inner);
         assert!(create_message_window().is_some());
         let ui_thread = std::thread::current().id();
         let ran = Arc::new(AtomicBool::new(false));
@@ -512,7 +513,7 @@ mod tests {
     fn a_panicking_job_does_not_take_the_ui_down() {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool;
-        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(PoisonError::into_inner);
         assert!(create_message_window().is_some());
         let after = Arc::new(AtomicBool::new(false));
         let after_in_job = after.clone();

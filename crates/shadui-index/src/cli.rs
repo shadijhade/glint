@@ -4,7 +4,7 @@ use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::proto::{SearchRequest, UsageRequest};
 use crate::query::{Excludes, NameMatcher};
-use crate::tree::{ROOT, Search};
+use crate::tree::{ROOT, Rec, Search};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use std::sync::{Arc, OnceLock};
@@ -568,7 +568,7 @@ fn bench(args: &[String]) -> i32 {
         tree.recompute_totals();
         println!("    recounting every folder total: {:.0} ms", ms(started));
         let started = Instant::now();
-        let (total, children) = (tree.rec(ROOT).map_or(0, |r| r.size()), tree.child_dirs(ROOT));
+        let (total, children) = (tree.rec(ROOT).map_or(0, Rec::size), tree.child_dirs(ROOT));
         println!(
             "    folder sizes of {letter}:\\ ({} folders, {} GB): {:.3} ms",
             children.len(),

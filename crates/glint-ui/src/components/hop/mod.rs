@@ -508,7 +508,7 @@ impl HopOverlay {
             .flex()
             .flex_row()
             .items_center()
-            .when(tall, |place| place.items_start())
+            .when(tall, Styled::items_start)
             .when(matches!(hinted.mark.kind, Kind::Crumb), |place| {
                 place.items_end().mb(px(-3.))
             })

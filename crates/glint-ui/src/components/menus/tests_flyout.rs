@@ -6,7 +6,7 @@ use super::tests_view::{Rig, badge, chose, head, item, menu_with, rig};
 use super::view::{GRACE, MenuView, MenuViewEvent, OPEN_AFTER, inside_triangle};
 use crate::kit::prelude::*;
 use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -420,7 +420,7 @@ fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Under));
     fn frame(visual: &mut VisualTestContext) {
         visual.run_until_parked();
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
     }
     fn shown(visual: &mut VisualTestContext) -> bool {
         visual.update(|window, _| window.try_find_by_label("TIP").is_some())
@@ -502,8 +502,8 @@ fn a_kit_popup_menu_with_no_height_of_its_own_is_capped_and_scrolls(cx: &mut Tes
         cx.new(|_| Wrap(menu))
     });
     visual.run_until_parked();
-    visual.update(|window, cx| window.render_frame(cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
+    visual.update(TestWindowExt::render_frame);
     let height = visual.update(|window, _| window.find("popup-menu").bounds().size.height);
     // Three quarters of the 700 px window, never the whole of it.
     assert!(height <= px(526.), "{height:?}");

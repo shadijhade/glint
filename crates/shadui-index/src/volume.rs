@@ -15,7 +15,7 @@ use std::fs::OpenOptions;
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{PoisonError, mpsc};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_NO_BUFFERING, ReadFile};
 use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, OVERLAPPED};
 use windows::Win32::System::Ioctl::{
@@ -132,7 +132,7 @@ impl Volume {
     /// A ReFS volume's record numbers, saved next to its snapshot.
     pub fn save_ids(&self, path: &Path) -> io::Result<()> {
         match &self.refs {
-            Some(ids) => ids.lock().unwrap_or_else(|e| e.into_inner()).save(path),
+            Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).save(path),
             None => Ok(()),
         }
     }
@@ -142,7 +142,7 @@ impl Volume {
     pub fn load_ids(&self, path: &Path) -> bool {
         match (&self.refs, refs::Ids::load(path)) {
             (Some(ids), Ok(loaded)) => {
-                *ids.lock().unwrap_or_else(|e| e.into_inner()) = loaded;
+                *ids.lock().unwrap_or_else(PoisonError::into_inner) = loaded;
                 true
             }
             (Some(_), Err(_)) => false,
@@ -313,7 +313,7 @@ impl Volume {
     pub fn scan(&self, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<Tree> {
         if let Some(ids) = &self.refs {
             let (tree, found) = refs::scan(self.letter, progress)?;
-            *ids.lock().unwrap_or_else(|e| e.into_inner()) = found;
+            *ids.lock().unwrap_or_else(PoisonError::into_inner) = found;
             return Ok(tree);
         }
         let (layout, size) = self.mft_layout()?;
@@ -416,7 +416,7 @@ impl Volume {
             return refs::record_state(
                 &self.handle,
                 self.letter,
-                &mut ids.lock().unwrap_or_else(|e| e.into_inner()),
+                &mut ids.lock().unwrap_or_else(PoisonError::into_inner),
                 number,
             );
         }
@@ -563,7 +563,7 @@ impl Volume {
             })?;
         // ReFS writes 128-bit ids (USN_RECORD_V3): the index reads them as its own record numbers.
         Ok(match &self.refs {
-            Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap_or_else(|e| e.into_inner())),
+            Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap_or_else(PoisonError::into_inner)),
             None => len,
         })
     }

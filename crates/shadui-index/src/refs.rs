@@ -15,12 +15,12 @@ use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref}
 use crate::win::{self, AlignedBuf, Handle, os_error};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, IntoInnerError, Read, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, mpsc};
+use std::sync::{Condvar, Mutex, PoisonError, mpsc};
 use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0,
@@ -89,7 +89,7 @@ impl Ids {
         for id in &self.ids {
             out.write_all(&id.to_le_bytes())?;
         }
-        out.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()?;
         fs::rename(tmp, path)
     }
 
@@ -242,7 +242,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
             scope.spawn(move || {
                 loop {
                     let (path, id) = {
-                        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
                         loop {
                             if q.stopped {
                                 return;
@@ -256,7 +256,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                                 wake.notify_all();
                                 return;
                             }
-                            q = wake.wait(q).unwrap_or_else(|e| e.into_inner());
+                            q = wake.wait(q).unwrap_or_else(PoisonError::into_inner);
                         }
                     };
                     let (mut out, mut subfolders) = (Vec::new(), Vec::new());
@@ -264,7 +264,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                     let _ = list(&path, id, &mut out, &mut subfolders);
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
-                    let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
                     q.folders.extend(subfolders);
                     q.busy -= 1;
                     wake.notify_all();
@@ -276,7 +276,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
             all.extend(batch);
             if !interrupted.load(Ordering::Relaxed) && !progress(found.load(Ordering::Relaxed), 0) {
                 interrupted.store(true, Ordering::Relaxed);
-                let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+                let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
                 q.stopped = true;
                 wake.notify_all();
             }
@@ -461,7 +461,7 @@ pub(crate) mod tests {
     use super::*;
 
     pub(crate) fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
-        let units: Vec<u8> = name.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let len = (76 + units.len()).div_ceil(8) * 8;
         let mut r = vec![0u8; len];
         r[0..4].copy_from_slice(&(len as u32).to_le_bytes());

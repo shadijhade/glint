@@ -16,7 +16,7 @@ use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -121,7 +121,7 @@ impl Run {
 
 impl Finds {
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Run>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Starts a search in `lane`, ending the one before it there.
@@ -269,7 +269,7 @@ impl MarkedBy {
     fn new(wanted: Wanted) -> Self {
         let lines = crate::marks::ledger::shared()
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .lines()
             .cloned()
             .collect();
@@ -293,7 +293,7 @@ impl MarkedBy {
         let cell = self
             .folders
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .entry(key)
             .or_default()
             .clone();
@@ -534,7 +534,7 @@ fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
 pub(crate) fn same_service() -> bool {
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
-    if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(|e| e.into_inner())
+    if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
         && at.elapsed() < KNOWN_FOR
     {
         return same;
@@ -543,7 +543,7 @@ pub(crate) fn same_service() -> bool {
         return false;
     };
     let same = status.version == shadui_index::VERSION;
-    *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((same, std::time::Instant::now()));
+    *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = Some((same, std::time::Instant::now()));
     same
 }
 
@@ -636,7 +636,7 @@ impl Checker<'_> {
     fn run(&self, channel: Channel<FindEvent>) {
         let mut out = Out::new(&channel, None);
         out.started = true;
-        let next = || self.checks.lock().unwrap_or_else(|e| e.into_inner()).recv();
+        let next = || self.checks.lock().unwrap_or_else(PoisonError::into_inner).recv();
         while let Ok((entry, marks_too)) = next() {
             // Stopped: what's left is passed over, so what finds it never waits.
             if self.stop.load(Ordering::SeqCst) {
@@ -657,7 +657,7 @@ impl Checker<'_> {
                 {
                     self.seen
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(PoisonError::into_inner)
                         .insert(path_key(path));
                 }
             }
@@ -777,7 +777,7 @@ impl Pass<'_> {
         mut count: usize,
         mut limited: bool,
     ) -> (usize, bool) {
-        let seen = seen.into_inner().unwrap_or_else(|e| e.into_inner());
+        let seen = seen.into_inner().unwrap_or_else(PoisonError::into_inner);
         let mut more: Vec<Entry> = marked.ledger_adds(self.roots, self.terms, &seen);
         more.retain(|e| {
             self.props.is_empty()
@@ -1074,14 +1074,14 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let seen = events.clone();
         let channel = Channel::new(move |event| {
-            seen.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+            seen.lock().unwrap_or_else(PoisonError::into_inner).push(event);
             Ok(())
         });
         let mut out = Out::new(&channel, None);
         add_hits(hits, &mut out);
         out.flush();
 
-        events.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        events.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {

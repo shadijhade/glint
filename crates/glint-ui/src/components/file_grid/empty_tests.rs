@@ -9,7 +9,7 @@ use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -47,7 +47,7 @@ impl Ui {
     fn settle(&mut self) {
         for _ in 0..40 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }

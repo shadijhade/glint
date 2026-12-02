@@ -264,7 +264,7 @@ impl Explorer {
         }
         let closed = self.tabs.remove(&id);
         self.freezes.release(id, &self.ops.cut);
-        super::model::let_go(closed.as_ref().and_then(|tab| tab.shared_entries()), cx);
+        super::model::let_go(closed.as_ref().and_then(Tab::shared_entries), cx);
         self.remember(closed.as_ref(), pane, at);
         if shown {
             self.quick_look = false;
@@ -302,7 +302,7 @@ impl Explorer {
         self.quick_look = false;
         self.editing_address = false;
         for (id, tab) in closed {
-            super::model::let_go(tab.as_ref().and_then(|t| t.shared_entries()), cx);
+            super::model::let_go(tab.as_ref().and_then(Tab::shared_entries), cx);
             self.forget(id, tab.as_ref(), cx);
             if let Some(tab) = tab {
                 super::model::let_go_any(tab, cx);

@@ -13,8 +13,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// The video codecs taken to play as they are (HEVC plays only with Windows' extension, so it's left out), and the
 /// sounds.
@@ -167,7 +167,7 @@ static H264: Mutex<Option<String>> = Mutex::new(None);
 
 /// The H.264 encoder to convert with on this PC: the first hardware one that works, else x264.
 fn h264_encoder() -> Result<String, Error> {
-    if let Some(known) = H264.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+    if let Some(known) = H264.lock().unwrap_or_else(PoisonError::into_inner).clone() {
         return Ok(known);
     }
     let mut list = ffmpeg()?;
@@ -182,7 +182,7 @@ fn h264_encoder() -> Result<String, Error> {
         .find(|c| names.iter().any(|n| n == c) && test_encoder(c))
         .unwrap_or("libx264")
         .to_string();
-    *H264.lock().unwrap_or_else(|e| e.into_inner()) = Some(found.clone());
+    *H264.lock().unwrap_or_else(PoisonError::into_inner) = Some(found.clone());
     Ok(found)
 }
 

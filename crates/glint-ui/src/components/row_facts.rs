@@ -31,7 +31,7 @@
 
 use crate::core_bridge;
 use crate::dialogs::tags::{self, Backend, Fut, TagsChanged};
-use crate::explorer::{self, ExplorerEvent};
+use crate::explorer::{self, ExplorerEvent, Tab};
 use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
@@ -311,7 +311,7 @@ impl RowFacts {
         if let Some(explorer) = explorer::try_explorer(cx) {
             subscriptions.push(cx.subscribe(&explorer, |this, explorer, event: &ExplorerEvent, cx| {
                 if let ExplorerEvent::ListingChanged { tab, .. } = event {
-                    let key = explorer.read(cx).tab(*tab).map(|tab| tab.view_key());
+                    let key = explorer.read(cx).tab(*tab).map(Tab::view_key);
                     if let Some(key) = key {
                         this.listed_again(&key, cx);
                     }
@@ -404,7 +404,7 @@ impl RowFacts {
         // The task starts after the frame that asked, so everything that frame asks for goes out together.
         cx.spawn(async move |this, cx| {
             loop {
-                let Ok(batch) = this.update(cx, |this, cx| this.take(cx)) else {
+                let Ok(batch) = this.update(cx, RowFacts::take) else {
                     return;
                 };
                 let Some(batch) = batch else { return };
@@ -921,7 +921,7 @@ pub(crate) mod fake {
 
         pub(crate) fn put(&self, path: &str, tags: &[&str]) {
             if let Ok(mut map) = self.tags.lock() {
-                map.insert(path.to_lowercase(), tags.iter().map(|t| t.to_string()).collect());
+                map.insert(path.to_lowercase(), tags.iter().map(ToString::to_string).collect());
             }
         }
 
@@ -1483,7 +1483,7 @@ mod tests {
     fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
             label: label.map(String::from),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(String::from),
         }
     }
@@ -1507,7 +1507,7 @@ mod tests {
 
     fn changed(cx: &mut TestAppContext, paths: &[&str]) {
         let hub = cx.update(tags::hub);
-        let paths = paths.iter().map(|p| p.to_string()).collect();
+        let paths = paths.iter().map(ToString::to_string).collect();
         hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
     }
 
@@ -1724,7 +1724,7 @@ mod tests {
         glint_core::marks::MarkedIn {
             name: name.to_string(),
             label: label.map(String::from),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment,
         }
     }

@@ -1125,7 +1125,7 @@ fn slider(
         .relative()
         .h(space(6.))
         .when_some(width, |slider, width| slider.w(width).flex_none())
-        .when(width.is_none(), |slider| slider.w_full())
+        .when(width.is_none(), Styled::w_full)
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, on_down)
         .child(probe)

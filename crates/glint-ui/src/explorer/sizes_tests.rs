@@ -26,7 +26,7 @@ fn folder_sizes_measures_each_subfolder_and_the_total(cx: &mut TestAppContext) {
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     assert!(h.read(cx, |e| e.size_run("C:\\a").is_none() && !e.is_sizing()));
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
 
     assert_eq!(
         h.disk.size_calls(),
@@ -65,7 +65,7 @@ fn a_slow_measuring_shows_as_running_and_stop_ends_it_leaving_nothing_said(cx: &
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     let gate = h.disk.hold_sizes();
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     h.read(cx, |e| {
         assert!(e.is_sizing(), "the command bar says Stop");
         let run = e.size_run("C:\\a").expect("a run is on file while it runs");
@@ -88,11 +88,11 @@ fn a_stopped_remeasuring_keeps_the_sizes_it_had_and_a_failure_says_why(cx: &mut 
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     let version = h.read(cx, |e| e.size_run("C:\\a").map(|r| r.version));
 
     h.disk.fail_action("sizes", "pdu isn't there");
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     h.read(cx, |e| {
         let run = e.size_run("C:\\a").expect("the earlier sizes stay");
         assert!(!run.running);
@@ -112,10 +112,10 @@ fn a_stopped_remeasuring_keeps_the_sizes_it_had_and_a_failure_says_why(cx: &mut 
 fn a_folder_has_no_sizes_where_it_is_not_a_folder_on_disk(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     assert!(h.disk.size_calls().is_empty(), "This PC has no subfolders to measure");
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     assert!(h.disk.size_calls().is_empty());
 }
 
@@ -219,7 +219,7 @@ fn sorting_by_size_orders_folders_by_what_was_measured_and_unmeasured_ones_come_
     });
     // Nothing measured: every folder is alike and keeps the engine's name order.
     assert_eq!(h.names(cx)[..3], ["big", "sub", "تقارير"]);
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     assert_eq!(
         h.names(cx),
         ["تقارير", "sub", "big", "one.txt", "تقرير.pdf", "pic.jpg", "أرشيف.zip"],
@@ -267,7 +267,7 @@ fn grouping_by_size_puts_a_measured_folder_in_its_size_group(cx: &mut TestAppCon
         headers(&h, cx).contains(&"Folders".to_string()),
         "unmeasured folders are plain folders"
     );
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     let after = headers(&h, cx);
     assert!(after.iter().any(|l| l.starts_with("Large")), "{after:?}");
     assert!(
@@ -282,10 +282,10 @@ fn closing_a_tab_stops_what_it_was_measuring(cx: &mut TestAppContext) {
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    let second = h.read(cx, |e| e.active_tab_id());
+    let second = h.read(cx, Explorer::active_tab_id);
     assert!(h.go(cx, "C:\\a"));
     let _gate = h.disk.hold_sizes();
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     assert_eq!(h.disk.size_calls()[0].lane, second.to_string());
     h.run(cx, |e, cx| e.close_tab(None, cx));
     assert_eq!(h.disk.sizes_stopped(), [second.to_string()]);
@@ -297,9 +297,9 @@ fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppConte
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     let gate = h.disk.hold_sizes();
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     // Core ends the first run when a second starts in the same tab: the first comes back cancelled.
-    h.run(cx, |e, cx| e.calc_sizes(cx));
+    h.run(cx, Explorer::calc_sizes);
     h.run(cx, |e, _| e.stop_sizes());
     gate.close();
     cx.executor().advance_clock(Duration::from_millis(10));

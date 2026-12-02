@@ -644,7 +644,7 @@ fn tile_box(
         .aria_selected(selected)
         .aria_position_in_set(i + 1)
         .aria_size_of_set(frame.rows.len())
-        .when(shown_focus, |tile| tile.aria_active_descendant())
+        .when(shown_focus, StatefulInteractiveElement::aria_active_descendant)
         .test_support()
         .group(TILE_GROUP)
         .size_full()
@@ -669,7 +669,7 @@ fn tile_box(
         .when(!dropping && !(selected && frame.inactive), |tile| {
             tile.hover(move |hover| hover.bg(over))
         })
-        .when_some(faded, |tile, opacity| tile.opacity(opacity))
+        .when_some(faded, Styled::opacity)
 }
 
 /// What the pointer does on a tile: presses, hover and the tooltip.

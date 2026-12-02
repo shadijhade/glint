@@ -5,7 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, NavOptions};
 use crate::testing;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 const ARABIC: &str = "تقارير";
@@ -125,7 +125,7 @@ impl Rig {
     fn pass(&mut self, ms: u64) {
         self.visual.executor().advance_clock(Duration::from_millis(ms));
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn open(&self) -> bool {
@@ -225,7 +225,7 @@ fn escape_and_a_press_close_it_and_another_card_replaces_it(cx: &mut TestAppCont
     assert!(label.starts_with("a, C:\\a"), "{label}");
     // A press (the tab was clicked) closes it.
     let peek = rig.peek.clone();
-    rig.visual.update(|_, cx| peek.update(cx, |peek, cx| peek.hide(cx)));
+    rig.visual.update(|_, cx| peek.update(cx, PeekHost::hide));
     assert!(!rig.open());
     rig.pass(1_000);
     assert!(!rig.open(), "and nothing is waiting to open it again");

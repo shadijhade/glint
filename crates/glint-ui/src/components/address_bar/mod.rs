@@ -783,7 +783,7 @@ impl AddressBar {
 
     /// Refresh (F5): the folder is read again; a search shown is run again by the find part.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let refreshing = self.explorer.update(cx, |explorer, cx| explorer.refresh(cx));
+        let refreshing = self.explorer.update(cx, Explorer::refresh);
         match refreshing {
             Refresh::Folder(task) => task.detach(),
             Refresh::Search { query, scope } => cx.emit(AddressBarEvent::RerunFind { query, scope }),
@@ -825,7 +825,7 @@ impl AddressBar {
 
     /// Dual-pane view: shows the other pane's folder (F6).
     fn switch_pane(&mut self, cx: &mut Context<Self>) {
-        self.explorer.update(cx, |explorer, cx| explorer.switch_pane(cx));
+        self.explorer.update(cx, Explorer::switch_pane);
     }
 }
 
@@ -1028,7 +1028,7 @@ impl Render for AddressBar {
                         .with_animation(
                             "address-omni-lit-in",
                             Animation::new(theme::motion::FAST),
-                            |layer, delta| layer.opacity(delta),
+                            Styled::opacity,
                         )
                         .into_any_element()
                 })
@@ -1437,8 +1437,8 @@ impl AddressBar {
             .h(space(6.))
             .min_w(space(12.))
             .overflow_hidden()
-            .when(!i18n::is_rtl(), |r| r.justify_end())
-            .when(i18n::is_rtl(), |r| r.justify_start())
+            .when(!i18n::is_rtl(), Styled::justify_end)
+            .when(i18n::is_rtl(), Styled::justify_start)
             .children(cells)
             .child(canvas(|_, _, _| (), |_, _, _, _| ()).absolute().size_full())
             // Files held over a folder crumb: a drop there goes into the folder, and the drag's words say so.
@@ -1671,7 +1671,7 @@ impl AddressBar {
                 }))
             })
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.peek.update(cx, |peek, cx| peek.hide(cx));
+                this.peek.update(cx, PeekHost::hide);
                 this.open(path.clone(), window, cx)
             }))
             .on_mouse_down(
@@ -1720,7 +1720,7 @@ impl AddressBar {
             // are what gives way.
             .flex_none()
             .when(last, |c| c.min_w_0().max_w_full())
-            .when(folded, |c| c.invisible())
+            .when(folded, Styled::invisible)
             .child(button)
             .children(chevron)
     }

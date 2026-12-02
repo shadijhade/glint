@@ -295,7 +295,7 @@ fn rename_items_in_this_folder_opens_the_batch_rename_with_every_row(cx: &mut Te
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.batch_rename_folder(cx));
+    h.run(cx, Explorer::batch_rename_folder);
     let wanted: Vec<String> = h.names(cx).iter().map(|n| format!("C:\\a\\{n}")).collect();
     assert_eq!(wanted.len(), 7);
     assert!(
@@ -312,7 +312,7 @@ fn rename_items_in_this_folder_says_when_the_folder_is_read_only(cx: &mut TestAp
     h.disk
         .archive_folder(outer, outer, vec![file(outer, "inner.txt", 1, 1)]);
     assert!(h.go(cx, outer));
-    h.run(cx, |e, cx| e.batch_rename_folder(cx));
+    h.run(cx, Explorer::batch_rename_folder);
     assert_eq!(h.notices(), [Notice::ReadOnly]);
     assert!(!h.events().iter().any(|e| matches!(e, ExplorerEvent::BatchRename(_))));
 }
@@ -373,7 +373,7 @@ fn pictures_that_would_not_turn_are_told_together_with_the_first_three_reasons(c
     for path in bad {
         h.disk.fail_rotating(path, "Not a picture");
     }
-    let mut paths: Vec<String> = bad.iter().map(|p| p.to_string()).collect();
+    let mut paths: Vec<String> = bad.iter().map(ToString::to_string).collect();
     paths.push("C:\\a\\pic.jpg".into());
     h.task(cx, |e, cx| e.rotate_pictures(paths, true, cx));
     assert_eq!(

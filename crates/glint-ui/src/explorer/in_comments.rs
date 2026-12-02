@@ -236,7 +236,7 @@ mod tests {
 
     fn marks(tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(str::to_string),
             ..Marks::default()
         }

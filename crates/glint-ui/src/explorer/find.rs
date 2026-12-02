@@ -31,6 +31,7 @@
 //! folder; leaving it for the folder is a step back, and Forward brings it back. The recent searches the empty box
 //! offers are saved by the address bar.
 
+use super::Tab;
 use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
@@ -697,7 +698,7 @@ impl Explorer {
         let Some(running) = self.tabs.get(&id).and_then(|t| t.find.as_ref()).map(|f| f.running) else {
             return;
         };
-        let left = self.tabs.get(&id).map(|t| t.visit());
+        let left = self.tabs.get(&id).map(Tab::visit);
         self.stop_find_job(id, running);
         self.update_tab(id, |t| {
             t.find = None;

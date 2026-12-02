@@ -189,7 +189,7 @@ impl Render for PasswordForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let empty = self.input.read(cx).value().is_empty();
-        super::main_action(cx, !empty && !self.busy, |this, window, cx| this.submit(window, cx));
+        super::main_action(cx, !empty && !self.busy, PasswordForm::submit);
         col()
             .id("password-form")
             .w_full()
@@ -421,7 +421,7 @@ impl Render for CompressPasswordDialog {
         let again = self.again.read(cx).value();
         let mismatch = !again.is_empty() && again != self.password.read(cx).value();
         let ready = self.ready(cx);
-        super::main_action(cx, ready, |this, window, cx| this.submit(window, cx));
+        super::main_action(cx, ready, CompressPasswordDialog::submit);
         col()
             .id("compress-password")
             .role(Role::Group)
@@ -449,8 +449,8 @@ impl Render for CompressPasswordDialog {
                         let chosen = self.format == format;
                         Button::new(("compress-format", format as usize))
                             .small()
-                            .when(chosen, |b| b.primary())
-                            .when(!chosen, |b| b.outline())
+                            .when(chosen, ButtonVariants::primary)
+                            .when(!chosen, Button::outline)
                             .role(Role::RadioButton)
                             .toggled(chosen)
                             .accessibility_label(format.label())

@@ -769,9 +769,9 @@ impl Render for PictureView {
             .h(frame_h)
             .overflow_hidden()
             .rounded(theme::size::RADIUS_SM)
-            .when(cursor_crosshair, |frame| frame.cursor_crosshair())
-            .when(!cursor_crosshair && zoom > 1., |frame| frame.cursor_grab())
-            .when(!cursor_crosshair && zoom <= 1., |frame| frame.cursor_pointer())
+            .when(cursor_crosshair, Styled::cursor_crosshair)
+            .when(!cursor_crosshair && zoom > 1., Styled::cursor_grab)
+            .when(!cursor_crosshair && zoom <= 1., Styled::cursor_pointer)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 this.wheel(event, cx);
                 cx.stop_propagation();

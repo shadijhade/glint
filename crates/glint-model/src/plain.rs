@@ -708,7 +708,7 @@ mod tests {
     }
 
     fn strs(v: &[&str]) -> Option<Vec<String>> {
-        Some(v.iter().map(|s| s.to_string()).collect())
+        Some(v.iter().map(ToString::to_string).collect())
     }
 
     #[test]

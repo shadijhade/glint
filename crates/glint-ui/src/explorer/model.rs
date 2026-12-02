@@ -183,7 +183,7 @@ impl Explorer {
     pub fn new(source: Rc<dyn Source>, cx: &mut Context<Self>) -> Explorer {
         let first = TabId(1);
         let mut subscriptions = Vec::new();
-        subscriptions.push(cx.observe_global::<UiState>(|this, cx| this.on_settings_changed(cx)));
+        subscriptions.push(cx.observe_global::<UiState>(Explorer::on_settings_changed));
         subscriptions.extend(core_bridge::subscribe(cx, |this: &mut Self, event, cx| {
             this.on_core_event(event, cx)
         }));
@@ -309,12 +309,12 @@ impl Explorer {
 
     /// Whether Windows keeps a tab's folder closed to this account.
     pub fn closed_of(&self, tab: Option<TabId>) -> bool {
-        self.tab_or_active(tab).is_some_and(|t| t.is_closed())
+        self.tab_or_active(tab).is_some_and(Tab::is_closed)
     }
 
     /// Whether a tab shows the Recycle Bin.
     pub fn recycle_bin_of(&self, tab: Option<TabId>) -> bool {
-        self.tab_or_active(tab).is_some_and(|t| t.is_recycle_bin())
+        self.tab_or_active(tab).is_some_and(Tab::is_recycle_bin)
     }
 
     /// What a tab shows: a folder, or a search's results.

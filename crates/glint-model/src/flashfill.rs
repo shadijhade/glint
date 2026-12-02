@@ -1103,7 +1103,7 @@ mod tests {
     fn rows_a_rival_reading_would_name_differently_are_in_doubt() {
         let inputs: Vec<String> = ["a_b.txt", "c_d.txt", "x_y_z.txt"]
             .iter()
-            .map(|s| s.to_string())
+            .map(ToString::to_string)
             .collect();
         let example = Example {
             index: 0,
@@ -1120,7 +1120,7 @@ mod tests {
 
     #[test]
     fn nothing_is_in_doubt_when_every_name_is_an_example_or_one_shape() {
-        let inputs: Vec<String> = ["a_b.txt", "c_d.txt"].iter().map(|s| s.to_string()).collect();
+        let inputs: Vec<String> = ["a_b.txt", "c_d.txt"].iter().map(ToString::to_string).collect();
         let example = Example {
             index: 0,
             from: inputs[0].clone(),

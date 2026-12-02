@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// The names of the apps that have the file open, each once, in the order Windows lists them. `Some(empty)`
 /// means nobody has it open; `None` that Windows couldn't be asked.
@@ -219,13 +219,13 @@ pub fn opens_with(path: &Path) -> Option<String> {
     if ext.is_empty() {
         return None;
     }
-    if let Some(known) = OPENS_WITH.lock().unwrap_or_else(|e| e.into_inner()).get(&ext) {
+    if let Some(known) = OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner).get(&ext) {
         return known.clone();
     }
     let name = friendly_name(&ext);
     OPENS_WITH
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .insert(ext, name.clone());
     name
 }

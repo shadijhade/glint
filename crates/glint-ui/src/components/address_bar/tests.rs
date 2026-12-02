@@ -5,7 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{Drive, DriveKind};
 use crate::testing;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// The window's content: the bar in a box of a chosen width, so a narrow bar can be tried.
@@ -148,10 +148,10 @@ impl Rig {
     fn settle(&mut self) {
         for _ in 0..3 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
         }
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn path(&mut self) -> String {
@@ -702,7 +702,7 @@ fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, 900., "C:\\Users");
     assert!(!rig.has("The left pane: F6 for the right one"));
     rig.visual
-        .update(|_, cx| rig.explorer.update(cx, |e, cx| e.toggle_dual(cx)));
+        .update(|_, cx| rig.explorer.update(cx, Explorer::toggle_dual));
     rig.settle();
     // The new pane has the keyboard.
     assert!(rig.has("The right pane: F6 for the left one"));
@@ -1267,7 +1267,7 @@ impl Rig {
     fn rest(&mut self, ms: u64) {
         self.visual.executor().advance_clock(Duration::from_millis(ms));
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 }
 

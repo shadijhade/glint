@@ -325,7 +325,7 @@ fn a_newer_search_and_leaving_the_results_end_the_content_search(cx: &mut TestAp
     );
 
     // Back to the folder: nothing of the search is left.
-    r.explorer.update(cx, |e, cx| e.clear_find(cx));
+    r.explorer.update(cx, Explorer::clear_find);
     cx.run_until_parked();
     assert!(
         r.explorer
@@ -365,7 +365,7 @@ fn a_search_as_it_is_typed_looks_at_names_only(cx: &mut TestAppContext) {
         ..Default::default()
     }));
     r.go(cx, "C:\\proj");
-    let refreshed = r.explorer.update(cx, |e, cx| e.refresh_search_index(cx));
+    let refreshed = r.explorer.update(cx, Explorer::refresh_search_index);
     cx.foreground_executor().block_test(refreshed);
     let typed = r.explorer.update(cx, |e, cx| {
         e.set_filter("needle", None, cx);

@@ -144,7 +144,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Choices<T> {
                     .py(space(1.5))
                     .role(Role::RadioButton)
                     .toggled(chosen)
-                    .when_some(hint.clone(), |this, hint| this.tooltip(hint))
+                    .when_some(hint.clone(), Button::tooltip)
                     .accessibility_label(match &hint {
                         Some(hint) => format!("{label}. {hint}"),
                         None => label.to_string(),

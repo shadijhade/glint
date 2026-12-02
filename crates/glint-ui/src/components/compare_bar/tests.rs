@@ -8,7 +8,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions};
 use crate::testing;
 use glint_model::store::StartFolder;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 const L: &str = "C:\\left";
@@ -74,10 +74,10 @@ fn rig(cx: &mut TestAppContext, rtl: bool, compared: bool) -> Rig {
         host,
     };
     rig.go(0, L);
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     rig.go(1, R);
     if compared {
-        rig.act(|e, cx| e.toggle_compare_panes(cx));
+        rig.act(Explorer::toggle_compare_panes);
     }
     rig.act(|e, cx| e.focus_pane(0, cx));
     rig
@@ -114,7 +114,7 @@ impl Rig {
 
     /// Selects `paths` in `pane`.
     fn select(&mut self, pane: usize, paths: &[&str]) {
-        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
         self.act(move |e, cx| {
             e.focus_pane(pane, cx);
             e.set_selection(paths, None, None, cx);
@@ -123,7 +123,7 @@ impl Rig {
 
     fn bar(&mut self, pane: usize) -> Bar {
         let bar = self.host.read_with(&self.visual, |host, _| host.bars[pane].clone());
-        bar.read_with(&self.visual, |bar, cx| bar.bar(cx))
+        bar.read_with(&self.visual, CompareBar::bar)
     }
 
     fn view(&self, pane: usize) -> Entity<CompareBar> {
@@ -131,7 +131,7 @@ impl Rig {
     }
 
     fn frame(&mut self) {
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     /// The accessible labels inside the bar over `pane`, top to bottom, start to end.
@@ -195,7 +195,7 @@ fn there_is_no_bar_in_one_pane_or_while_nothing_is_selected_across_panes(cx: &mu
     let mut rig = rig(cx, false, false);
     assert!(matches!(rig.bar(0), Bar::Hidden) && matches!(rig.bar(1), Bar::Hidden));
     // One pane: whatever is selected, there is nothing across.
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     assert!(matches!(rig.bar(0), Bar::Hidden) && matches!(rig.bar(1), Bar::Hidden));
     // Nothing is drawn, not even a frame.
     assert!(rig.labels(0).is_empty() && rig.labels(1).is_empty());
@@ -389,7 +389,7 @@ fn the_pair_gets_its_own_button_in_the_compare_bar_named_after_both_files(cx: &m
 // ---- What the buttons do -----------------------------------------------------------------------------------------------
 
 fn dialog_open(rig: &mut Rig) -> bool {
-    rig.visual.update(|window, cx| window.has_active_dialog(cx))
+    rig.visual.update(WindowExt::has_active_dialog)
 }
 
 #[gpui_kit::test]

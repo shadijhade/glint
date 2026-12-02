@@ -190,8 +190,7 @@ impl QuickSearch {
             }
         }));
         // A click elsewhere (the window loses the foreground) puts it away; gaining it gives the box the keyboard.
-        subscriptions
-            .push(cx.observe_window_activation(window, |this, window, cx| this.activation_changed(window, cx)));
+        subscriptions.push(cx.observe_window_activation(window, QuickSearch::activation_changed));
         // A folder opened in the main window shows in the list at once. While the window is hidden nothing is
         // worked out: `shown` works the list out as the window comes up.
         subscriptions.push(cx.observe_global::<persistence::Persistence>(|this, cx| {
@@ -620,7 +619,7 @@ impl QuickSearch {
             .aria_label(entry.name.clone())
             .aria_description(folder.clone())
             .aria_selected(active)
-            .when(active, |row| row.aria_active_descendant())
+            .when(active, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .gap(space(3.))
             .h(space(12.))

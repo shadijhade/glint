@@ -3,7 +3,7 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// A fake disk with a few folders, one of them with an Arabic name.
@@ -195,7 +195,7 @@ fn dual_pane_view_has_a_strip_for_each_pane_and_a_pane_menu(cx: &mut TestAppCont
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.toggle_dual(cx));
+    act(&mut cx, Explorer::toggle_dual);
     assert_eq!(snapshot(&mut cx, "Left pane tabs").unwrap().0, Some(Role::TabList));
     assert_eq!(snapshot(&mut cx, "Right pane tabs").unwrap().0, Some(Role::TabList));
     assert!(snapshot(&mut cx, "Tabs").is_none());
@@ -226,7 +226,7 @@ fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
     let (mut cx, strip) = open(cx, false);
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    cx.update(|window, cx| window.render_frame(cx));
+    cx.update(TestWindowExt::render_frame);
     let handle = strip.read_with(&cx, |s, _| s.focus[&TabId(3)].clone());
     cx.update(|window, cx| window.focus(&handle, cx));
     cx.update(|window, cx| {
@@ -498,7 +498,7 @@ fn the_new_tab_button_is_in_the_lists_header_over_the_tabs(cx: &mut TestAppConte
 // ---- A tab pulled out of the window -----------------------------------------------------------------
 
 use crate::platform::secondary::{self, Spawn};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Windows started by the test's spawner (answering `answer`), in order.
 fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc<Mutex<Vec<Spawn>>> {
@@ -508,7 +508,7 @@ fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc
         secondary::use_spawner(
             cx,
             Arc::new(move |spawn: &Spawn| {
-                seen.lock().unwrap_or_else(|e| e.into_inner()).push(spawn.clone());
+                seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
                 answer.clone()
             }),
         )
@@ -519,7 +519,7 @@ fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc
 fn started(spawned: &Arc<Mutex<Vec<Spawn>>>) -> Vec<secondary::SecondaryWindow> {
     spawned
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .filter_map(|spawn| secondary::parse(spawn.args.clone()).ok().flatten())
         .collect()
@@ -590,7 +590,7 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
     let from = bounds(&mut cx, "tab-3").center();
     cx.update(|window, cx| window.drag(from, point(px(-80.), px(300.)), cx));
     settle(&mut cx);
-    assert_eq!(failing.lock().unwrap_or_else(|e| e.into_inner()).len(), 1);
+    assert_eq!(failing.lock().unwrap_or_else(PoisonError::into_inner).len(), 1);
     assert_eq!(names(&mut cx, 0).len(), 2);
     testing::set_rtl(false);
 }

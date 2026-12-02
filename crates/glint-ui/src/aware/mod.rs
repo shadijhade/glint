@@ -159,7 +159,7 @@ impl Aware {
                 this.on_explorer(event, cx);
             }));
         }
-        subscriptions.extend(core_bridge::subscribe(cx, |this, event, cx| this.on_core(event, cx)));
+        subscriptions.extend(core_bridge::subscribe(cx, Aware::on_core));
         Aware {
             sources,
             cache: Cache::default(),
@@ -512,7 +512,7 @@ impl Aware {
         }
         self.settle = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SELECTION_SETTLES).await;
-            this.update(cx, |this, cx| this.look_at_selection(cx)).ok();
+            this.update(cx, Aware::look_at_selection).ok();
         }));
     }
 

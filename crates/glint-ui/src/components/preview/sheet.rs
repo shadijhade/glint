@@ -422,7 +422,7 @@ mod tests {
     use super::*;
     use crate::testing;
     use glint_core::data_lens::{TableColumn, TablePreview};
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -521,7 +521,7 @@ mod tests {
 
     fn frames(visual: &mut VisualTestContext) {
         for _ in 0..3 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
     }
@@ -573,7 +573,7 @@ mod tests {
         });
         frames(&mut visual);
         assert_eq!(
-            view.read_with(&visual, |v, cx| v.shown_cells(cx)),
+            view.read_with(&visual, SheetPreview::shown_cells),
             cells(&[&["book", "2", "false"]])
         );
         assert!(has(&mut visual, "3 cols · 1 of 3 rows"));
@@ -582,7 +582,7 @@ mod tests {
         ready(&view, &mut visual, 1);
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None, Some(1)]);
         assert_eq!(
-            view.read_with(&visual, |v, cx| v.shown_cells(cx)),
+            view.read_with(&visual, SheetPreview::shown_cells),
             cells(&[&["دفتر", "5"], &["حقيبة", "9"]])
         );
         assert_eq!(

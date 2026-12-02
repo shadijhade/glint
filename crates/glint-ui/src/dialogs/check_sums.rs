@@ -176,7 +176,7 @@ mod tests {
     }
 
     fn some(names: &[&str]) -> Vec<String> {
-        names.iter().map(|n| n.to_string()).collect()
+        names.iter().map(ToString::to_string).collect()
     }
 
     #[test]

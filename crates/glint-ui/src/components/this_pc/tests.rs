@@ -11,7 +11,7 @@ use crate::testing;
 use glint_model::format::format_size;
 use glint_model::paths::THIS_PC;
 use glint_model::store::StartFolder;
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ElementId, Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -97,7 +97,7 @@ fn settle(visual: &mut VisualTestContext) {
 
 /// Completes a frame, so queries and key presses see what is drawn now.
 fn frame(visual: &mut VisualTestContext) {
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
 }
 
 fn has(visual: &mut VisualTestContext, label: &str) -> bool {
@@ -133,7 +133,7 @@ fn press(visual: &mut VisualTestContext, key: &str) {
 /// The tab key's job: the first tile takes the focus.
 fn focus_first_tile(visual: &mut VisualTestContext) {
     frame(visual);
-    visual.update(|window, cx| window.focus_next(cx));
+    visual.update(Window::focus_next);
 }
 
 /// Navigates the explorer's pane 0 to `target`, and lets the listing arrive.
@@ -407,7 +407,7 @@ fn tile_middle(visual: &mut VisualTestContext, view: &Entity<ThisPc>, index: usi
 /// A drag of `paths` over the point (x, y), dropped there with `effect` if the tile takes it. Returns the answer
 /// the tile gave while the drag was over the point.
 fn drop_at(visual: &mut VisualTestContext, paths: &[&str], (x, y): (f32, f32), effect: DropEffect) -> Answer {
-    let files: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+    let files: Vec<String> = paths.iter().map(ToString::to_string).collect();
     let answers = DropAnswers::default();
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -624,7 +624,7 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
 
 use crate::components::status_bar::index::{Index, Source, State, Volume};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// An index source answering `status` (changeable through the returned handle), and turning on as `enable` says.
 fn fake_index(status: Index, enable: Result<Index, String>) -> (Source, Arc<Mutex<Index>>, Arc<AtomicUsize>) {
@@ -731,13 +731,11 @@ fn the_card_says_starting_then_reading_with_progress(cx: &mut TestAppContext) {
     wait_until(&mut visual, |cx| has(cx, "Instant search is starting…"));
     assert!(has(&mut visual, "Instant search is starting…"));
     assert!(!has(&mut visual, "Turn on instant search"), "no button while starting");
-    *shared.lock().unwrap_or_else(|p| p.into_inner()) = index(
+    *shared.lock().unwrap_or_else(PoisonError::into_inner) = index(
         State::On,
         vec![volume("C:", true, false, 25, 100), volume("D:", true, false, 1, 0)],
     );
-    view.update(&mut visual, |view, cx| {
-        view.index.update(cx, |index, cx| index.refresh(cx))
-    });
+    view.update(&mut visual, |view, cx| view.index.update(cx, IndexModel::refresh));
     wait_until(&mut visual, |cx| has(cx, "Indexing C: 25%… · Indexing D:…"));
     assert!(has(&mut visual, "Indexing C: 25%… · Indexing D:…"));
     assert!(!has(&mut visual, "Retry"));

@@ -843,7 +843,7 @@ const FILTERS: [&[u8]; 9] = [
 /// Whether Glint decodes `block` itself: a Zstandard block (as 7-Zip ZS and NanaZip write them, which
 /// sevenz-rust2 would decode with the C library), alone or after filters, one coder feeding the next.
 fn decoded_here(block: &Block) -> bool {
-    let ids = || block.coders.iter().map(|c| c.encoder_method_id());
+    let ids = || block.coders.iter().map(sevenz_rust2::Coder::encoder_method_id);
     ids().any(|id| id == EncoderMethod::ID_ZSTD)
         && ids().all(|id| id == EncoderMethod::ID_ZSTD || id == EncoderMethod::ID_COPY || FILTERS.contains(&id))
         && block.ordered_coder_iter().count() == block.coders.len()
@@ -897,7 +897,7 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
                 block
                     .coders
                     .iter()
-                    .map(|c| c.encoder_method_id())
+                    .map(sevenz_rust2::Coder::encoder_method_id)
                     .find(|&id| id != EncoderMethod::ID_AES256_SHA256 && !sevenz_supported(id))
                     .map(|id| Failure::Unsupported(sevenz_method_name(id)))
             };

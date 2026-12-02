@@ -6,7 +6,7 @@
 use super::tests::*;
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::explorer::{Drive, DriveKind};
+use crate::explorer::{Drive, DriveKind, Explorer};
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, Origin, Part};
 use glint_model::entries::attr;
@@ -124,7 +124,7 @@ fn rig(cx: &mut TestAppContext, path: &str) -> Rig {
 /// [`rig`] on a disk of the test's own.
 fn rig_on(cx: &mut TestAppContext, disk: FakeDisk, path: &str) -> Rig {
     let ui = open(cx, &disk, path);
-    let task = ui.explorer.update(cx, |e, cx| e.refresh_drives(cx));
+    let task = ui.explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
     let dir = std::env::temp_dir().join(format!(
         "glint-menus-host-{}-{}",
@@ -669,7 +669,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
         "and its run goes on while the menu is open"
     );
     assert!(!rig.ui.visual.update(plain), "nor while it is open");
-    rig.ui.visual.update(|_, cx| menus.update(cx, |m, cx| m.close(cx)));
+    rig.ui.visual.update(|_, cx| menus.update(cx, MenuHost::close));
     rig.ui.frame();
     assert!(!rig.ui.visual.update(|_, cx| super::showing(cx)));
     assert!(rig.ui.visual.update(plain), "closed, a row says its name again");

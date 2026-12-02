@@ -72,14 +72,14 @@ impl Rig {
     }
 
     fn back(&self, cx: &mut TestAppContext) -> bool {
-        let task = self.explorer.update(cx, |e, cx| e.go_back(cx));
+        let task = self.explorer.update(cx, Explorer::go_back);
         let went = cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         went
     }
 
     fn forward(&self, cx: &mut TestAppContext) -> bool {
-        let task = self.explorer.update(cx, |e, cx| e.go_forward(cx));
+        let task = self.explorer.update(cx, Explorer::go_forward);
         let went = cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         went
@@ -167,7 +167,7 @@ impl Rig {
 }
 
 fn strings(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| s.to_string()).collect()
+    items.iter().map(ToString::to_string).collect()
 }
 
 const STUFF: &str = "C:\\a\\Personal Stuff";
@@ -282,7 +282,7 @@ fn up_from_the_results_is_their_folder(cx: &mut TestAppContext) {
     let r = rig(cx);
     r.go(cx, "C:\\a");
     r.find(cx, "notes");
-    let up = r.explorer.update(cx, |e, cx| e.go_up(cx));
+    let up = r.explorer.update(cx, Explorer::go_up);
     assert!(cx.foreground_executor().block_test(up));
     cx.run_until_parked();
     assert_eq!(r.path(cx), "C:\\a", "not the folder above it");
@@ -290,7 +290,7 @@ fn up_from_the_results_is_their_folder(cx: &mut TestAppContext) {
     assert_eq!(r.filter(cx), "");
     assert_eq!(r.history(cx), (vec![], strings(&["search:notes"])));
     // Up again: the folder above.
-    let up = r.explorer.update(cx, |e, cx| e.go_up(cx));
+    let up = r.explorer.update(cx, Explorer::go_up);
     assert!(cx.foreground_executor().block_test(up));
     assert_eq!(r.path(cx), "C:\\");
 }
@@ -302,7 +302,7 @@ fn backspace_goes_back_and_with_nothing_to_go_back_to_goes_up(cx: &mut TestAppCo
     r.go(cx, STUFF);
     assert_eq!(r.history(cx), (vec![], vec![]));
     let step = |r: &Rig, cx: &mut TestAppContext| {
-        let task = r.explorer.update(cx, |e, cx| e.go_back_or_up(cx));
+        let task = r.explorer.update(cx, Explorer::go_back_or_up);
         let went = cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         went
@@ -370,7 +370,7 @@ fn the_selection_and_the_scroll_of_every_place_come_back(cx: &mut TestAppContext
     let _guard = testing::lock();
     let r = rig(cx);
     r.go(cx, "C:\\a");
-    let tab = r.read(cx, |e| e.active_tab_id());
+    let tab = r.read(cx, Explorer::active_tab_id);
     r.explorer.update(cx, |e, cx| {
         e.select_only(Some("C:\\a\\report.pdf"), cx);
         e.save_scroll(tab, "dir:C:\\a", 120.0);
@@ -427,7 +427,7 @@ fn a_search_too_far_back_to_keep_its_results_is_searched_for_again(cx: &mut Test
     r.find(cx, "personal");
     r.open(cx, STUFF);
     // Its results let go, as an older search's are.
-    let tab = r.read(cx, |e| e.active_tab_id());
+    let tab = r.read(cx, Explorer::active_tab_id);
     r.explorer.update(cx, |e, _| {
         e.update_tab(tab, |t| {
             if let Some(search) = t.back.last_mut().and_then(|v| v.search.as_mut()) {
@@ -501,9 +501,9 @@ fn back_pressed_again_while_the_last_place_still_opens_goes_on_from_it(cx: &mut 
     r.go(cx, "C:\\c");
     // b takes its time to list; Backspace is held meanwhile.
     let gate = r.disk.hold("C:\\b");
-    let first = r.explorer.update(cx, |e, cx| e.go_back(cx));
+    let first = r.explorer.update(cx, Explorer::go_back);
     cx.run_until_parked();
-    let second = r.explorer.update(cx, |e, cx| e.go_back(cx));
+    let second = r.explorer.update(cx, Explorer::go_back);
     drop(gate);
     assert!(cx.foreground_executor().block_test(second));
     assert!(

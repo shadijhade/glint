@@ -195,20 +195,20 @@ fn back_forward_and_up_walk_the_history(cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a\\sub"));
     assert_eq!(h.history(cx), (vec!["C:\\".into(), "C:\\a".into()], vec![]));
 
-    let back = h.explorer.update(cx, |e, cx| e.go_back(cx));
+    let back = h.explorer.update(cx, Explorer::go_back);
     assert!(cx.foreground_executor().block_test(back));
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.history(cx), (vec!["C:\\".into()], vec!["C:\\a\\sub".into()]));
 
-    let back = h.explorer.update(cx, |e, cx| e.go_back(cx));
+    let back = h.explorer.update(cx, Explorer::go_back);
     assert!(cx.foreground_executor().block_test(back));
     assert_eq!(h.path(cx), "C:\\");
     assert_eq!(h.history(cx), (vec![], vec!["C:\\a".into(), "C:\\a\\sub".into()]));
     // Nothing further back.
-    let back = h.explorer.update(cx, |e, cx| e.go_back(cx));
+    let back = h.explorer.update(cx, Explorer::go_back);
     assert!(!cx.foreground_executor().block_test(back));
 
-    let forward = h.explorer.update(cx, |e, cx| e.go_forward(cx));
+    let forward = h.explorer.update(cx, Explorer::go_forward);
     assert!(cx.foreground_executor().block_test(forward));
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.history(cx), (vec!["C:\\".into()], vec!["C:\\a\\sub".into()]));
@@ -224,7 +224,7 @@ fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAp
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let up = h.explorer.update(cx, |e, cx| e.go_up(cx));
+    let up = h.explorer.update(cx, Explorer::go_up);
     assert!(cx.foreground_executor().block_test(up));
     assert_eq!(h.path(cx), "C:\\");
     assert_eq!(h.selected(cx), ["a"]);
@@ -234,7 +234,7 @@ fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAp
         assert_eq!(tab.selection.anchor(), Some("C:\\a"));
     });
     // The drive's parent is This PC; there is nothing above that.
-    let up = h.explorer.update(cx, |e, cx| e.go_up(cx));
+    let up = h.explorer.update(cx, Explorer::go_up);
     assert!(cx.foreground_executor().block_test(up));
     assert_eq!(h.path(cx), "");
     h.read(cx, |e| {
@@ -248,7 +248,7 @@ fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAp
             })
         );
     });
-    let up = h.explorer.update(cx, |e, cx| e.go_up(cx));
+    let up = h.explorer.update(cx, Explorer::go_up);
     assert!(!cx.foreground_executor().block_test(up));
 }
 
@@ -606,22 +606,22 @@ fn new_tabs_open_beside_the_current_one_and_closing_picks_a_neighbour(cx: &mut T
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let first = h.read(cx, |e| e.active_tab_id());
+    let first = h.read(cx, Explorer::active_tab_id);
     h.run(cx, |e, cx| e.new_tab(None, cx));
-    let second = h.read(cx, |e| e.active_tab_id());
+    let second = h.read(cx, Explorer::active_tab_id);
     assert_ne!(first, second);
     assert_eq!(h.path(cx), "C:\\a", "a new tab opens on the open folder");
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
-    let third = h.read(cx, |e| e.active_tab_id());
+    let third = h.read(cx, Explorer::active_tab_id);
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c"]);
 
     // Closing the active tab shows the one that takes its place; the last of three shows the one before.
     h.run(cx, |e, cx| e.activate_tab(second, cx));
     h.run(cx, |e, cx| e.close_tab(None, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), third);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), third);
     h.run(cx, |e, cx| e.close_tab(None, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), first);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), first);
     // The last tab of all stays.
     h.run(cx, |e, cx| e.close_tab(None, cx));
     assert_eq!(h.read(cx, |e| e.panes()[0].tabs.len()), 1);
@@ -637,19 +637,19 @@ fn ctrl_shift_t_brings_back_closed_tabs_where_they_were_newest_first(cx: &mut Te
     for path in ["C:\\b", "C:\\c"] {
         h.run(cx, |e, cx| e.new_tab(Some(path), cx));
     }
-    assert!(!h.read(cx, |e| e.can_reopen_tab()));
+    assert!(!h.read(cx, Explorer::can_reopen_tab));
     let ids: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
     h.run(cx, |e, cx| e.close_tab(Some(ids[1]), cx)); // b
     h.run(cx, |e, cx| e.close_tab(Some(ids[0]), cx)); // a
     assert_eq!(h.tab_paths(cx, 0), ["C:\\c"]);
-    assert!(h.read(cx, |e| e.can_reopen_tab()));
-    h.run(cx, |e, cx| e.reopen_closed_tab(cx));
+    assert!(h.read(cx, Explorer::can_reopen_tab));
+    h.run(cx, Explorer::reopen_closed_tab);
     // `a` was first; it comes back first, and shows.
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\c"]);
     assert_eq!(h.path(cx), "C:\\a");
-    h.run(cx, |e, cx| e.reopen_closed_tab(cx));
+    h.run(cx, Explorer::reopen_closed_tab);
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c"]);
-    assert!(!h.read(cx, |e| e.can_reopen_tab()));
+    assert!(!h.read(cx, Explorer::can_reopen_tab));
 }
 
 #[gpui_kit::test]
@@ -661,18 +661,18 @@ fn cycling_and_numbered_tab_keys_stay_inside_the_active_pane(cx: &mut TestAppCon
     h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
     h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
     let ids: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), ids[2]);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), ids[2]);
     h.run(cx, |e, cx| e.cycle_tab(1, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), ids[0], "wraps around");
+    assert_eq!(h.read(cx, Explorer::active_tab_id), ids[0], "wraps around");
     h.run(cx, |e, cx| e.cycle_tab(-1, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), ids[2]);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), ids[2]);
     h.run(cx, |e, cx| e.select_tab(2, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), ids[1]);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), ids[1]);
     h.run(cx, |e, cx| e.select_tab(9, cx));
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), ids[2], "Ctrl+9 is the last tab");
+    assert_eq!(h.read(cx, Explorer::active_tab_id), ids[2], "Ctrl+9 is the last tab");
     h.run(cx, |e, cx| e.select_tab(5, cx));
     assert_eq!(
-        h.read(cx, |e| e.active_tab_id()),
+        h.read(cx, Explorer::active_tab_id),
         ids[2],
         "no fifth tab: nothing happens"
     );
@@ -685,7 +685,7 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
-    let first = h.read(cx, |e| e.active_tab_id());
+    let first = h.read(cx, Explorer::active_tab_id);
     h.run(cx, |e, cx| e.duplicate_tab(first, cx));
     h.read(cx, |e| {
         assert_eq!(e.panes()[0].tabs.len(), 2);
@@ -699,7 +699,7 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     h.run(cx, |e, cx| e.open_in_new_tab("C:\\b", cx));
     h.run(cx, |e, cx| e.open_in_new_tab("C:\\c", cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a"]);
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), first);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), first);
 }
 
 #[gpui_kit::test]
@@ -708,7 +708,7 @@ fn dual_pane_view_keeps_the_right_panes_tabs_while_hidden(cx: &mut TestAppContex
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     h.read(cx, |e| {
         assert!(e.is_dual());
         assert_eq!(e.active_pane(), 1);
@@ -722,22 +722,22 @@ fn dual_pane_view_keeps_the_right_panes_tabs_while_hidden(cx: &mut TestAppContex
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     assert_eq!(h.path(cx), "C:\\a");
-    h.run(cx, |e, cx| e.switch_pane(cx));
+    h.run(cx, Explorer::switch_pane);
     assert_eq!(h.path(cx), "C:\\b");
     // Off, and on again: the right pane still has its folder.
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     h.read(cx, |e| {
         assert!(!e.is_dual());
         assert_eq!(e.active_pane(), 0);
         assert_eq!(e.visible_tabs().len(), 1);
         assert_eq!(e.panes().len(), 2);
     });
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     assert_eq!(h.path(cx), "C:\\b");
     // The panes trade places; the keyboard stays with its folder.
-    h.run(cx, |e, cx| e.swap_panes(cx));
+    h.run(cx, Explorer::swap_panes);
     assert_eq!(h.tab_paths(cx, 0), ["C:\\b"]);
-    assert_eq!(h.read(cx, |e| e.active_pane()), 0);
+    assert_eq!(h.read(cx, Explorer::active_pane), 0);
     assert_eq!(h.path(cx), "C:\\b");
     // Closing a pane's only tab closes the pane.
     h.run(cx, |e, cx| e.close_tab(None, cx));
@@ -754,7 +754,7 @@ fn tabs_move_between_panes_but_never_a_panes_only_tab(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
@@ -767,8 +767,8 @@ fn tabs_move_between_panes_but_never_a_panes_only_tab(cx: &mut TestAppContext) {
     h.run(cx, |e, cx| e.move_tab_to_other_pane(left[1], cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b", "C:\\c"]);
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), left[1]);
-    assert_eq!(h.read(cx, |e| e.active_pane()), 1);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), left[1]);
+    assert_eq!(h.read(cx, Explorer::active_pane), 1);
     // Reordering inside a pane: drag `c` before `b`.
     h.run(cx, |e, cx| e.place_tab(left[1], 1, 0, cx));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\c", "C:\\b"]);
@@ -800,7 +800,7 @@ fn dragging_a_tab_onto_the_far_half_splits_the_window(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let only = h.read(cx, |e| e.active_tab_id());
+    let only = h.read(cx, Explorer::active_tab_id);
     // A pane's only tab stays; the second pane opens on its folder.
     h.run(cx, |e, cx| e.split_with_tab(only, cx));
     h.read(cx, |e| {
@@ -809,14 +809,14 @@ fn dragging_a_tab_onto_the_far_half_splits_the_window(cx: &mut TestAppContext) {
     });
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
     assert_eq!(h.tab_paths(cx, 1), ["C:\\a"]);
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     // With two tabs, the dragged one moves to the second pane.
     h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    let b = h.read(cx, |e| e.active_tab_id());
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    let b = h.read(cx, Explorer::active_tab_id);
+    h.run(cx, Explorer::toggle_dual);
     h.run(cx, |e, cx| e.close_pane(1, cx));
     h.run(cx, |e, cx| e.split_with_tab(b, cx));
-    assert!(h.read(cx, |e| e.is_dual()));
+    assert!(h.read(cx, Explorer::is_dual));
     assert_eq!(h.read(cx, |e| e.pane_of(b)), Some(1));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
 }
@@ -832,9 +832,9 @@ fn closing_other_tabs_shows_the_kept_one_first(cx: &mut TestAppContext) {
     let keep = h.read(cx, |e| e.panes()[0].tabs[1]);
     h.run(cx, |e, cx| e.close_other_tabs(keep, cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\b"]);
-    assert_eq!(h.read(cx, |e| e.active_tab_id()), keep);
+    assert_eq!(h.read(cx, Explorer::active_tab_id), keep);
     // The other two can be reopened.
-    h.run(cx, |e, cx| e.reopen_closed_tab(cx));
+    h.run(cx, Explorer::reopen_closed_tab);
     assert_eq!(h.tab_paths(cx, 0).len(), 2);
 }
 
@@ -1517,7 +1517,7 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
         "asked again at the next change, with what is on screen now"
     );
     // A second pane is watched too; a tab out of sight isn't.
-    h.run(cx, |e, cx| e.toggle_dual(cx));
+    h.run(cx, Explorer::toggle_dual);
     cx.run_until_parked();
     let mut watched = h.disk.watched();
     watched.sort();
@@ -1566,7 +1566,7 @@ fn views_remember_scroll_per_folder_and_time_the_navigation(cx: &mut TestAppCont
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let tab = h.read(cx, |e| e.active_tab_id());
+    let tab = h.read(cx, Explorer::active_tab_id);
     let key = h.read(cx, |e| e.view_key(None));
     assert_eq!(key, "dir:C:\\a");
     h.explorer.update(cx, |e, _| e.save_scroll(tab, &key, 120.5));
@@ -1764,7 +1764,7 @@ fn the_prefetch_generation_moves_only_when_the_peeks_may_have_changed(cx: &mut T
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\"));
-    let generation = |h: &Harness, cx: &TestAppContext| h.read(cx, |e| e.prefetch_generation());
+    let generation = |h: &Harness, cx: &TestAppContext| h.read(cx, Explorer::prefetch_generation);
     let start = generation(&h, cx);
     // Looking at the peeks, and looking again, changes nothing.
     h.read(cx, |e| drop(e.peeks()));
@@ -1821,7 +1821,7 @@ fn a_folder_says_it_is_loading_only_when_it_takes_a_moment(cx: &mut TestAppConte
     // This one takes its time: the views are told, once.
     cx.executor().advance_clock(Duration::from_millis(60));
     cx.run_until_parked();
-    let tab = h.read(cx, |e| e.active_tab_id());
+    let tab = h.read(cx, Explorer::active_tab_id);
     assert_eq!(*h.events.borrow(), [ExplorerEvent::TabChanged(tab)]);
     gate.close();
     assert!(cx.foreground_executor().block_test(opening));

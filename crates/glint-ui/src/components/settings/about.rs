@@ -195,7 +195,7 @@ impl About {
                     widgets::primary_button("about-install", label, Some(IconName::Sparkles))
                         .loading(working)
                         .disabled(working)
-                        .on_click(move |_, _, cx| install_model.update(cx, |updater, cx| updater.install(cx)))
+                        .on_click(move |_, _, cx| install_model.update(cx, Updater::install))
                         .into_any_element(),
                 ],
                 t,

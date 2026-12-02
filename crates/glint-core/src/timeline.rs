@@ -12,7 +12,7 @@ use glint_model::format::now_ms;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Instant;
 
 const MAX_LIVE_EVENTS: usize = 500;
@@ -78,7 +78,7 @@ pub fn record_notify_event(event: &notify::Event) {
     // Only what happened, with nothing read from the disk: this runs for every change in the folders on
     // screen (a build writes thousands), on the watcher's own thread, and a slow one loses events. The
     // few shown are sized when Recent changes opens (`build_timeline`).
-    let mut log = FLIGHT_RECORDER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut log = FLIGHT_RECORDER.lock().unwrap_or_else(PoisonError::into_inner);
     for p in &event.paths {
         let path_str = p.to_string_lossy().into_owned();
         // Coalesce consecutive identical events on the same path within 500 ms.
@@ -236,7 +236,7 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
 
     let mut live_events: Vec<LiveFsEvent> = FLIGHT_RECORDER
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .filter(|ev| {
             // In the folder or below it: C:\foo, not C:\foobar.

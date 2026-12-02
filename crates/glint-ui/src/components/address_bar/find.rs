@@ -385,8 +385,8 @@ impl AddressBar {
                     .absolute()
                     .top_full()
                     .mt(space(1.))
-                    .when(rtl, |d| d.left_0())
-                    .when(!rtl, |d| d.right_0())
+                    .when(rtl, Styled::left_0)
+                    .when(!rtl, Styled::right_0)
                     .w_full()
                     .min_w(rems(19.))
                     .child(content),

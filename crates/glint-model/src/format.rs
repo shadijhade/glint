@@ -716,6 +716,7 @@ fn format_time(date: &DateTime<Local>, locale: Option<&str>, flags: TIME_FORMAT_
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
 
     /// Local noon on 14 October 2026, as Unix milliseconds.
     fn noon_oct_14_2026() -> i64 {
@@ -1034,7 +1035,7 @@ mod tests {
     struct Counting;
 
     thread_local! {
-        static ALLOCATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+        static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
     }
 
     // SAFETY: every call goes straight to the system allocator, which upholds the contract; the counter is a
@@ -1055,7 +1056,7 @@ mod tests {
     static COUNTING: Counting = Counting;
 
     fn allocations() -> u64 {
-        ALLOCATIONS.with(|n| n.get())
+        ALLOCATIONS.with(Cell::get)
     }
 
     /// What the dates of one visible row cost, as the list asks on every frame: the short date for the cell and

@@ -127,7 +127,7 @@ fn answers_add_dimensions_length_lines_and_pages_in_that_order_and_a_binary_file
 
 fn locked(names: &[&str]) -> Probed {
     Probed {
-        locked_by: Some(names.iter().map(|n| n.to_string()).collect()),
+        locked_by: Some(names.iter().map(ToString::to_string).collect()),
         ..Probed::default()
     }
 }

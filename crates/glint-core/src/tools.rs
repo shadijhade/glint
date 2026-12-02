@@ -17,7 +17,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Why something in this module failed. The window shows the text, and so does the installer ([`cli`]).
@@ -377,7 +377,7 @@ pub fn version_of(path: &Path) -> Option<String> {
     static SEEN: std::sync::LazyLock<Mutex<Seen>> = std::sync::LazyLock::new(Mutex::default);
     let meta = fs::metadata(path).ok()?;
     let stamp = (meta.len(), meta.modified().ok());
-    if let Some((len, modified, version)) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get(path)
+    if let Some((len, modified, version)) = SEEN.lock().unwrap_or_else(PoisonError::into_inner).get(path)
         && (*len, *modified) == stamp
     {
         return Some(version.clone());
@@ -388,7 +388,7 @@ pub fn version_of(path: &Path) -> Option<String> {
         .unwrap_or_default();
     let version = ask_version(path, version_args(&exe))?;
     SEEN.lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .insert(path.to_path_buf(), (stamp.0, stamp.1, version.clone()));
     Some(version)
 }
@@ -460,19 +460,19 @@ impl Installs {
         let stop = Arc::new(AtomicBool::new(false));
         self.downloads
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .insert(id.to_string(), stop.clone());
         stop
     }
 
     pub(crate) fn end(&self, id: &str) {
-        self.downloads.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        self.downloads.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
     }
 
     /// Stops `id`'s install: winget's process, or the download.
     fn cancel(&self, id: &str) {
         self.winget.close(id);
-        if let Some(stop) = self.downloads.lock().unwrap_or_else(|e| e.into_inner()).get(id) {
+        if let Some(stop) = self.downloads.lock().unwrap_or_else(PoisonError::into_inner).get(id) {
             stop.store(true, Ordering::SeqCst);
         }
     }
@@ -1216,7 +1216,7 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
         std::thread::spawn(move || {
             while !done.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_secs(2));
-                if heard.lock().unwrap_or_else(|e| e.into_inner()).elapsed() > STALLED {
+                if heard.lock().unwrap_or_else(PoisonError::into_inner).elapsed() > STALLED {
                     installs.cancel(&id);
                     break;
                 }
@@ -1243,7 +1243,7 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
 fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Channel<Progress> {
     let stage = Mutex::new(String::new());
     Channel::new(move |progress: Progress| {
-        *heard.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        *heard.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         let now = progress.stage.as_str();
         let (done, total) = (progress.done, progress.total);
         if let Some(status) = &status {
@@ -1254,7 +1254,7 @@ fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Ch
             });
         }
         // Each new stage once, and each download as it starts (no bytes yet), with its size.
-        let mut said = stage.lock().unwrap_or_else(|e| e.into_inner());
+        let mut said = stage.lock().unwrap_or_else(PoisonError::into_inner);
         if *said != now || (now == "Downloading" && done == 0) {
             *said = now.to_string();
             say(&if total > 0 {

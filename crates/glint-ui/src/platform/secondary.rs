@@ -658,9 +658,10 @@ pub fn follow_process(cx: &mut App, pid: u32, quit: impl Fn(&mut App) + 'static)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::PoisonError;
 
     fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|a| a.to_string()).collect()
+        list.iter().map(ToString::to_string).collect()
     }
 
     #[test]
@@ -906,7 +907,7 @@ mod tests {
     }
 
     fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-        mutex.lock().unwrap_or_else(|e| e.into_inner())
+        mutex.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn settle(window: &mut VisualTestContext) {
@@ -1042,10 +1043,7 @@ mod tests {
             settle(&mut window);
             assert_eq!(lock(&asked).as_slice(), [Some("settings-about".to_string())]);
             assert_eq!(window.update(|window, cx| window.notifications(cx).len()), 0);
-            assert!(
-                !window.update(|window, cx| window.has_active_dialog(cx)),
-                "no Settings of its own"
-            );
+            assert!(!window.update(WindowExt::has_active_dialog), "no Settings of its own");
             // The main window doesn't answer: the person is told.
             answer.store(false, Ordering::SeqCst);
             assert!(window.update(|window, cx| crate::components::settings::handed_to_main(window, cx, None)));

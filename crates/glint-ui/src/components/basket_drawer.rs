@@ -233,7 +233,7 @@ impl BasketDrawer {
         self.asked = 0;
         self.focus.focus(window, cx);
         // What was moved or deleted since it was added is dropped, so the drawer says what is true.
-        self.explorer.update(cx, |e, cx| e.prune_basket(cx)).detach();
+        self.explorer.update(cx, Explorer::prune_basket).detach();
         cx.notify();
     }
 
@@ -305,7 +305,7 @@ impl BasketDrawer {
 
     /// Takes everything out. The files stay where they are.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
-        self.explorer.update(cx, |e, cx| e.empty_basket(cx));
+        self.explorer.update(cx, Explorer::empty_basket);
     }
 
     /// Asks the window to do one of the basket's jobs.
@@ -638,7 +638,7 @@ impl Render for BasketDrawer {
                 t!("Batch rename"),
                 None,
                 cx,
-                |this, cx| this.rename(cx),
+                BasketDrawer::rename,
             ))
             .child(self.job_button(
                 "basket-compare",
@@ -646,7 +646,7 @@ impl Render for BasketDrawer {
                 t!("Compare"),
                 compare_why,
                 cx,
-                |this, cx| this.compare(cx),
+                BasketDrawer::compare,
             ))
             .child(
                 self.job_button("basket-zip", IconName::Package, t!("Zip"), None, cx, |this, cx| {
@@ -659,7 +659,7 @@ impl Render for BasketDrawer {
                 t!("Move here"),
                 here_why.clone(),
                 cx,
-                |this, cx| this.move_here(cx),
+                BasketDrawer::move_here,
             ))
             .child(self.job_button(
                 "basket-copy",
@@ -667,7 +667,7 @@ impl Render for BasketDrawer {
                 t!("Copy here"),
                 here_why,
                 cx,
-                |this, cx| this.copy_here(cx),
+                BasketDrawer::copy_here,
             ));
 
         let list = uniform_list(

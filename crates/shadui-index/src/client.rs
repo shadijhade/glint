@@ -12,7 +12,7 @@ use std::fs::OpenOptions;
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HWND, WIN32_ERROR,
@@ -120,7 +120,7 @@ struct PooledPipe {
 static POOL: Mutex<Vec<PooledPipe>> = Mutex::new(Vec::new());
 
 fn pool_take() -> Option<Handle> {
-    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let mut pool = POOL.lock().unwrap_or_else(PoisonError::into_inner);
     while let Some(entry) = pool.pop() {
         if entry.last_used.elapsed() < POOL_IDLE {
             return Some(entry.pipe);
@@ -130,7 +130,7 @@ fn pool_take() -> Option<Handle> {
 }
 
 fn pool_put(pipe: Handle) {
-    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let mut pool = POOL.lock().unwrap_or_else(PoisonError::into_inner);
     let now = Instant::now();
     pool.retain(|entry| now.saturating_duration_since(entry.last_used) < POOL_IDLE);
     if pool.len() < POOL_MAX {
@@ -139,7 +139,7 @@ fn pool_put(pipe: Handle) {
 }
 
 fn pool_clear() {
-    POOL.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    POOL.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
 /// Runs a framed read-only RPC on a pooled keepalive connection, transparently retrying once on a
@@ -526,7 +526,7 @@ impl Cancel {
     /// Marks the search ended, and cancels the read its thread waits in. A read about to begin isn't caught
     /// (the search then ends at the service's next answer, as `on` would end it).
     pub fn cancel(&self) {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.cancelled = true;
         if let Some(reader) = &state.reader {
             // SAFETY: `reader` is an open thread handle, and the lock keeps it open during the call.
@@ -535,12 +535,12 @@ impl Cancel {
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).cancelled
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).cancelled
     }
 
     /// This thread waits for answers until the guard goes; None when the search was ended already.
     fn reading(&self) -> Option<Reading<'_>> {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if state.cancelled {
             return None;
         }
@@ -559,7 +559,7 @@ struct Reading<'a> {
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
         // Closes the handle under the lock, so `cancel` never uses a closed one.
-        self.cancel.0.lock().unwrap_or_else(|e| e.into_inner()).reader = None;
+        self.cancel.0.lock().unwrap_or_else(PoisonError::into_inner).reader = None;
     }
 }
 

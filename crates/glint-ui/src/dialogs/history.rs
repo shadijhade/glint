@@ -350,7 +350,7 @@ impl History {
         cx.spawn(async move |this, cx| {
             let result = core_bridge::run(turn_on).await.and_then(|inner| inner);
             if result.is_ok() {
-                let _ = this.update(cx, |this, cx| this.load(cx));
+                let _ = this.update(cx, History::load);
             }
             result
         })
@@ -625,7 +625,7 @@ impl HistoryDialog {
     pub fn new(history: Entity<History>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
-            this.history.update(cx, |history, cx| history.load(cx));
+            this.history.update(cx, History::load);
         });
         let query = history.read(cx).query().to_string();
         let input = cx.new(|cx| {
@@ -656,7 +656,7 @@ impl HistoryDialog {
 
     /// Turns instant search on, then reads the history. A failure is told in a notification.
     fn enable(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let turned_on = self.history.update(cx, |history, cx| history.enable(cx));
+        let turned_on = self.history.update(cx, History::enable);
         cx.spawn_in(window, async move |_, cx| {
             if let Err(reason) = turned_on.await {
                 let _ = cx.update(|window, cx| {
@@ -699,7 +699,7 @@ impl HistoryDialog {
             .tooltip(t!("Refresh (F5)"))
             .accessibility_label(t!("Refresh"))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.history.update(cx, |history, cx| history.load(cx));
+                this.history.update(cx, History::load);
             }));
         let search = Input::new(&self.input)
             .small()
@@ -1163,7 +1163,7 @@ pub fn open(window: &mut Window, cx: &mut App, query: &str) {
 /// look at what it built.
 pub fn open_with(window: &mut Window, cx: &mut App, source: Source, query: &str) -> Entity<HistoryDialog> {
     let history = cx.new(|_| History::new(source, query.to_string()));
-    history.update(cx, |history, cx| history.load(cx));
+    history.update(cx, History::load);
     let view = cx.new(|cx| HistoryDialog::new(history.clone(), window, cx));
     super::show(window, cx, t!("Moved and deleted"), px(880.), view.clone());
     view
@@ -1561,7 +1561,7 @@ mod tests {
         let fake = Fake::new(Ok(answer(Vec::new())));
         let source = fake.source();
         let history = visual.update(|_, cx| cx.new(|_| History::new(source, String::new())));
-        visual.update(|_, cx| history.update(cx, |history, cx| history.load(cx)));
+        visual.update(|_, cx| history.update(cx, History::load));
         settle(&mut visual, |cx| history.read_with(cx, |h, _| !h.loading()));
         visual.update(|_, cx| history.update(cx, |history, cx| history.set_typed("pdf".into(), cx)));
         visual.run_until_parked();

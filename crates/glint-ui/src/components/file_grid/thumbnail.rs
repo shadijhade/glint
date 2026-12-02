@@ -1246,8 +1246,8 @@ pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bot
                     .inset_0()
                     .flex()
                     .justify_center()
-                    .when(bottom, |layer| layer.items_end())
-                    .when(!bottom, |layer| layer.items_center())
+                    .when(bottom, Styled::items_end)
+                    .when(!bottom, Styled::items_center)
                     .when(arriving, |layer| layer.opacity(drawn.shown))
                     .child(picture),
             )

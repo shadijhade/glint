@@ -571,8 +571,8 @@ impl SettingsView {
             .gap(space(0.25))
             .p(space(2.))
             .border_color(t.border)
-            .when(rtl, |this| this.border_l_1())
-            .when(!rtl, |this| this.border_r_1())
+            .when(rtl, Styled::border_l_1)
+            .when(!rtl, Styled::border_r_1)
             .children(items)
     }
 

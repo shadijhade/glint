@@ -315,7 +315,7 @@ mod tests {
     fn marks(label: &str, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
             label: (!label.is_empty()).then(|| label.to_string()),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(String::from),
         }
     }

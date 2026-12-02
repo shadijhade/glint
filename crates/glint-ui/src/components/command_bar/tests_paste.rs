@@ -7,7 +7,7 @@ use super::*;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -18,7 +18,7 @@ fn files(count: usize, cut: bool, from: Option<&str>, names: &[&str]) -> Clip {
         count,
         cut,
         from: from.map(str::to_string),
-        names: names.iter().map(|n| n.to_string()).collect(),
+        names: names.iter().map(ToString::to_string).collect(),
     }
 }
 
@@ -192,7 +192,7 @@ impl Rig {
         let mut last = None;
         let mut stable = 0;
         for _ in 0..40 {
-            self.cx.update(|window, cx| window.render_frame(cx));
+            self.cx.update(TestWindowExt::render_frame);
             self.cx.run_until_parked();
             let now = self.bar.read_with(&self.cx, |bar, _| {
                 let m = &bar.measured;

@@ -7,7 +7,7 @@ use crate::components::menus::{Entry, Task};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// The window's content: the bar in a box of a width the test sets, listening for every action the bar
@@ -135,7 +135,7 @@ impl Rig {
         let mut last = None;
         let mut stable = 0;
         for _ in 0..40 {
-            self.cx.update(|window, cx| window.render_frame(cx));
+            self.cx.update(TestWindowExt::render_frame);
             self.cx.run_until_parked();
             let now = self.bar.read_with(&self.cx, |bar, _| {
                 let m = &bar.measured;
@@ -185,7 +185,7 @@ impl Rig {
     }
 
     fn select(&mut self, paths: &[&str]) {
-        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
         self.act(move |e, cx| e.set_selection(paths, None, None, cx));
     }
 
@@ -576,9 +576,9 @@ fn in_two_panes_items_go_to_the_other_pane_and_compare_panes_flips(cx: &mut Test
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1000.);
     rig.go("C:\\Work");
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
-    rig.act(|e, cx| e.switch_pane(cx));
+    rig.act(Explorer::switch_pane);
     let f = rig.facts();
     assert!(f.dual && f.other, "the other pane shows a folder");
     assert!(
@@ -622,7 +622,7 @@ fn in_two_panes_items_go_to_the_other_pane_and_compare_panes_flips(cx: &mut Test
     rig.click("compare-panes");
     assert_eq!(pressed(&mut rig), Some(true));
     // One pane again: nothing to compare.
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     assert_eq!(pressed(&mut rig), Some(false));
     assert!(!rig.present("Copy to the other pane"));
     testing::set_rtl(false);
@@ -1140,7 +1140,7 @@ fn text_size_and_the_button_set_are_measured_again(cx: &mut TestAppContext) {
     rig.go("C:\\Work");
     let before = rig.fold();
     // Dual pane adds buttons: the bar needs more, so it never folds less than before.
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     assert!(rig.fold() >= before);
     rig.width(1400.);
     assert_eq!(rig.fold(), 0);
@@ -1154,7 +1154,7 @@ fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
     rig.select(&["C:\\Other\\other.txt"]);
     let names = rig.buttons();
@@ -1440,7 +1440,7 @@ fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &m
     rig.go("C:\\Other");
     rig.act(|e, cx| e.add_to_basket(vec!["C:\\Other\\other.txt".into()], cx));
     assert!(rig.present("Basket 2 · 129 B"));
-    rig.act(|e, cx| e.empty_basket(cx));
+    rig.act(Explorer::empty_basket);
     assert!(!rig.present("Basket 2 · 129 B"), "the pill goes with the last item");
 }
 
@@ -1580,8 +1580,7 @@ fn pressing_the_pill_opens_a_drawer_with_a_named_row_for_each_item_and_escape_cl
     rig.click("basket");
     assert!(rig.drawer_open());
     // (The test window is too short for the drawer to clear the pill, so the second press is the command.)
-    rig.bar
-        .update_in(&mut rig.cx, |bar, window, cx| bar.toggle_basket(window, cx));
+    rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
     rig.settle();
     assert!(!rig.drawer_open(), "the command closes it again");
 }
@@ -1591,17 +1590,14 @@ fn the_command_opens_and_closes_the_drawer_and_an_empty_basket_has_none(cx: &mut
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");
-    rig.bar
-        .update_in(&mut rig.cx, |bar, window, cx| bar.toggle_basket(window, cx));
+    rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
     rig.settle();
     assert!(!rig.drawer_open(), "nothing in the basket, nothing to open");
     rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into()], cx));
-    rig.bar
-        .update_in(&mut rig.cx, |bar, window, cx| bar.toggle_basket(window, cx));
+    rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
     rig.settle();
     assert!(rig.drawer_open());
-    rig.bar
-        .update_in(&mut rig.cx, |bar, window, cx| bar.toggle_basket(window, cx));
+    rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
     rig.settle();
     assert!(!rig.drawer_open());
 }
@@ -1707,7 +1703,7 @@ fn dragging_a_row_takes_the_whole_basket_out_as_a_group(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut rig = Rig::with_open_drawer(cx, false);
     let drawer = rig.drawer();
-    drawer.update_in(&mut rig.cx, |drawer, window, cx| drawer.drag_out(window, cx));
+    drawer.update_in(&mut rig.cx, BasketDrawer::drag_out);
     let dragged = drawer.read_with(&rig.cx, |drawer, _| drawer.dragged().to_vec());
     assert_eq!(dragged, [rig.held()]);
     assert_eq!(dragged[0].len(), 2);
@@ -1813,9 +1809,9 @@ fn the_other_panes_buttons_and_compare_come_only_when_they_apply(cx: &mut TestAp
     rig.select(&["C:\\Work\\todo.txt"]);
     let ids = ["copy-other", "move-other", "compare"];
     assert!(shown(&mut rig, &ids).is_empty(), "one pane, one file");
-    rig.act(|e, cx| e.toggle_dual(cx));
+    rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
-    rig.act(|e, cx| e.switch_pane(cx));
+    rig.act(Explorer::switch_pane);
     rig.select(&["C:\\Work\\todo.txt"]);
     // A file with no namesake over there: send it, nothing to compare.
     assert_eq!(shown(&mut rig, &ids), ["copy-other", "move-other"]);
@@ -1900,13 +1896,13 @@ fn the_dock_draws_with_motion_on_while_buttons_come_and_go(cx: &mut TestAppConte
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
     for _ in 0..6 {
-        rig.cx.update(|window, cx| window.render_frame(cx));
+        rig.cx.update(TestWindowExt::render_frame);
         rig.cx.run_until_parked();
     }
     assert!(rig.present("Cut (Ctrl+X)"));
     rig.select(&[]);
     for _ in 0..6 {
-        rig.cx.update(|window, cx| window.render_frame(cx));
+        rig.cx.update(TestWindowExt::render_frame);
     }
     assert!(!rig.present("Cut (Ctrl+X)"));
     rig.cx.update(|_, cx| cx.set_reduce_motion(true));

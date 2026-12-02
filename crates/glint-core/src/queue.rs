@@ -12,9 +12,10 @@ use crate::remote::smb::Refusal;
 use glint_model::format::now_ms;
 use std::collections::VecDeque;
 use std::io;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Why a job couldn't be added or changed. The window shows the text.
@@ -118,7 +119,7 @@ struct Job {
 
 impl Job {
     fn view(&self) -> MutexGuard<'_, JobView> {
-        self.view.lock().unwrap_or_else(|e| e.into_inner())
+        self.view.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn set(&self, change: impl FnOnce(&mut JobView)) {
@@ -132,12 +133,12 @@ impl Job {
         if !self.paused.load(Ordering::SeqCst) {
             return !self.cancelled.load(Ordering::SeqCst);
         }
-        let mut woken = self.woken.lock().unwrap_or_else(|e| e.into_inner());
+        let mut woken = self.woken.lock().unwrap_or_else(PoisonError::into_inner);
         while self.paused.load(Ordering::SeqCst) && !self.cancelled.load(Ordering::SeqCst) {
             woken = self
                 .wake
                 .wait_timeout(woken, Duration::from_millis(250))
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
         !self.cancelled.load(Ordering::SeqCst)
@@ -161,13 +162,13 @@ static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Default::default);
 static TOLD: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn queue() -> MutexGuard<'static, Queue> {
-    QUEUE.lock().unwrap_or_else(|e| e.into_inner())
+    QUEUE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`).
 fn tell(now: bool) {
     {
-        let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+        let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
         if !now && told.is_some_and(|t| t.elapsed() < Duration::from_millis(150)) {
             return;
         }
@@ -345,9 +346,9 @@ pub fn queue_answer(id: u64, answer: String, all: bool) -> Result<(), Error> {
         _ => Answer::Both,
     };
     if all {
-        *job.always.lock().unwrap_or_else(|e| e.into_inner()) = Some(answer);
+        *job.always.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
     }
-    *job.answer.lock().unwrap_or_else(|e| e.into_inner()) = Some(answer);
+    *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
     job.wake.notify_all();
     Ok(())
 }
@@ -643,7 +644,7 @@ impl Work<'_> {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let workers = if small.len() >= 16 {
             std::thread::available_parallelism()
-                .map_or(4, |n| n.get())
+                .map_or(4, NonZero::get)
                 .clamp(2, SMALL_WORKERS)
         } else {
             1
@@ -659,7 +660,7 @@ impl Work<'_> {
         let reported = Mutex::new((0u64, 0u64));
         let last_tell = AtomicU64::new(0);
         let tell_view = |current: Option<&Path>| {
-            let mut reported = reported.lock().unwrap_or_else(|e| e.into_inner());
+            let mut reported = reported.lock().unwrap_or_else(PoisonError::into_inner);
             let (files, checked) = (
                 small_done.load(Ordering::Relaxed),
                 small_checked.load(Ordering::Relaxed),
@@ -904,7 +905,7 @@ impl Copies {
 
     fn add(&self, from: &Path, to: &Path) {
         let full = {
-            let mut pairs = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            let mut pairs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
             pairs.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()));
             (pairs.len() >= Self::AT_ONCE).then(|| std::mem::take(&mut *pairs))
         };
@@ -914,7 +915,7 @@ impl Copies {
     }
 
     fn carry(&self) {
-        let pairs = std::mem::take(&mut *self.0.lock().unwrap_or_else(|e| e.into_inner()));
+        let pairs = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
         crate::marks::carry::carry_files(&pairs, false);
     }
 }
@@ -1007,21 +1008,21 @@ pub(crate) fn clear_read_only(path: &Path) {
 
 /// What to do with a name taken: the answer for the rest, or the one asked for now (None: cancelled).
 fn ask(job: &Job, path: &Path) -> Option<Answer> {
-    if let Some(always) = *job.always.lock().unwrap_or_else(|e| e.into_inner()) {
+    if let Some(always) = *job.always.lock().unwrap_or_else(PoisonError::into_inner) {
         return Some(always);
     }
-    *job.answer.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = None;
     job.set(|v| {
         v.state = "asking".into();
         v.conflict = Some(path.to_string_lossy().into_owned());
     });
     tell(true);
-    let mut woken = job.woken.lock().unwrap_or_else(|e| e.into_inner());
+    let mut woken = job.woken.lock().unwrap_or_else(PoisonError::into_inner);
     loop {
         if job.stop() {
             return None;
         }
-        if let Some(answer) = *job.answer.lock().unwrap_or_else(|e| e.into_inner()) {
+        if let Some(answer) = *job.answer.lock().unwrap_or_else(PoisonError::into_inner) {
             drop(woken);
             job.set(|v| {
                 v.state = "copying".into();
@@ -1032,7 +1033,7 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
         woken = job
             .wake
             .wait_timeout(woken, Duration::from_millis(250))
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .0;
     }
 }

@@ -63,7 +63,7 @@ impl Harness {
 }
 
 fn names(list: &[&str]) -> Vec<String> {
-    list.iter().map(|name| name.to_string()).collect()
+    list.iter().map(ToString::to_string).collect()
 }
 
 const DIR: &str = "C:\\busy";

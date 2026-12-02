@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// The shadow copies of each drive (by its letter, upper case), asked once per session: listing them can take a
 /// moment (the service, or VSS itself), and a new one a minute ago isn't worth asking again for.
@@ -21,7 +21,11 @@ pub fn has_history(folder: &str) -> bool {
     };
     let drive = drive.to_ascii_uppercase();
     let rest = rest.trim_start_matches('\\');
-    let known = SHADOWS.lock().unwrap_or_else(|e| e.into_inner()).get(&drive).cloned();
+    let known = SHADOWS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&drive)
+        .cloned();
     let roots = known.unwrap_or_else(|| {
         let roots: Vec<String> = crate::versions::snapshots()
             .into_iter()
@@ -30,7 +34,7 @@ pub fn has_history(folder: &str) -> bool {
             .collect();
         SHADOWS
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .insert(drive.clone(), roots.clone());
         roots
     });

@@ -432,7 +432,7 @@ fn regex_message(error: &str) -> String {
 /// without a newline in its query.
 fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String> {
     if rules.find.is_empty() {
-        return Ok(stems.iter().map(|s| s.to_string()).collect());
+        return Ok(stems.iter().map(ToString::to_string).collect());
     }
     let case = if rules.case_sensitive { "" } else { "(?i)" };
     let (query, replacement) = if rules.use_regex {
@@ -478,7 +478,7 @@ pub fn simulate(
     let stems: Vec<&str> = parts.iter().map(|(stem, _)| *stem).collect();
     let (replaced, regex_error) = match find_and_replace(&stems, rules) {
         Ok(replaced) => (replaced, None),
-        Err(message) => (stems.iter().map(|s| s.to_string()).collect(), Some(message)),
+        Err(message) => (stems.iter().map(ToString::to_string).collect(), Some(message)),
     };
 
     let pattern_has_ext = rules.pattern.contains("{ext}");

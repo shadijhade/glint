@@ -13,7 +13,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, mpsc};
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -205,7 +205,7 @@ static RUNNING: Mutex<Option<(u64, Job)>> = Mutex::new(None);
 static QUERIES: AtomicU64 = AtomicU64::new(0);
 
 fn running() -> std::sync::MutexGuard<'static, Option<(u64, Job)>> {
-    RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+    RUNNING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// What a run printed: its values, one per line (made JSON), up to the caps.
@@ -420,7 +420,7 @@ mod tests {
         // UTF-16, as some Windows tools write JSON.
         let utf16: Vec<u8> = [0xFF, 0xFE]
             .into_iter()
-            .chain("[\"é\"]".encode_utf16().flat_map(|u| u.to_le_bytes()))
+            .chain("[\"é\"]".encode_utf16().flat_map(u16::to_le_bytes))
             .collect();
         assert_eq!(read(&utf16, "json").unwrap(), "[\"é\"]\n");
     }

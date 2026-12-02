@@ -6,7 +6,7 @@
 
 use crate::text::is_line_break;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 /// The "This PC" view (drives and known folders) has no real path.
 pub const THIS_PC: &str = "";
@@ -121,14 +121,17 @@ fn shadow_names_map() -> &'static Mutex<HashMap<String, String>> {
 
 /// Teaches Glint what a shadow copy's top is called. `top` is lower-cased here.
 pub fn set_shadow_name(top: &str, name: &str) {
-    let mut names = shadow_names_map().lock().unwrap_or_else(|e| e.into_inner());
+    let mut names = shadow_names_map().lock().unwrap_or_else(PoisonError::into_inner);
     names.insert(top.to_lowercase(), name.to_string());
 }
 
 /// Forgets every learned shadow copy name.
 #[cfg(test)]
 pub fn clear_shadow_names() {
-    shadow_names_map().lock().unwrap_or_else(|e| e.into_inner()).clear();
+    shadow_names_map()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
 }
 
 /// The name a shadow copy's top goes by: the one Glint learned, or "Shadow copy 7".
@@ -136,7 +139,7 @@ pub fn shadow_name(path: &str) -> String {
     let key = shadow_root_of(path).to_lowercase();
     let learned = shadow_names_map()
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .get(&key)
         .cloned();
     learned.unwrap_or_else(|| {
@@ -580,7 +583,7 @@ mod tests {
     }
 
     fn strings(items: &[&str]) -> Vec<String> {
-        items.iter().map(|s| s.to_string()).collect()
+        items.iter().map(ToString::to_string).collect()
     }
 
     #[test]

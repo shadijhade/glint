@@ -31,7 +31,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 // ---- Placement: pure parts --------------------------------------------------------------------------
 
@@ -460,7 +460,7 @@ pub fn sync_jump_list(pinned: Vec<String>, frequent: Vec<String>) -> Result<(), 
     if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
-    let _turn = SYNC.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = SYNC.lock().unwrap_or_else(PoisonError::into_inner);
     imp::sync_jump_list(&pinned, &frequent)
 }
 

@@ -556,7 +556,7 @@ mod tests {
     fn mark(path: &Path, label: Option<&str>, tags: &[&str], comment: Option<&str>) {
         let marks = Marks {
             label: label.map(Into::into),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(Into::into),
         };
         crate::marks::set_many(vec![(

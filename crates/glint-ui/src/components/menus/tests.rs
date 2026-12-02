@@ -7,7 +7,7 @@ use crate::explorer::{self, NavOptions, NoAccess};
 use crate::{actions, testing};
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::marks::{Marks, default_labels};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -1197,7 +1197,7 @@ pub(super) fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
 impl Ui {
     pub(super) fn frame(&mut self) {
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     pub(super) fn select(&mut self, paths: &[&str]) {

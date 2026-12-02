@@ -682,7 +682,7 @@ impl FileGrid {
         self.marquee_scroll = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(MARQUEE_TICK).await;
-                if this.update(cx, |this, cx| this.marquee_scroll_tick(cx)).is_err() {
+                if this.update(cx, FileGrid::marquee_scroll_tick).is_err() {
                     break;
                 }
             }
@@ -1792,14 +1792,8 @@ impl Render for FileGrid {
                     .aria_label(name)
                     .test_support()
                     .size_full()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, event, window, cx| this.background_down(event, window, cx)),
-                    )
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, event, window, cx| this.background_down(event, window, cx)),
-                    )
+                    .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))
+                    .on_mouse_down(MouseButton::Right, cx.listener(FileGrid::background_down))
                     .on_mouse_up(
                         MouseButton::Right,
                         cx.listener(|_, event: &MouseUpEvent, _, cx| {
@@ -1828,7 +1822,7 @@ impl Render for FileGrid {
             .items_stretch()
             // No fill of its own: it lies on the sheet, as the list does (a fill here would be a patch on it, with
             // the window's light cut off at its edge).
-            .on_key_down(cx.listener(|this, event, window, cx| this.key_down(event, window, cx)))
+            .on_key_down(cx.listener(FileGrid::key_down))
             .on_action(cx.listener(|this, _: &OpenItem, _, cx| this.open_selected(cx)))
             .on_action(cx.listener(|this, _: &OpenInNewTab, _, cx| this.open_selected_in_tabs(cx)))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| {

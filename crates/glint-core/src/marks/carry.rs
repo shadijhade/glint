@@ -11,7 +11,7 @@
 use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, sidecar, split, streams, work};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Whether the volume of `path` keeps streams, as `caps::has_streams` says, remembered by folder for a few seconds:
@@ -25,7 +25,7 @@ fn streams_here(path: &Path) -> bool {
     let key = folder.to_string_lossy().to_lowercase();
     if let Some(&(answer, at)) = KNOWN
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
         .and_then(|m| m.get(&key))
         && at.elapsed() < Duration::from_secs(10)
@@ -33,7 +33,7 @@ fn streams_here(path: &Path) -> bool {
         return answer;
     }
     let answer = caps::has_streams(path);
-    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     let known = known.get_or_insert_with(HashMap::new);
     if known.len() > 512 {
         known.clear();

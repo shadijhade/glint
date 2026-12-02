@@ -6,7 +6,7 @@ pub mod smb;
 
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell::WindowsError;
-use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
+use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// A connection to a Windows share, as the app's settings have it (no password).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -22,7 +22,7 @@ pub struct Connection {
 static CONNECTIONS: LazyLock<Mutex<Vec<Connection>>> = LazyLock::new(Default::default);
 
 fn connections() -> MutexGuard<'static, Vec<Connection>> {
-    CONNECTIONS.lock().unwrap_or_else(|e| e.into_inner())
+    CONNECTIONS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The connections the app has (it sends them at start and whenever they change).

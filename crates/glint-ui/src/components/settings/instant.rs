@@ -70,7 +70,7 @@ impl InstantSearch {
                 this.poll = next.map(|delay| {
                     cx.spawn_in(window, async move |this, cx| {
                         cx.background_executor().timer(delay).await;
-                        this.update_in(cx, |this, window, cx| this.refresh(window, cx)).ok();
+                        this.update_in(cx, InstantSearch::refresh).ok();
                     })
                 });
                 cx.notify();

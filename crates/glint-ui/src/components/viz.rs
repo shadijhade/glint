@@ -192,7 +192,7 @@ mod tests {
     use super::*;
     use crate::testing;
     use gpui_kit::TestAppContext;
-    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::test::TestWindowExt;
 
     #[test]
     fn a_roll_starts_at_from_ends_at_to_and_is_linear_between() {
@@ -299,8 +299,8 @@ mod tests {
         });
         visual.update(|_, cx| cx.set_reduce_motion(reduce_motion));
         visual.update(|window, _| window.refresh());
-        visual.update(|window, cx| window.render_frame(cx));
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
+        visual.update(TestWindowExt::render_frame);
     }
 
     #[gpui_kit::test]

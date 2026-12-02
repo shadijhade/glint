@@ -11,7 +11,7 @@ use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaParser, MediaSource};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// The file starts with these, then the version of the layout, then how many records follow.
@@ -284,14 +284,14 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
     if SAVER_RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    *SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(snapshot));
+    *SNAPSHOT.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(snapshot));
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(DEBOUNCE);
             SAVE_WANTED.store(false, Ordering::SeqCst);
             let records = SNAPSHOT
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
                 .and_then(|s| s());
             if let Some(records) = records {
@@ -368,13 +368,13 @@ pub fn parse_header(bytes: Vec<u8>, whole: bool) -> Option<Parsed> {
         out.place = Some([lat, lon]);
     }
     let turned = get(ExifTag::Orientation)
-        .and_then(|v| v.try_as_integer())
+        .and_then(nom_exif::EntryValue::try_as_integer)
         .is_some_and(|o| (5..=8).contains(&o));
     // The frame header's size when the bytes reach it, else what the EXIF says.
     let pixels = |tags: [ExifTag; 2]| {
         tags.into_iter().find_map(|t| {
             get(t)
-                .and_then(|v| v.try_as_integer())
+                .and_then(nom_exif::EntryValue::try_as_integer)
                 .and_then(|n| u32::try_from(n).ok())
                 .filter(|n| *n > 0)
         })
@@ -486,7 +486,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
                         .map(|(k, (job, header))| (base + k, read_one(job, header)))
                         .collect();
                     let due = {
-                        let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut p = pending.lock().unwrap_or_else(PoisonError::into_inner);
                         p.0.extend(rows);
                         (p.1.elapsed() >= FLUSH_EVERY).then(|| {
                             p.1 = Instant::now();
@@ -500,7 +500,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
             });
         }
     });
-    let rest = std::mem::take(&mut pending.lock().unwrap_or_else(|e| e.into_inner()).0);
+    let rest = std::mem::take(&mut pending.lock().unwrap_or_else(PoisonError::into_inner).0);
     if !rest.is_empty() {
         flush(rest);
     }

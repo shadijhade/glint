@@ -5,7 +5,7 @@ use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, Roots};
 use super::pulse::{Pulses, buckets};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{Drive, NavOptions};
+use crate::explorer::{Drive, Explorer, NavOptions};
 use crate::testing;
 use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, verdict};
 use glint_model::entries::attr;
@@ -116,7 +116,7 @@ fn world(cx: &mut TestAppContext, fake: &Fake, disk: &FakeDisk, open: &str) -> W
     let explorer = cx.update(|cx| explorer::explorer(cx));
     let task = explorer.update(cx, |e, cx| e.navigate_task(open, NavOptions::default(), cx));
     cx.foreground_executor().block_test(task);
-    let task = explorer.update(cx, |e, cx| e.refresh_drives(cx));
+    let task = explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
     cx.update(|cx| init_with(cx, fake.sources()));
     let aware = cx.update(|cx| shared(cx));

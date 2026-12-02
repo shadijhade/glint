@@ -4,14 +4,16 @@ use super::{
     DOCK_HEIGHT, LIGHT_TURNS_IN, Light, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_START, Showing, Shown,
     TITLE_BAR_HEIGHT, Workspace,
 };
+use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::frequent_folders;
 use crate::components::hop;
-use crate::components::menus::Node;
+use crate::components::menus::{MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::{PaneDropZone, menu as tab_menu};
 use crate::explorer;
+use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::{actions, dialogs, stage, state, t, theme};
@@ -122,7 +124,7 @@ impl Workspace {
                 .child(layer().child(picture(hue)).with_animation(
                     ("light-coming", turn),
                     Animation::new(LIGHT_TURNS_IN).with_easing(gpui_kit::ease_in_out),
-                    |new, delta| new.opacity(delta),
+                    Styled::opacity,
                 )),
             None => layer().child(picture(hue)),
         };
@@ -178,7 +180,7 @@ impl Workspace {
         {
             return;
         }
-        self.menus.update(cx, |menus, cx| menus.close(cx));
+        self.menus.update(cx, MenuHost::close);
         let b = self.mark_bounds.get();
         let rtl = crate::i18n::is_rtl();
         let at = if b.size.width > px(0.) && b.size.height > px(0.) {
@@ -824,9 +826,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
             .on_action(cx.listener(|_, _: &actions::CloseTab, _, cx| Self::explorer(cx, |e, cx| e.close_tab(None, cx))))
             .on_action(
-                cx.listener(|_, _: &actions::ReopenClosedTab, _, cx| {
-                    Self::explorer(cx, |e, cx| e.reopen_closed_tab(cx))
-                }),
+                cx.listener(|_, _: &actions::ReopenClosedTab, _, cx| Self::explorer(cx, Explorer::reopen_closed_tab)),
             )
             .on_action(cx.listener(|_, _: &actions::NextTab, _, cx| Self::explorer(cx, |e, cx| e.cycle_tab(1, cx))))
             .on_action(
@@ -836,9 +836,9 @@ impl Render for Workspace {
                 let index = action.index;
                 Self::explorer(cx, |e, cx| e.select_tab(index + 1, cx))
             }))
-            .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, |e, cx| e.toggle_dual(cx))))
-            .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, |e, cx| e.switch_pane(cx))))
-            .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, |e, cx| e.swap_panes(cx))))
+            .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
+            .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
+            .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
             // Moving around.
             .on_action(cx.listener(|_, _: &actions::Back, _, cx| Self::explorer(cx, |e, cx| e.go_back(cx).detach())))
             .on_action(
@@ -848,9 +848,7 @@ impl Render for Workspace {
                 cx.listener(|_, _: &actions::Forward, _, cx| Self::explorer(cx, |e, cx| e.go_forward(cx).detach())),
             )
             .on_action(cx.listener(|_, _: &actions::Up, _, cx| Self::explorer(cx, |e, cx| e.go_up(cx).detach())))
-            .on_action(
-                cx.listener(|this, _: &actions::Refresh, _, cx| this.address.update(cx, |bar, cx| bar.refresh(cx))),
-            )
+            .on_action(cx.listener(|this, _: &actions::Refresh, _, cx| this.address.update(cx, AddressBar::refresh)))
             .on_action(cx.listener(|this, _: &actions::FocusAddress, window, cx| {
                 this.address.update(cx, |bar, cx| bar.focus(window, cx))
             }))
@@ -874,9 +872,7 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
             .on_action(
-                cx.listener(|_, _: &actions::ComparePanes, _, cx| {
-                    Self::explorer(cx, |e, cx| e.toggle_compare_panes(cx))
-                }),
+                cx.listener(|_, _: &actions::ComparePanes, _, cx| Self::explorer(cx, Explorer::toggle_compare_panes)),
             )
             .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
             .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
@@ -931,7 +927,7 @@ impl Render for Workspace {
                     let explorer = explorer::explorer(cx).read(cx);
                     (
                         explorer.archive_of(None).is_some(),
-                        explorer.active_tab().is_some_and(|tab| tab.is_recycle_bin()),
+                        explorer.active_tab().is_some_and(Tab::is_recycle_bin),
                     )
                 };
                 if archived {
@@ -944,7 +940,7 @@ impl Render for Workspace {
                         cx,
                     );
                 } else if in_bin {
-                    Self::explorer(cx, |e, cx| e.recycled_notice(cx));
+                    Self::explorer(cx, Explorer::recycled_notice);
                 } else {
                     let path = Self::selection(cx)
                         .into_iter()

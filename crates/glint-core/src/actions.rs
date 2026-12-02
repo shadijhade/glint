@@ -16,8 +16,8 @@ use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Why an action couldn't start.
@@ -267,7 +267,7 @@ where
                                 Ok(files)
                             }
                         });
-                    results.lock().unwrap_or_else(|e| e.into_inner()).push((i, made));
+                    results.lock().unwrap_or_else(PoisonError::into_inner).push((i, made));
                     progress(Progress {
                         done: done.fetch_add(1, Ordering::SeqCst) + 1,
                         total: jobs.len(),
@@ -279,7 +279,7 @@ where
         }
     });
     let stopped = stop.load(Ordering::SeqCst);
-    let mut results = results.into_inner().unwrap_or_else(|e| e.into_inner());
+    let mut results = results.into_inner().unwrap_or_else(PoisonError::into_inner);
     results.sort_by_key(|(i, _)| *i);
 
     let mut report = Report {

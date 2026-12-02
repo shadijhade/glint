@@ -317,7 +317,7 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::Mutex;
+    use std::sync::{Mutex, PoisonError};
     use std::time::Duration;
 
     /// A backend with canned answers; a run waits for `release` when it has one.
@@ -354,7 +354,7 @@ mod tests {
             }
             let _ = progress.send(0.4);
             let answer = {
-                let mut copies = self.copies.lock().unwrap_or_else(|e| e.into_inner());
+                let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
                 if copies.len() > 1 {
                     copies.remove(0)
                 } else {

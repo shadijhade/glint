@@ -207,7 +207,7 @@ impl ColumnsView {
         let explorer = explorer(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this, _, cx| this.sync(cx)),
-            cx.observe_global::<state::UiState>(|this, cx| this.sync(cx)),
+            cx.observe_global::<state::UiState>(ColumnsView::sync),
         ];
         let mut this = ColumnsView {
             pane,

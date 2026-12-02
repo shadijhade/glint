@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
@@ -36,13 +36,13 @@ pub fn begin() {
         for path in paths.into_iter().take(MOST) {
             if let Some(warm) = read(&path) {
                 WARM.lock()
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(PoisonError::into_inner)
                     .insert(path.to_lowercase(), warm);
             }
         }
         // A listing of a tab that was never opened isn't kept for the rest of the run.
         std::thread::sleep(KEPT_FOR);
-        WARM.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        WARM.lock().unwrap_or_else(PoisonError::into_inner).clear();
     });
 }
 
@@ -73,7 +73,7 @@ fn read(path: &str) -> Option<Warm> {
 pub fn take(path: &str) -> Option<crate::fsx::Listing> {
     let (listing, stamp) = WARM
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .remove(&path.to_lowercase())?;
     let now = crate::fsx::folder_stamp(path.to_string()).ok()?;
     (now == stamp).then_some(listing)
@@ -114,7 +114,7 @@ static MARKS: Mutex<Vec<(&'static str, Instant)>> = Mutex::new(Vec::new());
 pub fn mark(name: &'static str) {
     MARKS
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .push((name, Instant::now()));
 }
 
@@ -123,7 +123,7 @@ pub fn mark(name: &'static str) {
 pub fn marks() -> (f64, Vec<(&'static str, f64)>) {
     let now = Instant::now();
     let age = process_age_ms().unwrap_or_else(|| STARTED.get().map_or(0.0, |s| ms_between(*s, now)));
-    let marks = MARKS.lock().unwrap_or_else(|e| e.into_inner());
+    let marks = MARKS.lock().unwrap_or_else(PoisonError::into_inner);
     (
         age,
         marks

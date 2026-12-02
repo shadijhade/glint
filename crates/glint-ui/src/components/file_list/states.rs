@@ -1,7 +1,7 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{FileList, FileListEvent, TabView};
-use crate::explorer::{LoadState, TabId, Wider};
+use crate::explorer::{Explorer, LoadState, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{state, t, theme};
@@ -316,7 +316,7 @@ impl FileList {
                         .small()
                         .label(t!("Show identical items"))
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.explorer.update(cx, |explorer, cx| explorer.toggle_diff_only(cx));
+                            this.explorer.update(cx, Explorer::toggle_diff_only);
                         })),
                 )
                 .test_support()
@@ -472,7 +472,7 @@ impl FileList {
             let path = path.clone();
             Button::new("file-list-share-sign-in")
                 .small()
-                .when(!primary, |b| b.outline())
+                .when(!primary, Button::outline)
                 .icon(IconName::KeyRound)
                 .label(label)
                 .on_click(cx.listener(move |_, _, _, cx| {

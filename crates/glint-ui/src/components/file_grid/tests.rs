@@ -9,7 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{DropAnswers, DropEvent};
 use crate::testing;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -58,7 +58,7 @@ fn env(cx: &mut TestAppContext, disk: &FakeDisk, thumbs: Rc<Fake>) -> Env {
 
 impl Env {
     fn frame(&mut self) {
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn click(&mut self, tile: usize) {
@@ -866,7 +866,7 @@ impl Dragging {
     fn new(files: &[&str]) -> Self {
         Dragging {
             answers: DropAnswers::default(),
-            files: files.iter().map(|f| f.to_string()).collect(),
+            files: files.iter().map(ToString::to_string).collect(),
         }
     }
 
@@ -1379,7 +1379,7 @@ mod scrubbing {
             init_with(cx, sources);
         });
         let mut env = env(cx, &disk, Rc::new(Fake::default()));
-        let drives = env.explorer.update(cx, |e, cx| e.refresh_drives(cx));
+        let drives = env.explorer.update(cx, Explorer::refresh_drives);
         cx.foreground_executor().block_test(drives);
         let looked: Rc<RefCell<Vec<String>>> = Rc::default();
         let seen = looked.clone();
@@ -1620,7 +1620,7 @@ mod marked_tiles {
     fn marks(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
             label: label.map(str::to_string),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(str::to_string),
         }
     }

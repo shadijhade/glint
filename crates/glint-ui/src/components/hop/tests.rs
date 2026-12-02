@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -52,7 +52,7 @@ fn open(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Probe>, Rc<RefCel
         let overlay = cx.new(|cx| HopOverlay::new(window, cx));
         cx.new(|_| Probe { overlay, hits: seen })
     });
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     (visual, probe, hits)
 }
 
@@ -82,7 +82,7 @@ fn nothing_is_marked_and_nothing_is_drawn_while_the_mode_is_off(cx: &mut TestApp
     let _guard = testing::lock();
     let (mut visual, _probe, _) = open(cx);
     assert!(!active());
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert!(visual.update(|_, cx| cx.global::<Hop>().spots.is_empty()));
     assert!(offered(&mut visual).is_empty());
     visual.update(|window, _| assert!(window.try_find_by_label("Hop mode").is_none()));

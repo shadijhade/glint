@@ -18,11 +18,13 @@ use crate::proc::{Missing, Slot};
 use serde::Serialize;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
+use std::fs::Metadata;
 use std::io::{self, BufRead, BufReader, Read};
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Why a scan ended without a report.
@@ -426,7 +428,7 @@ fn ms_of(meta: &std::fs::Metadata) -> i64 {
 
 /// A file's size, date and attributes, for what fd found.
 fn stat_file(path: &str) -> Option<(u64, i64, u32)> {
-    let meta = std::fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
+    let meta = std::fs::symlink_metadata(path).ok().filter(Metadata::is_file)?;
     let attrs = std::os::windows::fs::MetadataExt::file_attributes(&meta);
     Some((meta.len(), ms_of(&meta), attrs))
 }
@@ -457,7 +459,7 @@ fn start(lane: &str) -> Run {
     let run = Run::default();
     if let Some(old) = RUNS
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .insert(lane.to_string(), run.clone())
     {
         old.stop.store(true, Ordering::SeqCst);
@@ -467,7 +469,7 @@ fn start(lane: &str) -> Run {
 }
 
 pub fn cancel_cleanup(lane: String) {
-    if let Some(run) = RUNS.lock().unwrap_or_else(|e| e.into_inner()).remove(&lane) {
+    if let Some(run) = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(&lane) {
         run.stop.store(true, Ordering::SeqCst);
         run.child.kill();
     }
@@ -489,7 +491,7 @@ fn index_search(
         return None;
     }
     let mut skipped = None;
-    let exclude: Vec<String> = OFF_LIMITS.iter().chain(skip).map(|n| n.to_string()).collect();
+    let exclude: Vec<String> = OFF_LIMITS.iter().chain(skip).map(ToString::to_string).collect();
     for query in queries {
         if stop.load(Ordering::Relaxed) {
             return None;
@@ -679,7 +681,7 @@ fn projects_changed(projects: &[PathBuf], skip: &HashSet<String>, stop: &AtomicB
     let next = AtomicUsize::new(0);
     let dates: Vec<AtomicI64> = projects.iter().map(|_| AtomicI64::new(0)).collect();
     let workers = std::thread::available_parallelism()
-        .map_or(4, |n| n.get())
+        .map_or(4, NonZero::get)
         .clamp(2, 8)
         .min(projects.len());
     std::thread::scope(|scope| {
@@ -1076,7 +1078,7 @@ pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Repo
     let run = start(&lane);
     spawn_blocking(move || {
         let report = scan(&root, mode, &run, true);
-        let mut runs = RUNS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runs = RUNS.lock().unwrap_or_else(PoisonError::into_inner);
         if runs.get(&lane).is_some_and(|r| Arc::ptr_eq(&r.stop, &run.stop)) {
             runs.remove(&lane);
         }

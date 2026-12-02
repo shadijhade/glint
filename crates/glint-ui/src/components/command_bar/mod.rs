@@ -425,7 +425,7 @@ impl CommandBar {
 
     /// Highlight the differences between the two panes, or stop (the explorer computes the comparison).
     fn toggle_compare_panes(&self, cx: &mut App) {
-        self.explorer.update(cx, |e, cx| e.toggle_compare_panes(cx));
+        self.explorer.update(cx, Explorer::toggle_compare_panes);
     }
 
     /// Restore from the Recycle Bin: the selection goes back where each item was deleted from.
@@ -592,7 +592,7 @@ impl CommandBar {
     }
 
     fn show_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let kinds = self.explorer.update(cx, |e, cx| e.new_kinds(cx));
+        let kinds = self.explorer.update(cx, Explorer::new_kinds);
         self.open_menu("new", menus::new_menu(&kinds), t!("New"), window, cx);
     }
 
@@ -658,7 +658,7 @@ impl CommandBar {
     /// The basket's menu: what can be done with what it holds, and what it holds. What was moved or deleted since
     /// it was filled is dropped first, so the menu says what is true.
     fn show_basket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let pruning = self.explorer.update(cx, |e, cx| e.prune_basket(cx));
+        let pruning = self.explorer.update(cx, Explorer::prune_basket);
         cx.spawn_in(window, async move |this, cx| {
             pruning.await;
             this.update_in(cx, |this, window, cx| {
@@ -782,7 +782,7 @@ fn fade(name: &'static str, key: usize, el: Div, cx: &App) -> AnyElement {
     el.with_animation(
         (name, key),
         Animation::new(theme::motion::FAST).with_easing(theme::motion::glide),
-        |el, delta| el.opacity(delta),
+        Styled::opacity,
     )
     .into_any_element()
 }

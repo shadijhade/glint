@@ -53,7 +53,7 @@ impl Rig {
 
     /// Ctrl+B, and waits for the listing to end.
     fn toggle(&self, cx: &mut TestAppContext) {
-        let task = self.explorer.update(cx, |e, cx| e.toggle_flat_view(cx));
+        let task = self.explorer.update(cx, Explorer::toggle_flat_view);
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
     }
@@ -87,7 +87,7 @@ impl Rig {
 fn indexed(drives: &[&str]) -> SearchIndex {
     SearchIndex {
         on: true,
-        ready: drives.iter().map(|d| d.to_string()).collect(),
+        ready: drives.iter().map(ToString::to_string).collect(),
         ..Default::default()
     }
 }
@@ -226,7 +226,7 @@ fn files_stream_in_and_a_big_tree_stops_at_the_limit(cx: &mut TestAppContext) {
     tree(&r.disk);
     r.go(cx, "C:\\");
     let live = r.disk.live_find("files:");
-    let waiting = r.explorer.update(cx, |e, cx| e.toggle_flat_view(cx));
+    let waiting = r.explorer.update(cx, Explorer::toggle_flat_view);
     cx.run_until_parked();
     // Running with nothing yet: the list says so, and the key still ends it.
     let run = r.run_of(cx).expect("the flat view is shown at once");
@@ -297,12 +297,12 @@ fn the_flat_view_is_a_place_in_back_and_forward(cx: &mut TestAppContext) {
     tree(&r.disk);
     r.go(cx, "C:\\");
     r.toggle(cx);
-    let back = r.explorer.update(cx, |e, cx| e.go_back(cx));
+    let back = r.explorer.update(cx, Explorer::go_back);
     assert!(cx.foreground_executor().block_test(back));
     cx.run_until_parked();
     assert!(!r.flat(cx), "Back from it is the folder");
     assert_eq!(r.names(cx), ["a", "b", "top.txt"]);
-    let forward = r.explorer.update(cx, |e, cx| e.go_forward(cx));
+    let forward = r.explorer.update(cx, Explorer::go_forward);
     assert!(cx.foreground_executor().block_test(forward));
     cx.run_until_parked();
     assert!(r.flat(cx), "Forward brings the listing back");
@@ -316,7 +316,7 @@ fn f5_lists_the_files_again_still_flat(cx: &mut TestAppContext) {
     tree(&r.disk);
     r.go(cx, "C:\\");
     r.toggle(cx);
-    let task = r.explorer.update(cx, |e, cx| e.rerun_find(cx));
+    let task = r.explorer.update(cx, Explorer::rerun_find);
     cx.foreground_executor().block_test(task);
     cx.run_until_parked();
     assert!(r.flat(cx));

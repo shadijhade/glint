@@ -463,7 +463,7 @@ impl AddressBar {
                     .when(peek.is_none(), |b| b.tooltip(tip(label)))
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.peek.update(cx, |peek, cx| peek.hide(cx));
+                        this.peek.update(cx, PeekHost::hide);
                         this.open_flyout(at, folder.clone(), active_child.clone(), None, window, cx)
                     }))
                     // It points along the path: right in English, left in Arabic.
@@ -609,8 +609,8 @@ impl AddressBar {
                     .absolute()
                     .top_full()
                     .mt(space(1.))
-                    .when(rtl, |d| d.right_0())
-                    .when(!rtl, |d| d.left_0())
+                    .when(rtl, Styled::right_0)
+                    .when(!rtl, Styled::left_0)
                     .child(
                         anchored()
                             .anchor(if rtl { Anchor::TopRight } else { Anchor::TopLeft })

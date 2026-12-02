@@ -522,8 +522,8 @@ impl TimelineDialog {
             .children(chip)
             .child(
                 div()
-                    .when(i18n::is_rtl(), |this| this.mr_auto())
-                    .when(!i18n::is_rtl(), |this| this.ml_auto())
+                    .when(i18n::is_rtl(), Styled::mr_auto)
+                    .when(!i18n::is_rtl(), Styled::ml_auto)
                     .w(space(56.))
                     .child(Input::new(&self.query).aria_label(t!("Filter files by name or path…"))),
             )
@@ -636,8 +636,8 @@ impl TimelineDialog {
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .when(i18n::is_rtl(), |this| this.right_0())
-                    .when(!i18n::is_rtl(), |this| this.left_0())
+                    .when(i18n::is_rtl(), Styled::right_0)
+                    .when(!i18n::is_rtl(), Styled::left_0)
                     .w(relative(pct / 100.))
                     .bg(t.warning.opacity(0.12)),
             )

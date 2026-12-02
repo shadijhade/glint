@@ -11,6 +11,7 @@
 use crate::proc::Job;
 use crate::sheet::extension;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use zip::result::ZipError;
 
@@ -387,7 +388,7 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
         .flatten()
         .find(|a| a.key.local_name().into_inner() == name)
         .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
-        .map(|v| v.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
@@ -577,7 +578,7 @@ fn weight(lines: &Lines) -> usize {
 }
 
 fn cached(key: &Key) -> Option<Arc<Lines>> {
-    let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     let cache = guard.as_mut()?;
     cache.clock += 1;
     let clock = cache.clock;
@@ -588,7 +589,7 @@ fn cached(key: &Key) -> Option<Arc<Lines>> {
 }
 
 fn remember(key: Key, lines: Arc<Lines>) {
-    let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     let cache = guard.get_or_insert_with(|| Cache {
         texts: HashMap::new(),
         bytes: 0,
@@ -703,7 +704,7 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
     let work = Mutex::new((vec![folder.to_path_buf()], 0usize));
     let changed = std::sync::Condvar::new();
     let next = || {
-        let mut work = work.lock().unwrap_or_else(|e| e.into_inner());
+        let mut work = work.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             if !current(run) {
                 return None;
@@ -717,7 +718,7 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
             }
             work = changed
                 .wait_timeout(work, Duration::from_millis(100))
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
     };
@@ -749,7 +750,7 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
                             break;
                         }
                     }
-                    let mut work = work.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut work = work.lock().unwrap_or_else(PoisonError::into_inner);
                     work.0.extend(subfolders);
                     work.1 -= 1;
                     changed.notify_all();
@@ -776,7 +777,7 @@ pub enum WorkerError {
 /// reads them: the way to read a document without risking the app on a hostile one (the PDF preview's too).
 pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
     static READER: Mutex<Option<Reader>> = Mutex::new(None);
-    let mut slot = READER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut slot = READER.lock().unwrap_or_else(PoisonError::into_inner);
     for _ in 0..2 {
         if slot.is_none() {
             *slot = Some(Reader::start().map_err(WorkerError::Start)?);
@@ -888,7 +889,7 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: mpsc::Sender<Docume
     let next = || loop {
         match queue
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .recv_timeout(Duration::from_millis(100))
         {
             Ok(path) => return Some(path),

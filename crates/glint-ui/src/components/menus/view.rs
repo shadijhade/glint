@@ -967,7 +967,7 @@ impl MenuView {
             .text_color(fg)
             .text_size(theme::size::XXS)
             .font_weight(FontWeight::MEDIUM)
-            .when(pressable, |d| d.cursor_pointer())
+            .when(pressable, Styled::cursor_pointer)
             .child(icon(badge.icon).size(px(11.)).flex_none())
             .child(div().whitespace_nowrap().child(isolate(badge.label.clone())));
         if let Some(tip) = badge.tip.clone() {

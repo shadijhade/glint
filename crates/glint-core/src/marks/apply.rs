@@ -22,6 +22,7 @@ use glint_model::marks::{
 use glint_model::paths::path_key;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
+use std::fs::Metadata;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -172,7 +173,7 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, It
     let s = memory.sources.entry(path_key(&plan.source)).or_default();
     s.path = plan.source.clone();
     s.modified = meta.as_ref().map_or(plan.changed, stamp);
-    s.size = meta.as_ref().map_or(0, |m| m.len());
+    s.size = meta.as_ref().map_or(0, Metadata::len);
     s.at = now_ms();
     s.xy = plan.version > 0;
     let o = &plan.options;
@@ -751,6 +752,7 @@ mod tests {
     use super::super::ledger::Ledger;
     use super::super::{caps, streams};
     use super::*;
+    use std::cell::Cell;
     use std::sync::{Arc, Mutex};
 
     fn none(_: &Path) -> bool {
@@ -1008,7 +1010,7 @@ mod tests {
 
     impl TapTags for Marks {
         fn tap_tags(mut self, tags: &[&str]) -> Marks {
-            self.tags = tags.iter().map(|t| t.to_string()).collect();
+            self.tags = tags.iter().map(ToString::to_string).collect();
             self
         }
     }
@@ -1080,7 +1082,7 @@ mod tests {
         WORKS.with(|n| n.set(0));
         let report = r.import(&p);
         assert_eq!(report.marked, 450);
-        assert_eq!(WORKS.with(|n| n.get()), 3);
+        assert_eq!(WORKS.with(Cell::get), 3);
         assert_eq!(lines_of(&r.files.join(".glint-marks")).len(), 451);
     }
 

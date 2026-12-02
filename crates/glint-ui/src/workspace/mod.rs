@@ -282,7 +282,7 @@ impl Workspace {
                 ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
                 ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
                 ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
-                ExplorerEvent::QueueOpened => this.queue.update(cx, |queue, cx| queue.show(cx)),
+                ExplorerEvent::QueueOpened => this.queue.update(cx, CopyQueue::show),
                 ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths.clone()),
                 ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
                 // Out of an archive to the other pane or the clipboard: extracted first, then copied.
@@ -302,7 +302,7 @@ impl Workspace {
             }),
         );
         // The file view has the keyboard from the start, so the arrows work at once.
-        cx.defer_in(window, |this, window, cx| this.focus_files(window, cx));
+        cx.defer_in(window, Workspace::focus_files);
 
         let mut this = Self {
             focus: cx.focus_handle(),
@@ -463,16 +463,16 @@ impl Workspace {
             // The view with the keyboard gave way to another (the list to its map, This PC to a folder): the new
             // one takes it, or the keys would go nowhere until a click.
             if pane == active && now != self.shown[pane] && self.view_focused(pane, self.shown[pane], window, cx) {
-                cx.defer_in(window, |this, window, cx| this.focus_files(window, cx));
+                cx.defer_in(window, Workspace::focus_files);
             }
             if let Some(views) = &self.panes[pane] {
                 if self.shown[pane] == Some(Shown::Grid) && now != Some(Shown::Grid) {
-                    views.grid.update(cx, |grid, cx| grid.pause(cx));
+                    views.grid.update(cx, FileGrid::pause);
                 }
                 // The Columns view draws the list too: going between the two keeps it.
                 let lists = |shown: Option<Shown>| matches!(shown, Some(Shown::List) | Some(Shown::Columns));
                 if lists(self.shown[pane]) && !lists(now) {
-                    views.list.update(cx, |list, cx| list.pause(cx));
+                    views.list.update(cx, FileList::pause);
                 }
             }
             self.shown[pane] = now;

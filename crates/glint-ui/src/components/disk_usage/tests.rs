@@ -14,7 +14,7 @@ use crate::testing;
 use glint_model::entries::attr;
 use glint_model::paths::join_path;
 use glint_model::usage::{NO_PARENT, UsageGrowth, UsageMap, WAS_NOT_THERE};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -168,7 +168,7 @@ impl Fake {
     }
 
     fn set_missing(&self, paths: &[&str]) {
-        self.inner.lock().unwrap().missing = paths.iter().map(|p| p.to_string()).collect();
+        self.inner.lock().unwrap().missing = paths.iter().map(ToString::to_string).collect();
     }
 }
 
@@ -291,7 +291,7 @@ impl Env {
     fn settle(&mut self) {
         for _ in 0..12 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             std::thread::sleep(Duration::from_millis(2));
         }
     }
@@ -300,7 +300,7 @@ impl Env {
     fn settle_until(&mut self, what: &str, mut done: impl FnMut(&mut Env) -> bool) {
         for _ in 0..300 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             if done(self) {
                 self.settle();
                 return;
@@ -566,7 +566,7 @@ fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestA
     assert!(env.has(&lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ")));
 
     // Leaving the map takes the tooltip away.
-    env.view.update(&mut env.visual, |v, cx| v.pointer_left(cx));
+    env.view.update(&mut env.visual, DiskUsage::pointer_left);
     env.settle();
     assert!(!env.has(&label));
 }
@@ -1018,7 +1018,7 @@ fn the_menu_key_asks_for_the_selection_s_menu_at_its_corner(cx: &mut TestAppCont
     let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
     env.show_map();
     env.click_node("C:\\data\\movie.mp4", 1);
-    env.view.update(&mut env.visual, |v, cx| v.keyboard_menu(cx));
+    env.view.update(&mut env.visual, DiskUsage::keyboard_menu);
     let events = env.events.borrow().clone();
     let (x, y, _, h) = env.plan().rect(env.node("C:\\data\\movie.mp4"));
     let origin = env.view.read_with(&env.visual, |v, _| v.body.get().origin);
@@ -1227,7 +1227,7 @@ impl Dragging {
     fn new(files: &[&str]) -> Self {
         Dragging {
             answers: Default::default(),
-            files: files.iter().map(|f| f.to_string()).collect(),
+            files: files.iter().map(ToString::to_string).collect(),
         }
     }
 

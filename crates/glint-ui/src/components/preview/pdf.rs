@@ -1547,7 +1547,7 @@ impl Render for PdfView {
             .w_full()
             .overflow_hidden()
             .bg(t.muted)
-            .when(overflows, |area| area.cursor_grab())
+            .when(overflows, Styled::cursor_grab)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 this.wheel(event, cx);
                 cx.stop_propagation();
@@ -1825,9 +1825,9 @@ mod tests {
     use super::*;
     use crate::explorer::fake::file;
     use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
-    use std::sync::Mutex;
+    use std::sync::{Mutex, PoisonError};
 
     // ---- Fakes ------------------------------------------------------------------------------------------
 
@@ -1862,11 +1862,11 @@ mod tests {
         }
 
         fn drawn(&self) -> Vec<(usize, u32, u32)> {
-            self.drawn.lock().unwrap_or_else(|e| e.into_inner()).clone()
+            self.drawn.lock().unwrap_or_else(PoisonError::into_inner).clone()
         }
 
         fn tried(&self) -> Vec<Option<String>> {
-            self.opened.lock().unwrap_or_else(|e| e.into_inner()).clone()
+            self.opened.lock().unwrap_or_else(PoisonError::into_inner).clone()
         }
     }
 
@@ -1874,7 +1874,7 @@ mod tests {
         fn open(&self, _: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
             self.opened
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .push(password.map(str::to_string));
             std::thread::sleep(self.slow);
             if let Some(error) = &self.refuse {
@@ -1902,7 +1902,7 @@ mod tests {
             self.fake
                 .drawn
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .push((page, width, height));
             if self.fake.broken.contains(&page) {
                 return Err("the page is broken".into());
@@ -1924,7 +1924,7 @@ mod tests {
     }
 
     fn texts(pages: &[&str]) -> FakeText {
-        FakeText(Ok(pages.iter().map(|p| p.to_string()).collect()))
+        FakeText(Ok(pages.iter().map(ToString::to_string).collect()))
     }
 
     fn open_named(
@@ -1950,7 +1950,7 @@ mod tests {
     fn until(visual: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
         for _ in 0..600 {
             visual.run_until_parked();
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
             if done(visual) {
                 return;
@@ -1962,7 +1962,7 @@ mod tests {
 
     fn frames(visual: &mut VisualTestContext) {
         for _ in 0..4 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
     }
@@ -2546,7 +2546,7 @@ mod tests {
             cx.read_from_clipboard().and_then(|item| item.text()).as_deref() == Some("Quarterly report alpha")
         });
         // The "Copied" notice sits at the bottom end, over the toolbar, until it fades: a person waits it out.
-        visual.update(|window, cx| window.clear_notifications(cx));
+        visual.update(WindowExt::clear_notifications);
         visual.run_until_parked();
         // Find: which pages have the words, case ignored; Next goes round.
         click(&mut visual, "pdf-find-toggle");

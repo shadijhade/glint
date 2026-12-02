@@ -433,7 +433,7 @@ fn window(cx: &mut TestAppContext) -> Win {
     });
     let explorer = cx.update(|cx| explorer::explorer(cx));
     // The drives are read before Aware starts: it asks only about files on fixed drives.
-    let task = explorer.update(cx, |e, cx| e.refresh_drives(cx));
+    let task = explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
     cx.update(|cx| aware::init_with(cx, sources));
     let (mut visual, frame) = testing::open_window(cx, |window, cx| {

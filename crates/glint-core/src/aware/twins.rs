@@ -6,6 +6,7 @@
 use rayon::prelude::*;
 use std::io::Read;
 use std::path::Path;
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Below this a file says nothing (empty files and tiny config files are all alike).
@@ -87,7 +88,7 @@ fn roots_cached(
     read: impl FnOnce() -> Option<Vec<String>>,
 ) -> Option<Vec<String>> {
     {
-        let held = known.lock().unwrap_or_else(|e| e.into_inner());
+        let held = known.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((at, roots)) = held.as_ref()
             && now.saturating_duration_since(*at) < ROOTS_FRESH
         {
@@ -95,7 +96,7 @@ fn roots_cached(
         }
     }
     let roots = read()?;
-    *known.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, roots.clone()));
+    *known.lock().unwrap_or_else(PoisonError::into_inner) = Some((now, roots.clone()));
     Some(roots)
 }
 

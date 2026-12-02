@@ -425,7 +425,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
             let Some(side) = line.get(key) else { continue };
             let Some(number) = side
                 .get("line_number")
-                .and_then(|n| n.as_u64())
+                .and_then(serde_json::Value::as_u64)
                 .filter(|&n| n < lines.len() as u64)
             else {
                 continue;
@@ -433,7 +433,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
             let text = &lines[number as usize];
             let spans = changes.entry(number as u32).or_default();
             for change in side.get("changes").and_then(|c| c.as_array()).into_iter().flatten() {
-                let at = |key: &str| change.get(key).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                let at = |key: &str| change.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0) as usize;
                 spans.push([utf16_at(text, at("start")), utf16_at(text, at("end"))]);
             }
         }

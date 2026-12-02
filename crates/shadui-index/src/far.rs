@@ -18,11 +18,11 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
-use crate::tree::{Marked, Tree, make_ref};
+use crate::tree::{Marked, Rec, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle};
 use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
-use std::sync::RwLock;
+use std::sync::{PoisonError, RwLock};
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{
     FILE_COMPLETE_IF_OPLOCKED, FILE_OPEN, FILE_OPEN_BY_FILE_ID, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_NO_RECALL,
@@ -382,7 +382,7 @@ pub fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
 pub fn drain(tree: &RwLock<Tree>, letter: char, stop: &(dyn Fn() -> bool + Sync)) -> usize {
     // Fast path: avoid CreateFileW on the volume root and exclusive write-lock acquisition when no far
     // records are queued (99.9% of 1 s polls).
-    if tree.read().unwrap_or_else(|e| e.into_inner()).far.is_empty() {
+    if tree.read().unwrap_or_else(PoisonError::into_inner).far.is_empty() {
         return 0;
     }
     let Some(root) = root_handle(letter) else { return 0 };
@@ -399,14 +399,14 @@ fn drain_busy(
     stop: &(dyn Fn() -> bool + Sync),
     read: &dyn Fn(u64) -> Result<Option<Marked>, Busy>,
 ) -> usize {
-    let write = || tree.write().unwrap_or_else(|e| e.into_inner());
+    let write = || tree.write().unwrap_or_else(PoisonError::into_inner);
     let (taken, jobs) = {
         let mut tree = write();
         let numbers: Vec<u32> = tree.far.iter().copied().take(BATCH).collect();
         let mut jobs = Vec::new();
         for &n in &numbers {
             tree.far.remove(&n);
-            if let Some(seq) = tree.rec(n).filter(|r| r.used()).map(|r| r.seq()) {
+            if let Some(seq) = tree.rec(n).filter(|r| r.used()).map(Rec::seq) {
                 jobs.push((n, make_ref(n, seq)));
             }
         }

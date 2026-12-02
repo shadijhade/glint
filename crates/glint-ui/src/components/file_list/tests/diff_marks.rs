@@ -90,7 +90,7 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
     let mut ui = side_by_side(cx);
     let explorer = ui.explorer.clone();
     ui.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.toggle_diff_only(cx)));
+        .update(|_, cx| explorer.update(cx, Explorer::toggle_diff_only));
     ui.frame();
     assert_eq!(ui.labels(), ["berry.png", "beta.md"]);
 

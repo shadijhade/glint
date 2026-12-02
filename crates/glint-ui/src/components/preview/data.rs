@@ -1583,10 +1583,10 @@ mod tests {
     use crate::components::settings::{Backend, tests::Fake};
     use crate::testing;
     use glint_core::data_lens::TableColumn;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Mutex, PoisonError};
     use std::time::Duration;
 
     fn object(pairs: Vec<(&str, JsonValue)>) -> JsonValue {
@@ -1695,7 +1695,7 @@ mod tests {
 
     fn frames(visual: &mut VisualTestContext) {
         for _ in 0..3 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
     }
@@ -2096,7 +2096,7 @@ mod tests {
             visual.update(|window, cx| view.update(cx, |v, cx| v.run(filter, window, cx)));
         };
         let filters = || -> Vec<String> {
-            let asked = asked.lock().unwrap_or_else(|e| e.into_inner());
+            let asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
             asked.iter().map(|(_, filter)| filter.clone()).collect()
         };
         ready_tree(&view, &mut visual);
@@ -2159,7 +2159,7 @@ mod tests {
         });
         frames(&mut visual);
         assert_eq!(
-            view.read_with(&visual, |v, cx| v.shown_cells(cx)),
+            view.read_with(&visual, TableViewer::shown_cells),
             vec![vec!["beta".to_string(), "2".to_string(), "false".to_string()]]
         );
         assert!(has(&mut visual, "3 cols · 1 of 3 rows"));

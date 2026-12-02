@@ -730,7 +730,9 @@ mod tests {
                 v.rendered_text(cx).is_some_and(|text| text.contains("Some bold text"))
             })
         });
-        let drawn = view.read_with(&visual, |v, cx| v.rendered_text(cx)).unwrap_or_default();
+        let drawn = view
+            .read_with(&visual, MarkdownPreview::rendered_text)
+            .unwrap_or_default();
         assert!(drawn.contains("Title") && drawn.contains("and a link."), "{drawn}");
         // Code is drawn as code, the Mermaid diagram too.
         assert!(drawn.contains("fn main() {}") && drawn.contains("graph TD;"), "{drawn}");
@@ -1153,7 +1155,9 @@ mod tests {
             // The code block's text is underlined (see `show`), so its rows show where it is drawn.
             let text = "مرحبا\n\n```\nlet x = 1;\n```\n";
             let (view, mut visual) = show(cx, text, true);
-            let drawn = view.read_with(&visual, |v, cx| v.rendered_text(cx)).unwrap_or_default();
+            let drawn = view
+                .read_with(&visual, MarkdownPreview::rendered_text)
+                .unwrap_or_default();
             assert!(drawn.contains("let x = 1;"), "{drawn}");
             let area = area(&mut visual);
             let code = underlined(&mut visual);
@@ -1177,7 +1181,9 @@ mod tests {
         settle(&mut visual, |cx| {
             view.read_with(cx, |v, cx| v.rendered_text(cx).is_some_and(|t| t.contains("digraph G")))
         });
-        let drawn = view.read_with(&visual, |v, cx| v.rendered_text(cx)).unwrap_or_default();
+        let drawn = view
+            .read_with(&visual, MarkdownPreview::rendered_text)
+            .unwrap_or_default();
         assert!(drawn.contains("x^2 + y^2"), "{drawn}");
         assert!(drawn.contains("\\sum_{i=1}^{n} i"), "{drawn}");
         assert!(drawn.contains("\\frac{a}{b}"), "{drawn}");

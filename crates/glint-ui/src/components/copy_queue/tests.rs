@@ -10,7 +10,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 fn job(id: u64, state: &str) -> JobView {
@@ -187,13 +187,13 @@ impl Service for Fake {
     }
 
     fn send(&self, command: Command) -> Answer<Result<(), String>> {
-        self.sent.lock().unwrap_or_else(|e| e.into_inner()).push(command);
+        self.sent.lock().unwrap_or_else(PoisonError::into_inner).push(command);
         Box::pin(async { Ok(()) })
     }
 }
 
 fn sent(log: &Arc<Mutex<Vec<Command>>>) -> Vec<Command> {
-    log.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    log.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 fn open(cx: &mut TestAppContext, fake: Fake) -> (VisualTestContext, Entity<CopyQueue>, Arc<Mutex<Vec<Command>>>) {
@@ -342,7 +342,7 @@ fn the_panels_header_names_its_buttons_and_the_bar_slides_to_each_new_number(cx:
 fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, queue, log) = open(cx, Fake::default());
-    visual.update(|_, cx| queue.update(cx, |q, cx| q.show(cx)));
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     tell(&mut visual, &[job(1, "copying")]);
     let status = "Copying · 4 of 10 files · 400 B of 1000 B · 100 B/s · 6 s left";
     settle(&mut visual, |cx| has(cx, &format!("{TITLE}. {status}")));
@@ -375,7 +375,7 @@ fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut 
 fn a_taken_name_asks_and_the_answer_goes_to_core_with_for_the_rest(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, queue, log) = open(cx, Fake::default());
-    visual.update(|_, cx| queue.update(cx, |q, cx| q.show(cx)));
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     let asking = JobView {
         conflict: Some("D:\\Backup\\notes.txt".into()),
         ..job(4, "asking")
@@ -415,7 +415,7 @@ fn a_taken_name_asks_and_the_answer_goes_to_core_with_for_the_rest(cx: &mut Test
 fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, queue, log) = open(cx, Fake::default());
-    visual.update(|_, cx| queue.update(cx, |q, cx| q.show(cx)));
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     let mut over = job(2, "done");
     over.files_done = 10;
     over.bytes_done = 1000;
@@ -472,7 +472,7 @@ fn the_arabic_ui_mirrors_and_an_arabic_file_name_is_drawn_and_named(cx: &mut Tes
     let _guard = testing::lock();
     let (mut visual, queue, _) = open(cx, Fake::default());
     testing::set_rtl(true);
-    visual.update(|_, cx| queue.update(cx, |q, cx| q.show(cx)));
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     let asking = JobView {
         sources: vec!["C:\\صور\\تقرير الربع.pdf".into()],
         dest: "D:\\نسخة احتياطية".into(),

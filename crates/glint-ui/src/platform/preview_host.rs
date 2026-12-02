@@ -30,7 +30,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
-use std::sync::{Mutex, Once};
+use std::sync::{Mutex, Once, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{
     COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
@@ -356,7 +356,7 @@ static SHOWN_PATH: Mutex<Option<String>> = Mutex::new(None);
 static PENDING_PATHS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn current_thread() -> u32 {
@@ -727,7 +727,7 @@ fn serialized_close_now(owner: HWND) {
         }
     });
     if let Some(shown) = shown {
-        *SHOWN_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
         // SAFETY: the pop-up is ours.
         unsafe {
             let _ = DestroyWindow(shown.popup);
@@ -879,7 +879,7 @@ fn open(
             reply: reply.clone(),
         })
     });
-    *SHOWN_PATH.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.to_string());
+    *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = Some(path.to_string());
     Ok(())
 }
 
@@ -892,7 +892,7 @@ fn close_current(released: bool) {
     }) else {
         return;
     };
-    *SHOWN_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
     // SAFETY: the pop-up is ours.
     unsafe {
         let _ = ShowWindow(shown.popup, SW_HIDE);
@@ -1163,7 +1163,7 @@ mod tests {
     #[test]
     fn release_ignores_paths_when_nothing_is_shown() {
         // No UI thread, no job posted, no wait.
-        *SHOWN_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
         let started = std::time::Instant::now();
         release(&["C:\\a.txt".to_string()]);
         assert!(started.elapsed() < Duration::from_millis(500));

@@ -31,7 +31,7 @@ mod tests;
 use self::commands::{Command, Inputs, Kind, Run};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::components::command_bar::Facts;
-use crate::explorer::{NavOptions, explorer};
+use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state, t, theme};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
@@ -620,7 +620,7 @@ fn show_properties(path: String, cx: &mut App) {
 /// shows from the next time the palette opens.
 pub fn read_inputs(cx: &mut App) -> Inputs {
     let explorer = explorer(cx);
-    let kinds = explorer.update(cx, |e, cx| e.new_kinds(cx));
+    let kinds = explorer.update(cx, Explorer::new_kinds);
     let e = explorer.read(cx);
     let tab = e.active_tab();
     let app = persistence::app(cx);
@@ -724,7 +724,7 @@ pub(crate) fn type_query(text: &str, window: &mut Window, cx: &mut App) {
     };
     let input = palette.read(cx).input.clone();
     input.update(cx, |input, cx| input.set_value(text.to_string(), window, cx));
-    palette.update(cx, |palette, cx| palette.typed(cx));
+    palette.update(cx, Palette::typed);
 }
 
 /// Opens the palette when it's closed, closes it when it's open (the Ctrl+K action).

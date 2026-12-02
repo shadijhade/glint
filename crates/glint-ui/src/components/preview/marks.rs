@@ -652,7 +652,7 @@ mod tests {
     fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
             label: label.map(str::to_string),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(str::to_string),
         }
     }
@@ -776,7 +776,7 @@ mod tests {
             tags::init_with(cx, backend);
             init_home(cx, Rc::new(move |_| Box::pin(async move { home })));
         });
-        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
         let (visual, block) = testing::open_window(cx, move |window, cx| {
             cx.new(|cx| MarksBlock::new(paths, "t", window, cx))
         });
@@ -1004,7 +1004,7 @@ mod tests {
         env.type_comment("same");
         env.leave();
         env.sets_reach(1);
-        let all: Vec<String> = [A, B, C].iter().map(|p| p.to_string()).collect();
+        let all: Vec<String> = [A, B, C].iter().map(ToString::to_string).collect();
         assert_eq!(env.rec.sets(), [(all, Change::Comment(Some("same".into())))]);
     }
 

@@ -33,14 +33,14 @@ use ledger::Ledger;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 /// The labels of this PC, handed over by the interface (Settings → Files → Labels); None until it does.
 static LABELS: RwLock<Option<Vec<Label>>> = RwLock::new(None);
 
 /// Tells core the PC's labels, so a write settles a 0.16 color tag into the label it is shown as.
 pub fn set_labels(labels: Vec<Label>) {
-    *LABELS.write().unwrap_or_else(|e| e.into_inner()) = Some(labels);
+    *LABELS.write().unwrap_or_else(PoisonError::into_inner) = Some(labels);
 }
 
 /// The PC's labels: the seven of `default_labels()` until the interface says. A list
@@ -48,7 +48,7 @@ pub fn set_labels(labels: Vec<Label>) {
 pub fn labels() -> Vec<Label> {
     LABELS
         .read()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .clone()
         .unwrap_or_else(default_labels)
 }
@@ -78,7 +78,7 @@ struct World<'a> {
 
 impl World<'_> {
     fn ledger(&self) -> MutexGuard<'_, Ledger> {
-        self.ledger.lock().unwrap_or_else(|e| e.into_inner())
+        self.ledger.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn ledger_empty(&self) -> bool {
@@ -108,7 +108,7 @@ type Sidecars = Mutex<HashMap<String, Arc<std::sync::OnceLock<Option<beside::Ind
 fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>> {
     let key = folder.to_string_lossy().to_lowercase();
     let cell = {
-        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
         guard
             .entry(key)
             .or_insert_with(|| Arc::new(std::sync::OnceLock::new()))
@@ -478,7 +478,7 @@ pub async fn marks_all() -> Result<Counts, JoinError> {
         } else {
             ledger::shared()
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .lines()
                 .cloned()
                 .collect()
@@ -552,7 +552,7 @@ mod tests {
 
     fn tagged(tags: &[&str]) -> Marks {
         Marks {
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             ..Marks::default()
         }
     }
@@ -1088,7 +1088,7 @@ mod tests {
             name: "x".into(),
             marks: Marks {
                 label: Some(label.into()),
-                tags: tags.iter().map(|t| t.to_string()).collect(),
+                tags: tags.iter().map(ToString::to_string).collect(),
                 comment: comment.then(|| "c".to_string()),
             },
             ..Line::default()
@@ -1124,7 +1124,7 @@ mod tests {
     #[ignore = "a measurement; prints"]
     fn measure_reads_for_rows_and_a_whole_folder() {
         fn median(mut v: Vec<f64>) -> f64 {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(f64::total_cmp);
             v[v.len() / 2]
         }
         let marks_now = |paths: &[String]| drop(read_many(paths));

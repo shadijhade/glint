@@ -7,7 +7,7 @@ use crate::explorer::Explorer;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::testing;
 use glint_model::store::StartFolder;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 const ME: &str = "C:\\Users\\me";
@@ -147,7 +147,7 @@ impl Rig {
     }
 
     fn frame(&mut self) {
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn role(&mut self, label: &str) -> Option<Role> {
@@ -574,7 +574,7 @@ fn a_right_click_on_a_row_opens_that_items_menu_and_on_the_empty_part_the_column
         .update(|window, cx| window.right_click(row_id(Which::Parent, index), cx));
     settle(&mut rig.visual);
     assert!(host.read_with(&rig.visual, |h, _| h.is_open()), "the item menu is open");
-    rig.visual.update(|_, cx| host.update(cx, |h, cx| h.close(cx)));
+    rig.visual.update(|_, cx| host.update(cx, MenuHost::close));
     assert!(!host.read_with(&rig.visual, |h, _| h.is_open()));
     // Below the last row: the menu of the folder the column lists.
     rig.frame();
@@ -708,7 +708,7 @@ fn the_inspector_shows_the_thumbnail_and_what_the_menus_head_says(cx: &mut TestA
     // The type and the size, from the entry itself; nothing is said that isn't known.
     let said = rig.visual.update(|window, cx| {
         window.render_frame(cx);
-        window.find("columns-file-facts").label().map(|l| l.to_string())
+        window.find("columns-file-facts").label().map(ToString::to_string)
     });
     let said = said.expect("facts are there");
     assert!(said.contains("1.5 KB"), "{said}");

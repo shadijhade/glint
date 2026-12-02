@@ -510,7 +510,7 @@ impl RemoteDialog {
                         this.form.update(cx, |form, cx| form.set_text(field, text, cx));
                     }
                     // Enter saves.
-                    InputEvent::PressEnter { .. } => this.form.update(cx, |form, cx| form.save(cx)),
+                    InputEvent::PressEnter { .. } => this.form.update(cx, Form::save),
                     _ => {}
                 },
             ));
@@ -672,7 +672,7 @@ impl Render for RemoteDialog {
                     .icon(IconName::PlugZap)
                     .label(t!("Test"))
                     .disabled(!ready || running)
-                    .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, |form, cx| form.run_test(cx)))),
+                    .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::run_test))),
             );
         if let Some(editing) = &editing {
             let id = editing.id.clone();
@@ -685,14 +685,12 @@ impl Render for RemoteDialog {
                     .label(t!("Remove"))
                     .on_click(move |_, window, cx| {
                         // Gone: the form closes too.
-                        remove_remote_then(window, cx, id.clone(), |window, cx| window.close_dialog(cx));
+                        remove_remote_then(window, cx, id.clone(), WindowExt::close_dialog);
                     }),
             );
         }
         // Enter outside a box is Save, as it is in one.
-        super::main_action(cx, ready && !saving, |this, _, cx| {
-            this.form.update(cx, |form, cx| form.save(cx))
-        });
+        super::main_action(cx, ready && !saving, |this, _, cx| this.form.update(cx, Form::save));
         footer = footer
             .child(div().flex_1())
             .child(
@@ -712,7 +710,7 @@ impl Render for RemoteDialog {
                         t!("Add and open")
                     })
                     .disabled(!ready || saving)
-                    .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, |form, cx| form.save(cx)))),
+                    .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::save))),
             );
 
         let subtitle = t!("It opens like a folder on this PC: read, write, copy and drag as anywhere else");

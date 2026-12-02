@@ -9,6 +9,7 @@
 
 use serde::Serialize;
 use std::io::Write;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -162,7 +163,7 @@ fn run(options: &Options) -> Report {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64),
         cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
-        threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
+        threads: std::thread::available_parallelism().map_or(1, NonZero::get),
         runs: options.runs,
         measures,
     }
@@ -260,7 +261,9 @@ fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
         (ms, ms, copied)
     };
     add(format!("copy {count} small files, one at a time"), once(1));
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(4, 16);
+    let threads = std::thread::available_parallelism()
+        .map_or(4, NonZero::get)
+        .clamp(4, 16);
     add(format!("copy {count} small files, {threads} at a time"), once(threads));
     let _ = std::fs::remove_dir_all(&root);
 }

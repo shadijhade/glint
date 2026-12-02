@@ -404,11 +404,7 @@ impl PaneHead {
                     Some(old) => head.labels = old.labels.clone(),
                     None => self.labels_stale = true,
                 }
-                let entries = self
-                    .explorer
-                    .read(cx)
-                    .tab(head.tab)
-                    .and_then(|tab| tab.shared_entries());
+                let entries = self.explorer.read(cx).tab(head.tab).and_then(Tab::shared_entries);
                 let same = match (&entries, &self.counted) {
                     (Some(now), Some(then)) => {
                         then.strong_count() > 0 && std::ptr::addr_eq(std::sync::Weak::as_ptr(then), Arc::as_ptr(now))
@@ -564,7 +560,7 @@ impl PaneHead {
             .explorer
             .read(cx)
             .tab(tab)
-            .and_then(|tab| tab.shared_entries())
+            .and_then(Tab::shared_entries)
             .map(|entries| entries.iter().map(|entry| entry.path.clone()).collect())
             .unwrap_or_default();
         self.moving = true;
@@ -708,7 +704,7 @@ impl PaneHead {
         slot.with_animation(
             (lens.id(), self.pane * 4 + lens.index()),
             Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-            |slot, delta| slot.opacity(delta),
+            Styled::opacity,
         )
         .into_any_element()
     }

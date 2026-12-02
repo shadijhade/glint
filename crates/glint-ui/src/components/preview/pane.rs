@@ -444,7 +444,7 @@ impl PreviewPane {
         }));
         self._hold = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
-            this.update_in(cx, |this, window, cx| this.arrive(window, cx)).ok();
+            this.update_in(cx, PreviewPane::arrive).ok();
         }));
         self.incoming = Some(fresh);
     }

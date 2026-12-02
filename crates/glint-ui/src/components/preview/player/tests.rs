@@ -8,7 +8,7 @@ use super::*;
 use crate::explorer::fake::file;
 use crate::testing;
 use glint_model::entries::attr;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
 
 struct Env {
@@ -46,7 +46,7 @@ impl Env {
     /// A few frames, and everything that was waiting for them.
     fn settle(&mut self) {
         for _ in 0..3 {
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             self.visual.run_until_parked();
         }
     }
@@ -144,7 +144,7 @@ fn a_video_opens_in_the_engine_and_shows_its_length_time_and_picture(cx: &mut Te
     );
     assert!(env.has("Video: clip.mp4"));
     env.say([Event::Loaded(fake::film(65., 1920, 1080))]);
-    assert_eq!(env.read(|v| v.duration()), 65.);
+    assert_eq!(env.read(PlayerView::duration), 65.);
     assert!(env.has("0:00 of 1:05"));
     // It asks for pictures the size it draws them: the measured box, in device pixels.
     let asked = env.opening.last(|c| match c {
@@ -152,17 +152,17 @@ fn a_video_opens_in_the_engine_and_shows_its_length_time_and_picture(cx: &mut Te
         _ => None,
     });
     assert!(asked.is_some_and(|(w, h)| w > 100 && h > 100), "{asked:?}");
-    assert!(!env.read(|v| v.has_frame()));
+    assert!(!env.read(PlayerView::has_frame));
     env.opening
         .show(fake::picture(480, 270, [0x99, 0x66, 0x33, 255]), 480, 270);
     env.settle();
-    assert!(env.read(|v| v.has_frame()));
+    assert!(env.read(PlayerView::has_frame));
     env.say([Event::Time(12.)]);
     assert!(env.has("0:12 of 1:05"));
     // A second picture replaces the first.
     env.opening.show(fake::picture(480, 270, [0, 0, 0, 255]), 480, 270);
     env.settle();
-    assert!(env.read(|v| v.has_frame()));
+    assert!(env.read(PlayerView::has_frame));
 }
 
 #[gpui_kit::test]
@@ -177,7 +177,7 @@ fn play_and_pause_follow_the_engine_and_click_on_the_picture_toggles(cx: &mut Te
     // The button says Pause once the engine says it plays, not before.
     assert!(env.has("Play"));
     env.say([Event::Playing(true)]);
-    assert!(env.read(|v| v.is_playing()));
+    assert!(env.read(PlayerView::is_playing));
     assert!(env.has("Pause") && !env.has("Play"));
     env.click("player-play");
     assert!(env.opening.was_sent(&Command::Pause));
@@ -227,7 +227,7 @@ fn the_keys_seek_change_the_volume_and_mute(cx: &mut TestAppContext) {
     assert_eq!(env.last_volume(), Some(1.), "never past full");
     env.press("m");
     assert!(env.opening.was_sent(&Command::Muted(true)));
-    assert!(env.read(|v| v.is_muted()) && env.has("Unmute"));
+    assert!(env.read(PlayerView::is_muted) && env.has("Unmute"));
     env.press("m");
     assert!(env.opening.was_sent(&Command::Muted(false)));
 }
@@ -247,7 +247,7 @@ fn the_seek_bar_follows_the_pointer_and_mirrors_in_arabic(cx: &mut TestAppContex
         "{:?}",
         env.last_seek()
     );
-    assert!((env.read(|v| v.position()) - 25.).abs() < 1.);
+    assert!((env.read(PlayerView::position) - 25.).abs() < 1.);
     assert!(env.has("Seek"));
     let role = env
         .visual
@@ -287,22 +287,22 @@ fn volume_mute_and_speed_have_their_controls(cx: &mut TestAppContext) {
     );
     assert!(env.has("Volume"));
     env.click("player-mute");
-    assert!(env.read(|v| v.is_muted()));
+    assert!(env.read(PlayerView::is_muted));
     assert!(env.has("Unmute"));
     // Raising the volume unmutes.
     env.view.update(&mut env.visual, |v, cx| v.set_volume(0.3, cx));
-    assert!(!env.read(|v| v.is_muted()));
+    assert!(!env.read(PlayerView::is_muted));
     assert!(env.opening.was_sent(&Command::Muted(false)));
     // The speed button goes through the speeds and round.
     assert!(env.has("Playback speed: 1×"));
     env.click("player-speed");
-    assert_eq!(env.read(|v| v.rate()), 1.25);
+    assert_eq!(env.read(PlayerView::rate), 1.25);
     assert!(env.has("Playback speed: 1.25×"));
     assert!(env.opening.was_sent(&Command::Rate(1.25)));
     for _ in 0..5 {
         env.click("player-speed");
     }
-    assert_eq!(env.read(|v| v.rate()), 1.);
+    assert_eq!(env.read(PlayerView::rate), 1.);
     // The keys on the volume slider are its own: the arrows change the volume, not the time.
     env.view.update(&mut env.visual, |v, cx| v.set_volume(0.5, cx));
     env.focus(|v| v.volume_focus.clone());
@@ -523,14 +523,14 @@ fn letting_go_of_the_view_stops_the_engine_and_a_playing_one_too(cx: &mut TestAp
     opening.say(Event::Loaded(fake::film(60., 640, 360)));
     opening.say(Event::Playing(true));
     opening.show(fake::picture(64, 36, [9, 9, 9, 255]), 64, 36);
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     visual.run_until_parked();
     assert!(!opening.is_dropped());
     holder.update(&mut visual, |holder, cx| {
         holder.0 = None;
         cx.notify();
     });
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     visual.run_until_parked();
     assert!(opening.is_dropped(), "the sound stops with the view");
 }
@@ -560,10 +560,10 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     });
     let (mut visual, scrub) =
         testing::open_window(cx, |_, cx| cx.new(|cx| Scrub::new("C:\\v\\tile.mp4".into(), 128, cx)));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     visual.update(|window, cx| window.hover("video-scrub", cx));
     for _ in 0..4 {
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         visual.run_until_parked();
     }
     assert!(scrub.read_with(&visual, |s, _| s.frames().is_some()));
@@ -572,8 +572,8 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     assert!((at - 0.5).abs() < 0.05, "{at}");
     assert!(visual.update(|window, _| window.try_find_by_label("At 1:02").is_some()));
     // Off the tile it draws nothing again.
-    scrub.update(&mut visual, |s, cx| s.leave(cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    scrub.update(&mut visual, Scrub::leave);
+    visual.update(TestWindowExt::render_frame);
     assert!(scrub.read_with(&visual, |s, _| s.at().is_none()));
     assert!(visual.update(|window, _| window.try_find_by_label("At 1:02").is_none()));
 }
@@ -591,10 +591,10 @@ fn a_tile_whose_frames_cannot_be_read_stays_quiet(cx: &mut TestAppContext) {
     });
     let (mut visual, scrub) =
         testing::open_window(cx, |_, cx| cx.new(|cx| Scrub::new("C:\\v\\bad.mp4".into(), 128, cx)));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     visual.update(|window, cx| window.hover("video-scrub", cx));
     for _ in 0..3 {
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         visual.run_until_parked();
     }
     assert!(scrub.read_with(&visual, |s, _| s.frames().is_none()));

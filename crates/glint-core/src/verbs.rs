@@ -645,6 +645,7 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::sync::PoisonError;
         use windows::Win32::System::Registry::REG_EXPAND_SZ;
 
         /// How many tests hold a `Scratch`: the last one out removes Software\GlintTests, and one that
@@ -656,7 +657,7 @@ mod imp {
 
         impl Scratch {
             fn new(test: &str) -> Scratch {
-                let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+                let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
                 let root = format!(r"Software\GlintTests\{}-{test}", std::process::id());
                 let _ = reg::delete_tree(&root);
                 // Software\Classes is always there.
@@ -678,7 +679,7 @@ mod imp {
         impl Drop for Scratch {
             fn drop(&mut self) {
                 let _ = reg::delete_tree(&self.0);
-                let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+                let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
                 *running -= 1;
                 if *running == 0 {
                     let _ = reg::delete_if_empty(r"Software\GlintTests");

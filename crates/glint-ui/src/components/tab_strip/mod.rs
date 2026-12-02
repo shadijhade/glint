@@ -650,8 +650,8 @@ impl TabStrip {
                     explorer.update(cx, |e, cx| e.close_other_tabs(id, cx));
                 }
             }
-            "reopen" => explorer.update(cx, |e, cx| e.reopen_closed_tab(cx)),
-            "swap" => explorer.update(cx, |e, cx| e.swap_panes(cx)),
+            "reopen" => explorer.update(cx, Explorer::reopen_closed_tab),
+            "swap" => explorer.update(cx, Explorer::swap_panes),
             // The arg is the pane whose folder is shown in the other pane.
             "show" => {
                 if let Some(of) = pane() {
@@ -855,7 +855,7 @@ impl TabStrip {
                     Animation::new(std::time::Duration::from_secs(2))
                         .repeat()
                         .with_easing(pulsating_between(0.4, 1.0)),
-                    |d, delta| d.opacity(delta),
+                    Styled::opacity,
                 )
                 .into_any_element()
         } else {
@@ -1041,7 +1041,7 @@ impl TabStrip {
                 MouseButton::Left,
                 cx.listener(move |this, _, window, cx| {
                     window.prevent_default();
-                    this.peek.update(cx, |peek, cx| peek.hide(cx));
+                    this.peek.update(cx, PeekHost::hide);
                     this.explorer.update(cx, |e, cx| e.activate_tab(id, cx));
                 }),
             )
@@ -1083,7 +1083,7 @@ impl TabStrip {
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.peek.update(cx, |peek, cx| peek.hide(cx));
+                    this.peek.update(cx, PeekHost::hide);
                     this.open_tab_menu(id, event.position, window, cx);
                 }),
             )

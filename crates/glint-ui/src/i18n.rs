@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn the_language_is_glint_language_else_windows() {
         let windows = |names: &[&str]| {
-            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            let names: Vec<String> = names.iter().map(ToString::to_string).collect();
             move || names
         };
         assert_eq!(chosen(None, windows(&["zh-CN", "en-US"])), Language::ZhHans);

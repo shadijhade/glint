@@ -1126,7 +1126,7 @@ fn write_msi(path: &Path, spec: &TestMsi) {
         package.create_table(name, columns).unwrap();
         if !rows.is_empty() {
             package
-                .insert_rows(rows.into_iter().fold(Insert::into(name), |q, r| q.row(r)))
+                .insert_rows(rows.into_iter().fold(Insert::into(name), Insert::row))
                 .unwrap();
         }
     };

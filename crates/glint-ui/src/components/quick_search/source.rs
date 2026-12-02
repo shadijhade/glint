@@ -14,7 +14,7 @@ use glint_core::host::ipc::Channel;
 use glint_model::entries::FileEntry;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 /// A future that needn't be `Send`: the view awaits it on the UI thread.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
@@ -92,11 +92,13 @@ fn found_from(event: glint_core::find::FindEvent, collector: &Mutex<Collector>) 
                 .into_iter()
                 .map(|entry| core_bridge::file_entry(entry, "", None))
                 .collect();
-            let mut collector = collector.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut collector = collector.lock().unwrap_or_else(PoisonError::into_inner);
             Found::Results(collector.add(rows))
         }
         // Quick search never asks for marks, so this doesn't come; if it did, the ranking so far stands.
-        FindEvent::Marked(_) => Found::Results(collector.lock().unwrap_or_else(|p| p.into_inner()).add(Vec::new())),
+        FindEvent::Marked(_) => {
+            Found::Results(collector.lock().unwrap_or_else(PoisonError::into_inner).add(Vec::new()))
+        }
         FindEvent::Error { message } => Found::Error(message),
         FindEvent::Finished {
             count,

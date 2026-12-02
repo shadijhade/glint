@@ -75,7 +75,7 @@ pub fn reveal_chain(path: &str, roots: &[String]) -> Vec<String> {
             let prefix = if r.ends_with('\\') { r.clone() } else { format!("{r}\\") };
             lower != *r && lower.starts_with(&prefix)
         })
-        .max_by_key(|r| r.len());
+        .max_by_key(String::len);
     let Some(root) = root else {
         return Vec::new();
     };

@@ -8,6 +8,8 @@
 //! the lane is rayon's own global pool for good, and nothing else changes.
 
 use super::Lane;
+use std::cell::Cell;
+use std::num::NonZero;
 use std::sync::OnceLock;
 
 static QUIET: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
@@ -15,7 +17,7 @@ static NOW: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
 
 /// The machine's cores, 4 when it can't say.
 fn cores() -> usize {
-    std::thread::available_parallelism().map_or(4, |n| n.get())
+    std::thread::available_parallelism().map_or(4, NonZero::get)
 }
 
 /// How many threads each lane gets.
@@ -34,7 +36,7 @@ thread_local! {
 /// Whether the calling thread is one of the lanes' own, already in COM's multithreaded apartment: where
 /// Windows' asynchronous calls may be waited on directly, without a thread of their own for the wait.
 pub fn in_mta() -> bool {
-    IN_MTA.with(|flag| flag.get())
+    IN_MTA.with(Cell::get)
 }
 
 /// What a lane's thread does first: COM (shortcuts and the PDF reader need it), and for the quiet lane the

@@ -424,7 +424,7 @@ impl FakeDisk {
     /// Puts files on the clipboard, as another app would.
     pub fn set_clipboard(&self, paths: &[&str], cut: bool) {
         self.state.borrow_mut().clipboard = Some(ClipboardFiles {
-            paths: paths.iter().map(|p| p.to_string()).collect(),
+            paths: paths.iter().map(ToString::to_string).collect(),
             cut,
         });
     }

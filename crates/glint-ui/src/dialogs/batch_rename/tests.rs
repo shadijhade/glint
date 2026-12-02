@@ -11,7 +11,7 @@ use crate::kit::prelude::*;
 use crate::{explorer, testing};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -216,7 +216,7 @@ fn marked(entries: &[(&Item, &str, &[&str])]) -> MarkText {
         .map(|(item, label, tags)| {
             let marks = glint_model::marks::Marks {
                 label: (!label.is_empty()).then(|| label.to_string()),
-                tags: tags.iter().map(|t| t.to_string()).collect(),
+                tags: tags.iter().map(ToString::to_string).collect(),
                 comment: None,
             };
             (item.path.clone(), mark_text(&labels, &marks))
@@ -587,7 +587,7 @@ fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut Visu
 }
 
 fn is_open(cx: &mut VisualTestContext) -> bool {
-    cx.update(|window, cx| window.has_active_dialog(cx))
+    cx.update(WindowExt::has_active_dialog)
 }
 
 fn disabled(cx: &mut VisualTestContext, id: &'static str) -> bool {
@@ -604,7 +604,7 @@ fn open_items(
     existing: &[&str],
 ) -> Entity<BatchRenameDialog> {
     let source = fake.source();
-    let existing: HashSet<String> = existing.iter().map(|s| s.to_string()).collect();
+    let existing: HashSet<String> = existing.iter().map(ToString::to_string).collect();
     let view = cx
         .update(|window, cx| open_with(window, cx, items, existing, source))
         .expect("the dialog opens");
@@ -1136,7 +1136,7 @@ impl crate::dialogs::tags::Backend for FakeMarks {
 fn marks_of(label: Option<&str>, tags: &[&str]) -> glint_model::marks::Marks {
     glint_model::marks::Marks {
         label: label.map(String::from),
-        tags: tags.iter().map(|t| t.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
         comment: None,
     }
 }
@@ -1428,7 +1428,7 @@ fn by_example_marks_what_goes_and_what_comes_and_names_the_rows_left_open(cx: &m
     );
 
     // Only the open row says so, and it can be pressed.
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(
         role_of(&mut visual, "Edit this row to disambiguate"),
         Some(Role::Button)
@@ -1450,7 +1450,7 @@ fn by_example_marks_what_goes_and_what_comes_and_names_the_rows_left_open(cx: &m
         model.read_with(&visual, |m, _| m.doubt().to_vec()),
         [false, false, false]
     );
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(role_of(&mut visual, "Edit this row to disambiguate"), None);
 }
 
@@ -1470,7 +1470,7 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     visual.update(|window, cx| example_0.update(cx, |input, cx| input.set_value("", window, cx)));
     type_into(&mut visual, &example_0, "صورة_جديدة_1.jpg");
     // Every row is on screen with its names whole: the diff only styles runs of the text, never moves it.
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     let names = new_names(&mut visual, &model);
     assert_eq!(names[0], "صورة_جديدة_1.jpg");
     assert_eq!(

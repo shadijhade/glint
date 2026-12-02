@@ -396,14 +396,14 @@ fn label(name: &str, color: u32, was: &[&str]) -> Label {
     Label {
         name: name.to_string(),
         color,
-        was: was.iter().map(|w| w.to_string()).collect(),
+        was: was.iter().map(ToString::to_string).collect(),
     }
 }
 
 fn marked(label: Option<&str>, tags: &[&str]) -> Marks {
     Marks {
         label: label.map(String::from),
-        tags: tags.iter().map(|t| t.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
         comment: None,
     }
 }
@@ -412,7 +412,7 @@ fn item(name: &str, label: Option<&str>, tags: &[&str]) -> MarkedIn {
     MarkedIn {
         name: name.to_string(),
         label: label.map(String::from),
-        tags: tags.iter().map(|t| t.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
         comment: false,
     }
 }

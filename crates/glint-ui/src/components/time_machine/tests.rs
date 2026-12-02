@@ -7,7 +7,7 @@ use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use glint_model::time_machine::EntryDelta;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -142,7 +142,7 @@ fn open(
     visual.run_until_parked();
     let focus = view.read_with(&visual, |v, _| v.focus_handle.clone());
     visual.update(|window, cx| window.focus(&focus, cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     (view, visual, tab, events)
 }
 
@@ -245,7 +245,7 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
         2,
         "the first stop was read while the others are asked"
     );
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert!(visual.update(|window, _| {
         window
             .try_find_by_label("Windows restore point of vss-b, just now")
@@ -338,7 +338,7 @@ fn the_rail_has_a_named_tick_per_stop_and_the_keys_move_the_playhead(cx: &mut Te
         ])
         .source(),
     );
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     let named = |visual: &mut VisualTestContext, label: &str| {
         visual.update(|window, _| window.try_find_by_label(label).is_some())
     };
@@ -387,7 +387,7 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
     ]);
     let reads = fake.reads.clone();
     let (view, mut visual, tab, _) = open(cx, fake.source());
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(tab_state(&mut visual, tab).selected, 4);
 
     let at = |visual: &mut VisualTestContext, ix: usize| {
@@ -457,7 +457,7 @@ fn source_chips_filter_the_rail_and_the_steps(cx: &mut TestAppContext) {
         ])
         .source(),
     );
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     let state = tab_state(&mut visual, tab);
     assert_eq!(
         state.sources_present(),
@@ -480,7 +480,7 @@ fn source_chips_filter_the_rail_and_the_steps(cx: &mut TestAppContext) {
     assert_eq!(state.source_filter, Some(MomentSource::UsnActivity));
     assert_eq!(state.visible().len(), 1);
     assert_eq!(selected_id(&mut visual, tab), "j1");
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert!(visual.update(|window, _| {
         window
             .try_find_by_label("Windows restore point of v2, just now")
@@ -511,7 +511,7 @@ fn a_single_source_has_no_chips(cx: &mut TestAppContext) {
         cx,
         Fake::new(vec![moment("v1", 1_700_000_000_000, MomentSource::VssShadow)]).source(),
     );
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert!(visual.update(|window, _| window.try_find_by_label("Windows Restore").is_none()));
     assert!(visual.update(|window, _| window.try_find_by_label("Journal").is_none()));
 }
@@ -541,7 +541,7 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
     visual.run_until_parked();
     assert_eq!(staged.lock().unwrap().len(), 1, "the historical version was staged");
     assert!(
-        visual.update(|window, cx| window.has_active_dialog(cx)),
+        visual.update(WindowExt::has_active_dialog),
         "Quick Look is over Time Machine"
     );
     assert!(visual.update(|window, _| window.try_find_by_label("Quick Look: lost.txt").is_some()));
@@ -553,7 +553,7 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
     visual.update(|window, cx| window.press("escape", cx));
     visual.run_until_parked();
     assert!(
-        !visual.update(|window, cx| window.has_active_dialog(cx)),
+        !visual.update(WindowExt::has_active_dialog),
         "Escape closes Quick Look only"
     );
     assert!(visual.update(|_, cx| shows(cx, tab)));

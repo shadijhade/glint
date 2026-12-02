@@ -8,7 +8,7 @@ use crate::components::menus::Node;
 use crate::components::preview;
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
-use crate::explorer::{self, ExplorerEvent};
+use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
@@ -16,8 +16,9 @@ use glint_model::store::ViewMode;
 
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
-use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Bounds, TestAppContext, VisualTestContext};
+use std::sync::PoisonError;
 
 fn open(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
     open_workspace(cx, rtl).0
@@ -167,7 +168,7 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
         });
         visual.simulate_resize(size(px(900.), px(640.)));
         for _ in 0..6 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
         let width = visual.update(|window, _| window.viewport_size().width);
@@ -208,7 +209,7 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
             explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx))
         });
         for _ in 0..3 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
     };
@@ -298,7 +299,7 @@ fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this
     let (tagged, labelled) = (tagged.expect("a live search"), labelled.expect("a live search"));
     let draw = |visual: &mut VisualTestContext| {
         for _ in 0..3 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             visual.run_until_parked();
         }
     };
@@ -360,7 +361,7 @@ fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this
     assert_eq!(list, Some(Role::ListBox));
 
     // Leaving the search shows the This PC page again.
-    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.clear_find(cx)));
+    visual.update(|_, cx| Workspace::explorer(cx, Explorer::clear_find));
     draw(&mut visual);
     assert_eq!(on_this_pc_searching(&mut visual), (true, None));
     assert_eq!(
@@ -930,7 +931,7 @@ fn record_windows(visual: &mut VisualTestContext) -> std::sync::Arc<std::sync::M
         secondary::use_spawner(
             cx,
             std::sync::Arc::new(move |spawn: &secondary::Spawn| {
-                seen.lock().unwrap_or_else(|e| e.into_inner()).push(spawn.clone());
+                seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
                 Ok(())
             }),
         )
@@ -958,7 +959,7 @@ fn new_window_starts_another_glint_on_the_folder_shown_or_the_one_asked_for(cx: 
     settle(&mut visual);
     let windows: Vec<_> = spawned
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .map(|spawn| (spawn.exe.clone(), secondary::parse(spawn.args.clone())))
         .collect();
@@ -990,7 +991,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
         secondary::use_main_ask(
             cx,
             std::sync::Arc::new(move |section: Option<String>| {
-                seen.lock().unwrap_or_else(|e| e.into_inner()).push(section);
+                seen.lock().unwrap_or_else(PoisonError::into_inner).push(section);
                 true
             }),
         )
@@ -999,7 +1000,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
     // Ctrl+, in the secondary window: asked of the main one, and no Settings dialog here.
     visual.dispatch_action(actions::OpenSettings);
     settle(&mut visual);
-    assert_eq!(asked.lock().unwrap_or_else(|e| e.into_inner()).as_slice(), [None]);
+    assert_eq!(asked.lock().unwrap_or_else(PoisonError::into_inner).as_slice(), [None]);
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
     // The main window opens a section it was asked for.
     drop(_secondary);
@@ -1011,7 +1012,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
     settle(&mut visual);
     visual.update(|window, cx| assert!(window.has_active_dialog(cx), "Settings opened here"));
     assert_eq!(
-        asked.lock().unwrap_or_else(|e| e.into_inner()).len(),
+        asked.lock().unwrap_or_else(PoisonError::into_inner).len(),
         1,
         "and nothing was asked"
     );
@@ -1020,7 +1021,7 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
 /// What the status bar was told each of its ends has, and what the island's last drawing leaves them.
 fn told_and_left(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> (f32, f32, f32) {
     for _ in 0..8 {
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         visual.run_until_parked();
     }
     workspace.read_with(visual, |workspace, cx| {
@@ -1125,7 +1126,7 @@ fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
     visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.toggle_dual(cx));
+        explorer::explorer(cx).update(cx, Explorer::toggle_dual);
     });
     settle(&mut visual);
     let gen0 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
@@ -1168,7 +1169,7 @@ fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &
     let hints: Vec<(&str, Option<String>)> = nodes
         .iter()
         .filter_map(|node| match node {
-            Node::Item(entry) => Some((entry.label.as_ref(), entry.hint.as_ref().map(|h| h.to_string()))),
+            Node::Item(entry) => Some((entry.label.as_ref(), entry.hint.as_ref().map(ToString::to_string))),
             _ => None,
         })
         .collect();

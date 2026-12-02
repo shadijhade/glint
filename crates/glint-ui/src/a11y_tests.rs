@@ -3,7 +3,7 @@
 
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{self, Drive, DriveKind, KnownFolder, KnownId, NavOptions};
+use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions};
 use crate::testing;
 use crate::workspace::Workspace;
 use glint_model::paths::THIS_PC;
@@ -766,7 +766,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     assert!(named(&mut visual, "Names") && named(&mut visual, "Inside files"));
     assert!(named(&mut visual, "Line 3: // notes for later"));
     sweep(&mut visual, "a search's results, by name and inside files", 20);
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.clear_find(cx)));
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::clear_find));
     settle(&mut visual);
     visual.dispatch_action(actions::DiskUsage);
     settle(&mut visual);

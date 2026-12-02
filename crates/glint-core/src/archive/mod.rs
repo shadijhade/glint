@@ -42,7 +42,7 @@ use std::collections::HashMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tree::{ROOT, Tree};
 
@@ -399,7 +399,7 @@ struct State {
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State::default()));
 
 fn state() -> MutexGuard<'static, State> {
-    STATE.lock().unwrap_or_else(|e| e.into_inner())
+    STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The archive at `path` (lowercase key `key`), from memory when it was read before and its archive
@@ -427,7 +427,7 @@ fn opened(
     }
     // One read at a time: whoever waited finds it in memory.
     let lock = state().loading.entry(key.clone()).or_default().clone();
-    let loading = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let loading = lock.lock().unwrap_or_else(PoisonError::into_inner);
     let done_loading = || {
         drop(loading);
         let mut state = state();
@@ -626,7 +626,7 @@ fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf
     let block = archive.source.block_of(item);
     let unit = (archive.path.to_lowercase(), block.map_or((false, item), |b| (true, b)));
     let lock = state().reading.entry(unit.clone()).or_default().clone();
-    let reading = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let reading = lock.lock().unwrap_or_else(PoisonError::into_inner);
     let done_reading = || {
         drop(reading);
         let mut state = state();

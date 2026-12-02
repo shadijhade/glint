@@ -310,7 +310,7 @@ impl VersionsDialog {
     pub fn new(versions: Entity<Versions>, on_request: OnRequest, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
-            this.versions.update(cx, |versions, cx| versions.load(cx));
+            this.versions.update(cx, Versions::load);
         });
         let redraw = cx.observe(&versions, |_, _, cx| cx.notify());
         let request = on_request.clone();
@@ -618,7 +618,7 @@ impl Render for VersionsDialog {
             .loading(state == State::Loading && !versions.is_empty())
             .tooltip(t!("Refresh (F5)"))
             .accessibility_label(t!("Refresh"))
-            .on_click(cx.listener(|this, _, _, cx| this.versions.update(cx, |m, cx| m.load(cx))));
+            .on_click(cx.listener(|this, _, _, cx| this.versions.update(cx, Versions::load)));
 
         let nothing = state == State::Ready && versions.is_empty();
         let status: Option<AnyElement> = match &state {
@@ -670,7 +670,7 @@ impl Render for VersionsDialog {
                                 .small()
                                 .label(t!("System Protection…"))
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.versions.update(cx, |m, cx| m.open_system_protection(cx))
+                                    this.versions.update(cx, Versions::open_system_protection)
                                 })),
                         )
                         .into_any_element(),

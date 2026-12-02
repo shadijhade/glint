@@ -6,7 +6,7 @@ use super::source::Fut;
 use super::*;
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -180,7 +180,7 @@ impl Rig {
     fn settle(&mut self) {
         for _ in 0..3 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
         }
     }
 

@@ -22,7 +22,7 @@ use crate::core_bridge;
 use gpui_kit::App;
 use std::cell::{Cell, RefCell};
 use std::mem::{ManuallyDrop, size_of};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use windows::Win32::Foundation::{GlobalFree, HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::{
@@ -116,7 +116,7 @@ impl DropAnswers {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Answer> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

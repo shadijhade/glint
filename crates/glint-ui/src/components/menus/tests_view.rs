@@ -8,7 +8,7 @@ use super::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Task, Tone};
 use super::view::{MenuView, MenuViewEvent};
 use crate::kit::prelude::*;
 use crate::{t, testing};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -93,7 +93,7 @@ pub(super) fn rig(cx: &mut TestAppContext, nodes: Vec<Node>) -> Rig {
 impl Rig {
     pub(super) fn frame(&mut self) {
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     pub(super) fn press(&mut self, key: &str) {
@@ -131,7 +131,7 @@ impl Rig {
 
     pub(super) fn found(&mut self) -> Vec<String> {
         self.view.read_with(&self.visual, |v, _| {
-            v.found_labels().iter().map(|l| l.to_string()).collect()
+            v.found_labels().iter().map(ToString::to_string).collect()
         })
     }
 

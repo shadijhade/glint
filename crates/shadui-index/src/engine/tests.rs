@@ -4,6 +4,7 @@ use super::marks::save_marks;
 use super::queries::split_drive;
 use super::*;
 use crate::proto::{self, FRAME_HITS, GrowthSummary, Message, NEW, SearchRequest, UsageRequest, WRITTEN};
+use std::sync::PoisonError;
 
 #[test]
 fn splits_drive_paths() {
@@ -470,7 +471,7 @@ fn marks_in_lists_the_marked_children_with_no_comment_text() {
     let child = |name: &str, label: &str, tags: &[&str], comment| MarkedChild {
         name: name.into(),
         label: label.into(),
-        tags: tags.iter().map(|t| t.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
         comment,
     };
     assert_eq!(
@@ -659,8 +660,8 @@ fn after_a_panic_the_snapshot_is_tried_and_then_the_whole_drive() {
     let mut seen = Vec::new();
     engine.keep_following(&slot, Duration::ZERO, |rescan| {
         // Nothing after the second call may panic here, or this would never return.
-        let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
-        let error = slot.status.lock().unwrap_or_else(|e| e.into_inner()).error.clone();
+        let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
+        let error = slot.status.lock().unwrap_or_else(PoisonError::into_inner).error.clone();
         seen.push((rescan, slot.ready.load(Ordering::SeqCst), tree.stats().files, error));
         if seen.len() <= 2 {
             tree.recs.clear();

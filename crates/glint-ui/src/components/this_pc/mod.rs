@@ -40,7 +40,7 @@ mod model;
 mod tests;
 
 use crate::components::status_bar::index::{IndexModel, shared_model};
-use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, TabId};
+use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, i18n, t, theme};
@@ -343,7 +343,7 @@ impl ThisPc {
         }
         self.enabling = true;
         cx.notify();
-        let answer = self.index.update(cx, |index, cx| index.enable(cx));
+        let answer = self.index.update(cx, IndexModel::enable);
         cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -940,7 +940,7 @@ impl Render for ThisPc {
         let shown = crate::explorer::explorer(cx)
             .read(cx)
             .pane_tab(self.pane)
-            .is_some_and(|tab| tab.shows_this_pc());
+            .is_some_and(Tab::shows_this_pc);
         if !shown {
             return div().size_full().into_any_element();
         }

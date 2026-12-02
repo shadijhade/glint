@@ -780,7 +780,7 @@ impl Render for DiskUsage {
             .min_h_0()
             .bg(t.background)
             .text_start()
-            .on_key_down(cx.listener(|this, event, window, cx| this.key_down(event, window, cx)))
+            .on_key_down(cx.listener(DiskUsage::key_down))
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, _, cx| this.keyboard_menu(cx)))
             // Nothing to select all of.

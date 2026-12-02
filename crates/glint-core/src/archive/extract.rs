@@ -289,7 +289,7 @@ pub fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
 pub mod testing {
     use super::{remove_tree, root};
     use std::path::{Path, PathBuf};
-    use std::sync::Mutex;
+    use std::sync::{Mutex, PoisonError};
 
     /// How many tests are running with a `Scratch` folder: when the last one ends, what the test
     /// process extracted goes too. One that starts meanwhile waits for that to finish.
@@ -300,7 +300,7 @@ pub mod testing {
 
     impl Scratch {
         pub fn new(name: &str) -> Scratch {
-            let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+            let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
             let dir = std::env::temp_dir().join(format!("glint-archive-test-{name}-{}", std::process::id()));
             remove_tree(&dir);
             std::fs::create_dir_all(&dir).unwrap();
@@ -319,7 +319,7 @@ pub mod testing {
     impl Drop for Scratch {
         fn drop(&mut self) {
             remove_tree(&self.0);
-            let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+            let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
             *running -= 1;
             if *running == 0 {
                 remove_tree(&root());

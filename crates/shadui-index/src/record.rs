@@ -530,6 +530,7 @@ pub fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::cell::Cell;
 
     /// Builds file records the way NTFS writes them, update sequence included.
     pub struct RecordBuilder {
@@ -563,7 +564,7 @@ pub(crate) mod tests {
             let header = if resident.is_some() { 0x18 } else { 0x40 };
             let name_at = header;
             let value_at = (name_at + 2 * name.len() + 7) & !7;
-            let body_len = resident.map_or_else(|| non_resident.unwrap().2.len(), |v| v.len());
+            let body_len = resident.map_or_else(|| non_resident.unwrap().2.len(), <[u8]>::len);
             let len = (value_at + body_len + 7) & !7;
             let a = &mut self.bytes[self.at..self.at + len];
             a[0..4].copy_from_slice(&kind.to_le_bytes());
@@ -762,7 +763,7 @@ pub(crate) mod tests {
 
     /// Counts this thread's heap allocations, so a test can say a path allocates nothing.
     struct Counting;
-    thread_local! { static ALLOCATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+    thread_local! { static ALLOCATIONS: Cell<usize> = const { Cell::new(0) }; }
     // SAFETY: every call is forwarded unchanged to the system allocator; only a thread-local counter is added.
     unsafe impl std::alloc::GlobalAlloc for Counting {
         unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
@@ -780,9 +781,9 @@ pub(crate) mod tests {
     static COUNTING: Counting = Counting;
 
     fn allocations_during<T>(work: impl FnOnce() -> T) -> (T, usize) {
-        let before = ALLOCATIONS.with(|n| n.get());
+        let before = ALLOCATIONS.with(Cell::get);
         let result = work();
-        (result, ALLOCATIONS.with(|n| n.get()) - before)
+        (result, ALLOCATIONS.with(Cell::get) - before)
     }
 
     fn name_value(namespace: u8, name: &str) -> Vec<u8> {

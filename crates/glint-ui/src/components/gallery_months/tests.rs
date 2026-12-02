@@ -8,7 +8,7 @@ use crate::state;
 use crate::testing;
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::store::StartFolder;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::sync::Arc;
 
@@ -180,7 +180,7 @@ fn arabic_gallery() -> Vec<FileEntry> {
 }
 
 fn frame(visual: &mut VisualTestContext) {
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
 }
 
 fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
@@ -320,7 +320,7 @@ fn the_months_are_reached_with_tab_and_moved_between_and_chosen_with_keys(cx: &m
     let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
     frame(&mut visual);
     // Tab reaches the first month; Down twice reaches the third (December 2025); Up goes back one.
-    visual.update(|window, cx| window.focus_next(cx));
+    visual.update(Window::focus_next);
     press(&mut visual, "down");
     press(&mut visual, "down");
     press(&mut visual, "up");

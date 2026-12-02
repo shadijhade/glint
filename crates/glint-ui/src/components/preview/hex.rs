@@ -830,7 +830,7 @@ impl Focusable for HexPreview {
 mod tests {
     use super::*;
     use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -898,7 +898,7 @@ mod tests {
     /// Frames until the rows have been drawn, asked for their windows and drawn again with their bytes.
     fn frames(visual: &mut VisualTestContext) {
         for _ in 0..4 {
-            visual.update(|window, cx| window.render_frame(cx));
+            visual.update(TestWindowExt::render_frame);
             settle(visual, |_| true);
             std::thread::sleep(Duration::from_millis(10));
             visual.run_until_parked();

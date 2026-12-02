@@ -2,6 +2,7 @@
 //! a fake disk.
 
 use super::{ReadmeCard, readme_of};
+use crate::components::preview::markdown::MarkdownPreview;
 use crate::components::preview::text::TextSource;
 use crate::explorer;
 use crate::explorer::fake::{FakeDisk, file};
@@ -9,7 +10,7 @@ use crate::kit::prelude::*;
 use crate::testing;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,7 +24,7 @@ impl Env {
     fn settle_until(&mut self, what: &str, mut done: impl FnMut(&mut Env) -> bool) {
         for _ in 0..400 {
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             if done(self) {
                 return;
             }
@@ -130,7 +131,7 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
         document.read_with(&env.visual, |d, cx| d.rendered_text(cx).is_some())
     });
     let text = document
-        .read_with(&env.visual, |d, cx| d.rendered_text(cx))
+        .read_with(&env.visual, MarkdownPreview::rendered_text)
         .unwrap_or_default();
     assert!(text.contains("A fast file explorer."), "{text}");
     // Folding it again.
@@ -157,7 +158,7 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
         document.read_with(&env.visual, |d, cx| d.rendered_text(cx).is_some())
     });
     let text = document
-        .read_with(&env.visual, |d, cx| d.rendered_text(cx))
+        .read_with(&env.visual, MarkdownPreview::rendered_text)
         .unwrap_or_default();
     assert!(text.contains("نص عربي طويل."), "{text}");
     // The header's chevron points to the end in the Arabic interface, and the card is a group with a name.

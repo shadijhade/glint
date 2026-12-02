@@ -612,7 +612,7 @@ impl Explorer {
             match mounted {
                 Ok(drive) => {
                     // The new drive shows up in This PC and the sidebar.
-                    if let Ok(reading) = this.update(cx, |this, cx| this.refresh_drives(cx)) {
+                    if let Ok(reading) = this.update(cx, Explorer::refresh_drives) {
                         reading.await;
                     }
                     let navigation = this.update(cx, |this, cx| {

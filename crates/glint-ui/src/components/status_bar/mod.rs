@@ -397,7 +397,7 @@ impl StatusBar {
         }
         self.enabling = true;
         cx.notify();
-        let answer = self.index.update(cx, |model, cx| model.enable(cx));
+        let answer = self.index.update(cx, IndexModel::enable);
         cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
             this.update_in(cx, |this, window, cx| {
@@ -1106,7 +1106,7 @@ impl StatusBar {
                 .with_animation(
                     ("status-work", self.arrived as usize),
                     Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
-                    |el, delta| el.opacity(delta),
+                    Styled::opacity,
                 )
                 .into_any_element()
         };
@@ -1373,8 +1373,8 @@ impl StatusBar {
             .text_color(t.popover_foreground)
             .shadow_lg()
             .occlude()
-            .when(i18n::is_rtl(), |this| this.left_0())
-            .when(!i18n::is_rtl(), |this| this.right_0())
+            .when(i18n::is_rtl(), Styled::left_0)
+            .when(!i18n::is_rtl(), Styled::right_0)
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
                 this.dismissed_at = Some(event.position);
                 this.details_open = false;

@@ -11,7 +11,7 @@ use crate::host::{AppHandle, Event};
 use meta::{F_DATE, Job, Meta, Records};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 pub mod meta;
@@ -51,7 +51,7 @@ static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 static DATING: AtomicBool = AtomicBool::new(false);
 
 fn state() -> MutexGuard<'static, State> {
-    STATE.lock().unwrap_or_else(|e| e.into_inner())
+    STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Runs `f` on the records, loading them (and the old JSON files', once) the first time.

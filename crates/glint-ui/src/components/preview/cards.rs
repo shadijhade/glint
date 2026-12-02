@@ -4,7 +4,7 @@
 use super::sources::{ArchiveFacts, Counts, Sources, sources};
 use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
 use crate::dialogs::password::PasswordForm;
-use crate::explorer::{self, ExplorerEvent, NavOptions};
+use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
@@ -206,7 +206,7 @@ impl Render for FolderCard {
                     .accessibility_label(t!("Calculate folder sizes"))
                     .disabled(sizing)
                     .on_click(|_, _, cx| {
-                        explorer::explorer(cx).update(cx, |explorer, cx| explorer.calc_sizes(cx));
+                        explorer::explorer(cx).update(cx, Explorer::calc_sizes);
                     }),
             );
         }

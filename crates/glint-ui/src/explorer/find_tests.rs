@@ -349,7 +349,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
 
     // F5 with results showing: the same search again.
     let live = r.disk.live_find("report");
-    let waiting = r.run(cx, |e, cx| e.rerun_find(cx));
+    let waiting = r.run(cx, Explorer::rerun_find);
     assert!(r.run_of(cx).expect("a search").running);
     assert_eq!(
         r.names(cx),
@@ -370,7 +370,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
 
     // A search that finds nothing new empties the list.
     let live = r.disk.live_find("report");
-    let waiting = r.run(cx, |e, cx| e.rerun_find(cx));
+    let waiting = r.run(cx, Explorer::rerun_find);
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
     assert!(r.names(cx).is_empty());
@@ -454,7 +454,7 @@ fn clearing_the_search_cancels_it_and_empties_the_filter(cx: &mut TestAppContext
     r.run(cx, |e, cx| e.set_filter("report", None, cx));
     let _live = r.disk.live_find("report");
     let _waiting = r.start(cx, "report");
-    r.run(cx, |e, cx| e.clear_find(cx));
+    r.run(cx, Explorer::clear_find);
     assert_eq!(r.disk.cancelled(), ["tab1"]);
     assert!(r.run_of(cx).is_none());
     assert_eq!(r.names(cx), ["notes.md", "report.pdf"]);
@@ -462,7 +462,7 @@ fn clearing_the_search_cancels_it_and_empties_the_filter(cx: &mut TestAppContext
 
     // A finished search has nothing to cancel.
     r.find(cx, "notes");
-    r.run(cx, |e, cx| e.clear_find(cx));
+    r.run(cx, Explorer::clear_find);
     assert_eq!(r.disk.cancelled().len(), 1);
     // And an empty query is clearing.
     r.find(cx, "notes");
@@ -491,7 +491,7 @@ fn leaving_the_folder_closing_the_tab_and_making_something_new_cancel_a_running_
     // Closing the tab: its lane, not another's.
     r.run(cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
     cx.run_until_parked();
-    let second = r.read(cx, |e| e.active_tab_id());
+    let second = r.read(cx, Explorer::active_tab_id);
     assert_ne!(second, TabId(1));
     let _b = r.disk.live_find("two");
     let _waiting2 = r.start(cx, "two");
@@ -659,7 +659,7 @@ fn a_drive_path_typed_outside_the_folder_searches_that_drive(cx: &mut TestAppCon
 fn indexed(drives: &[&str]) -> SearchIndex {
     SearchIndex {
         on: true,
-        ready: drives.iter().map(|d| d.to_string()).collect(),
+        ready: drives.iter().map(ToString::to_string).collect(),
         ..Default::default()
     }
 }
@@ -750,7 +750,7 @@ fn finding_as_typed_asks_the_service_first_when_it_is_not_known_and_then_searche
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
 
     // Known now: no new question, and a drive the index doesn't have is left to Enter.
-    r.run(cx, |e, cx| e.clear_find(cx));
+    r.run(cx, Explorer::clear_find);
     r.disk.folder("D:\\", vec![]);
     r.go(cx, "D:\\");
     let before = r.disk.finds().len();
@@ -839,7 +839,7 @@ fn a_saved_search_of_every_drive_runs_from_this_pc(cx: &mut TestAppContext) {
         )
     });
     cx.foreground_executor().block_test(task);
-    assert!(r.read(cx, |e| e.active_tab().is_some_and(|t| t.is_this_pc())));
+    assert!(r.read(cx, |e| e.active_tab().is_some_and(Tab::is_this_pc)));
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
 }
 

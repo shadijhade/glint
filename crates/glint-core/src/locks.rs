@@ -182,7 +182,7 @@ mod imp {
         match path
             .extension()
             .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
+            .map(str::to_ascii_lowercase)
             .as_deref()
         {
             Some("exe" | "dll" | "sys" | "ocx" | "node" | "pyd") => 0,
@@ -278,7 +278,7 @@ mod imp {
         let wide_files: Vec<Vec<u16>> = candidates.iter().map(|p| wide_nul(p.as_os_str())).collect();
 
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
-            let ptrs: Vec<*const u16> = chunk.iter().map(|w| w.as_ptr()).collect();
+            let ptrs: Vec<*const u16> = chunk.iter().map(Vec::as_ptr).collect();
             // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which
             // outlives the call; no applications or services are passed.
             let rc = unsafe {

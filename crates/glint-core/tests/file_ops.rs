@@ -41,7 +41,7 @@ fn done(op: FileOp) -> Vec<Item> {
 }
 
 fn strings(paths: &[&str]) -> Vec<String> {
-    paths.iter().map(|path| path.to_string()).collect()
+    paths.iter().map(ToString::to_string).collect()
 }
 
 fn copy(sources: &[&str], dest: &str) -> FileOp {
@@ -147,7 +147,7 @@ impl Folder {
         let users = fs::read_dir(bin).into_iter().flatten().flatten();
         users
             .filter_map(|user| fs::read_dir(user.path()).ok())
-            .flat_map(|items| items.flatten())
+            .flat_map(Iterator::flatten)
             .filter(|item| item.file_name().to_string_lossy().starts_with("$I"))
             .map(|item| item.path())
             .filter(|record| fs::read(record).is_ok_and(|bytes| bytes.windows(path.len()).any(|part| part == path)))

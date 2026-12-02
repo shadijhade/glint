@@ -339,8 +339,8 @@ impl Sidebar {
         let focus = cx.focus_handle().tab_stop(true);
         let subscriptions = vec![
             cx.observe(&explorer, |this, _, cx| this.refresh_if_changed(cx)),
-            cx.observe_global::<Persistence>(|this, cx| this.refresh_if_changed(cx)),
-            cx.observe_global::<UiState>(|this, cx| this.refresh_if_changed(cx)),
+            cx.observe_global::<Persistence>(Sidebar::refresh_if_changed),
+            cx.observe_global::<UiState>(Sidebar::refresh_if_changed),
             // A tag was set on something: the recent tags changed, and instant search lists what it has now.
             {
                 let tags = tags::hub(cx);
@@ -1899,7 +1899,7 @@ impl Sidebar {
                     .flex_none()
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .group_hover("row", |s| s.invisible())
+                    .group_hover("row", Styled::invisible)
                     .tooltip(tooltip_of(t!("Found now, by instant search"), SharedString::default()))
                     .child(SharedString::from(count))
             }));
@@ -2175,7 +2175,7 @@ impl Render for RenameTag {
         let t = theme::tokens(cx).clone();
         let title = t!("Rename the tag “{tag}”", tag = isolate(self.tag.clone()));
         let known = self.paths.is_some();
-        crate::dialogs::main_action(cx, known, |this, window, cx| this.save(window, cx));
+        crate::dialogs::main_action(cx, known, RenameTag::save);
         let finding = (!known).then(|| t!("Finding what has “{tag}”…", tag = isolate(self.tag.clone())));
         col()
             .id("rename-tag")
@@ -2271,7 +2271,7 @@ impl Render for TakeOffTag {
             None => t!("Finding what has “{tag}”…", tag = shown),
         };
         let known = self.paths.is_some();
-        crate::dialogs::main_action(cx, known, |this, window, cx| this.take_off(window, cx));
+        crate::dialogs::main_action(cx, known, TakeOffTag::take_off);
         col()
             .id("take-off-tag")
             .role(Role::Group)
@@ -2414,13 +2414,7 @@ impl Render for Sidebar {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .child(
-                        list(
-                            self.list.clone(),
-                            cx.processor(|this, ix, window, cx| this.draw_line(ix, window, cx)),
-                        )
-                        .size_full(),
-                    )
+                    .child(list(self.list.clone(), cx.processor(Sidebar::draw_line)).size_full())
                     .children(fade),
             )
             .children(

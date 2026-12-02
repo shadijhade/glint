@@ -1,7 +1,7 @@
 //! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer. A fake disk stands
 //! behind the explorer, and a fake index behind the bar.
 
-use super::index::{Index, Source, State, Volume};
+use super::index::{Index, IndexModel, Source, State, Volume};
 use super::summary::Thumbs;
 use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
@@ -15,7 +15,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// What the fake service answers now: shared, so a test can change it.
@@ -385,10 +385,10 @@ fn a_drive_being_read_shows_its_progress(cx: &mut TestAppContext) {
     settle(&mut setup.visual, |cx| has(cx, "Indexing C: 50%…"));
     assert_eq!(role_of(&mut setup.visual, "Indexing C: 50%…"), Some(Role::Status));
     // Once the drive is done, the next answer no longer says so and the line goes.
-    *setup.answer.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = index(State::On, vec![]);
-    setup.bar.update(&mut setup.visual, |bar, cx| {
-        bar.index.update(cx, |model, cx| model.refresh(cx))
-    });
+    *setup.answer.lock().unwrap_or_else(PoisonError::into_inner) = index(State::On, vec![]);
+    setup
+        .bar
+        .update(&mut setup.visual, |bar, cx| bar.index.update(cx, IndexModel::refresh));
     settle(&mut setup.visual, |cx| !has(cx, "Indexing C: 50%…"));
 }
 
@@ -545,7 +545,7 @@ fn the_details_time_the_folder_sizes_after_reading_the_folder(cx: &mut TestAppCo
     let _guard = testing::lock();
     let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
     go(&mut setup, "C:\\a");
-    with_explorer(&mut setup, |e, cx| e.calc_sizes(cx));
+    with_explorer(&mut setup, Explorer::calc_sizes);
     click(&mut setup, "status-bar-details");
     let stages: Vec<String> = setup.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -575,7 +575,7 @@ fn the_work_line_says_what_the_folder_sizes_took_once_they_are_measured(cx: &mut
         "nothing measured yet"
     );
     let gate = setup.disk.hold_sizes();
-    with_explorer(&mut setup, |e, cx| e.calc_sizes(cx));
+    with_explorer(&mut setup, Explorer::calc_sizes);
     assert!(
         label_starting(&mut setup, "pdu sized").is_none(),
         "not while it is being measured"

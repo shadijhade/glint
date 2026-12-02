@@ -4,7 +4,7 @@
 //! 25 ms rate limit so rapid zooming or scrolling never blocks the UI thread or floods the touchpad.
 //! Silently no-ops on non-haptic hardware and in unit tests (`cfg!(test)`).
 
-use std::sync::{Mutex, OnceLock, mpsc};
+use std::sync::{Mutex, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 const MIN_INTERVAL: Duration = Duration::from_millis(25);
@@ -55,7 +55,7 @@ pub fn trigger(cue: HapticCue, enabled: bool) {
     }
     let now = Instant::now();
     {
-        let mut last = LAST_FIRED.lock().unwrap_or_else(|e| e.into_inner());
+        let mut last = LAST_FIRED.lock().unwrap_or_else(PoisonError::into_inner);
         if !should_fire(*last, now) {
             return;
         }

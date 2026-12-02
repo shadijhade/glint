@@ -10,8 +10,9 @@ use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use shadui_index::query::{Prop, Taken};
 use std::collections::HashMap;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 const PICTURES: &[&str] = &[
     "jpg", "jpeg", "jpe", "jfif", "heic", "heif", "avif", "png", "tif", "tiff", "webp", "dng", "cr2", "cr3", "nef",
@@ -98,19 +99,19 @@ fn details_kept(path: &Path) -> Option<MediaDetails> {
     let meta = std::fs::metadata(path).ok();
     let key = (
         path.to_string_lossy().to_lowercase(),
-        meta.as_ref().map_or(0, |m| m.len()),
+        meta.as_ref().map_or(0, Metadata::len),
         meta.and_then(|m| m.modified().ok()),
     );
     if let Some((_, found)) = RECENT_SONGS
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .find(|(k, _)| *k == key)
     {
         return found.clone();
     }
     let found = details(path, true);
-    let mut recent = RECENT_SONGS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut recent = RECENT_SONGS.lock().unwrap_or_else(PoisonError::into_inner);
     recent.retain(|(k, _)| k.0 != key.0);
     recent.push((key, found.clone()));
     if recent.len() > 2 {
@@ -317,7 +318,7 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
             }
             let rational = |tag| {
                 get(tag)
-                    .and_then(|v| v.as_urational())
+                    .and_then(nom_exif::EntryValue::as_urational)
                     .and_then(|r| r.to_f64())
                     .filter(|f| *f > 0.0)
             };
@@ -329,14 +330,14 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
                 settings.push(format!("f/{}", (f * 10.0).round() / 10.0));
             }
             if let Some(iso) = get(ExifTag::ISOSpeedRatings)
-                .and_then(|v| v.try_as_integer())
+                .and_then(nom_exif::EntryValue::try_as_integer)
                 .filter(|i| *i > 0)
             {
                 settings.push(format!("ISO {iso}"));
             }
             if let Some(mm) = rational(ExifTag::FocalLength) {
                 let full = get(ExifTag::FocalLengthIn35mmFilm)
-                    .and_then(|v| v.try_as_integer())
+                    .and_then(nom_exif::EntryValue::try_as_integer)
                     .filter(|i| *i > 0 && (*i as f64 - mm).abs() > 1.0);
                 settings.push(match full {
                     Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
@@ -354,12 +355,12 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
             }
             // Its size as its EXIF says it (the header's is preferred, in `details`), turned as it shows.
             out.turned = get(ExifTag::Orientation)
-                .and_then(|v| v.try_as_integer())
+                .and_then(nom_exif::EntryValue::try_as_integer)
                 .is_some_and(|o| (5..=8).contains(&o));
             let pixels = |tags: [ExifTag; 2]| {
                 tags.into_iter().find_map(|t| {
                     get(t)
-                        .and_then(|v| v.try_as_integer())
+                        .and_then(nom_exif::EntryValue::try_as_integer)
                         .and_then(|n| u32::try_from(n).ok())
                         .filter(|n| *n > 0)
                 })
@@ -386,7 +387,7 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
             }
             if let Some(ms) = track
                 .get(TrackInfoTag::DurationMs)
-                .and_then(|v| v.try_as_integer())
+                .and_then(nom_exif::EntryValue::try_as_integer)
                 .filter(|ms| *ms > 0)
             {
                 out.duration = Some(ms as f64 / 1000.0);
@@ -395,7 +396,7 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
             let pixels = |tag| {
                 track
                     .get(tag)
-                    .and_then(|v| v.try_as_integer())
+                    .and_then(nom_exif::EntryValue::try_as_integer)
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|n| *n > 0)
             };
@@ -547,7 +548,7 @@ fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
     let key = (path.to_lowercase(), size, modified);
     if let Some(known) = FACTS
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
         .and_then(|cache| cache.get(&key))
     {
@@ -565,7 +566,7 @@ fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
             album: lower(d.album),
         })
     });
-    let mut cache = FACTS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cache = FACTS.lock().unwrap_or_else(PoisonError::into_inner);
     let cache = cache.get_or_insert_with(HashMap::new);
     if cache.len() >= MAX_FACTS {
         cache.clear();

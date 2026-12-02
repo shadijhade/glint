@@ -11,7 +11,7 @@ use glint_model::marks::xyplorer::{self, XY_MAX_BYTES, XyError};
 use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 /// Why an import couldn't be planned.
@@ -485,7 +485,7 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
             }
             Some(answer.limited)
         };
-        let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = state.lock().unwrap_or_else(PoisonError::into_inner);
         if s.known.is_none() {
             let mut known = HashMap::new();
             s.full = ask("", &mut known).unwrap_or(false);

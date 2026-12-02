@@ -10,19 +10,19 @@ use crate::proto::{
     NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNode, UsageRequest, UsageSummary, WRITTEN, unix_ms,
 };
 use crate::query::{self, Excludes, Filters, NameMatcher};
-use crate::tree::{self, Marked, NONE, ROOT, Rank, Search, Tree};
+use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::io::{self, Write};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
 impl Engine {
     fn ready_slot(&self, letter: char) -> Option<Arc<Slot>> {
         self.slots
             .read()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .find(|s| s.letter == letter && s.ready.load(Ordering::SeqCst))
             .cloned()
@@ -34,12 +34,12 @@ impl Engine {
         merged(
             self.ready_slots()
                 .iter()
-                .flat_map(|s| s.tree.read().unwrap_or_else(|e| e.into_inner()).tag_counts()),
+                .flat_map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner).tag_counts()),
         )
     }
 
     fn ready_slots(&self) -> Vec<Arc<Slot>> {
-        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner());
+        let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner);
         slots
             .iter()
             .filter(|s| s.ready.load(Ordering::SeqCst))
@@ -54,7 +54,7 @@ impl Engine {
         let slots = self.ready_slots();
         let trees: Vec<_> = slots
             .iter()
-            .map(|s| s.tree.read().unwrap_or_else(|e| e.into_inner()))
+            .map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner))
             .collect();
         crate::proto::MarkCounts {
             labels: merged(trees.iter().flat_map(|t| t.label_counts())),
@@ -68,7 +68,7 @@ impl Engine {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
-        let guard = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+        let guard = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let tree: &Tree = &guard;
         let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
         tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?;
@@ -103,11 +103,11 @@ impl Engine {
     }
 
     pub fn status(&self) -> Status {
-        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner).clone();
         let volumes = slots
             .iter()
             .map(|slot| {
-                let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 if slot.ready.load(Ordering::SeqCst) {
                     let stats = slot.counts();
                     (status.files, status.folders, status.memory) = (stats.files, stats.folders, stats.memory);
@@ -154,7 +154,7 @@ impl Engine {
         for root in &request.roots {
             let target = split_drive(root).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
-                let scope = slot.tree.read().unwrap_or_else(|e| e.into_inner()).resolve(rest)?;
+                let scope = slot.tree.read().unwrap_or_else(PoisonError::into_inner).resolve(rest)?;
                 Some((slot, scope))
             });
             match target {
@@ -206,7 +206,7 @@ impl Engine {
                     check()?;
                     // Results are encoded under the lock (ids are only valid until the next change), then sent.
                     let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+                        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                         let search = Search {
                             matcher,
                             filters,
@@ -236,7 +236,7 @@ impl Engine {
                 for (slot, scope) in &targets {
                     check()?;
                     let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+                        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                         let search = Search {
                             matcher,
                             filters,
@@ -272,7 +272,7 @@ impl Engine {
         if count == 0 && request.fuzzy && !filters.marks.is_empty() {
             let (mut labels, mut tags) = (Vec::new(), Vec::new());
             for (slot, _) in &targets {
-                let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
                 tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
             }
@@ -319,7 +319,7 @@ impl Engine {
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
-        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
         let total = tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?.size();
         let (files, folders) = if count { tree.count_below(dir) } else { (0, 0) };
@@ -342,7 +342,7 @@ impl Engine {
             let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
             let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
             // Encoded under the lock: names are only valid until the next change.
-            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
             let ids = tree.list(dir);
             let drive = format!("{letter}:\\");
@@ -393,7 +393,7 @@ impl Engine {
         let (letter, rest) = split_drive(&request.path).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         // Encoded under the lock: names are only valid until the next change.
-        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
         let (items, limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
@@ -441,7 +441,7 @@ impl Engine {
             since: m.at,
             oldest: tree.growth.oldest().map_or(m.at, |o| o.at),
             drive_then: m.total,
-            drive_now: tree.rec(ROOT).map_or(0, |r| r.size()),
+            drive_now: tree.rec(ROOT).map_or(0, Rec::size),
         });
         let summary = UsageSummary {
             path: request.path.clone(),
@@ -460,16 +460,16 @@ impl Engine {
         let _req = self.begin_request();
         let started = Instant::now();
         let max = (request.max as usize).clamp(1, MAX_HISTORY);
-        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner).clone();
         let (mut events, mut limited, mut oldest) = (Vec::new(), false, 0);
         for slot in slots {
-            let history = slot.history.lock().unwrap_or_else(|e| e.into_inner());
+            let history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
             let (found, more) = history.find(&request.query, request.since, max);
             limited |= more;
             if let Some(first) = history.oldest() {
                 oldest = if oldest == 0 { first } else { oldest.min(first) };
             }
-            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let ready = slot.ready.load(Ordering::SeqCst);
             let mut dirs = HashMap::new();
             for e in found {
@@ -547,7 +547,7 @@ fn send_ranked(
         check()?;
         let drive = format!("{}:\\", slot.letter);
         let (mut frames, sent, total) = {
-            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let search = Search {
                 matcher,
                 filters,
@@ -575,7 +575,7 @@ fn send_ranked(
     for (slot, scope) in targets {
         check()?;
         // Ranked and encoded under the lock: ids are only valid until the next change.
-        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
+        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let search = Search {
             matcher,
             filters,

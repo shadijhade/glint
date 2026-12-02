@@ -8,7 +8,7 @@ use crate::explorer::{Explorer, Memory};
 use crate::state;
 use crate::testing;
 use glint_model::store::{AppState, StartFolder};
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -103,7 +103,7 @@ fn settle(visual: &mut VisualTestContext) {
 }
 
 fn frame(visual: &mut VisualTestContext) {
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
 }
 
 fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
@@ -237,7 +237,7 @@ fn the_arrows_move_between_tiles_and_enter_opens(cx: &mut TestAppContext) {
     let (mut visual, view, explorer, _disk) = setup(cx, recent_visits(), false);
     frame(&mut visual);
     // Tab puts the keyboard on the first tile.
-    visual.update(|window, cx| window.focus_next(cx));
+    visual.update(Window::focus_next);
     press(&mut visual, "right");
     press(&mut visual, "right");
     press(&mut visual, "left");
@@ -267,7 +267,7 @@ fn in_arabic_the_first_tile_is_at_the_right_and_the_arrows_follow_the_reading_di
         "the best folder starts at the right edge: {first:?} {second:?}"
     );
     // In Arabic the left arrow is "next".
-    visual.update(|window, cx| window.focus_next(cx));
+    visual.update(Window::focus_next);
     press(&mut visual, "left");
     assert_eq!(focused_tile(&mut visual, &view), Some(1));
     testing::set_rtl(false);

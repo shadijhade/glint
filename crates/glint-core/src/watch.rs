@@ -8,7 +8,7 @@ use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// One watcher per folder, by its lowercase path.
@@ -29,7 +29,7 @@ pub enum Error {
 pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: Vec<String>) -> Result<(), Error> {
     let watchers = state.0.clone();
     spawn_blocking(move || {
-        let mut watchers = watchers.lock().unwrap_or_else(|e| e.into_inner());
+        let mut watchers = watchers.lock().unwrap_or_else(PoisonError::into_inner);
         let wanted: HashSet<String> = paths.iter().map(|p| path_key(p)).collect();
         watchers.retain(|k, _| wanted.contains(k));
         let mut failed = Ok(());

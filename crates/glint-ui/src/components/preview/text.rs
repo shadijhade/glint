@@ -489,9 +489,8 @@ impl TextPreview {
 
     /// [`TextPreview::new`] reading through `source` (tests pass fakes).
     pub fn with_source(path: String, source: TextSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let settings =
-            cx.observe_global_in::<state::UiState>(window, |this, window, cx| this.apply_settings(window, cx));
-        let spot = cx.observe_global::<super::Spot>(|this, cx| this.show_spot(cx));
+        let settings = cx.observe_global_in::<state::UiState>(window, TextPreview::apply_settings);
+        let spot = cx.observe_global::<super::Spot>(TextPreview::show_spot);
         let mut this = Self {
             path,
             source,
@@ -1112,7 +1111,7 @@ mod tests {
         settle(&mut visual, |cx| {
             view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
         });
-        let shown = view.read_with(&visual, |v, cx| v.shown_text(cx)).unwrap_or_default();
+        let shown = view.read_with(&visual, TextPreview::shown_text).unwrap_or_default();
         // 2,000 lines, not 3,000 (the 2,001st would be "line 2000").
         assert_eq!(shown.split('\n').count(), TEXT_LINES);
         assert!(shown.ends_with("line 1999"));
@@ -1152,7 +1151,7 @@ mod tests {
         });
         assert!(has(&mut visual, "ملاحظات.md"));
         assert_eq!(
-            view.read_with(&visual, |v, cx| v.shown_text(cx)).as_deref(),
+            view.read_with(&visual, TextPreview::shown_text).as_deref(),
             Some(arabic)
         );
         // The toolbar is named in Arabic and still there (placed at the end edge, which is the left).
@@ -1256,7 +1255,7 @@ mod tests {
             view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
         });
         assert_eq!(
-            view.read_with(&visual, |v, cx| v.shown_text(cx)).as_deref(),
+            view.read_with(&visual, TextPreview::shown_text).as_deref(),
             Some("سطر أول\nline two\n")
         );
         let _ = std::fs::remove_dir_all(&dir);

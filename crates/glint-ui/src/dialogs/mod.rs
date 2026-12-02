@@ -277,7 +277,7 @@ pub fn confirm(
 mod tests {
     use super::*;
     use crate::testing;
-    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::Cell;
     use std::rc::Rc;
@@ -330,7 +330,7 @@ mod tests {
             })
         };
         visual.run_until_parked();
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         (visual, main, flag, view)
     }
 
@@ -393,7 +393,7 @@ mod tests {
         flag.set(false);
         visual.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
         visual.run_until_parked();
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         visual.update(|_, cx| assert!(!cx.default_global::<MainActions>().0.contains_key(&id)));
     }
 
@@ -414,7 +414,7 @@ mod tests {
             )
         });
         visual.run_until_parked();
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
         (visual, ran)
     }
 

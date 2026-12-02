@@ -111,7 +111,7 @@ fn pressed(exclusions: &[String], items: &[&str]) -> Vec<String> {
             items
                 .iter()
                 .filter(|item| !exclusions.iter().any(|e| e == **item))
-                .map(|item| item.to_string()),
+                .map(ToString::to_string),
         );
         next
     }
@@ -886,7 +886,7 @@ mod tests {
     use super::*;
 
     fn list(items: &[&str]) -> Vec<String> {
-        items.iter().map(|s| s.to_string()).collect()
+        items.iter().map(ToString::to_string).collect()
     }
 
     #[test]

@@ -294,7 +294,7 @@ impl TextPane {
             subscriptions.push(cx.observe(tools, |this, tools, cx| {
                 let installed = tools.read(cx).tool("difftastic").is_some_and(|t| t.origin.is_some());
                 if installed {
-                    this.model.update(cx, |model, cx| model.difftastic_installed(cx));
+                    this.model.update(cx, TextModel::difftastic_installed);
                 }
             }));
         }
@@ -320,7 +320,7 @@ impl TextPane {
             minimap: Rc::new(Cell::new(Bounds::default())),
             _subscriptions: subscriptions,
         };
-        pane.model.update(cx, |model, cx| model.run(cx));
+        pane.model.update(cx, TextModel::run);
         pane
     }
 

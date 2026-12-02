@@ -44,7 +44,7 @@ impl tags::Backend for Gate {
 fn marks(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
     Marks {
         label: label.map(str::to_string),
-        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
         comment: comment.map(str::to_string),
     }
 }

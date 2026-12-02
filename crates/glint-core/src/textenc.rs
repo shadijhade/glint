@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(decode(&marked, false).text, "abc");
         let utf16: Vec<u8> = "Hello, plain old text in UTF-16"
             .encode_utf16()
-            .flat_map(|u| u.to_le_bytes())
+            .flat_map(u16::to_le_bytes)
             .collect();
         let d = decode(&utf16, false);
         assert_eq!(

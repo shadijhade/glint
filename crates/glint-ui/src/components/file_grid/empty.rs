@@ -6,7 +6,7 @@
 
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::calm;
-use crate::explorer::{TabId, Wider};
+use crate::explorer::{Explorer, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::paths::THIS_PC;
@@ -347,7 +347,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                         .label(t!("Show identical items"))
                         .on_click(|_, _, cx| {
                             if let Some(explorer) = crate::explorer::try_explorer(cx) {
-                                explorer.update(cx, |explorer, cx| explorer.toggle_diff_only(cx));
+                                explorer.update(cx, Explorer::toggle_diff_only);
                             }
                         }),
                 )

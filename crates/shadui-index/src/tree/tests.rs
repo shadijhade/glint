@@ -204,10 +204,10 @@ fn size(tree: &Tree, n: u32) -> u64 {
 
 /// Folder totals and counts kept incrementally must equal a recount from scratch.
 fn assert_totals(tree: &mut Tree) {
-    let before: Vec<u64> = tree.recs.iter().map(|r| r.size()).collect();
+    let before: Vec<u64> = tree.recs.iter().map(Rec::size).collect();
     let counts = tree.desc_counts.clone();
     tree.recompute_totals();
-    let after: Vec<u64> = tree.recs.iter().map(|r| r.size()).collect();
+    let after: Vec<u64> = tree.recs.iter().map(Rec::size).collect();
     assert_eq!(before, after);
     assert_eq!(counts, tree.desc_counts, "counts below each folder");
 }
@@ -217,7 +217,7 @@ fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -
     let matcher = NameMatcher::from_terms(names);
     // 2026-01-01 as a FILETIME, for dm:.
     let now = 134_116_992_000_000_000;
-    let excludes = Excludes::new(&excludes.iter().map(|e| e.to_string()).collect::<Vec<_>>());
+    let excludes = Excludes::new(&excludes.iter().map(ToString::to_string).collect::<Vec<_>>());
     let mut cache = HashMap::new();
     let mut paths: Vec<String> = tree
         .search(&Search {
@@ -1632,7 +1632,7 @@ fn random_changes_keep_totals_exact() {
                 }
             }
             _ => {
-                if tree.rec(n).is_some_and(|r| r.dir()) {
+                if tree.rec(n).is_some_and(Rec::dir) {
                     continue;
                 }
                 let links = 1 + next(2) as usize;
@@ -1666,7 +1666,7 @@ fn found_by_marks(
 ) -> Vec<(String, u8)> {
     let (names, filters) = crate::query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
-    let excludes = Excludes::new(&excl.iter().map(|e| e.to_string()).collect::<Vec<_>>());
+    let excludes = Excludes::new(&excl.iter().map(ToString::to_string).collect::<Vec<_>>());
     let words: Vec<String> = words.iter().map(|w| fold(w)).collect();
     let search = Search {
         matcher: &matcher,

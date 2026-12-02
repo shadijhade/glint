@@ -19,7 +19,7 @@ use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, PreviewError};
 use crate::testing;
 use glint_model::entries::{FileEntry, attr};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -271,7 +271,7 @@ impl Env {
                 std::thread::sleep(Duration::from_millis(2));
             }
         }
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
         self.visual.run_until_parked();
     }
 
@@ -280,7 +280,7 @@ impl Env {
         for _ in 0..200 {
             self.executor.advance_clock(Duration::from_millis(100));
             self.visual.run_until_parked();
-            self.visual.update(|window, cx| window.render_frame(cx));
+            self.visual.update(TestWindowExt::render_frame);
             if check(self) {
                 return;
             }
@@ -321,7 +321,7 @@ impl Env {
             return Vec::new();
         }
         self.click("preview-more");
-        let rows = view.read_with(&self.visual, |v, cx| v.more_labels(cx));
+        let rows = view.read_with(&self.visual, EntryView::more_labels);
         self.visual.update(|window, cx| window.press("escape", cx));
         self.visual.run_until_parked();
         rows
@@ -360,7 +360,7 @@ impl Env {
     }
 
     pub fn dialog_open(&mut self) -> bool {
-        self.visual.update(|window, cx| window.has_active_dialog(cx))
+        self.visual.update(WindowExt::has_active_dialog)
     }
 }
 
@@ -697,7 +697,7 @@ fn x_ray_is_offered_for_files_on_disk_and_opens_its_dialog(cx: &mut TestAppConte
     env.click(("menu-row", 1usize));
     assert!(env.dialog_open());
     // Not for a folder, a file in an archive or the Recycle Bin.
-    env.visual.update(|window, cx| window.close_dialog(cx));
+    env.visual.update(WindowExt::close_dialog);
     for name in ["sub", "inside.txt", "gone.txt"] {
         env.select(name);
         assert!(!env.more_rows().iter().any(|row| row.contains("X-Ray")), "{name}");
@@ -868,7 +868,7 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
 
     // A frame at the same size doesn't move it again.
     let moved = env.fake.count("set_rect");
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(
         env.fake.count("set_rect"),
         moved + 1,
@@ -877,7 +877,7 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
 
     // The window grows: the rectangle follows.
     env.visual.simulate_resize(size(px(1200.), px(800.)));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     let second = env.fake.rect.get().expect("moved");
     assert!(second.size.width > first.size.width, "{first:?} -> {second:?}");
 
@@ -894,11 +894,11 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
         )
     });
     env.visual.run_until_parked();
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(env.fake.count(&format!("hide {PANE}")), 1, "{:?}", env.fake.logged());
-    env.visual.update(|window, cx| window.close_dialog(cx));
+    env.visual.update(WindowExt::close_dialog);
     env.visual.run_until_parked();
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(
         env.fake.count(&format!("reveal_host {PANE}")),
         1,
@@ -908,10 +908,10 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
 
     // A menu covers it too: the workspace says so.
     env.visual.update(|_, cx| shell::cover(cx));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(env.fake.count(&format!("hide {PANE}")), 2);
     env.visual.update(|_, cx| shell::uncover(cx));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(env.fake.count(&format!("reveal_host {PANE}")), 2);
 
     // Another item: the handler is unloaded.
@@ -999,7 +999,7 @@ fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     assert!(!env.has_id("preview-copy-text") && !env.has_id("preview-wallpaper"));
     assert!(!env.has_id("preview-backdrop"), "nothing shows through it");
     env.click("preview-picture-more");
-    let rows = picture.read_with(&env.visual, |p, cx| p.menu_labels(cx));
+    let rows = picture.read_with(&env.visual, PictureView::menu_labels);
     assert_eq!(rows, ["Copy text", "Wallpaper"]);
 }
 
@@ -1014,9 +1014,9 @@ fn a_see_through_picture_has_a_backdrop_and_a_jpeg_never_does(cx: &mut TestAppCo
         picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
     });
     picture.update(&mut env.visual, |p, cx| p.set_alpha(true, cx));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     env.click("preview-picture-more");
-    let rows = picture.read_with(&env.visual, |p, cx| p.menu_labels(cx));
+    let rows = picture.read_with(&env.visual, PictureView::menu_labels);
     assert_eq!(rows, ["Copy text", "Wallpaper", "Backdrop: Checks"]);
     // Choosing it from the menu cycles it.
     env.click(("menu-row", 2usize));
@@ -1033,7 +1033,7 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
     env.until("the picture decodes", |env| {
         picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
     });
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     // The wheel zooms by steps of 1.2; up zooms in.
     env.visual.update(|window, cx| {
         window.scroll(
@@ -1096,13 +1096,13 @@ fn the_color_picker_reads_the_pixel_under_the_pointer(cx: &mut TestAppContext) {
     env.until("the picture decodes", |env| {
         picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
     });
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     env.click("preview-colors");
     env.visual.update(|window, cx| {
         window.render_frame(cx);
         window.hover("preview-picture", cx);
     });
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert!(env.has("#336699"), "the BMP is one color");
     // Clicking the picture copies it.
     env.click("preview-picture");
@@ -1276,8 +1276,8 @@ fn quick_look_takes_windows_previewer_from_the_pane_and_gives_it_back(cx: &mut T
     assert_eq!(env.fake.count(&format!("show {PANE} {path}")), 1);
     env.visual.update(quick_look::toggle);
     env.visual.run_until_parked();
-    env.visual.update(|window, cx| window.render_frame(cx));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(
         env.fake.count(&format!("show {QUICK_LOOK} {path}")),
         1,
@@ -1287,8 +1287,8 @@ fn quick_look_takes_windows_previewer_from_the_pane_and_gives_it_back(cx: &mut T
     // The pane's own is covered by the dialog and doesn't fight for the host.
     assert_eq!(env.fake.count(&format!("show {PANE} {path}")), 1);
     env.press("space");
-    env.visual.update(|window, cx| window.render_frame(cx));
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
+    env.visual.update(TestWindowExt::render_frame);
     assert_eq!(env.fake.count(&format!("unload {QUICK_LOOK}")), 1);
     assert_eq!(
         env.fake.count(&format!("show {PANE} {path}")),
@@ -1535,7 +1535,7 @@ impl Env {
             .update(&mut self.visual, |e, cx| e.select_only(Some(&path), cx));
         self.executor.advance_clock(Duration::from_millis(80));
         self.visual.run_until_parked();
-        self.visual.update(|window, cx| window.render_frame(cx));
+        self.visual.update(TestWindowExt::render_frame);
     }
 
     fn shown_name(&mut self) -> Option<String> {
@@ -1575,7 +1575,7 @@ fn the_old_preview_stays_until_the_next_one_has_its_details(cx: &mut TestAppCont
     env.visual.run_until_parked();
     assert_eq!(env.shown_name().as_deref(), Some("photo.bmp"));
     assert_eq!(env.incoming_name(), None, "nothing is held any more");
-    env.visual.update(|window, cx| window.render_frame(cx));
+    env.visual.update(TestWindowExt::render_frame);
     assert!(env.has("Camera: Canon EOS"), "the rows are there on the first frame");
 }
 

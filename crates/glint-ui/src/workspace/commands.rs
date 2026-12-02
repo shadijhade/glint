@@ -15,6 +15,7 @@ use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::explorer;
+use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::platform::{dragdrop, pickers, secondary};
@@ -67,7 +68,7 @@ impl Workspace {
             };
             cx.update(|cx| {
                 if let Some(grid) = grid {
-                    grid.update(cx, |grid, cx| grid.end_drag(cx));
+                    grid.update(cx, FileGrid::end_drag);
                 }
                 match (copies, effect) {
                     (Ok(copies), Some(Ok(effect))) if effect == "released" => {
@@ -335,7 +336,7 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.run_find(query, explorer::Wider::default(), cx).detach())
             }
             AddressBarEvent::LeaveFind => Self::explorer(cx, |e, cx| e.leave_find(None, cx)),
-            AddressBarEvent::ClearFind => Self::explorer(cx, |e, cx| e.clear_find(cx)),
+            AddressBarEvent::ClearFind => Self::explorer(cx, Explorer::clear_find),
             AddressBarEvent::RerunFind { .. } => Self::explorer(cx, |e, cx| e.rerun_find(cx).detach()),
         }
     }
@@ -454,7 +455,7 @@ impl Workspace {
                         }
                         cx.update(|cx| {
                             // The dragged tiles stop looking lifted; a move took them away, so the folder is read again.
-                            grid.update(cx, |grid, cx| grid.end_drag(cx));
+                            grid.update(cx, FileGrid::end_drag);
                             if effect.as_deref() == Ok("move") {
                                 Self::explorer(cx, |e, cx| e.reload(None, cx).detach());
                             }
@@ -633,11 +634,11 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Copy, cx).detach())
             }
             MenuEvent::BasketRename => Self::explorer(cx, |e, cx| e.basket_batch_rename(cx).detach()),
-            MenuEvent::BasketEmpty => Self::explorer(cx, |e, cx| e.empty_basket(cx)),
+            MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
             MenuEvent::BasketZip => {
                 // What was moved or deleted since is dropped first, then what is left is zipped.
-                let pruning = explorer::explorer(cx).update(cx, |e, cx| e.prune_basket(cx));
+                let pruning = explorer::explorer(cx).update(cx, Explorer::prune_basket);
                 cx.spawn_in(window, async move |this, cx| {
                     pruning.await;
                     this.update_in(cx, |_, window, cx| {
@@ -737,7 +738,7 @@ impl Workspace {
                     e.calc_sizes(cx)
                 }
             }),
-            MenuEvent::BatchRenameFolder => Self::explorer(cx, |e, cx| e.batch_rename_folder(cx)),
+            MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach())
@@ -954,7 +955,7 @@ impl Workspace {
         }
         let next = Self::after_deleting(cx);
         Self::explorer(cx, |e, cx| {
-            if e.active_tab().is_some_and(|tab| tab.is_recycle_bin()) {
+            if e.active_tab().is_some_and(Tab::is_recycle_bin) {
                 let entries: Vec<_> = e
                     .active_tab()
                     .map(|tab| {

@@ -1002,7 +1002,7 @@ impl Render for ImportDialog {
             Phase::Ready(plan) => {
                 let plan = plan.clone();
                 let can = self.can_import();
-                super::main_action(cx, can, |this, window, cx| this.apply(window, cx));
+                super::main_action(cx, can, ImportDialog::apply);
                 root.child(self.preview(&plan, &t, cx)).child(
                     row_start()
                         .justify_end()
@@ -1440,7 +1440,7 @@ mod tests {
         }
 
         fn is_open(&mut self) -> bool {
-            self.visual.update(|window, cx| window.has_active_dialog(cx))
+            self.visual.update(WindowExt::has_active_dialog)
         }
 
         fn line(&mut self) -> Option<String> {
@@ -1909,7 +1909,7 @@ mod tests {
             window.click("marks-happened-close", cx);
         });
         visual.run_until_parked();
-        assert!(!visual.update(|window, cx| window.has_active_dialog(cx)));
+        assert!(!visual.update(WindowExt::has_active_dialog));
     }
 
     #[gpui_kit::test]
@@ -1973,7 +1973,7 @@ mod tests {
         visual.run_until_parked();
         assert_eq!(none.picked(), ["file"]);
         assert!(none.asked().is_empty());
-        assert!(!visual.update(|window, cx| window.has_active_dialog(cx)));
+        assert!(!visual.update(WindowExt::has_active_dialog));
 
         let mut some = Fake::new(|_| Ok(plan("C:\\x\\tag.dat", 5, two_items())));
         some.file = Some("C:\\x\\tag.dat".to_string());
@@ -1984,7 +1984,7 @@ mod tests {
         settle(&mut visual, |_| !asked.asked().is_empty());
         assert_eq!(some.picked(), ["file"]);
         assert_eq!(some.asked()[0].0, "C:\\x\\tag.dat");
-        assert!(visual.update(|window, cx| window.has_active_dialog(cx)));
+        assert!(visual.update(WindowExt::has_active_dialog));
     }
 
     /// An import that renamed Red to 红色 and added 天蓝色, ended with an explorer to hold its step: the labels

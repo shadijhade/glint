@@ -3,8 +3,8 @@
 //! dialog: Enter on a folder). It's done as you'd do it by hand: the folder typed in the dialog's file
 //! name box and Enter pressed, then the name that was there put back.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// The folder the main window shows, as its page last said.
 static FOLDER: Mutex<String> = Mutex::new(String::new());
@@ -23,7 +23,7 @@ pub enum Error {
 
 /// The page tells which folder its tab shows (on every navigation).
 pub fn report_folder(path: String) {
-    *FOLDER.lock().unwrap_or_else(|e| e.into_inner()) = path;
+    *FOLDER.lock().unwrap_or_else(PoisonError::into_inner) = path;
 }
 
 mod win {
@@ -193,7 +193,7 @@ pub fn listen() {
                 continue;
             }
             let front = win::foreground();
-            let folder = FOLDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let folder = FOLDER.lock().unwrap_or_else(PoisonError::into_inner).clone();
             if !folder.is_empty() && win::is_file_dialog(front) {
                 let _ = win::jump(front, &folder);
             }

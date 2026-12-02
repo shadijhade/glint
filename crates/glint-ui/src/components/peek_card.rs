@@ -192,7 +192,7 @@ impl PeekHost {
                     this.refresh(cx);
                 }
             }),
-            cx.observe_global::<state::UiState>(|this, cx| this.refresh(cx)),
+            cx.observe_global::<state::UiState>(PeekHost::refresh),
             // Escape closes it, wherever the keyboard is.
             cx.observe_keystrokes(|this, event, _, cx| {
                 if this.shown.is_some() && event.keystroke.key == "escape" {
@@ -271,7 +271,7 @@ impl PeekHost {
         }
         self.wait = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(GRACE).await;
-            this.update(cx, |this, cx| this.hide(cx)).ok();
+            this.update(cx, PeekHost::hide).ok();
         }));
     }
 

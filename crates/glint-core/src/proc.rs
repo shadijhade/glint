@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Holds one running sidecar (the text search, or a tab's file search or folder sizing):
 /// starting a new run stops the previous one.
@@ -10,7 +10,7 @@ pub struct Slot(Arc<Mutex<Option<Child>>>);
 
 impl Slot {
     fn lock(&self) -> MutexGuard<'_, Option<Child>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Stops whatever is running and tracks `child` instead; returns its pid.
@@ -69,7 +69,7 @@ pub struct Lanes(Arc<Mutex<HashMap<String, Slot>>>);
 
 impl Lanes {
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Slot>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The lane's slot, made on first use.
@@ -106,7 +106,7 @@ fn stop(mut child: Child) {
         let _ = child.wait();
     });
     if let Ok(reaping) = reaping {
-        let mut ending = ENDING.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ending = ENDING.lock().unwrap_or_else(PoisonError::into_inner);
         ending.retain(|r| !r.is_finished());
         ending.push(reaping);
     }
@@ -115,7 +115,7 @@ fn stop(mut child: Child) {
 /// Waits until every process stopped so far has ended (an update replaces rg, fd and Glint.exe, which
 /// the sizing workers run: their files must be free).
 pub fn wait_stopped() {
-    let ending = std::mem::take(&mut *ENDING.lock().unwrap_or_else(|e| e.into_inner()));
+    let ending = std::mem::take(&mut *ENDING.lock().unwrap_or_else(PoisonError::into_inner));
     for reaping in ending {
         let _ = reaping.join();
     }
@@ -198,7 +198,7 @@ type Located = HashMap<String, (Option<(PathBuf, Origin)>, std::time::Instant)>;
 
 fn located() -> MutexGuard<'static, Located> {
     static LOCATED: std::sync::LazyLock<Mutex<Located>> = std::sync::LazyLock::new(Mutex::default);
-    LOCATED.lock().unwrap_or_else(|e| e.into_inner())
+    LOCATED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Forgets where programs were found: a tool was just installed or removed.

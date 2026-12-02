@@ -16,7 +16,7 @@ use crate::growth::{Growth, Mark, Note};
 use crate::le;
 use crate::tree::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Rec, Tree};
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, IntoInnerError, Write};
 use std::path::Path;
 
 const MAGIC: &[u8; 8] = b"SHUIIDX\0";
@@ -184,7 +184,7 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
         put(&mut file, &buf)?;
     }
     file.write_all(&sum.finish().to_le_bytes())?;
-    let file = file.into_inner().map_err(|e| e.into_error())?;
+    let file = file.into_inner().map_err(IntoInnerError::into_error)?;
     Ok(Written {
         file,
         temp,

@@ -16,7 +16,7 @@
 use crate::le;
 use crate::proto::unix_ms;
 use crate::snapshot::{Checksum, LoadError};
-use crate::tree::{NONE, ROOT, Tree, make_ref, split_ref};
+use crate::tree::{NONE, ROOT, Rec, Tree, make_ref, split_ref};
 use crate::usn::{
     REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord,
 };
@@ -191,7 +191,7 @@ impl<'a> Paths<'a> {
             }
             names.push(self.tree.name(rec.first_link));
             let up = self.tree.link(rec.first_link).parent;
-            at = make_ref(up, self.tree.rec(up).map_or(0, |r| r.seq()));
+            at = make_ref(up, self.tree.rec(up).map_or(0, Rec::seq));
         }
         let mut path = format!("{}:", self.letter);
         for name in names.iter().rev() {

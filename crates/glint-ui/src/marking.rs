@@ -450,7 +450,7 @@ mod tests {
             rig.press(edit_tags);
             rig.press(edit_comment);
             assert_eq!(fake.asked(), []);
-            let dialog = rig.visual.update(|window, cx| window.has_active_dialog(cx));
+            let dialog = rig.visual.update(WindowExt::has_active_dialog);
             assert!(!dialog);
         }
     }
@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(fake.asked(), [(strings(&[A, B]), Change::Clear)]);
         rig.select(&[A, B]);
         rig.press(edit_tags);
-        let dialog = rig.visual.update(|window, cx| window.has_active_dialog(cx));
+        let dialog = rig.visual.update(WindowExt::has_active_dialog);
         assert!(dialog);
         rig.press(edit_comment);
     }

@@ -208,7 +208,7 @@ impl Harness {
     /// Two panes: the left on `C:\a`, the right on `C:\b`, the keyboard in the left.
     fn two_panes(&self, cx: &mut TestAppContext) {
         assert!(self.go(cx, "C:\\a"));
-        self.run(cx, |e, cx| e.toggle_dual(cx));
+        self.run(cx, Explorer::toggle_dual);
         assert!(self.go(cx, "C:\\b"));
         self.run(cx, |e, cx| e.focus_pane(0, cx));
     }
@@ -259,7 +259,7 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
             ..
         }]
     ));
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
 
     // Ctrl+Z recycles the archive.
     let (id, label) = h.next_undo(cx).expect("undo was remembered");
@@ -460,7 +460,7 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
         e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx)
     });
     cx.run_until_parked();
-    assert_eq!(h.read(cx, |e| e.busy_count()), 1, "an update waits for it");
+    assert_eq!(h.read(cx, Explorer::busy_count), 1, "an update waits for it");
     // Progress reaches the taskbar at once, a changed percent at a time; the notice is not up yet.
     let progress: Vec<(u8, bool)> = h
         .said()
@@ -497,7 +497,7 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
             ..
         })
     ));
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
     // Stopping what has ended does nothing.
     h.run(cx, |e, _| e.stop_archive_work(id));
     assert!(h.disk.stopped().is_empty());
@@ -637,7 +637,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert_eq!(h.disk.unstaged(), [format!("{STAGE_ROOT}1")]);
     assert!(staged_names(&h.disk).is_empty());
     assert_eq!(h.disk.names(ARCHIVE_DIR), ["docs", "inner.txt", "ملف.txt"]);
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }
 
 #[gpui_kit::test]
@@ -879,7 +879,7 @@ fn opening_a_file_in_an_archive_extracts_a_read_only_copy_and_opens_that(cx: &mu
         "the copy is opened, not the file in the archive"
     );
     assert!(h.notices().is_empty());
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }
 
 #[gpui_kit::test]
@@ -1055,9 +1055,9 @@ fn the_busy_count_includes_archive_work_so_an_update_waits_for_it(cx: &mut TestA
     let gate = h.disk.hold_stages();
     let job = h.explorer.update(cx, |e, cx| e.extract_here(ARCHIVE, cx));
     cx.run_until_parked();
-    assert_eq!(h.read(cx, |e| e.busy_count()), 1);
+    assert_eq!(h.read(cx, Explorer::busy_count), 1);
     gate.close();
     cx.foreground_executor().block_test(job);
     cx.run_until_parked();
-    assert_eq!(h.read(cx, |e| e.busy_count()), 0);
+    assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }

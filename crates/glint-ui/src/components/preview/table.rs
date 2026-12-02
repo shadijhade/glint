@@ -108,7 +108,7 @@ impl TableDelegate for Grid {
             .width(self.widths.get(ix - 1).copied().unwrap_or(px(120.)))
             .movable(false)
             .sortable()
-            .when(column.kind == "number", |c| c.text_right())
+            .when(column.kind == "number", Column::text_right)
     }
 
     fn perform_sort(
@@ -193,7 +193,7 @@ impl TableDelegate for Grid {
             .truncate()
             .font_family(theme::mono_font(cx))
             .text_size(theme::size::XS)
-            .when_some(tone.flatten(), |this, color| this.text_color(color))
+            .when_some(tone.flatten(), Styled::text_color)
             .child(value)
             .into_any_element()
     }

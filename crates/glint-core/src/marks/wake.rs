@@ -8,7 +8,7 @@ use glint_model::marks::{Change, Marks, Meet, meet};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The folders being woken right now, in lower case: one thread a folder.
 static BUSY: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -62,7 +62,7 @@ fn listed_with(
 }
 
 fn busy() -> MutexGuard<'static, Vec<String>> {
-    BUSY.lock().unwrap_or_else(|e| e.into_inner())
+    BUSY.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Gives the waiting marks of `folder` whose item is there now to the item, and takes their lines out of the

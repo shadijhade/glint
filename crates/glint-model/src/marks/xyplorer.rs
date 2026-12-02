@@ -570,7 +570,7 @@ mod tests {
         XyItem {
             path: path.into(),
             label,
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             extras: Vec::new(),
             comment: comment.into(),
         }

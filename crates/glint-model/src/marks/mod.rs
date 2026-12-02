@@ -217,7 +217,7 @@ mod tests {
     fn m(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {
             label: label.map(String::from),
-            tags: tags.iter().map(|t| t.to_string()).collect(),
+            tags: tags.iter().map(ToString::to_string).collect(),
             comment: comment.map(String::from),
         }
     }

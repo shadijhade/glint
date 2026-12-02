@@ -365,8 +365,7 @@ impl CompareBar {
     }
 
     fn stop(&self, cx: &mut Context<Self>) {
-        self.explorer
-            .update(cx, |explorer, cx| explorer.toggle_compare_panes(cx));
+        self.explorer.update(cx, Explorer::toggle_compare_panes);
     }
 
     fn select_differences(&self, cx: &mut Context<Self>) {
@@ -470,7 +469,7 @@ impl CompareBar {
             Pick::Contents if cx.has_global::<UiState>() => {
                 state::update(cx, |settings| settings.compare_contents = !settings.compare_contents)
             }
-            Pick::DiffOnly => self.explorer.update(cx, |explorer, cx| explorer.toggle_diff_only(cx)),
+            Pick::DiffOnly => self.explorer.update(cx, Explorer::toggle_diff_only),
             Pick::Subfolders | Pick::Contents => {}
         }
     }

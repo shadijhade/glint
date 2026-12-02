@@ -13,11 +13,11 @@ use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing;
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 fn lines(text: &str) -> Vec<String> {
@@ -293,7 +293,7 @@ struct Fake {
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Fake {
@@ -602,8 +602,8 @@ fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
     let pane = text_pane(&visual, &dialog);
     assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(0));
     // The strip's bounds are measured as it is drawn; the next frame knows them.
-    visual.update(|window, cx| window.render_frame(cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
+    visual.update(TestWindowExt::render_frame);
     let bounds = visual.update(|window, _| window.find("compare-minimap").bounds());
     // Near the bottom of the strip: the change at line 30 (row 30 of 40).
     visual.update(|window, cx| {
@@ -654,7 +654,7 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
         window.render_frame(cx);
         window.click(("compare-filter", 1usize), cx);
     });
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     let shown = pane.read_with(&visual, |p, _| p.shown().to_vec());
     let folds: Vec<usize> = shown
         .iter()
@@ -678,14 +678,14 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
         window.render_frame(cx);
         window.click(("compare-fold", at), cx);
     });
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), shown.len() - 1 + 18);
     // Diffs: the changed rows alone; All: back to every row.
     visual.update(|window, cx| window.click(("compare-filter", 2usize), cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 2);
     visual.update(|window, cx| window.click(("compare-filter", 0usize), cx));
-    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 40);
 }
 
@@ -799,7 +799,7 @@ fn a_hundred_thousand_lines_draw_only_the_rows_on_screen(cx: &mut TestAppContext
     let walked = std::time::Instant::now();
     for _ in 0..50 {
         visual.update(|window, cx| window.press("alt-down", cx));
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
     }
     assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(50));
     let drawn = rows_drawn(&mut visual);
@@ -1122,7 +1122,7 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
         });
         visual.run_until_parked();
         assert_eq!(pane.read_with(&visual, |p, _| p.mode()), mode);
-        visual.update(|window, cx| window.render_frame(cx));
+        visual.update(TestWindowExt::render_frame);
     }
     // The same pixels: nothing differs.
     visual.update(|window, cx| window.click(("compare-picture-mode", 3usize), cx));

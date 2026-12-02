@@ -422,8 +422,8 @@ impl StatusBar {
             .text_color(t.popover_foreground)
             .shadow_lg()
             .occlude()
-            .when(i18n::is_rtl(), |this| this.left_0())
-            .when(!i18n::is_rtl(), |this| this.right_0())
+            .when(i18n::is_rtl(), Styled::left_0)
+            .when(!i18n::is_rtl(), Styled::right_0)
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
                 this.feed.dismissed_at = Some(event.position);
                 this.feed.close();
