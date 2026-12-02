@@ -507,7 +507,7 @@ impl Workspace {
     /// Each pane's README card, above the files: the setting on, a folder on a drive read from disk (not from the
     /// index), no search, no map, and a README in it.
     fn sync_readmes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let show = state::settings(cx).show_readme;
+        let show = state::settings(cx).folder.show_readme;
         for pane in 0..2 {
             let listing = {
                 let explorer = explorer::explorer(cx);

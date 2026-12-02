@@ -844,7 +844,7 @@ fn zip(_window: &mut Window, cx: &mut App, paths: Vec<String>) {
 /// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,
 /// unless it shows a search) (`showPreviewPane && (path !== THIS_PC || find)`).
 pub fn should_show(cx: &App) -> bool {
-    if !state::settings(cx).show_preview_pane {
+    if !state::settings(cx).preview.show_preview_pane {
         return false;
     }
     explorer::try_explorer(cx).is_none_or(|explorer| {
@@ -857,5 +857,7 @@ pub fn should_show(cx: &App) -> bool {
 
 /// Alt+P: shows the pane or hides it (the `TogglePreview` action).
 pub fn toggle(cx: &mut App) {
-    state::update(cx, |settings| settings.show_preview_pane = !settings.show_preview_pane);
+    state::update(cx, |settings| {
+        settings.preview.show_preview_pane = !settings.preview.show_preview_pane;
+    });
 }

@@ -936,7 +936,7 @@ fn the_sort_in_settings_orders_the_rows_and_follows_changes(cx: &mut TestAppCont
     let h = harness(cx);
     standard_disk(&h.disk);
     // Every folder sorts alike (no folders' own views).
-    cx.update(|cx| crate::state::update(cx, |s| s.per_folder_views = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
     assert!(h.go(cx, "C:\\a"));
     assert_eq!(h.names(cx), ["sub", "file2.txt", "file10.txt", "notes.md"]);
     cx.update(|cx| crate::state::update(cx, |s| s.sort = sort_by(SortKey::Size, true)));
@@ -1013,7 +1013,7 @@ fn a_folders_own_view_beats_its_kinds_which_beats_settings(cx: &mut TestAppConte
         assert_eq!(e.active_tab().expect("a tab").sort, sort_by(SortKey::Name, false));
     });
     // With per-folder views off, a header click changes the one sort everyone shares.
-    cx.update(|cx| crate::state::update(cx, |s| s.per_folder_views = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
     h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Size, false), cx));
     assert_eq!(h.names(cx), ["sub", "file10.txt", "notes.md", "file2.txt"]);
     h.read(cx, |e| {
@@ -1063,7 +1063,7 @@ fn the_filter_narrows_the_rows_and_a_new_folder_clears_it(cx: &mut TestAppContex
 fn a_huge_folder_that_needs_sorting_is_sorted_in_the_background(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    cx.update(|cx| crate::state::update(cx, |s| s.per_folder_views = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
     let big: Vec<_> = (0..25_000)
         .map(|i| {
             file(

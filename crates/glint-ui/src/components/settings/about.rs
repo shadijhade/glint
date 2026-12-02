@@ -210,7 +210,7 @@ impl About {
                 model.last_checked(),
             )
         };
-        let auto = state::settings(cx).auto_update;
+        let auto = state::settings(cx).app.auto_update;
         if self.store || policy == Policy::Store {
             return hint_only(t!("The Microsoft Store keeps Glint up to date"));
         }
@@ -266,9 +266,9 @@ impl About {
                 "auto-update",
                 t!("Install updates automatically"),
                 Some(hint),
-                state::settings(cx).auto_update,
+                state::settings(cx).app.auto_update,
                 false,
-                |on, _, cx| state::update(cx, |settings| settings.auto_update = on),
+                |on, _, cx| state::update(cx, |settings| settings.app.auto_update = on),
                 t,
             )
             .into_any_element(),

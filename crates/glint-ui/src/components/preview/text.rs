@@ -655,7 +655,7 @@ impl TextPreview {
         };
         let shown = shown.replace("\r\n", "\n");
         let language = editor_language(language_for(&ext_of(&self.path)));
-        let numbers = state::settings(cx).show_line_numbers;
+        let numbers = state::settings(cx).text_search.show_line_numbers;
         let wrap = self.wrap;
         let editor = cx.new(|cx| {
             let mut editor = EditorState::new(window, cx)
@@ -681,7 +681,7 @@ impl TextPreview {
 
     /// A setting changed: the line numbers follow `showLineNumbers`.
     fn apply_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let numbers = state::settings(cx).show_line_numbers;
+        let numbers = state::settings(cx).text_search.show_line_numbers;
         if let Load::Shown(shown) = &self.state {
             shown
                 .editor
@@ -1066,10 +1066,10 @@ mod tests {
         // No encoding button for plain UTF-8.
         assert!(view.read_with(&visual, |v, _| v.encoding_read().is_none()));
         // The line numbers follow the setting, and the view keeps drawing.
-        visual.update(|_, cx| state::update(cx, |settings| settings.show_line_numbers = false));
+        visual.update(|_, cx| state::update(cx, |settings| settings.text_search.show_line_numbers = false));
         visual.run_until_parked();
         assert!(has(&mut visual, "main.rs"));
-        visual.update(|_, cx| state::update(cx, |settings| settings.show_line_numbers = true));
+        visual.update(|_, cx| state::update(cx, |settings| settings.text_search.show_line_numbers = true));
         visual.run_until_parked();
         assert!(has(&mut visual, "main.rs"));
     }

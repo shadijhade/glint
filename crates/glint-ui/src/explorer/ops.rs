@@ -240,7 +240,7 @@ impl Explorer {
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
     /// folder Windows keeps closed, nor the Recycle Bin.
     pub fn other_pane_folder(&self) -> Option<(TabId, String)> {
-        if !self.dual {
+        if !self.dual_view.shown {
             return None;
         }
         let other = self.panes.get(usize::from(self.active_pane == 0))?;
@@ -347,7 +347,7 @@ impl Explorer {
         let dest = dest.to_string();
         if is_recycle_bin(&dest) {
             let count = paths.len();
-            let confirm = Prefs::one(cx, |s| s.confirm_delete);
+            let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
             return cx.spawn(async move |this, cx| {
                 let op = FileOp::Delete {
                     paths,
@@ -441,7 +441,7 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return Task::ready(());
         }
-        let confirm = Prefs::one(cx, |s| s.confirm_delete);
+        let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
         let count = paths.len();
         cx.spawn(async move |this, cx| {
             let op = FileOp::Delete {

@@ -1666,7 +1666,7 @@ impl FileGrid {
         let diffs = explorer.comparison_of(tab.id).filter(|_| !search);
         let diff_same = diffs
             .as_ref()
-            .filter(|_| explorer.diff_only)
+            .filter(|_| explorer.dual_view.diff_only)
             .map_or(0, |diffs| diffs.same);
         // A search speaks for itself; a plain folder, the Gallery and Recent by what the listing holds.
         let place = if gallery {

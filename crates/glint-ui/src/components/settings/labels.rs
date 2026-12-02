@@ -655,7 +655,7 @@ impl MarksRows {
 impl Render for MarksRows {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let follow = state::settings(cx).follow_xyplorer;
+        let follow = state::settings(cx).app.follow_xyplorer;
         let said = self.said();
         let button = widgets::button("take-back-import", t!("Take back"), None)
             .disabled(self.last.is_none() || self.busy)
@@ -669,7 +669,7 @@ impl Render for MarksRows {
                 )),
                 follow,
                 false,
-                |on, _, cx| state::update(cx, |s| s.follow_xyplorer = on),
+                |on, _, cx| state::update(cx, |s| s.app.follow_xyplorer = on),
                 &t,
             )
             .into_any_element(),

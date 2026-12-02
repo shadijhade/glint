@@ -219,9 +219,9 @@ impl AddressBar {
     fn toggle_option(&mut self, key: SearchOptionKey, cx: &mut Context<Self>) {
         let o = Self::options(cx);
         let on = match key {
-            SearchOptionKey::CaseSensitive => o.case_sensitive,
-            SearchOptionKey::WholeWord => o.whole_word,
-            SearchOptionKey::Regex => o.regex,
+            SearchOptionKey::CaseSensitive => o.matching.case_sensitive,
+            SearchOptionKey::WholeWord => o.matching.whole_word,
+            SearchOptionKey::Regex => o.matching.regex,
             SearchOptionKey::Documents => o.documents,
             SearchOptionKey::Ocr => o.ocr,
         };
@@ -482,21 +482,21 @@ impl AddressBar {
                     "address-search-case",
                     IconName::CaseSensitive,
                     SearchOptionKey::CaseSensitive,
-                    options.case_sensitive,
+                    options.matching.case_sensitive,
                     t!("Match case, inside files (Alt+C)"),
                 ))
                 .child(switch(
                     "address-search-word",
                     IconName::WholeWord,
                     SearchOptionKey::WholeWord,
-                    options.whole_word,
+                    options.matching.whole_word,
                     t!("Whole words, inside files (Alt+W)"),
                 ))
                 .child(switch(
                     "address-search-regex",
                     IconName::Regex,
                     SearchOptionKey::Regex,
-                    options.regex,
+                    options.matching.regex,
                     t!("Regular expression, inside files (Alt+R)"),
                 ))
         });

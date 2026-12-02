@@ -7,6 +7,7 @@
 use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
 use crate::ioring;
+use glint_model::aware::Kind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,33 +28,33 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<A
     let mut maybe_open: Vec<String> = Vec::new();
     for ask in asks {
         let Ask { path, size, want, .. } = ask;
-        if want.media {
+        if want.has(Kind::Media) {
             if is_picture(&path) {
                 pictures.push(path.clone());
             } else {
                 job(lane, stop, out, &path, file::media, Part::Media);
             }
         }
-        if want.locked_by {
+        if want.has(Kind::LockedBy) {
             maybe_open.push(path.clone());
         }
-        if want.origin {
+        if want.has(Kind::Origin) {
             job(lane, stop, out, &path, file::origin, Part::Origin);
         }
-        if want.signer {
+        if want.has(Kind::Signer) {
             job(lane, stop, out, &path, file::signer, Part::Signer);
         }
-        if want.text {
+        if want.has(Kind::Text) {
             let stopped = stop.clone();
             job(lane, stop, out, &path, move |p| file::text(p, &stopped), Part::Text);
         }
-        if want.pages {
+        if want.has(Kind::Pages) {
             job(lane, stop, out, &path, file::pages, Part::Pages);
         }
-        if want.target {
+        if want.has(Kind::Target) {
             job(lane, stop, out, &path, file::target, Part::Target);
         }
-        if want.opens_with {
+        if want.has(Kind::OpensWith) {
             job(lane, stop, out, &path, file::opens_with, Part::OpensWith);
         }
         if !want.sums.is_empty() {
@@ -68,10 +69,10 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<A
                 Part::Sums,
             );
         }
-        if want.extracted {
+        if want.has(Kind::Extracted) {
             job(lane, stop, out, &path, file::extracted, Part::Extracted);
         }
-        if want.inside {
+        if want.has(Kind::Inside) {
             let (stop, out, path) = (stop.clone(), out.clone(), path.clone());
             pool::spawn(lane, move || {
                 if stop.load(Ordering::Relaxed) {
@@ -81,7 +82,7 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<A
                 inside::inside(Path::new(&path), lane, &stop, &mut send);
             });
         }
-        if want.twins {
+        if want.has(Kind::Twins) {
             let stopped = stop.clone();
             job(
                 lane,
@@ -275,10 +276,7 @@ mod tests {
         for (n, path) in paths.iter().enumerate() {
             let _ = std::fs::write(path, "line\n".repeat(n + 1));
         }
-        let want = Want {
-            text: true,
-            ..Want::default()
-        };
+        let want = Want::of(Kind::Text);
         let asks = || paths.iter().map(|p| ask(p, want)).collect::<Vec<_>>();
 
         let (out, seen) = collector();
@@ -309,10 +307,7 @@ mod tests {
         for path in &paths {
             let _ = std::fs::write(path, "x");
         }
-        let want = Want {
-            locked_by: true,
-            ..Want::default()
-        };
+        let want = Want::of(Kind::LockedBy);
         let (out, seen) = collector();
         probe(
             paths.iter().map(|p| ask(p, want)).collect(),
@@ -348,10 +343,7 @@ mod tests {
         }
         let _ = std::fs::write(&path, &bytes);
         let (out, seen) = collector();
-        let want = Want {
-            media: true,
-            ..Want::default()
-        };
+        let want = Want::of(Kind::Media);
         probe(
             vec![ask(&path, want)],
             Lane::Quiet,
@@ -376,10 +368,7 @@ mod tests {
         let dir = scratch("extracted");
         let zip = dir.join("pack.zip");
         let _ = std::fs::write(&zip, b"PK");
-        let want = Want {
-            extracted: true,
-            ..Want::default()
-        };
+        let want = Want::of(Kind::Extracted);
         let (out, seen) = collector();
         probe(
             vec![ask(&zip, want)],
@@ -403,18 +392,11 @@ mod tests {
 
     #[test]
     fn a_file_asked_for_its_checksums_sends_them_and_a_stopped_or_missing_one_sends_none() {
-        use glint_model::aware::{Sums, SumsWant};
+        use glint_model::aware::{Algo, Sums, SumsWant};
         let dir = scratch("sums");
         let file = dir.join("abc.txt");
         let _ = std::fs::write(&file, b"abc");
-        let want = Want {
-            sums: SumsWant {
-                sha256: true,
-                blake3: true,
-                ..SumsWant::default()
-            },
-            ..Want::default()
-        };
+        let want = Want::of_sums(SumsWant::of(Algo::Sha256).with(Algo::Blake3));
         let (out, seen) = collector();
         probe(
             vec![ask(&file, want)],
@@ -459,12 +441,7 @@ mod tests {
         let dir = scratch("none");
         let path = dir.join("missing.png");
         let (out, seen) = collector();
-        let want = Want {
-            media: true,
-            text: true,
-            origin: true,
-            ..Want::default()
-        };
+        let want = Want::of(Kind::Media).with(Kind::Text).with(Kind::Origin);
         probe(
             vec![ask(&path, want)],
             Lane::Now,

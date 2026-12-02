@@ -136,18 +136,18 @@ fn js_dot(pattern: &str) -> String {
 pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::Error> {
     // Over several lines, ^ and $ still mean a line's start and end, as they do in rg.
     let multi_line = query.contains('\n');
-    let mut source = if options.regex {
+    let mut source = if options.matching.regex {
         // The regex crate's `.` skips only `\n`, so a single-line pattern gets JavaScript's exclusions.
         if multi_line { query.to_string() } else { js_dot(query) }
     } else {
         // A multi-line literal also matches CRLF files, as rg does.
         escape_regex(query).replace('\n', "\\r?\\n")
     };
-    if options.whole_word {
+    if options.matching.whole_word {
         source = format!("\\b(?:{source})\\b");
     }
     // Smart case: a query with no capitals ignores case; any capital makes the match exact.
-    let ignore_case = !options.case_sensitive && query == query.to_lowercase();
+    let ignore_case = !options.matching.case_sensitive && query == query.to_lowercase();
     RegexBuilder::new(&source)
         .case_insensitive(ignore_case)
         .multi_line(multi_line)
@@ -172,7 +172,7 @@ pub fn replace_text(
 ) -> Result<String, regex::Error> {
     let pattern = to_reg_exp(query, options)?;
     let replace = |text: &str| -> String {
-        if options.regex {
+        if options.matching.regex {
             replace_all_expanded(&pattern, text, replacement)
         } else {
             pattern.replace_all(text, NoExpand(replacement)).into_owned()
@@ -446,14 +446,20 @@ mod tests {
         // Lowercase ignores case; any uppercase matches exactly.
         assert_eq!(replace("foo Foo FOO", "foo", opts()), "X X X");
         assert_eq!(replace("foo Foo FOO", "Foo", opts()), "foo X FOO");
-        assert_eq!(replace("foo Foo", "foo", with(|o| o.case_sensitive = true)), "X Foo");
+        assert_eq!(
+            replace("foo Foo", "foo", with(|o| o.matching.case_sensitive = true)),
+            "X Foo"
+        );
     }
 
     #[test]
     fn literal_queries_are_escaped_and_whole_word_respects_boundaries() {
         assert_eq!(replace("a.b axb", "a.b", opts()), "X axb");
-        assert_eq!(replace("a.b axb", "a.b", with(|o| o.regex = true)), "X X");
-        assert_eq!(replace("cat concat", "cat", with(|o| o.whole_word = true)), "X concat");
+        assert_eq!(replace("a.b axb", "a.b", with(|o| o.matching.regex = true)), "X X");
+        assert_eq!(
+            replace("cat concat", "cat", with(|o| o.matching.whole_word = true)),
+            "X concat"
+        );
     }
 
     #[test]
@@ -463,7 +469,7 @@ mod tests {
 
     #[test]
     fn replace_all_works_line_by_line() {
-        let re = with(|o| o.regex = true);
+        let re = with(|o| o.matching.regex = true);
         // $ ends each line, and \s never eats a line end.
         assert_eq!(
             replace_text("a  \r\n\r\nb \n", "\\s+$", &re, "").as_deref(),
@@ -476,7 +482,7 @@ mod tests {
 
     #[test]
     fn regex_replacements_read_js_substitutions() {
-        let re = with(|o| o.regex = true);
+        let re = with(|o| o.matching.regex = true);
         assert_eq!(replace_text("ab cd", "(\\w)(\\w)", &re, "$2$1").as_deref(), Ok("ba dc"));
         assert_eq!(replace_text("ab", "a", &re, "[$&$$]").as_deref(), Ok("[a$]b"));
         assert_eq!(replace_text("ab", "a", &re, "$3x").as_deref(), Ok("$3xb"));
@@ -493,7 +499,7 @@ mod tests {
 
     #[test]
     fn unsupported_or_invalid_patterns_are_errors_not_panics() {
-        let re = with(|o| o.regex = true);
+        let re = with(|o| o.matching.regex = true);
         assert!(to_reg_exp("(", &re).is_err());
         assert!(to_reg_exp("foo(?=bar)", &re).is_err());
         assert!(to_reg_exp("(a)\\1", &re).is_err());
@@ -503,7 +509,7 @@ mod tests {
     #[test]
     fn a_single_line_dot_does_not_cross_a_carriage_return_or_a_line_separator() {
         // JavaScript's `.` skips \r, U+2028 and U+2029 as well as \n, so the match stops at them.
-        let re = with(|o| o.regex = true);
+        let re = with(|o| o.matching.regex = true);
         assert_eq!(replace("a\rb axb", "a.b", re), "a\rb X");
         assert_eq!(replace("a\u{2028}b axb", "a.b", re), "a\u{2028}b X");
         assert_eq!(replace("a\u{2029}b axb", "a.b", re), "a\u{2029}b X");
@@ -517,7 +523,7 @@ mod tests {
     #[test]
     fn a_multi_line_dot_matches_every_character_as_the_s_flag_does() {
         // Over several lines the dot crosses \r, U+2028 and \n.
-        let re = with(|o| o.regex = true);
+        let re = with(|o| o.matching.regex = true);
         assert_eq!(replace("a\rb\nz", "a.b\n", re), "Xz");
         assert_eq!(replace("a\u{2028}b\n", "a.b\n", re), "X");
     }

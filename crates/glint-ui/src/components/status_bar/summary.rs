@@ -230,11 +230,11 @@ impl Summary {
         let find = tab.find.as_ref().map(|find| FindInfo {
             engine: find.engine.clone(),
             // Names a letter or two off; files found by what is in them were found as typed.
-            fuzzy: find.fuzzy && find.entries.len() > find.inside.only.len(),
+            fuzzy: find.caveats.fuzzy && find.entries.len() > find.inside.only.len(),
             running: find.running,
             found: find.entries.len(),
             elapsed: find.elapsed,
-            limited: find.limited,
+            limited: find.caveats.limited,
         });
         let (selected, selected_files, selected_bytes) = counted.of(tab);
         let mut summary = Summary {

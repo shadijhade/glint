@@ -36,7 +36,7 @@ use super::find_types::{FLAT_QUERY, FindNotice, FindOptions, Found, InsideFiles,
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
-use super::types::{Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, TabId};
+use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, TabId};
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};
@@ -394,8 +394,7 @@ impl Explorer {
                 entries,
                 running: true,
                 elapsed: 0.0,
-                limited: false,
-                fuzzy: false,
+                caveats: Caveats::default(),
                 error: String::new(),
                 skipped,
                 inside,
@@ -639,8 +638,8 @@ impl Explorer {
                     }
                     run.running = false;
                     run.elapsed = elapsed;
-                    run.limited = limited;
-                    run.fuzzy = fuzzy;
+                    run.caveats.limited = limited;
+                    run.caveats.fuzzy = fuzzy;
                     slow_without_index = elapsed > 1000.0 && run.engine == "fd";
                 }
             }

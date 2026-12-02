@@ -18,7 +18,7 @@ use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{self, DriveKind, ExplorerEvent};
 use crate::kit::prelude::*;
 use glint_core::aware::{Answer, Ask, Lane};
-use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Probed, SumsWant, Want};
+use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Kind, Probed, SumsWant, Want};
 use glint_model::entries::FileEntry;
 use model::{Cache, Roots};
 use pulse::Pulses;
@@ -227,7 +227,7 @@ impl Aware {
             .pending(Lane::Quiet, &entry.path)
             .and(self.pending(Lane::Now, &entry.path));
         asked.sums = SumsWant::default();
-        let counting = asked.inside
+        let counting = asked.has(Kind::Inside)
             && !self
                 .probed(entry)
                 .and_then(|probed| probed.inside)
@@ -359,20 +359,14 @@ impl Aware {
                 let mut want = self
                     .cache
                     .plan(entry, now, if readable { sums } else { SumsWant::default() });
-                want.twins &= one;
+                want = want.set(Kind::Twins, want.has(Kind::Twins) && one);
                 if lane == Lane::Now {
                     // What the quiet lane was asked and hasn't answered yet is wanted now: asked again here, it
                     // goes first. A run for now that is going on about the item has it all already.
                     let quiet = self.pending(Lane::Quiet, &entry.path);
                     // Checksums stay with the quiet lane, which goes on reading while the menu opens.
                     hashing |= !quiet.sums.is_empty();
-                    let overdue = self.cache.unanswered(
-                        entry,
-                        Want {
-                            sums: SumsWant::default(),
-                            ..quiet
-                        },
-                    );
+                    let overdue = self.cache.unanswered(entry, quiet.without_sums());
                     let overdue = if self.pending(Lane::Now, &entry.path).is_empty() {
                         overdue
                     } else {
@@ -465,7 +459,7 @@ impl Aware {
             any |= self.cache.take(&answer.path, answer.part);
         }
         if matched_sum {
-            let enabled = crate::state::try_settings(cx).is_none_or(|s| s.haptics);
+            let enabled = crate::state::try_settings(cx).is_none_or(|s| s.app.haptics);
             crate::platform::haptics::trigger(crate::platform::haptics::HapticCue::ChecksumMatch, enabled);
         }
         if any {

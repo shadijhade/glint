@@ -143,7 +143,7 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
     // Below the folder, hidden ones left out, named as found; sorted as the list is (folders first, then name).
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(!run.running && run.error.is_empty() && !run.limited && !run.fuzzy);
+    assert!(!run.running && run.error.is_empty() && !run.caveats.limited && !run.caveats.fuzzy);
     assert_eq!(
         (run.query.as_str(), run.scope.as_str(), run.engine.as_str()),
         ("report", "C:\\", "fd")
@@ -222,7 +222,7 @@ fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     .expect("open");
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(!run.running && run.limited && !run.fuzzy);
+    assert!(!run.running && run.caveats.limited && !run.caveats.fuzzy);
     assert!(run.elapsed >= 0.0);
     assert_eq!(r.names(cx), ["repo.txt", "report.pdf", "report2.pdf"]);
     // The task the caller holds resolves when the search ends.
@@ -254,7 +254,7 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
     .expect("open");
     cx.foreground_executor().block_test(waiting);
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(run.fuzzy, "the index looked again with typos allowed");
+    assert!(run.caveats.fuzzy, "the index looked again with typos allowed");
     assert_eq!(r.names(cx), ["report.pdf"]);
 }
 
@@ -614,7 +614,7 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     assert_eq!(call.options.exclude, ["target"]);
     let run = r.run_of(cx).expect("a search");
     assert_eq!(run.skipped, ["target", "what .gitignore files list"]);
-    assert!(run.limited, "stopped at the result limit");
+    assert!(run.caveats.limited, "stopped at the result limit");
     assert_eq!(run.entries.len(), 1);
 
     let wider = Wider::in_scope("C:\\").without_limit().skipping_nothing();

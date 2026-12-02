@@ -18,24 +18,30 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
     // The tree follows the folder shown only while the sidebar shows folders.
     reveal(&mut visual, &view, "settings-switch-tree-follows");
     click(&mut visual, "settings-switch-folder-tree");
-    assert!(!settings(&mut visual).folder_tree);
+    assert!(!settings(&mut visual).sidebar.folder_tree);
     click(&mut visual, "settings-switch-tree-follows");
-    assert!(!settings(&mut visual).tree_follows, "a disabled switch changes nothing");
+    assert!(
+        !settings(&mut visual).sidebar.tree_follows,
+        "a disabled switch changes nothing"
+    );
     click(&mut visual, "settings-label-tree-follows");
-    assert!(!settings(&mut visual).tree_follows, "nor does its label");
+    assert!(!settings(&mut visual).sidebar.tree_follows, "nor does its label");
     click(&mut visual, "settings-switch-folder-tree");
     click(&mut visual, "settings-switch-tree-follows");
-    assert!(settings(&mut visual).tree_follows, "it works once the tree is back");
+    assert!(
+        settings(&mut visual).sidebar.tree_follows,
+        "it works once the tree is back"
+    );
     // Start with Windows needs the tray, and shows off without it.
     go_to(&mut visual, "quick-search");
     click(&mut visual, "settings-switch-start-with-windows");
-    assert!(!settings(&mut visual).start_with_windows);
+    assert!(!settings(&mut visual).startup.start_with_windows);
     click(&mut visual, "settings-switch-keep-in-tray");
-    assert!(settings(&mut visual).keep_in_tray);
+    assert!(settings(&mut visual).startup.keep_in_tray);
     click(&mut visual, "settings-switch-start-with-windows");
-    assert!(settings(&mut visual).start_with_windows);
+    assert!(settings(&mut visual).startup.start_with_windows);
     // Turning the tray off turns it off with Windows, as far as anyone can see.
-    visual.update(|_, cx| state::update(cx, |s| s.start_with_windows = true));
+    visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = true));
 }
 
 #[gpui_kit::test]

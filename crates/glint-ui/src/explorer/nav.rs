@@ -797,7 +797,7 @@ impl Explorer {
 
     /// A folder whose own view is a grid or a list opens as it.
     fn apply_wanted_view(&mut self, id: TabId, kind: FolderKind, cx: &mut gpui_kit::Context<Self>) {
-        let per_folder = super::model::Prefs::one(cx, |s| s.per_folder_views);
+        let per_folder = super::model::Prefs::one(cx, |s| s.folder.per_folder_views);
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };

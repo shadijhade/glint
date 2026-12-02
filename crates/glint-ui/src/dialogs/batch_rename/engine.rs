@@ -5,7 +5,7 @@ use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::entries::FileEntry;
 use glint_model::paths::{base_name, join_path, parent_path};
-use glint_model::store::SearchOptions;
+use glint_model::store::{MatchOptions, SearchOptions};
 use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
 
@@ -447,9 +447,12 @@ fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String
         )
     };
     let options = SearchOptions {
-        case_sensitive: rules.case_sensitive,
-        regex: true,
-        ..Default::default()
+        matching: MatchOptions {
+            case_sensitive: rules.case_sensitive,
+            regex: true,
+            ..MatchOptions::default()
+        },
+        ..SearchOptions::default()
     };
     let one =
         |text: &str| replace_text(text, &query, &options, &replacement).map_err(|e| regex_message(&e.to_string()));

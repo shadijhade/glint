@@ -481,7 +481,7 @@ fn start_updater(cx: &mut App, in_tray: bool) {
         busy: Rc::new(copying),
     };
     let source = crate::updater::http_source(glint_core::tools::install_tls_provider);
-    let auto = state::settings(cx).auto_update;
+    let auto = state::settings(cx).app.auto_update;
     let updater = crate::updater::init(cx, source, hooks, in_tray, auto);
     cx.subscribe(&updater, |_, event, cx| {
         if let Some(main) = main_window(cx) {
@@ -492,7 +492,7 @@ fn start_updater(cx: &mut App, in_tray: bool) {
     // Settings → About's switch, whenever the settings change.
     let following = updater.clone();
     cx.observe_global::<state::UiState>(move |cx| {
-        let auto = state::settings(cx).auto_update;
+        let auto = state::settings(cx).app.auto_update;
         following.update(cx, |updater, cx| updater.set_auto(auto, cx));
     })
     .detach();
@@ -653,9 +653,9 @@ fn start_tray(cx: &mut App, in_tray: bool) {
 fn configure_tray(cx: &mut App, in_tray: bool) {
     let settings = state::settings(cx);
     let shortcut = settings.quick_shortcut.clone();
-    let keep = settings.keep_in_tray || in_tray;
+    let keep = settings.startup.keep_in_tray || in_tray;
     // Not without the tray: Glint would start where nothing shows it.
-    let with_windows = settings.start_with_windows && settings.keep_in_tray;
+    let with_windows = settings.startup.start_with_windows && settings.startup.keep_in_tray;
     if let Some(TrayApplied(s, k, w)) = cx.try_global::<TrayApplied>()
         && *s == shortcut
         && *k == keep

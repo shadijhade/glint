@@ -25,7 +25,7 @@ impl Explorer {
     /// answer ([`Explorer::init_explorer`]), and asked as the app starts it is there by the time the window is.
     /// Optional; without it they are asked when the first folders are.
     pub fn read_ahead_for_start(&mut self) {
-        if !self.initialized && self.known_reading.is_none() {
+        if !self.startup.initialized && self.known_reading.is_none() {
             self.known_reading = Some(self.source.known_folders());
         }
     }
@@ -40,7 +40,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels start-up; `.detach()` it to let it run"]
     pub fn init_explorer(&mut self, launch: Vec<LaunchTarget>, cx: &mut Context<Self>) -> Task<()> {
         // Once: a second call has nothing to start.
-        if std::mem::replace(&mut self.initialized, true) {
+        if std::mem::replace(&mut self.startup.initialized, true) {
             return Task::ready(());
         }
         // Drives fill in when they answer; a sleeping network drive mustn't hold up the first folder.
@@ -86,7 +86,7 @@ impl Explorer {
             }
             glint_core::startup::mark("first folders open");
             this.update(cx, |this, cx| {
-                this.restored = true;
+                this.startup.restored = true;
                 this.save_session(cx);
             })
             .ok();
@@ -162,7 +162,7 @@ impl Explorer {
         let dual = session.dual && panes.len() == 2;
         self.tabs = tabs;
         self.panes = panes;
-        self.dual = dual;
+        self.dual_view.shown = dual;
         self.active_pane = if dual { session.active_pane.min(1) } else { 0 };
         true
     }
@@ -179,11 +179,11 @@ impl Explorer {
 
     /// Remembers each pane's tabs for the next start. Only once start-up has restored them.
     pub(super) fn save_session(&mut self, cx: &mut Context<Self>) {
-        if !self.restored {
+        if !self.startup.restored {
             return;
         }
         let session = Session {
-            dual: self.dual,
+            dual: self.dual_view.shown,
             active_pane: self.active_pane,
             panes: self
                 .panes
@@ -278,10 +278,10 @@ impl Explorer {
     /// first draws a listing; only the first call counts, and it does nothing unless `GLINT_BENCH_START` is set (see
     /// `startup.rs` in core).
     pub fn first_folder_painted(&mut self) {
-        if self.first_painted {
+        if self.startup.first_painted {
             return;
         }
-        self.first_painted = true;
+        self.startup.first_painted = true;
         self.source.effect(Effect::BenchFirstFolder);
     }
 }

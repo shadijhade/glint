@@ -116,11 +116,11 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
     assert_eq!(env.role_of("README: README.md"), Some(Role::Button));
     assert!(!env.has("README.md"), "folded: no document yet");
     assert!(card.read_with(&env.visual, |c, _| c.document().is_none()));
-    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).readme_open));
+    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).folder.readme_open));
 
     // Opening it is kept in Settings, from folder to folder.
     env.click("readme-toggle");
-    assert!(env.visual.update(|_, cx| crate::state::settings(cx).readme_open));
+    assert!(env.visual.update(|_, cx| crate::state::settings(cx).folder.readme_open));
     env.settle_until("the document", |env| {
         card.read_with(&env.visual, |c, _| c.document().is_some()) && env.has("README.md")
     });
@@ -136,7 +136,7 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
     assert!(text.contains("A fast file explorer."), "{text}");
     // Folding it again.
     env.click("readme-toggle");
-    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).readme_open));
+    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).folder.readme_open));
 }
 
 #[gpui_kit::test]
@@ -144,7 +144,7 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut env, card) = with_readme(cx, true, Ok(read_of("# مرحبا بكم في المشروع\n\nنص عربي طويل.\n")));
     env.visual
-        .update(|_, cx| crate::state::update(cx, |s| s.readme_open = true));
+        .update(|_, cx| crate::state::update(cx, |s| s.folder.readme_open = true));
     env.settle_until("the title", |env| {
         card.read_with(&env.visual, |c, _| c.title() == Some("مرحبا بكم في المشروع"))
     });
@@ -188,9 +188,9 @@ fn the_cross_stops_showing_readmes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut env, card) = with_readme(cx, false, Ok(read_of("# T\n")));
     env.settle_until("shown", |env| card.read_with(&env.visual, |c, _| c.title().is_some()));
-    assert!(env.visual.update(|_, cx| crate::state::settings(cx).show_readme));
+    assert!(env.visual.update(|_, cx| crate::state::settings(cx).folder.show_readme));
     env.click("readme-hide");
-    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).show_readme));
+    assert!(!env.visual.update(|_, cx| crate::state::settings(cx).folder.show_readme));
 }
 
 fn entry(name: &str, dir: bool, attrs: u32) -> FileEntry {

@@ -217,7 +217,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
         // written for; the tests of tiles turn them on.
         state::update(cx, |s| {
             s.labels.clear();
-            s.sidebar_tiles = false;
+            s.sidebar.sidebar_tiles = false;
         });
     });
     fakes.set(HOME, &[("Documents", Some(true)), ("Pictures", Some(false))]);
@@ -685,7 +685,7 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
     w.settle(|w| w.path() == format!("{DOCS}\\Reports") && !w.tab_loading());
     assert!(w.rows().iter().all(|r| !matches!(r, Row::Folder(_))));
     // On: it opens down to the folder shown, below Home (the closest place), and the folder is marked.
-    w.cx.update(|_, cx| state::update(cx, |s| s.tree_follows = true));
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.tree_follows = true));
     w.explorer
         .update(&mut w.cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx));
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
@@ -1897,7 +1897,8 @@ fn a_drive_without_a_known_size_keeps_the_bars_place_so_rows_do_not_jump(cx: &mu
 impl World {
     /// Quick access as tiles (the app's default) or as a list (this file's).
     fn tiles(&mut self, on: bool) {
-        self.cx.update(|_, cx| state::update(cx, |s| s.sidebar_tiles = on));
+        self.cx
+            .update(|_, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on));
         self.cx.run_until_parked();
         self.frame();
     }
@@ -1978,7 +1979,7 @@ fn the_switch_at_quick_accesss_title_turns_the_tiles_into_a_list_and_back(cx: &m
     w.press("home");
     w.click("Show Quick access as a list");
     w.frame();
-    assert!(!w.cx.update(|_, cx| state::settings(cx).sidebar_tiles));
+    assert!(!w.cx.update(|_, cx| state::settings(cx).sidebar.sidebar_tiles));
     assert_eq!(w.expanded("Home"), Some(false), "a list again: Home opens its folders");
     let (recent, gallery) = (w.drawn("place", "p:shell:Recent"), w.drawn("place", "p:shell:Gallery"));
     assert!(gallery.top() >= recent.bottom(), "one to a line");
@@ -1986,7 +1987,7 @@ fn the_switch_at_quick_accesss_title_turns_the_tiles_into_a_list_and_back(cx: &m
     w.press("home");
     w.click("Show Quick access as tiles");
     w.frame();
-    assert!(w.cx.update(|_, cx| state::settings(cx).sidebar_tiles));
+    assert!(w.cx.update(|_, cx| state::settings(cx).sidebar.sidebar_tiles));
     assert_eq!(w.expanded("Home"), None);
 }
 

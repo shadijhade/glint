@@ -182,10 +182,12 @@ impl Backend for Fake {
         self.said(format!("set_explorer_integration {menu} {by_default} {win_e:?}"));
         ready(Ok(verbs::Integration {
             available: true,
-            menu,
-            by_default,
-            win_e: win_e.unwrap_or(false),
             store: false,
+            on: verbs::Entries {
+                menu,
+                by_default,
+                win_e: win_e.unwrap_or(false),
+            },
         }))
     }
 

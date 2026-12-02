@@ -193,8 +193,8 @@ impl ReadmeCard {
 
     /// Folds or opens the README, for every folder.
     fn toggle(cx: &mut Context<Self>) {
-        let open = state::settings(cx).readme_open;
-        state::update(cx, |settings| settings.readme_open = !open);
+        let open = state::settings(cx).folder.readme_open;
+        state::update(cx, |settings| settings.folder.readme_open = !open);
         cx.notify();
     }
 
@@ -256,7 +256,7 @@ impl ReadmeCard {
             .icon(IconName::X)
             .tooltip(hide_tip)
             .accessibility_label(t!("Don't show READMEs"))
-            .on_click(|_, _, cx| state::update(cx, |settings| settings.show_readme = false));
+            .on_click(|_, _, cx| state::update(cx, |settings| settings.folder.show_readme = false));
 
         row_start()
             .h(space(8.))
@@ -277,7 +277,7 @@ impl Render for ReadmeCard {
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();
-        let open = state::settings(cx).readme_open;
+        let open = state::settings(cx).folder.readme_open;
         // The document is made the first time it is opened.
         if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
             && view.is_none()

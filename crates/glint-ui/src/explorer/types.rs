@@ -303,6 +303,15 @@ pub struct Loaded {
     pub engine: Engine,
 }
 
+/// What a search's answer is not: all of what was asked for, or exactly as it was typed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Caveats {
+    /// The search stopped at the results limit.
+    pub limited: bool,
+    /// Nothing matched as typed: these are close matches.
+    pub fuzzy: bool,
+}
+
 /// A name search's run, in a tab: while it exists the tab shows its `entries` instead of the folder's listing, and
 /// navigating away drops it. The methods that make and end it are in `find.rs`
 /// ([`Explorer::run_find`](super::Explorer::run_find) and the rest).
@@ -321,9 +330,7 @@ pub struct FindRun {
     pub entries: Arc<[FileEntry]>,
     pub running: bool,
     pub elapsed: f64,
-    pub limited: bool,
-    /// Nothing matched as typed: these are close matches.
-    pub fuzzy: bool,
+    pub caveats: Caveats,
     pub error: String,
     /// What it didn't look in.
     pub skipped: Vec<String>,

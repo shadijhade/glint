@@ -662,7 +662,7 @@ impl MenuHost {
                 sort: tab.sort,
                 group: settings.group_by,
                 hidden: settings.show_hidden,
-                preview: settings.show_preview_pane,
+                preview: settings.preview.show_preview_pane,
                 tile: settings.tile_size,
             };
             (

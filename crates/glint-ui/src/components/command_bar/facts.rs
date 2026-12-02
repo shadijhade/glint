@@ -155,13 +155,13 @@ impl Facts {
             pair: compare_pair(explorer),
             panes: Panes {
                 dual: explorer.is_dual(),
-                compare: explorer.is_dual() && explorer.compare_panes,
+                compare: explorer.is_dual() && explorer.dual_view.compare,
                 // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes
                 // into either.
                 other: explorer.other_pane_folder().is_some(),
             },
             show_hidden: settings.show_hidden,
-            show_preview: settings.show_preview_pane,
+            show_preview: settings.preview.show_preview_pane,
             tile_size: settings.tile_size,
         }
     }

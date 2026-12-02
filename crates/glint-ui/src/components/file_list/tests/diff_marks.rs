@@ -116,5 +116,5 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
         .update(|window, cx| window.click("file-list-show-identical", cx));
     ui.frame();
     assert_eq!(ui.labels().len(), 4);
-    assert!(!explorer.read_with(&ui.visual, |e, _| e.diff_only));
+    assert!(!explorer.read_with(&ui.visual, |e, _| e.dual_view.diff_only));
 }

@@ -67,7 +67,7 @@ pub fn init_with(cx: &mut App, source: Source) {
 /// Watches views of type `V` being made in a window (the workspace, in the app): that is "Glint starts", and its
 /// window coming to the front is what asks again.
 fn install<V: 'static>(cx: &mut App, source: Source, clock: Rc<dyn Fn() -> Instant>) {
-    let was_on = state::settings(cx).follow_xyplorer;
+    let was_on = state::settings(cx).app.follow_xyplorer;
     cx.set_global(Follow {
         source,
         clock,
@@ -90,7 +90,7 @@ fn install<V: 'static>(cx: &mut App, source: Source, clock: Rc<dyn Fn() -> Insta
     .detach();
     // Turned on later: it starts then.
     cx.observe_global::<state::UiState>(|cx| {
-        let on = state::settings(cx).follow_xyplorer;
+        let on = state::settings(cx).app.follow_xyplorer;
         let turned_on = on && !cx.global::<Follow>().was_on;
         cx.global_mut::<Follow>().was_on = on;
         if turned_on {
@@ -102,7 +102,7 @@ fn install<V: 'static>(cx: &mut App, source: Source, clock: Rc<dyn Fn() -> Insta
 
 /// Asks the source, unless following is off, a question is out, or the last answer is under [`QUIET`] old.
 fn ask(cx: &mut App) {
-    if !state::settings(cx).follow_xyplorer {
+    if !state::settings(cx).app.follow_xyplorer {
         return;
     }
     let follow = cx.global_mut::<Follow>();
@@ -189,7 +189,7 @@ mod tests {
     fn start(cx: &mut TestAppContext, on: bool, hang: bool, answers: Vec<Answer>) -> (VisualTestContext, Fake) {
         cx.update(|cx| {
             testing::init(cx);
-            state::update(cx, |s| s.follow_xyplorer = on);
+            state::update(cx, |s| s.app.follow_xyplorer = on);
         });
         let fake = Fake {
             asked: Rc::default(),
@@ -231,7 +231,7 @@ mod tests {
         let (mut visual, fake) = start(cx, false, false, vec![]);
         to_the_front(&mut visual);
         assert_eq!(fake.asked.get(), 0, "off: never asked, at start or in front");
-        visual.update(|_, cx| state::update(cx, |s| s.follow_xyplorer = true));
+        visual.update(|_, cx| state::update(cx, |s| s.app.follow_xyplorer = true));
         visual.run_until_parked();
         assert_eq!(fake.asked.get(), 1, "turned on later, it starts then");
     }
@@ -286,7 +286,7 @@ mod tests {
             .detach();
         });
         // Turned on: asked, and the first answer is two that came and one that went.
-        visual.update(|_, cx| state::update(cx, |s| s.follow_xyplorer = true));
+        visual.update(|_, cx| state::update(cx, |s| s.app.follow_xyplorer = true));
         visual.run_until_parked();
         assert_eq!(fake.asked.get(), 1);
         assert_eq!(heard.borrow().len(), 1);
@@ -328,7 +328,7 @@ mod tests {
         let (mut visual, fake) = start(cx, false, false, vec![Ok(Some(followed))]);
         // Renamed in Glint after the import: the question carries the list as it is now.
         visual.update(|_, cx| state::update(cx, |s| s.labels[0].name = "红色".into()));
-        visual.update(|_, cx| state::update(cx, |s| s.follow_xyplorer = true));
+        visual.update(|_, cx| state::update(cx, |s| s.app.follow_xyplorer = true));
         visual.run_until_parked();
         let handed = fake.handed.borrow().clone();
         assert_eq!(handed.len(), 1);

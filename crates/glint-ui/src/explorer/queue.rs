@@ -24,7 +24,7 @@ pub(super) async fn queue_in(
     dest: String,
 ) {
     let Ok((source, verify)) = this.update(cx, |this, cx| {
-        (this.source.clone(), Prefs::one(cx, |s| s.verify_copies))
+        (this.source.clone(), Prefs::one(cx, |s| s.file_ops.verify_copies))
     }) else {
         return;
     };

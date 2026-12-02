@@ -270,11 +270,11 @@ fn the_switch_turns_following_xyplorer_on_and_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _, _) = open_files(cx, None);
     assert_eq!(role_of(&mut visual, "Keep following XYplorer"), Some(Role::Switch));
-    assert!(!settings(&mut visual).follow_xyplorer);
+    assert!(!settings(&mut visual).app.follow_xyplorer);
     click(&mut visual, "settings-switch-follow-xyplorer");
-    assert!(settings(&mut visual).follow_xyplorer);
+    assert!(settings(&mut visual).app.follow_xyplorer);
     click(&mut visual, "settings-switch-follow-xyplorer");
-    assert!(!settings(&mut visual).follow_xyplorer);
+    assert!(!settings(&mut visual).app.follow_xyplorer);
 }
 
 #[gpui_kit::test]

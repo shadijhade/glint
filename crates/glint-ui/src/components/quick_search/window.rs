@@ -88,7 +88,7 @@ pub fn prepare(cx: &mut App) {
 fn wanted(cx: &App) -> bool {
     let settings = state::settings(cx);
     settings.quick_shortcut.as_deref().is_some_and(|s| !s.trim().is_empty())
-        || settings.keep_in_tray
+        || settings.startup.keep_in_tray
         || crate::platform::tray::keep_running()
 }
 

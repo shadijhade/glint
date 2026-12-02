@@ -31,7 +31,7 @@ pub(crate) fn start(cx: &mut App) {
             ..Default::default()
         };
         explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, options, cx));
-        crate::state::update(cx, |settings| settings.show_preview_pane = true);
+        crate::state::update(cx, |settings| settings.preview.show_preview_pane = true);
         return;
     }
     // `look15:window|<folder>`: Open in new window on the folder (a secondary Glint process). `look15:search|<folder>|

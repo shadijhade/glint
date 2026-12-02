@@ -253,7 +253,10 @@ fn files_stream_in_and_a_big_tree_stops_at_the_limit(cx: &mut TestAppContext) {
     cx.foreground_executor().block_test(waiting);
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a run");
-    assert!(!run.running && run.limited, "a listing cut at Settings' limit says so");
+    assert!(
+        !run.running && run.caveats.limited,
+        "a listing cut at Settings' limit says so"
+    );
     assert_eq!(r.names(cx).len(), 3);
 }
 

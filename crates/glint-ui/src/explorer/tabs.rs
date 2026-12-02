@@ -120,7 +120,7 @@ impl Explorer {
             p.active = id;
         }
         self.active_pane = pane;
-        self.dual = self.dual || pane > 0;
+        self.dual_view.shown = self.dual_view.shown || pane > 0;
         if changed {
             self.quick_look = false;
             self.editing_address = false;
@@ -245,7 +245,7 @@ impl Explorer {
             return;
         };
         if p.tabs.len() == 1 {
-            if self.dual {
+            if self.dual_view.shown {
                 self.close_pane(pane, cx);
             }
             return;
@@ -283,7 +283,7 @@ impl Explorer {
 
     /// Closes a pane in dual-pane view, with its tabs; the other one is left on its own.
     pub fn close_pane(&mut self, pane: usize, cx: &mut Context<Self>) {
-        if !self.dual || self.panes.len() < 2 {
+        if !self.dual_view.shown || self.panes.len() < 2 {
             return;
         }
         let (Some(gone), Some(kept)) = (self.panes.get(pane).cloned(), self.panes.get(1 - pane.min(1)).cloned()) else {
@@ -297,7 +297,7 @@ impl Explorer {
             closed.push((*id, tab));
         }
         self.panes = vec![kept];
-        self.dual = false;
+        self.dual_view.shown = false;
         self.active_pane = 0;
         self.quick_look = false;
         self.editing_address = false;
@@ -405,7 +405,7 @@ impl Explorer {
         let Some(source) = self.panes.get(from).cloned() else {
             return;
         };
-        if !self.dual || source.tabs.len() < 2 {
+        if !self.dual_view.shown || source.tabs.len() < 2 {
             return;
         }
         let to = 1 - from.min(1);
@@ -463,7 +463,7 @@ impl Explorer {
     /// Ctrl+Shift+U in dual-pane view: the panes trade places, tabs and all; the keyboard stays with its
     /// folder.
     pub fn swap_panes(&mut self, cx: &mut Context<Self>) {
-        if !self.dual || self.panes.len() < 2 {
+        if !self.dual_view.shown || self.panes.len() < 2 {
             return;
         }
         self.panes.swap(0, 1);
@@ -478,12 +478,16 @@ impl Explorer {
     /// is turned on for it first); the keyboard stays where it was.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn open_in_other_pane(&mut self, path: &str, from: Option<usize>, cx: &mut Context<Self>) -> Task<bool> {
-        let was = if self.dual { self.active_pane } else { 0 };
-        let here = if self.dual { from.unwrap_or(self.active_pane) } else { 0 };
-        if !self.dual {
+        let was = if self.dual_view.shown { self.active_pane } else { 0 };
+        let here = if self.dual_view.shown {
+            from.unwrap_or(self.active_pane)
+        } else {
+            0
+        };
+        if !self.dual_view.shown {
             self.toggle_dual(cx);
         }
-        let tab = if self.dual {
+        let tab = if self.dual_view.shown {
             self.panes.get(1 - here.min(1)).map(|p| p.active)
         } else {
             None
@@ -501,7 +505,7 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
-        if self.dual || self.pane_of(id) != Some(0) {
+        if self.dual_view.shown || self.pane_of(id) != Some(0) {
             return;
         }
         let (path, view) = (tab.path.clone(), tab.view);
@@ -523,7 +527,7 @@ impl Explorer {
                 },
             };
             self.panes = vec![left, second];
-            self.dual = true;
+            self.dual_view.shown = true;
             self.active_pane = 1;
             self.quick_look = false;
             self.editing_address = false;
@@ -553,7 +557,7 @@ impl Explorer {
                 },
                 second,
             ];
-            self.dual = true;
+            self.dual_view.shown = true;
             if left.active == id {
                 self.show_tab(left_active, cx);
             }
@@ -571,7 +575,7 @@ impl Explorer {
         let Some(from) = self.pane_of(id) else {
             return;
         };
-        if !self.dual || from == to {
+        if !self.dual_view.shown || from == to {
             return;
         }
         let Some(target) = self.panes.get(to) else {
@@ -587,10 +591,10 @@ impl Explorer {
 
     /// Ctrl+Shift+D: two panes side by side, or back to one. The right pane keeps its tabs while hidden.
     pub fn toggle_dual(&mut self, cx: &mut Context<Self>) {
-        if self.dual {
-            self.dual = false;
-            self.compare_panes = false;
-            self.diff_only = false;
+        if self.dual_view.shown {
+            self.dual_view.shown = false;
+            self.dual_view.compare = false;
+            self.dual_view.diff_only = false;
             self.active_pane = 0;
             self.quick_look = false;
             self.editing_address = false;
@@ -604,13 +608,13 @@ impl Explorer {
                 tabs: vec![id],
                 active: id,
             });
-            self.dual = true;
+            self.dual_view.shown = true;
             self.active_pane = 1;
             self.quick_look = false;
             self.editing_address = false;
             self.open_tab(id, cx).detach();
         } else {
-            self.dual = true;
+            self.dual_view.shown = true;
             self.active_pane = 1;
             self.quick_look = false;
             self.editing_address = false;

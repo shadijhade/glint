@@ -134,8 +134,8 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
                 // By name or inside the files: Stop ends both.
                 running: find.running || find.inside.running,
                 // "Close matches" is about names: not said when the only results are files found by their contents.
-                fuzzy: find.fuzzy && find.entries.len() > find.inside.only.len(),
-                limited: find.limited,
+                fuzzy: find.caveats.fuzzy && find.entries.len() > find.inside.only.len(),
+                limited: find.caveats.limited,
             },
             saved: saved
                 .iter()

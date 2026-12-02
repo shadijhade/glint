@@ -428,7 +428,7 @@ fn about_says_an_update_came_in_by_itself_and_restarts_into_it(cx: &mut TestAppC
     settle(&mut visual, |_| *rig.quit.borrow() == 1);
     // Turned off from here, the setting says so.
     click(&mut visual, "settings-switch-auto-update");
-    assert!(!visual.update(|_, cx| crate::state::settings(cx).auto_update));
+    assert!(!visual.update(|_, cx| crate::state::settings(cx).app.auto_update));
 }
 
 #[gpui_kit::test]

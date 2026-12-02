@@ -108,8 +108,12 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
     }
     let (mut sha256, mut sha512, mut blake3) = (Sha256::new(), Sha512::new(), blake3::Hasher::new());
     // A provider that can't be opened is a file that can't be checked.
-    let mut md5 = if want.md5 { Some(cng::Hasher::new(true)?) } else { None };
-    let mut sha1 = if want.sha1 {
+    let mut md5 = if want.has(Algo::Md5) {
+        Some(cng::Hasher::new(true)?)
+    } else {
+        None
+    };
+    let mut sha1 = if want.has(Algo::Sha1) {
         Some(cng::Hasher::new(false)?)
     } else {
         None
@@ -125,13 +129,13 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
             break;
         }
         let piece = buffer.get(..read)?;
-        if want.sha256 {
+        if want.has(Algo::Sha256) {
             sha256.update(piece);
         }
-        if want.sha512 {
+        if want.has(Algo::Sha512) {
             sha512.update(piece);
         }
-        if want.blake3 {
+        if want.has(Algo::Blake3) {
             blake3.update(piece);
         }
         for cng in [md5.as_mut(), sha1.as_mut()].into_iter().flatten() {
@@ -154,9 +158,9 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
             Some(hasher) => Some(hex(&hasher.finish()?)),
             None => None,
         },
-        sha256: want.sha256.then(|| hex(&sha256.finalize())),
-        sha512: want.sha512.then(|| hex(&sha512.finalize())),
-        blake3: want.blake3.then(|| blake3.finalize().to_hex().to_string()),
+        sha256: want.has(Algo::Sha256).then(|| hex(&sha256.finalize())),
+        sha512: want.has(Algo::Sha512).then(|| hex(&sha512.finalize())),
+        blake3: want.has(Algo::Blake3).then(|| blake3.finalize().to_hex().to_string()),
     })
 }
 
@@ -166,17 +170,6 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
         let _ = write!(out, "{b:02x}");
         out
     })
-}
-
-/// The checksum of the one kind `algo` is, for `want`'s pick.
-pub(crate) fn want_of(algo: Algo) -> SumsWant {
-    SumsWant {
-        md5: algo == Algo::Md5,
-        sha1: algo == Algo::Sha1,
-        sha256: algo == Algo::Sha256,
-        sha512: algo == Algo::Sha512,
-        blake3: algo == Algo::Blake3,
-    }
 }
 
 /// The way a sums file's name says its checksums were made: by its extension. None for what can't be checked here.
@@ -343,7 +336,7 @@ pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
     let text = String::from_utf8_lossy(&bytes);
     let (lines, skipped) = parse(&text, algo);
     let folder: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
-    let want = want_of(algo);
+    let want = SumsWant::of(algo);
     let outcomes: Vec<Outcome> = lines
         .par_iter()
         .map(|line| {
@@ -444,28 +437,18 @@ mod tests {
     fn one_pass_makes_the_checksums_asked_for_and_only_those() {
         let dir = Scratch::new();
         let file = dir.write("abc.txt", b"abc");
-        let all = SumsWant {
-            md5: true,
-            sha1: true,
-            sha256: true,
-            sha512: true,
-            blake3: true,
-        };
+        let all = SumsWant::of(Algo::Md5)
+            .with(Algo::Sha1)
+            .with(Algo::Sha256)
+            .with(Algo::Sha512)
+            .with(Algo::Blake3);
         let made = digest(&file, all, None, &never()).expect("readable");
         assert_eq!(made.md5.as_deref(), Some(MD5_ABC), "one pass makes CNG's too");
         assert_eq!(made.sha1.as_deref(), Some(SHA1_ABC));
         assert_eq!(made.sha256.as_deref(), Some(SHA256_ABC));
         assert_eq!(made.sha512.as_deref(), Some(SHA512_ABC));
         assert_eq!(made.blake3.as_deref(), Some(BLAKE3_ABC));
-        let one = digest(
-            &file,
-            SumsWant {
-                blake3: true,
-                ..SumsWant::default()
-            },
-            None,
-            &never(),
-        );
+        let one = digest(&file, SumsWant::of(Algo::Blake3), None, &never());
         assert_eq!(
             one,
             Some(Sums {
@@ -484,10 +467,7 @@ mod tests {
     fn a_file_too_big_missing_or_stopped_has_no_checksum() {
         let dir = Scratch::new();
         let file = dir.write("abc.txt", b"abc");
-        let want = SumsWant {
-            sha256: true,
-            ..SumsWant::default()
-        };
+        let want = SumsWant::of(Algo::Sha256);
         assert!(
             digest(&file, want, Some(3), &never()).is_some(),
             "exactly the most is allowed"
@@ -502,25 +482,12 @@ mod tests {
         let dir = Scratch::new();
         let bytes: Vec<u8> = (0..(PIECE * 2 + 17)).map(|i| u8::try_from(i % 251).unwrap()).collect();
         let file = dir.write("big.bin", &bytes);
-        let made = digest(
-            &file,
-            SumsWant {
-                sha256: true,
-                blake3: true,
-                ..SumsWant::default()
-            },
-            None,
-            &never(),
-        );
+        let made = digest(&file, SumsWant::of(Algo::Sha256).with(Algo::Blake3), None, &never());
         let made = made.expect("readable");
         assert_eq!(made.sha256.as_deref(), Some(hex(&Sha256::digest(&bytes)).as_str()));
         assert_eq!(made.blake3.as_deref(), Some(blake3::hash(&bytes).to_hex().as_str()));
         // CNG's, fed piece by piece, agree with CNG's fed the whole file at once.
-        let both = SumsWant {
-            md5: true,
-            sha1: true,
-            ..SumsWant::default()
-        };
+        let both = SumsWant::of(Algo::Md5).with(Algo::Sha1);
         let cng = digest(&file, both, None, &never()).expect("readable");
         let mut whole = cng::Hasher::new(true).expect("CNG");
         assert!(whole.update(&bytes));

@@ -5,6 +5,7 @@
 //! - [`want`]: what is worth finding out about an item ([`want_for`]).
 //! - [`hash`]: a checksum copied from a download page, and whether a file matches it ([`copied_hash`]).
 
+mod bits;
 pub mod clip;
 pub mod hash;
 pub mod probed;
@@ -12,5 +13,5 @@ pub mod want;
 
 pub use clip::Clip;
 pub use hash::{Algo, CopiedHash, HASH_CAP, Sums, SumsWant, Verdict, copied_hash, verdict};
-pub use probed::{Inside, Media, Origin, Part, Probed, Signer, Text, Want};
+pub use probed::{Inside, Kind, Media, Origin, Part, Probed, Signer, Text, Want};
 pub use want::want_for;

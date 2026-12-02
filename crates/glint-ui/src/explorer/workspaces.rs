@@ -20,7 +20,7 @@ impl Explorer {
     /// order of the session's panes and paths).
     pub fn workspace_layout(&self) -> (Session, Vec<Vec<Option<TabScroll>>>) {
         let session = Session {
-            dual: self.dual,
+            dual: self.dual_view.shown,
             active_pane: self.active_pane,
             panes: self
                 .panes
@@ -128,7 +128,7 @@ impl Explorer {
         let dual = workspace.session.dual && panes.len() == 2;
         self.tabs = tabs;
         self.panes = panes;
-        self.dual = dual;
+        self.dual_view.shown = dual;
         self.active_pane = if dual { workspace.session.active_pane.min(1) } else { 0 };
         self.quick_look = false;
         self.editing_address = false;

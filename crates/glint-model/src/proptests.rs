@@ -8,7 +8,7 @@ use crate::keyboard::ascii_syntax;
 use crate::paths::*;
 use crate::plain::plain_query;
 use crate::po::placeholders;
-use crate::store::SearchOptions;
+use crate::store::{MatchOptions, SearchOptions};
 use crate::text::replace_text;
 use proptest::prelude::*;
 use std::cmp::Ordering;
@@ -175,7 +175,10 @@ proptest! {
 
     #[test]
     fn a_literal_replacement_goes_in_as_it_is(text in any_text(), word in "[a-z]{1,2}", with in any_text()) {
-        let options = SearchOptions { case_sensitive: true, ..SearchOptions::default() };
+        let options = SearchOptions {
+            matching: MatchOptions { case_sensitive: true, ..MatchOptions::default() },
+            ..SearchOptions::default()
+        };
         prop_assert_eq!(replace_text(&text, &word, &options, &with).unwrap(), text.replace(&word, &with));
     }
 

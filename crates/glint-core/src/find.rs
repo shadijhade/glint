@@ -46,15 +46,9 @@ pub enum Error {
     Fd(String),
 }
 
-#[derive(Clone)]
-pub struct FindOptions {
-    /// Include hidden and system files.
-    pub hidden: bool,
-    /// Respect .gitignore and .ignore files.
-    pub respect_ignore: bool,
-    /// Names or globs to skip, e.g. `node_modules`.
-    pub exclude: Vec<String>,
-    pub max_results: Option<usize>,
+/// What the index is asked besides the words.
+#[derive(Clone, Copy, Default)]
+pub struct IndexOptions {
     /// When nothing matches as typed, the index looks again with typos allowed (a word an edit or two
     /// from the start of a name's word); fd doesn't.
     pub fuzzy: bool,
@@ -64,6 +58,18 @@ pub struct FindOptions {
     /// Plain words also look in tags and comments (a hit says which it was: [`FindEvent::Marked`]). Sent only to a
     /// service that is this app's version, which is the one that knows it.
     pub marks: bool,
+}
+
+#[derive(Clone)]
+pub struct FindOptions {
+    /// Include hidden and system files.
+    pub hidden: bool,
+    /// Respect .gitignore and .ignore files.
+    pub respect_ignore: bool,
+    /// Names or globs to skip, e.g. `node_modules`.
+    pub exclude: Vec<String>,
+    pub max_results: Option<usize>,
+    pub index: IndexOptions,
 }
 
 /// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended.
@@ -464,7 +470,7 @@ fn search_index(
     out: &mut Out,
 ) -> Option<Answered> {
     use shadui_index::client::{self, Event};
-    let request = index_request(roots, query, options, options.marks && same_service());
+    let request = index_request(roots, query, options, options.index.marks && same_service());
     let mut answered = None;
     // A failure halfway keeps what arrived; one before the plan leaves everything to fd.
     let _ = client::search_until(&request, cancel, |event| {
@@ -508,8 +514,8 @@ fn index_request(
         hidden: options.hidden,
         exclude: options.exclude.clone(),
         max_results: options.max_results,
-        fuzzy: options.fuzzy,
-        rank: options.rank,
+        fuzzy: options.index.fuzzy,
+        rank: options.index.rank,
         marks,
         count_only: false,
     }
@@ -950,9 +956,7 @@ mod tests {
             respect_ignore: false,
             exclude: vec!["node_modules".into(), " ".into()],
             max_results: Some(100),
-            fuzzy: false,
-            rank: false,
-            marks: false,
+            index: IndexOptions::default(),
         }
     }
 

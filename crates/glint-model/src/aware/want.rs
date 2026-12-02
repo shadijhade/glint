@@ -2,7 +2,7 @@
 //!
 //! Pure: nothing here reads the disk or the clock.
 
-use super::probed::Want;
+use super::probed::{Kind, Want};
 use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled};
 use crate::file_types::{TYPE_GROUPS, type_group};
 
@@ -73,26 +73,27 @@ pub fn want_for(entry: &FileEntry) -> Want {
         return Want::default();
     }
     if entry.dir {
-        return Want {
-            inside: true,
-            ..Want::default()
-        };
+        return Want::of(Kind::Inside);
     }
     let class = class_of(entry);
     let small_enough = entry.size <= 64 * 1024 * 1024;
-    Want {
-        origin: true,
-        locked_by: true,
-        opens_with: true,
-        signer: matches!(class, One::Program | One::Installer),
-        media: matches!(class, One::Picture | One::Video | One::Song),
-        text: small_enough && (class == One::Code || (class == One::Data && entry.ext() != "parquet")),
-        pages: class == One::Pdf,
-        target: entry.ext() == "lnk",
-        extracted: class == One::Archive,
-        twins: (1024..=256 * 1024 * 1024).contains(&entry.size),
-        ..Want::default()
-    }
+    [
+        (Kind::Origin, true),
+        (Kind::LockedBy, true),
+        (Kind::OpensWith, true),
+        (Kind::Signer, matches!(class, One::Program | One::Installer)),
+        (Kind::Media, matches!(class, One::Picture | One::Video | One::Song)),
+        (
+            Kind::Text,
+            small_enough && (class == One::Code || (class == One::Data && entry.ext() != "parquet")),
+        ),
+        (Kind::Pages, class == One::Pdf),
+        (Kind::Target, entry.ext() == "lnk"),
+        (Kind::Extracted, class == One::Archive),
+        (Kind::Twins, (1024..=256 * 1024 * 1024).contains(&entry.size)),
+    ]
+    .into_iter()
+    .fold(Want::default(), |want, (kind, on)| want.set(kind, on))
 }
 
 #[cfg(test)]
@@ -152,26 +153,22 @@ mod tests {
     #[test]
     fn want_for_asks_what_suits_the_kind() {
         let dir = want_for(&folder("d"));
-        assert_eq!(
-            dir,
-            Want {
-                inside: true,
-                ..Want::default()
-            }
-        );
-        assert!(want_for(&file("a.exe", 5000)).signer);
+        assert_eq!(dir, Want::of(Kind::Inside));
+        assert!(want_for(&file("a.exe", 5000)).has(Kind::Signer));
         let png = want_for(&file("a.png", 5000));
-        assert!(png.media && !png.text);
-        assert!(!want_for(&file("a.rs", 100 * 1024 * 1024)).text);
-        assert!(want_for(&file("a.rs", 5000)).text);
-        assert!(!want_for(&file("a.parquet", 5000)).text);
-        assert!(!want_for(&file("a.txt", 100)).twins);
-        assert!(want_for(&file("a.txt", 5000)).twins);
-        assert!(want_for(&file("a.lnk", 5000)).target);
-        assert!(want_for(&file("a.zip", 5000)).extracted && !want_for(&file("a.txt", 5000)).extracted);
-        assert!(want_for(&file("a.pdf", 5000)).pages);
+        assert!(png.has(Kind::Media) && !png.has(Kind::Text));
+        assert!(!want_for(&file("a.rs", 100 * 1024 * 1024)).has(Kind::Text));
+        assert!(want_for(&file("a.rs", 5000)).has(Kind::Text));
+        assert!(!want_for(&file("a.parquet", 5000)).has(Kind::Text));
+        assert!(!want_for(&file("a.txt", 100)).has(Kind::Twins));
+        assert!(want_for(&file("a.txt", 5000)).has(Kind::Twins));
+        assert!(want_for(&file("a.lnk", 5000)).has(Kind::Target));
+        assert!(
+            want_for(&file("a.zip", 5000)).has(Kind::Extracted) && !want_for(&file("a.txt", 5000)).has(Kind::Extracted)
+        );
+        assert!(want_for(&file("a.pdf", 5000)).has(Kind::Pages));
         let any = want_for(&file("a.txt", 5000));
-        assert!(any.origin && any.locked_by && any.opens_with);
+        assert!(any.has(Kind::Origin) && any.has(Kind::LockedBy) && any.has(Kind::OpensWith));
     }
 
     #[test]

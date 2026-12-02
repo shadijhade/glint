@@ -4,6 +4,8 @@
 //! [`Sums`] holds what Glint worked out about a file, and [`verdict`] says whether the two agree.
 //! Pure: the file is read by `glint_core::checksums`.
 
+use super::bits::Bits;
+
 /// How big a file may be before Glint won't read it only because the pointer rests on it or it is selected:
 /// 512 MiB. Past this, reading it for a checksum takes seconds of the disk's time that nobody asked for.
 pub const HASH_CAP: u64 = 512 * 1024 * 1024;
@@ -19,6 +21,10 @@ pub enum Algo {
 }
 
 impl Algo {
+    fn bit(self) -> u16 {
+        self as u16
+    }
+
     /// As a person writes it.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -67,17 +73,9 @@ impl CopiedHash {
     /// The checksums of a file worth making to compare it with this one: none when no candidate can be made.
     #[must_use]
     pub fn sums_wanted(&self) -> SumsWant {
-        let mut want = SumsWant::default();
-        for algo in self.candidates() {
-            match algo {
-                Algo::Md5 => want.md5 = true,
-                Algo::Sha1 => want.sha1 = true,
-                Algo::Sha256 => want.sha256 = true,
-                Algo::Sha512 => want.sha512 = true,
-                Algo::Blake3 => want.blake3 = true,
-            }
-        }
-        want
+        self.candidates()
+            .iter()
+            .fold(SumsWant::default(), |want, &algo| want.with(algo))
     }
 }
 
@@ -100,56 +98,63 @@ pub fn copied_hash(text: &str) -> Option<CopiedHash> {
 
 /// Which checksums of a file to make (one pass over the file makes them all).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SumsWant {
-    pub md5: bool,
-    pub sha1: bool,
-    pub sha256: bool,
-    pub sha512: bool,
-    pub blake3: bool,
-}
+pub struct SumsWant(Bits);
 
 impl SumsWant {
+    /// Just `algo`.
+    #[must_use]
+    pub fn of(algo: Algo) -> SumsWant {
+        SumsWant(Bits::of(algo.bit()))
+    }
+
+    /// This and `algo`.
+    #[must_use]
+    pub fn with(self, algo: Algo) -> SumsWant {
+        SumsWant(self.0.set(algo.bit(), true))
+    }
+
+    /// Whether `algo` is wanted.
+    #[must_use]
+    pub fn has(self, algo: Algo) -> bool {
+        self.0.has(algo.bit())
+    }
+
     /// What is still to make, given what is known.
     #[must_use]
     pub fn minus(self, have: Option<&Sums>) -> SumsWant {
         let have = have.cloned().unwrap_or_default();
-        SumsWant {
-            md5: self.md5 && have.md5.is_none(),
-            sha1: self.sha1 && have.sha1.is_none(),
-            sha256: self.sha256 && have.sha256.is_none(),
-            sha512: self.sha512 && have.sha512.is_none(),
-            blake3: self.blake3 && have.blake3.is_none(),
-        }
+        let known = [
+            (Algo::Md5, have.md5.is_some()),
+            (Algo::Sha1, have.sha1.is_some()),
+            (Algo::Sha256, have.sha256.is_some()),
+            (Algo::Sha512, have.sha512.is_some()),
+            (Algo::Blake3, have.blake3.is_some()),
+        ];
+        known
+            .into_iter()
+            .fold(self, |want, (algo, known)| if known { want.skip(algo) } else { want })
     }
 
     /// What this wants that `asked` doesn't.
     #[must_use]
     pub fn without(self, asked: SumsWant) -> SumsWant {
-        SumsWant {
-            md5: self.md5 && !asked.md5,
-            sha1: self.sha1 && !asked.sha1,
-            sha256: self.sha256 && !asked.sha256,
-            sha512: self.sha512 && !asked.sha512,
-            blake3: self.blake3 && !asked.blake3,
-        }
+        SumsWant(self.0.minus(asked.0))
     }
 
     /// Everything either wants.
     #[must_use]
     pub fn and(self, other: SumsWant) -> SumsWant {
-        SumsWant {
-            md5: self.md5 || other.md5,
-            sha1: self.sha1 || other.sha1,
-            sha256: self.sha256 || other.sha256,
-            sha512: self.sha512 || other.sha512,
-            blake3: self.blake3 || other.blake3,
-        }
+        SumsWant(self.0.union(other.0))
     }
 
     /// Nothing is wanted.
     #[must_use]
     pub fn is_empty(self) -> bool {
-        self == SumsWant::default()
+        self.0.is_empty()
+    }
+
+    fn skip(self, algo: Algo) -> SumsWant {
+        SumsWant(self.0.set(algo.bit(), false))
     }
 }
 
@@ -276,34 +281,12 @@ mod tests {
         fn want(text: &str) -> SumsWant {
             copied_hash(text).map(|h| h.sums_wanted()).unwrap_or_default()
         }
-        assert_eq!(
-            want(SHA256_ABC),
-            SumsWant {
-                sha256: true,
-                blake3: true,
-                ..SumsWant::default()
-            }
-        );
-        assert_eq!(
-            want(&"ab".repeat(64)),
-            SumsWant {
-                sha512: true,
-                ..SumsWant::default()
-            }
-        );
-        assert_eq!(
-            want("d41d8cd98f00b204e9800998ecf8427e"),
-            SumsWant {
-                md5: true,
-                ..SumsWant::default()
-            }
-        );
+        assert_eq!(want(SHA256_ABC), SumsWant::of(Algo::Sha256).with(Algo::Blake3));
+        assert_eq!(want(&"ab".repeat(64)), SumsWant::of(Algo::Sha512));
+        assert_eq!(want("d41d8cd98f00b204e9800998ecf8427e"), SumsWant::of(Algo::Md5));
         assert_eq!(
             want("da39a3ee5e6b4b0d3255bfef95601890afd80709"),
-            SumsWant {
-                sha1: true,
-                ..SumsWant::default()
-            }
+            SumsWant::of(Algo::Sha1)
         );
         assert!(want("nothing").is_empty());
     }
@@ -374,42 +357,14 @@ mod tests {
             (have.sha256.as_deref(), have.blake3.as_deref(), have.sha512.as_deref()),
             (Some("a"), Some("b"), None)
         );
-        let want = SumsWant {
-            sha256: true,
-            sha512: true,
-            blake3: true,
-            ..SumsWant::default()
-        };
-        assert_eq!(
-            want.minus(Some(&have)),
-            SumsWant {
-                sha512: true,
-                ..SumsWant::default()
-            }
-        );
+        let want = SumsWant::of(Algo::Sha256).with(Algo::Sha512).with(Algo::Blake3);
+        assert_eq!(want.minus(Some(&have)), SumsWant::of(Algo::Sha512));
         assert_eq!(want.minus(None), want);
-        let asked = SumsWant {
-            sha512: true,
-            ..SumsWant::default()
-        };
+        let asked = SumsWant::of(Algo::Sha512);
+        assert_eq!(want.without(asked), SumsWant::of(Algo::Sha256).with(Algo::Blake3));
         assert_eq!(
-            want.without(asked),
-            SumsWant {
-                sha256: true,
-                blake3: true,
-                ..SumsWant::default()
-            }
-        );
-        assert_eq!(
-            asked.and(SumsWant {
-                sha256: true,
-                ..SumsWant::default()
-            }),
-            SumsWant {
-                sha256: true,
-                sha512: true,
-                ..SumsWant::default()
-            }
+            asked.and(SumsWant::of(Algo::Sha256)),
+            SumsWant::of(Algo::Sha256).with(Algo::Sha512)
         );
     }
 }

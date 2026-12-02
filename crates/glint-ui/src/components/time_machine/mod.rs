@@ -225,7 +225,10 @@ thread_local! {
 fn detent(cx: &App) {
     #[cfg(test)]
     DETENTS.with(|detents| detents.set(detents.get() + 1));
-    haptics::trigger(HapticCue::ZoomDetent, state::try_settings(cx).is_none_or(|s| s.haptics));
+    haptics::trigger(
+        HapticCue::ZoomDetent,
+        state::try_settings(cx).is_none_or(|s| s.app.haptics),
+    );
 }
 
 /// What the streaming read of a folder's moments hands the model.

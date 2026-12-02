@@ -371,7 +371,7 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
         .update(|_, cx| state::update(cx, |s| s.find_max_results = Some(1)));
     rig.act(|e, cx| e.navigate("C:\\", NavOptions::default(), cx));
     rig.find("report");
-    assert!(rig.run().is_some_and(|r| r.limited && r.entries.len() == 1));
+    assert!(rig.run().is_some_and(|r| r.caveats.limited && r.entries.len() == 1));
     assert_eq!(rig.label_of(("pane-search-limit", 0)).as_deref(), Some("Stopped at 1"));
     assert!(rig.has(0, "Show all"));
     // Show all searches again in the same folder, with no limit.
@@ -383,7 +383,7 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
         ("report", ["C:\\".to_string()].as_slice())
     );
     let run = rig.run().expect("the search is shown");
-    assert!(!run.limited, "nothing cut it short this time");
+    assert!(!run.caveats.limited, "nothing cut it short this time");
     assert!(!rig.there(("pane-search-limit", 0)));
 }
 

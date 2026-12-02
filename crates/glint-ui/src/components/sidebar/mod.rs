@@ -181,7 +181,7 @@ impl Sources {
     /// What has a tag, from glint-core's search (`find_files`, as the address bar's): `tag:"name"` on every fixed and
     /// removable drive, at most [`MOST_TAGGED`] paths. An error where the search fails.
     pub fn core_tagged(app: glint_core::host::AppHandle) -> TaggedSource {
-        use glint_core::find::{FindEvent, FindOptions, find_files};
+        use glint_core::find::{FindEvent, FindOptions, IndexOptions, find_files};
         Arc::new(move |tag| {
             let app = app.clone();
             let (sender, receiver) = async_channel::unbounded::<FindEvent>();
@@ -208,9 +208,7 @@ impl Sources {
                     respect_ignore: false,
                     exclude: Vec::new(),
                     max_results: Some(MOST_TAGGED),
-                    fuzzy: false,
-                    rank: false,
-                    marks: false,
+                    index: IndexOptions::default(),
                 };
                 let query = tag_search(&tag).query;
                 find_files(&state, roots, query, options, channel, "sidebar-tag".to_string()).map_err(|e| e.to_string())
@@ -499,10 +497,10 @@ impl Sidebar {
         let (folder_tree, tree_follows, show_hidden, tiles, folded) = {
             let s = state::settings(cx);
             (
-                s.folder_tree,
-                s.tree_follows,
+                s.sidebar.folder_tree,
+                s.sidebar.tree_follows,
                 s.show_hidden,
-                s.sidebar_tiles,
+                s.sidebar.sidebar_tiles,
                 s.sidebar_folded.clone(),
             )
         };
@@ -631,11 +629,11 @@ impl Sidebar {
             && Arc::ptr_eq(&seen.drives, e.drives())
             && seen.switches
                 == Switches {
-                    folder_tree: s.folder_tree,
-                    tree_follows: s.tree_follows,
+                    folder_tree: s.sidebar.folder_tree,
+                    tree_follows: s.sidebar.tree_follows,
                     show_hidden: s.show_hidden,
                 }
-            && seen.tiles == s.sidebar_tiles
+            && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
     }
 
@@ -706,7 +704,7 @@ impl Sidebar {
 
     /// Quick access as tiles, or as a list whose places open their folders.
     fn toggle_tiles(cx: &mut Context<Self>) {
-        state::update(cx, |s| s.sidebar_tiles = !s.sidebar_tiles);
+        state::update(cx, |s| s.sidebar.sidebar_tiles = !s.sidebar.sidebar_tiles);
     }
 
     // ---- The folder tree --------------------------------------------------------------------------------

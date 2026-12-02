@@ -629,7 +629,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert_eq!(h.disk.clipboard(), None);
 
     // Settings → verify copies is passed on.
-    cx.update(|cx| crate::state::update(cx, |s| s.verify_copies = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.verify_copies = false));
     h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert!(!h.disk.queued()[2].3);
@@ -647,7 +647,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
 fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    cx.update(|cx| crate::state::update(cx, |s| s.copy_queue = true));
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
     assert!(h.go(cx, "C:\\b"));
     h.disk.set_clipboard(&["C:\\a\\one.txt"], true);
     h.task(cx, |e, cx| e.paste(None, cx));
@@ -817,7 +817,7 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
 fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    cx.update(|cx| crate::state::update(cx, |s| s.confirm_delete = true));
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.confirm_delete = true));
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.select_only(Some("C:\\a\\two.txt"), cx));
     h.task(cx, |e, cx| {
@@ -1785,7 +1785,7 @@ fn columns_are_a_folders_own_with_per_folder_views_and_everyones_without(cx: &mu
     });
 
     // Without per-folder views the choice is Settings'.
-    cx.update(|cx| crate::state::update(cx, |s| s.per_folder_views = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
     h.run(cx, |e, cx| e.set_columns(columns.clone(), cx));
     assert_eq!(cx.update(|cx| crate::state::settings(cx).list_columns.clone()), columns);
     assert!(h.go(cx, "C:\\b"));

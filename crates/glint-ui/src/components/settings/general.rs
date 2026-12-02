@@ -294,8 +294,8 @@ impl SettingsView {
                 "line-numbers",
                 t!("Line numbers in preview"),
                 None,
-                s.show_line_numbers,
-                |s, v| s.show_line_numbers = v,
+                s.text_search.show_line_numbers,
+                |s, v| s.text_search.show_line_numbers = v,
                 t,
             ),
             Self::flag(
@@ -304,8 +304,8 @@ impl SettingsView {
                 Some(t!(
                     "Subtle tactile feedback on haptic touchpads for zoom detents, boundary bumps, and checksum matches"
                 )),
-                s.haptics,
-                |s, v| s.haptics = v,
+                s.app.haptics,
+                |s, v| s.app.haptics = v,
                 t,
             ),
         ];
@@ -326,14 +326,14 @@ impl SettingsView {
                 "restore-tabs",
                 t!("Reopen my tabs"),
                 Some(t!("Each pane's tabs, as they were when the app closed")),
-                s.restore_tabs,
-                |s, v| s.restore_tabs = v,
+                s.startup.restore_tabs,
+                |s, v| s.startup.restore_tabs = v,
                 t,
             ),
             Self::choice(
                 named(
                     "start-folder",
-                    if s.restore_tabs {
+                    if s.startup.restore_tabs {
                         t!("Otherwise open")
                     } else {
                         t!("Open on start")
@@ -373,16 +373,16 @@ impl SettingsView {
                 Some(t!(
                     "Its columns, sort and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns"
                 )),
-                s.per_folder_views,
-                |s, v| s.per_folder_views = v,
+                s.folder.per_folder_views,
+                |s, v| s.folder.per_folder_views = v,
                 t,
             ),
             Self::flag(
                 "preview-pane",
                 t!("Preview pane"),
                 Some(t!("Alt+P")),
-                s.show_preview_pane,
-                |s, v| s.show_preview_pane = v,
+                s.preview.show_preview_pane,
+                |s, v| s.preview.show_preview_pane = v,
                 t,
             ),
             Self::flag(
@@ -391,8 +391,8 @@ impl SettingsView {
                 Some(t!(
                     "Drives, Quick access and pinned folders open with their arrow to show the folders in them"
                 )),
-                s.folder_tree,
-                |s, v| s.folder_tree = v,
+                s.sidebar.folder_tree,
+                |s, v| s.sidebar.folder_tree = v,
                 t,
             ),
             widgets::switch_row(
@@ -401,9 +401,9 @@ impl SettingsView {
                 Some(t!(
                     "Its drive opens down to it as you go, as File Explorer's Expand to open folder"
                 )),
-                s.tree_follows,
-                !s.folder_tree,
-                |on, _, cx| state::update(cx, |s| s.tree_follows = on),
+                s.sidebar.tree_follows,
+                !s.sidebar.folder_tree,
+                |on, _, cx| state::update(cx, |s| s.sidebar.tree_follows = on),
                 t,
             )
             .into_any_element(),
@@ -413,9 +413,9 @@ impl SettingsView {
                 Some(t!(
                     "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
                 )),
-                s.sidebar_tiles,
+                s.sidebar.sidebar_tiles,
                 false,
-                |on, _, cx| state::update(cx, |s| s.sidebar_tiles = on),
+                |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
                 t,
             )
             .into_any_element(),
@@ -431,8 +431,8 @@ impl SettingsView {
                 Some(t!(
                     "Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way"
                 )),
-                s.copy_queue,
-                |s, v| s.copy_queue = v,
+                s.file_ops.copy_queue,
+                |s, v| s.file_ops.copy_queue = v,
                 t,
             ),
             Self::flag(
@@ -441,8 +441,8 @@ impl SettingsView {
                 Some(t!(
                     "Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given"
                 )),
-                s.verify_copies,
-                |s, v| s.verify_copies = v,
+                s.file_ops.verify_copies,
+                |s, v| s.file_ops.verify_copies = v,
                 t,
             ),
             Self::flag(
@@ -451,16 +451,16 @@ impl SettingsView {
                 Some(t!(
                     "Pictures and videos show a small one in place of their icon. The grid view (Ctrl+Shift+2) shows them for every file Windows has one of."
                 )),
-                s.list_thumbnails,
-                |s, v| s.list_thumbnails = v,
+                s.preview.list_thumbnails,
+                |s, v| s.preview.list_thumbnails = v,
                 t,
             ),
             Self::flag(
                 "show-readme",
                 t!("A folder's README above the list"),
                 Some(t!("Its README.md, folded to its title until you open it")),
-                s.show_readme,
-                |s, v| s.show_readme = v,
+                s.folder.show_readme,
+                |s, v| s.folder.show_readme = v,
                 t,
             ),
             Self::choice(
@@ -482,8 +482,8 @@ impl SettingsView {
                 "confirm-delete",
                 t!("Ask before moving to the Recycle Bin"),
                 Some(t!("Deleting permanently (Shift+Del) always asks")),
-                s.confirm_delete,
-                |s, v| s.confirm_delete = v,
+                s.file_ops.confirm_delete,
+                |s, v| s.file_ops.confirm_delete = v,
                 t,
             ),
             self.integration.clone().into_any_element(),
@@ -678,17 +678,17 @@ impl SettingsView {
                 Some(t!(
                     "Closing the window leaves Glint in the notification area, so the shortcut works anytime"
                 )),
-                s.keep_in_tray,
-                |s, v| s.keep_in_tray = v,
+                s.startup.keep_in_tray,
+                |s, v| s.startup.keep_in_tray = v,
                 t,
             ),
             widgets::switch_row(
                 "start-with-windows",
                 t!("Start with Windows"),
                 Some(t!("In the tray, when you sign in")),
-                s.start_with_windows && s.keep_in_tray,
-                !s.keep_in_tray,
-                |on, _, cx| state::update(cx, |s| s.start_with_windows = on),
+                s.startup.start_with_windows && s.startup.keep_in_tray,
+                !s.startup.keep_in_tray,
+                |on, _, cx| state::update(cx, |s| s.startup.start_with_windows = on),
                 t,
             )
             .into_any_element(),
@@ -851,8 +851,8 @@ impl SettingsView {
                 "save-search-history",
                 t!("Save search history"),
                 None,
-                s.save_search_history,
-                |s, v| s.save_search_history = v,
+                s.text_search.save_search_history,
+                |s, v| s.text_search.save_search_history = v,
                 t,
             ),
             Self::choice(

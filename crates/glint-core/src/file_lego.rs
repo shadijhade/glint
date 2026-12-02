@@ -1,9 +1,9 @@
 //! Engine actions for contextual file-on-file drops ("File Lego"): single-file checksum verification
 //! against a sums sidecar file.
 
-use crate::checksums::{self, want_of};
+use crate::checksums;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use glint_model::aware::Algo;
+use glint_model::aware::{Algo, SumsWant};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -96,7 +96,7 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<Single
     };
 
     let stop = AtomicBool::new(false);
-    let sums = checksums::digest(file, want_of(algo), None, &stop).ok_or(Error::ReadFile)?;
+    let sums = checksums::digest(file, SumsWant::of(algo), None, &stop).ok_or(Error::ReadFile)?;
     let actual = sums.get(algo).ok_or(Error::NoDigest(algo_label(algo)))?;
     let name = file
         .file_name()
@@ -128,7 +128,7 @@ mod tests {
 
         let target = dir.join("hello.bin");
         std::fs::write(&target, b"glint-lego-payload").unwrap();
-        let digest = checksums::digest(&target, want_of(Algo::Sha256), None, &AtomicBool::new(false)).unwrap();
+        let digest = checksums::digest(&target, SumsWant::of(Algo::Sha256), None, &AtomicBool::new(false)).unwrap();
         let hex = digest.get(Algo::Sha256).unwrap();
 
         let sums = dir.join("SHA256SUMS.sha256");

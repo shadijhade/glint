@@ -423,7 +423,7 @@ fn stop_ends_the_comparison_and_the_bars_go(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, true);
     rig.click(("compare-stop", 1));
     rig.explorer.read_with(&rig.visual, |e, _| {
-        assert!(!e.compare_panes && !e.diff_only && e.is_dual());
+        assert!(!e.dual_view.compare && !e.dual_view.diff_only && e.is_dual());
     });
     assert!(matches!(rig.bar(0), Bar::Hidden) && matches!(rig.bar(1), Bar::Hidden));
     assert_eq!(rig.button(("compare-stop", 0)), None);
@@ -585,8 +585,8 @@ fn choosing_a_row_flips_the_setting_or_shows_only_the_differences(cx: &mut TestA
     let settings = |rig: &mut Rig| {
         rig.visual.update(|_, cx| {
             (
-                state::settings(cx).compare_subfolders,
-                state::settings(cx).compare_contents,
+                state::settings(cx).compare.subfolders,
+                state::settings(cx).compare.contents,
             )
         })
     };
@@ -599,14 +599,16 @@ fn choosing_a_row_flips_the_setting_or_shows_only_the_differences(cx: &mut TestA
     assert_eq!(settings(&mut rig), (false, true));
 
     choose(&mut rig, Pick::DiffOnly);
-    rig.explorer.read_with(&rig.visual, |e, _| assert!(e.diff_only));
+    rig.explorer
+        .read_with(&rig.visual, |e, _| assert!(e.dual_view.diff_only));
     // The identical items are left out of the rows.
     let rows = rig
         .explorer
         .read_with(&rig.visual, |e, _| e.pane_tab(0).map(|t| t.rows.len()));
     assert_eq!(rows, Some(2), "same.txt is left out");
     choose(&mut rig, Pick::DiffOnly);
-    rig.explorer.read_with(&rig.visual, |e, _| assert!(!e.diff_only));
+    rig.explorer
+        .read_with(&rig.visual, |e, _| assert!(!e.dual_view.diff_only));
 }
 
 #[gpui_kit::test]
@@ -621,7 +623,7 @@ fn escape_closes_the_menu_and_changes_nothing(cx: &mut TestAppContext) {
     });
     settle(&mut rig.visual);
     assert!(!rig.view(0).read_with(&rig.visual, |bar, _| bar.menu_open()));
-    assert!(!rig.visual.update(|_, cx| state::settings(cx).compare_subfolders));
+    assert!(!rig.visual.update(|_, cx| state::settings(cx).compare.subfolders));
 }
 
 // ---- Deeper ------------------------------------------------------------------------------------------------------------------
@@ -634,7 +636,7 @@ fn the_bar_shows_a_spinner_while_the_deeper_comparison_runs_and_says_why_when_it
     assert!(!rig.has(0, "Comparing deeper"));
     // The real core asked to read folders that are not on this disk: it fails, and the bar says so.
     rig.visual
-        .update(|_, cx| state::update(cx, |settings| settings.compare_subfolders = true));
+        .update(|_, cx| state::update(cx, |settings| settings.compare.subfolders = true));
     rig.frame();
     assert!(rig.has(0, "Comparing deeper"), "{:?}", rig.labels(0));
     assert!(rig.has(1, "Comparing deeper"), "both bars show it");

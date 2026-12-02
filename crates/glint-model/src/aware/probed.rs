@@ -3,6 +3,7 @@
 //! Every field of [`Probed`] is an `Option`: `None` means "not known yet", and what isn't known is never shown.
 //! [`Want`] names the parts to ask for; [`Part`] is one answer.
 
+use super::bits::Bits;
 use super::hash::{Sums, SumsWant};
 
 /// What has been found out about one file or folder so far.
@@ -103,24 +104,68 @@ pub struct Inside {
     pub from_index: bool,
 }
 
+/// One of the parts [`Want`] can ask for, named as [`Probed`]'s fields are (`sums` is the checksums' own: [`SumsWant`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    LockedBy,
+    Origin,
+    Signer,
+    Media,
+    Text,
+    Pages,
+    Inside,
+    Twins,
+    Target,
+    OpensWith,
+    Extracted,
+}
+
+impl Kind {
+    const ALL: [Kind; 11] = [
+        Kind::LockedBy,
+        Kind::Origin,
+        Kind::Signer,
+        Kind::Media,
+        Kind::Text,
+        Kind::Pages,
+        Kind::Inside,
+        Kind::Twins,
+        Kind::Target,
+        Kind::OpensWith,
+        Kind::Extracted,
+    ];
+
+    fn bit(self) -> u16 {
+        self as u16
+    }
+}
+
 /// Which parts to ask for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Want {
-    pub locked_by: bool,
-    pub origin: bool,
-    pub signer: bool,
-    pub media: bool,
-    pub text: bool,
-    pub pages: bool,
-    pub inside: bool,
-    pub twins: bool,
-    pub target: bool,
-    pub opens_with: bool,
-    pub extracted: bool,
+    kinds: Bits,
     pub sums: SumsWant,
 }
 
 impl Probed {
+    /// Whether the answer for `kind` is in.
+    #[must_use]
+    pub fn knows(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::LockedBy => self.locked_by.is_some(),
+            Kind::Origin => self.origin.is_some(),
+            Kind::Signer => self.signer.is_some(),
+            Kind::Media => self.media.is_some(),
+            Kind::Text => self.text.is_some(),
+            Kind::Pages => self.pages.is_some(),
+            Kind::Inside => self.inside.is_some(),
+            Kind::Twins => self.twins.is_some(),
+            Kind::Target => self.target.is_some(),
+            Kind::OpensWith => self.opens_with.is_some(),
+            Kind::Extracted => self.extracted.is_some(),
+        }
+    }
+
     /// Takes in one answer. An `Inside` replaces the one before it: a walk reports as it goes.
     pub fn take(&mut self, part: Part) {
         match part {
@@ -141,21 +186,59 @@ impl Probed {
 }
 
 impl Want {
+    /// Just `kind`.
+    #[must_use]
+    pub fn of(kind: Kind) -> Want {
+        Want::default().with(kind)
+    }
+
+    /// Just the checksums `sums`.
+    #[must_use]
+    pub fn of_sums(sums: SumsWant) -> Want {
+        Want {
+            sums,
+            ..Want::default()
+        }
+    }
+
+    /// This, without any checksum.
+    #[must_use]
+    pub fn without_sums(self) -> Want {
+        Want {
+            sums: SumsWant::default(),
+            ..self
+        }
+    }
+
+    /// This and `kind`.
+    #[must_use]
+    pub fn with(self, kind: Kind) -> Want {
+        self.set(kind, true)
+    }
+
+    /// This with `kind` asked for (`on`) or not.
+    #[must_use]
+    pub fn set(self, kind: Kind, on: bool) -> Want {
+        Want {
+            kinds: self.kinds.set(kind.bit(), on),
+            ..self
+        }
+    }
+
+    /// Whether `kind` is asked for.
+    #[must_use]
+    pub fn has(self, kind: Kind) -> bool {
+        self.kinds.has(kind.bit())
+    }
+
     /// What is still to ask, given what `have` already holds.
     #[must_use]
     pub fn minus(self, have: &Probed) -> Want {
         Want {
-            locked_by: self.locked_by && have.locked_by.is_none(),
-            origin: self.origin && have.origin.is_none(),
-            signer: self.signer && have.signer.is_none(),
-            media: self.media && have.media.is_none(),
-            text: self.text && have.text.is_none(),
-            pages: self.pages && have.pages.is_none(),
-            inside: self.inside && have.inside.is_none(),
-            twins: self.twins && have.twins.is_none(),
-            target: self.target && have.target.is_none(),
-            opens_with: self.opens_with && have.opens_with.is_none(),
-            extracted: self.extracted && have.extracted.is_none(),
+            kinds: Kind::ALL
+                .into_iter()
+                .filter(|&kind| have.knows(kind))
+                .fold(self.kinds, |kinds, kind| kinds.set(kind.bit(), false)),
             sums: self.sums.minus(have.sums.as_ref()),
         }
     }
@@ -164,17 +247,7 @@ impl Want {
     #[must_use]
     pub fn without(self, asked: Want) -> Want {
         Want {
-            locked_by: self.locked_by && !asked.locked_by,
-            origin: self.origin && !asked.origin,
-            signer: self.signer && !asked.signer,
-            media: self.media && !asked.media,
-            text: self.text && !asked.text,
-            pages: self.pages && !asked.pages,
-            inside: self.inside && !asked.inside,
-            twins: self.twins && !asked.twins,
-            target: self.target && !asked.target,
-            opens_with: self.opens_with && !asked.opens_with,
-            extracted: self.extracted && !asked.extracted,
+            kinds: self.kinds.minus(asked.kinds),
             sums: self.sums.without(asked.sums),
         }
     }
@@ -183,17 +256,7 @@ impl Want {
     #[must_use]
     pub fn and(self, other: Want) -> Want {
         Want {
-            locked_by: self.locked_by || other.locked_by,
-            origin: self.origin || other.origin,
-            signer: self.signer || other.signer,
-            media: self.media || other.media,
-            text: self.text || other.text,
-            pages: self.pages || other.pages,
-            inside: self.inside || other.inside,
-            twins: self.twins || other.twins,
-            target: self.target || other.target,
-            opens_with: self.opens_with || other.opens_with,
-            extracted: self.extracted || other.extracted,
+            kinds: self.kinds.union(other.kinds),
             sums: self.sums.and(other.sums),
         }
     }
@@ -208,28 +271,14 @@ impl Want {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aware::Algo;
 
     fn everything() -> Want {
-        Want {
-            locked_by: true,
-            origin: true,
-            signer: true,
-            media: true,
-            text: true,
-            pages: true,
-            inside: true,
-            twins: true,
-            target: true,
-            opens_with: true,
-            extracted: true,
-            sums: SumsWant {
-                md5: true,
-                sha1: true,
-                sha256: true,
-                sha512: true,
-                blake3: true,
-            },
-        }
+        let kinds = Kind::ALL.into_iter().fold(Want::default(), Want::with);
+        let sums = [Algo::Md5, Algo::Sha1, Algo::Sha256, Algo::Sha512, Algo::Blake3]
+            .into_iter()
+            .fold(SumsWant::default(), SumsWant::with);
+        Want { sums, ..kinds }
     }
 
     #[test]
@@ -260,29 +309,19 @@ mod tests {
         probed.take(Part::Twins(Vec::new()));
         probed.take(Part::Text(Text { lines: 0, binary: true }));
         let left = everything().minus(&probed);
-        assert!(!left.twins && !left.text, "an empty answer is an answer");
-        assert!(left.origin && left.media);
+        assert!(
+            !left.has(Kind::Twins) && !left.has(Kind::Text),
+            "an empty answer is an answer"
+        );
+        assert!(left.has(Kind::Origin) && left.has(Kind::Media));
     }
 
     #[test]
     fn wants_add_up_and_take_away() {
-        let media = Want {
-            media: true,
-            ..Want::default()
-        };
-        let text = Want {
-            text: true,
-            ..Want::default()
-        };
+        let media = Want::of(Kind::Media);
+        let text = Want::of(Kind::Text);
         assert!(Want::default().is_empty() && !media.is_empty());
-        assert_eq!(
-            media.and(text),
-            Want {
-                media: true,
-                text: true,
-                ..Want::default()
-            }
-        );
+        assert_eq!(media.and(text), Want::of(Kind::Media).with(Kind::Text));
         assert_eq!(media.and(text).without(media), text);
         assert!(media.without(media).is_empty());
     }

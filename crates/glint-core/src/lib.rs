@@ -68,6 +68,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{State, Window};
 use glint_model::cut::Cut;
 use glint_model::num::nearest_f64;
+use glint_model::store::MatchOptions;
 use proc::{Lanes, Slot};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
@@ -339,9 +340,7 @@ pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
 pub struct TextSearch {
     pub query: String,
     pub path: String,
-    pub case_sensitive: bool,
-    pub whole_word: bool,
-    pub regex: bool,
+    pub matching: MatchOptions,
     pub exclusions: Vec<String>,
     /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
     pub everything: bool,
@@ -355,28 +354,28 @@ pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
         .map(String::from)
         .into();
     args.push(
-        if search.case_sensitive {
+        if search.matching.case_sensitive {
             "--case-sensitive"
         } else {
             "--smart-case"
         }
         .into(),
     );
-    if search.whole_word {
+    if search.matching.whole_word {
         args.push("--word-regexp".into());
     }
     let mut query = search.query.clone();
     if query.contains('\n') {
         args.extend(["--multiline".into(), "--multiline-dotall".into()]);
         // Textareas normalize to \n but files may use \r\n, so literal searches match both.
-        if !search.regex {
+        if !search.matching.regex {
             let escaped: String = query
                 .chars()
                 .flat_map(|c| ".*+?^${}()|[]\\".contains(c).then_some('\\').into_iter().chain([c]))
                 .collect();
             query = escaped.replace('\n', "\\r?\\n");
         }
-    } else if !search.regex {
+    } else if !search.matching.regex {
         args.push("--fixed-strings".into());
     }
     if search.everything {

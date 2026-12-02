@@ -98,14 +98,14 @@ impl Prefs {
             list: ListPrefs {
                 folders_first: settings.folders_first,
                 show_hidden: settings.show_hidden,
-                per_folder_views: settings.per_folder_views,
+                per_folder_views: settings.folder.per_folder_views,
                 group_by: settings.group_by,
                 sort: settings.sort,
             },
             list_columns: settings.list_columns.clone(),
-            restore_tabs: settings.restore_tabs,
+            restore_tabs: settings.startup.restore_tabs,
             start_folder: settings.start_folder,
-            copy_queue: settings.copy_queue,
+            copy_queue: settings.file_ops.copy_queue,
             find: FindPrefs {
                 respect_ignore: settings.find_respect_ignore,
                 exclusions: settings.find_exclusions.clone(),
@@ -114,8 +114,8 @@ impl Prefs {
             inside_exclusions: settings.exclusions.clone(),
             inside_max_results: settings.max_results,
             compare: ComparePrefs {
-                subfolders: settings.compare_subfolders,
-                contents: settings.compare_contents,
+                subfolders: settings.compare.subfolders,
+                contents: settings.compare.contents,
             },
         }
     }
@@ -136,6 +136,27 @@ impl Prefs {
     }
 }
 
+/// Whether the window shows two panes, and what is drawn across them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DualView {
+    /// Two panes are on screen (the right one keeps its tabs while hidden).
+    pub shown: bool,
+    /// Highlights unique, newer, older and size-different items across the two dual panes (compare part).
+    pub compare: bool,
+    /// When comparing panes, hides identical items (compare part).
+    pub diff_only: bool,
+}
+
+/// The steps of starting up, each done once.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Startup {
+    /// `init_explorer` has been called (it runs once).
+    pub(super) initialized: bool,
+    /// The session is saved only once start-up has restored it, so starting can't overwrite it.
+    pub(super) restored: bool,
+    pub(super) first_painted: bool,
+}
+
 /// Everything about what Glint is showing: one or two panes of tabs, the drives and the well-known folders.
 ///
 /// **How views use it.** Keep the `Entity<Explorer>` (from [`super::explorer`]) and
@@ -152,11 +173,8 @@ pub struct Explorer {
     /// One pane, or two (the right one keeps its tabs while hidden). Never empty.
     pub(super) panes: Vec<Pane>,
     pub(super) active_pane: usize,
-    pub(super) dual: bool,
-    /// Highlights unique, newer, older and size-different items across the two dual panes (compare part).
-    pub compare_panes: bool,
-    /// When comparing panes, hides identical items (compare part).
-    pub diff_only: bool,
+    /// Dual-pane view, and the comparison drawn across its panes.
+    pub dual_view: DualView,
     pub(super) drives: Arc<[Drive]>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
@@ -175,20 +193,17 @@ pub struct Explorer {
     pub(super) opened_from: Option<(TabId, TabId)>,
     pub(super) tab_seq: u32,
     pub(super) memory: Memory,
-    /// The session is saved only once start-up has restored it, so starting can't overwrite it.
-    pub(super) restored: bool,
     pub(super) watching: String,
     pub(super) hinted: String,
     pub(super) hint_task: Option<Task<()>>,
     pub(super) reported_folder: String,
-    pub(super) first_painted: bool,
     pub(super) prefetched: HashMap<String, super::nav::PrefetchEntry>,
     /// Moves on whenever `prefetched` changes in a way [`Explorer::peeks`] would show (a folder read ahead, its
     /// listing arriving, one taken or let go), so a view can tell that what it drew from them still stands.
     pub(super) prefetch_gen: u64,
     pub(super) hover_task: Option<Task<()>>,
-    /// `init_explorer` has been called (it runs once).
-    pub(super) initialized: bool,
+    /// Which steps of starting up are done.
+    pub(super) startup: Startup,
     /// The file operations' state: cut items, Undo, slow work, the copy queue, the New menu.
     pub(super) ops: OpsState,
     /// The searches by name: running ones, their numbering and where instant search stands.
@@ -226,9 +241,7 @@ impl Explorer {
                 active: first,
             }],
             active_pane: 0,
-            dual: false,
-            compare_panes: false,
-            diff_only: false,
+            dual_view: DualView::default(),
             drives: Arc::from(Vec::new()),
             known: Arc::from(Vec::new()),
             known_reading: None,
@@ -241,16 +254,14 @@ impl Explorer {
             opened_from: None,
             tab_seq: 1,
             memory: Memory::new(),
-            restored: false,
             watching: String::new(),
             hinted: String::new(),
             hint_task: None,
             reported_folder: String::new(),
-            first_painted: false,
             prefetched: HashMap::new(),
             prefetch_gen: 0,
             hover_task: None,
-            initialized: false,
+            startup: Startup::default(),
             ops: OpsState::new(),
             searching: Searching::default(),
             archives: ArchiveState::default(),
@@ -293,7 +304,7 @@ impl Explorer {
 
     /// The panes on screen: the left one, and the right one in dual-pane view.
     pub fn shown_panes(&self) -> &[Pane] {
-        if self.dual {
+        if self.dual_view.shown {
             &self.panes
         } else {
             self.panes.get(..1).unwrap_or(&[])
@@ -322,7 +333,7 @@ impl Explorer {
 
     /// Dual-pane view is on.
     pub fn is_dual(&self) -> bool {
-        self.dual
+        self.dual_view.shown
     }
 
     /// The active tab's folder, or This PC.

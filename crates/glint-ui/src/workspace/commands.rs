@@ -459,7 +459,10 @@ impl Workspace {
     /// Executes a contextual file-on-file drop recipe ("File Lego").
     fn run_file_lego(recipe: glint_model::file_lego::LegoRecipe, window: &mut Window, cx: &mut App) {
         use glint_model::file_lego::LegoAction;
-        haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
+        haptics::trigger(
+            HapticCue::BasketSnap,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
         match recipe.action {
             LegoAction::CompareFiles { left, right } => {
                 dialogs::compare_files::open(window, cx, left, right);
@@ -488,7 +491,7 @@ impl Workspace {
                                 if check.matched {
                                     haptics::trigger(
                                         HapticCue::ChecksumMatch,
-                                        state::try_settings(cx).is_none_or(|s| s.haptics),
+                                        state::try_settings(cx).is_none_or(|s| s.app.haptics),
                                     );
                                 }
                                 let note = if check.matched {
@@ -626,7 +629,10 @@ impl Workspace {
 
     /// Puts `paths` in the basket, with a snap under the finger.
     fn add_to_basket(paths: &[String], cx: &mut Context<Self>) {
-        haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
+        haptics::trigger(
+            HapticCue::BasketSnap,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
         Self::explorer(cx, |e, cx| e.add_to_basket(paths.to_vec(), cx));
     }
 

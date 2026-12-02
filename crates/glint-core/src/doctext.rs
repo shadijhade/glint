@@ -11,6 +11,7 @@
 use crate::proc::Job;
 use crate::sheet::extension;
 use glint_model::num::usize_from_u64;
+use glint_model::store::MatchOptions;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -536,9 +537,7 @@ fn unescape_url(href: &str) -> String {
 pub struct DocSearch {
     pub query: String,
     pub path: String,
-    pub case_sensitive: bool,
-    pub whole_word: bool,
-    pub regex: bool,
+    pub matching: MatchOptions,
     pub exclusions: Vec<String>,
     pub everything: bool,
     /// Pictures too: their text, read by Windows' OCR (ocr.rs).
@@ -555,17 +554,17 @@ const NOTES: &[&str] = &["txt", "md", "markdown", "rst", "org", "adoc"];
 ///
 /// When the query isn't a valid regular expression, or is too large to compile.
 pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
-    let body = if search.regex {
+    let body = if search.matching.regex {
         search.query.clone()
     } else {
         regex::escape(&search.query)
     };
-    let body = if search.whole_word {
+    let body = if search.matching.whole_word {
         format!(r"\b(?:{body})\b")
     } else {
         body
     };
-    let insensitive = !search.case_sensitive && !search.query.chars().any(char::is_uppercase);
+    let insensitive = !search.matching.case_sensitive && !search.query.chars().any(char::is_uppercase);
     regex::RegexBuilder::new(&body)
         .case_insensitive(insensitive)
         .size_limit(16 << 20)
@@ -1193,9 +1192,11 @@ mod tests {
         let search = |query: &str, case_sensitive, whole_word, regex| DocSearch {
             query: query.into(),
             path: String::new(),
-            case_sensitive,
-            whole_word,
-            regex,
+            matching: MatchOptions {
+                case_sensitive,
+                whole_word,
+                regex,
+            },
             exclusions: vec![],
             everything: false,
             ocr: false,
@@ -1261,9 +1262,7 @@ mod tests {
         let plain = DocSearch {
             query: String::new(),
             path: String::new(),
-            case_sensitive: false,
-            whole_word: false,
-            regex: false,
+            matching: MatchOptions::default(),
             exclusions: vec![],
             everything: false,
             ocr: false,
@@ -1312,9 +1311,7 @@ mod tests {
         let request = |everything| DocSearch {
             query: String::new(),
             path: String::new(),
-            case_sensitive: false,
-            whole_word: false,
-            regex: false,
+            matching: MatchOptions::default(),
             exclusions: vec!["node_modules".into(), "*.pdf".into(), "skip.xlsx".into()],
             everything,
             ocr: false,

@@ -647,9 +647,11 @@ impl Source for CoreSource {
                 respect_ignore: options.respect_ignore,
                 exclude: options.exclude,
                 max_results: options.max_results,
-                fuzzy: options.matching.fuzzy,
-                rank: options.matching.rank,
-                marks: options.matching.marks,
+                index: glint_core::find::IndexOptions {
+                    fuzzy: options.matching.fuzzy,
+                    rank: options.matching.rank,
+                    marks: options.matching.marks,
+                },
             };
             glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(|e| e.to_string())
         });
@@ -685,9 +687,7 @@ impl Source for CoreSource {
                     let text = glint_core::TextSearch {
                         query: request.query,
                         path: request.path,
-                        case_sensitive: request.options.case_sensitive,
-                        whole_word: request.options.whole_word,
-                        regex: request.options.regex,
+                        matching: request.options.matching,
                         exclusions: request.exclusions,
                         everything: request.everything,
                     };
@@ -697,9 +697,7 @@ impl Source for CoreSource {
                     let docs = glint_core::doctext::DocSearch {
                         query: request.query,
                         path: request.path,
-                        case_sensitive: request.options.case_sensitive,
-                        whole_word: request.options.whole_word,
-                        regex: request.options.regex,
+                        matching: request.options.matching,
                         exclusions: request.exclusions,
                         everything: request.everything,
                         ocr: request.options.ocr,

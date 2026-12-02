@@ -567,7 +567,7 @@ fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, re
             apply_labels(&mut settings.labels, &plan.labels);
         }
         if follow {
-            settings.follow_xyplorer = true;
+            settings.app.follow_xyplorer = true;
         }
     });
     let paths: Vec<String> = report.befores.iter().map(|(path, _)| path.clone()).collect();
@@ -1840,14 +1840,14 @@ mod tests {
         let fake = Fake::of(plan("C:\\XY\\tag.dat", 5, two_items()));
         let mut rig = rig(cx, &fake, "C:\\XY\\tag.dat", false);
         assert!(rig.has("Keep following this file"));
-        let follows = |rig: &mut Rig| rig.visual.update(|_, cx| state::settings(cx).follow_xyplorer);
+        let follows = |rig: &mut Rig| rig.visual.update(|_, cx| state::settings(cx).app.follow_xyplorer);
         assert!(!follows(&mut rig), "off until chosen");
         rig.click("marks-import-follow");
         assert!(!follows(&mut rig), "choosing it does nothing yet");
         rig.click("marks-import-apply");
         let done = fake.clone();
         settle(&mut rig.visual, |cx| {
-            !done.applied().is_empty() && cx.update(|_, cx| state::settings(cx).follow_xyplorer)
+            !done.applied().is_empty() && cx.update(|_, cx| state::settings(cx).app.follow_xyplorer)
         });
     }
 

@@ -343,7 +343,10 @@ impl Workspace {
         anchor: Option<stage::Anchor>,
         cx: &mut Context<Self>,
     ) {
-        haptics::trigger(HapticCue::ZoomDetent, state::try_settings(cx).is_none_or(|s| s.haptics));
+        haptics::trigger(
+            HapticCue::ZoomDetent,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
         let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
         self.anchors[pane] = anchor;
         if to_grid {
@@ -376,7 +379,10 @@ impl Workspace {
 
     /// The zoom has nowhere to go in pane `pane`: its view gives a little about the pointer and comes back.
     pub(super) fn bump(&mut self, pane: usize, inward: bool, window: &Window, cx: &mut Context<Self>) {
-        haptics::trigger(HapticCue::BumpLimit, state::try_settings(cx).is_none_or(|s| s.haptics));
+        haptics::trigger(
+            HapticCue::BumpLimit,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
         self.cue(
             pane,
             stage::Plan::Bump {

@@ -40,7 +40,7 @@ impl FileExplorerRows {
     /// (available, menu, by default, Win+E), as last read.
     pub fn flags(&self) -> (bool, bool, bool, bool) {
         self.state.as_ref().map_or((false, false, false, false), |s| {
-            (s.available, s.menu, s.by_default, s.win_e)
+            (s.available, s.on.menu, s.on.by_default, s.on.win_e)
         })
     }
 

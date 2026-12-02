@@ -16,14 +16,21 @@ use std::io;
 pub struct Integration {
     /// Whether this copy can turn them on: the setup program or Scoop installed it.
     pub available: bool,
+    /// This copy is the Microsoft Store's, which Windows keeps out of File Explorer's settings.
+    pub store: bool,
+    /// What is on now.
+    pub on: Entries,
+}
+
+/// The three things File Explorer can do with Glint, each on or off.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Entries {
     /// "Open in Glint" is on File Explorer's menu.
     pub menu: bool,
     /// Double-clicking a folder opens it here.
     pub by_default: bool,
     /// Pressing Win+E opens Glint instead of File Explorer.
     pub win_e: bool,
-    /// This copy is the Microsoft Store's, which Windows keeps out of File Explorer's settings.
-    pub store: bool,
 }
 
 /// Why File Explorer's entries couldn't be changed.
@@ -94,7 +101,7 @@ pub fn folders_open_here() -> bool {
 }
 
 mod imp {
-    use super::{Error, Integration};
+    use super::{Entries, Error, Integration};
     use crate::host::AppHandle;
     use std::io;
     use std::path::{Path, PathBuf};
@@ -324,10 +331,12 @@ mod imp {
         let win_e = verbs.is_win_e();
         Integration {
             available: installed_exe().is_some(),
-            menu,
-            by_default,
-            win_e,
             store: crate::packaged(),
+            on: Entries {
+                menu,
+                by_default,
+                win_e,
+            },
         }
     }
 

@@ -188,17 +188,22 @@ fn identical_copies_are_looked_for_only_when_one_item_is_looked_at(cx: &mut Test
     {
         let calls = fake.calls.borrow();
         assert_eq!(calls[0].wants.len(), 200, "the rest is still asked about");
-        assert!(calls[0].wants.iter().all(|w| !w.twins && w.origin));
+        assert!(
+            calls[0]
+                .wants
+                .iter()
+                .all(|w| !w.has(Kind::Twins) && w.has(Kind::Origin))
+        );
     }
     // Two items are a selection too.
     look_ahead(cx, &world, &[a_file("p.bin"), a_file("q.bin")]);
-    assert!(fake.calls.borrow()[1].wants.iter().all(|w| !w.twins));
+    assert!(fake.calls.borrow()[1].wants.iter().all(|w| !w.has(Kind::Twins)));
     // One of them, alone, is asked for its twins: nothing was held back from it for good.
     look_ahead(cx, &world, &[a_file("p.bin")]);
     let calls = fake.calls.borrow();
     assert_eq!(calls.len(), 3);
     assert_eq!(calls[2].wants.len(), 1);
-    assert!(calls[2].wants[0].twins, "a single file gets its twins");
+    assert!(calls[2].wants[0].has(Kind::Twins), "a single file gets its twins");
 }
 
 #[gpui_kit::test]
@@ -209,7 +214,7 @@ fn a_look_for_now_takes_over_what_the_quiet_lane_has_not_answered_yet(cx: &mut T
     let entry = a_file("a.bin");
     look_ahead(cx, &world, std::slice::from_ref(&entry));
     let asked_quietly = fake.calls.borrow()[0].wants[0];
-    assert!(asked_quietly.origin && asked_quietly.locked_by);
+    assert!(asked_quietly.has(Kind::Origin) && asked_quietly.has(Kind::LockedBy));
     // The origin comes in; the rest is still on its way when the right-click arrives.
     fake.send(
         0,
@@ -228,7 +233,7 @@ fn a_look_for_now_takes_over_what_the_quiet_lane_has_not_answered_yet(cx: &mut T
     let calls = fake.calls.borrow();
     assert_eq!(calls[1].lane, Lane::Now);
     let promoted = calls[1].wants[0];
-    assert!(!promoted.origin, "what came in is not asked again");
+    assert!(!promoted.has(Kind::Origin), "what came in is not asked again");
     assert_eq!(
         promoted,
         asked_quietly.minus(&Probed {
@@ -366,15 +371,15 @@ fn what_was_asked_is_answered_when_every_part_came_in_or_the_run_ended(cx: &mut 
     let asked = fake.calls.borrow()[0].wants[0];
     let all = [
         (
-            asked.origin,
+            asked.has(Kind::Origin),
             Part::Origin(Origin {
                 host: String::new(),
                 blocked: false,
             }),
         ),
-        (asked.locked_by, Part::LockedBy(Vec::new())),
-        (asked.opens_with, Part::OpensWith("Notepad".into())),
-        (asked.twins, Part::Twins(Vec::new())),
+        (asked.has(Kind::LockedBy), Part::LockedBy(Vec::new())),
+        (asked.has(Kind::OpensWith), Part::OpensWith("Notepad".into())),
+        (asked.has(Kind::Twins), Part::Twins(Vec::new())),
     ];
     let parts: Vec<Part> = all
         .into_iter()
@@ -620,17 +625,19 @@ fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
     let docs = folder("C:\\x", "docs");
     let start = Instant::now();
     let first = cache.plan(&docs, start, SumsWant::default());
-    assert!(first.inside);
+    assert!(first.has(Kind::Inside));
     cache.asking(&docs, first, start);
     assert!(cache.take("C:\\x\\docs", Part::Pages(1)));
     assert!(
         !cache
             .plan(&docs, start + Duration::from_secs(5), SumsWant::default())
-            .inside,
+            .has(Kind::Inside),
         "asked a moment ago"
     );
     assert!(
-        cache.plan(&docs, start + INSIDE_FRESH, SumsWant::default()).inside,
+        cache
+            .plan(&docs, start + INSIDE_FRESH, SumsWant::default())
+            .has(Kind::Inside),
         "old enough to ask again"
     );
     assert!(cache.probed(&docs).is_some(), "the old answer stays meanwhile");
@@ -857,8 +864,12 @@ fn a_checksum_on_the_clipboard_has_the_one_selected_file_checked_on_the_quiet_la
         let call = calls.last().expect("a call");
         assert_eq!(call.lane, Lane::Quiet);
         assert_eq!(call.wants.len(), 1);
-        assert!(call.wants[0].sums.sha256 && call.wants[0].sums.blake3 && !call.wants[0].sums.sha512);
-        assert!(!call.wants[0].origin, "only what wasn't asked about before");
+        assert!(
+            call.wants[0].sums.has(Algo::Sha256)
+                && call.wants[0].sums.has(Algo::Blake3)
+                && !call.wants[0].sums.has(Algo::Sha512)
+        );
+        assert!(!call.wants[0].has(Kind::Origin), "only what wasn't asked about before");
     }
     // Its checksums come in, and the file agrees.
     let call = fake.asked() - 1;
@@ -931,22 +942,10 @@ fn a_copied_md5_or_sha1_has_the_file_read_for_that_one_checksum(cx: &mut TestApp
     let sums_of_last = |fake: &Fake| fake.calls.borrow().last().expect("a call").wants[0].sums;
     copy_text(&mut visual, &fake, "d41d8cd98f00b204e9800998ecf8427e");
     look_ahead(cx, &world, &[a_file("m.bin")]);
-    assert_eq!(
-        sums_of_last(&fake),
-        SumsWant {
-            md5: true,
-            ..SumsWant::default()
-        }
-    );
+    assert_eq!(sums_of_last(&fake), SumsWant::of(Algo::Md5));
     copy_text(&mut visual, &fake, "da39a3ee5e6b4b0d3255bfef95601890afd80709");
     look_ahead(cx, &world, &[a_file("n.bin")]);
-    assert_eq!(
-        sums_of_last(&fake),
-        SumsWant {
-            sha1: true,
-            ..SumsWant::default()
-        }
-    );
+    assert_eq!(sums_of_last(&fake), SumsWant::of(Algo::Sha1));
 }
 
 #[gpui_kit::test]
@@ -962,7 +961,7 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
     let wants = fake.calls.borrow().last().expect("a call").wants[0];
     // Everything but the checksums comes in.
     let call = fake.asked() - 1;
-    if wants.origin {
+    if wants.has(Kind::Origin) {
         fake.send(
             call,
             "C:\\x\\a.bin",
@@ -972,13 +971,13 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
             }),
         );
     }
-    if wants.locked_by {
+    if wants.has(Kind::LockedBy) {
         fake.send(call, "C:\\x\\a.bin", Part::LockedBy(Vec::new()));
     }
-    if wants.opens_with {
+    if wants.has(Kind::OpensWith) {
         fake.send(call, "C:\\x\\a.bin", Part::OpensWith("Notepad".into()));
     }
-    if wants.twins {
+    if wants.has(Kind::Twins) {
         fake.send(call, "C:\\x\\a.bin", Part::Twins(Vec::new()));
     }
     visual.run_until_parked();

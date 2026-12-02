@@ -163,9 +163,11 @@ impl Source for CoreSource {
                 respect_ignore: false,
                 exclude: options.exclude,
                 max_results: Some(ASKED),
-                fuzzy: true,
-                rank: true,
-                marks: false,
+                index: glint_core::find::IndexOptions {
+                    fuzzy: true,
+                    rank: true,
+                    marks: false,
+                },
             };
             glint_core::find::find_files(&state, roots, query, options, channel, LANE.to_string())
                 .map_err(|e| e.to_string())

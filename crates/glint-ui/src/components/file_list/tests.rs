@@ -63,7 +63,7 @@ fn open_setting(
     list_thumbnails: bool,
 ) -> Ui {
     cx.update(testing::init);
-    cx.update(|cx| state::update(cx, |settings| settings.list_thumbnails = list_thumbnails));
+    cx.update(|cx| state::update(cx, |settings| settings.preview.list_thumbnails = list_thumbnails));
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     if let Some(pictures) = pictures {
         cx.update(|cx| {

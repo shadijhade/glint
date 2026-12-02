@@ -171,7 +171,9 @@ fn ctrl_shift_m_opens_a_second_pane_and_marks_both_panes(cx: &mut TestAppContext
     two_folders(&h, cx);
     assert!(answer(&h, cx, 0).is_none(), "nothing is compared in one pane");
     h.run(cx, Explorer::toggle_compare_panes);
-    h.read(cx, |e| assert!(e.is_dual() && e.compare_panes && !e.diff_only));
+    h.read(cx, |e| {
+        assert!(e.is_dual() && e.dual_view.compare && !e.dual_view.diff_only);
+    });
     // The new pane starts on the folder you're in: nothing is compared with itself.
     assert!(answer(&h, cx, 0).is_none(), "the same folder in both panes");
     assert!(h.go(cx, R));
@@ -203,13 +205,16 @@ fn the_flag_toggles_in_two_panes_and_takes_the_marks_with_it(cx: &mut TestAppCon
     assert_eq!(names(&h, cx, 1).len(), 2);
     h.run(cx, Explorer::toggle_compare_panes);
     h.read(cx, |e| {
-        assert!(!e.compare_panes && !e.diff_only, "turning it off shows everything");
+        assert!(
+            !e.dual_view.compare && !e.dual_view.diff_only,
+            "turning it off shows everything"
+        );
     });
     assert!(answer(&h, cx, 1).is_none());
     assert_eq!(names(&h, cx, 1).len(), 3);
     // On again: starts with every item shown.
     h.run(cx, Explorer::toggle_compare_panes);
-    h.read(cx, |e| assert!(e.compare_panes && !e.diff_only));
+    h.read(cx, |e| assert!(e.dual_view.compare && !e.dual_view.diff_only));
     assert!(answer(&h, cx, 1).is_some());
 }
 
@@ -288,12 +293,12 @@ fn leaving_two_panes_ends_the_comparison_and_the_same_folder_twice_has_none(cx: 
     h.run(cx, Explorer::toggle_diff_only);
     assert_eq!(names(&h, cx, 1).len(), 2);
     h.run(cx, Explorer::toggle_dual);
-    h.read(cx, |e| assert!(!e.compare_panes && !e.diff_only));
+    h.read(cx, |e| assert!(!e.dual_view.compare && !e.dual_view.diff_only));
     assert!(answer(&h, cx, 0).is_none());
     assert_eq!(names(&h, cx, 0).len(), 3, "the left pane has all of its items again");
     // Both panes on one folder: nothing to compare.
     h.run(cx, Explorer::toggle_compare_panes);
-    h.read(cx, |e| assert!(e.is_dual() && e.compare_panes));
+    h.read(cx, |e| assert!(e.is_dual() && e.dual_view.compare));
     assert!(answer(&h, cx, 0).is_some(), "the panes are on two folders again");
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     assert!(h.go(cx, R));
@@ -324,7 +329,7 @@ fn comparing_with_a_previous_version_puts_it_on_the_right_and_compares(cx: &mut 
     two_folders(&h, cx);
     h.task(cx, |e, cx| e.compare_with_version(L, R, cx));
     h.read(cx, |e| {
-        assert!(e.is_dual() && e.compare_panes && !e.diff_only);
+        assert!(e.is_dual() && e.dual_view.compare && !e.dual_view.diff_only);
         assert_eq!(e.active_pane(), 1);
     });
     assert_eq!(
@@ -407,8 +412,8 @@ fn answer_for_two_folders() -> DeepAnswer {
 fn options(cx: &mut TestAppContext, subfolders: bool, contents: bool) {
     cx.update(|cx| {
         crate::state::update(cx, |settings| {
-            settings.compare_subfolders = subfolders;
-            settings.compare_contents = contents;
+            settings.compare.subfolders = subfolders;
+            settings.compare.contents = contents;
         });
     });
     cx.run_until_parked();

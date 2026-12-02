@@ -43,7 +43,10 @@ thread_local! {
 pub(crate) fn snap(cx: &App) {
     #[cfg(test)]
     SNAPS.with(|snaps| snaps.set(snaps.get() + 1));
-    haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
+    haptics::trigger(
+        HapticCue::BasketSnap,
+        state::try_settings(cx).is_none_or(|s| s.app.haptics),
+    );
 }
 
 /// What the pill says: the recipe's verb and the name of what it fills, or its own summary where it fills nothing

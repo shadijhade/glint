@@ -108,5 +108,5 @@ fn diff_only_with_nothing_different_says_so_and_a_button_shows_the_identical_ite
         .update(|window, cx| window.click("file-grid-show-identical", cx));
     env.settle(|env| env.tile_names().len() == 4);
     assert!(!env.has_label("No differences in this pane"));
-    assert!(!env.explorer.read_with(&env.visual, |e, _| e.diff_only));
+    assert!(!env.explorer.read_with(&env.visual, |e, _| e.dual_view.diff_only));
 }

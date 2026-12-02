@@ -790,7 +790,7 @@ impl FileList {
         let settings = state::settings(cx);
         // The sizes "Folder sizes" measured for this folder; a search's results come from many.
         let sizes = explorer.size_run(&tab.path).filter(|_| plain);
-        let own_view = settings.per_folder_views
+        let own_view = settings.folder.per_folder_views
             && plain
             && tab.path != THIS_PC
             && explorer.memory().folder_view(&tab.path).is_some();
@@ -835,7 +835,7 @@ impl FileList {
                 .filter(|_| plain)
                 .map(|comparison| Diffs {
                     comparison,
-                    only: explorer.diff_only,
+                    only: explorer.dual_view.diff_only,
                 }),
         })
     }
@@ -858,7 +858,7 @@ impl FileList {
         // The folder changed under this tab: what its thumbnails waited for is dropped, and the burst is
         // timed from here.
         self.thumbs_shown.set(0);
-        if state::settings(cx).list_thumbnails {
+        if state::settings(cx).preview.list_thumbnails {
             let (lane, place) = (view.id.to_string(), view.place.clone());
             self.thumbs.update(cx, |thumbs, cx| {
                 thumbs.forget_lane(&lane, cx);
@@ -1611,7 +1611,7 @@ impl FileList {
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
         let lines = layout_rows::line_count(&view.rows);
-        let thumbnails = state::settings(cx).list_thumbnails;
+        let thumbnails = state::settings(cx).preview.list_thumbnails;
         let peeks = self.peeks.read(explorer);
         // The rows' pictures on their way from the grid's tiles: drawn again each frame until they are in.
         let morph = self.morph.take().and_then(|morph| {

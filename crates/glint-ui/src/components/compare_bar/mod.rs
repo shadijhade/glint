@@ -181,7 +181,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
         return Bar::Hidden;
     };
     let pair = cross_pair(explorer, pane);
-    if !explorer.compare_panes {
+    if !explorer.dual_view.compare {
         return match pair {
             Some(pair) if explorer.active_pane() == pane => Bar::Pair(pair),
             _ => Bar::Hidden,
@@ -220,7 +220,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
             deep: deep.is_some(),
             other_writable,
         },
-        diff_only: explorer.diff_only,
+        diff_only: explorer.dual_view.diff_only,
     })
 }
 
@@ -239,8 +239,8 @@ impl Options {
     fn read(diff_only: bool, cx: &App) -> Options {
         match cx.try_global::<UiState>() {
             Some(ui) => Options {
-                subfolders: ui.settings.compare_subfolders,
-                contents: ui.settings.compare_contents,
+                subfolders: ui.settings.compare.subfolders,
+                contents: ui.settings.compare.contents,
                 diff_only,
                 exclusions: ui.settings.find_exclusions.clone(),
             },
@@ -521,7 +521,7 @@ impl CompareBar {
             return;
         }
         self.close_menu(false, window, cx);
-        let diff_only = self.explorer.read(cx).diff_only;
+        let diff_only = self.explorer.read(cx).dual_view.diff_only;
         let nodes = options_menu(&Options::read(diff_only, cx));
         let rtl = i18n::is_rtl();
         // Under the button, at its start edge: the menu opens toward the end (toward the start in Arabic).
@@ -598,10 +598,10 @@ impl CompareBar {
     fn pick(&mut self, pick: Pick, cx: &mut Context<Self>) {
         match pick {
             Pick::Subfolders if cx.has_global::<UiState>() => state::update(cx, |settings| {
-                settings.compare_subfolders = !settings.compare_subfolders;
+                settings.compare.subfolders = !settings.compare.subfolders;
             }),
             Pick::Contents if cx.has_global::<UiState>() => {
-                state::update(cx, |settings| settings.compare_contents = !settings.compare_contents);
+                state::update(cx, |settings| settings.compare.contents = !settings.compare.contents);
             }
             Pick::DiffOnly => self.explorer.update(cx, Explorer::toggle_diff_only),
             Pick::Subfolders | Pick::Contents => {}

@@ -238,27 +238,27 @@ impl Explorer {
     /// Ctrl+Shift+M: compare the two panes, or stop. In one pane it opens the second pane (on the folder you're in)
     /// with the comparison on. Turning it on or off starts with every item shown.
     pub fn toggle_compare_panes(&mut self, cx: &mut Context<Self>) {
-        if self.dual {
-            self.compare_panes = !self.compare_panes;
+        if self.dual_view.shown {
+            self.dual_view.compare = !self.dual_view.compare;
         } else {
             self.toggle_dual(cx);
-            self.compare_panes = true;
+            self.dual_view.compare = true;
         }
-        self.diff_only = false;
+        self.dual_view.diff_only = false;
         self.settle_comparison(cx);
     }
 
     /// "Show only the differences" in the compare bar, and "Show identical items" in the empty
     /// state.
     pub fn toggle_diff_only(&mut self, cx: &mut Context<Self>) {
-        self.diff_only = !self.diff_only;
+        self.dual_view.diff_only = !self.dual_view.diff_only;
         self.settle_comparison(cx);
     }
 
     /// Previous versions' Compare for a folder: two panes, `now` on the left and `then` on the right, compared. The
     /// second navigation happens once the first folder is in.
     pub fn compare_with_version(&mut self, now: &str, then: &str, cx: &mut Context<Self>) -> gpui_kit::Task<()> {
-        if !self.dual {
+        if !self.dual_view.shown {
             self.toggle_dual(cx);
         }
         let panes: Vec<TabId> = self.panes.iter().map(|p| p.active).collect();
@@ -290,8 +290,8 @@ impl Explorer {
                 }
             }
             this.update(cx, |this, cx| {
-                this.compare_panes = true;
-                this.diff_only = false;
+                this.dual_view.compare = true;
+                this.dual_view.diff_only = false;
                 this.active_pane = 1.min(this.panes.len().saturating_sub(1));
                 this.settle_comparison(cx);
             })
@@ -302,7 +302,7 @@ impl Explorer {
     /// How the items of `tab` differ from the other pane's: the answer for the tab on screen in a pane while the
     /// panes are being compared; `None` otherwise (and when the answer isn't in yet).
     pub fn comparison_of(&self, tab: TabId) -> Option<Arc<Comparison>> {
-        if !(self.dual && self.compare_panes) {
+        if !(self.dual_view.shown && self.dual_view.compare) {
             return None;
         }
         let pane = self.pane_of(tab)?;
@@ -312,12 +312,12 @@ impl Explorer {
 
     /// The comparison a tab's rows are filtered by: the answer, while "diff only" is on.
     pub(super) fn diff_filter(&self, tab: TabId) -> Option<RowDiffs> {
-        if !self.diff_only {
+        if !self.dual_view.diff_only {
             return None;
         }
         let pane = self.pane_of(tab)?;
         let compared = self.compare.panes.get(pane)?.as_ref().filter(|c| c.tab == tab)?;
-        (self.dual && self.compare_panes).then(|| RowDiffs {
+        (self.dual_view.shown && self.dual_view.compare).then(|| RowDiffs {
             version: compared.version,
             comparison: compared.comparison.clone(),
         })
@@ -335,7 +335,7 @@ impl Explorer {
     /// Makes the comparison again if anything it is made from changed. Called by `changed`; cheap when nothing did.
     pub(super) fn refresh_comparison(&mut self, cx: &mut Context<Self>) {
         let _span = crate::perf::span("refresh comparison");
-        if !(self.dual && self.compare_panes) {
+        if !(self.dual_view.shown && self.dual_view.compare) {
             self.stop_deep();
             self.clear_comparison(cx);
             return;
@@ -464,7 +464,7 @@ impl Explorer {
                 }
             });
         }
-        if self.diff_only {
+        if self.dual_view.diff_only {
             touched.sort();
             touched.dedup();
             for tab in touched {

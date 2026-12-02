@@ -4,7 +4,7 @@
 //! to let go of. [`super::Aware`] drives it. Everything takes the time as an argument so a test can say what
 //! "thirty seconds later" is.
 
-use glint_model::aware::{Part, Probed, SumsWant, Want, want_for};
+use glint_model::aware::{Kind, Part, Probed, SumsWant, Want, want_for};
 use glint_model::entries::FileEntry;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -62,13 +62,13 @@ impl Cache {
         let Some(kept) = self.kept.get(&id) else {
             return wanted;
         };
-        let mut left = wanted.minus(&kept.probed).without(kept.asked);
-        left.inside = wanted.inside
+        let left = wanted.minus(&kept.probed).without(kept.asked);
+        let inside_due = wanted.has(Kind::Inside)
             && match kept.inside_at {
                 Some(at) => now.saturating_duration_since(at) >= INSIDE_FRESH,
-                None => !kept.asked.inside,
+                None => !kept.asked.has(Kind::Inside),
             };
-        left
+        left.set(Kind::Inside, inside_due)
     }
 
     /// Notes that `want` is being asked about `entry` now.
@@ -84,7 +84,7 @@ impl Cache {
             tick,
         });
         kept.asked = kept.asked.and(want);
-        if want.inside {
+        if want.has(Kind::Inside) {
             kept.inside_at = Some(now);
         }
         kept.tick = tick;
