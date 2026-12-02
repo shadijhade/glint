@@ -314,11 +314,7 @@ impl BasketDrawer {
     }
 
     /// Batch rename.
-    #[expect(
-        clippy::unused_self,
-        reason = "the job buttons run every job as a method of the drawer, with the drawer as its first argument"
-    )]
-    pub fn rename(&mut self, cx: &mut Context<Self>) {
+    pub fn rename(cx: &mut Context<Self>) {
         Self::job(MenuEvent::BasketRename, cx);
     }
 
@@ -330,11 +326,7 @@ impl BasketDrawer {
     }
 
     /// Zip.
-    #[expect(
-        clippy::unused_self,
-        reason = "the job buttons run every job as a method of the drawer, with the drawer as its first argument"
-    )]
-    pub fn zip(&mut self, cx: &mut Context<Self>) {
+    pub fn zip(cx: &mut Context<Self>) {
         Self::job(MenuEvent::BasketZip, cx);
     }
 
@@ -634,7 +626,7 @@ impl BasketDrawer {
                 t!("Batch rename"),
                 None,
                 cx,
-                BasketDrawer::rename,
+                |_, cx| Self::rename(cx),
             ))
             .child(Self::job_button(
                 "basket-compare",
@@ -650,9 +642,7 @@ impl BasketDrawer {
                 t!("Zip"),
                 None,
                 cx,
-                |this, cx| {
-                    this.zip(cx);
-                },
+                |_, cx| Self::zip(cx),
             ))
             .child(Self::job_button(
                 "basket-move",

@@ -1365,7 +1365,7 @@ mod tests {
 
     #[test]
     fn a_secondary_window_brings_up_none_of_the_main_windows_services() {
-        assert!(services(true).is_empty());
+        assert_eq!(services(true), &[]);
         assert_eq!(services(false), Service::ALL, "the main window has every one");
     }
 

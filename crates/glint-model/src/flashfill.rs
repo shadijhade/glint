@@ -455,7 +455,7 @@ impl StemSearch<'_> {
         }
     }
 
-    /// Contiguous multi-token spans `[s..=e]` (e.g. "New_York" -> "New York" or "New-York").
+    /// Contiguous multi-token spans `[s..=e]` (e.g. `New_York` to `New York` or `New-York`).
     fn span_transitions(&self, pos_idx: usize, rest: &str, out: &mut Vec<Transition>) {
         let tok_len = self.parsed_from.tokens.len();
         for s in 0..tok_len {

@@ -10,6 +10,7 @@
 //! i18n catalog for the given `Language`, and so do [`plural`]'s counts.
 
 use crate::cut::Cut;
+use crate::num::saturating_u64;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -46,12 +47,9 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     }
     // The size as a float would hold it (whole, and exact below 2^53). Its value in a unit is that over a power of two,
     // which a float divides exactly, so integers give the same answers without rounding errors.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a whole float from 0 to 2^64 fits a u128"
-    )]
-    let whole = bytes as f64 as u128;
+    let held = bytes as f64;
+    // Only the largest sizes round up to 2^64, which a `u64` can't hold.
+    let whole = u128::from(saturating_u64(held)) + u128::from(held >= 18_446_744_073_709_551_616.0);
     let mut unit = 1;
     let mut shift = 10;
     while unit < UNITS.len() - 1 && whole >> (shift + 10) != 0 {
@@ -141,11 +139,14 @@ pub fn format_duration(ms: f64) -> String {
 
 /// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
 /// alone rounds it to the even digit.
-#[expect(clippy::float_cmp, reason = "`half` is a power of two, so the remainder is exact")]
 pub fn fixed(x: f64, digits: usize) -> String {
     // Only the odd multiples of this are exactly halfway between two answers.
     let half = 0.5f64.powi(i32::try_from(digits).unwrap_or(i32::MAX).saturating_add(1));
-    let x = if (x / half) % 2.0 == 1.0 { x.next_up() } else { x };
+    let x = if ((x / half) % 2.0).total_cmp(&1.0).is_eq() {
+        x.next_up()
+    } else {
+        x
+    };
     format!("{x:.digits$}")
 }
 
@@ -312,8 +313,7 @@ fn format_date_with_today_cached(
     let Some(date) = local_datetime(ms) else {
         return String::new();
     };
-    #[expect(clippy::cast_possible_truncation, reason = "at most 23 * 60 + 59")]
-    let minute_of_day = (date.hour() * 60 + date.minute()) as u16;
+    let minute_of_day = u16::try_from(date.hour() * 60 + date.minute()).unwrap_or(u16::MAX);
     let time = cache
         .times
         .entry(minute_of_day)

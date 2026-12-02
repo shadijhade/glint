@@ -11,8 +11,6 @@
 //! `snapshot`) deny `clippy::indexing_slicing`. They read that data with `get` and the helpers in `le`, which
 //! return `None` when an offset or length is out of bounds.
 
-#![cfg_attr(test, allow(clippy::string_slice))]
-
 /// What the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
 pub mod fuzzing;

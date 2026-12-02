@@ -11,6 +11,7 @@
 //! row's first word is on its right; and the hit testing (`index_for_position`,
 //! `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
 
+use glint_model::cut::Cut as _;
 use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, WrappedLine, point, px};
 use std::sync::OnceLock;
 
@@ -82,14 +83,14 @@ struct Shaped {
 
 impl Shaped {
     fn row_text(&self, row: &Row) -> &'static str {
-        &self.text[row.start..row.end]
+        self.text.cut(row.start..row.end)
     }
 
     /// The glyphs of a row that show something: the spaces that hang at the end of a row have no width.
     fn content<'a>(&self, row: &'a Row) -> Vec<&'a Glyph> {
         row.glyphs
             .iter()
-            .filter(|glyph| !self.text[glyph.index..].starts_with(' '))
+            .filter(|glyph| !self.text.cut(glyph.index..).starts_with(' '))
             .collect()
     }
 }
@@ -336,7 +337,7 @@ fn paragraphs() -> &'static Paragraphs {
 /// A row never starts inside a word: the text before it ends in a space (or a hyphen).
 fn assert_breaks_between_words(shaped: &Shaped) {
     for row in &shaped.rows[1..] {
-        let before = shaped.text[..row.start].chars().next_back().unwrap();
+        let before = shaped.text.cut(..row.start).chars().next_back().unwrap();
         assert!(
             before == ' ' || before == '-',
             "row {:?} starts inside a word (after {before:?}) in {:?}",
@@ -538,7 +539,7 @@ fn a_mixed_arabic_and_english_paragraph_wraps_between_words() {
         assert!(x_of(english) > x_of(after), "{:?}", shaped.row_text(row));
     }
     // And the Latin letters of a word run left to right.
-    let word = &shaped.text[english..english + "English".len()];
+    let word = shaped.text.cut(english..english + "English".len());
     let xs: Vec<f32> = (english..english + word.len())
         .filter_map(|index| {
             shaped
@@ -605,7 +606,7 @@ fn an_english_paragraph_wraps_exactly_as_before() {
             end_x - first_x(pair[0].start) > shaped.wrap_width,
             "row {:?} had room for {:?}",
             shaped.row_text(&pair[0]),
-            &shaped.text[pair[1].start..next_word_end]
+            shaped.text.cut(pair[1].start..next_word_end)
         );
     }
 }
@@ -645,7 +646,7 @@ fn the_caret_is_where_the_text_is_drawn() {
             assert_eq!(y, row_ix as f32 * LINE_HEIGHT);
             // A row that starts with an Arabic letter starts at its right edge (one that starts with
             // an English word starts at the left edge of that word).
-            let first = shaped.text[row.start..].chars().next().unwrap();
+            let first = shaped.text.cut(row.start..).chars().next().unwrap();
             if ('\u{0600}'..='\u{06FF}').contains(&first) {
                 assert!(
                     (x - (row.right - row.left)).abs() < 1.5,
@@ -677,7 +678,9 @@ fn a_click_on_a_glyph_finds_its_character() {
                 shaped.text
             );
             // The closest caret to the middle of a glyph is one of its two edges.
-            let glyph_end = shaped.text[*glyph_index..]
+            let glyph_end = shaped
+                .text
+                .cut(*glyph_index..)
                 .chars()
                 .next()
                 .map_or(*glyph_index, |c| glyph_index + c.len_utf8());

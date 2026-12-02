@@ -448,15 +448,17 @@ impl DataTree {
     fn look_for_jaq(&mut self, cx: &mut Context<Self>) {
         if self.tools.is_none() {
             self.tools = (self.source.tools)(cx);
-            self.tools_watch
-                .hold(self.tools.as_ref().map(|tools| cx.observe(tools, Self::on_tools)));
+            self.tools_watch.hold(
+                self.tools
+                    .as_ref()
+                    .map(|tools| cx.observe(tools, |this, tools, cx| this.on_tools(&tools, cx))),
+            );
         }
     }
 
     /// The tools were looked for, or jaq is being installed. Once it's installed, the filter that needed it runs
     /// again.
-    #[expect(clippy::needless_pass_by_value, reason = "GPUI passes the observed entity by value")]
-    fn on_tools(&mut self, tools: Entity<Tools>, cx: &mut Context<Self>) {
+    fn on_tools(&mut self, tools: &Entity<Tools>, cx: &mut Context<Self>) {
         let missing = tools.read(cx).tool("jaq").is_some_and(|jaq| jaq.origin.is_none());
         if self.jaq_missing && !missing && self.filter != "." {
             self.query(cx);
@@ -1637,16 +1639,15 @@ mod tests {
         ])]
     }
 
+    /// The paths and filters a fake source was asked for, in order.
+    type AskedLog = Arc<Mutex<Vec<(String, String)>>>;
+
     /// A source answering queries with `values`, remembering the filters it was asked for and how often it was
     /// stopped.
-    #[expect(
-        clippy::type_complexity,
-        reason = "a test helper returning the fake and its two logs"
-    )]
     fn fake(
         answer: Result<Vec<JsonValue>, String>,
         table: Result<TablePreview, String>,
-    ) -> (DataSource, Arc<Mutex<Vec<(String, String)>>>, Arc<AtomicUsize>) {
+    ) -> (DataSource, AskedLog, Arc<AtomicUsize>) {
         let asked = Arc::new(Mutex::new(Vec::new()));
         let stopped = Arc::new(AtomicUsize::new(0));
         let (log, stops) = (asked.clone(), stopped.clone());

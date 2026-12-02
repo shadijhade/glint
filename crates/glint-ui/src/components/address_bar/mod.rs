@@ -1305,15 +1305,14 @@ impl AddressBar {
         let show_root = !layout.narrow || on_this_pc;
         let this_pc = show_root.then(|| Self::this_pc_button(on_this_pc, t, cx));
         let roots_chevron = show_root.then(|| {
-            self.chevron(
-                "address-roots",
-                t!("Drives and places"),
-                flyout::At::Roots,
-                THIS_PC.to_string(),
-                seen.crumbs.first().map(|c| c.path.clone()),
-                t,
-                cx,
-            )
+            let chevron = flyout::Chevron {
+                id: "address-roots".into(),
+                label: t!("Drives and places"),
+                at: flyout::At::Roots,
+                folder: THIS_PC.to_string(),
+                active_child: seen.crumbs.first().map(|c| c.path.clone()),
+            };
+            self.chevron(chevron, t, cx)
         });
 
         // The folders above those that fit, in a menu; narrower still, only the folder you're in.
@@ -1416,15 +1415,14 @@ impl AddressBar {
             }))
             .child(icon(IconName::Ellipsis).size_4());
         let last_folded = &seen.crumbs[folded - 1];
-        let chevron = self.chevron(
-            "address-folded-next",
-            t!("Subfolders of {name}", name = last_folded.name),
-            flyout::At::Crumb(folded - 1),
-            last_folded.path.clone(),
-            seen.crumbs.get(folded).map(|c| c.path.clone()),
-            t,
-            cx,
-        );
+        let chevron = flyout::Chevron {
+            id: "address-folded-next".into(),
+            label: t!("Subfolders of {name}", name = last_folded.name),
+            at: flyout::At::Crumb(folded - 1),
+            folder: last_folded.path.clone(),
+            active_child: seen.crumbs.get(folded).map(|c| c.path.clone()),
+        };
+        let chevron = self.chevron(chevron, t, cx);
         row_start()
             .flex_none()
             .child(div().relative().child(button).children(menu))
@@ -1775,15 +1773,14 @@ impl AddressBar {
         };
         // What's in the Recycle Bin, Recent or the Gallery isn't a folder to go into.
         let chevron = (!crumb.place).then(|| {
-            self.chevron(
-                ("address-chevron", i),
-                t!("Subfolders of {name}", name = crumb.name),
-                flyout::At::Crumb(i),
-                crumb.path.clone(),
-                self.seen.crumbs.get(i + 1).map(|c| c.path.clone()),
-                t,
-                cx,
-            )
+            let chevron = flyout::Chevron {
+                id: ("address-chevron", i).into(),
+                label: t!("Subfolders of {name}", name = crumb.name),
+                at: flyout::At::Crumb(i),
+                folder: crumb.path.clone(),
+                active_child: self.seen.crumbs.get(i + 1).map(|c| c.path.clone()),
+            };
+            self.chevron(chevron, t, cx)
         });
         row_start()
             .items_center()

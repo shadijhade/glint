@@ -173,10 +173,6 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Choices<T> {
 }
 
 /// [`Choices`] for a dialog whose `on_pick` gets the dialog itself (and redraws it).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one argument per property of the control, matching its builder"
-)]
 pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
     id: &'static str,
     name: SharedString,
@@ -184,7 +180,6 @@ pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
     options: Vec<Choice<T>>,
     columns: u16,
     on_pick: impl Fn(&mut V, T, &mut Window, &mut Context<V>) + Clone + 'static,
-    _t: &theme::Tokens,
     cx: &mut Context<V>,
 ) -> impl IntoElement {
     Choices::new(id, name, value)

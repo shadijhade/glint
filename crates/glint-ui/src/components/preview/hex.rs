@@ -839,13 +839,12 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    /// The paths a fake source was asked for, in order.
+    type PathLog = Arc<Mutex<Vec<String>>>;
+
     /// A file of `size` bytes whose byte at `i` is `pattern(i)`, the paths it was read from, and the paths a copy
     /// was asked for.
-    #[expect(
-        clippy::type_complexity,
-        reason = "a test helper returning the fake and its two logs"
-    )]
-    fn fake(size: u64, pattern: fn(u64) -> u8) -> (HexSource, Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<String>>>) {
+    fn fake(size: u64, pattern: fn(u64) -> u8) -> (HexSource, PathLog, PathLog) {
         let read_log = Arc::new(Mutex::new(Vec::new()));
         let copy_log = Arc::new(Mutex::new(Vec::new()));
         let (reads, copies) = (read_log.clone(), copy_log.clone());

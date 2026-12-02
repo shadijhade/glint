@@ -281,7 +281,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
             .label(t!("Include hidden files"))
             .on_click(move |_, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = true);
-                search_again(tab, &query, Wider::in_scope(scope.to_owned()), cx);
+                search_again(tab, &query, Wider::in_scope(scope.clone()), cx);
             })
     });
     let skipping = (!skipped.is_empty()).then(|| {
@@ -292,7 +292,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
             .icon(IconName::FolderSearch)
             .label(t!("Search skipped folders too"))
             .on_click(move |_, _, cx| {
-                search_again(tab, &query, Wider::in_scope(scope.to_owned()).skipping_nothing(), cx);
+                search_again(tab, &query, Wider::in_scope(scope.clone()).skipping_nothing(), cx);
             })
     });
     let every_drive = (scope != THIS_PC && !flat).then(|| {

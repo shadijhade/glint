@@ -50,30 +50,28 @@ pub struct Want {
     pub rtl: bool,
 }
 
+/// Whether two sizes are the same one: they are copied from the window's measure, never computed, so equal sizes
+/// have equal bits.
+fn same_size(a: f32, b: f32) -> bool {
+    a.to_bits() == b.to_bits()
+}
+
 impl Want {
     /// Whether `other` asks for the same plan (the time ages count from doesn't matter: it holds for a map).
-    #[expect(
-        clippy::float_cmp,
-        reason = "the sizes are copied from the window's measure, never computed, so one ask matches itself"
-    )]
     pub fn same_as(&self, other: &Want) -> bool {
         self.shown.id == other.shown.id
-            && self.width == other.width
-            && self.height == other.height
+            && same_size(self.width, other.width)
+            && same_size(self.height, other.height)
             && self.mode == other.mode
             && self.colors == other.colors
             && self.rtl == other.rtl
     }
 
     /// Whether `plan` is what this asks for.
-    #[expect(
-        clippy::float_cmp,
-        reason = "the sizes are copied from the window's measure, never computed, so a plan matches the ask it was made for"
-    )]
     pub fn is_met_by(&self, plan: &Plan) -> bool {
         plan.shown == self.shown.id
-            && plan.width == self.width
-            && plan.height == self.height
+            && same_size(plan.width, self.width)
+            && same_size(plan.height, self.height)
             && plan.mode == self.mode
             && plan.colors == self.colors
             && plan.rtl == self.rtl

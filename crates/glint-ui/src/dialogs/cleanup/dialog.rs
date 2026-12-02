@@ -79,24 +79,26 @@ enum Pick {
     Tab,
 }
 
+/// What the items of one group share: a focus handle for each, in order, and what picking one does.
+struct Group {
+    handles: Rc<Vec<FocusHandle>>,
+    on_pick: Rc<PickFn>,
+}
+
 /// One item of a group where one is picked: the item is the control (focusable, with its role, name and state),
 /// so a screen reader hears "Big files, tab, selected". Add its content with `.child(..)`. Enter and Space pick
 /// it; the arrows move to a neighbour and pick it, as native tabs do. Only the picked item is a tab stop, so Tab
 /// passes through the group in one stop.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "independent properties of one control; a struct would only rename them"
-)]
 fn pick_item(
     id: impl Into<ElementId>,
     pick: Pick,
     label: SharedString,
     on: bool,
     at: usize,
-    handles: Rc<Vec<FocusHandle>>,
+    group: Group,
     t: &theme::Tokens,
-    on_pick: Rc<PickFn>,
 ) -> impl ParentElement + Styled + IntoElement {
+    let Group { handles, on_pick } = group;
     // A group has a handle for each of its items; without one the item is simply not focusable.
     let focus = handles.get(at).cloned();
     let click_pick = on_pick.clone();
@@ -518,13 +520,15 @@ impl CleanupDialog {
                         label.clone(),
                         on,
                         ix,
-                        self.tab_focus.clone(),
+                        Group {
+                            handles: self.tab_focus.clone(),
+                            on_pick: Rc::new(move |to, _, cx| {
+                                if let Some(&kind) = Kind::ALL.get(to) {
+                                    model.update(cx, |model, cx| model.select_kind(kind, cx));
+                                }
+                            }),
+                        },
                         t,
-                        Rc::new(move |to, _, cx| {
-                            if let Some(&kind) = Kind::ALL.get(to) {
-                                model.update(cx, |model, cx| model.select_kind(kind, cx));
-                            }
-                        }),
                     )
                     .child(icon(kind.icon()).size_3p5().flex_none())
                     .child(div().flex_1().min_w_0().truncate().text_start().child(label))

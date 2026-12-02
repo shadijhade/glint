@@ -979,17 +979,21 @@ pub(crate) fn free_name(path: &Path) -> PathBuf {
         .unwrap_or_else(|| path.to_path_buf())
 }
 
+/// Clears the read-only attribute of `path`, leaving the others.
 pub(crate) fn clear_read_only(path: &Path) {
-    if let Ok(meta) = std::fs::metadata(path) {
-        let mut permissions = meta.permissions();
-        if permissions.readonly() {
-            #[expect(
-                clippy::permissions_set_readonly_false,
-                reason = "on Windows this clears the read-only attribute and nothing more"
-            )]
-            permissions.set_readonly(false);
-            let _ = std::fs::set_permissions(path, permissions);
-        }
+    use std::os::windows::fs::MetadataExt;
+    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_READONLY, FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
+    use windows::core::HSTRING;
+    let Ok(meta) = std::fs::metadata(path) else { return };
+    let attributes = meta.file_attributes();
+    if attributes & FILE_ATTRIBUTE_READONLY.0 != 0 {
+        // SAFETY: the path is an `HSTRING` that lives through the call.
+        let _ = unsafe {
+            SetFileAttributesW(
+                &HSTRING::from(path.as_os_str()),
+                FILE_FLAGS_AND_ATTRIBUTES(attributes & !FILE_ATTRIBUTE_READONLY.0),
+            )
+        };
     }
 }
 
@@ -1031,7 +1035,8 @@ fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
     // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
-    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
+    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }
+        .map_err(|e| crate::fsx::io_error(&e))
 }
 
 /// Files under this size are copied several at a time.
@@ -1099,7 +1104,7 @@ fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
             )
         };
     }
-    res.map_err(crate::fsx::io_error)
+    res.map_err(|e| crate::fsx::io_error(&e))
 }
 
 /// What a copy's progress routine is given: the job, and the bytes done before this file.
@@ -1191,7 +1196,7 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
     match result {
         Ok(()) => Ok(()),
         Err(_) if job.stop() => Err(FileError::Cancelled),
-        Err(e) => Err(FileError::Copy(crate::fsx::io_error(e))),
+        Err(e) => Err(FileError::Copy(crate::fsx::io_error(&e))),
     }
 }
 

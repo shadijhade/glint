@@ -216,6 +216,7 @@ pub fn verdict(sums: &Sums, copied: &CopiedHash) -> Option<Verdict> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cut::Cut as _;
 
     const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     const BLAKE3_ABC: &str = "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85";
@@ -235,7 +236,7 @@ mod tests {
         for not in [
             "",
             "hello",
-            &SHA256_ABC[..63],
+            SHA256_ABC.cut(..63),
             &format!("{SHA256_ABC}0"),
             &SHA256_ABC.replace('b', "g"),
         ] {

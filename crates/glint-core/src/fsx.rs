@@ -279,10 +279,15 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
 /// A folder's own last-write time, in ms: every add, delete and rename in it changes it. Prefetched
 /// listings are used only while it's as it was when they were read.
 pub fn folder_stamp(path: &str) -> Result<f64, Error> {
-    let modified = std::fs::metadata(normalize(path)?)?.modified()?;
+    let modified = folder_modified(path)?;
     Ok(modified
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0))
+}
+
+/// A folder's own last-write time, as the file system gave it.
+pub fn folder_modified(path: &str) -> Result<std::time::SystemTime, Error> {
+    Ok(std::fs::metadata(normalize(path)?)?.modified()?)
 }
 
 /// What a folder holds, counted: its folders, its files and their bytes.
@@ -388,14 +393,14 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
     use windows::core::PCWSTR;
     const ERROR_MORE_DATA: u32 = 234;
     let name = win::wide_str(&format!(r"\\{server}"));
-    let mut buffer: *mut u8 = std::ptr::null_mut();
+    let mut buffer: *mut SHARE_INFO_1 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
     // SAFETY: the out-parameters live through the call; what it fills in is freed below.
     let status = unsafe {
         NetShareEnum(
             PCWSTR(name.as_ptr()),
             1,
-            &raw mut buffer,
+            (&raw mut buffer).cast(),
             MAX_PREFERRED_LENGTH,
             &raw mut read,
             &raw mut total,
@@ -406,14 +411,9 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         let infos = if buffer.is_null() {
             &[][..]
         } else {
-            #[expect(
-                clippy::cast_ptr_alignment,
-                reason = "the buffer comes from NetApiBufferAllocate, which aligns it for any structure"
-            )]
-            let records = buffer as *const SHARE_INFO_1;
             // SAFETY: on success the buffer holds `read` SHARE_INFO_1 records, their names in it too, until it is
             // freed below.
-            unsafe { std::slice::from_raw_parts(records, read as usize) }
+            unsafe { std::slice::from_raw_parts(buffer, read as usize) }
         };
         Ok(infos
             .iter()
@@ -439,7 +439,7 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
     if !buffer.is_null() {
         // SAFETY: `buffer` is the allocation `NetShareEnum` returned, not null; it is freed once, after the last use of
         // what it holds (`entries` owns its strings).
-        unsafe { NetApiBufferFree(Some(buffer as *const _)) };
+        unsafe { NetApiBufferFree(Some(buffer.cast_const().cast())) };
     }
     entries
 }
@@ -776,11 +776,7 @@ mod win {
         }
     }
 
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "passed to `map_err`, which hands over the error by value"
-    )]
-    pub fn io_error(e: windows::core::Error) -> io::Error {
+    pub fn io_error(e: &windows::core::Error) -> io::Error {
         let code = e.code().0.cast_unsigned();
         if code & 0xFFFF_0000 == 0x8007_0000 {
             io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())
@@ -953,7 +949,7 @@ mod win {
             Ok(handle) => handle,
             // Drive roots have no "." and ".." entries, so an empty one finds nothing at all.
             Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-            Err(e) => return Err(io_error(e)),
+            Err(e) => return Err(io_error(&e)),
         };
         let mut entries = Vec::new();
         let result = loop {
@@ -977,7 +973,7 @@ mod win {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
-                    Err(io_error(e))
+                    Err(io_error(&e))
                 };
             }
         };
@@ -1011,7 +1007,7 @@ mod win {
             Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => {
                 return Ok(super::DirCounts::default());
             }
-            Err(e) => return Err(io_error(e)),
+            Err(e) => return Err(io_error(&e)),
         };
         let mut counts = super::DirCounts::default();
         let result = loop {
@@ -1032,7 +1028,7 @@ mod win {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
-                    Err(io_error(e))
+                    Err(io_error(&e))
                 };
             }
         };
@@ -1063,7 +1059,7 @@ mod win {
         let handle = match found {
             Ok(handle) => handle,
             Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-            Err(e) => return Err(io_error(e)),
+            Err(e) => return Err(io_error(&e)),
         };
         let mut entries = Vec::new();
         let result = loop {
@@ -1087,7 +1083,7 @@ mod win {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
                 } else {
-                    Err(io_error(e))
+                    Err(io_error(&e))
                 };
             }
         };
@@ -1175,7 +1171,7 @@ mod win {
                 Ok(())
             }
             Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => Ok(()),
-            Err(e) => Err(io_error(e)),
+            Err(e) => Err(io_error(&e)),
         }
     }
 

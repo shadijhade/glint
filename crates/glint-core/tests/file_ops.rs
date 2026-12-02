@@ -1,10 +1,6 @@
 //! Glint's file operations on real files, through Windows' copy engine: what each one changes and which items it
 //! reports. Each test has its own folder. When the test ends, even if it fails, that folder and everything the test
 //! put in the Recycle Bin are deleted.
-#![expect(
-    clippy::unwrap_used,
-    reason = "clippy.toml allows it in the tests themselves, but not in the functions they share"
-)]
 
 use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
@@ -33,7 +29,7 @@ type Item = (String, Option<String>);
 
 /// Runs an operation that has to succeed. Returns the items it reports, sorted by their old paths.
 fn done(op: FileOp) -> Vec<Item> {
-    let performed = run(op).unwrap();
+    let performed = run(op).expect("the operation has to succeed");
     assert!(performed.completed);
     let mut items: Vec<Item> = performed.items.into_iter().map(|item| (item.from, item.to)).collect();
     items.sort();
@@ -76,7 +72,7 @@ fn delete(paths: &[&str]) -> FileOp {
 
 /// The item at `path`, to be moved or copied to `to`.
 fn back(path: &str, to: &str) -> Back {
-    let (folder, name) = to.rsplit_once('\\').unwrap();
+    let (folder, name) = to.rsplit_once('\\').expect("a path has a folder");
     Back {
         path: path.into(),
         folder: folder.into(),
@@ -88,19 +84,24 @@ fn back(path: &str, to: &str) -> Back {
 fn undo(items: &[Item]) -> Vec<Back> {
     items
         .iter()
-        .map(|(from, to)| back(to.as_ref().unwrap(), from))
+        .map(|(from, to)| back(to.as_ref().expect("an item that moved has a new path"), from))
         .collect()
 }
 
 fn read(path: &str) -> String {
-    fs::read_to_string(path).unwrap()
+    fs::read_to_string(path).expect("the file can be read")
 }
 
 /// The names in a folder as they are on the disk, sorted.
 fn names(folder: &str) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
-        .unwrap()
-        .map(|item| item.unwrap().file_name().into_string().unwrap())
+        .expect("the folder can be listed")
+        .map(|item| {
+            item.expect("an item can be read")
+                .file_name()
+                .into_string()
+                .expect("a name is Unicode")
+        })
         .collect();
     names.sort();
     names
@@ -113,28 +114,33 @@ impl Folder {
     fn new(test: &str) -> Self {
         let path = std::env::temp_dir().join(format!("glint-file-ops-{}-{test}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(&path).expect("the folder can be made");
         // Windows reports long paths, but the temp folder's path can be a short one, such as C:\Users\RUNNER~1.
-        let long = fs::canonicalize(&path).unwrap();
-        Self(long.to_str().unwrap().trim_start_matches(r"\\?\").into())
+        let long = fs::canonicalize(&path).expect("the folder exists");
+        Self(
+            long.to_str()
+                .expect("the path is Unicode")
+                .trim_start_matches(r"\\?\")
+                .into(),
+        )
     }
 
     fn path(&self, name: &str) -> String {
-        self.0.join(name).to_str().unwrap().into()
+        self.0.join(name).to_str().expect("the path is Unicode").into()
     }
 
     /// Makes a folder and returns its path.
     fn folder(&self, name: &str) -> String {
         let path = self.path(name);
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(&path).expect("the folder can be made");
         path
     }
 
     /// Writes a file, after making its folder, and returns its path.
     fn file(&self, name: &str, text: &str) -> String {
         let path = self.path(name);
-        fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
-        fs::write(&path, text).unwrap();
+        fs::create_dir_all(Path::new(&path).parent().expect("the file has a folder")).expect("the folder can be made");
+        fs::write(&path, text).expect("the file can be written");
         path
     }
 
@@ -142,7 +148,12 @@ impl Folder {
     /// old path as UTF-16. The item itself is the `$R` file or folder whose name ends the same way.
     fn records(&self) -> Vec<PathBuf> {
         let path: Vec<u8> = self.path("").encode_utf16().flat_map(u16::to_le_bytes).collect();
-        let bin = self.0.ancestors().last().unwrap().join("$Recycle.Bin");
+        let bin = self
+            .0
+            .ancestors()
+            .last()
+            .expect("a path has a root")
+            .join("$Recycle.Bin");
         // Each user has a folder in there. The other users' folders can't be read.
         let users = fs::read_dir(bin).into_iter().flatten().flatten();
         users
@@ -368,7 +379,7 @@ fn a_missing_item_stops_the_whole_operation() {
 /// Every operation that would change the item at `item` or add something to its folder, and a name for each. `file` and
 /// `to` are a normal file and folder.
 fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
-    let (folder, _) = item.rsplit_once('\\').unwrap();
+    let (folder, _) = item.rsplit_once('\\').expect("a path has a folder");
     let into = || vec![back(file, &format!(r"{folder}\new.txt"))];
     let out = || vec![back(item, &format!(r"{to}\new.txt"))];
     vec![

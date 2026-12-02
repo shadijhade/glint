@@ -1590,7 +1590,7 @@ impl Render for FileGrid {
         // ended (or left the window) lights nothing, whatever was last seen.
         let drop_over = self.drop_over.clone().filter(|_| cx.has_active_drag());
         let (sort, scope, empty) = (pane.sort, pane.scope, pane.empty.take());
-        let frame = self.frame(pane, &measured, &drop_over, &tokens, window, cx);
+        let frame = self.frame(pane, &measured, drop_over.as_ref(), &tokens, window, cx);
         let body = self.body(&frame, scope, empty, &measured, &tokens, cx);
 
         col()
@@ -1860,20 +1860,23 @@ impl FileGrid {
         let scroll_top = self.scroll_top();
         self.scroll_ahead.follow(
             &self.thumbs,
-            &pane.lane,
-            ahead::context_of(
-                &pane.lane,
-                &pane.view_key,
-                pane.rows.len(),
-                m.cols,
-                m.tile.thumb,
-                m.scale,
-            ),
-            &pane.rows,
-            m.layout,
-            scroll_top,
-            m.body_height,
-            (m.tile.thumb, m.scale),
+            ahead::Scrolled {
+                lane: &pane.lane,
+                context: ahead::context_of(
+                    &pane.lane,
+                    &pane.view_key,
+                    pane.rows.len(),
+                    m.cols,
+                    m.tile.thumb,
+                    m.scale,
+                ),
+                rows: &pane.rows,
+                layout: m.layout,
+                top: scroll_top,
+                body_height: m.body_height,
+                css_box: m.tile.thumb,
+                scale: m.scale,
+            },
             cx,
         );
 
@@ -1891,7 +1894,7 @@ impl FileGrid {
         &mut self,
         pane: PaneView,
         m: &Measured,
-        drop_over: &Option<DropOver>,
+        drop_over: Option<&DropOver>,
         tokens: &theme::Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,

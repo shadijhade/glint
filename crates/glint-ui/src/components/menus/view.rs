@@ -114,6 +114,37 @@ struct Arrival {
     from: (f32, f32),
 }
 
+/// A column to draw: which, how tall it may be, whether a filter is being typed, the flyouts drawn over it, and how
+/// it arrives.
+struct Column {
+    lv: usize,
+    cap: Pixels,
+    typing: bool,
+    extras: Vec<AnyElement>,
+    arrival: Arrival,
+}
+
+/// A submenu's row to draw: its place in its column, its name and picture, and whether it can be opened.
+#[derive(Clone, Copy)]
+struct MenuRow<'a> {
+    lv: usize,
+    ix: usize,
+    label: &'a SharedString,
+    glyph: Option<IconName>,
+    disabled: bool,
+}
+
+/// A strip of icon buttons to draw, or with `dots` the row of the labels' dots: its place in its column, its
+/// entries, and whether it is the last thing there (it has no line under it).
+#[derive(Clone, Copy)]
+struct Strip<'a> {
+    lv: usize,
+    ix: usize,
+    entries: &'a [Entry],
+    last: bool,
+    dots: bool,
+}
+
 /// A column of the menu: the menu itself, or a flyout.
 struct Level {
     /// The submenu's name; none for the top.
@@ -1142,20 +1173,14 @@ impl MenuView {
     }
 
     /// A submenu's row: its name and an arrow toward where its flyout opens.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "inputs for rendering one part of a menu: position, content and state flags"
-    )]
-    fn render_menu_row(
-        &self,
-        lv: usize,
-        ix: usize,
-        label: &SharedString,
-        glyph: Option<IconName>,
-        disabled: bool,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_menu_row(&self, row: &MenuRow, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let MenuRow {
+            lv,
+            ix,
+            label,
+            glyph,
+            disabled,
+        } = *row;
         let stop = Stop::Row(ix);
         let lit = self.is_lit(lv, stop);
         let opened = self.opener_lit(Spot::Row(lv, ix));
@@ -1227,20 +1252,14 @@ impl MenuView {
 
     /// A strip of icon buttons, or with `dots` the row of the labels' dots: the same stops for the keyboard and the
     /// same presses, drawn as dots in each label's own color.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "inputs for rendering one part of a menu: position, content and state flags"
-    )]
-    fn render_strip(
-        &self,
-        lv: usize,
-        ix: usize,
-        entries: &[Entry],
-        last: bool,
-        dots: bool,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_strip(&self, strip: &Strip, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Strip {
+            lv,
+            ix,
+            entries,
+            last,
+            dots,
+        } = *strip;
         let place = lv * LEVEL_STEP + ix;
         row_start()
             .id((if dots { "menu-swatches" } else { "menu-strip" }, place))
@@ -1391,13 +1410,43 @@ impl MenuView {
                             .child(isolate(text.clone()))
                             .into_any_element()
                     }
-                    Node::Strip(entries) => self.render_strip(lv, i, entries, i + 1 == count, false, t, cx),
-                    Node::Swatches(entries) => self.render_strip(lv, i, entries, i + 1 == count, true, t, cx),
+                    Node::Strip(entries) => self.render_strip(
+                        &Strip {
+                            lv,
+                            ix: i,
+                            entries,
+                            last: i + 1 == count,
+                            dots: false,
+                        },
+                        t,
+                        cx,
+                    ),
+                    Node::Swatches(entries) => self.render_strip(
+                        &Strip {
+                            lv,
+                            ix: i,
+                            entries,
+                            last: i + 1 == count,
+                            dots: true,
+                        },
+                        t,
+                        cx,
+                    ),
                     Node::Head(_) => return None,
                     Node::Item(entry) => self.render_row(Spot::Row(lv, i), entry, None, t, cx),
                     Node::Menu {
                         label, icon, disabled, ..
-                    } => self.render_menu_row(lv, i, label, *icon, *disabled, t, cx),
+                    } => self.render_menu_row(
+                        &MenuRow {
+                            lv,
+                            ix: i,
+                            label,
+                            glyph: *icon,
+                            disabled: *disabled,
+                        },
+                        t,
+                        cx,
+                    ),
                 })
             })
             .collect()
@@ -1478,9 +1527,25 @@ impl MenuView {
                 match node {
                     Node::Strip(entries) => {
                         let dotted = matches!(nodes.get(i + 1), Some(Node::Swatches(_)));
-                        Some(self.render_strip(lv, i, entries, last || dotted, false, t, cx))
+                        let strip = Strip {
+                            lv,
+                            ix: i,
+                            entries,
+                            last: last || dotted,
+                            dots: false,
+                        };
+                        Some(self.render_strip(&strip, t, cx))
                     }
-                    Node::Swatches(entries) => Some(self.render_strip(lv, i, entries, last, true, t, cx)),
+                    Node::Swatches(entries) => {
+                        let strip = Strip {
+                            lv,
+                            ix: i,
+                            entries,
+                            last,
+                            dots: true,
+                        };
+                        Some(self.render_strip(&strip, t, cx))
+                    }
                     _ => None,
                 }
             })
@@ -1568,20 +1633,14 @@ impl MenuView {
     }
 
     /// Column `lv`'s frame: its head and strips, its rows, and the notes of where it is.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "inputs for rendering one part of a menu: position, content and state flags"
-    )]
-    fn render_column(
-        &self,
-        lv: usize,
-        cap: Pixels,
-        typing: bool,
-        extras: Vec<AnyElement>,
-        arrival: Arrival,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_column(&self, column: Column, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Column {
+            lv,
+            cap,
+            typing,
+            extras,
+            arrival,
+        } = column;
         let level = &self.levels[lv];
         let nodes = &level.nodes;
         let first = level.first_scrolled();
@@ -1700,14 +1759,16 @@ impl MenuView {
             (Anchor::TopRight, Anchor::TopLeft, -OVERLAP)
         };
         let column = self.render_column(
-            lv,
-            cap,
-            false,
-            Vec::new(),
-            Arrival {
-                key: ("flyout-enter", level.born).into(),
-                duration: theme::motion::FAST,
-                from: (if i18n::is_rtl() { 1. } else { 0. }, 0.),
+            Column {
+                lv,
+                cap,
+                typing: false,
+                extras: Vec::new(),
+                arrival: Arrival {
+                    key: ("flyout-enter", level.born).into(),
+                    duration: theme::motion::FAST,
+                    from: (if i18n::is_rtl() { 1. } else { 0. }, 0.),
+                },
             },
             t,
             cx,
@@ -1794,14 +1855,16 @@ impl Render for MenuView {
         };
         let (grow_x, grow_y) = (if i18n::is_rtl() { 1. } else { 0. }, if upward { 1. } else { 0. });
         self.render_column(
-            0,
-            cap,
-            typing,
-            flyouts,
-            Arrival {
-                key: "menu-enter".into(),
-                duration: theme::motion::BASE,
-                from: (grow_x, grow_y),
+            Column {
+                lv: 0,
+                cap,
+                typing,
+                extras: flyouts,
+                arrival: Arrival {
+                    key: "menu-enter".into(),
+                    duration: theme::motion::BASE,
+                    from: (grow_x, grow_y),
+                },
             },
             &t,
             cx,

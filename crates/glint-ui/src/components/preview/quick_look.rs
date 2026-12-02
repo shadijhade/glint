@@ -84,7 +84,7 @@ impl QuickLook {
                 this.follow(&explorer, window, cx);
             }),
             cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| {
-                this.on_header(event, window, cx);
+                this.on_header(*event, window, cx);
             }),
         ];
         // The model's flag stays set only while this is open.
@@ -124,8 +124,7 @@ impl QuickLook {
     }
 
     /// A header button was pressed.
-    #[expect(clippy::trivially_copy_pass_by_ref, reason = "GPUI passes the event by reference")]
-    fn on_header(&mut self, event: &EntryEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_header(&mut self, event: EntryEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             EntryEvent::Close => close(window, cx),
             EntryEvent::ToggleMaximize => self.toggle_maximize(cx),
@@ -191,7 +190,7 @@ impl QuickLook {
         self.subscriptions.truncate(1);
         self.subscriptions.push(
             cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| {
-                this.on_header(event, window, cx);
+                this.on_header(*event, window, cx);
             }),
         );
         self.view = view;

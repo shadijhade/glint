@@ -571,6 +571,7 @@ pub fn split_extension(name: &str, dir: bool) -> (&str, &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cut::Cut as _;
 
     const SHADOW_TOP: &str = "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy7\\";
 
@@ -723,7 +724,7 @@ mod tests {
     fn shadow_copies_are_drives_of_their_own() {
         let on_other_device = "\\\\?\\GLOBALROOT\\Device\\HarddiskVolume7\\Users";
         assert!(is_shadow_path(&format!("{SHADOW_TOP}Users")) && !is_shadow_path(on_other_device));
-        let without_slash = &SHADOW_TOP[..SHADOW_TOP.len() - 1];
+        let without_slash = SHADOW_TOP.cut(..SHADOW_TOP.len() - 1);
         assert!(is_root(SHADOW_TOP) && is_root(without_slash) && !is_root(&format!("{SHADOW_TOP}Users")));
         assert_eq!(parent_path(&format!("{SHADOW_TOP}Users")), SHADOW_TOP);
         assert_eq!(
@@ -838,7 +839,7 @@ mod tests {
     fn the_extension_start_is_on_a_character_boundary() {
         let name = "تقرير.tar.xz";
         let at = extension_start(name, false).expect("an extension");
-        assert_eq!(&name[..at], "تقرير");
+        assert_eq!(name.cut(..at), "تقرير");
         assert_eq!(extension_start("é.tar.gz", false), Some(2));
     }
 }

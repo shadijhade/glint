@@ -290,7 +290,15 @@ impl Explorer {
             return Task::ready(());
         }
         cx.spawn(async move |this, cx| {
-            copy_into(&this, cx, move_, sources, target_tab, target, tab_id, true).await;
+            let job = CopyInto {
+                moving: move_,
+                sources,
+                target_tab,
+                target,
+                from_tab: tab_id,
+                reload_after_move: true,
+            };
+            copy_into(&this, cx, job).await;
         })
     }
 
@@ -309,7 +317,15 @@ impl Explorer {
         }
         let from = self.active_tab_id();
         cx.spawn(async move |this, cx| {
-            copy_into(&this, cx, false, staged, target_tab, target, from, false).await;
+            let job = CopyInto {
+                moving: false,
+                sources: staged,
+                target_tab,
+                target,
+                from_tab: from,
+                reload_after_move: false,
+            };
+            copy_into(&this, cx, job).await;
         })
     }
 
@@ -493,22 +509,30 @@ impl Explorer {
     }
 }
 
-/// Copies or moves `sources` into `target`, shown in `target_tab`, and reads the folder the items left (`tab`)
-/// again after a move. The common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
-#[expect(
-    clippy::too_many_arguments,
-    reason = "inputs of one file operation, passed through from two callers"
-)]
-async fn copy_into(
-    this: &WeakEntity<Explorer>,
-    cx: &mut AsyncApp,
-    move_: bool,
+/// What [`copy_into`] does.
+struct CopyInto {
+    /// Move instead of copy.
+    moving: bool,
     sources: Vec<String>,
+    /// The tab that shows `target`.
     target_tab: TabId,
     target: String,
-    tab: TabId,
+    /// The tab the items come from: read again after a move, when `reload_after_move`.
+    from_tab: TabId,
     reload_after_move: bool,
-) {
+}
+
+/// Copies or moves the items of `job` into its target, shown in its target tab, and reads the folder the items left
+/// again after a move. The common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
+async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
+    let CopyInto {
+        moving: move_,
+        sources,
+        target_tab,
+        target,
+        from_tab: tab,
+        reload_after_move,
+    } = job;
     let count = sources.len();
     let op = if move_ {
         FileOp::Move {

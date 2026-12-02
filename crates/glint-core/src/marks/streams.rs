@@ -293,23 +293,11 @@ mod tests {
 
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-    /// A folder of the test's own, removed when it drops (a read-only file inside loses the attribute first).
+    /// A folder of the test's own, removed when it drops (a test that makes a file in it read-only
+    /// makes it writable again).
     struct Scratch(PathBuf);
     impl Drop for Scratch {
         fn drop(&mut self) {
-            if let Ok(entries) = fs::read_dir(&self.0) {
-                for e in entries.flatten() {
-                    if let Ok(m) = e.metadata() {
-                        let mut p = m.permissions();
-                        #[expect(
-                            clippy::permissions_set_readonly_false,
-                            reason = "a temp file about to be deleted; on Windows only the read-only attribute goes"
-                        )]
-                        p.set_readonly(false);
-                        let _ = fs::set_permissions(e.path(), p);
-                    }
-                }
-            }
             let _ = fs::remove_dir_all(&self.0);
         }
     }
@@ -401,15 +389,18 @@ mod tests {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         write(Path::new(&path), &all()).unwrap();
-        let mut perms = fs::metadata(&path).unwrap().permissions();
-        perms.set_readonly(true);
-        fs::set_permissions(&path, perms).unwrap();
+        let writable = fs::metadata(&path).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&path, read_only).unwrap();
         assert!(write(Path::new(&path), &all()).is_ok());
         let other = Marks {
             label: Some("Pending".into()),
             ..all()
         };
-        assert!(write(Path::new(&path), &other).is_err());
+        let rewritten = write(Path::new(&path), &other);
+        fs::set_permissions(&path, writable).unwrap();
+        assert!(rewritten.is_err());
     }
 
     #[test]

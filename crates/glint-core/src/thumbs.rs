@@ -570,7 +570,16 @@ pub async fn thumbnail(
     lane: String,
     seq: u32,
 ) -> Result<Thumbnail, Error> {
-    request(state, path, size, modified, bytes, cached_only, lane, seq, false).await
+    let ask = Ask {
+        path,
+        size,
+        modified,
+        bytes,
+        cached_only,
+        lane,
+        seq,
+    };
+    request(state, ask, false).await
 }
 
 /// The same, as a prefetch: for what the grid will show once it scrolls on. It waits behind every real
@@ -588,12 +597,20 @@ pub async fn thumbnail_ahead(
     lane: String,
     seq: u32,
 ) -> Result<Thumbnail, Error> {
-    request(state, path, size, modified, bytes, cached_only, lane, seq, true).await
+    let ask = Ask {
+        path,
+        size,
+        modified,
+        bytes,
+        cached_only,
+        lane,
+        seq,
+    };
+    request(state, ask, true).await
 }
 
-#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
-async fn request(
-    state: State<'_, Thumbs>,
+/// What a tab asks for: a thumbnail of a file as it is (`modified`, `bytes`), at `size`.
+struct Ask {
     path: String,
     size: u32,
     modified: f64,
@@ -601,8 +618,18 @@ async fn request(
     cached_only: bool,
     lane: String,
     seq: u32,
-    ahead: bool,
-) -> Result<Thumbnail, Error> {
+}
+
+async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thumbnail, Error> {
+    let Ask {
+        path,
+        size,
+        modified,
+        bytes,
+        cached_only,
+        lane,
+        seq,
+    } = ask;
     let key = Key {
         path: path.to_lowercase(),
         size: size.clamp(16, 1024),

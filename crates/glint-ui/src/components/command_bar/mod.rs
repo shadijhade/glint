@@ -310,12 +310,9 @@ impl CommandBar {
 
     /// The room, in rems, the island leaves free at each side of its place once that is wide enough: the window
     /// puts the status bar's words there (none by default: alone, the island may take the whole width).
-    #[expect(
-        clippy::float_cmp,
-        reason = "the room is a value the window assigns, and an unchanged one skips a repaint"
-    )]
     pub fn set_side_room(&mut self, rems: f32, cx: &mut Context<Self>) {
-        if self.side_room != rems {
+        // The room is a value the window assigns: the same bits skip a repaint.
+        if self.side_room.to_bits() != rems.to_bits() {
             self.side_room = rems;
             cx.notify();
         }
@@ -719,18 +716,28 @@ fn tool(cx: &App, t: &Tokens, id: &'static str, icon: IconName, name: SharedStri
     }
 }
 
-/// A button with a word beside its icon; the word goes when the bar folds, and stays its accessible name.
-#[expect(clippy::too_many_arguments, reason = "independent properties of one button")]
-fn word(
-    cx: &App,
-    t: &Tokens,
+/// What a [`word`] button shows and does.
+struct Word {
     id: &'static str,
     icon: IconName,
     label: SharedString,
+    /// The word is drawn (the bar has the room); it stays the button's accessible name either way.
     shown: bool,
     tip: SharedString,
+    /// `Some` for a toggle, whether it is on.
     pressed: Option<bool>,
-) -> Button {
+}
+
+/// A button with a word beside its icon; the word goes when the bar folds, and stays its accessible name.
+fn word(cx: &App, t: &Tokens, spec: Word) -> Button {
+    let Word {
+        id,
+        icon,
+        label,
+        shown,
+        tip,
+        pressed,
+    } = spec;
     let button = ghost(cx, t, id, pressed == Some(true), true)
         .icon(icon)
         .accessibility_label(label.clone())
@@ -755,7 +762,19 @@ fn menu_word(
     tip: SharedString,
 ) -> Button {
     if shown {
-        return word(cx, t, id, picture, label, true, tip, None).dropdown_caret(true);
+        return word(
+            cx,
+            t,
+            Word {
+                id,
+                icon: picture,
+                label,
+                shown: true,
+                tip,
+                pressed: None,
+            },
+        )
+        .dropdown_caret(true);
     }
     ghost(cx, t, id, false, true)
         .accessibility_label(label)
@@ -978,15 +997,8 @@ impl CommandBar {
         group
             .child(
                 word(
-                    cx,
-                    t,
-                    "restore",
-                    IconName::RotateCcw,
-                    t!("Restore"),
-                    labels,
-                    t!("Restore: the selection back into the folder each was deleted from"),
-                    None,
-                )
+cx, t, Word { id: "restore", icon: IconName::RotateCcw, label: t!("Restore"), shown: labels, tip: t!("Restore: the selection back into the folder each was deleted from"), pressed: None }
+)
                 .disabled(f.selected == 0)
                 .on_click(cx.listener(|this, _, _, cx| this.restore(cx))),
             )
@@ -1005,17 +1017,10 @@ impl CommandBar {
             .child(divider(t))
             .child(
                 word(
-                    cx,
-                    t,
-                    "empty-bin",
-                    IconName::Trash,
-                    t!("Empty the Recycle Bin"),
-                    labels,
-                    t!(
+cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recycle Bin"), shown: labels, tip: t!(
                         "Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)"
-                    ),
-                    None,
-                )
+                    ), pressed: None }
+)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(CommandBarEvent::Menu(MenuEvent::EmptyRecycleBin)))),
             )
             .child(width_probe(&self.measured, Width::Left, fold, 0, cx.entity_id()))
@@ -1032,12 +1037,14 @@ impl CommandBar {
                 word(
                     cx,
                     t,
-                    "new-folder",
-                    IconName::FolderPlus,
-                    t!("New folder"),
-                    labels,
-                    keyed("New folder ({0})", &[&actions::NewFolder]),
-                    None,
+                    Word {
+                        id: "new-folder",
+                        icon: IconName::FolderPlus,
+                        label: t!("New folder"),
+                        shown: labels,
+                        tip: keyed("New folder ({0})", &[&actions::NewFolder]),
+                        pressed: None,
+                    },
                 )
                 .disabled(f.access.read_only)
                 .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::NewFolder), window, cx)))
@@ -1078,12 +1085,14 @@ impl CommandBar {
                     word(
                         cx,
                         t,
-                        "extract-all",
-                        IconName::ArchiveRestore,
-                        t!("Extract all"),
-                        labels,
-                        t!("Extract all: everything into a folder next to the archive"),
-                        None,
+                        Word {
+                            id: "extract-all",
+                            icon: IconName::ArchiveRestore,
+                            label: t!("Extract all"),
+                            shown: labels,
+                            tip: t!("Extract all: everything into a folder next to the archive"),
+                            pressed: None,
+                        },
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let archive = archive.clone();
@@ -1373,12 +1382,14 @@ impl CommandBar {
                 let button = word(
                     cx,
                     t,
-                    "paste",
-                    IconName::ClipboardPaste,
-                    words,
-                    true,
-                    paste::paste_tip(&self.clip, &keys),
-                    None,
+                    Word {
+                        id: "paste",
+                        icon: IconName::ClipboardPaste,
+                        label: words,
+                        shown: true,
+                        tip: paste::paste_tip(&self.clip, &keys),
+                        pressed: None,
+                    },
                 )
                 .accessibility_label(name)
                 .on_click(on_click);
@@ -1515,19 +1526,12 @@ impl CommandBar {
                     0,
                     div().flex_none().child(
                     word(
-                        cx,
-                        t,
-                        "disk-usage",
-                        IconName::LayoutDashboard,
-                        t!("Disk usage"),
-                        labels,
-                        if f.shows.mapped {
+cx, t, Word { id: "disk-usage", icon: IconName::LayoutDashboard, label: t!("Disk usage"), shown: labels, tip: if f.shows.mapped {
                             t!("Back to the file list")
                         } else {
                             t!("Disk usage: a map of what fills this folder, from the instant search index when it has it, otherwise measured with pdu")
-                        },
-                        Some(f.shows.mapped),
-                    )
+                        }, pressed: Some(f.shows.mapped) }
+)
                     .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::DiskUsage), window, cx))),
                     ),
                     cx,
@@ -1539,19 +1543,12 @@ impl CommandBar {
                     0,
                     div().flex_none().child(
                     word(
-                        cx,
-                        t,
-                        "folder-sizes",
-                        if self.sizing { IconName::LoaderCircle } else { IconName::HardDrive },
-                        if self.sizing { t!("Stop") } else { t!("Folder sizes") },
-                        fold < 2,
-                        if self.sizing {
+cx, t, Word { id: "folder-sizes", icon: if self.sizing { IconName::LoaderCircle } else { IconName::HardDrive }, label: if self.sizing { t!("Stop") } else { t!("Folder sizes") }, shown: fold < 2, tip: if self.sizing {
                             t!("Stop calculating")
                         } else {
                             t!("Size every folder here: from the instant search index when it has them, otherwise measured with pdu")
-                        },
-                        None,
-                    )
+                        }, pressed: None }
+)
                     .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx))),
                     ),
                     cx,

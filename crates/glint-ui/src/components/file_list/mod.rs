@@ -1601,7 +1601,7 @@ impl FileList {
     fn frame_for(
         &mut self,
         view: &TabView,
-        drop_at: &Option<DropAt>,
+        drop_at: Option<&DropAt>,
         t: &Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1808,7 +1808,7 @@ impl Render for FileList {
         // Files being dragged over the list light the folder under them; nothing once the drag has left.
         let drop_at = self.drop_at.clone().filter(|_| cx.has_active_drag());
         let folder_drop = drop_at == Some(DropAt::Folder);
-        let frame = self.frame_for(&view, &drop_at, &t, window, cx);
+        let frame = self.frame_for(&view, drop_at.as_ref(), &t, window, cx);
         self.frame = frame.clone();
 
         let heading = crate::perf::span("list header and state");

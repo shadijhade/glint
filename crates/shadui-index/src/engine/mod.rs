@@ -517,7 +517,7 @@ impl Slot {
 }
 
 /// A failed step of `Engine::follow` that did not stop it: what to try next.
-fn retry(what: &str, e: io::Error) -> Restart {
+fn retry(what: &str, e: &io::Error) -> Restart {
     Restart::Retry(format!("{what}: {e}"))
 }
 
@@ -786,7 +786,7 @@ impl Engine {
 
     /// Builds the drive's index and keeps it current until stopped.
     fn follow(&self, slot: &Slot, rescan: bool) -> Result<(), Restart> {
-        let volume = Volume::open(slot.letter).map_err(|e| retry("can't open the drive", e))?;
+        let volume = Volume::open(slot.letter).map_err(|e| retry("can't open the drive", &e))?;
         let journal = self.open_journal(&volume, slot.letter)?;
         let path = self.snapshot_path(&volume, slot.letter);
         self.load_history(slot, &path.with_extension("hist"));
@@ -827,13 +827,13 @@ impl Engine {
 
     /// The drive's change journal, turned on if it was off.
     fn open_journal(&self, volume: &Volume, letter: char) -> Result<Journal, Restart> {
-        let read = || volume.journal().map_err(|e| retry("can't read the change journal", e));
+        let read = || volume.journal().map_err(|e| retry("can't read the change journal", &e));
         if let Some(journal) = read()? {
             return Ok(journal);
         }
         volume
             .create_journal()
-            .map_err(|e| retry("can't turn the change journal on", e))?;
+            .map_err(|e| retry("can't turn the change journal on", &e))?;
         self.log.line(&format!("{letter}: turned the change journal on"));
         read()?.ok_or_else(|| Restart::Retry("no change journal".into()))
     }
@@ -906,7 +906,7 @@ impl Engine {
         let mut tree = match volume.scan(&progress) {
             Ok(tree) => tree,
             Err(_) if self.stop.is_set() => return Ok(None),
-            Err(e) => return Err(retry(&format!("can't read {what}"), e)),
+            Err(e) => return Err(retry(&format!("can't read {what}"), &e)),
         };
         self.log
             .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));

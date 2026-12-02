@@ -496,14 +496,12 @@ impl Seek for ZipTail {
 
 /// Zstandard: method 93, and 20, its number before 2020. The zip crate's own Zstandard support is C,
 /// so it's built without it, and Glint decodes these entries itself (`codec::Zstd`).
-#[allow(deprecated)]
 fn is_zstd(method: CompressionMethod) -> bool {
-    matches!(method, CompressionMethod::Unsupported(93 | 20))
+    matches!(method, CompressionMethod::ZSTD | CompressionMethod::ZSTD_DEPRECATED)
 }
 
 /// Why an entry with this encryption flag and method can't be read, if it can't. (The zip crate marks
-/// methods it can't decompress as `Unsupported`, with the method's number.)
-#[allow(deprecated)]
+/// methods it can't decompress as unsupported, and keeps their number.)
 fn zip_problem(encrypted: bool, method: CompressionMethod) -> Option<Failure> {
     if encrypted {
         return Some(Failure::Encrypted);
@@ -511,9 +509,21 @@ fn zip_problem(encrypted: bool, method: CompressionMethod) -> Option<Failure> {
     match method {
         _ if is_zstd(method) => None,
         // AES without the extra field that names its real method: nothing a password could decode.
-        CompressionMethod::AES | CompressionMethod::Unsupported(99) => Some(Failure::Encrypted),
-        CompressionMethod::Unsupported(n) => Some(Failure::Unsupported(zip_method_name(n))),
-        _ => None,
+        CompressionMethod::AES => Some(Failure::Encrypted),
+        CompressionMethod::STORE
+        | CompressionMethod::SHRINK
+        | CompressionMethod::REDUCE_1
+        | CompressionMethod::REDUCE_2
+        | CompressionMethod::REDUCE_3
+        | CompressionMethod::REDUCE_4
+        | CompressionMethod::IMPLODE
+        | CompressionMethod::DEFLATE
+        | CompressionMethod::DEFLATE64
+        | CompressionMethod::BZIP2
+        | CompressionMethod::LZMA
+        | CompressionMethod::XZ
+        | CompressionMethod::PPMD => None,
+        other => Some(Failure::Unsupported(zip_method_name(other.into_compression().as_u16()))),
     }
 }
 
@@ -1560,7 +1570,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(deprecated)]
     fn names_unreadable_methods() {
         assert!(matches!(
             zip_problem(true, CompressionMethod::Stored),
@@ -1570,9 +1579,7 @@ mod tests {
             zip_problem(false, CompressionMethod::ZSTD).is_none(),
             "Glint decodes Zstandard itself"
         );
-        assert!(
-            matches!(zip_problem(false, CompressionMethod::Unsupported(94)), Some(Failure::Unsupported(m)) if m == "MP3")
-        );
+        assert!(matches!(zip_problem(false, CompressionMethod::MP3), Some(Failure::Unsupported(m)) if m == "MP3"));
         assert!(matches!(
             zip_problem(false, CompressionMethod::AES),
             Some(Failure::Encrypted)

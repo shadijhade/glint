@@ -484,7 +484,7 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
     if spec.group == GroupBy::None {
         return with_lines(sorted, spec);
     }
-    with_lines(grouped(sorted, spec, now, mark_reads), spec)
+    with_lines(grouped(&sorted, spec, now, mark_reads), spec)
 }
 
 /// `rows` with the lines found inside files under their rows, when the search found any.
@@ -496,7 +496,7 @@ fn with_lines(rows: Rows, spec: &RowSpec) -> Rows {
 }
 
 /// `sorted` as an order over the listing's own entries, split into the groups of `spec`: no row is copied.
-fn grouped(sorted: Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads<'_, '_>>) -> Rows {
+fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads<'_, '_>>) -> Rows {
     let shown: Vec<&FileEntry> = sorted.iter().collect();
     let group_size = spec.sizes.as_ref().map(|s| {
         let sizes = s.sizes.clone();

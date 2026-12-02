@@ -80,7 +80,8 @@ pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (wide(from), wide(to));
     // As a Win32 error, so a name that's taken is AlreadyExists.
     // SAFETY: `from` and `to` are NUL-terminated (`fsx::wide`) and outlive the call.
-    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
+    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }
+        .map_err(|e| crate::fsx::io_error(&e))
 }
 
 fn is_reserved_dos_name(stem: &str) -> bool {

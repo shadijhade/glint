@@ -1036,16 +1036,18 @@ impl PlayerView {
             0.
         };
         slider(
-            "player-seek",
-            self.seek_track.clone(),
-            &self.seek_focus,
-            "Player",
-            t!("Seek"),
-            self.time_text(),
-            played,
-            Some(t.primary),
-            self.seek_focus.is_focused(window),
-            None,
+            Slider {
+                id: "player-seek",
+                measure: self.seek_track.clone(),
+                focus: &self.seek_focus,
+                context: "Player",
+                name: t!("Seek"),
+                value: self.time_text(),
+                at: played,
+                fill_color: Some(t.primary),
+                focused: self.seek_focus.is_focused(window),
+                width: None,
+            },
             cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
                 this.grab_seek(event.position.x, window, cx);
             }),
@@ -1059,16 +1061,18 @@ impl PlayerView {
     fn volume_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let shown = if self.volume.muted { 0. } else { self.volume.level };
         slider(
-            "player-volume",
-            self.volume_track.clone(),
-            &self.volume_focus,
-            "PlayerVolume",
-            t!("Volume"),
-            t!("{n}%", n = (shown * 100.).round()),
-            shown,
-            None,
-            self.volume_focus.is_focused(window),
-            Some(space(16.)),
+            Slider {
+                id: "player-volume",
+                measure: self.volume_track.clone(),
+                focus: &self.volume_focus,
+                context: "PlayerVolume",
+                name: t!("Volume"),
+                value: t!("{n}%", n = (shown * 100.).round()),
+                at: shown,
+                fill_color: None,
+                focused: self.volume_focus.is_focused(window),
+                width: Some(space(16.)),
+            },
             cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
                 this.grab_volume(event.position.x, window, cx);
             }),
@@ -1079,27 +1083,41 @@ impl PlayerView {
     }
 }
 
-/// A horizontal slider drawn by hand: the track, the part up to `at` (0 to 1) from the start edge, a thumb. It
-/// records where the track is drawn in `measure`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "independent properties of one slider; a struct would only rename them"
-)]
-fn slider(
+/// The properties of a slider drawn by hand.
+struct Slider<'a> {
     id: &'static str,
+    /// Where the track is drawn, recorded while drawing.
     measure: Rc<Cell<Bounds<Pixels>>>,
-    focus: &FocusHandle,
+    focus: &'a FocusHandle,
     context: &'static str,
     name: SharedString,
     value: SharedString,
+    /// How far along the track the thumb is, 0 to 1.
     at: f64,
     fill_color: Option<Hsla>,
     focused: bool,
     width: Option<Rems>,
+}
+
+/// A horizontal slider drawn by hand: the track, the part up to `at` from the start edge, a thumb.
+fn slider(
+    spec: Slider,
     on_down: impl Fn(&gpui_kit::MouseDownEvent, &mut Window, &mut App) + 'static,
     t: &theme::Tokens,
     cx: &mut Context<PlayerView>,
 ) -> impl IntoElement {
+    let Slider {
+        id,
+        measure,
+        focus,
+        context,
+        name,
+        value,
+        at,
+        fill_color,
+        focused,
+        width,
+    } = spec;
     let rtl = i18n::is_rtl();
     let entity = cx.entity_id();
     let probe = canvas(

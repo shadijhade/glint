@@ -470,6 +470,7 @@ pub fn typo_distance(query: &str, name: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cut::Cut as _;
 
     /// The options that match `query`, best first (as the Ctrl+K palette orders them).
     fn best(query: &str, options: &[&str]) -> Vec<String> {
@@ -636,7 +637,7 @@ mod tests {
         let picked: Vec<char> = indices
             .unwrap_or_default()
             .iter()
-            .filter_map(|&b| text[b..].chars().next())
+            .filter_map(|&b| text.cut(b..).chars().next())
             .collect();
         assert_eq!(picked, vec!['x', 'd']);
         // Arabic letters are two bytes each.

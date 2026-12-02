@@ -278,6 +278,17 @@ pub enum Refresh {
     Search { query: String, scope: String },
 }
 
+/// The navigation whose listing has come back.
+#[derive(Clone, Copy)]
+struct Navigation<'a> {
+    id: TabId,
+    /// The tab's navigation number when it began ([`NavState::seq`](super::tab::NavState::seq)).
+    seq: u64,
+    started: Instant,
+    target: &'a str,
+    options: &'a NavOptions,
+}
+
 /// What a navigation works out before the tab shows it.
 struct Arrival {
     path: String,
@@ -407,7 +418,14 @@ impl Explorer {
             let landed = this
                 .update(cx, |this, cx| {
                     let applying = Instant::now();
-                    let landed = this.finish_navigation(id, seq, started, &target, &options, outcome, cx);
+                    let nav = Navigation {
+                        id,
+                        seq,
+                        started,
+                        target: &target,
+                        options: &options,
+                    };
+                    let landed = this.finish_navigation(&nav, outcome, cx);
                     crate::perf::say(|| {
                         format!(
                             "nav applied at={:.2} took={:.2}",
@@ -480,20 +498,19 @@ impl Explorer {
     }
 
     /// The listing is in (or failed): applies it to the tab, if this is still the newest navigation.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "inputs of one navigation, passed through from a single caller"
-    )]
     fn finish_navigation(
         &mut self,
-        id: TabId,
-        seq: u64,
-        started: Instant,
-        target: &str,
-        options: &NavOptions,
+        nav: &Navigation<'_>,
         outcome: Option<Result<Listed, ListFailure>>,
         cx: &mut Context<Self>,
     ) -> Landed {
+        let Navigation {
+            id,
+            seq,
+            started,
+            target,
+            options,
+        } = *nav;
         let (listing, denied) = match outcome {
             None => (None, None),
             Some(Ok(listing)) => (Some(listing), None),
@@ -504,7 +521,7 @@ impl Explorer {
             }
             Some(Err(failure)) => return self.navigation_failed(id, seq, target, options, failure, cx),
         };
-        let Some(arrival) = self.plan_arrival(id, seq, options, listing, denied, cx) else {
+        let Some(arrival) = self.plan_arrival(id, seq, options, listing, denied.as_ref(), cx) else {
             return Landed::Superseded;
         };
         self.apply_arrival(id, started, options, arrival, cx);
@@ -521,7 +538,7 @@ impl Explorer {
         failure: ListFailure,
         cx: &mut Context<Self>,
     ) -> Landed {
-        if !self.tabs.get(&id).is_some_and(|t| t.nav.seq == seq) {
+        if self.tabs.get(&id).is_none_or(|t| t.nav.seq != seq) {
             return Landed::Superseded;
         }
         self.update_tab(id, |t| {
@@ -550,7 +567,7 @@ impl Explorer {
         seq: u64,
         options: &NavOptions,
         listing: Option<Listed>,
-        denied: Option<ListFailure>,
+        denied: Option<&ListFailure>,
         cx: &mut Context<Self>,
     ) -> Option<Arrival> {
         let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
@@ -560,7 +577,7 @@ impl Explorer {
         let path = listing
             .as_ref()
             .map(|l| l.path.clone())
-            .or_else(|| denied.as_ref().map(|d| d.path.clone()))
+            .or_else(|| denied.map(|d| d.path.clone()))
             .unwrap_or_else(|| THIS_PC.to_string());
         let same = state.ready
             && if path == THIS_PC {
@@ -568,7 +585,7 @@ impl Explorer {
             } else {
                 state.path != THIS_PC && same_path(&path, &state.path)
             };
-        let closed = closed_off(denied.as_ref(), listing.as_ref());
+        let closed = closed_off(denied, listing.as_ref());
         // A frozen tab keeps its order through a re-read of the folder; going to another folder ends the freeze.
         let listing = if self.freezes.is_empty() {
             listing

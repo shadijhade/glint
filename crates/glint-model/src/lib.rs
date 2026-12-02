@@ -3,8 +3,6 @@
 //! No GPUI and no window: everything here is plain Rust that the interface and the engine call, each module
 //! with its own tests.
 
-#![cfg_attr(test, allow(clippy::string_slice))]
-
 /// Text compared in the user's language (Windows' CompareStringEx).
 pub mod collate;
 

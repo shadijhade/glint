@@ -328,16 +328,12 @@ mod tests {
         }
         change(&dir, &[("a.txt".into(), marks("A")), ("b.txt".into(), marks("B"))], 5).unwrap();
         let b = dir.join("b.txt");
-        let mut perms = std::fs::metadata(&b).unwrap().permissions();
-        perms.set_readonly(true);
-        std::fs::set_permissions(&b, perms.clone()).unwrap();
+        let writable = std::fs::metadata(&b).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&b, read_only).unwrap();
         let answer = move_in(&dir);
-        #[expect(
-            clippy::permissions_set_readonly_false,
-            reason = "a test's own file, so it can be removed; on Windows only the read-only attribute goes"
-        )]
-        perms.set_readonly(false);
-        std::fs::set_permissions(&b, perms).unwrap();
+        std::fs::set_permissions(&b, writable).unwrap();
         assert_eq!(answer.unwrap(), 1);
         assert_eq!(streams::read(&path(&dir, "a.txt")), Some(marks("A")));
         assert_eq!(streams::read(&path(&dir, "b.txt")), None);

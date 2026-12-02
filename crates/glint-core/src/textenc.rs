@@ -178,12 +178,14 @@ pub async fn text_to_utf8(
     spawn_blocking(move || {
         let jobs: Vec<Job> = files.into_iter().map(Job::one).collect();
         let report = actions::run(
-            owner,
-            "utf8",
+            &actions::Batch {
+                owner,
+                tag: "utf8",
+                at_once: 4,
+                stop: &STOP,
+            },
             &jobs,
             &output,
-            4,
-            &STOP,
             &|p| {
                 let _ = on_progress.send(p);
             },

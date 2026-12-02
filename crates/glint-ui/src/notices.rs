@@ -58,7 +58,7 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
 }
 
 /// Why nothing can be copied into the other pane.
-fn other_pane(why: &OtherPane) -> SharedString {
+fn other_pane(why: OtherPane) -> SharedString {
     match why {
         OtherPane::ReadOnly => t!("Archives are read-only: open a folder in the other pane to copy into"),
         OtherPane::Closed => {
@@ -156,7 +156,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         OpNotice::InvalidName => {
             Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
         }
-        OpNotice::OtherPane(why) => Notification::info(other_pane(why)),
+        OpNotice::OtherPane(why) => Notification::info(other_pane(*why)),
         OpNotice::QueueErrors { kind, count, detail } => {
             let title = match kind {
                 QueueKind::Move => t!("{what} didn't move", what = items(*count)),
@@ -576,7 +576,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             more,
             reason,
             verb,
-        } => skipped(*count, names, *more, reason, verb, window, cx),
+        } => skipped(*count, names, *more, reason, *verb, window, cx),
         ArchiveNotice::Failed { what, message } => {
             let title = match what {
                 ArchiveFailure::Compress(what) => t!("Couldn't compress {what}", what = subject(what)),
@@ -621,7 +621,7 @@ fn skipped(
     names: &[String],
     more: usize,
     reason: &str,
-    verb: &SkippedVerb,
+    verb: SkippedVerb,
     window: &mut Window,
     cx: &mut App,
 ) {

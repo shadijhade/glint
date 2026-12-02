@@ -223,7 +223,6 @@ impl ExportDialog {
                 ],
                 2,
                 |this, format, _, _| this.set_format(format),
-                t,
                 cx,
             ))
             .child(

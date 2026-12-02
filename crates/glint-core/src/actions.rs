@@ -201,20 +201,24 @@ fn work_of(first: &Path, tag: &str) -> PathBuf {
 /// What one job made (by its index), or why it didn't.
 type Made<E> = (usize, Result<Vec<PathBuf>, JobError<E>>);
 
-/// Runs `jobs`, `at_once` at a time, each made by `make(job, part, work)` into `work` (a folder of its
-/// own; `part` reports how far the job is), then placed as `output` says. `tag` names the work folders.
-/// Stops (leaving the files as they were) once `stop` is set.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "independent inputs of one run: jobs, output directory, stop flag and two callbacks"
-)]
+/// How a run goes.
+pub struct Batch<'a> {
+    /// The window that owns what Windows asks (the Recycle Bin's dialogs).
+    pub owner: isize,
+    /// Names the work folders.
+    pub tag: &'a str,
+    /// How many jobs are made at a time.
+    pub at_once: usize,
+    /// Stops the run (leaving the files as they were) once set.
+    pub stop: &'a AtomicBool,
+}
+
+/// Runs `jobs` as `batch` says, each made by `make(job, part, work)` into `work` (a folder of its own; `part`
+/// reports how far the job is), then placed as `output` says.
 pub fn run<E, F>(
-    owner: isize,
-    tag: &str,
+    batch: &Batch,
     jobs: &[Job],
     output: &Output,
-    at_once: usize,
-    stop: &AtomicBool,
     progress: &(dyn Fn(Progress) + Sync),
     make: F,
 ) -> Result<Report, Error>
@@ -227,6 +231,12 @@ where
     if jobs.iter().any(|j| j.inputs.is_empty()) {
         return Err(Error::NoFiles);
     }
+    let Batch {
+        owner,
+        tag,
+        at_once,
+        stop,
+    } = *batch;
     let results = make_all(tag, jobs, at_once, stop, progress, make);
     let mut report = Report {
         stopped: stop.load(Ordering::SeqCst),
@@ -604,12 +614,14 @@ mod tests {
         ];
         let stop = AtomicBool::new(false);
         let report = run(
-            0,
-            "test",
+            &Batch {
+                owner: 0,
+                tag: "test",
+                at_once: 2,
+                stop: &stop,
+            },
             &jobs,
             &Output::Beside { suffix: String::new() },
-            2,
-            &stop,
             &|_| {},
             |job, part, work| -> io::Result<_> {
                 part(0.5);

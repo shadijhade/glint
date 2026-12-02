@@ -1106,7 +1106,7 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> St
     format!("{} pinned", pins.len())
 }
 
-/// The SavedSearches part.
+/// The saved searches part.
 fn import_saved_searches(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
     let searches: Vec<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
         is_str(v, "query") && is_str(v, "folder")
@@ -1183,7 +1183,7 @@ fn import_visits(state: &mut AppState, file: &SettingsFile, replace: bool) -> Op
     Some(format!("{} ranked folders", given.len()))
 }
 
-/// The FolderViews part, when the file has it as an object: a folder this PC already has a view for keeps it.
+/// The folder views part, when the file has it as an object: a folder this PC already has a view for keeps it.
 fn import_folder_views(state: &mut AppState, file: &SettingsFile, replace: bool) -> Option<String> {
     let Some(Value::Object(given)) = file.part_value(Part::FolderViews) else {
         return None;

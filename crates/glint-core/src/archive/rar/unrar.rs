@@ -14,7 +14,6 @@ use unrar_sys as codes;
 /// UnRAR's DLL interface as its dll.hpp (UnRAR 7.1) declares it. Its structs are byte-packed
 /// (`#pragma pack(1)`), which `unrar_sys`'s own aren't: every field after the first pointer lands 4
 /// bytes off there, and UnRAR then writes through a pointer half made of another field.
-#[allow(non_snake_case)]
 mod ffi {
     use std::ffi::c_void;
 
@@ -83,10 +82,14 @@ mod ffi {
     const _: () = assert!(std::mem::size_of::<OpenData>() == 176 && std::mem::size_of::<Header>() == 10244);
 
     unsafe extern "system" {
-        pub fn RAROpenArchiveEx(data: *mut OpenData) -> *mut c_void;
-        pub fn RARCloseArchive(handle: *mut c_void) -> i32;
-        pub fn RARReadHeaderEx(handle: *mut c_void, header: *mut Header) -> i32;
-        pub fn RARProcessFileW(
+        #[link_name = "RAROpenArchiveEx"]
+        pub fn rar_open_archive_ex(data: *mut OpenData) -> *mut c_void;
+        #[link_name = "RARCloseArchive"]
+        pub fn rar_close_archive(handle: *mut c_void) -> i32;
+        #[link_name = "RARReadHeaderEx"]
+        pub fn rar_read_header_ex(handle: *mut c_void, header: *mut Header) -> i32;
+        #[link_name = "RARProcessFileW"]
+        pub fn rar_process_file_w(
             handle: *mut c_void,
             operation: i32,
             dest_path: *const u16,
@@ -257,12 +260,12 @@ impl<'a> Opened<'a> {
         data.callback = Some(callback);
         data.user_data = feed as isize;
         // SAFETY: `data` and the name it points to live through the call; UnRAR copies the name.
-        let handle = unsafe { ffi::RAROpenArchiveEx(&raw mut data) };
+        let handle = unsafe { ffi::rar_open_archive_ex(&raw mut data) };
         let code = data.open_result.cast_signed();
         if handle.is_null() || code != 0 {
             if !handle.is_null() {
                 // SAFETY: `handle` was just returned by `RAROpenArchiveEx`, isn't null, and isn't used after this.
-                unsafe { ffi::RARCloseArchive(handle) };
+                unsafe { ffi::rar_close_archive(handle) };
             }
             // SAFETY: `feed` came from `Box::into_raw` above, and UnRAR no longer has an archive to call it for.
             let missing = unsafe { Box::from_raw(feed) }.missing;
@@ -305,7 +308,7 @@ impl<'a> Opened<'a> {
         raw.redir_name = self.target.as_mut_ptr();
         raw.redir_name_size = u32::try_from(self.target.len()).unwrap_or(u32::MAX);
         // SAFETY: the header and the buffers it points to live through the call.
-        match unsafe { ffi::RARReadHeaderEx(self.handle, &raw mut *raw) } {
+        match unsafe { ffi::rar_read_header_ex(self.handle, &raw mut *raw) } {
             codes::ERAR_SUCCESS => {}
             codes::ERAR_END_ARCHIVE => return Ok(None),
             code => return Err(self.trouble(code)),
@@ -336,7 +339,7 @@ impl<'a> Opened<'a> {
     fn process(&mut self, operation: i32) -> Result<(), Trouble> {
         // SAFETY: `self.handle` is the archive this `Opened` holds open until it is dropped; UnRAR takes null for both
         // paths when nothing is written to disk.
-        match unsafe { ffi::RARProcessFileW(self.handle, operation, std::ptr::null(), std::ptr::null()) } {
+        match unsafe { ffi::rar_process_file_w(self.handle, operation, std::ptr::null(), std::ptr::null()) } {
             0 => Ok(()),
             code => Err(self.trouble(code)),
         }
@@ -348,7 +351,7 @@ impl Drop for Opened<'_> {
         // SAFETY: `handle` is open and `feed` is the leaked box it was opened with (an `Opened` is only made with
         // both); each is ended once, here, the feed only when UnRAR can't call it any more.
         unsafe {
-            ffi::RARCloseArchive(self.handle);
+            ffi::rar_close_archive(self.handle);
             drop(Box::from_raw(self.feed));
         }
     }

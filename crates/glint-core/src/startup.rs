@@ -15,7 +15,7 @@ static STARTED: OnceLock<Instant> = OnceLock::new();
 /// Listings read at start, by folder (lowercase), with the folder's last-write time when they were read.
 static WARM: LazyLock<Mutex<HashMap<String, Warm>>> = LazyLock::new(Default::default);
 /// A listing read ahead, and its folder's stamp then.
-type Warm = (crate::fsx::Listing, f64);
+type Warm = (crate::fsx::Listing, std::time::SystemTime);
 /// The most folders read ahead at start.
 const MOST: usize = 4;
 /// How long a listing read ahead waits to be taken: one no tab took by then never will be.
@@ -53,7 +53,7 @@ fn read(path: &str) -> Option<Warm> {
     if crate::recycle::is_place(path) || crate::recent::is_place(path) || crate::gallery::is_place(path) {
         return None;
     }
-    let stamp = crate::fsx::folder_stamp(path).ok()?;
+    let stamp = crate::fsx::folder_modified(path).ok()?;
     let started = Instant::now();
     let mut entries = crate::fsx::read_dir(Path::new(path)).ok()?;
     crate::fsx::sort_entries(&mut entries);
@@ -71,16 +71,12 @@ fn read(path: &str) -> Option<Warm> {
 }
 
 /// The listing read at start for `path`, if it's still as the folder is (taken: it's used once).
-#[expect(
-    clippy::float_cmp,
-    reason = "both stamps are the folder's modified time as the file system gave it, so equal means unchanged"
-)]
 pub fn take(path: &str) -> Option<crate::fsx::Listing> {
     let (listing, stamp) = WARM
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&path.to_lowercase())?;
-    let now = crate::fsx::folder_stamp(path).ok()?;
+    let now = crate::fsx::folder_modified(path).ok()?;
     (now == stamp).then_some(listing)
 }
 

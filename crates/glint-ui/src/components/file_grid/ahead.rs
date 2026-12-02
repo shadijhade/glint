@@ -20,6 +20,23 @@ const MAX_AHEAD: usize = 160;
 /// A scroll smaller than this (pixels) is no movement: layout rounding, not a wheel.
 const MOVED: f32 = 0.5;
 
+/// Where the grid is scrolled to this frame, and what it shows there.
+#[derive(Clone, Copy)]
+pub(super) struct Scrolled<'a> {
+    /// The tab the thumbnails are asked in.
+    pub lane: &'a str,
+    /// What the grid shows, as a number (`context_of`).
+    pub context: u64,
+    pub rows: &'a Rows,
+    pub layout: GridLayout,
+    /// The scroll position.
+    pub top: f32,
+    pub body_height: f32,
+    /// The square a thumbnail fits in, and the window's device pixels per CSS pixel.
+    pub css_box: f32,
+    pub scale: f32,
+}
+
 /// Which way the grid scrolls, and what was asked for ahead of it.
 #[derive(Default)]
 pub(super) struct ScrollAhead {
@@ -38,22 +55,17 @@ pub(super) struct ScrollAhead {
 impl ScrollAhead {
     /// Called once a frame with the grid's place: asks for the next screenful in the direction of travel when the
     /// grid has moved, and drops what was asked for when the direction reverses or `context` changed.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the grid's layout values for the current frame, one argument each"
-    )]
-    pub fn follow(
-        &mut self,
-        thumbs: &Entity<Thumbnails>,
-        lane: &str,
-        context: u64,
-        rows: &Rows,
-        layout: GridLayout,
-        top: f32,
-        body_height: f32,
-        (css_box, scale): (f32, f32),
-        cx: &mut App,
-    ) {
+    pub fn follow(&mut self, thumbs: &Entity<Thumbnails>, at: Scrolled, cx: &mut App) {
+        let Scrolled {
+            lane,
+            context,
+            rows,
+            layout,
+            top,
+            body_height,
+            css_box,
+            scale,
+        } = at;
         let moved = top - self.top;
         self.top = top;
         if context != self.context {

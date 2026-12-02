@@ -928,10 +928,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::float_cmp,
-        reason = "a move alone leaves the scale at the 1.0 it starts with"
-    )]
     fn a_transform_then_its_inverse_is_nothing_and_a_move_alone_keeps_the_size() {
         let about = point(px(300.), px(200.));
         let zoom = PaintTransform::scale_about(2.5, about);
@@ -941,7 +937,7 @@ mod tests {
         assert!(back.is_identity(), "{back:?}");
         assert!(PaintTransform::scale_about(0., about).inverse().is_none());
         let moved = PaintTransform::moved(point(px(12.), px(-4.)));
-        assert!(!moved.is_identity() && moved.is_drawable() && moved.scale == 1.);
+        assert!(!moved.is_identity() && moved.is_drawable() && moved.scale.total_cmp(&1.).is_eq());
         assert!(!PaintTransform::scale_about(f32::NAN, about).is_drawable());
     }
 

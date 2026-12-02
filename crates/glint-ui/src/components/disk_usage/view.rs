@@ -257,10 +257,6 @@ impl DiskUsage {
     }
 
     /// Above the map in Growth colors: the time span, and where the growth went.
-    #[expect(
-        clippy::float_cmp,
-        reason = "both are mark times read from the same record, never computed"
-    )]
     fn growth_strip(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let shown = run.current()?;
         let map = &shown.map;
@@ -277,7 +273,8 @@ impl DiskUsage {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0., |d| d.as_secs_f64() * 1000.);
-        let shorter = growth.since == growth.oldest && growth.oldest > now - (f64::from(days) - 0.5) * 86_400_000.0;
+        let shorter = growth.since.to_bits() == growth.oldest.to_bits()
+            && growth.oldest > now - (f64::from(days) - 0.5) * 86_400_000.0;
         let root = map.path.trim_end_matches('\\');
         let at_root = root.chars().count() <= 2;
         let drive: String = map.path.chars().take(2).collect();

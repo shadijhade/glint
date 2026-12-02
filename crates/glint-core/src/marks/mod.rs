@@ -949,16 +949,12 @@ mod tests {
         let w = world(&l, &caps::has_streams);
         let a = file(&dir, "a.txt");
         set(&[&a], &label("Red"), &w);
-        let mut perms = std::fs::metadata(&a).unwrap().permissions();
-        perms.set_readonly(true);
-        std::fs::set_permissions(&a, perms.clone()).unwrap();
+        let writable = std::fs::metadata(&a).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&a, read_only).unwrap();
         let out = set(&[&a], &label("Blue"), &w);
-        #[expect(
-            clippy::permissions_set_readonly_false,
-            reason = "so the test's folder can be removed; on Windows only the read-only attribute goes"
-        )]
-        perms.set_readonly(false);
-        std::fs::set_permissions(&a, perms).unwrap();
+        std::fs::set_permissions(&a, writable).unwrap();
         assert!(out[0].after.is_err(), "{:?}", out[0].after);
         assert!(!dir.join(".glint-marks").exists());
         let _ = std::fs::remove_dir_all(&dir);

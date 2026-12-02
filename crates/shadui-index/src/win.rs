@@ -1,6 +1,7 @@
 //! Small safe wrappers over the Win32 calls the service, the installer and the client share.
 
 use crate::num;
+use std::borrow::Borrow;
 use std::ffi::{OsStr, c_void};
 use std::fs::File;
 use std::io;
@@ -67,11 +68,8 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 /// A windows-rs error as an `io::Error`, keeping the Win32 code when there is one.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "passed to `map_err`, which hands the error over by value"
-)]
-pub fn os_error(e: windows::core::Error) -> io::Error {
+pub fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
+    let e = e.borrow();
     let code = e.code().0.cast_unsigned();
     if code & 0xFFFF_0000 == 0x8007_0000 {
         io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())

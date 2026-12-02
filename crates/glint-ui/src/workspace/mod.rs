@@ -236,13 +236,19 @@ impl Workspace {
         let command_bar = cx.new(|cx| CommandBar::new(window, cx));
         // In the dock the status bar's words are at the island's two sides: it leaves them room.
         command_bar.update(cx, |bar, cx| bar.set_side_room(DOCK_SIDE_ROOM, cx));
-        subscriptions.push(cx.subscribe_in(&command_bar, window, Self::on_command_bar_event));
+        subscriptions.push(cx.subscribe_in(&command_bar, window, |_, _, event, window, cx| {
+            Self::on_command_bar_event(event, window, cx);
+        }));
         subscriptions.push(cx.subscribe_in(&status, window, Self::on_status_bar_event));
 
         subscriptions.push(cx.subscribe_in(&address, window, Self::on_address_event));
-        subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_event));
+        subscriptions.push(cx.subscribe_in(&sidebar, window, |_, _, event, window, cx| {
+            Self::on_sidebar_event(event, window, cx);
+        }));
         subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_request));
-        subscriptions.push(cx.subscribe_in(&menus, window, Self::on_menu_event));
+        subscriptions.push(cx.subscribe_in(&menus, window, |_, _, event, window, cx| {
+            Self::menu_command(event, window, cx);
+        }));
         subscriptions.push(cx.subscribe_in(&queue, window, Self::on_queue_event));
         // The Update button follows the updater (none in tests, which start no updater).
         if let Some(updater) = crate::updater::try_shared(cx) {

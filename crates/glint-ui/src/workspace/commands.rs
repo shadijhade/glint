@@ -2,12 +2,12 @@
 
 use super::{MAIN, Workspace};
 use crate::components::address_bar::{AddressBar, AddressBarEvent};
-use crate::components::command_bar::{CommandBar, CommandBarEvent};
+use crate::components::command_bar::CommandBarEvent;
 use crate::components::copy_queue::{CopyQueue, CopyQueueEvent};
 use crate::components::disk_usage::{self, DiskUsageEvent};
 use crate::components::file_grid::{FileGrid, FileGridEvent};
 use crate::components::file_list::FileListEvent;
-use crate::components::menus::{self, MenuEvent, MenuHost};
+use crate::components::menus::{self, MenuEvent};
 use crate::components::preview;
 use crate::components::settings;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
@@ -270,19 +270,10 @@ impl Workspace {
         }
     }
 
-    pub(super) fn on_command_bar_event(
-        &mut self,
-        _: &Entity<CommandBar>,
-        event: &CommandBarEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn on_command_bar_event(event: &CommandBarEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             // Its menus choose what the item and folder menus choose: the same handler does it.
-            CommandBarEvent::Menu(menu) => {
-                let menus = self.menus.clone();
-                self.on_menu_event(&menus, menu, window, cx);
-            }
+            CommandBarEvent::Menu(menu) => Self::menu_command(menu, window, cx),
             CommandBarEvent::FolderSizes { stop } => {
                 Self::explorer(cx, |e, cx| if *stop { e.stop_sizes() } else { e.calc_sizes(cx) });
             }
@@ -341,17 +332,7 @@ impl Workspace {
         }
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "GPUI calls a subscriber's handler with the subscriber"
-    )]
-    pub(super) fn on_sidebar_event(
-        &mut self,
-        _: &Entity<Sidebar>,
-        event: &SidebarEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn on_sidebar_event(event: &SidebarEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             SidebarEvent::RunSavedSearch(saved) => {
                 let saved = saved.clone();
@@ -565,21 +546,6 @@ impl Workspace {
         }
     }
 
-    /// What a menu asked for that the menus don't do themselves.
-    #[expect(
-        clippy::unused_self,
-        reason = "GPUI calls a subscriber's handler with the subscriber"
-    )]
-    pub(super) fn on_menu_event(
-        &mut self,
-        _: &Entity<MenuHost>,
-        event: &MenuEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        Self::menu_command(event, window, cx);
-    }
-
     /// Opens the Time Machine on `folder` in the active tab.
     fn open_time_machine(target: String, cx: &mut Context<Self>) {
         let current_tab = explorer::explorer(cx)
@@ -643,9 +609,9 @@ impl Workspace {
     }
 
     /// Opens `path`, a file on disk, the way `how` says.
-    fn open_on_disk(path: &str, how: explorer::OpenHow, cx: &mut Context<Self>) {
+    fn open_on_disk(path: &str, how: &explorer::OpenHow, cx: &mut Context<Self>) {
         Self::explorer(cx, |e, cx| {
-            e.open_on_disk(path, &how, cx).detach();
+            e.open_on_disk(path, how, cx).detach();
         });
     }
 
@@ -654,7 +620,7 @@ impl Workspace {
         if Self::in_an_archive(cx) {
             Self::open_archived(path, explorer::OpenHow::Picker, cx);
         } else {
-            Self::open_on_disk(path, explorer::OpenHow::Picker, cx);
+            Self::open_on_disk(path, &explorer::OpenHow::Picker, cx);
         }
     }
 
@@ -727,7 +693,7 @@ impl Workspace {
                 extract_first: true,
             } => Self::open_archived(path, explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::Compress { paths, format } => {
-                Self::compress(paths.clone(), compress_format(format), window, cx);
+                Self::compress(paths.clone(), compress_format(*format), window, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
@@ -736,12 +702,12 @@ impl Workspace {
             MenuEvent::OpenWithItsApp {
                 path,
                 extract_first: false,
-            } => Self::open_on_disk(path, explorer::OpenHow::Default, cx),
+            } => Self::open_on_disk(path, &explorer::OpenHow::Default, cx),
             MenuEvent::OpenWithEditor {
                 path,
                 editor,
                 extract_first: false,
-            } => Self::open_on_disk(path, explorer::OpenHow::Editor(editor.clone()), cx),
+            } => Self::open_on_disk(path, &explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::OpenWithPicker { path } => Self::open_with_picker(path, cx),
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
@@ -762,7 +728,7 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
-                let state = pin_state(state);
+                let state = pin_state(*state);
                 Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach());
             }
             // Scripts and tools.
@@ -1065,7 +1031,7 @@ impl Workspace {
 }
 
 /// The explorer's name for the archive format a menu offers.
-fn compress_format(format: &menus::CompressFormat) -> explorer::CompressFormat {
+fn compress_format(format: menus::CompressFormat) -> explorer::CompressFormat {
     match format {
         menus::CompressFormat::Zip => explorer::CompressFormat::Zip,
         menus::CompressFormat::SevenZ => explorer::CompressFormat::SevenZ,
@@ -1074,7 +1040,7 @@ fn compress_format(format: &menus::CompressFormat) -> explorer::CompressFormat {
 }
 
 /// The explorer's name for the cloud pinning a menu offers.
-fn pin_state(state: &menus::CloudPin) -> explorer::PinState {
+fn pin_state(state: menus::CloudPin) -> explorer::PinState {
     match state {
         menus::CloudPin::Keep => explorer::PinState::Keep,
         menus::CloudPin::Free => explorer::PinState::Free,

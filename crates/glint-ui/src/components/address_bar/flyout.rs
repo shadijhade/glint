@@ -25,6 +25,19 @@ pub(super) enum At {
     History(bool),
 }
 
+/// A chevron that opens the menu of the folders at a place.
+pub(super) struct Chevron {
+    pub id: ElementId,
+    /// What it is called.
+    pub label: SharedString,
+    /// The menu it opens.
+    pub at: At,
+    /// The folder whose subfolders the menu lists.
+    pub folder: String,
+    /// The next folder along the path, marked in the list.
+    pub active_child: Option<String>,
+}
+
 /// The most places Back's and Forward's menus list.
 const HISTORY_SHOWN: usize = 20;
 
@@ -407,20 +420,19 @@ impl AddressBar {
     }
 
     /// A chevron, with the menu under it when it's the one open.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "independent properties of one chevron: position, target and style"
-    )]
-    pub(super) fn chevron<I: Into<ElementId>>(
+    pub(super) fn chevron(
         &mut self,
-        id: I,
-        label: SharedString,
-        at: At,
-        folder: String,
-        active_child: Option<String>,
+        chevron: Chevron,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<I> {
+    ) -> impl IntoElement + use<> {
+        let Chevron {
+            id,
+            label,
+            at,
+            folder,
+            active_child,
+        } = chevron;
         let open = self.flyout.as_ref().is_some_and(|f| f.at == at);
         let menu = self.flyout_menu(at, cx);
         // The arrow after a parent folder shows the same card as the folder's crumb, with what pressing it does.
