@@ -11,6 +11,10 @@
 //! `snapshot`) deny `clippy::indexing_slicing`. They read that data with `get` and the helpers in `le`, which
 //! return `None` when an offset or length is out of bounds.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 /// What the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
 pub mod fuzzing;

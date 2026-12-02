@@ -1,6 +1,10 @@
 //! The state file's format, as earlier versions wrote it. `fixtures/saved_state.json` has every switch of the
 //! search options and the settings flipped from its default, so a switch that moved or lost its name shows.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 use glint_model::store::{parse_persisted, persisted_json};
 
 const SAVED: &str = include_str!("fixtures/saved_state.json");

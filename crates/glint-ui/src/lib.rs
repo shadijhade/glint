@@ -16,6 +16,10 @@
 //! main window (hidden, placed, shown), the first folders and later launches. startup.rs is where the
 //! services meet.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 mod actions;
 /// Glint's own pictures: folders, pages, chips, and the light behind the window.
 mod art;

@@ -1,6 +1,10 @@
 //! A translator's catalog file read at start (`GLINT_LANGUAGE=D:\work\zh-CN.po`). In a test binary of its own:
 //! the file stands in for the built-in catalog for the whole process, which the unit tests mustn't see.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 use glint_model::i18n::{self, Language};
 
 #[test]

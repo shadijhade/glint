@@ -1,6 +1,10 @@
 //! Glint's engine: everything that isn't a window. `host` is its side of the app: the handle the window makes at start,
 //! with its events, states, windows and folders.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 pub mod access;
 pub mod actions;
 pub mod archive;

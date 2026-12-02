@@ -3,6 +3,10 @@
 //! No GPUI and no window: everything here is plain Rust that the interface and the engine call, each module
 //! with its own tests.
 
+// A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
+// their safety, also makes missing_panics_doc ask every test function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
 /// Text compared in the user's language (Windows' CompareStringEx).
 pub mod collate;
 
