@@ -1162,26 +1162,23 @@ pub fn open(window: &mut Window, cx: &mut App, source: Option<String>) {
 
 /// [open] on `backend`, for tests.
 pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, backend: Arc<dyn Backend>) {
-    match source.filter(|source| !source.trim().is_empty()) {
-        Some(source) => {
-            show_dialog(window, cx, source, backend);
-        }
-        None => {
-            let picking = backend.pick(pickers::owner_of(window));
-            window
-                .spawn(cx, async move |cx| {
-                    let Ok(Some(source)) = picking.await else {
-                        return;
-                    };
-                    if source.trim().is_empty() {
-                        return;
-                    }
-                    let _ = cx.update(|window, cx| {
-                        show_dialog(window, cx, source, backend);
-                    });
-                })
-                .detach();
-        }
+    if let Some(source) = source.filter(|source| !source.trim().is_empty()) {
+        show_dialog(window, cx, source, backend);
+    } else {
+        let picking = backend.pick(pickers::owner_of(window));
+        window
+            .spawn(cx, async move |cx| {
+                let Ok(Some(source)) = picking.await else {
+                    return;
+                };
+                if source.trim().is_empty() {
+                    return;
+                }
+                let _ = cx.update(|window, cx| {
+                    show_dialog(window, cx, source, backend);
+                });
+            })
+            .detach();
     }
 }
 

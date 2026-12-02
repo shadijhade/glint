@@ -175,13 +175,14 @@ fn read_items<'a>(
         }
         match parse_line(l, kind) {
             Err(()) => *refused += 1,
-            Ok((k, line)) => match at.get(&k) {
-                Some(&i) => slots[i] = line,
-                None => {
+            Ok((k, line)) => {
+                if let Some(&i) = at.get(&k) {
+                    slots[i] = line;
+                } else {
                     at.insert(k, slots.len());
                     slots.push(line);
                 }
-            },
+            }
         }
     }
     slots.into_iter().flatten().collect()

@@ -142,6 +142,7 @@ impl Probed {
 
 impl Want {
     /// What is still to ask, given what `have` already holds.
+    #[must_use]
     pub fn minus(self, have: &Probed) -> Want {
         Want {
             locked_by: self.locked_by && have.locked_by.is_none(),
@@ -160,6 +161,7 @@ impl Want {
     }
 
     /// What this asks for that `asked` doesn't: what has been asked already isn't asked again.
+    #[must_use]
     pub fn without(self, asked: Want) -> Want {
         Want {
             locked_by: self.locked_by && !asked.locked_by,
@@ -178,6 +180,7 @@ impl Want {
     }
 
     /// Everything either asks for.
+    #[must_use]
     pub fn and(self, other: Want) -> Want {
         Want {
             locked_by: self.locked_by || other.locked_by,

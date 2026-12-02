@@ -1036,7 +1036,8 @@ fn resting_on_an_item_asks_about_it_after_a_moment_and_leaving_sooner_asks_nothi
     // The pointer comes to a row and stays: the view keeps the task.
     let staying = cx.update(|cx| rest_on(a_file("a.bin"), cx));
     assert!(staying.is_some());
-    cx.executor().advance_clock(RESTS_FOR - Duration::from_millis(20));
+    cx.executor()
+        .advance_clock(RESTS_FOR.saturating_sub(Duration::from_millis(20)));
     cx.run_until_parked();
     assert_eq!(fake.asked(), 0, "not before it has rested");
     cx.executor().advance_clock(Duration::from_millis(40));

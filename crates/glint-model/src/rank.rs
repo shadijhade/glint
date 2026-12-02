@@ -233,9 +233,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         let Some(&head) = q.first() else { return Some(0.0) };
         let orig = text.as_bytes();
         let mut best: Option<f64> = None;
-        if !tight {
-            best = run_score_ascii(orig, q, 0).map(|(score, _)| score);
-        } else {
+        if tight {
             let limit = 3 * q.len() + 2;
             let mut pos = 0;
             while let Some(rel) = orig
@@ -251,6 +249,8 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
                 }
                 pos = start + 1;
             }
+        } else {
+            best = run_score_ascii(orig, q, 0).map(|(score, _)| score);
         }
         let Some(best) = best else {
             let edits = typo_distance(query, text)?;
@@ -263,9 +263,7 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     let Some(&head) = q.first() else { return Some(0.0) };
     let folded = Folded::new(text, false);
     let mut best: Option<f64> = None;
-    if !tight {
-        best = run_score(&folded, &q, 0).map(|(score, _)| score);
-    } else {
+    if tight {
         // From each place the first letter is, the best match that stays close together.
         let limit = 3 * q.iter().map(|c| c.len_utf16()).sum::<usize>() + 2;
         let mut next = folded.index_of(head, 0);
@@ -278,6 +276,8 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
             }
             next = folded.index_of(head, start + 1);
         }
+    } else {
+        best = run_score(&folded, &q, 0).map(|(score, _)| score);
     }
     let Some(best) = best else {
         let edits = typo_distance(query, text)?;

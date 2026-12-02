@@ -68,6 +68,12 @@ fn busy() -> MutexGuard<'static, Vec<String>> {
 /// Gives the waiting marks of `folder` whose item is there now to the item, and takes their lines out of the
 /// ledger; how many woke. A folder that another thread is waking is left to it.
 fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> usize {
+    struct Done(String);
+    impl Drop for Done {
+        fn drop(&mut self) {
+            busy().retain(|k| *k != self.0);
+        }
+    }
     let key = folder.trim_end_matches(['\\', '/']).to_lowercase();
     {
         let mut busy = busy();
@@ -75,12 +81,6 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
             return 0;
         }
         busy.push(key.clone());
-    }
-    struct Done(String);
-    impl Drop for Done {
-        fn drop(&mut self) {
-            busy().retain(|k| *k != self.0);
-        }
     }
     let _done = Done(key);
 

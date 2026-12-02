@@ -6,7 +6,7 @@
 use super::model::Explorer;
 use super::rows::Rows;
 use super::tab::{PathSet, Selection};
-use super::types::*;
+use super::types::{ExplorerEvent, TabId};
 use gpui_kit::Context;
 use std::sync::Arc;
 

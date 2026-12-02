@@ -236,9 +236,8 @@ pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<File
                 return Err(Error::Cancelled);
             }
             let n = match file.read(&mut buf) {
-                Ok(0) => break,
+                Ok(0) | Err(_) => break,
                 Ok(n) => n,
-                Err(_) => break,
             };
             let slice = &buf[..n];
             sha256.update(slice);

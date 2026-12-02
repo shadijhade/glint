@@ -223,6 +223,10 @@ impl DiskUsage {
     }
 
     /// Above the map in Growth colors: the time span, and where the growth went.
+    #[expect(
+        clippy::float_cmp,
+        reason = "both are mark times read from the same record, never computed"
+    )]
     fn growth_strip(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let shown = run.current()?;
         let map = &shown.map;
@@ -401,9 +405,7 @@ impl DiskUsage {
                 })
                 .test_support()
                 .child(Spinner::new().color(t.primary));
-            let busy = if run.engine != "pdu" {
-                busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
-            } else {
+            let busy = if run.engine == "pdu" {
                 let seconds = run.started.elapsed().as_secs();
                 busy.child(
                     row_start()
@@ -423,6 +425,8 @@ impl DiskUsage {
                         .label(t!("Stop"))
                         .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.stop(tab, cx))),
                 )
+            } else {
+                busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
             };
             return Some(busy.into_any_element());
         }
@@ -563,12 +567,11 @@ impl Render for DiskUsage {
         {
             self.drawn = None;
         }
-        match run.shown.clone() {
-            Some(shown) => self.ensure_plan(&shown, cx),
-            None => {
-                self.drawn = None;
-                self.building = None;
-            }
+        if let Some(shown) = run.shown.clone() {
+            self.ensure_plan(&shown, cx);
+        } else {
+            self.drawn = None;
+            self.building = None;
         }
         self.ensure_ticker(run.running && run.engine == "pdu", cx);
 

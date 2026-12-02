@@ -255,19 +255,18 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         if by_name.contains_key(&name) {
             continue;
         }
-        let read = match name.strip_prefix('#') {
-            Some(stream) => package
+        let read = if let Some(stream) = name.strip_prefix('#') {
+            package
                 .read_stream(stream)
                 .map_err(|e| Failure::Damaged(format!("its cabinet “{stream}” can't be read ({e})")))
-                .and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?))),
-            None => {
-                let at = folder.join(&name);
-                match File::open(&at) {
-                    Ok(f) => cab::read(&mut BufReader::new(f), max_entries).map(|c| (Origin::File(at), c)),
-                    Err(_) => Err(Failure::Unreadable(format!(
-                        "it's in the cabinet “{name}”, which isn't next to the package"
-                    ))),
-                }
+                .and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?)))
+        } else {
+            let at = folder.join(&name);
+            match File::open(&at) {
+                Ok(f) => cab::read(&mut BufReader::new(f), max_entries).map(|c| (Origin::File(at), c)),
+                Err(_) => Err(Failure::Unreadable(format!(
+                    "it's in the cabinet “{name}”, which isn't next to the package"
+                ))),
             }
         };
         let entry = read.map(|(origin, cabinet)| {

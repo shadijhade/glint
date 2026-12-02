@@ -595,7 +595,7 @@ impl FileGrid {
                         .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());
                 }
             }
-            _ => {}
+            MouseButton::Navigate(_) => {}
         }
     }
 

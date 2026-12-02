@@ -566,15 +566,12 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                 );
             }
             let mut atoms = cand.atoms.clone();
-            let char_cost = match atoms.last_mut() {
-                Some(DraftAtom::Fixed(Atom::Const(prev))) => {
-                    prev.push_str(next_ch);
-                    6
-                }
-                _ => {
-                    atoms.push(DraftAtom::Fixed(Atom::Const(next_ch.to_string())));
-                    8
-                }
+            let char_cost = if let Some(DraftAtom::Fixed(Atom::Const(prev))) = atoms.last_mut() {
+                prev.push_str(next_ch);
+                6
+            } else {
+                atoms.push(DraftAtom::Fixed(Atom::Const(next_ch.to_string())));
+                8
             };
             push_step(
                 &mut buckets,

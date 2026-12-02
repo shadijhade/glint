@@ -901,13 +901,14 @@ pub(super) struct LabelLook {
 /// name, as strongly washed as any label is (`theme::label_wash`).
 pub(super) fn row_marks(marks: &Marks, labels: &[Label], cx: &App) -> RowMarks {
     let shown = shown(labels, marks);
-    let label = shown.label.map(|name| match shown.place.and_then(|at| labels.get(at)) {
-        Some(own) => LabelLook {
-            tone: theme::label_tone(own.color),
-            wash: theme::label_wash(own.color, cx),
-            name,
-        },
-        None => {
+    let label = shown.label.map(|name| {
+        if let Some(own) = shown.place.and_then(|at| labels.get(at)) {
+            LabelLook {
+                tone: theme::label_tone(own.color),
+                wash: theme::label_wash(own.color, cx),
+                name,
+            }
+        } else {
             let tone = tag_color(&name);
             LabelLook {
                 wash: Hsla {
@@ -941,9 +942,9 @@ pub(super) fn first_line(comment: &str) -> &str {
 /// for every row.
 pub(super) fn chips_fit(tags: &[String], width: f32, rem: f32) -> usize {
     // A chip: its dot, the gap after it and its letters; the gap between chips; what "+N" takes.
-    let chip = |tag: &String| 1. + 0.45 * tag.chars().count() as f32;
     const BETWEEN: f32 = 0.375;
     const MORE: f32 = 1.75;
+    let chip = |tag: &String| 1. + 0.45 * tag.chars().count() as f32;
     let room = if rem > 0. { width / rem } else { 0. };
     let all: f32 = tags.iter().map(chip).sum::<f32>() + BETWEEN * tags.len().saturating_sub(1) as f32;
     if all <= room && tags.len() <= MOST_CHIPS {

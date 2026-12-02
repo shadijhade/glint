@@ -365,68 +365,61 @@ impl PreviewPane {
 
     fn set_shown(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         // The deck's thumbnails are asked for only while it shows.
-        match &shown {
-            Shown::Many(many) => {
-                let scale = window.scale_factor();
-                let wants: Vec<Want> = many
-                    .deck
-                    .iter()
-                    .filter_map(|e| Want::for_entry(e, THUMB, scale))
-                    .collect();
-                let viewer = cx.entity_id();
-                self.thumbs
-                    .update(cx, |thumbs, cx| thumbs.show(viewer, "preview-deck", wants, cx));
-                if self.deck_watch.is_none() {
-                    self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
-                }
-                // The Marks block of all of them (not for items in an archive or the Recycle Bin), up to
-                // `MARKS_FOR`: the block reads the marks of every item it is about.
-                let want =
-                    (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
-                if self.marks.as_ref().map(|(paths, _)| paths) != want.as_ref() {
-                    self.marks = want.map(|paths| {
-                        let block = cx.new(|cx| MarksBlock::new(paths.clone(), "preview-many", window, cx));
-                        (paths, block)
-                    });
-                }
+        if let Shown::Many(many) = &shown {
+            let scale = window.scale_factor();
+            let wants: Vec<Want> = many
+                .deck
+                .iter()
+                .filter_map(|e| Want::for_entry(e, THUMB, scale))
+                .collect();
+            let viewer = cx.entity_id();
+            self.thumbs
+                .update(cx, |thumbs, cx| thumbs.show(viewer, "preview-deck", wants, cx));
+            if self.deck_watch.is_none() {
+                self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
             }
-            _ => {
-                self.marks = None;
-                if self.deck_watch.take().is_some() {
-                    let viewer = cx.entity_id();
-                    self.thumbs.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
-                }
+            // The Marks block of all of them (not for items in an archive or the Recycle Bin), up to
+            // `MARKS_FOR`: the block reads the marks of every item it is about.
+            let want = (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
+            if self.marks.as_ref().map(|(paths, _)| paths) != want.as_ref() {
+                self.marks = want.map(|paths| {
+                    let block = cx.new(|cx| MarksBlock::new(paths.clone(), "preview-many", window, cx));
+                    (paths, block)
+                });
+            }
+        } else {
+            self.marks = None;
+            if self.deck_watch.take().is_some() {
+                let viewer = cx.entity_id();
+                self.thumbs.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
             }
         }
-        match &shown {
-            Shown::One(entry) => {
-                let is = |view: &Entity<EntryView>, cx: &App| {
-                    let shown = view.read(cx).entry();
-                    shown.path == entry.path && shown.modified == entry.modified
-                };
-                if self.incoming.as_ref().is_some_and(|view| is(view, cx)) {
-                    // Already on its way.
-                } else if self.view.as_ref().is_some_and(|view| is(view, cx)) {
-                    // Back to what is on screen (or the same again): whatever was coming is not wanted.
+        if let Shown::One(entry) = &shown {
+            let is = |view: &Entity<EntryView>, cx: &App| {
+                let shown = view.read(cx).entry();
+                shown.path == entry.path && shown.modified == entry.modified
+            };
+            if self.incoming.as_ref().is_some_and(|view| is(view, cx)) {
+                // Already on its way.
+            } else if self.view.as_ref().is_some_and(|view| is(view, cx)) {
+                // Back to what is on screen (or the same again): whatever was coming is not wanted.
+                self.drop_incoming();
+            } else {
+                let entry = entry.clone();
+                let fresh = cx.new(|cx| EntryView::new(entry, Place::Pane, window, cx));
+                // A preview that is all there at once, or one Windows draws in a window of its own (it can't
+                // wait behind another), takes its place now; so does the first, with nothing to hold.
+                let native = matches!(fresh.read(cx).body(), Some(Body::Shell));
+                if self.view.is_none() || native || fresh.read(cx).ready(cx) {
                     self.drop_incoming();
+                    self.view = Some(fresh);
                 } else {
-                    let entry = entry.clone();
-                    let fresh = cx.new(|cx| EntryView::new(entry, Place::Pane, window, cx));
-                    // A preview that is all there at once, or one Windows draws in a window of its own (it can't
-                    // wait behind another), takes its place now; so does the first, with nothing to hold.
-                    let native = matches!(fresh.read(cx).body(), Some(Body::Shell));
-                    if self.view.is_none() || native || fresh.read(cx).ready(cx) {
-                        self.drop_incoming();
-                        self.view = Some(fresh);
-                    } else {
-                        self.hold(fresh, window, cx);
-                    }
+                    self.hold(fresh, window, cx);
                 }
             }
-            _ => {
-                self.drop_incoming();
-                self.view = None;
-            }
+        } else {
+            self.drop_incoming();
+            self.view = None;
         }
         if self.shown != shown {
             self.shown = shown;

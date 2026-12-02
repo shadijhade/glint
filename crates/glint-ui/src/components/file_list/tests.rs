@@ -990,7 +990,6 @@ fn arabic_names_are_named_as_they_are_and_the_arabic_interface_mirrors(cx: &mut 
 
 #[gpui_kit::test]
 fn each_pane_has_its_own_list_and_a_click_in_one_makes_it_the_active_pane(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
     struct Two {
         left: Entity<FileList>,
         right: Entity<FileList>,
@@ -1003,6 +1002,7 @@ fn each_pane_has_its_own_list_and_a_click_in_one_makes_it_the_active_pane(cx: &m
                 .child(div().w(px(500.)).h_full().child(self.right.clone()))
         }
     }
+    let _guard = testing::lock();
     let disk = small_disk();
     cx.update(testing::init);
     cx.update(|cx| explorer::init_with(cx, disk.source()));
@@ -2250,8 +2250,9 @@ static COUNTING: Counting = Counting;
 /// walked, sorted and rebuilt (what every frame did before, forced here by forgetting the generation) against the
 /// one number a frame asks now. Run with --ignored --nocapture, in release.
 #[gpui_kit::test]
-#[ignore]
+#[ignore = "a timing run for release builds, read by hand with --nocapture"]
 fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx: &mut TestAppContext) {
+    const FRAMES: u32 = 20_000;
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     let names: Vec<String> = (0..8).map(|i| format!("folder{i}")).collect();
@@ -2271,7 +2272,6 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
             .update(|_, cx| explorer.update(cx, |e, cx| e.prefetch_folder(&at, cx)));
     }
     ui.settle();
-    const FRAMES: u32 = 20_000;
     let mut peeks = Peeks::default();
     let (mut walked_ns, mut walked_allocs, mut steady_ns, mut steady_allocs) = (0.0, 0.0, 0.0, 0.0);
     ui.explorer.read_with(&ui.visual, |e, _| {

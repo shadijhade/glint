@@ -429,9 +429,7 @@ mod tests {
             .output()
             .is_ok_and(|o| o.status.success())
             || std::os::windows::fs::symlink_dir(&other, &link).is_ok();
-        if !made {
-            eprintln!("skipped: no junction or symbolic link could be made here");
-        } else {
+        if made {
             let to = root.join("e.jsonl");
             assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(1));
             let read = read_export(&std::fs::read_to_string(&to).unwrap()).unwrap();
@@ -441,6 +439,8 @@ mod tests {
             );
             // A junction is removed as a folder, which leaves its target alone.
             let _ = std::fs::remove_dir(&link);
+        } else {
+            eprintln!("skipped: no junction or symbolic link could be made here");
         }
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&other);

@@ -111,16 +111,15 @@ impl Tree {
                         continue;
                     }
                     if link.parent != reach_parent {
-                        reach_known = match reached.get(&link.parent) {
-                            Some(&known) => known,
-                            None => {
-                                let known = self.reachable(link.parent, search);
-                                if reached.len() >= REACHED_KEPT {
-                                    reached.clear();
-                                }
-                                reached.insert(link.parent, known);
-                                known
+                        reach_known = if let Some(&known) = reached.get(&link.parent) {
+                            known
+                        } else {
+                            let known = self.reachable(link.parent, search);
+                            if reached.len() >= REACHED_KEPT {
+                                reached.clear();
                             }
+                            reached.insert(link.parent, known);
+                            known
                         };
                         reach_parent = link.parent;
                     }
@@ -128,7 +127,9 @@ impl Tree {
                         continue;
                     }
                     if has_paths {
-                        if link.parent != last_parent {
+                        if link.parent == last_parent {
+                            path_buf.truncate(last_dir_len);
+                        } else {
                             path_buf.clear();
                             chain.clear();
                             let mut at = link.parent;
@@ -150,8 +151,6 @@ impl Tree {
                             }
                             last_parent = link.parent;
                             last_dir_len = path_buf.len();
-                        } else {
-                            path_buf.truncate(last_dir_len);
                         }
                         path_buf.extend_from_slice(folded.unwrap_or(name));
                         if !search.matcher.matches_path(&path_buf) {
@@ -226,16 +225,15 @@ impl Tree {
                         continue;
                     }
                     if link.parent != reach_parent {
-                        reach_known = match reached.get(&link.parent) {
-                            Some(&known) => known,
-                            None => {
-                                let known = self.reachable(link.parent, search);
-                                if reached.len() >= REACHED_KEPT {
-                                    reached.clear();
-                                }
-                                reached.insert(link.parent, known);
-                                known
+                        reach_known = if let Some(&known) = reached.get(&link.parent) {
+                            known
+                        } else {
+                            let known = self.reachable(link.parent, search);
+                            if reached.len() >= REACHED_KEPT {
+                                reached.clear();
                             }
+                            reached.insert(link.parent, known);
+                            known
                         };
                         reach_parent = link.parent;
                     }
@@ -243,7 +241,9 @@ impl Tree {
                         continue;
                     }
                     if has_paths {
-                        if link.parent != last_parent {
+                        if link.parent == last_parent {
+                            path_buf.truncate(last_dir_len);
+                        } else {
                             path_buf.clear();
                             chain.clear();
                             let mut at = link.parent;
@@ -263,8 +263,6 @@ impl Tree {
                             }
                             last_parent = link.parent;
                             last_dir_len = path_buf.len();
-                        } else {
-                            path_buf.truncate(last_dir_len);
                         }
                         path_buf.extend_from_slice(folded.unwrap_or(name));
                         if !search.matcher.matches_path(&path_buf) {
@@ -387,10 +385,10 @@ impl Tree {
     where
         F: Fn(usize) -> (u32, Option<u32>) + Sync,
     {
+        const CHUNK: usize = 1 << 12;
         if max == 0 || len == 0 {
             return Vec::new();
         }
-        const CHUNK: usize = 1 << 12;
         let is = |part: &[u8]| part.eq_ignore_ascii_case(word);
         let chunks: Vec<Vec<Rank>> = (0..len.div_ceil(CHUNK))
             .into_par_iter()
@@ -437,34 +435,33 @@ impl Tree {
                     let (dir_len, is_system) = if link.parent == last_parent {
                         last_info
                     } else {
-                        let info = match parent_cache.get(&link.parent) {
-                            Some(&info) => info,
-                            None => {
-                                folders.clear();
-                                let mut dlen = 0u32;
-                                let mut dir = link.parent;
-                                for _ in 0..MAX_DEPTH {
-                                    let Some(rec) = self
-                                        .recs
-                                        .get(dir as usize)
-                                        .filter(|r| dir != ROOT && r.first_link != NONE)
-                                    else {
-                                        break;
-                                    };
-                                    let up = &self.links[rec.first_link as usize];
-                                    let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
-                                    folders.push(Tree::folded_in(&self.names, up).unwrap_or(up_name));
-                                    dlen += u32::from(up.len) + 1;
-                                    dir = up.parent;
-                                }
-                                folders.reverse();
-                                let info = (dlen, in_system_folder(&folders));
-                                if parent_cache.len() >= REACHED_KEPT {
-                                    parent_cache.clear();
-                                }
-                                parent_cache.insert(link.parent, info);
-                                info
+                        let info = if let Some(&info) = parent_cache.get(&link.parent) {
+                            info
+                        } else {
+                            folders.clear();
+                            let mut dlen = 0u32;
+                            let mut dir = link.parent;
+                            for _ in 0..MAX_DEPTH {
+                                let Some(rec) = self
+                                    .recs
+                                    .get(dir as usize)
+                                    .filter(|r| dir != ROOT && r.first_link != NONE)
+                                else {
+                                    break;
+                                };
+                                let up = &self.links[rec.first_link as usize];
+                                let up_name = &self.names[up.name as usize..up.name as usize + up.len as usize];
+                                folders.push(Tree::folded_in(&self.names, up).unwrap_or(up_name));
+                                dlen += u32::from(up.len) + 1;
+                                dir = up.parent;
                             }
+                            folders.reverse();
+                            let info = (dlen, in_system_folder(&folders));
+                            if parent_cache.len() >= REACHED_KEPT {
+                                parent_cache.clear();
+                            }
+                            parent_cache.insert(link.parent, info);
+                            info
                         };
                         last_parent = link.parent;
                         last_info = info;

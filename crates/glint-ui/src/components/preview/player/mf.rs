@@ -33,8 +33,18 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::IDXGIAdapter;
-use windows::Win32::Media::MediaFoundation::*;
-use windows::core::{BOOL, BSTR, Interface, PCWSTR, implement};
+use windows::Win32::Media::MediaFoundation::{
+    CLSID_MFMediaEngineClassFactory, IMFDXGIDeviceManager, IMFMediaEngine, IMFMediaEngineClassFactory,
+    IMFMediaEngineEx, IMFMediaEngineNotify, MF_ACCESSMODE_READ, MF_FILEFLAGS_NONE, MF_MEDIA_ENGINE_AUDIOONLY,
+    MF_MEDIA_ENGINE_CALLBACK, MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT, MF_MEDIA_ENGINE_EVENT_CANPLAY,
+    MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE, MF_MEDIA_ENGINE_EVENT_ENDED, MF_MEDIA_ENGINE_EVENT_ERROR,
+    MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY, MF_MEDIA_ENGINE_EVENT_FORMATCHANGE, MF_MEDIA_ENGINE_EVENT_LOADEDDATA,
+    MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_EVENT_PAUSE, MF_MEDIA_ENGINE_EVENT_PLAYING,
+    MF_MEDIA_ENGINE_EVENT_RESOURCELOST, MF_MEDIA_ENGINE_EVENT_SEEKED, MF_MEDIA_ENGINE_EVENT_STALLED,
+    MF_MEDIA_ENGINE_EVENT_WAITING, MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+    MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_VERSION, MFSTARTUP_FULL,
+};
+use windows::core::{BOOL, BSTR, Interface, PCWSTR};
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateFile, MFShutdown, MFStartup};
 use windows::Win32::System::Com::{
@@ -155,13 +165,22 @@ fn run(path: &str, kind: Kind, inbox: Receiver<Msg>, callbacks: Sender<Msg>, lin
 /// `ID3D10Multithread`, which the media engine needs the device to have switched on (it uses the device from its
 /// own threads while this one reads frames back). The `windows` features this crate has don't include
 /// Direct3D 10, so the four methods are declared here (only their order matters to COM, so the names are Rust's).
-#[windows::core::interface("9b7e4e00-342c-4106-a19f-4f2704f689f0")]
-unsafe trait ID3D10Multithread: windows::core::IUnknown {
-    fn enter(&self);
-    fn leave(&self);
-    fn set_multithread_protected(&self, protect: BOOL) -> BOOL;
-    fn get_multithread_protected(&self) -> BOOL;
+#[expect(
+    clippy::transmute_ptr_to_ptr,
+    reason = "raised inside windows-rs' #[interface] expansion"
+)]
+mod multithread {
+    use windows::core::BOOL;
+
+    #[windows::core::interface("9b7e4e00-342c-4106-a19f-4f2704f689f0")]
+    pub(super) unsafe trait ID3D10Multithread: windows::core::IUnknown {
+        pub(super) fn enter(&self);
+        pub(super) fn leave(&self);
+        pub(super) fn set_multithread_protected(&self, protect: BOOL) -> BOOL;
+        pub(super) fn get_multithread_protected(&self) -> BOOL;
+    }
 }
+use multithread::ID3D10Multithread;
 
 /// The textures a frame is scaled into and read back from, at one size.
 struct Target {
@@ -302,19 +321,33 @@ unsafe fn make_device(
 // ---- Media Foundation's callback -------------------------------------------------------------------------
 
 /// Where Media Foundation tells the engine's events: on its own threads, so each is only posted to ours.
-#[implement(IMFMediaEngineNotify)]
-struct Notify {
-    inbox: Mutex<Sender<Msg>>,
-}
+#[expect(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+)]
+mod callback {
+    use super::Msg;
+    use std::sync::Mutex;
+    use std::sync::mpsc::Sender;
+    use windows::Win32::Media::MediaFoundation::{IMFMediaEngineNotify, IMFMediaEngineNotify_Impl};
+    use windows::core::implement;
 
-impl IMFMediaEngineNotify_Impl for Notify_Impl {
-    fn EventNotify(&self, event: u32, param1: usize, _param2: u32) -> windows::core::Result<()> {
-        if let Ok(inbox) = self.inbox.lock() {
-            let _ = inbox.send(Msg::Notify(event, param1));
+    #[implement(IMFMediaEngineNotify)]
+    pub(super) struct Notify {
+        pub(super) inbox: Mutex<Sender<Msg>>,
+    }
+
+    impl IMFMediaEngineNotify_Impl for Notify_Impl {
+        fn EventNotify(&self, event: u32, param1: usize, _param2: u32) -> windows::core::Result<()> {
+            if let Ok(inbox) = self.inbox.lock() {
+                let _ = inbox.send(Msg::Notify(event, param1));
+            }
+            Ok(())
         }
-        Ok(())
     }
 }
+use callback::Notify;
 
 // ---- The session -----------------------------------------------------------------------------------------
 

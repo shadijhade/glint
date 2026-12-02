@@ -5,12 +5,12 @@
 //! future the model awaits in a GPUI task: [`CoreSource`] runs them on core's runtime through
 //! [`core_bridge::run`], so the UI thread never waits, and decodes big listings off the UI thread too.
 
-use super::actions_types::*;
-use super::archive_types::*;
+use super::actions_types::{Measured, PinState};
+use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{ClipboardFiles, FileOp, ItemResult, MoveItem, NewKind, Performed, QueueKind};
+use super::types::{Drive, FailureKind, KnownFolder, KnownId, ListFailure, Listed};
 use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};

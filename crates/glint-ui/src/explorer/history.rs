@@ -25,7 +25,7 @@
 use super::model::Explorer;
 use super::nav::{Landed, failure_notice, match_selection};
 use super::tab::{ScrollMemo, Selection, Tab};
-use super::types::*;
+use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, same_path};
 use gpui_kit::{Context, Task};
@@ -581,6 +581,7 @@ impl Explorer {
 
 #[cfg(test)]
 mod tests {
+    use super::super::types::ViewMode;
     use super::*;
     use glint_model::entries::{RawEntry, with_details};
 

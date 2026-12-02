@@ -309,6 +309,10 @@ impl CommandBar {
 
     /// The room, in rems, the island leaves free at each side of its place once that is wide enough: the window
     /// puts the status bar's words there (none by default: alone, the island may take the whole width).
+    #[expect(
+        clippy::float_cmp,
+        reason = "the room is a value the window assigns, and an unchanged one skips a repaint"
+    )]
     pub fn set_side_room(&mut self, rems: f32, cx: &mut Context<Self>) {
         if self.side_room != rems {
             self.side_room = rems;

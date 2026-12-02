@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
+use std::hash::BuildHasher;
 use std::ops::Range;
 
 use crate::entries::{FileEntry, RawEntry, attr, with_details};
@@ -395,7 +396,7 @@ impl Placer<'_> {
             0.0
         };
         let pad = if i == 0 { 0.0 } else { PAD };
-        let top = if header != 0.0 { header } else { pad };
+        let top = if header == 0.0 { pad } else { header };
         let (ix, iy, iw, ih) = (x + pad, y + top, w - 2.0 * pad, h - top - pad);
         if iw < 2.0 || ih < 2.0 {
             return;
@@ -570,7 +571,7 @@ fn pick(map: &UsageMap, place: &[i32], kept: usize, size: &[f64]) -> UsageMap {
 
 /// The map without the items at `gone` (and what's in them), its folders' sizes reduced to match.
 /// Returns the map itself, borrowed, when nothing in it is gone.
-pub fn prune_usage<'a>(map: &'a UsageMap, gone: &HashSet<String>) -> Cow<'a, UsageMap> {
+pub fn prune_usage<'a, S: BuildHasher>(map: &'a UsageMap, gone: &HashSet<String, S>) -> Cow<'a, UsageMap> {
     let mut place = vec![-1i32; map.count];
     let mut size = map.size.clone();
     let mut kept = 0usize;

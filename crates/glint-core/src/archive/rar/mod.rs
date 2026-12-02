@@ -232,20 +232,17 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
         .map(|(n, i)| (i.path.to_lowercase(), n))
         .collect();
     for (link, target) in targets {
-        match by_name
+        if let Some(&t) = by_name
             .get(&target.to_lowercase())
             .filter(|&&t| t != link && matches!(data[t], Data::Unrar) && problems[t].is_none())
         {
-            Some(&t) => {
-                data[link] = Data::LinkTo(t);
-                items[link].size = items[t].size;
-            }
-            None => {
-                problems[link] = Some(Failure::Damaged(format!(
-                    "it's a link to “{target}”, which isn't in the archive"
-                )));
-                items[link].attrs |= UNREADABLE;
-            }
+            data[link] = Data::LinkTo(t);
+            items[link].size = items[t].size;
+        } else {
+            problems[link] = Some(Failure::Damaged(format!(
+                "it's a link to “{target}”, which isn't in the archive"
+            )));
+            items[link].attrs |= UNREADABLE;
         }
     }
     let mut before = Vec::with_capacity(items.len());

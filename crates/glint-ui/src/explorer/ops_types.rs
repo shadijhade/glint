@@ -225,13 +225,6 @@ impl UndoAction {
     /// The folders a batch rename in this action touches, each once (the explorer reads them again after
     /// taking it back).
     pub fn renamed_folders(&self) -> Vec<String> {
-        let mut folders: Vec<String> = Vec::new();
-        let mut add = |path: &str| {
-            let folder = glint_model::paths::parent_path(path);
-            if !folders.iter().any(|known| known.eq_ignore_ascii_case(&folder)) {
-                folders.push(folder);
-            }
-        };
         fn walk(action: &UndoAction, add: &mut dyn FnMut(&str)) {
             match action {
                 UndoAction::RenameBatch(pairs) => pairs.iter().for_each(|pair| add(&pair.from)),
@@ -239,6 +232,13 @@ impl UndoAction {
                 _ => {}
             }
         }
+        let mut folders: Vec<String> = Vec::new();
+        let mut add = |path: &str| {
+            let folder = glint_model::paths::parent_path(path);
+            if !folders.iter().any(|known| known.eq_ignore_ascii_case(&folder)) {
+                folders.push(folder);
+            }
+        };
         walk(self, &mut add);
         folders
     }

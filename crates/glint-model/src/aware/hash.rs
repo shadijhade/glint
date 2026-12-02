@@ -105,6 +105,7 @@ pub struct SumsWant {
 
 impl SumsWant {
     /// What is still to make, given what is known.
+    #[must_use]
     pub fn minus(self, have: Option<&Sums>) -> SumsWant {
         let have = have.cloned().unwrap_or_default();
         SumsWant {
@@ -117,6 +118,7 @@ impl SumsWant {
     }
 
     /// What this wants that `asked` doesn't.
+    #[must_use]
     pub fn without(self, asked: SumsWant) -> SumsWant {
         SumsWant {
             md5: self.md5 && !asked.md5,
@@ -128,6 +130,7 @@ impl SumsWant {
     }
 
     /// Everything either wants.
+    #[must_use]
     pub fn and(self, other: SumsWant) -> SumsWant {
         SumsWant {
             md5: self.md5 || other.md5,

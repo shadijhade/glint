@@ -332,7 +332,7 @@ fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Fai
         match reader.read(&mut block[got..]) {
             Ok(0) => break,
             Ok(n) => got += n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) => return Err(Failure::from(e)),
         }
     }

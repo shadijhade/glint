@@ -537,32 +537,29 @@ impl History {
             (count + 1, counted)
         };
         let counted = if count > if bin { BIN_BURST } else { BURST } {
-            match counted {
-                Some(at) => {
-                    if let Some(e) = self
-                        .events
-                        .iter_mut()
-                        .rev()
-                        .find(|e| e.burst && e.time == at && e.path == folder)
-                    {
-                        e.items += 1 + items;
-                    }
-                    Some(at)
+            if let Some(at) = counted {
+                if let Some(e) = self
+                    .events
+                    .iter_mut()
+                    .rev()
+                    .find(|e| e.burst && e.time == at && e.path == folder)
+                {
+                    e.items += 1 + items;
                 }
-                None => {
-                    self.push(Event {
-                        time,
-                        kind,
-                        dir: true,
-                        path: folder.clone(),
-                        to: None,
-                        was: None,
-                        file: 0,
-                        items: 1 + items,
-                        burst: true,
-                    });
-                    Some(time)
-                }
+                Some(at)
+            } else {
+                self.push(Event {
+                    time,
+                    kind,
+                    dir: true,
+                    path: folder.clone(),
+                    to: None,
+                    was: None,
+                    file: 0,
+                    items: 1 + items,
+                    burst: true,
+                });
+                Some(time)
             }
         } else {
             self.push(Event {

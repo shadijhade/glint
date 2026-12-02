@@ -39,7 +39,7 @@ const ROOT_SEQ: u16 = 5;
 pub struct Ids {
     numbers: HashMap<u128, u32>,
     /// By record number (minus `FIRST_USER_RECORD`); the root's is kept apart.
-    ids: Vec<u128>,
+    by_record: Vec<u128>,
     root: u128,
     /// The latest name and folder (record number) the journal gave each record, for rereading it.
     names: HashMap<u32, (u32, String)>,
@@ -61,8 +61,8 @@ impl Ids {
         if let Some(&n) = self.numbers.get(&id) {
             return n;
         }
-        let n = FIRST_USER_RECORD + self.ids.len() as u32;
-        self.ids.push(id);
+        let n = FIRST_USER_RECORD + self.by_record.len() as u32;
+        self.by_record.push(id);
         self.numbers.insert(id, n);
         n
     }
@@ -71,7 +71,9 @@ impl Ids {
         if number == ROOT {
             return Some(self.root);
         }
-        self.ids.get(number.checked_sub(FIRST_USER_RECORD)? as usize).copied()
+        self.by_record
+            .get(number.checked_sub(FIRST_USER_RECORD)? as usize)
+            .copied()
     }
 
     fn reference(&mut self, id: u128) -> u64 {
@@ -84,9 +86,9 @@ impl Ids {
         let tmp = path.with_extension("ids.tmp");
         let mut out = io::BufWriter::new(fs::File::create(&tmp)?);
         out.write_all(b"GLINTIDS")?;
-        out.write_all(&(self.ids.len() as u64).to_le_bytes())?;
+        out.write_all(&(self.by_record.len() as u64).to_le_bytes())?;
         out.write_all(&self.root.to_le_bytes())?;
-        for id in &self.ids {
+        for id in &self.by_record {
             out.write_all(&id.to_le_bytes())?;
         }
         out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()?;
@@ -215,16 +217,16 @@ pub(crate) fn entries(
 /// Reads the whole volume `letter:` into an index, with the record numbers it gave each id.
 /// `progress` gets (items found, 0) and returns false to stop.
 pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
-    // The service has this privilege. It lets the walk open folders that belong to other users.
-    let _ = win::enable_privilege("SeBackupPrivilege");
-    let root_path = format!(r"\\?\{letter}:\");
-    let root = id_of(&open_dir(&root_path)?)?;
-    // Folders wait in one queue for the threads; each sends what it found to the collector here.
     struct Queue {
         folders: VecDeque<(String, u128)>,
         busy: usize,
         stopped: bool,
     }
+    // The service has this privilege. It lets the walk open folders that belong to other users.
+    let _ = win::enable_privilege("SeBackupPrivilege");
+    let root_path = format!(r"\\?\{letter}:\");
+    let root = id_of(&open_dir(&root_path)?)?;
+    // Folders wait in one queue for the threads; each sends what it found to the collector here.
     let queue = Mutex::new(Queue {
         folders: VecDeque::from([(root_path, root)]),
         busy: 0,
@@ -289,7 +291,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     for f in &all {
         ids.number(f.id);
     }
-    let mut builder = Builder::new(FIRST_USER_RECORD as usize + ids.ids.len());
+    let mut builder = Builder::new(FIRST_USER_RECORD as usize + ids.by_record.len());
     for f in &all {
         let n = ids.number(f.id);
         let dir = f.attrs & FILE_ATTRIBUTE_DIRECTORY != 0;

@@ -929,6 +929,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::float_cmp,
+        reason = "a move alone leaves the scale at the 1.0 it starts with"
+    )]
     fn a_transform_then_its_inverse_is_nothing_and_a_move_alone_keeps_the_size() {
         let about = point(px(300.), px(200.));
         let zoom = PaintTransform::scale_about(2.5, about);

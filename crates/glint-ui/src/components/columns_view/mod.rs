@@ -176,7 +176,7 @@ pub struct ColumnsView {
     thumbs: Entity<Thumbnails>,
     thumb_of: Option<(String, i64)>,
     /// Redraws when a picture or an answer about the inspector's file arrives (kept only while a file shows).
-    _inspector_watch: Vec<Subscription>,
+    inspector_watch: Vec<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -224,7 +224,7 @@ impl ColumnsView {
             resting: None,
             thumbs: thumbnail::thumbnails(cx),
             thumb_of: None,
-            _inspector_watch: Vec::new(),
+            inspector_watch: Vec::new(),
             _subscriptions: subscriptions,
         };
         this.sync(cx);
@@ -307,20 +307,18 @@ impl ColumnsView {
         let (path, focused) = {
             let explorer = explorer(cx);
             let explorer = explorer.read(cx);
-            match self.tab(explorer).filter(|tab| tab.view == ViewMode::Columns) {
-                Some(tab) => (
-                    tab.path.clone(),
-                    tab.selection
-                        .focus()
-                        .and_then(|focus| tab.rows.position_of(focus))
-                        .and_then(|at| tab.rows.get(at))
-                        .cloned(),
-                ),
-                None => {
-                    self.rest(cx);
-                    return;
-                }
-            }
+            let Some(tab) = self.tab(explorer).filter(|tab| tab.view == ViewMode::Columns) else {
+                self.rest(cx);
+                return;
+            };
+            (
+                tab.path.clone(),
+                tab.selection
+                    .focus()
+                    .and_then(|focus| tab.rows.position_of(focus))
+                    .and_then(|at| tab.rows.get(at))
+                    .cloned(),
+            )
         };
         let show_hidden = state::settings(cx).show_hidden;
         let mut changed = false;
@@ -372,19 +370,19 @@ impl ColumnsView {
         };
         if let Some(aware) = aware::try_shared(cx) {
             aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&entry), cx));
-            if self._inspector_watch.is_empty() {
-                self._inspector_watch.push(cx.observe(&aware, |_, _, cx| cx.notify()));
+            if self.inspector_watch.is_empty() {
+                self.inspector_watch.push(cx.observe(&aware, |_, _, cx| cx.notify()));
             }
         }
-        if self._inspector_watch.len() < 2 {
-            self._inspector_watch
+        if self.inspector_watch.len() < 2 {
+            self.inspector_watch
                 .push(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
         }
     }
 
     /// No file in the last column: its thumbnail isn't wanted, and nothing more is heard from the sources.
     fn leave_inspector(&mut self, cx: &mut Context<Self>) {
-        self._inspector_watch.clear();
+        self.inspector_watch.clear();
         if self.thumb_of.take().is_some() {
             let viewer = cx.entity_id();
             self.thumbs.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
@@ -612,12 +610,11 @@ impl ColumnsView {
         let line = (f32::from(at.y - list.origin.y) + scrolled) / height;
         let row = (line >= 0.).then_some(line as usize);
         let over_folder = row.and_then(|row| side.entry(row).and_then(drop_path).map(|path| (row, path.to_string())));
-        let (place, dest) = match over_folder {
-            Some((row, path)) => (DropOver::Row(which, row), path),
-            None => {
-                let folder = side.path.clone().filter(|path| is_folder_path(path))?;
-                (DropOver::Column(which), folder)
-            }
+        let (place, dest) = if let Some((row, path)) = over_folder {
+            (DropOver::Row(which, row), path)
+        } else {
+            let folder = side.path.clone().filter(|path| is_folder_path(path))?;
+            (DropOver::Column(which), folder)
         };
         if in_archive_path(&dest) {
             return None;
@@ -918,10 +915,10 @@ impl ColumnsView {
             .flex_none()
             .border_color(t.border);
         // `border-e` / `border-s`: the right edge in English for the end, the left in Arabic.
-        frame = if faces_end != i18n::is_rtl() {
-            frame.border_r_1()
-        } else {
+        frame = if faces_end == i18n::is_rtl() {
             frame.border_l_1()
+        } else {
+            frame.border_r_1()
         };
         frame
     }

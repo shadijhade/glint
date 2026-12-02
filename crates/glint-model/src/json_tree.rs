@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
+use std::hash::BuildHasher;
 
 use crate::format::number_text;
 
@@ -88,16 +89,13 @@ fn finish_object(pairs: Vec<(String, JsonValue)>) -> Vec<(String, JsonValue)> {
     let mut places: HashMap<String, usize> = HashMap::with_capacity(pairs.len());
     let mut unique: Vec<(String, JsonValue)> = Vec::with_capacity(pairs.len());
     for (key, value) in pairs {
-        match places.get(&key) {
-            Some(&at) => {
-                if let Some(slot) = unique.get_mut(at) {
-                    slot.1 = value;
-                }
+        if let Some(&at) = places.get(&key) {
+            if let Some(slot) = unique.get_mut(at) {
+                slot.1 = value;
             }
-            None => {
-                places.insert(key.clone(), unique.len());
-                unique.push((key, value));
-            }
+        } else {
+            places.insert(key.clone(), unique.len());
+            unique.push((key, value));
         }
     }
     if unique.iter().any(|(k, _)| array_index(k).is_some()) {
@@ -473,9 +471,9 @@ pub struct TreeRow<'a> {
 /// How many of an open object's or array's children show at first, and with each "more".
 pub const PAGE: usize = 500;
 
-fn visit<'a>(
+fn visit<'a, S: BuildHasher>(
     rows: &mut Vec<TreeRow<'a>>,
-    open: &HashMap<String, usize>,
+    open: &HashMap<String, usize, S>,
     value: &'a JsonValue,
     key: Option<RowKey<'a>>,
     path: String,
@@ -546,7 +544,7 @@ fn visit<'a>(
 
 /// The rows to show: each value, and in each open object or array its children, a page or more at a
 /// time (`open` holds how many show, by row id).
-pub fn tree_rows<'a>(values: &'a [JsonValue], open: &HashMap<String, usize>) -> Vec<TreeRow<'a>> {
+pub fn tree_rows<'a, S: BuildHasher>(values: &'a [JsonValue], open: &HashMap<String, usize, S>) -> Vec<TreeRow<'a>> {
     let mut rows = Vec::new();
     for (root, value) in values.iter().enumerate() {
         visit(&mut rows, open, value, None, ".".to_string(), root, 0);

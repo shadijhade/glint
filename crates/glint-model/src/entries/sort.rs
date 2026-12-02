@@ -240,12 +240,10 @@ where
         match (key, &x.1, &y.1, x.0, y.0) {
             // Two labels this PC has: in the labels' own order.
             (SortKey::Label, Some(_), Some(_), Some(i), Some(j)) => i.cmp(&j),
-            (SortKey::Label, Some(_), Some(_), Some(_), None) => Ordering::Less,
-            (SortKey::Label, Some(_), Some(_), None, Some(_)) => Ordering::Greater,
+            // A label this PC has sorts before one it doesn't; and something sorts before nothing.
+            (SortKey::Label, Some(_), Some(_), Some(_), None) | (_, Some(_), None, ..) => Ordering::Less,
+            (SortKey::Label, Some(_), Some(_), None, Some(_)) | (_, None, Some(_), ..) => Ordering::Greater,
             (_, Some(p), Some(q), ..) => p.cmp(q),
-            // Something sorts before nothing.
-            (_, Some(_), None, ..) => Ordering::Less,
-            (_, None, Some(_), ..) => Ordering::Greater,
             (_, None, None, ..) => Ordering::Equal,
         }
     };

@@ -134,6 +134,12 @@ pub(crate) fn start(cx: &mut App) {
 /// One step of the `fly` script (see [`start`]).
 fn fly_step(step: &str, cx: &mut App) {
     use glint_model::store::ViewMode;
+
+    // A name as settings write it (`label`, `tags`…) read as the sort key or the grouping it names.
+    fn named<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
+        serde_json::from_value(serde_json::Value::String(name.to_string())).ok()
+    }
+
     if let Some((what @ ("point" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
         let Some(main) = startup::main_window(cx) else {
             return;
@@ -228,10 +234,6 @@ fn fly_step(step: &str, cx: &mut App) {
             });
         }
         return;
-    }
-    // A name as settings write it (`label`, `tags`…) read as the sort key or the grouping it names.
-    fn named<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
-        serde_json::from_value(serde_json::Value::String(name.to_string())).ok()
     }
     explorer::explorer(cx).update(cx, |e, cx| match step.split_once(':') {
         Some(("filter", text)) => e.set_filter(text, None, cx),

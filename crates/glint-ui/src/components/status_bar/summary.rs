@@ -77,26 +77,23 @@ pub fn spectrum_sized_filtered(entries: &[FileEntry], sizes: Option<&SizeRun>, s
         } else {
             entry.size
         };
-        match out.iter_mut().find(|c| c.group.name == group.name) {
-            Some(category) => {
-                category.count += 1;
-                category.bytes += bytes;
-            }
-            None => {
-                let query = if entry.dir {
-                    "folder:".to_string()
-                } else if group != TYPE_GROUPS.other {
-                    group_filter(&group)
-                } else {
-                    String::new()
-                };
-                out.push(Category {
-                    group,
-                    count: 1,
-                    bytes,
-                    query,
-                });
-            }
+        if let Some(category) = out.iter_mut().find(|c| c.group.name == group.name) {
+            category.count += 1;
+            category.bytes += bytes;
+        } else {
+            let query = if entry.dir {
+                "folder:".to_string()
+            } else if group != TYPE_GROUPS.other {
+                group_filter(&group)
+            } else {
+                String::new()
+            };
+            out.push(Category {
+                group,
+                count: 1,
+                bytes,
+                query,
+            });
         }
     }
     out.sort_by_key(|category| std::cmp::Reverse(category.count));

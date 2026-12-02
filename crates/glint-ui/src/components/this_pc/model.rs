@@ -225,13 +225,13 @@ pub fn card(index: Option<&Index>) -> Option<Card> {
         .volumes
         .iter()
         .filter(|v| v.scanning)
-        .map(|v| (v.volume.clone(), v.percent()))
+        .map(|v| (v.drive.clone(), v.percent()))
         .collect();
     let failed: Vec<String> = index
         .volumes
         .iter()
         .filter(|v| v.error)
-        .map(|v| v.volume.clone())
+        .map(|v| v.drive.clone())
         .collect();
     let on = index.state == State::On;
     if on && reading.is_empty() && failed.is_empty() && !index.volumes.is_empty() {
@@ -397,7 +397,7 @@ mod tests {
         total: u64,
     ) -> crate::components::status_bar::index::Volume {
         crate::components::status_bar::index::Volume {
-            volume: name.into(),
+            drive: name.into(),
             scanning,
             error,
             progress,

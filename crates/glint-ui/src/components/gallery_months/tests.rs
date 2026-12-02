@@ -53,7 +53,7 @@ fn months_are_runs_of_the_same_month_with_their_count_and_first_item() {
     let months = months_of(&rows);
     let summary: Vec<(i64, u32, usize, &str)> = months
         .iter()
-        .map(|m| (m.year, m.month, m.count, m.first.as_str()))
+        .map(|m| (m.year, m.index, m.count, m.first.as_str()))
         .collect();
     assert_eq!(
         summary,
@@ -73,7 +73,7 @@ fn a_month_that_comes_back_later_in_the_order_is_a_new_run() {
         photo("b.jpg", 2026, 2, 12),
         photo("c.jpg", 2026, 3, 11),
     ]);
-    let counts: Vec<(u32, usize)> = months_of(&rows).iter().map(|m| (m.month, m.count)).collect();
+    let counts: Vec<(u32, usize)> = months_of(&rows).iter().map(|m| (m.index, m.count)).collect();
     assert_eq!(counts, [(2, 1), (1, 1), (2, 1)]);
 }
 
@@ -195,7 +195,7 @@ fn the_months_are_listed_newest_first_with_their_counts(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let (mut visual, view, _explorer) = setup(cx, arabic_gallery(), false);
     let months: Vec<(i64, u32, usize)> = view.read_with(&visual, |v, _| {
-        v.months().iter().map(|m| (m.year, m.month, m.count)).collect()
+        v.months().iter().map(|m| (m.year, m.index, m.count)).collect()
     });
     assert_eq!(months, [(2026, 2, 2), (2026, 0, 1), (2025, 11, 3)]);
     assert_eq!(role_of(&mut visual, "Months"), Some(Role::Navigation));
@@ -302,7 +302,7 @@ fn a_big_gallery_is_grouped_in_the_background(cx: &mut TestAppContext) {
     }
     let (visual, view, _explorer) = setup(cx, photos, false);
     let months: Vec<(u32, usize)> =
-        view.read_with(&visual, |v, _| v.months().iter().map(|m| (m.month, m.count)).collect());
+        view.read_with(&visual, |v, _| v.months().iter().map(|m| (m.index, m.count)).collect());
     assert_eq!(months, [(2, 4_000), (1, BACKGROUND_ABOVE + 500 - 4_000)]);
 }
 

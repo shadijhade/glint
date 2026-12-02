@@ -230,7 +230,7 @@ mod tests {
     fn all_zeros_is_a_flat_line_a_pixel_above_the_bottom() {
         let points = spark_points(&[0; 5], 44., 16.);
         assert_eq!(points.len(), 5);
-        assert!(points.iter().all(|p| p.1 == 15.));
+        assert!(points.iter().all(|p| (p.1 - 15.).abs() < f32::EPSILON));
     }
 
     #[test]

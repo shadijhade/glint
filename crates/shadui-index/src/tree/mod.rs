@@ -391,16 +391,13 @@ impl Tree {
             len,
             flags,
         };
-        let id = match self.free.pop() {
-            Some(id) => {
-                self.links[id as usize] = link;
-                id
-            }
-            None => {
-                make_room(&mut self.links, 1);
-                self.links.push(link);
-                (self.links.len() - 1) as u32
-            }
+        let id = if let Some(id) = self.free.pop() {
+            self.links[id as usize] = link;
+            id
+        } else {
+            make_room(&mut self.links, 1);
+            self.links.push(link);
+            (self.links.len() - 1) as u32
         };
         // The new name goes first.
         let r = self.recs[rec as usize];

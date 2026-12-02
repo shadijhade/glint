@@ -535,23 +535,22 @@ impl Facts<'_> {
             ..
         } = *self;
         m.push(
-            match &archive {
-                Some(archive) => Entry::task(
+            if let Some(archive) = archive {
+                Entry::task(
                     t!("Archive properties"),
                     IconName::Info,
                     Task::ShowProperties(archive.outer.clone()),
-                ),
-                None => {
-                    let entry = Entry::task(
-                        t!("Properties"),
-                        IconName::Info,
-                        Task::ShowProperties(folder.to_string()),
-                    );
-                    if current {
-                        entry.hint_of(Command::Properties)
-                    } else {
-                        entry
-                    }
+                )
+            } else {
+                let entry = Entry::task(
+                    t!("Properties"),
+                    IconName::Info,
+                    Task::ShowProperties(folder.to_string()),
+                );
+                if current {
+                    entry.hint_of(Command::Properties)
+                } else {
+                    entry
                 }
             }
             .node(),

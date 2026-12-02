@@ -656,7 +656,7 @@ fn index(state: State, volumes: Vec<Volume>) -> Index {
 
 fn volume(name: &str, scanning: bool, error: bool, progress: u64, total: u64) -> Volume {
     Volume {
-        volume: name.into(),
+        drive: name.into(),
         scanning,
         error,
         progress,

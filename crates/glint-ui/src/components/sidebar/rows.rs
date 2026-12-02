@@ -860,14 +860,6 @@ mod tests {
 
     #[test]
     fn a_pinned_share_sits_below_the_recycle_bin_by_its_name_with_its_path_in_the_tooltip() {
-        let mut world = World::new();
-        let share = "\\\\192.168.1.6\\share";
-        world.pinned = vec![
-            share.to_string(),
-            "D:\\Work\\تقارير".to_string(),
-            "\\\\nas\\photos\\2024".to_string(),
-            "\\\\wsl.localhost\\Ubuntu\\home\\me".to_string(),
-        ];
         // Rows `from` up to `to`, by their text.
         fn between<'a>(text: &'a [String], from: &str, to: &str) -> &'a [String] {
             let at = |name: &str| {
@@ -877,6 +869,14 @@ mod tests {
             };
             &text[at(from)..at(to)]
         }
+        let mut world = World::new();
+        let share = "\\\\192.168.1.6\\share";
+        world.pinned = vec![
+            share.to_string(),
+            "D:\\Work\\تقارير".to_string(),
+            "\\\\nas\\photos\\2024".to_string(),
+            "\\\\wsl.localhost\\Ubuntu\\home\\me".to_string(),
+        ];
         // Before it has a name: the share as File Explorer calls one, a folder in a share by its own name. WSL's
         // folders are on this PC: they stay in Pinned.
         let text = describe(&world.rows("C:\\Users\\me", true));

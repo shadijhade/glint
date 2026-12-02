@@ -5,7 +5,7 @@
 
 use super::model::{ClosedTab, Explorer};
 use super::tab::Tab;
-use super::types::*;
+use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::paths::{THIS_PC, same_path};
 use gpui_kit::{Context, Task};
 use std::time::Instant;
@@ -389,11 +389,11 @@ impl Explorer {
         if let Some(next) = next {
             self.show_tab(next, cx);
         }
-        if from != to {
-            self.activate_tab(id, cx);
-        } else {
+        if from == to {
             cx.emit(ExplorerEvent::TabsChanged);
             self.changed(cx);
+        } else {
+            self.activate_tab(id, cx);
         }
     }
 

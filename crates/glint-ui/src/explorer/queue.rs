@@ -7,8 +7,8 @@
 
 use super::model::{Explorer, Prefs};
 use super::ops::notify_failed;
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{Failing, MoveItem, OpNotice, QueueKind, UndoAction};
+use super::types::{ExplorerEvent, TabId};
 use crate::components::copy_queue::finished;
 use glint_core::queue::JobView;
 use glint_model::format::plural;

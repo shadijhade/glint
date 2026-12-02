@@ -7,9 +7,9 @@
 
 use super::model::Explorer;
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::*;
+use super::ops_types::{ArchiveJob, Failing, FileOp, OpNotice, QueueKind, UndoAction, Working};
 use super::queue::queue_in;
-use super::types::*;
+use super::types::{ExplorerEvent, TabId};
 use glint_model::paths::{THIS_PC, base_name, is_folder_path, join_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;

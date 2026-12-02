@@ -677,10 +677,10 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
 
 #[gpui_kit::test]
 fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx: &mut TestAppContext) {
+    use glint_core::queue::{Failure, JobView, Made};
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    use glint_core::queue::{Failure, JobView, Made};
     let job = |state: &str| {
         vec![JobView {
             id: 7,

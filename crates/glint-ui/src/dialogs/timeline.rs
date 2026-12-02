@@ -340,15 +340,12 @@ impl TimelineDialog {
     fn refilter(&mut self, cx: &mut Context<Self>) {
         let query = self.query.read(cx).value().to_string();
         let model = self.model.read(cx);
-        match model.report() {
-            Some(report) => {
-                self.entries = filter_entries(&report.entries, &query, self.folder_filter.as_deref());
-                self.live = filter_live(&report.live_events, &query);
-            }
-            None => {
-                self.entries.clear();
-                self.live.clear();
-            }
+        if let Some(report) = model.report() {
+            self.entries = filter_entries(&report.entries, &query, self.folder_filter.as_deref());
+            self.live = filter_live(&report.live_events, &query);
+        } else {
+            self.entries.clear();
+            self.live.clear();
         }
     }
 

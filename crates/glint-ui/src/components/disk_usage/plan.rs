@@ -51,6 +51,10 @@ pub struct Want {
 
 impl Want {
     /// Whether `other` asks for the same plan (the time ages count from doesn't matter: it holds for a map).
+    #[expect(
+        clippy::float_cmp,
+        reason = "the sizes are copied from the window's measure, never computed, so one ask matches itself"
+    )]
     pub fn same_as(&self, other: &Want) -> bool {
         self.shown.id == other.shown.id
             && self.width == other.width
@@ -61,6 +65,10 @@ impl Want {
     }
 
     /// Whether `plan` is what this asks for.
+    #[expect(
+        clippy::float_cmp,
+        reason = "the sizes are copied from the window's measure, never computed, so a plan matches the ask it was made for"
+    )]
     pub fn is_met_by(&self, plan: &Plan) -> bool {
         plan.shown == self.shown.id
             && plan.width == self.width

@@ -42,7 +42,7 @@ use windows::Win32::UI::Shell::{
     DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
     DragQueryFileW, HDROP, IDropTargetHelper,
 };
-use windows::core::{PCWSTR, Ref, implement};
+use windows::core::{PCWSTR, Ref};
 
 /// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
 const MK_SHIFT: u32 = 0x04;
@@ -239,24 +239,41 @@ fn make_target(
     (target, events, answers)
 }
 
-#[implement(IDropTarget)]
-struct Target {
-    /// The window it is registered on, which the pointer is measured from.
-    hwnd: HWND,
-    helper: Option<IDropTargetHelper>,
-    sender: async_channel::Sender<DropEvent>,
-    answers: DropAnswers,
-    /// What is being dragged, while it is over the window: the words go on it.
-    data: RefCell<Option<IDataObject>>,
-    /// Whether it carries files (only files are taken).
-    files: Cell<bool>,
-    /// What its source lets a drop do (DROPEFFECT bits).
-    allowed: Cell<u32>,
-    /// Where the UI was last told the pointer is.
-    sent: Cell<Option<(i32, i32)>>,
-    /// The words last put on the drag.
-    said: RefCell<Option<(i32, String, String)>>,
+/// The drop target Windows calls while something is dragged over the window.
+#[expect(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+)]
+mod target {
+    use super::{DropAnswers, DropEvent};
+    use std::cell::{Cell, RefCell};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::IDataObject;
+    use windows::Win32::System::Ole::IDropTarget;
+    use windows::Win32::UI::Shell::IDropTargetHelper;
+    use windows::core::implement;
+
+    #[implement(IDropTarget)]
+    pub(super) struct Target {
+        /// The window it is registered on, which the pointer is measured from.
+        pub(super) hwnd: HWND,
+        pub(super) helper: Option<IDropTargetHelper>,
+        pub(super) sender: async_channel::Sender<DropEvent>,
+        pub(super) answers: DropAnswers,
+        /// What is being dragged, while it is over the window: the words go on it.
+        pub(super) data: RefCell<Option<IDataObject>>,
+        /// Whether it carries files (only files are taken).
+        pub(super) files: Cell<bool>,
+        /// What its source lets a drop do (DROPEFFECT bits).
+        pub(super) allowed: Cell<u32>,
+        /// Where the UI was last told the pointer is.
+        pub(super) sent: Cell<Option<(i32, i32)>>,
+        /// The words last put on the drag.
+        pub(super) said: RefCell<Option<(i32, String, String)>>,
+    }
 }
+use target::{Target, Target_Impl};
 
 impl Target {
     /// The pointer in logical pixels from the window's corner.

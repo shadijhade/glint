@@ -479,7 +479,7 @@ pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusa
                 let other = format!(r"\\{alias}\{}", name_of(share));
                 match add(&other, user, password, own) {
                     0 => return Ok(other),
-                    1219 => continue,
+                    1219 => {}
                     code => return Err(refusal(&other, code)),
                 }
             }
@@ -1101,7 +1101,7 @@ mod tests {
     /// name of the server once Windows is signed in to it as this one. Talks to Windows' network stack and signs out
     /// of what it signed in to: `cargo test -p glint-core --lib -- --ignored this_pcs_own_share`.
     #[test]
-    #[ignore]
+    #[ignore = "talks to Windows' network stack on this PC"]
     fn windows_signs_in_to_this_pcs_own_share_and_says_why_not_for_others() {
         let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
         let share = format!(r"\\localhost\{}$", drive.trim_end_matches(':'));

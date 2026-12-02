@@ -8,10 +8,10 @@
 //! window, the terminal, a tool install). Every method returns a `Task` that resolves when it is all done; detach it to
 //! let it run. (The menu event each answers is named in the method's doc; the folder sizes are in `sizes.rs`.)
 
-use super::actions_types::*;
-use super::archive_types::*;
+use super::actions_types::{ActionFailure, ActionNotice, PinState, Request, SizeRun};
+use super::archive_types::OpenHow;
 use super::model::Explorer;
-use super::types::*;
+use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;

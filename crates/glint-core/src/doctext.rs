@@ -395,6 +395,25 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
 /// (id → file) and spine (the order).
 fn epub(path: &Path) -> Result<Lines, Error> {
     use quick_xml::events::Event;
+    // A div's own text too (some books have no paragraphs); the paragraphs in it are their own.
+    const BLOCKS: &[&str] = &[
+        "p",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "dt",
+        "dd",
+        "pre",
+        "td",
+        "th",
+        "figcaption",
+        "caption",
+    ];
     let mut archive = open_zip(path)?;
     let container = part_in(&mut archive, "META-INF/container.xml")?;
     let mut reader = quick_xml::Reader::from_str(&container);
@@ -432,25 +451,6 @@ fn epub(path: &Path) -> Result<Lines, Error> {
             _ => {}
         }
     }
-    // A div's own text too (some books have no paragraphs); the paragraphs in it are their own.
-    const BLOCKS: &[&str] = &[
-        "p",
-        "div",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "li",
-        "dt",
-        "dd",
-        "pre",
-        "td",
-        "th",
-        "figcaption",
-        "caption",
-    ];
     let mut lines = Vec::new();
     for (n, id) in spine.iter().enumerate() {
         let Some(href) = manifest.get(id) else { continue };

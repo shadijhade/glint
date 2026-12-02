@@ -385,10 +385,10 @@ impl HexPreview {
         let before = self.base();
         self.at = Some(to);
         let row = ((to - self.base()) / self.cols()) as usize; // a page holds PAGE_ROWS rows, which fit
-        if self.base() != before {
-            self.scroll.scroll_to_item_strict(row, ScrollStrategy::Top);
-        } else {
+        if self.base() == before {
             self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        } else {
+            self.scroll.scroll_to_item_strict(row, ScrollStrategy::Top);
         }
         cx.notify();
     }

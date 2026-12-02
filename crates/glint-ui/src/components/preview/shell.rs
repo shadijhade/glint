@@ -154,23 +154,20 @@ impl ShellHost {
         }
         self.taken = taken();
         self.shown = true;
-        match (self.native.show)(window, self.claimant, Some(bounds), &self.path, dark) {
-            Ok(events) => {
-                self.state = State::Starting;
-                self._events = Some(cx.spawn(async move |this, cx| {
-                    while let Ok(event) = events.recv().await {
-                        if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
-                            break;
-                        }
+        if let Ok(events) = (self.native.show)(window, self.claimant, Some(bounds), &self.path, dark) {
+            self.state = State::Starting;
+            self._events = Some(cx.spawn(async move |this, cx| {
+                while let Ok(event) = events.recv().await {
+                    if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
+                        break;
                     }
-                }));
-            }
+                }
+            }));
+        } else {
             // The window has no handle (a headless one): there is no previewer, and nothing to say.
-            Err(_) => {
-                self.shown = false;
-                self.state = State::Unavailable(String::new());
-                cx.notify();
-            }
+            self.shown = false;
+            self.state = State::Unavailable(String::new());
+            cx.notify();
         }
     }
 

@@ -29,7 +29,7 @@ pub(super) fn clipboard_pause(
     let pause = last.map_or(Duration::from_millis(5), |last| {
         (last * 2).min(Duration::from_millis(200))
     });
-    Some(pause.min(CLIPBOARD_PATIENCE - waited))
+    Some(pause.min(CLIPBOARD_PATIENCE.saturating_sub(waited)))
 }
 
 /// Tries `attempt` until it is done with something other than a busy clipboard or [`CLIPBOARD_PATIENCE`] is spent,

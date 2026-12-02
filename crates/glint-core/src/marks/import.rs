@@ -1231,7 +1231,7 @@ mod tests {
 
     /// 10,000 lines over 10,000 small files: what reading and finding cost. Prints the milliseconds.
     #[test]
-    #[ignore]
+    #[ignore = "a timing, run by hand"]
     fn ten_thousand_lines_over_ten_thousand_files_cost() {
         let dir = folder();
         let mut body = String::from(

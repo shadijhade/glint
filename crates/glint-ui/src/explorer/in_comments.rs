@@ -21,7 +21,7 @@
 //! `rows.rs` puts the files with the mark under their own header, between *Names* and *Inside files*.
 
 use super::model::Explorer;
-use super::types::*;
+use super::types::{ExplorerEvent, FindRun, Hit, TabId};
 use crate::{core_bridge, t};
 use glint_model::marks::Marks;
 use glint_model::text::{self, RgMatch, Submatch};

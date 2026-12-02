@@ -6,8 +6,8 @@
 
 use super::model::Explorer;
 use super::ops::notify_failed;
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{Failing, NewKind, OpNotice, UndoAction};
+use super::types::{ExplorerEvent, TabId};
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Context, Task};
 use std::sync::Arc;

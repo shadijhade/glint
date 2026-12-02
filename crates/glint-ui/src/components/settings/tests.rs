@@ -104,7 +104,7 @@ impl Backend for Fake {
         index.state = IndexState::On;
         index.version = Some(index.app_version.clone());
         index.volumes = vec![Volume {
-            volume: "C:".into(),
+            drive: "C:".into(),
             state: "ready".into(),
             files: 900,
             folders: 100,

@@ -4,7 +4,7 @@
 //! window. A [`Command`] says what it does as a [`Run`] value (not a closure), which the view carries out.
 
 use crate::actions::{self, Binding};
-use crate::components::menus::kinds::*;
+use crate::components::menus::kinds::is_marks_file;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;

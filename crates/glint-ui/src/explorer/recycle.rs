@@ -6,8 +6,8 @@
 
 use super::model::Explorer;
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Working};
+use super::types::ExplorerEvent;
 use glint_model::entries::{FileEntry, is_recycled};
 use gpui_kit::{Context, Task};
 

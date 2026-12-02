@@ -105,21 +105,20 @@ impl FileList {
                 row.and_then(|i| tab.rows.get(i)).and_then(drop_path)
             })
             .flatten();
-        let (place, dest) = match folder_row {
-            Some(folder) => (DropAt::Row(folder.to_string()), folder.to_string()),
-            None => {
-                // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
-                let plain = tab.path != THIS_PC
-                    && tab.find.is_none()
-                    && tab.archive().is_none()
-                    && tab.no_access().is_none()
-                    && !is_gallery(&tab.path)
-                    && !is_recent(&tab.path);
-                if !plain {
-                    return None;
-                }
-                (DropAt::Folder, tab.path.clone())
+        let (place, dest) = if let Some(folder) = folder_row {
+            (DropAt::Row(folder.to_string()), folder.to_string())
+        } else {
+            // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
+            let plain = tab.path != THIS_PC
+                && tab.find.is_none()
+                && tab.archive().is_none()
+                && tab.no_access().is_none()
+                && !is_gallery(&tab.path)
+                && !is_recent(&tab.path);
+            if !plain {
+                return None;
             }
+            (DropAt::Folder, tab.path.clone())
         };
         // Where they all are already, or into one of them: nothing to do there.
         if !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty() {

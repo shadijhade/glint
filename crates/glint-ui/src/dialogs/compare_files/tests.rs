@@ -109,7 +109,7 @@ fn rows_filter_to_all_context_or_diffs_with_folds_keyed_by_their_first_row() {
         .iter()
         .filter_map(|item| match item {
             Item::Fold { start, end, count } => Some((*start, *end, *count)),
-            _ => None,
+            Item::Row { .. } => None,
         })
         .collect();
     assert_eq!(folds, [(0, 7, 7), (14, 22, 8)], "{context:?}");
@@ -667,7 +667,7 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
         .iter()
         .filter_map(|i| match i {
             Item::Fold { count, .. } => Some(*count),
-            _ => None,
+            Item::Row { .. } => None,
         })
         .collect();
     assert_eq!(folds, [2, 18, 6], "{shown:?}");
@@ -747,15 +747,15 @@ fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestA
 
 #[gpui_kit::test]
 fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
+    // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).
+    const EXACT: &str = "Whitespace: comparing all whitespace (click to ignore trailing)";
+    const TRIM: &str = "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)";
+    const IGNORE: &str = "Whitespace: ignoring all whitespace (click to compare all)";
     let _guard = testing::lock();
     let mut visual = window(cx);
     let fake = pair();
     let dialog = open_texts(&mut visual, &fake);
     let model = model_of(&visual, &dialog);
-    // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).
-    const EXACT: &str = "Whitespace: comparing all whitespace (click to ignore trailing)";
-    const TRIM: &str = "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)";
-    const IGNORE: &str = "Whitespace: ignoring all whitespace (click to compare all)";
     assert!(has(&mut visual, EXACT));
     visual.update(|window, cx| window.click("compare-whitespace", cx));
     settle(&mut visual, "WS: Trim", |cx| has(cx, TRIM));

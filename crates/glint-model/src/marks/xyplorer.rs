@@ -180,6 +180,14 @@ impl std::error::Error for XyError {}
 
 /// Reads a `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`.
 pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
+    #[derive(PartialEq)]
+    enum In {
+        Nothing,
+        Labels,
+        Extras,
+        Data,
+    }
+
     if bytes.len() > XY_MAX_BYTES {
         return Err(XyError::TooBig);
     }
@@ -197,13 +205,6 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
         ..XyFile::default()
     };
 
-    #[derive(PartialEq)]
-    enum In {
-        Nothing,
-        Labels,
-        Extras,
-        Data,
-    }
     let mut at = In::Nothing;
     for line in lines {
         if at == In::Data {

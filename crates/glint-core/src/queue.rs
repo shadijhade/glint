@@ -370,13 +370,11 @@ fn work() {
     loop {
         let next = {
             let mut q = queue();
-            match q.waiting.pop_front() {
-                Some(id) => q.jobs.iter().find(|j| j.view().id == id).cloned(),
-                None => {
-                    q.worker = false;
-                    return;
-                }
-            }
+            let Some(id) = q.waiting.pop_front() else {
+                q.worker = false;
+                return;
+            };
+            q.jobs.iter().find(|j| j.view().id == id).cloned()
         };
         if let Some(job) = next {
             run(&job);
@@ -453,6 +451,7 @@ fn plan(sources: &[String], dest: &Path, failures: &mut Vec<Failure>) -> (Vec<St
 }
 
 fn run(job: &Job) {
+    type Todo = Vec<(usize, PathBuf)>;
     let (kind, sources, dest, verify) = {
         let v = job.view();
         (v.kind.clone(), v.sources.clone(), PathBuf::from(&v.dest), v.verify)
@@ -519,7 +518,6 @@ fn run(job: &Job) {
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
-    type Todo = Vec<(usize, PathBuf)>;
     let (small, large): (Todo, Todo) = todo.into_iter().partition(|(i, _)| work.steps[*i].size < SMALL_FILE);
     if !work.copy_small(&small) || !work.copy_large(&large) {
         return finish(job, "cancelled");

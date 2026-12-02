@@ -60,7 +60,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_MOVE, WM_NCDESTROY, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW,
     WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
-use windows::core::{ComObject, GUID, HSTRING, Interface, PCWSTR, PWSTR, Result as WinResult, implement, w};
+use windows::core::{ComObject, GUID, HSTRING, Interface, PCWSTR, PWSTR, Result as WinResult, w};
 
 /// The shellex key a file type's preview handler is registered under (`IPreviewHandler`'s IID).
 const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
@@ -107,8 +107,8 @@ impl std::error::Error for PreviewError {}
 /// registers core's release hook so a file a handler holds is let go before core renames, moves or
 /// recycles it. Safe to call again.
 pub fn init() {
-    ui_ready();
     static HOOK: Once = Once::new();
+    ui_ready();
     HOOK.call_once(|| glint_core::host::previews::set_release_hook(release));
 }
 
@@ -367,16 +367,16 @@ fn current_thread() -> u32 {
 /// Runs `job` now, or after the job running now if that one is inside a handler call: those pump messages,
 /// and a second job starting in the middle of the first would see a half-made preview.
 fn serialized(job: impl FnOnce() + 'static) {
-    if RUNNING.with(Cell::get) {
-        QUEUE.with(|q| q.borrow_mut().push_back(Box::new(job)));
-        return;
-    }
     /// Clears RUNNING however the jobs end: a job that panicked must not leave every later one queued.
     struct Running;
     impl Drop for Running {
         fn drop(&mut self) {
             RUNNING.with(|r| r.set(false));
         }
+    }
+    if RUNNING.with(Cell::get) {
+        QUEUE.with(|q| q.borrow_mut().push_back(Box::new(job)));
+        return;
     }
     RUNNING.with(|r| r.set(true));
     let _running = Running;
@@ -391,6 +391,7 @@ fn ui_ready() {
     thread_local! {
         static READY: Cell<bool> = const { Cell::new(false) };
     }
+    static WATCHDOG: Once = Once::new();
     if READY.with(Cell::get) {
         return;
     }
@@ -405,7 +406,6 @@ fn ui_ready() {
         let _ = CoEnableCallCancellation(None);
         register_class();
     }
-    static WATCHDOG: Once = Once::new();
     WATCHDOG.call_once(|| {
         std::thread::spawn(move || watchdog(thread));
     });
@@ -480,8 +480,19 @@ fn handler_for(path: &str) -> Option<GUID> {
 // ---- Handler site ---------------------------------------------------------------------------------
 
 /// The host's side of the conversation: no accelerators of its own, no keys taken back.
-#[implement(IPreviewHandlerFrame)]
-struct Frame;
+#[expect(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+)]
+mod frame {
+    use windows::Win32::UI::Shell::IPreviewHandlerFrame;
+    use windows::core::implement;
+
+    #[implement(IPreviewHandlerFrame)]
+    pub(super) struct Frame;
+}
+use frame::{Frame, Frame_Impl};
 
 impl IPreviewHandlerFrame_Impl for Frame_Impl {
     fn GetWindowContext(&self) -> WinResult<PREVIEWHANDLERFRAMEINFO> {

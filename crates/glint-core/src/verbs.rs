@@ -587,7 +587,7 @@ mod imp {
                 let relative = path[root.len()..].to_string();
                 lines.push(format!("[{relative}]"));
                 for i in 0.. {
-                    let mut name = [0u16; 16384];
+                    let mut name = vec![0u16; 16384];
                     let mut len = name.len() as u32;
                     // SAFETY: `key` is open; `name` is 16,384 units long, the longest a value's name can be, and `len`
                     // says so.

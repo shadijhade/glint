@@ -245,6 +245,12 @@ fn file_url_to_path(url: &str) -> Option<String> {
 
 /// Resolves Windows virtual shell locations (`This PC`, `Recycle Bin`, and `shell:<KnownFolder>`) directly into Glint targets.
 fn resolve_virtual_location(arg: &str) -> Option<Target> {
+    use windows::Win32::UI::Shell::{
+        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Music,
+        FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent, FOLDERID_RoamingAppData,
+        FOLDERID_Startup, FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+    };
+    use windows::core::GUID;
     let lower = arg.trim().to_ascii_lowercase();
     match lower.as_str() {
         "::{20d04fe0-3aea-1069-a2d8-08002b30309d}"
@@ -266,12 +272,6 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
         }
         _ => {}
     }
-    use windows::Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Music,
-        FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent, FOLDERID_RoamingAppData,
-        FOLDERID_Startup, FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
-    };
-    use windows::core::GUID;
     let shell_name = lower.strip_prefix("shell:")?;
     // Windows' own names have spaces ("My Pictures", "Local AppData").
     let id: GUID = match shell_name.replace(' ', "").as_str() {
@@ -685,22 +685,21 @@ fn claim(name: &str) -> Option<Claim> {
     let sender = incoming_in.clone();
     // Ownership is already claimed by `CreateMutexW`; don't block the main thread waiting for the listener
     // HWND to finish creating (later launches retry `FindWindowW` for `FORWARD_PATIENCE`).
-    match std::thread::Builder::new()
+    if let Ok(thread) = std::thread::Builder::new()
         .name("glint-launch".into())
         .spawn(move || listen(&title, incoming_in, sync_for_thread))
     {
-        Ok(thread) => Some(Claim::First(Endpoint {
+        Some(Claim::First(Endpoint {
             mutex: mutex.0 as isize,
             sync,
             thread: Some(thread),
             incoming,
             sender,
-        })),
-        Err(_) => {
-            // SAFETY: the handle is ours, not stored anywhere, and not used again.
-            let _ = unsafe { CloseHandle(mutex) };
-            None
-        }
+        }))
+    } else {
+        // SAFETY: the handle is ours, not stored anywhere, and not used again.
+        let _ = unsafe { CloseHandle(mutex) };
+        None
     }
 }
 

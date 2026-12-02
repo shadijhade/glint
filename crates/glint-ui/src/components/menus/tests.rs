@@ -996,7 +996,7 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
 fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     use gpui_kit::AssetSource as _;
     use gpui_kit::assets::AllAssets;
-    let _guard = english();
+
     fn icons(nodes: &[Node], into: &mut Vec<IconName>) {
         for node in nodes {
             match node {
@@ -1010,6 +1010,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
             }
         }
     }
+    let _guard = english();
     let mut c = ctx();
     c.dual = true;
     c.other_folder = Some("Docs".into());

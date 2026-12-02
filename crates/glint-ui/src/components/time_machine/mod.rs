@@ -1489,7 +1489,7 @@ impl Render for TimeMachineView {
                             let can_look = look::can_look(entry);
                             let can_restore = match &entry.restore {
                                 RestoreSource::UsnMoved { now_path, .. } => now_path.is_some(),
-                                _ => true,
+                                RestoreSource::ShadowPath(_) => true,
                             };
                             let when: SharedString = if entry.modified > 0 {
                                 format_date(entry.modified, Some(now_ms), lang).into()

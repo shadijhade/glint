@@ -16,11 +16,11 @@
 //! grouped by it when the sort or the grouping is by size (rows are rebuilt when a run ends). Anyone who shows
 //! sizes redraws on [`ExplorerEvent::SizesChanged`] (or on any change of the explorer).
 
-use super::actions_types::*;
+use super::actions_types::{ActionFailure, ActionNotice, Measured, SizeRun};
 use super::model::Explorer;
 use super::rows::RowSizes;
 use super::tab::Tab;
-use super::types::*;
+use super::types::{ExplorerEvent, TabId, ViewMode};
 use crate::core_bridge::CallError;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;

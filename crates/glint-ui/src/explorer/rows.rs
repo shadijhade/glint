@@ -611,6 +611,11 @@ fn sort_order(
 /// its header: the files found by name (in their order), then the ones found by a comment or a tag (`in_comments.rs`
 /// marks them), then the ones found by their contents alone. A grouped list keeps its groups.
 fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
+    // Where each row goes, and the headers between them: (row or header) in display order.
+    enum Slot {
+        Header(usize),
+        Row(usize),
+    }
     let count = rows.len();
     let index_of = |i: usize| -> u32 {
         match &rows.order {
@@ -618,72 +623,64 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
             None => u32::try_from(i).unwrap_or(u32::MAX),
         }
     };
-    // Where each row goes, and the headers between them: (row or header) in display order.
-    enum Slot {
-        Header(usize),
-        Row(usize),
-    }
     let mut headers: Vec<GroupHeader> = Vec::new();
     let mut slots: Vec<Slot> = Vec::new();
     let mut order: Option<Arc<[u32]>> = rows.order.clone();
     let mut sections = None;
-    match rows.groups.as_deref() {
-        Some(layout) => {
-            headers.clone_from(&layout.headers);
-            for &at in &layout.lines {
-                if at >= 0 {
-                    slots.push(Slot::Row(at as usize));
-                } else if at > HIT_BASE {
-                    slots.push(Slot::Header((-at - 1) as usize));
-                }
+    if let Some(layout) = rows.groups.as_deref() {
+        headers.clone_from(&layout.headers);
+        for &at in &layout.lines {
+            if at >= 0 {
+                slots.push(Slot::Row(at as usize));
+            } else if at > HIT_BASE {
+                slots.push(Slot::Header((-at - 1) as usize));
             }
         }
-        None => {
-            let (mut named, mut commented, mut found): (Vec<u32>, Vec<u32>, Vec<u32>) =
-                (Vec::new(), Vec::new(), Vec::new());
-            for i in 0..count {
-                let entry = rows.get(i);
-                let by_contents = entry.is_some_and(|entry| inside.only.contains(&entry.path));
-                let by_comment = by_contents
-                    && entry.is_some_and(|entry| inside.only.contains(&super::in_comments::key(&entry.path)));
-                if by_comment {
-                    commented.push(index_of(i));
-                } else if by_contents {
-                    found.push(index_of(i));
-                } else {
-                    named.push(index_of(i));
-                }
-            }
-            if found.is_empty() && commented.is_empty() {
-                slots.extend((0..count).map(Slot::Row));
+    } else {
+        let (mut named, mut commented, mut found): (Vec<u32>, Vec<u32>, Vec<u32>) =
+            (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..count {
+            let entry = rows.get(i);
+            let by_contents = entry.is_some_and(|entry| inside.only.contains(&entry.path));
+            let by_comment =
+                by_contents && entry.is_some_and(|entry| inside.only.contains(&super::in_comments::key(&entry.path)));
+            if by_comment {
+                commented.push(index_of(i));
+            } else if by_contents {
+                found.push(index_of(i));
             } else {
-                // Each part: its header (when it has rows), then its rows, which follow one another in the new order.
-                let mut part = |label: &str, rows: usize, first: usize| -> Option<usize> {
-                    if rows == 0 {
-                        return None;
-                    }
-                    headers.push(GroupHeader {
-                        label: label.to_string(),
-                        count: rows,
-                        size: 0,
-                        first,
-                    });
-                    slots.push(Slot::Header(headers.len() - 1));
-                    slots.extend((first..first + rows).map(Slot::Row));
-                    Some(headers.len() - 1)
-                };
-                let names = part("Names", named.len(), 0);
-                let comments = part("In comments", commented.len(), named.len());
-                let inside_files = part("Inside files", found.len(), named.len() + commented.len());
-                sections = Some(Sections {
-                    names,
-                    comments,
-                    inside: inside_files.unwrap_or(usize::MAX),
-                });
-                named.append(&mut commented);
-                named.append(&mut found);
-                order = Some(Arc::from(named));
+                named.push(index_of(i));
             }
+        }
+        if found.is_empty() && commented.is_empty() {
+            slots.extend((0..count).map(Slot::Row));
+        } else {
+            // Each part: its header (when it has rows), then its rows, which follow one another in the new order.
+            let mut part = |label: &str, rows: usize, first: usize| -> Option<usize> {
+                if rows == 0 {
+                    return None;
+                }
+                headers.push(GroupHeader {
+                    label: label.to_string(),
+                    count: rows,
+                    size: 0,
+                    first,
+                });
+                slots.push(Slot::Header(headers.len() - 1));
+                slots.extend((first..first + rows).map(Slot::Row));
+                Some(headers.len() - 1)
+            };
+            let names = part("Names", named.len(), 0);
+            let comments = part("In comments", commented.len(), named.len());
+            let inside_files = part("Inside files", found.len(), named.len() + commented.len());
+            sections = Some(Sections {
+                names,
+                comments,
+                inside: inside_files.unwrap_or(usize::MAX),
+            });
+            named.append(&mut commented);
+            named.append(&mut found);
+            order = Some(Arc::from(named));
         }
     }
     let placed = Rows {

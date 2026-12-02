@@ -344,7 +344,7 @@ fn search(args: &[String]) -> i32 {
                         if limited { " (limit reached)" } else { "" }
                     );
                 }
-                _ => {}
+                Event::Plan { .. } => {}
             }
             true
         });

@@ -742,21 +742,20 @@ impl Engine {
     fn follow(&self, slot: &Slot, rescan: bool) -> Result<(), Restart> {
         let retry = |what: &str, e: io::Error| Restart::Retry(format!("{what}: {e}"));
         let volume = Volume::open(slot.letter).map_err(|e| retry("can't open the drive", e))?;
-        let journal = match volume
+        let journal = if let Some(journal) = volume
             .journal()
             .map_err(|e| retry("can't read the change journal", e))?
         {
-            Some(journal) => journal,
-            None => {
-                volume
-                    .create_journal()
-                    .map_err(|e| retry("can't turn the change journal on", e))?;
-                self.log.line(&format!("{}: turned the change journal on", slot.letter));
-                volume
-                    .journal()
-                    .map_err(|e| retry("can't read the change journal", e))?
-                    .ok_or_else(|| Restart::Retry("no change journal".into()))?
-            }
+            journal
+        } else {
+            volume
+                .create_journal()
+                .map_err(|e| retry("can't turn the change journal on", e))?;
+            self.log.line(&format!("{}: turned the change journal on", slot.letter));
+            volume
+                .journal()
+                .map_err(|e| retry("can't read the change journal", e))?
+                .ok_or_else(|| Restart::Retry("no change journal".into()))?
         };
         // By serial and letter: a cloned disk next to its original has the same serial (and journal).
         let path = self.data.join(format!("{:016X}-{}.idx", volume.serial, slot.letter));
@@ -784,40 +783,37 @@ impl Engine {
         } else {
             self.load(slot.letter, &path, &volume, &journal)
         };
-        let (mut cursor, since, source) = match saved {
-            Some((tree, meta)) => {
-                *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
-                (meta.next_usn, None, "snapshot")
+        let (mut cursor, since, source) = if let Some((tree, meta)) = saved {
+            *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
+            (meta.next_usn, None, "snapshot")
+        } else {
+            *slot.status.lock().unwrap_or_else(PoisonError::into_inner) = VolumeStatus {
+                volume: format!("{}:", slot.letter),
+                state: "scanning".into(),
+                ..Default::default()
+            };
+            let since = (now_ms() - SCAN_REPLAY.as_millis() as i64) * 10_000 + 116_444_736_000_000_000;
+            let progress = |done: u64, total: u64| {
+                let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
+                (status.progress, status.progress_total) = (done, total);
+                !self.stop.is_set()
+            };
+            let what = if volume.is_refs() { "the folders" } else { "the MFT" };
+            let mut tree = match volume.scan(&progress) {
+                Ok(tree) => tree,
+                Err(_) if self.stop.is_set() => return Ok(()),
+                Err(e) => return Err(retry(&format!("can't read {what}"), e)),
+            };
+            self.log
+                .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));
+            // Records may hold other folders now than the notes say: folders compare from now on.
+            if growth.tracking() {
+                growth.restart(now_ms(), tree.rec(ROOT).map_or(0, Rec::size));
             }
-            None => {
-                *slot.status.lock().unwrap_or_else(PoisonError::into_inner) = VolumeStatus {
-                    volume: format!("{}:", slot.letter),
-                    state: "scanning".into(),
-                    ..Default::default()
-                };
-                let since = (now_ms() - SCAN_REPLAY.as_millis() as i64) * 10_000 + 116_444_736_000_000_000;
-                let progress = |done: u64, total: u64| {
-                    let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
-                    (status.progress, status.progress_total) = (done, total);
-                    !self.stop.is_set()
-                };
-                let what = if volume.is_refs() { "the folders" } else { "the MFT" };
-                let mut tree = match volume.scan(&progress) {
-                    Ok(tree) => tree,
-                    Err(_) if self.stop.is_set() => return Ok(()),
-                    Err(e) => return Err(retry(&format!("can't read {what}"), e)),
-                };
-                self.log
-                    .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));
-                // Records may hold other folders now than the notes say: folders compare from now on.
-                if growth.tracking() {
-                    growth.restart(now_ms(), tree.rec(ROOT).map_or(0, Rec::size));
-                }
-                tree.growth = std::mem::take(&mut growth);
-                *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
-                // The whole journal is replayed, but only recent changes are reread.
-                (journal.first_usn, Some(since), "scan")
-            }
+            tree.growth = std::mem::take(&mut growth);
+            *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
+            // The whole journal is replayed, but only recent changes are reread.
+            (journal.first_usn, Some(since), "scan")
         };
 
         let mut page = vec![0u8; 1 << 20];
@@ -1033,19 +1029,19 @@ impl Engine {
     }
 
     fn save(&self, slot: &Slot, volume: &Volume, path: &Path, meta: Meta) {
-        let started = Instant::now();
-        if let Err(e) = volume.save_ids(&path.with_extension("ids")) {
-            self.log
-                .line(&format!("{}: couldn't save the record numbers: {e}", slot.letter));
-        }
         struct ClearSaving<'a>(&'a AtomicBool);
         impl Drop for ClearSaving<'_> {
             fn drop(&mut self) {
                 self.0.store(false, Ordering::Release);
             }
         }
+        let started = Instant::now();
+        if let Err(e) = volume.save_ids(&path.with_extension("ids")) {
+            self.log
+                .line(&format!("{}: couldn't save the record numbers: {e}", slot.letter));
+        }
         slot.saving.store(true, Ordering::Release);
-        let _saving = ClearSaving(&slot.saving);
+        let saving = ClearSaving(&slot.saving);
         // Serialize marks and snapshot bytes under the tree's read lock, then flush/rename off-lock so journal
         // writes and searches queued behind them don't wait on disk I/O.
         let (marks_bytes, written) = {
@@ -1054,7 +1050,7 @@ impl Engine {
             let written = snapshot::write(path, &tree, &meta);
             (marks, written)
         };
-        drop(_saving);
+        drop(saving);
         if let Err(e) = write_marks(&path.with_extension("marks"), &marks_bytes) {
             self.log.line(&format!("{}: couldn't save the marks: {e}", slot.letter));
         }

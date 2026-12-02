@@ -11,12 +11,12 @@ use std::collections::HashMap;
 /// have a record the batch first saw as the file deleted before it; read in first, what was made
 /// in the folder would find that file still there and be left in no folder at all.
 pub fn parents_first(batch: Vec<(u32, Option<RecordState>)>) -> Vec<(u32, Option<RecordState>)> {
-    let at: HashMap<u32, usize> = batch.iter().enumerate().map(|(i, (n, _))| (*n, i)).collect();
-    // Depth first, without recursion: a record is placed once the folders it's in are. A cycle
-    // (a move between two reads) just ends where it closes.
     const NEW: u8 = 0;
     const OPEN: u8 = 1;
     const PLACED: u8 = 2;
+    let at: HashMap<u32, usize> = batch.iter().enumerate().map(|(i, (n, _))| (*n, i)).collect();
+    // Depth first, without recursion: a record is placed once the folders it's in are. A cycle
+    // (a move between two reads) just ends where it closes.
     let mut mark = vec![NEW; batch.len()];
     let mut order = Vec::with_capacity(batch.len());
     let mut stack = Vec::new();

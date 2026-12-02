@@ -141,10 +141,10 @@ fn tokens_eq(a: &str, b: &str, options: CompareOptions) -> bool {
     {
         return true;
     }
-    if !options.ignore_case {
-        a == b
-    } else {
+    if options.ignore_case {
         a.chars().count() == b.chars().count() && a.chars().zip(b.chars()).all(|(x, y)| chars_eq(x, y, true))
+    } else {
+        a == b
     }
 }
 

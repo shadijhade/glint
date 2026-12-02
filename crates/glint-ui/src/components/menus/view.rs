@@ -490,10 +490,10 @@ impl MenuView {
             level.at = Some(at);
         }
         let open = self.levels.get(lv + 1).is_some_and(|l| l.from == i);
-        if !open {
-            self.open_flyout(lv, i, cx);
-        } else {
+        if open {
             self.close_beyond(lv + 2, cx);
+        } else {
+            self.open_flyout(lv, i, cx);
         }
         self.active = lv + 1;
         if let Some(level) = self.levels.get_mut(lv + 1) {

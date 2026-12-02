@@ -75,9 +75,6 @@ mod win {
 
     /// Whether `hwnd` is an Open or Save As dialog: a dialog box with a folder view and a file name box.
     pub fn is_file_dialog(hwnd: HWND) -> bool {
-        if hwnd.0.is_null() || class(hwnd) != "#32770" {
-            return false;
-        }
         struct Seen(bool);
         /// Called by `EnumChildWindows` for each child of the window.
         ///
@@ -91,6 +88,9 @@ mod win {
                 return false.into();
             }
             true.into()
+        }
+        if hwnd.0.is_null() || class(hwnd) != "#32770" {
+            return false;
         }
         let mut seen = Seen(false);
         // SAFETY: `seen` outlives the call, and `each` runs only during it, on this thread: the pointer it gets is the

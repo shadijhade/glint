@@ -43,6 +43,24 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     };
     use windows::core::PCWSTR;
 
+    /// Takes every completion there is, trimming each buffer to what was read (an error empties it).
+    fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
+        let mut cqe = IORING_CQE::default();
+        // SAFETY: `ring` is open and `cqe` is a local the call fills.
+        while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
+            *queued -= 1;
+            let (f, s) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
+            if let Some(buffer) = buffers.get_mut(f).and_then(|b| b.get_mut(s)) {
+                if cqe.ResultCode.is_ok() {
+                    buffer.truncate(cqe.Information);
+                } else {
+                    buffer.clear();
+                    failed[f] = true;
+                }
+            }
+        }
+    }
+
     struct CachedRing {
         ring: HIORING,
         queue: u32,
@@ -192,25 +210,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
         }
     }
     RING.with(|slot| *slot.borrow_mut() = Some(cached));
-    return Some(out);
-
-    /// Takes every completion there is, trimming each buffer to what was read (an error empties it).
-    fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
-        let mut cqe = IORING_CQE::default();
-        // SAFETY: `ring` is open and `cqe` is a local the call fills.
-        while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
-            *queued -= 1;
-            let (f, s) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
-            if let Some(buffer) = buffers.get_mut(f).and_then(|b| b.get_mut(s)) {
-                if cqe.ResultCode.is_ok() {
-                    buffer.truncate(cqe.Information);
-                } else {
-                    buffer.clear();
-                    failed[f] = true;
-                }
-            }
-        }
-    }
+    Some(out)
 }
 
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.
@@ -249,7 +249,7 @@ fn ring_api() -> Option<&'static RingApi> {
     // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
     // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
     static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| unsafe {
-        use ring_fns::*;
+        use ring_fns::{BuildRead, Close, Create, Found, Pop, Submit};
         use std::mem::transmute;
         use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
         use windows::core::{s, w};

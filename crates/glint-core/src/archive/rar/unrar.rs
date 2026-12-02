@@ -191,7 +191,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             };
             if sent.is_ok() { 1 } else { -1 }
         }
-        codes::UCM_CHANGEVOLUMEW if p2 == codes::RAR_VOL_NOTIFY => 1,
+        codes::UCM_CHANGEVOLUMEW | codes::UCM_CHANGEVOLUME if p2 == codes::RAR_VOL_NOTIFY => 1,
         codes::UCM_CHANGEVOLUMEW => {
             let start = p1 as *const u16;
             let mut len = 0;
@@ -209,7 +209,6 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             );
             -1
         }
-        codes::UCM_CHANGEVOLUME if p2 == codes::RAR_VOL_NOTIFY => 1,
         codes::UCM_NEEDPASSWORDW => match &feed.password {
             Some(password) if (password.len() as isize) < p2 => {
                 // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, which fits it and its NUL.

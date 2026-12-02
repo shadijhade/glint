@@ -389,6 +389,7 @@ impl BasketDrawer {
 
     /// Tells the thumbnail service which pictures the rows in `range` need, if that changed since last time.
     fn show_thumbnails(&mut self, range: &Range<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        use std::hash::{Hash, Hasher};
         let scale = window.scale_factor();
         let wanted: Vec<&FileEntry> = range
             .clone()
@@ -397,7 +398,6 @@ impl BasketDrawer {
             .filter(|entry| is_picture_or_video(entry))
             .collect();
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        use std::hash::{Hash, Hasher};
         (scale.to_bits(), PICTURE.to_bits()).hash(&mut hasher);
         for entry in &wanted {
             (&entry.path, entry.modified, entry.size).hash(&mut hasher);

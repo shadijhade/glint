@@ -5,7 +5,7 @@
 //! a folder comes back as that folder, and a tab opens it.
 
 use super::model::Explorer;
-use super::types::*;
+use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::paths::{

@@ -600,11 +600,11 @@ pub fn recent_tags(cx: &App) -> Vec<String> {
 /// Keeps the tags used lately (saved soon).
 pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
     update_app_if(cx, |app| {
-        if app.recent_tags != tags {
+        if app.recent_tags == tags {
+            false
+        } else {
             app.recent_tags = tags;
             true
-        } else {
-            false
         }
     });
 }
@@ -1327,7 +1327,7 @@ mod tests {
         }
         assert!(asked.recv_blocking().is_ok());
         assert!(
-            started.elapsed() >= DEBOUNCE - Duration::from_millis(50),
+            started.elapsed() >= DEBOUNCE.saturating_sub(Duration::from_millis(50)),
             "{:?}",
             started.elapsed()
         );

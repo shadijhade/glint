@@ -338,10 +338,10 @@ fn ghost(id: &'static str, pane: usize, lit: bool, cx: &App) -> Button {
 
 /// What comes and goes in the bar fades in (at once with reduce motion) instead of appearing in a frame.
 fn fade_in(id: impl Into<ElementId>, element: impl IntoElement + Styled + 'static, cx: &App) -> AnyElement {
+    use gpui_kit::{Animation, AnimationExt as _};
     if cx.reduce_motion() {
         return element.into_any_element();
     }
-    use gpui_kit::{Animation, AnimationExt as _};
     element
         .with_animation(id, Animation::new(theme::motion::FAST), |element, delta| {
             element.opacity(delta)

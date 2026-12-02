@@ -208,22 +208,21 @@ impl StreamSource {
                 Ok(Self::from_tar(codec, entries, total, packed))
             }
             Kind::Single(codec) => {
-                let total = match codec.stated_size(&mut file) {
-                    Some(size) => size,
+                let total = if let Some(size) = codec.stated_size(&mut file) {
+                    size
+                } else {
                     // Only reading it all tells: gzip keeps its size modulo 4 GB, bzip2 none at all.
-                    None => {
-                        let counted = Counted {
-                            inner: BufReader::with_capacity(256 << 10, file),
-                            scan,
-                        };
-                        let mut guarded = Guarded {
-                            inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)),
-                            scan,
-                            decoded: 0,
-                        };
-                        io::copy(&mut guarded, &mut io::sink()).map_err(|e| scan_failure(e.into(), scan))?;
-                        guarded.decoded
-                    }
+                    let counted = Counted {
+                        inner: BufReader::with_capacity(256 << 10, file),
+                        scan,
+                    };
+                    let mut guarded = Guarded {
+                        inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)),
+                        scan,
+                        decoded: 0,
+                    };
+                    io::copy(&mut guarded, &mut io::sink()).map_err(|e| scan_failure(e.into(), scan))?;
+                    guarded.decoded
                 };
                 let name = single_name(path, codec);
                 let item = Item {

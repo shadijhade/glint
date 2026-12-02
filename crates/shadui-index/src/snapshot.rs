@@ -267,6 +267,7 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
 
 /// A snapshot of `len` bytes from `from`.
 fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError> {
+    const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     let mut input = Input {
         from,
         sum: Checksum::default(),
@@ -356,7 +357,6 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
         .unwrap_or_default();
 
     // Everything the index will follow must stay in bounds, whatever the file says.
-    const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     let valid_link = |id: u32| id == NONE || (id as usize) < link_list.len();
     if !rec_list.iter().all(|r| valid_link(r.first_link)) {
         return Err(LoadError::Damaged("a record points past its links"));

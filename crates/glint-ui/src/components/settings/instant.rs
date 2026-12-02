@@ -186,16 +186,16 @@ pub fn describe_volume(v: &Volume) -> SharedString {
         "scanning" if v.progress_total != 0 => {
             // Done in 128 bits: the product of two 64-bit counts doesn't fit in 64.
             let percent = u128::from(v.progress) * 100 / u128::from(v.progress_total);
-            t!("{volume} reading {percent}%…", volume = v.volume, percent = percent)
+            t!("{volume} reading {percent}%…", volume = v.drive, percent = percent)
         }
-        "scanning" => t!("{volume} reading…", volume = v.volume),
+        "scanning" => t!("{volume} reading…", volume = v.drive),
         "error" => match &v.error {
-            Some(error) => t!("{volume} unavailable ({error})", volume = v.volume, error = error),
-            None => t!("{volume} unavailable", volume = v.volume),
+            Some(error) => t!("{volume} unavailable ({error})", volume = v.drive, error = error),
+            None => t!("{volume} unavailable", volume = v.drive),
         },
         _ => t!(
             "{volume} {count} items",
-            volume = v.volume,
+            volume = v.drive,
             count = format_count(usize::try_from(v.files.saturating_add(v.folders)).unwrap_or(usize::MAX))
         ),
     }
@@ -214,14 +214,14 @@ fn details(volumes: &[Volume]) -> String {
                 };
                 t!(
                     "{volume} {memory} in memory, built from {source} in {time}",
-                    volume = v.volume,
+                    volume = v.drive,
                     memory = format_size(v.memory),
                     source = source,
                     time = format_duration(v.build_ms)
                 )
                 .to_string()
             } else {
-                format!("{} {}", v.volume, v.error.clone().unwrap_or_else(|| v.state.clone()))
+                format!("{} {}", v.drive, v.error.clone().unwrap_or_else(|| v.state.clone()))
             }
         })
         .collect::<Vec<_>>()

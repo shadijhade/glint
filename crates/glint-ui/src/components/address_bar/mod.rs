@@ -559,10 +559,7 @@ impl AddressBar {
         let text = self.edit.read(cx).value();
         self.typed = completion::split_typed(&text);
         let dir = self.typed.parent_dir.clone();
-        if !completion::lists_folder(&dir) {
-            self.listed = None;
-            self.listing = None;
-        } else {
+        if completion::lists_folder(&dir) {
             let key = completion::cache_key(&dir);
             if self.listed.as_ref().is_some_and(|(k, _)| *k == key) {
                 // Already have it.
@@ -575,6 +572,9 @@ impl AddressBar {
                     self.list_folder(dir, key, cx);
                 }
             }
+        } else {
+            self.listed = None;
+            self.listing = None;
         }
         self.rank(cx);
     }

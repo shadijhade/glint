@@ -328,19 +328,18 @@ pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
                 placeholders_differ(&entry.english, &entry.translation)
             }
         };
-        match why {
-            Some(why) => rejected.push(Rejected {
+        if let Some(why) = why {
+            rejected.push(Rejected {
                 line: entry.line,
                 english: entry.english,
                 why,
-            }),
-            None => {
-                let key = match form {
-                    Some(form) => format!("{form}{FORM_SEPARATOR}{}", entry.english),
-                    None => entry.english,
-                };
-                pairs.push((key, entry.translation, entry.line));
-            }
+            });
+        } else {
+            let key = match form {
+                Some(form) => format!("{form}{FORM_SEPARATOR}{}", entry.english),
+                None => entry.english,
+            };
+            pairs.push((key, entry.translation, entry.line));
         }
     }
     pairs.sort_by(|a, b| a.0.cmp(&b.0));

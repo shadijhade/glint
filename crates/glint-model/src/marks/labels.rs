@@ -63,18 +63,18 @@ fn same_label_with(candidate: &str, want_trimmed: &str, want_lower: Option<&str>
             || (c.eq_ignore_ascii_case("grey") && want_trimmed.eq_ignore_ascii_case("gray"))
             || (c.eq_ignore_ascii_case("gray") && want_trimmed.eq_ignore_ascii_case("grey"))
     } else {
-        let cl = c.to_lowercase();
-        let wl_owned;
-        let wl = match want_lower {
-            Some(s) => s,
-            None => {
-                wl_owned = want_trimmed.to_lowercase();
-                &wl_owned
-            }
-        };
         fn norm(s: &str) -> &str {
             if s == "grey" { "gray" } else { s }
         }
+
+        let cl = c.to_lowercase();
+        let wl_owned;
+        let wl = if let Some(s) = want_lower {
+            s
+        } else {
+            wl_owned = want_trimmed.to_lowercase();
+            &wl_owned
+        };
         norm(&cl) == norm(wl)
     }
 }

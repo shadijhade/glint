@@ -3,7 +3,7 @@
 
 use super::model::{Explorer, Prefs};
 use super::tab::{PathSet, Selection};
-use super::types::*;
+use super::types::ExplorerEvent;
 use glint_model::columns::ColumnId;
 use glint_model::format::now_ms;
 use glint_model::paths::THIS_PC;

@@ -52,8 +52,7 @@ impl Method {
     /// Why Glint can't decompress it, if it can't.
     fn problem(self) -> Option<Failure> {
         match self {
-            Method::Stored | Method::MsZip => None,
-            Method::Lzx(15..=21) => None,
+            Method::Stored | Method::MsZip | Method::Lzx(15..=21) => None,
             Method::Lzx(bits) => Some(Failure::Unsupported(format!("LZX with a {bits}-bit window"))),
             Method::Quantum => Some(Failure::Unsupported("Quantum".into())),
             Method::Unknown(kind) => Some(Failure::Unsupported(format!("cabinet compression type {kind}"))),

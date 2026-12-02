@@ -1017,6 +1017,7 @@ pub(crate) mod tests {
     #[test]
     #[ignore = "a speed measurement, not a check"]
     fn parsing_many_records_costs_little() {
+        const RECORDS: usize = 300_000;
         let template: Vec<Vec<u8>> = (0..64u64)
             .map(|i| {
                 RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
@@ -1031,7 +1032,6 @@ pub(crate) mod tests {
                     .build()
             })
             .collect();
-        const RECORDS: usize = 300_000;
         let mut best = std::time::Duration::MAX;
         for _ in 0..5 {
             let start = std::time::Instant::now();

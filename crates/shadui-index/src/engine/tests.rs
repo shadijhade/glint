@@ -596,7 +596,7 @@ fn a_count_only_search_says_how_many_and_sends_no_hit() {
 /// A measurement, not a check (`--release -- --ignored --nocapture`): a search of 100,000 hits with its hits
 /// and as a count, the service's side of it.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 fn measure_a_count_of_100_000_with_and_without_its_hits() {
     let entry = |dir: bool, parent: u64, name: String| RecordState {
         seq: 1,

@@ -1699,7 +1699,7 @@ mod tests {
     /// Every pinned release downloads, matches its SHA-256 and unpacks to its program. About 400 MB, so
     /// only when asked, after changing a pin: cargo test --lib -- --ignored `pinned_releases`
     #[test]
-    #[ignore]
+    #[ignore = "downloads about 400 MB"]
     fn pinned_releases_download_and_unpack() {
         let dir = std::env::temp_dir().join(format!("glint-releases-{}", std::process::id()));
         set_dir(dir.join("tools"));
@@ -1727,7 +1727,7 @@ mod tests {
 mod sfx_probe {
     /// 7-Zip's installer (SFX names it) unpacked as Settings → Tools does: 7z.exe and 7z.dll out of it.
     #[test]
-    #[ignore]
+    #[ignore = "needs SFX, the path of 7-Zip's installer"]
     fn unpacks_seven_zips_installer() {
         let path = std::path::PathBuf::from(std::env::var("SFX").unwrap());
         let into = std::env::temp_dir().join(format!("glint-sfx-{}", std::process::id()));

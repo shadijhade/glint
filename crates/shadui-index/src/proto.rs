@@ -861,6 +861,12 @@ mod tests {
     /// Sizes with counts and without, between an app and a service of either age.
     #[test]
     fn sizes_are_counted_only_when_asked_and_understood_across_versions() {
+        // A service from before reads the request as its own and leaves `count` out.
+        #[derive(Deserialize, Debug, PartialEq)]
+        #[serde(tag = "op", rename_all = "camelCase")]
+        enum Before {
+            Sizes { path: String },
+        }
         let plain = Request::Sizes {
             path: r"C:\Users".into(),
             count: false,
@@ -877,12 +883,6 @@ mod tests {
         let mut wire = Vec::new();
         write_request(&mut wire, &counted).unwrap();
         assert_eq!(read_request(&mut wire.as_slice()).unwrap(), counted);
-        // A service from before reads the request as its own and leaves `count` out.
-        #[derive(Deserialize, Debug, PartialEq)]
-        #[serde(tag = "op", rename_all = "camelCase")]
-        enum Before {
-            Sizes { path: String },
-        }
         let json = serde_json::to_string(&counted).unwrap();
         assert_eq!(
             serde_json::from_str::<Before>(&json).unwrap(),

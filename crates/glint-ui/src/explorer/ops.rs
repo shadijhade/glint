@@ -8,8 +8,10 @@
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
 use super::model::{Explorer, Prefs};
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{
+    ArchiveJob, BusyEvent, Failing, FileOp, MoveItem, OpNotice, OtherPane, Performed, QueueKind, UndoAction, Working,
+};
+use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::format::plural;
 use glint_model::paths::{base_name, is_folder_path, is_recycle_bin, join_path, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -366,19 +368,18 @@ impl Explorer {
                                     .is_some_and(|t| t.find.is_none() && !t.is_this_pc() && same_path(&dest, &t.path))
                             });
                             let select = sources.iter().map(|p| join_path(&dest, base_name(p))).collect();
-                            match showing {
-                                Some(tab) => Some(this.show_in(tab, &dest, Some(select), cx)),
+                            if let Some(tab) = showing {
+                                Some(this.show_in(tab, &dest, Some(select), cx))
+                            } else {
                                 // A move said so already, with Undo.
-                                None => {
-                                    if !move_ {
-                                        cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
-                                            count,
-                                            dest: dest.clone(),
-                                            undo: None,
-                                        }));
-                                    }
-                                    None
+                                if !move_ {
+                                    cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
+                                        count,
+                                        dest: dest.clone(),
+                                        undo: None,
+                                    }));
                                 }
+                                None
                             }
                         })
                         .ok()

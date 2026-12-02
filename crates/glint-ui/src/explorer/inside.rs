@@ -24,9 +24,9 @@
 //! delete, drag) works on them as on any other. The rows put them under "Inside files" and each file's lines
 //! under its row (`rows.rs`).
 
-use super::find_types::*;
+use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
-use super::types::*;
+use super::types::{ExplorerEvent, FindRun, Hit, Inside, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, matcher, terms};
 use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_root};

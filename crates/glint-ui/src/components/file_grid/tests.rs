@@ -1646,20 +1646,19 @@ mod marked_tiles {
 
     #[gpui_kit::test]
     fn a_labeled_tile_has_the_pill_an_unlabeled_one_has_none_and_an_unread_one_has_none(cx: &mut TestAppContext) {
+        use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         let _guard = testing::lock();
         let mut env = marked_env(cx, &[("C:\\x\\a.jpg", marks(Some("Red"), &[], None))]);
         env.settle(|env| pill_of(env, 1).is_some());
         assert_eq!(pill_of(&mut env, 2), None, "no label, no pill");
         assert_eq!(pill_of(&mut env, 0), None);
-        use gpui_kit::AssetSource as _;
-        use gpui_kit::assets::AllAssets;
         let path = IconName::StickyNote.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 
     #[gpui_kit::test]
     fn a_tile_whose_marks_are_not_read_yet_has_no_pill(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
         // A backend that never answers: the marks are never read, and nothing is drawn for them.
         struct Never;
         impl tags::Backend for Never {
@@ -1670,6 +1669,7 @@ mod marked_tiles {
                 Box::pin(std::future::pending())
             }
         }
+        let _guard = testing::lock();
         let never: Arc<dyn tags::Backend> = Arc::new(Never);
         let media: Arc<dyn row_facts::MediaSource> = fake::Media::with(vec![]);
         cx.update(|cx| {

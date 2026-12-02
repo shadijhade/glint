@@ -124,7 +124,7 @@ pub enum VersionsEvent {
 /// The versions of one path.
 pub struct Versions {
     path: String,
-    versions: Vec<Version>,
+    found: Vec<Version>,
     state: State,
     /// Bumped by every load; an older answer is dropped.
     generation: u64,
@@ -138,7 +138,7 @@ impl Versions {
     pub fn new(path: String, source: Source, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             path,
-            versions: Vec::new(),
+            found: Vec::new(),
             state: State::Loading,
             generation: 0,
             source,
@@ -152,7 +152,7 @@ impl Versions {
     }
 
     pub fn versions(&self) -> &[Version] {
-        &self.versions
+        &self.found
     }
 
     pub fn state(&self) -> &State {
@@ -178,11 +178,11 @@ impl Versions {
                         for v in &versions {
                             set_shadow_name(&v.root, &shadow_name(&drive, v.created, v.exact));
                         }
-                        this.versions = versions;
+                        this.found = versions;
                         this.state = State::Ready;
                     }
                     Err(reason) => {
-                        this.versions = Vec::new();
+                        this.found = Vec::new();
                         this.state = State::Failed(reason.into());
                     }
                 }

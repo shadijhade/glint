@@ -810,7 +810,7 @@ fn an_arabic_label_name_mirrors_the_chips_and_nothing_overlaps(cx: &mut TestAppC
 
 /// Prints how long the chips take to be worked out once every mark of 5,000 items is in.
 #[gpui_kit::test]
-#[ignore]
+#[ignore = "prints a timing and asserts nothing; run it by hand"]
 fn five_thousand_items_with_five_hundred_marked_through_has_all(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let world = World::default();

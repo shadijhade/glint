@@ -8,7 +8,7 @@
 
 use super::data::MenuData;
 use super::event::{CloudPin, CompressFormat, MenuEvent};
-use super::kinds::*; // includes `on_a_drive`
+use super::kinds::{can_rotate, can_wallpaper, is_picture_file, on_a_drive, on_disk};
 use super::send_to;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::is_disk_image;
@@ -674,7 +674,7 @@ impl Facts<'_> {
                         moving: true,
                     },
                 )
-                .disabled_because(!other || fixed, if !other { why_no_other } else { why_fixed })
+                .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other })
                 .node(),
             );
         }

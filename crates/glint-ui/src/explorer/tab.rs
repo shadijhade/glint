@@ -6,7 +6,7 @@
 
 use super::history::Visit;
 use super::rows::{RowFileMarks, RowSpec, Rows};
-use super::types::*;
+use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::groups::GroupBy;

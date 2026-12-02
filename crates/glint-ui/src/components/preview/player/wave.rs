@@ -6,7 +6,12 @@
 
 use gpui_kit::{Bounds, Hsla, IntoElement, Pixels, Styled as _, canvas, fill, point, px, size};
 use std::sync::Arc;
-use windows::Win32::Media::MediaFoundation::*;
+use windows::Win32::Media::MediaFoundation::{
+    IMFMediaType, MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
+    MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MF_VERSION, MFAudioFormat_PCM, MFMediaType_Audio,
+    MFSTARTUP_LITE,
+};
 use windows::core::PCWSTR;
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};

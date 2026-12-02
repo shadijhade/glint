@@ -54,7 +54,7 @@ fn index(state: State, volumes: Vec<Volume>) -> Index {
 
 fn scanning(progress: u64, total: u64) -> Volume {
     Volume {
-        volume: "C:".into(),
+        drive: "C:".into(),
         scanning: true,
         error: false,
         progress,

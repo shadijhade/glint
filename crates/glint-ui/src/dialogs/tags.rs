@@ -695,12 +695,11 @@ impl TagsEdit {
     /// The tags to suggest for what is typed in the box: from what is in memory, nothing is asked. `recent` stand
     /// in while the tags in use are not known.
     pub fn suggest(&self, text: &str, recent: &[String]) -> Vec<String> {
-        match &self.known {
-            Some(known) => suggestions(text, known, &self.here, &self.have),
-            None => {
-                let known: Known = recent.iter().map(|tag| (tag.clone(), 0)).collect();
-                suggestions(text, &known, &self.here, &self.have)
-            }
+        if let Some(known) = &self.known {
+            suggestions(text, known, &self.here, &self.have)
+        } else {
+            let known: Known = recent.iter().map(|tag| (tag.clone(), 0)).collect();
+            suggestions(text, &known, &self.here, &self.have)
         }
     }
 }
@@ -1749,15 +1748,14 @@ mod tests {
                         .ok()
                         .and_then(|m| m.get(&path).cloned())
                         .unwrap_or_default();
-                    let after = match failing.iter().find(|(bad, _)| *bad == path) {
-                        Some((_, why)) => Err(why.clone()),
-                        None => {
-                            let now = change.apply(&before);
-                            if let Ok(held) = held.as_mut() {
-                                held.insert(path.clone(), now.clone());
-                            }
-                            Ok((now, Home::Stream))
+                    let after = if let Some((_, why)) = failing.iter().find(|(bad, _)| *bad == path) {
+                        Err(why.clone())
+                    } else {
+                        let now = change.apply(&before);
+                        if let Ok(held) = held.as_mut() {
+                            held.insert(path.clone(), now.clone());
                         }
+                        Ok((now, Home::Stream))
                     };
                     Outcome { path, before, after }
                 })
@@ -2044,12 +2042,12 @@ mod tests {
 
     #[gpui_kit::test]
     fn a_backend_that_only_knows_tags_answers_marks_from_its_tags_and_nothing_else(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let fake = Fake::new(&[(A, &["Work"])]);
-        let backend: &dyn Backend = fake.as_ref();
         fn wait<T>(cx: &TestAppContext, fut: Fut<T>) -> Result<T, String> {
             cx.foreground_executor().block_test(fut)
         }
+        let _guard = testing::lock();
+        let fake = Fake::new(&[(A, &["Work"])]);
+        let backend: &dyn Backend = fake.as_ref();
         let read = wait(cx, backend.read_marks(strings(&[A, B])));
         assert_eq!(read, Ok(vec![marked(None, &["Work"], None), Marks::default()]));
         assert_eq!(

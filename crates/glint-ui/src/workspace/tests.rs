@@ -1004,14 +1004,14 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
             }),
         );
     });
-    let _secondary = secondary::as_secondary(secondary::window_on("C:\\Work"));
+    let secondary_window = secondary::as_secondary(secondary::window_on("C:\\Work"));
     // Ctrl+, in the secondary window: asked of the main one, and no Settings dialog here.
     visual.dispatch_action(actions::OpenSettings);
     settle(&mut visual);
     assert_eq!(asked.lock().unwrap_or_else(PoisonError::into_inner).as_slice(), [None]);
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
     // The main window opens a section it was asked for.
-    drop(_secondary);
+    drop(secondary_window);
     visual.update(|window, cx| {
         workspace.update(cx, |workspace, cx| {
             workspace.open_settings_at(Some("about"), window, cx);

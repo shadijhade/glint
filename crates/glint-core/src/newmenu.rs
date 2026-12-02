@@ -151,7 +151,7 @@ mod imp {
                     data.truncate(size as usize);
                     return Some((kind, data));
                 }
-                ERROR_MORE_DATA => continue,
+                ERROR_MORE_DATA => {}
                 _ => return None,
             }
         }
@@ -266,7 +266,7 @@ mod imp {
                         found.push(ext);
                     }
                 }
-                ERROR_MORE_DATA => continue,
+                ERROR_MORE_DATA => {}
                 _ => break,
             }
         }
@@ -538,7 +538,7 @@ mod imp {
                         }
                     };
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e.into()),
             }
         }

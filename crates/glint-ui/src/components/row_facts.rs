@@ -904,7 +904,7 @@ pub(crate) mod fake {
     /// A tags backend over a map (by path in lower case), logging each `read`'s paths.
     #[derive(Default)]
     pub(crate) struct Tags {
-        pub tags: Mutex<HashMap<String, Vec<String>>>,
+        pub by_path: Mutex<HashMap<String, Vec<String>>>,
         pub reads: Mutex<Vec<Vec<String>>>,
         /// Every read fails.
         pub fails: Mutex<bool>,
@@ -920,7 +920,7 @@ pub(crate) mod fake {
         }
 
         pub(crate) fn put(&self, path: &str, tags: &[&str]) {
-            if let Ok(mut map) = self.tags.lock() {
+            if let Ok(mut map) = self.by_path.lock() {
                 map.insert(path.to_lowercase(), tags.iter().map(ToString::to_string).collect());
             }
         }
@@ -939,7 +939,7 @@ pub(crate) mod fake {
     impl Backend for Tags {
         fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
             let fails = self.fails.lock().is_ok_and(|f| *f);
-            let known = self.tags.lock().map(|m| m.clone()).unwrap_or_default();
+            let known = self.by_path.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());
             }
@@ -955,7 +955,7 @@ pub(crate) mod fake {
         }
 
         fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>> {
-            if let Ok(mut map) = self.tags.lock() {
+            if let Ok(mut map) = self.by_path.lock() {
                 for path in &paths {
                     let tags = map.entry(path.to_lowercase()).or_default();
                     tags.retain(|t| !remove.iter().any(|r| r.eq_ignore_ascii_case(t)));

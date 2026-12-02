@@ -294,7 +294,7 @@ fn arabic_label_and_tags_fill_the_pattern() {
 
 /// Measured: a thousand items with `{label}` and a map of their marks. Run with `--ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a measurement for a person to read, run by hand with --nocapture"]
 fn measure_simulating_a_thousand_items_with_label() {
     let items: Vec<Item> = (0..1000).map(|i| item("C:\\w", &format!("file {i}.pdf"))).collect();
     let map: MarkText = items

@@ -9,7 +9,7 @@
 
 use super::model::Explorer;
 use super::tab::{ScrollMemo, Tab};
-use super::types::*;
+use super::types::{ExplorerEvent, Pane, TabId, ViewMode};
 use glint_model::paths::{THIS_PC, same_path};
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
@@ -100,26 +100,23 @@ impl Explorer {
                     .iter()
                     .copied()
                     .find(|id| old.get(id).is_some_and(|t| reusable(t, path)));
-                let id = match kept.and_then(|id| old.remove(&id)) {
-                    Some(mut tab) => {
-                        if tab.view != view {
-                            tab.view = view;
-                            changed_view.push(tab.id);
-                        }
-                        if scroll.is_some() {
-                            tab.scroll = scroll;
-                        }
-                        let id = tab.id;
-                        tabs.insert(id, tab);
-                        id
+                let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
+                    if tab.view != view {
+                        tab.view = view;
+                        changed_view.push(tab.id);
                     }
-                    None => {
-                        let id = self.new_tab_id();
-                        let mut tab = Tab::blank(id, path, view, None);
+                    if scroll.is_some() {
                         tab.scroll = scroll;
-                        tabs.insert(id, tab);
-                        id
                     }
+                    let id = tab.id;
+                    tabs.insert(id, tab);
+                    id
+                } else {
+                    let id = self.new_tab_id();
+                    let mut tab = Tab::blank(id, path, view, None);
+                    tab.scroll = scroll;
+                    tabs.insert(id, tab);
+                    id
                 };
                 ids.push(id);
             }

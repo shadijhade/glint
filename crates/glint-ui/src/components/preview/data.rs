@@ -836,104 +836,101 @@ impl DataTree {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground);
-        match selected {
-            Some(row) => {
-                let path_text = format!(
-                    "{}{}",
-                    if many {
-                        format!("#{} ", row.root + 1)
+        if let Some(row) = selected {
+            let path_text = format!(
+                "{}{}",
+                if many {
+                    format!("#{} ", row.root + 1)
+                } else {
+                    String::new()
+                },
+                row.path
+            );
+            let path = row.path.clone();
+            let json = self.selected_json().unwrap_or_default();
+            let filterable = !many && row.path != ".";
+            bar.child(
+                div()
+                    .id("json-path")
+                    .role(Role::Status)
+                    .aria_label(path_text.clone())
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_family(theme::mono_font(cx))
+                    .text_color(t.foreground)
+                    .child(path_text),
+            )
+            .child({
+                let path = path.clone();
+                Button::new("json-copy-path")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::ClipboardCopy)
+                    .label(t!("Path"))
+                    .tooltip(t!("Copy its jq path"))
+                    .on_click(move |_, window, cx| Self::copy(path.clone(), t!("path"), window, cx))
+            })
+            .child(
+                Button::new("json-copy-value")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::ClipboardCopy)
+                    .label(t!("Value"))
+                    .tooltip(t!("Copy it as JSON (Ctrl+C)"))
+                    .on_click(move |_, window, cx| Self::copy(json.clone(), t!("value"), window, cx)),
+            )
+            .when(filterable, |this| {
+                this.child(
+                    Button::new("json-filter-to")
+                        .ghost()
+                        .compact()
+                        .icon(IconName::Funnel)
+                        .label(t!("Filter"))
+                        .tooltip(t!("Filter to it"))
+                        .on_click(cx.listener(move |this, _, window, cx| this.run(&path, window, cx))),
+                )
+            })
+            .into_any_element()
+        } else {
+            let text: SharedString = match &self.answer {
+                Answer::Values {
+                    values,
+                    truncated,
+                    elapsed,
+                    ..
+                } => {
+                    let count = values.len();
+                    let what = if count == 1 { t!("value") } else { t!("values") };
+                    let more = if *truncated {
+                        t!(" (stopped there: there were more)")
                     } else {
-                        String::new()
-                    },
-                    row.path
-                );
-                let path = row.path.clone();
-                let json = self.selected_json().unwrap_or_default();
-                let filterable = !many && row.path != ".";
-                bar.child(
-                    div()
-                        .id("json-path")
-                        .role(Role::Status)
-                        .aria_label(path_text.clone())
-                        .test_support()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .font_family(theme::mono_font(cx))
-                        .text_color(t.foreground)
-                        .child(path_text),
-                )
-                .child({
-                    let path = path.clone();
-                    Button::new("json-copy-path")
-                        .ghost()
-                        .compact()
-                        .icon(IconName::ClipboardCopy)
-                        .label(t!("Path"))
-                        .tooltip(t!("Copy its jq path"))
-                        .on_click(move |_, window, cx| Self::copy(path.clone(), t!("path"), window, cx))
-                })
-                .child(
-                    Button::new("json-copy-value")
-                        .ghost()
-                        .compact()
-                        .icon(IconName::ClipboardCopy)
-                        .label(t!("Value"))
-                        .tooltip(t!("Copy it as JSON (Ctrl+C)"))
-                        .on_click(move |_, window, cx| Self::copy(json.clone(), t!("value"), window, cx)),
-                )
-                .when(filterable, |this| {
-                    this.child(
-                        Button::new("json-filter-to")
-                            .ghost()
-                            .compact()
-                            .icon(IconName::Funnel)
-                            .label(t!("Filter"))
-                            .tooltip(t!("Filter to it"))
-                            .on_click(cx.listener(move |this, _, window, cx| this.run(&path, window, cx))),
+                        SharedString::default()
+                    };
+                    let how = if self.filter == "." { t!("read") } else { t!("jaq") };
+                    t!(
+                        "{count} {what}{more} · {how} in {ms} ms",
+                        count = format_count(count),
+                        what = what,
+                        more = more,
+                        how = how,
+                        ms = elapsed_text(*elapsed)
                     )
-                })
-                .into_any_element()
-            }
-            None => {
-                let text: SharedString = match &self.answer {
-                    Answer::Values {
-                        values,
-                        truncated,
-                        elapsed,
-                        ..
-                    } => {
-                        let count = values.len();
-                        let what = if count == 1 { t!("value") } else { t!("values") };
-                        let more = if *truncated {
-                            t!(" (stopped there: there were more)")
-                        } else {
-                            SharedString::default()
-                        };
-                        let how = if self.filter == "." { t!("read") } else { t!("jaq") };
-                        t!(
-                            "{count} {what}{more} · {how} in {ms} ms",
-                            count = format_count(count),
-                            what = what,
-                            more = more,
-                            how = how,
-                            ms = elapsed_text(*elapsed)
-                        )
-                    }
-                    _ if self.running => t!("Running…"),
-                    _ => SharedString::default(),
-                };
-                bar.child(
-                    div()
-                        .id("json-status")
-                        .role(Role::Status)
-                        .aria_label(text.clone())
-                        .test_support()
-                        .truncate()
-                        .child(text),
-                )
-                .into_any_element()
-            }
+                }
+                _ if self.running => t!("Running…"),
+                _ => SharedString::default(),
+            };
+            bar.child(
+                div()
+                    .id("json-status")
+                    .role(Role::Status)
+                    .aria_label(text.clone())
+                    .test_support()
+                    .truncate()
+                    .child(text),
+            )
+            .into_any_element()
         }
     }
 

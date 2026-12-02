@@ -51,6 +51,11 @@ fn in_folder(folder: &str, item: &str) -> String {
 }
 
 #[cfg(windows)]
+#[expect(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+)]
 mod imp {
     use super::{Heard, in_folder};
     use std::cell::RefCell;

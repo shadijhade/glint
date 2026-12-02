@@ -453,7 +453,7 @@ fn refuses_zip_bombs() {
     let ratio = dir.join("ratio.zip");
     write_zip(
         &ratio,
-        &[("zeros.bin", &[0; 100_000]), ("fine.txt", b"fine")],
+        &[("zeros.bin", &vec![0; 100_000]), ("fine.txt", b"fine")],
         zip::CompressionMethod::Deflated,
     );
     patch_zip(&ratio, "zeros.bin", None, Some(1 << 30));
@@ -1774,7 +1774,7 @@ fn never_falls_over_on_damaged_archives() {
     write_cab(
         &path,
         &[
-            (::cab::CompressionType::MsZip, &[("docs\\a.txt", &[b'a'; 40_000])]),
+            (::cab::CompressionType::MsZip, &[("docs\\a.txt", &vec![b'a'; 40_000])]),
             (::cab::CompressionType::None, &[("b.bin", &[7; 1000])]),
         ],
     );
@@ -1908,7 +1908,7 @@ fn reads_names_in_the_oem_code_page() {
 
 /// `cargo test --release -- --ignored --nocapture lists_50000`: how fast a big zip lists.
 #[test]
-#[ignore]
+#[ignore = "a timing, run by hand"]
 fn lists_50000_entries_in_milliseconds() {
     let dir = scratch("big");
     let zip = dir.join("big.zip");

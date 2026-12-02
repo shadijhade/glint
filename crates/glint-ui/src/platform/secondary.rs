@@ -478,12 +478,11 @@ pub fn watch_file(file: &Path, changed: impl Fn() + Send + 'static) -> Option<Fi
         .name("glint-follow".into())
         .spawn(move || watch_folder(&folder, &file, &flag, &changed, ready_in))
         .ok()?;
-    match ready.recv_timeout(Duration::from_secs(5)) {
-        Ok(true) => Some(FileWatch { stop }),
-        _ => {
-            stop.store(true, Ordering::SeqCst);
-            None
-        }
+    if let Ok(true) = ready.recv_timeout(Duration::from_secs(5)) {
+        Some(FileWatch { stop })
+    } else {
+        stop.store(true, Ordering::SeqCst);
+        None
     }
 }
 

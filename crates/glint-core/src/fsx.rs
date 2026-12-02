@@ -406,9 +406,14 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         let infos = if buffer.is_null() {
             &[][..]
         } else {
+            #[expect(
+                clippy::cast_ptr_alignment,
+                reason = "the buffer comes from NetApiBufferAllocate, which aligns it for any structure"
+            )]
+            let records = buffer as *const SHARE_INFO_1;
             // SAFETY: on success the buffer holds `read` SHARE_INFO_1 records, their names in it too, until it is
             // freed below.
-            unsafe { std::slice::from_raw_parts(buffer as *const SHARE_INFO_1, read as usize) }
+            unsafe { std::slice::from_raw_parts(records, read as usize) }
         };
         Ok(infos
             .iter()
@@ -1453,7 +1458,7 @@ pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, Er
         };
         match created {
             Ok(()) => return Ok(path.to_string_lossy().into_owned()),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.into()),
         }
     }
@@ -1537,7 +1542,7 @@ mod tests {
 
     /// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
     #[test]
-    #[ignore]
+    #[ignore = "times real folders, which FOLDERS names"]
     fn read_dir_speed_on_real_folders() {
         let mut folders: Vec<String> = std::env::var("FOLDERS")
             .unwrap_or_default()
@@ -1682,7 +1687,7 @@ mod tests {
 
     /// The sort's time on real folders (FOLDERS=a;b), as it was and as it is.
     #[test]
-    #[ignore]
+    #[ignore = "times real folders, which FOLDERS names"]
     fn sort_speed_on_real_folders() {
         for folder in std::env::var("FOLDERS").expect("FOLDERS").split(';') {
             let entries = read_dir(Path::new(folder)).unwrap();

@@ -11,7 +11,7 @@
 //! **Cost.** Nothing while off: every hook checks that no tab is frozen before it looks at anything else.
 
 use super::model::Explorer;
-use super::types::*;
+use super::types::{ExplorerEvent, Listed, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::paths::THIS_PC;
 use gpui_kit::Context;
@@ -89,22 +89,19 @@ impl Freezes {
         let mut taken = vec![false; latest.len()];
         let mut shown: Vec<FileEntry> = Vec::with_capacity(held.len().max(latest.len()));
         for old in held {
-            match place
+            if let Some((at, entry)) = place
                 .get(old.path.as_str())
                 .and_then(|&at| latest.get(at).map(|entry| (at, entry)))
             {
-                Some((at, entry)) => {
-                    shown.push(entry.clone());
-                    if let Some(slot) = taken.get_mut(at) {
-                        *slot = true;
-                    }
-                    freeze.gone.remove(&old.path);
+                shown.push(entry.clone());
+                if let Some(slot) = taken.get_mut(at) {
+                    *slot = true;
                 }
-                None => {
-                    shown.push(old.clone());
-                    freeze.gone.insert(old.path.clone());
-                    freeze.arrived.remove(&old.path);
-                }
+                freeze.gone.remove(&old.path);
+            } else {
+                shown.push(old.clone());
+                freeze.gone.insert(old.path.clone());
+                freeze.arrived.remove(&old.path);
             }
         }
         for (entry, taken) in latest.iter().zip(&taken) {

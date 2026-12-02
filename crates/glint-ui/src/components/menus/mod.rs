@@ -832,6 +832,7 @@ impl MenuHost {
         }
         ctx.dual = ex.is_dual();
         if ctx.dual {
+            const MOST_TO_PAIR: usize = 64;
             let other = ex
                 .panes()
                 .get(1usize.saturating_sub(ex.active_pane()).min(1))
@@ -850,7 +851,6 @@ impl MenuHost {
                 // one" as well as all of them do, and a selection of more than a few dozen is never that one file (the
                 // dock's own limit for a pair). A big selection there was gone through, and copied whole, at every
                 // key press here.
-                const MOST_TO_PAIR: usize = 64;
                 if tab.selection.len() <= MOST_TO_PAIR {
                     ctx.other_selected = tab
                         .rows

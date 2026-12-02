@@ -1396,7 +1396,7 @@ mod tests {
     /// `GLINT_CLEAN_MODE` is junk (the default), empty, temp or big (1 GB and up); `GLINT_CLEAN_FD=1`
     /// leaves the index out; `GLINT_CLEAN_ALL=1` lists everything found.
     #[test]
-    #[ignore]
+    #[ignore = "needs GLINT_CLEAN_ROOT, a real folder to clean"]
     fn cleans_up_a_real_folder() {
         let Ok(root) = std::env::var("GLINT_CLEAN_ROOT") else {
             return;

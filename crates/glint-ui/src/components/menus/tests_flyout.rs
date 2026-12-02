@@ -391,8 +391,6 @@ fn badges_that_come_late_do_not_change_a_head_with_no_line_for_them(cx: &mut Tes
 
 #[gpui_kit::test]
 fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later_is(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-
     struct Tip;
     impl Render for Tip {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -417,8 +415,6 @@ fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later
             )
         }
     }
-    cx.update(testing::init);
-    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Under));
     fn frame(visual: &mut VisualTestContext) {
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
@@ -431,6 +427,10 @@ fn a_tooltip_asked_for_before_a_menu_opened_is_not_shown_and_one_asked_for_later
         frame(visual);
         frame(visual);
     }
+
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Under));
     frame(&mut visual);
     visual.simulate_mouse_move(point(px(50.), px(20.)), None, Modifiers::default());
     frame(&mut visual);
@@ -484,14 +484,14 @@ fn the_safe_triangle_holds_what_is_between_the_pointer_and_the_flyout(cx: &mut T
 #[gpui_kit::test]
 fn a_kit_popup_menu_with_no_height_of_its_own_is_capped_and_scrolls(cx: &mut TestAppContext) {
     use crate::kit::{PopupMenu, PopupMenuItem};
-    let _guard = testing::lock();
-
     struct Wrap(Entity<PopupMenu>);
     impl Render for Wrap {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().size_full().child(self.0.clone())
         }
     }
+
+    let _guard = testing::lock();
     cx.update(testing::init);
     let (mut visual, _) = testing::open_window(cx, |window, cx| {
         let menu = PopupMenu::build(window, cx, |mut menu, _, _| {

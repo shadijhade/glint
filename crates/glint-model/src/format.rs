@@ -135,6 +135,7 @@ pub fn format_duration(ms: f64) -> String {
 
 /// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
 /// alone rounds it to the even digit.
+#[expect(clippy::float_cmp, reason = "`half` is a power of two, so the remainder is exact")]
 pub fn fixed(x: f64, digits: usize) -> String {
     // Only the odd multiples of this are exactly halfway between two answers.
     let half = 0.5f64.powi(digits as i32 + 1);
@@ -450,9 +451,8 @@ fn grouping_code(spec: &str) -> u32 {
     for (i, part) in spec.split(';').enumerate() {
         match part.trim().parse::<u32>() {
             Ok(0) if i == 0 => return 0,
-            Ok(0) | Err(_) => break,
             Ok(size @ 1..=9) => code = code.saturating_mul(10).saturating_add(size),
-            Ok(_) => break,
+            Ok(_) | Err(_) => break,
         }
     }
     if code == 0 { 3 } else { code }
@@ -566,12 +566,11 @@ fn format_short_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
     let name = LocaleName::new(locale);
     let st = system_time(date);
     let own;
-    let picture: &[u16] = match locale {
-        None => user_short_picture(),
-        Some(_) => {
-            own = short_picture_of(&name);
-            &own
-        }
+    let picture: &[u16] = if locale.is_none() {
+        user_short_picture()
+    } else {
+        own = short_picture_of(&name);
+        &own
     };
     read_wide(|buf| {
         // SAFETY: `st` lives across the call, and `picture` is a NUL-terminated picture (flags 0 are required with
@@ -987,7 +986,7 @@ mod tests {
     /// was written before (rounded as text, and the locale read and the digits grouped by Windows on every call).
     /// Run with --ignored --nocapture, in release.
     #[test]
-    #[ignore]
+    #[ignore = "a timing measurement: run it with --ignored in release"]
     fn sizes_cost_little() {
         // Sizes spread over every unit, as a folder's files are.
         let sizes: Vec<u64> = (0..200_000u64)
@@ -1055,7 +1054,7 @@ mod tests {
     /// the full one for its tooltip (before, both were made for every row; now only the short one is).
     /// Run with --ignored --nocapture, in release.
     #[test]
-    #[ignore]
+    #[ignore = "a timing measurement: run it with --ignored in release"]
     fn dates_cost_little() {
         const ROWS: i64 = 60;
         const FRAMES: i64 = 20_000;

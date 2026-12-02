@@ -129,6 +129,7 @@ impl Tree {
     /// Every name right inside folder `dir`, files and folders, empty ones too, as a listing of the
     /// folder shows them (NTFS's own records left out): for a folder Windows keeps a user out of.
     pub fn list(&self, dir: u32) -> Vec<u32> {
+        const CHUNK: usize = 1 << 14;
         let folders = self.kids.of(dir);
         // The counts only size the list: like the totals they can be off until the next recount (a
         // record the batch reuses), so they never decide whether to look for files.
@@ -140,7 +141,6 @@ impl Tree {
                 .filter(|&id| self.links[id as usize].rec >= FIRST_USER_RECORD),
         );
         // Files aren't listed per folder to keep the index compact: one parallel pass finds them.
-        const CHUNK: usize = 1 << 14;
         let files: Vec<Vec<u32>> = self
             .links
             .par_chunks(CHUNK)
@@ -181,6 +181,7 @@ impl Tree {
     /// left out. The first item is `dir` itself; then each folder's items follow together, biggest
     /// first, and every folder comes before what's in it.
     pub fn usage(&self, dir: u32, depth: u32, max: usize) -> (Vec<UsageItem>, bool) {
+        const CHUNK: usize = 1 << 14;
         let Some(top) = self.rec(dir).filter(|r| r.used() && r.dir()) else {
             return (Vec::new(), false);
         };
@@ -245,7 +246,6 @@ impl Tree {
         for &folder in open.keys() {
             wanted[folder as usize / 64] |= 1 << (folder % 64);
         }
-        const CHUNK: usize = 1 << 14;
         let files: Vec<(Vec<u32>, bool)> = self
             .links
             .par_chunks(CHUNK)

@@ -6,9 +6,9 @@
 //! is used, so an item moved or deleted in the meantime is dropped then ([`Explorer::prune_basket`]).
 
 use super::model::Explorer;
-use super::ops_types::*;
+use super::ops_types::{OpNotice, QueueKind};
 use super::queue::queue_in;
-use super::types::*;
+use super::types::ExplorerEvent;
 use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
 use gpui_kit::{Context, Task};
 

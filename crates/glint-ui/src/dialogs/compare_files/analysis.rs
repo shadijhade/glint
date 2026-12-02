@@ -302,12 +302,11 @@ impl Shaped {
             }
             utf16 += u32::try_from(ch.len_utf16()).unwrap_or(1);
         }
-        let limit = match limit {
-            Some(limit) => limit,
-            None => {
-                bounds.push((utf16, text.len(), out.len()));
-                out.len()
-            }
+        let limit = if let Some(limit) = limit {
+            limit
+        } else {
+            bounds.push((utf16, text.len(), out.len()));
+            out.len()
         };
         Self {
             text: out,
@@ -399,19 +398,16 @@ pub fn byte_row(row: &[u8]) -> ByteRow {
         if k == 8 {
             cells.push(' ');
         }
-        match row.get(k) {
-            Some(&byte) => {
-                let start = cells.len();
-                cells.push_str(&hex(u64::from(byte), 2));
-                cell_ranges.push(start..cells.len());
-                let start = chars.len();
-                chars.push(byte_char(byte));
-                char_ranges.push(start..chars.len());
-            }
-            None => {
-                cells.push_str("  ");
-                chars.push(' ');
-            }
+        if let Some(&byte) = row.get(k) {
+            let start = cells.len();
+            cells.push_str(&hex(u64::from(byte), 2));
+            cell_ranges.push(start..cells.len());
+            let start = chars.len();
+            chars.push(byte_char(byte));
+            char_ranges.push(start..chars.len());
+        } else {
+            cells.push_str("  ");
+            chars.push(' ');
         }
         if k + 1 < BYTES_ROW as usize {
             cells.push(' ');

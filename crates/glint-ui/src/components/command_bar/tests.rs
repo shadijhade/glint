@@ -1545,7 +1545,7 @@ impl Rig {
             .into_iter()
             .filter_map(|event| match event {
                 CommandBarEvent::Menu(menu) => Some(menu),
-                _ => None,
+                CommandBarEvent::FolderSizes { .. } => None,
             })
             .collect()
     }

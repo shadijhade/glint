@@ -138,8 +138,7 @@ pub(crate) enum Kind {
 impl Cell {
     fn of(value: Value) -> Cell {
         match value {
-            Value::Empty => Cell::Empty,
-            Value::Text("") => Cell::Empty,
+            Value::Empty | Value::Text("") => Cell::Empty,
             Value::Text(s) => Cell::Text(cut(s)),
             // 2026-01-02T00:00:00 as 2026-01-02, a time after the date with a space.
             Value::Iso(s) => Cell::Text(
@@ -498,6 +497,7 @@ mod tests {
 
     #[test]
     fn shows_numbers_dates_and_column_names_as_a_sheet_does() {
+        use calamine::ExcelDateTimeType::{DateTime, TimeDelta};
         assert_eq!(number(3.0), "3");
         assert_eq!(number(0.1 + 0.2), "0.3");
         assert_eq!(number(1234.5678), "1234.5678");
@@ -509,7 +509,6 @@ mod tests {
         assert_eq!(letters(26), "AA");
         assert_eq!(letters(701), "ZZ");
         assert_eq!(letters(702), "AAA");
-        use calamine::ExcelDateTimeType::{DateTime, TimeDelta};
         assert_eq!(date(&ExcelDateTime::new(45943.0, DateTime, false)), "2025-10-13");
         assert_eq!(
             date(&ExcelDateTime::new(45943.5, DateTime, false)),

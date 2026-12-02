@@ -240,13 +240,12 @@ impl AddressBar {
             } else {
                 None
             };
-            match listed {
-                Some(entries) => folder_items(&entries, show_hidden),
-                None => {
-                    loading = true;
-                    reading = Some(self.source.list(&folder));
-                    Vec::new()
-                }
+            if let Some(entries) = listed {
+                folder_items(&entries, show_hidden)
+            } else {
+                loading = true;
+                reading = Some(self.source.list(&folder));
+                Vec::new()
             }
         };
         let shown = (0..items.len()).collect();

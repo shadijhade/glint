@@ -205,7 +205,7 @@ pub struct Workspace {
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
     /// (dropping it takes the window's drop target away). None in tests, which have no Windows window.
     _drop_target: Option<dragdrop::DropTarget>,
-    _subscriptions: Vec<Subscription>,
+    subscriptions: Vec<Subscription>,
 }
 
 impl Workspace {
@@ -331,7 +331,7 @@ impl Workspace {
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
             dual_split_gen: 0,
             _drop_target: Self::take_drops(window, cx),
-            _subscriptions: subscriptions,
+            subscriptions,
         };
         // A session restored in dual-pane view shows the second pane from the first frame.
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
@@ -419,7 +419,7 @@ impl Workspace {
         if self.panes[pane].is_none() {
             let (views, subscriptions) = Self::build_pane(pane, window, cx);
             self.panes[pane] = Some(views);
-            self._subscriptions.extend(subscriptions);
+            self.subscriptions.extend(subscriptions);
         }
     }
 

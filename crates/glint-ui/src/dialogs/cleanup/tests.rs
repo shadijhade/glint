@@ -669,14 +669,14 @@ fn the_options_look_again_with_the_new_choice(cx: &mut TestAppContext) {
         Kind::Big,
         Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
     );
-    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
     settle(&mut visual, |cx| has(cx, "a.iso"));
     // The box shows the size in force; picking another from its list looks again.
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert!(window.try_find_by_label("At least").is_some());
     });
-    let at_least = _view.read_with(&visual, |v, _| v.at_least.clone());
+    let at_least = view.read_with(&visual, |v, _| v.at_least.clone());
     confirm(&mut visual, &at_least, "4.0 GB");
     visual.update(|window, cx| {
         window.render_frame(cx);

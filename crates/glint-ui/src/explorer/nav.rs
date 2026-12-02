@@ -7,7 +7,9 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
-use super::types::*;
+use super::types::{
+    Engine, ExplorerEvent, FailureKind, ListFailure, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
+};
 use crate::startup::ReadingNote;
 use glint_model::archives::needs_password;
 use glint_model::columns::FolderKind;
@@ -110,8 +112,12 @@ struct ReadingWatch {
 impl ReadingWatch {
     /// The folder is listed or failed: the looking stops and the notice goes.
     fn finish(self, cx: &mut AsyncApp) {
-        let ReadingWatch { target, shown, _poll } = self;
-        drop(_poll);
+        let ReadingWatch {
+            target,
+            shown,
+            _poll: poll,
+        } = self;
+        drop(poll);
         cx.update(|cx| {
             let stopped = cx.default_global::<ReadingStops>().0.remove(&stop_key(&target));
             // Stop already took the notice away.

@@ -293,7 +293,11 @@ impl Job {
     /// One that also holds its process to `memory` and to no child processes of its own: jq's, the RAR
     /// worker's and Documents search's workers' (doctext.rs).
     pub(crate) fn new(memory: usize) -> windows::core::Result<Self> {
-        use windows::Win32::System::JobObjects::*;
+        use windows::Win32::System::JobObjects::{
+            CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            JobObjectExtendedLimitInformation, SetInformationJobObject,
+        };
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
         // local, passed with its own size.
         unsafe {
@@ -317,7 +321,10 @@ impl Job {
 
     /// One that only ends what it holds: programs that mustn't outlive Glint.
     pub(crate) fn ending() -> windows::core::Result<Self> {
-        use windows::Win32::System::JobObjects::*;
+        use windows::Win32::System::JobObjects::{
+            CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            JobObjectExtendedLimitInformation, SetInformationJobObject,
+        };
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
         // local, passed with its own size.
         unsafe {

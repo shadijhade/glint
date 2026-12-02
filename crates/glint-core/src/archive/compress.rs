@@ -807,7 +807,7 @@ mod tests {
 
     /// Measured: `cargo test -p glint-core archive::compress::tests::measure -- --ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "a measurement, run by hand"]
     fn measure_a_zip_of_ten_thousand_unmarked_files() {
         let dir = scratch("measure");
         let folder = dir.join("many");

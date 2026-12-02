@@ -111,7 +111,7 @@ pub struct Counts {
 /// The tools, and the installs under way.
 pub struct Tools {
     backend: Arc<dyn Backend>,
-    tools: Vec<ToolInfo>,
+    known: Vec<ToolInfo>,
     /// Installs and removals running now, by tool id.
     busy: HashMap<String, Fetch>,
     checking: bool,
@@ -122,7 +122,7 @@ impl Tools {
     pub fn new(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             backend,
-            tools: Vec::new(),
+            known: Vec::new(),
             busy: HashMap::new(),
             checking: false,
         };
@@ -132,12 +132,12 @@ impl Tools {
 
     /// A tool's status once known.
     pub fn tool(&self, id: &str) -> Option<&ToolInfo> {
-        self.tools.iter().find(|t| t.id == id)
+        self.known.iter().find(|t| t.id == id)
     }
 
     /// Whether the tools have been looked for yet.
     pub fn loaded(&self) -> bool {
-        !self.tools.is_empty()
+        !self.known.is_empty()
     }
 
     /// The installs and removals under way.
@@ -158,7 +158,7 @@ impl Tools {
             this.update(cx, |this, cx| {
                 this.checking = false;
                 if let Ok(tools) = tools {
-                    this.tools = tools;
+                    this.known = tools;
                 }
                 cx.notify();
             })
@@ -260,7 +260,7 @@ impl Tools {
     /// How many tools are ready, have an update, and are missing.
     pub fn counts(&self) -> Counts {
         let mut counts = Counts::default();
-        for tool in &self.tools {
+        for tool in &self.known {
             if tool.origin.is_none() {
                 counts.missing += 1;
             } else {
@@ -276,7 +276,7 @@ impl Tools {
     /// Updates every tool that has an update, each with its own progress (Update all).
     pub fn update_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<String> = self
-            .tools
+            .known
             .iter()
             .filter(|tool| tool.update.is_some() && !self.busy.contains_key(&tool.id))
             .map(|tool| tool.id.clone())
@@ -302,58 +302,55 @@ impl Tools {
         };
         let hint: SharedString = format!("{} · {}", tool.used_for, where_from).into();
         let busy = self.busy.get(&tool.id);
-        let controls: Vec<AnyElement> = match busy {
-            Some(fetch) => {
+        let controls: Vec<AnyElement> = if let Some(fetch) = busy {
+            let id = tool.id.clone();
+            let described = describe_progress(fetch);
+            vec![
+                div()
+                    .id(widgets::id(&["settings-progress", &slot]))
+                    .role(Role::Status)
+                    .aria_label(described.clone())
+                    .test_support()
+                    .max_w(space(56.))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(described)
+                    .into_any_element(),
+                widgets::button(&format!("{slot}-stop"), t!("Stop"), None)
+                    .on_click(cx.listener(move |this, _, _, _| this.cancel(&id)))
+                    .into_any_element(),
+            ]
+        } else {
+            let mut controls = Vec::new();
+            if tool.origin.is_some() && tool.update.is_none() {
+                controls.push(status_pill(&slot, t!("Ready"), t.success, t));
+            }
+            if tool.origin.is_none() || tool.update.is_some() {
                 let id = tool.id.clone();
-                let described = describe_progress(fetch);
-                vec![
-                    div()
-                        .id(widgets::id(&["settings-progress", &slot]))
-                        .role(Role::Status)
-                        .aria_label(described.clone())
-                        .test_support()
-                        .max_w(space(56.))
-                        .min_w_0()
-                        .truncate()
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(described)
+                let label = match &tool.update {
+                    Some(version) => t!("Update to {version}", version = version),
+                    None => t!("Install"),
+                };
+                controls.push(
+                    widgets::primary_button(&format!("{slot}-install"), label, Some(IconName::Download))
+                        .tooltip(install_hint(tool))
+                        .on_click(cx.listener(move |this, _, window, cx| this.install(id.clone(), window, cx)))
                         .into_any_element(),
-                    widgets::button(&format!("{slot}-stop"), t!("Stop"), None)
-                        .on_click(cx.listener(move |this, _, _, _| this.cancel(&id)))
-                        .into_any_element(),
-                ]
+                );
             }
-            None => {
-                let mut controls = Vec::new();
-                if tool.origin.is_some() && tool.update.is_none() {
-                    controls.push(status_pill(&slot, t!("Ready"), t.success, t));
+            if tool.removable {
+                let id = tool.id.clone();
+                let mut button = widgets::quiet_button(&format!("{slot}-remove"), t!("Remove"))
+                    .accessibility_label(t!("Remove {name}", name = tool.name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.remove(id.clone(), window, cx)));
+                if let Some(path) = &tool.path {
+                    button = button.tooltip(path.clone());
                 }
-                if tool.origin.is_none() || tool.update.is_some() {
-                    let id = tool.id.clone();
-                    let label = match &tool.update {
-                        Some(version) => t!("Update to {version}", version = version),
-                        None => t!("Install"),
-                    };
-                    controls.push(
-                        widgets::primary_button(&format!("{slot}-install"), label, Some(IconName::Download))
-                            .tooltip(install_hint(tool))
-                            .on_click(cx.listener(move |this, _, window, cx| this.install(id.clone(), window, cx)))
-                            .into_any_element(),
-                    );
-                }
-                if tool.removable {
-                    let id = tool.id.clone();
-                    let mut button = widgets::quiet_button(&format!("{slot}-remove"), t!("Remove"))
-                        .accessibility_label(t!("Remove {name}", name = tool.name))
-                        .on_click(cx.listener(move |this, _, window, cx| this.remove(id.clone(), window, cx)));
-                    if let Some(path) = &tool.path {
-                        button = button.tooltip(path.clone());
-                    }
-                    controls.push(button.into_any_element());
-                }
-                controls
+                controls.push(button.into_any_element());
             }
+            controls
         };
         let row = widgets::setting_row(label, Some(hint), controls, t);
         match busy {
@@ -479,7 +476,7 @@ impl Render for Tools {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mut sections: Vec<AnyElement> = vec![self.summary(cx, &t)];
-        let tools = self.tools.clone();
+        let tools = self.known.clone();
         for group in Group::ALL {
             let rows: Vec<AnyElement> = tools
                 .iter()
@@ -562,42 +559,39 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
     let hint = install_hint(tool);
     let tool_id = id.to_string();
     let busy = model.busy(id).cloned();
-    let controls: Vec<AnyElement> = match &busy {
-        Some(fetch) => {
-            let tools = tools.clone();
-            let stop_id = tool_id.clone();
-            vec![
-                // Held to a width of its own: a long line used to take the whole card and squeeze what the card
-                // says into a column one letter wide.
-                div()
-                    .max_w(space(48.))
-                    .min_w_0()
-                    .truncate()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(describe_progress(fetch))
-                    .into_any_element(),
-                widgets::button(&format!("needed-{id}-stop"), t!("Stop"), None)
-                    .on_click(move |_, _, cx| tools.read(cx).cancel(&stop_id))
-                    .into_any_element(),
-            ]
-        }
-        None => {
-            let tools = tools.clone();
-            vec![
-                widgets::primary_button(
-                    &format!("needed-{id}-install"),
-                    t!("Install {name}", name = name),
-                    Some(IconName::Download),
-                )
-                .tooltip(hint)
-                .on_click(move |_, window, cx| {
-                    let id = tool_id.clone();
-                    tools.update(cx, |tools, cx| tools.install(id, window, cx));
-                })
+    let controls: Vec<AnyElement> = if let Some(fetch) = &busy {
+        let tools = tools.clone();
+        let stop_id = tool_id.clone();
+        vec![
+            // Held to a width of its own: a long line used to take the whole card and squeeze what the card
+            // says into a column one letter wide.
+            div()
+                .max_w(space(48.))
+                .min_w_0()
+                .truncate()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(describe_progress(fetch))
                 .into_any_element(),
-            ]
-        }
+            widgets::button(&format!("needed-{id}-stop"), t!("Stop"), None)
+                .on_click(move |_, _, cx| tools.read(cx).cancel(&stop_id))
+                .into_any_element(),
+        ]
+    } else {
+        let tools = tools.clone();
+        vec![
+            widgets::primary_button(
+                &format!("needed-{id}-install"),
+                t!("Install {name}", name = name),
+                Some(IconName::Download),
+            )
+            .tooltip(hint)
+            .on_click(move |_, window, cx| {
+                let id = tool_id.clone();
+                tools.update(cx, |tools, cx| tools.install(id, window, cx));
+            })
+            .into_any_element(),
+        ]
     };
     Some(
         col()

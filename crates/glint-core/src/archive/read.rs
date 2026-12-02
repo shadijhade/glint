@@ -314,13 +314,12 @@ impl Source {
     /// (None in a zip, a plain tar, or for an empty 7z file).
     pub fn block_of(&self, item: ItemIndex) -> Option<usize> {
         match self {
-            Source::Zip(_) => None,
+            Source::Zip(_) | Source::Image(_) => None,
             Source::SevenZ(s) => s.place.get(item).copied().flatten().map(|(block, _)| block),
             Source::Stream(s) => s.block_of(item),
             Source::Cab(c) => c.cabinet.files.get(item).map(|f| f.folder),
             Source::Msi(m) => m.block_of(item),
             Source::Rar(r) => r.block_of(item),
-            Source::Image(_) => None,
         }
     }
 

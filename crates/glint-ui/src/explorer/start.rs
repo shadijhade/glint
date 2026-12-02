@@ -10,7 +10,7 @@ use super::model::{Explorer, Prefs};
 use super::nav::{Walk, Walking, navigate_in};
 use super::source::Effect;
 use super::tab::Tab;
-use super::types::*;
+use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::paths::{RECENT, THIS_PC, in_archive_path, is_folder_path, parent_path};
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};

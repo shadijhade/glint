@@ -233,6 +233,10 @@ mod imp {
         files
     }
 
+    #[expect(
+        clippy::match_same_arms,
+        reason = "the window kinds are named as the API lists them; a kind it adds later is an app too"
+    )]
     fn kind_label(app_type: u32) -> &'static str {
         match app_type {
             RM_MAIN_WINDOW | RM_OTHER_WINDOW => "app",

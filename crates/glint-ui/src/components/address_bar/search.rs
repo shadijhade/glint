@@ -69,6 +69,9 @@ pub(super) const PROP_FILTERS: [Offer; 5] = [
 
 /// A filter prefix whose value hasn't been typed yet ("ext:", "size:>").
 pub(super) fn is_incomplete_filter(term: &str) -> bool {
+    const KEYS: [&str; 9] = [
+        "ext", "size", "dm", "width", "height", "duration", "taken", "camera", "artist",
+    ];
     let Some((key, value)) = term.split_once(':') else {
         return false;
     };
@@ -77,9 +80,6 @@ pub(super) fn is_incomplete_filter(term: &str) -> bool {
     if !marks.eq_ignore_ascii_case("tag") && glint_model::marks::KEYS.iter().any(|k| marks.eq_ignore_ascii_case(k)) {
         return value.is_empty();
     }
-    const KEYS: [&str; 9] = [
-        "ext", "size", "dm", "width", "height", "duration", "taken", "camera", "artist",
-    ];
     let known = KEYS.iter().any(|k| key.eq_ignore_ascii_case(k))
         || key.eq_ignore_ascii_case("album")
         || key.eq_ignore_ascii_case("path");

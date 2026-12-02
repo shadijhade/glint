@@ -769,7 +769,7 @@ fn a_menu_whose_answers_never_come_opens_when_the_breath_is_over_and_not_before(
     rig.ui
         .visual
         .executor()
-        .advance_clock(LOOK_FIRST - std::time::Duration::from_millis(1));
+        .advance_clock(LOOK_FIRST.saturating_sub(std::time::Duration::from_millis(1)));
     rig.ui.frame();
     assert!(!rig.ui.is_open());
     rig.ui

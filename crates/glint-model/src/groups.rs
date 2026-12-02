@@ -359,6 +359,12 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     size_of: Option<&SizeOf>,
     marks: Option<MarkReads>,
 ) -> GroupedOrder {
+    struct Bucket {
+        group: Group,
+        indices: Vec<usize>,
+        size: u64,
+    }
+
     // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
     if by == GroupBy::None || (by == GroupBy::Label && marks.is_none()) {
         if rows.is_empty() {
@@ -403,12 +409,6 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     } else {
         None
     };
-
-    struct Bucket {
-        group: Group,
-        indices: Vec<usize>,
-        size: u64,
-    }
 
     // Single-pass O(N) bucketing preserves intra-group order without sorting all N rows; only the K
     // unique group headers are sorted afterwards (O(K log K)).
@@ -493,18 +493,17 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
         } else {
             entry.size
         };
-        let bucket_idx = match by_key.get(&(grp.rank, grp.label.clone())) {
-            Some(&idx) => idx,
-            None => {
-                let idx = buckets.len();
-                by_key.insert((grp.rank, grp.label.clone()), idx);
-                buckets.push(Bucket {
-                    group: grp,
-                    indices: Vec::new(),
-                    size: 0,
-                });
-                idx
-            }
+        let bucket_idx = if let Some(&idx) = by_key.get(&(grp.rank, grp.label.clone())) {
+            idx
+        } else {
+            let idx = buckets.len();
+            by_key.insert((grp.rank, grp.label.clone()), idx);
+            buckets.push(Bucket {
+                group: grp,
+                indices: Vec::new(),
+                size: 0,
+            });
+            idx
         };
         let bucket = &mut buckets[bucket_idx];
         bucket.indices.push(i);

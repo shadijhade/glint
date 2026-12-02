@@ -500,10 +500,10 @@ fn indexing_text(volume: &Volume) -> SharedString {
     match volume.percent() {
         Some(percent) => t!(
             "Indexing {volume} {percent}%…",
-            volume = volume.volume.clone(),
+            volume = volume.drive.clone(),
             percent = percent
         ),
-        None => t!("Indexing {volume}…", volume = volume.volume.clone()),
+        None => t!("Indexing {volume}…", volume = volume.drive.clone()),
     }
 }
 

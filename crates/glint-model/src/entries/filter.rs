@@ -410,6 +410,7 @@ fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64)
                     ">=" => s >= bytes,
                     "<" => s < bytes,
                     "<=" => s <= bytes,
+                    #[expect(clippy::float_cmp, reason = "both are whole numbers of bytes")]
                     _ => s == bytes,
                 }
         }));

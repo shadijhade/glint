@@ -328,7 +328,7 @@ fn notes_what_folders_held_at_the_last_mark() {
 /// What noting folders for growth costs a file change, eight folders deep (run with --release
 /// --ignored --nocapture).
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 fn growth_notes_cost_little() {
     let build = || {
         let mut tree = Tree::default();
@@ -1002,7 +1002,7 @@ fn builder_links_names_once_all_records_are_known() {
 /// Quick Search asks: what each match's walk up to the scope, checking every folder on the way, costs. Run
 /// with --ignored --nocapture, in release.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 fn common_words_under_many_exclusions_cost_little() {
     const WORDS: &[&str] = &[
         "report", "invoice", "budget", "photo", "download", "setup", "backup", "notes", "draft", "final", "project",
@@ -1125,7 +1125,7 @@ fn common_words_under_many_exclusions_cost_little() {
 /// asks it), against the search for its files that a hover made before. Run with --ignored --nocapture,
 /// in release.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 fn counting_below_a_folder_costs_little() {
     let mut builder = Builder::new(2_300_000);
     builder.record(ROOT, 5, true, 0, 0);
@@ -1182,7 +1182,7 @@ fn counting_below_a_folder_costs_little() {
 /// for close matches: what a search with a typo costs the service. Run with --ignored --nocapture,
 /// in release.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 fn close_matches_cost_little_more() {
     const WORDS: &[&str] = &[
         "report", "invoice", "budget", "photo", "download", "setup", "backup", "notes", "draft", "final", "project",
@@ -1239,7 +1239,7 @@ fn close_matches_cost_little_more() {
 /// typed and for close matches, timed (best of 5); and every name's answer checked against the
 /// matcher without its character bits. Run with --ignored --nocapture, in release.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement that reads the file named by NAMES"]
 fn real_names_close_matches() {
     let Ok(file) = std::env::var("NAMES") else { return };
     let text = std::fs::read_to_string(file).unwrap();
@@ -1317,7 +1317,7 @@ fn real_names_close_matches() {
 /// Prints each query's times and the processor time a search took. Run with --ignored --nocapture,
 /// in release.
 #[test]
-#[ignore]
+#[ignore = "a timing measurement, not a check"]
 #[cfg(windows)]
 fn plain_search_conditions() {
     use std::fmt::Write as _;
@@ -1750,16 +1750,16 @@ fn a_name_that_holds_the_word_is_left_out_and_no_words_find_nothing() {
 
 #[test]
 fn marks_found_obey_scope_hidden_excludes_filters_removal_and_every_name() {
-    let mut tree = sample();
-    tree.set_marks(22, marks_of("Red", "", "kw"));
-    tree.set_marks(24, marks_of("Blue", "", "kw"));
-    tree.set_marks(26, marks_of("Red", "", "kw"));
     fn paths(tree: &Tree, query: &str, scope: u32, hidden: bool, excl: &[&str]) -> Vec<String> {
         found_by_marks(tree, query, &["kw"], scope, hidden, excl)
             .into_iter()
             .map(|(p, _)| p)
             .collect()
     }
+    let mut tree = sample();
+    tree.set_marks(22, marks_of("Red", "", "kw"));
+    tree.set_marks(24, marks_of("Blue", "", "kw"));
+    tree.set_marks(26, marks_of("Red", "", "kw"));
     assert_eq!(paths(&tree, "zzq", ROOT, true, &[]).len(), 3);
     assert_eq!(
         paths(&tree, "zzq", 23, true, &[]),

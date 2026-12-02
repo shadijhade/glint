@@ -356,12 +356,11 @@ pub fn matches(path: &str, wanted: &Wanted) -> bool {
 /// met, most used first and then by name.
 fn merge(index: Counts, lines: impl Iterator<Item = Line>) -> Counts {
     fn add(into: &mut Vec<(String, u64)>, seen: &mut HashMap<String, usize>, name: &str, n: u64) {
-        match seen.get(&name.to_lowercase()) {
-            Some(&i) => into[i].1 += n,
-            None => {
-                seen.insert(name.to_lowercase(), into.len());
-                into.push((name.to_string(), n));
-            }
+        if let Some(&i) = seen.get(&name.to_lowercase()) {
+            into[i].1 += n;
+        } else {
+            seen.insert(name.to_lowercase(), into.len());
+            into.push((name.to_string(), n));
         }
     }
     let (mut labels, mut tags, mut comments) = (Vec::new(), Vec::new(), index.comments);
@@ -741,6 +740,7 @@ mod tests {
 
     #[test]
     fn with_no_streams_the_label_goes_in_a_hidden_sidecar_of_one_line() {
+        use std::os::windows::fs::MetadataExt;
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
@@ -759,7 +759,6 @@ mod tests {
             (Some("a.txt"), Some("Red"), Some(1_000))
         );
         assert_eq!(lines.next(), None);
-        use std::os::windows::fs::MetadataExt;
         assert_ne!(
             std::fs::metadata(dir.join(".glint-marks")).unwrap().file_attributes() & 2,
             0,

@@ -374,21 +374,20 @@ impl Render for PeekHost {
         let label = Self::describe(shown);
         let reduce = cx.reduce_motion();
         let facts_arrival = shown.facts_arrival;
-        let folder_art = match shown.known {
-            Some(id) => crate::art::known_folder(id, px(20.), cx),
-            None => {
-                use glint_model::entries::{RawEntry, with_details};
-                use glint_model::file_types::kind_of;
-                let entry = with_details(
-                    RawEntry {
-                        dir: true,
-                        ..Default::default()
-                    },
-                    "",
-                );
-                let color = theme::kind_tone(kind_of(&entry), cx).color;
-                crate::art::folder(px(20.), color, None, cx)
-            }
+        let folder_art = if let Some(id) = shown.known {
+            crate::art::known_folder(id, px(20.), cx)
+        } else {
+            use glint_model::entries::{RawEntry, with_details};
+            use glint_model::file_types::kind_of;
+            let entry = with_details(
+                RawEntry {
+                    dir: true,
+                    ..Default::default()
+                },
+                "",
+            );
+            let color = theme::kind_tone(kind_of(&entry), cx).color;
+            crate::art::folder(px(20.), color, None, cx)
         };
         let facts_block = shown.facts.as_ref().map(|facts| {
             let band = row_start()

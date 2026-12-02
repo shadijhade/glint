@@ -12,11 +12,14 @@
 //! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
 //! the notices' wording are the caller's; the doc of each method says what to do with its result.
 
-use super::archive_types::*;
+use super::archive_types::{
+    ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,
+    StagePurpose, Staged, Subject,
+};
 use super::model::Explorer;
-use super::ops_types::*;
+use super::ops_types::{ArchiveJob, UndoAction};
 use super::source::{CompressRequest, Fut, Source};
-use super::types::*;
+use super::types::{ExplorerEvent, Handoff, NavOptions, Notice, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, parent_path, same_path};
@@ -407,16 +410,15 @@ impl Explorer {
                         .get(&tab)
                         .filter(|t| t.find.is_none() && same_path(&t.path, &parent_path(&path)))
                         .map(|t| t.path.clone());
-                    match here {
-                        Some(folder) => Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone()]), cx)),
-                        None => {
-                            cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
-                                archive: path.clone(),
-                                folder: staged.folder.clone(),
-                                file,
-                            }));
-                            None
-                        }
+                    if let Some(folder) = here {
+                        Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone()]), cx))
+                    } else {
+                        cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
+                            archive: path.clone(),
+                            folder: staged.folder.clone(),
+                            file,
+                        }));
+                        None
                     }
                 })
                 .ok()

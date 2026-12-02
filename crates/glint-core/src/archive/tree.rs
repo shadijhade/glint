@@ -149,35 +149,32 @@ impl Tree {
         for (i, item) in items.iter().enumerate() {
             let path = item.path.trim_end_matches(['/', '\\']);
             let (folders, own) = path.rsplit_once(['/', '\\']).unwrap_or(("", path));
-            let (parent, last) = match clean_name(own) {
-                Some(last) => {
-                    let parent = if folders == last_folder.0 {
-                        last_folder.1
-                    } else if let Some(&parent) = seen.get(folders) {
-                        parent
-                    } else {
-                        let mut parent = ROOT;
-                        for folder in clean_path(folders) {
-                            parent = tree.folder(parent, &folder);
-                        }
-                        seen.insert(folders, parent);
-                        parent
-                    };
-                    last_folder = (folders, parent);
-                    (parent, last)
-                }
-                // A name that names nothing ("a/.."): the path without it, as `clean_path` reads it.
-                _ => {
-                    let parts = clean_path(&item.path);
-                    let Some((last, folders)) = parts.split_last() else {
-                        continue;
-                    };
+            let (parent, last) = if let Some(last) = clean_name(own) {
+                let parent = if folders == last_folder.0 {
+                    last_folder.1
+                } else if let Some(&parent) = seen.get(folders) {
+                    parent
+                } else {
                     let mut parent = ROOT;
-                    for folder in folders {
-                        parent = tree.folder(parent, folder);
+                    for folder in clean_path(folders) {
+                        parent = tree.folder(parent, &folder);
                     }
-                    (parent, last.clone())
+                    seen.insert(folders, parent);
+                    parent
+                };
+                last_folder = (folders, parent);
+                (parent, last)
+            } else {
+                // A name that names nothing ("a/.."): the path without it, as `clean_path` reads it.
+                let parts = clean_path(&item.path);
+                let Some((last, folders)) = parts.split_last() else {
+                    continue;
+                };
+                let mut parent = ROOT;
+                for folder in folders {
+                    parent = tree.folder(parent, folder);
                 }
+                (parent, last.clone())
             };
             let last = &last;
             let attrs = IN_ARCHIVE | (item.attrs & (KEPT_ATTRIBUTES | ENCRYPTED | UNREADABLE));

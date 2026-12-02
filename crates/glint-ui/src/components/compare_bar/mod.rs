@@ -802,7 +802,7 @@ impl CompareBar {
             .on_click(cx.listener(|this, _, _, cx| this.select_differences(cx)));
 
         // The left pane's Sync points at the other pane, wherever that is on screen.
-        let toward = if (pane == 0) != i18n::is_rtl() { "→" } else { "←" };
+        let toward = if (pane == 0) == i18n::is_rtl() { "←" } else { "→" };
         let sync_label: SharedString = if pane == 0 {
             t!("Sync {n} →", n = count(info.sync_count)).replace('→', toward).into()
         } else {

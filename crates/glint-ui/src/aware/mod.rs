@@ -481,7 +481,7 @@ impl Aware {
         let since = self.noticed_at.map(|at| now.saturating_duration_since(at));
         match since {
             Some(since) if since < FRAME => {
-                let wait = FRAME - since;
+                let wait = FRAME.saturating_sub(since);
                 self.notice_owed = Some(cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(wait).await;
                     this.update(cx, |this, cx| {

@@ -308,7 +308,7 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
 
 /// The words of the text, as written and lowercased, and the labels this PC has.
 struct Words<'a> {
-    words: Vec<&'a str>,
+    written: Vec<&'a str>,
     lower: Vec<String>,
     known: Vec<(Vec<String>, &'a str)>,
 }
@@ -342,7 +342,11 @@ impl<'a> Words<'a> {
             })
             .filter(|(w, _): &(Vec<String>, &str)| !w.is_empty())
             .collect();
-        Words { words, lower, known }
+        Words {
+            written: words,
+            lower,
+            known,
+        }
     }
 
     fn at(&self, i: usize) -> Option<&str> {
@@ -615,7 +619,7 @@ impl<'a> State<'a> {
             } else {
                 i + 1
             };
-            if let (Some(name), Some(shown)) = (src.at(who), src.words.get(who)) {
+            if let (Some(name), Some(shown)) = (src.at(who), src.written.get(who)) {
                 self.found.add(&format!("artist:{name}"), &format!("by {shown}"));
                 return Some(who - i);
             }
@@ -625,7 +629,7 @@ impl<'a> State<'a> {
             if w == "tagged" {
                 self.found.add(
                     &format!("tag:{}", src.lower[i + 1]),
-                    &format!("tagged {}", src.words[i + 1]),
+                    &format!("tagged {}", src.written[i + 1]),
                 );
                 return Some(1);
             }
@@ -635,7 +639,7 @@ impl<'a> State<'a> {
             }
             self.found.add(
                 &format!("label:{}", src.lower[i + 1]),
-                &format!("labeled {}", src.words[i + 1]),
+                &format!("labeled {}", src.written[i + 1]),
             );
             return Some(1);
         }
@@ -667,13 +671,13 @@ impl<'a> State<'a> {
         {
             self.found.add(
                 &format!("camera:{next_word}"),
-                &format!("taken with {}", src.words[i + 1]),
+                &format!("taken with {}", src.written[i + 1]),
             );
             return Some(1);
         }
         // "named budget", "called budget": what follows is the name.
         if (w == "named" || w == "called") && next.is_some() {
-            self.names.push(src.words[i + 1]);
+            self.names.push(src.written[i + 1]);
             return Some(1);
         }
         None
@@ -689,7 +693,7 @@ impl<'a> State<'a> {
         if is_filler(w) || w == "taken" || w == "shot" || w == "than" {
             return 0;
         }
-        self.names.push(src.words[i]);
+        self.names.push(src.written[i]);
         0
     }
 }

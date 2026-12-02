@@ -2,7 +2,6 @@
 
 use super::{Clip, ClipboardFiles, Done, Error, FileOp, Performed};
 use glint_model::cut::after_prefix;
-use std::cell::RefCell;
 use std::collections::HashSet;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
@@ -44,7 +43,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetSystemMetrics, GetWindowThreadProcessId, IsWindowVisible, SM_SWAPBUTTON, SW_SHOWNORMAL,
     SetForegroundWindow,
 };
-use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, implement, w};
+use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, w};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
 const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32 as i32;
@@ -221,11 +220,24 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
 
 /// Hears from the copy engine what became of each item: where the copy, the moved or renamed
 /// item or the Recycle Bin entry ended up (after "Keep both" or a "- Copy" name, too).
-#[implement(IFileOperationProgressSink)]
-#[derive(Default)]
-struct Track {
-    done: RefCell<Vec<Done>>,
+#[expect(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+)]
+mod track {
+    use super::Done;
+    use std::cell::RefCell;
+    use windows::Win32::UI::Shell::IFileOperationProgressSink;
+    use windows::core::implement;
+
+    #[implement(IFileOperationProgressSink)]
+    #[derive(Default)]
+    pub(super) struct Track {
+        pub(super) done: RefCell<Vec<Done>>,
+    }
 }
+use track::{Track, Track_Impl};
 
 impl Track {
     fn note(&self, item: Ref<IShellItem>, hr: HRESULT, created: Ref<IShellItem>, name: SIGDN) {
@@ -1022,6 +1034,7 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
 /// Must be called on a thread where COM is initialized. The bitmap in what it returns is the caller's, to hand to a
 /// drag helper or to delete.
 unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
+    const SIDE: usize = 96;
     // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
     unsafe {
         let factory: IShellItemImageFactory =
@@ -1035,7 +1048,6 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
         let (iw, ih, icon) = extracted?;
 
-        const SIDE: usize = 96;
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,

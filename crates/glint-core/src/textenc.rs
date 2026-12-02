@@ -190,18 +190,17 @@ pub async fn text_to_utf8(
             |job, _part, work| {
                 let path = &job.inputs[0];
                 let bytes = std::fs::read(path).map_err(fsx::Error::File)?;
-                let text = match &encoding {
-                    Some(label) => decode_as(&bytes, label).ok_or_else(|| FileError::UnknownEncoding(label.clone()))?,
-                    None => {
-                        let decoded = decode(&bytes, false);
-                        if decoded.binary {
-                            return Err(FileError::NotText);
-                        }
-                        if decoded.encoding == "UTF-8" {
-                            return Err(FileError::Utf8Already);
-                        }
-                        decoded.text
+                let text = if let Some(label) = &encoding {
+                    decode_as(&bytes, label).ok_or_else(|| FileError::UnknownEncoding(label.clone()))?
+                } else {
+                    let decoded = decode(&bytes, false);
+                    if decoded.binary {
+                        return Err(FileError::NotText);
                     }
+                    if decoded.encoding == "UTF-8" {
+                        return Err(FileError::Utf8Already);
+                    }
+                    decoded.text
                 };
                 let made = work.join(path.file_name().ok_or(FileError::NoName)?);
                 let mut out = Vec::with_capacity(text.len() + 3);

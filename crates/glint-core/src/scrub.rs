@@ -37,7 +37,11 @@ pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<Video
 
 fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Media::MediaFoundation::*;
+    use windows::Win32::Media::MediaFoundation::{
+        MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_PD_DURATION,
+        MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
+        MF_SOURCE_READERF_ENDOFSTREAM, MF_VERSION, MFMediaType_Video, MFSTARTUP_LITE, MFVideoFormat_RGB32,
+    };
     use windows::core::{GUID, PCWSTR};
     // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
     use crate::mfapi::{MFCreateAttributes, MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};

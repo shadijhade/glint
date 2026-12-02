@@ -110,26 +110,23 @@ impl Growth {
     }
 
     fn mark_within(&mut self, at: i64, total: u64, max_notes: usize) {
-        let epoch = match self.marks.last() {
-            Some(last) => {
-                let mut ended: Vec<Note> = self
-                    .current
-                    .drain()
-                    .map(|(rec, (seq, before))| Note {
-                        rec,
-                        seq,
-                        epoch: last.epoch,
-                        before,
-                    })
-                    .collect();
-                ended.sort_unstable_by_key(|n| n.rec);
-                self.notes = merge(std::mem::take(&mut self.notes), ended);
-                last.epoch.wrapping_add(1)
-            }
-            None => {
-                self.horizon = 0;
-                0
-            }
+        let epoch = if let Some(last) = self.marks.last() {
+            let mut ended: Vec<Note> = self
+                .current
+                .drain()
+                .map(|(rec, (seq, before))| Note {
+                    rec,
+                    seq,
+                    epoch: last.epoch,
+                    before,
+                })
+                .collect();
+            ended.sort_unstable_by_key(|n| n.rec);
+            self.notes = merge(std::mem::take(&mut self.notes), ended);
+            last.epoch.wrapping_add(1)
+        } else {
+            self.horizon = 0;
+            0
         };
         self.marks.push(Mark { epoch, at, total });
         if self.marks.len() > MAX_MARKS {

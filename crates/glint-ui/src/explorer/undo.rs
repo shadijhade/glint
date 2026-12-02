@@ -6,8 +6,8 @@
 
 use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
-use super::ops_types::*;
-use super::types::*;
+use super::ops_types::{BatchPair, OpNotice, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, Working};
+use super::types::ExplorerEvent;
 use crate::core_bridge;
 use glint_core::batch_rename::RenamePair;
 use glint_model::marks::Marks;
@@ -168,6 +168,8 @@ impl Explorer {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
+    use crate::explorer::ops_types::{FakeUndoRunner, FileOp, MoveItem};
+    use crate::explorer::types::NavOptions;
     use crate::{state, testing};
     use glint_model::marks::Label;
     use gpui_kit::{AppContext as _, TestAppContext};

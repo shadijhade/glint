@@ -32,11 +32,11 @@
 //! offers are saved by the address bar.
 
 use super::Tab;
-use super::find_types::*;
+use super::find_types::{FLAT_QUERY, FindNotice, FindOptions, Found, SearchIndex, Wider};
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
-use super::types::*;
+use super::types::{Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, TabId};
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};

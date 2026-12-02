@@ -59,7 +59,7 @@ impl IndexState {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Volume {
     /// "C:".
-    pub volume: String,
+    pub drive: String,
     /// "scanning", "ready" or "error".
     pub state: String,
     pub files: u64,
@@ -95,7 +95,7 @@ impl From<glint_core::index::IndexInfo> for IndexInfo {
                 .volumes
                 .into_iter()
                 .map(|v| Volume {
-                    volume: v.volume,
+                    drive: v.volume,
                     state: v.state,
                     files: v.files,
                     folders: v.folders,

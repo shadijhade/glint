@@ -53,7 +53,7 @@ impl State {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
     /// The drive, e.g. "C:".
-    pub volume: String,
+    pub drive: String,
     /// The service is reading the drive (its state is "scanning").
     pub scanning: bool,
     /// The service couldn't index the drive.
@@ -121,7 +121,7 @@ impl From<&glint_core::index::IndexInfo> for Index {
                 .volumes
                 .iter()
                 .map(|v| Volume {
-                    volume: v.volume.clone(),
+                    drive: v.volume.clone(),
                     scanning: v.state == "scanning",
                     error: v.state == "error",
                     progress: v.progress,
@@ -315,7 +315,7 @@ mod tests {
 
     fn volume(state: &str, progress: u64, total: u64) -> Volume {
         Volume {
-            volume: "C:".into(),
+            drive: "C:".into(),
             scanning: state == "scanning",
             error: state == "error",
             progress,
@@ -362,7 +362,7 @@ mod tests {
     #[test]
     fn the_scanning_drive_is_found_and_asked_about_every_second() {
         let index = on(vec![volume("ready", 0, 0), volume("scanning", 1, 4)]);
-        assert_eq!(index.scanning().map(|v| v.volume.as_str()), Some("C:"));
+        assert_eq!(index.scanning().map(|v| v.drive.as_str()), Some("C:"));
         assert_eq!(index.next_poll(), Some(SCANNING_POLL));
         // No drive listed yet is still being read.
         assert_eq!(on(Vec::new()).next_poll(), Some(SCANNING_POLL));

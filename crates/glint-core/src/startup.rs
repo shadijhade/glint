@@ -71,6 +71,10 @@ fn read(path: &str) -> Option<Warm> {
 }
 
 /// The listing read at start for `path`, if it's still as the folder is (taken: it's used once).
+#[expect(
+    clippy::float_cmp,
+    reason = "both stamps are the folder's modified time as the file system gave it, so equal means unchanged"
+)]
 pub fn take(path: &str) -> Option<crate::fsx::Listing> {
     let (listing, stamp) = WARM
         .lock()

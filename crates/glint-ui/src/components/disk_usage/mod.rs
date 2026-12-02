@@ -513,24 +513,21 @@ impl DiskUsage {
                     .collect()
             })
             .unwrap_or_default();
-        match selected.first() {
-            Some(&(node, _)) => {
-                let (x, y, w, h) = drawn.plan.rect(node);
-                // The bottom start corner of the item.
-                let corner_x = if drawn.plan.rtl { x + w } else { x };
-                let position = body.origin + point(px(corner_x), px(y + h));
-                cx.emit(DiskUsageEvent::ItemMenu {
-                    entries: selected.into_iter().map(|(_, e)| e).collect(),
-                    position,
-                });
-            }
-            None => {
-                let folder = drawn.shown.map.path.clone();
-                cx.emit(DiskUsageEvent::FolderMenu {
-                    folder,
-                    position: body.origin,
-                });
-            }
+        if let Some(&(node, _)) = selected.first() {
+            let (x, y, w, h) = drawn.plan.rect(node);
+            // The bottom start corner of the item.
+            let corner_x = if drawn.plan.rtl { x + w } else { x };
+            let position = body.origin + point(px(corner_x), px(y + h));
+            cx.emit(DiskUsageEvent::ItemMenu {
+                entries: selected.into_iter().map(|(_, e)| e).collect(),
+                position,
+            });
+        } else {
+            let folder = drawn.shown.map.path.clone();
+            cx.emit(DiskUsageEvent::FolderMenu {
+                folder,
+                position: body.origin,
+            });
         }
     }
 

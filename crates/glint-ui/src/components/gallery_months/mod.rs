@@ -47,7 +47,7 @@ const LINE_HEIGHT_REM: f32 = 1.75;
 pub struct Month {
     pub year: i64,
     /// 0 for January, as JavaScript counts.
-    pub month: u32,
+    pub index: u32,
     pub count: usize,
     /// Its first photo or video, in the order shown (the path).
     pub first: String,
@@ -65,10 +65,10 @@ pub fn months_of(rows: &Rows) -> Vec<Month> {
             continue;
         };
         match months.last_mut() {
-            Some(last) if last.year == year && last.month == month => last.count += 1,
+            Some(last) if last.year == year && last.index == month => last.count += 1,
             _ => months.push(Month {
                 year,
-                month,
+                index: month,
                 count: 1,
                 first: entry.path.clone(),
             }),
@@ -272,7 +272,7 @@ impl GalleryMonths {
             return None;
         }
         let (year, month) = local_month(entry.modified)?;
-        self.months.iter().position(|m| m.year == year && m.month == month)
+        self.months.iter().position(|m| m.year == year && m.index == month)
     }
 
     /// A click: the month's first item is selected and focused.
@@ -344,7 +344,7 @@ impl GalleryMonths {
                     }
                     Line::Month(at) => {
                         let month = self.months.get(at)?;
-                        let name = month_name(month.month);
+                        let name = month_name(month.index);
                         let count = format_count(month.count);
                         // "January 2026": the name alone repeats every year, and a name shown twice must be told apart.
                         let label = t!("{month} {year}", month = name.clone(), year = month.year.to_string());

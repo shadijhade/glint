@@ -305,7 +305,7 @@ pub struct PaneHead {
     labels_seen: Vec<Label>,
     /// The listing the chips were counted for.
     counted: Option<WeakEntries>,
-    _subscriptions: Vec<Subscription>,
+    subscriptions: Vec<Subscription>,
 }
 
 impl PaneHead {
@@ -370,7 +370,7 @@ impl PaneHead {
             history_asked: HashSet::new(),
             fresh: Vec::new(),
             followed: false,
-            _subscriptions: subscriptions,
+            subscriptions,
         }
     }
 
@@ -650,7 +650,7 @@ impl PaneHead {
         if !self.followed
             && let Some(model) = crate::components::time_machine::try_shared(cx)
         {
-            self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
+            self.subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
             self.followed = true;
         }
     }
@@ -677,6 +677,7 @@ impl PaneHead {
     /// One smart button: a pill with the lens's icon and word, lit while its panel is open, fading in when it has
     /// just become known.
     fn lens_pill(&self, lens: Lens, open: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_kit::{Animation, AnimationExt as _};
         let tab = head.tab;
         let (icon, label, tip) = (
             match lens {
@@ -700,7 +701,6 @@ impl PaneHead {
         if cx.reduce_motion() || !self.fresh.contains(&lens) {
             return slot.into_any_element();
         }
-        use gpui_kit::{Animation, AnimationExt as _};
         slot.with_animation(
             (lens.id(), self.pane * 4 + lens.index()),
             Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),

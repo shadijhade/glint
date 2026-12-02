@@ -17,12 +17,10 @@ pub fn default_rems(width: Column) -> f32 {
         Column::Date | Column::Taken => 9.5,
         Column::Type => 8.,
         Column::Size => 5.5,
-        Column::Dimensions => 7.,
+        // The marks' columns are a label's pill, a few tags' chips and a comment's first line.
+        Column::Dimensions | Column::Label => 7.,
         Column::Duration => 4.5,
-        Column::Artist | Column::Album => 9.,
-        // The marks' columns: a label's pill, a few tags' chips, a comment's first line.
-        Column::Label => 7.,
-        Column::Tags => 9.,
+        Column::Artist | Column::Album | Column::Tags => 9.,
         Column::Comment => 14.,
     }
 }

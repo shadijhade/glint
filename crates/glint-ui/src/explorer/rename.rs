@@ -6,9 +6,9 @@
 
 use super::model::Explorer;
 use super::ops::{notify_failed, run_op};
-use super::ops_types::*;
+use super::ops_types::{Failing, FileOp, OpNotice};
 use super::tab::Selection;
-use super::types::*;
+use super::types::{ExplorerEvent, TabId};
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
 use glint_model::paths::{join_path, parent_path};
 use glint_model::text::trim;
@@ -174,12 +174,11 @@ impl Explorer {
         }
         let next = next.filter(|n| t.rows.position_of(n).is_some());
         self.update_tab(tab, |t| t.rename_busy = false);
-        match next {
-            Some(next) => self.start_renaming(tab, &next, cx),
-            None => {
-                self.update_tab(tab, |t| t.renaming = None);
-                self.tab_changed(tab, cx);
-            }
+        if let Some(next) = next {
+            self.start_renaming(tab, &next, cx);
+        } else {
+            self.update_tab(tab, |t| t.renaming = None);
+            self.tab_changed(tab, cx);
         }
     }
 

@@ -961,21 +961,18 @@ impl Sidebar {
                 if !alive {
                     return;
                 }
-                match found {
-                    Some(paths) => {
-                        if let Some(view) = rename_view.and_then(|v| v.upgrade()) {
-                            view.update(cx, |view, cx| view.found(paths, cx));
-                        } else if let Some(view) = take_off_view.and_then(|v| v.upgrade()) {
-                            view.update(cx, |view, cx| view.found(paths, cx));
-                        }
+                if let Some(paths) = found {
+                    if let Some(view) = rename_view.and_then(|v| v.upgrade()) {
+                        view.update(cx, |view, cx| view.found(paths, cx));
+                    } else if let Some(view) = take_off_view.and_then(|v| v.upgrade()) {
+                        view.update(cx, |view, cx| view.found(paths, cx));
                     }
-                    None => {
-                        window.close_dialog(cx);
-                        window.push_notification(
-                            Notification::info(t!("Nothing has the tag “{tag}” where Glint can search", tag = tag)),
-                            cx,
-                        );
-                    }
+                } else {
+                    window.close_dialog(cx);
+                    window.push_notification(
+                        Notification::info(t!("Nothing has the tag “{tag}” where Glint can search", tag = tag)),
+                        cx,
+                    );
                 }
             });
         })

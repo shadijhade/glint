@@ -386,22 +386,13 @@ impl<R> Queue<R> {
             Outcome::Smaller { pixels, ms } => Arc::new(Thumb::found(pixels, ThumbFrom::Cache, ms)),
             Outcome::NotCached => Thumb::none(false),
             // Making a bigger one failed: the smaller one Windows has will do (kept unless it may work later).
-            Outcome::Nothing { lasting } => match job.smaller.take() {
-                Some(smaller) => {
-                    let thumb = Arc::new(smaller);
-                    if lasting {
-                        self.memory.put(key.clone(), thumb.clone());
-                    }
-                    thumb
+            Outcome::Nothing { lasting } => {
+                let thumb = job.smaller.take().map_or_else(|| Thumb::none(lasting), Arc::new);
+                if lasting {
+                    self.memory.put(key.clone(), thumb.clone());
                 }
-                None => {
-                    let none = Thumb::none(lasting);
-                    if lasting {
-                        self.memory.put(key.clone(), none.clone());
-                    }
-                    none
-                }
-            },
+                thumb
+            }
         };
         let job = self.jobs.remove(key)?;
         Some((thumb, job.waiters.into_iter().map(|w| w.reply).collect()))
@@ -1058,6 +1049,20 @@ pub(crate) mod win {
         // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` is sized from the bitmap's own width and height,
         // which is what `header` asks GetDIBits for.
         unsafe {
+            struct MemDc(HDC);
+            impl Drop for MemDc {
+                fn drop(&mut self) {
+                    if !self.0.is_invalid() {
+                        // SAFETY: the DC is the one made for this read, not invalid (checked), and deleted once, here.
+                        unsafe {
+                            let _ = DeleteDC(self.0);
+                        }
+                    }
+                }
+            }
+            thread_local! {
+                static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
+            }
             let mut info = BITMAP::default();
             if GetObjectW(
                 HGDIOBJ(bitmap.0),
@@ -1083,20 +1088,6 @@ pub(crate) mod win {
                 },
                 ..Default::default()
             };
-            struct MemDc(HDC);
-            impl Drop for MemDc {
-                fn drop(&mut self) {
-                    if !self.0.is_invalid() {
-                        // SAFETY: the DC is the one made for this read, not invalid (checked), and deleted once, here.
-                        unsafe {
-                            let _ = DeleteDC(self.0);
-                        }
-                    }
-                }
-            }
-            thread_local! {
-                static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
-            }
             let mut bgra = vec![0u8; width as usize * height as usize * 4];
             let lines = DC.with(|cell| {
                 let dc = cell.get_or_init(|| MemDc(CreateCompatibleDC(None))).0;

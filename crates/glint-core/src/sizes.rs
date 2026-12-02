@@ -133,6 +133,13 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
         reporter::{ErrorOnlyReporter, ErrorReport},
         size::Bytes,
     };
+    fn node(tree: &DataTree<OsStringDisplay, Bytes>) -> Node {
+        Node {
+            size: tree.size().into(),
+            name: tree.name().to_string(),
+            children: tree.children().iter().map(node).collect(),
+        }
+    }
     let reporter = ErrorOnlyReporter::new(ErrorReport::SILENT);
     let mut trees: Vec<DataTree<OsStringDisplay, Bytes>> = paths
         .into_iter()
@@ -164,13 +171,6 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
         tree.par_retain(|descendant, _| u64::from(descendant.size()) as f32 >= minimal);
     }
     tree.par_sort_by(|left, right| left.size().cmp(&right.size()).reverse());
-    fn node(tree: &DataTree<OsStringDisplay, Bytes>) -> Node {
-        Node {
-            size: tree.size().into(),
-            name: tree.name().to_string(),
-            children: tree.children().iter().map(node).collect(),
-        }
-    }
     let mut top = node(&tree);
     if several {
         top.name = "(total)".into();

@@ -231,11 +231,11 @@ impl Explorer {
     /// Ctrl+Shift+M: compare the two panes, or stop. In one pane it opens the second pane (on the folder you're in)
     /// with the comparison on. Turning it on or off starts with every item shown.
     pub fn toggle_compare_panes(&mut self, cx: &mut Context<Self>) {
-        if !self.dual {
+        if self.dual {
+            self.compare_panes = !self.compare_panes;
+        } else {
             self.toggle_dual(cx);
             self.compare_panes = true;
-        } else {
-            self.compare_panes = !self.compare_panes;
         }
         self.diff_only = false;
         self.settle_comparison(cx);

@@ -14,7 +14,7 @@ use super::ops_state::OpsState;
 use super::rows::{RowFileMarks, RowSpec, Rows, build_rows, build_rows_while};
 use super::source::Source;
 use super::tab::Tab;
-use super::types::*;
+use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
 use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
@@ -757,6 +757,7 @@ impl Explorer {
     /// listing of more than 5,000 entries that needs real sorting is sorted on a background thread: until it
     /// is done the tab shows the listing in the engine's order.
     pub(super) fn rebuild_rows(&mut self, id: TabId, cx: &mut Context<Self>) {
+        use std::sync::atomic::Ordering::Relaxed;
         let _span = crate::perf::span("rebuild rows");
         let prefs = Prefs::read(cx);
         let Some(spec) = self.row_spec(id, &prefs) else {
@@ -772,7 +773,6 @@ impl Explorer {
         if tab.rows_spec.as_ref() == Some(&spec) && tab.rows_source_is(&source) {
             return;
         }
-        use std::sync::atomic::Ordering::Relaxed;
         let seq = tab.rows_seq.fetch_add(1, Relaxed) + 1;
         let newest = tab.rows_seq.clone();
         tab.rows_spec = Some(spec.clone());

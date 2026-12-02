@@ -669,16 +669,15 @@ impl NameMatcher {
                     }
                 }
                 Term::Near(near) => {
-                    let edits = match folded {
+                    let edits = if folded.is_none() {
                         // ASCII names, nearly all of them, are read where they are.
-                        None => near.distance_ascii(name),
-                        Some(_) => {
-                            let words = match &words {
-                                Some(words) => words,
-                                None => words.insert(Words::of(name, folded)?),
-                            };
-                            near.distance(words)
-                        }
+                        near.distance_ascii(name)
+                    } else {
+                        let words = match &words {
+                            Some(words) => words,
+                            None => words.insert(Words::of(name, folded)?),
+                        };
+                        near.distance(words)
                     };
                     total += u32::from(edits?);
                 }
@@ -1762,6 +1761,8 @@ mod tests {
     /// (small and capital letters, digits, a space and other signs, where word starts differ most).
     #[test]
     fn ascii_names_read_in_place_as_laid_out() {
+        const WORD: &[u8] = b"aberp1";
+        const NAME: &[u8] = b"abeRPA1 -._";
         let mut seed = 0x2545_F491_4F6C_DD1Du64;
         let mut next = || {
             seed ^= seed << 13;
@@ -1769,8 +1770,6 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        const WORD: &[u8] = b"aberp1";
-        const NAME: &[u8] = b"abeRPA1 -._";
         let mut found = 0;
         for _ in 0..200_000 {
             let word: Vec<char> = (0..4 + next() % 6)
@@ -1797,6 +1796,7 @@ mod tests {
     /// wrong), the answer is the same with and without it.
     #[test]
     fn character_bits_never_rule_out_a_match() {
+        const ALPHABET: [&str; 10] = ["a", "b", "c", "R", "e", "1", " ", "é", "Ä", "ß"];
         let mut seed = 0x51AF_D7ED_558C_CD3Fu64;
         let mut next = || {
             seed ^= seed << 13;
@@ -1804,7 +1804,6 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        const ALPHABET: [&str; 10] = ["a", "b", "c", "R", "e", "1", " ", "é", "Ä", "ß"];
         let mut checked = 0;
         for _ in 0..200_000 {
             let word: String = (0..4 + next() % 6)
