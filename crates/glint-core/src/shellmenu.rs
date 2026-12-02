@@ -39,7 +39,7 @@ mod imp {
     /// The command ids the shell may give its items.
     const FIRST: u32 = 1;
     const LAST: u32 = 0x7FFF;
-    /// Strings in the command info are UTF-16 too (SEE_MASK_UNICODE; the crate doesn't name it for menus).
+    /// Strings in the command info are UTF-16 too (`SEE_MASK_UNICODE`; the crate doesn't name it for menus).
     const CMIC_MASK_UNICODE: u32 = 0x0000_4000;
     /// This module's subclass of the window, while a menu is open.
     const SUBCLASS: usize = 0x676C_6E74;

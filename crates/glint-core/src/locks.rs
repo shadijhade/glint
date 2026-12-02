@@ -67,7 +67,7 @@ mod imp {
 
     /// Maximum files sampled inside folders so inspecting a large folder stays interactive (<25 ms).
     const MAX_FOLDER_FILES: usize = 512;
-    /// Maximum files passed per RmRegisterResources call.
+    /// Maximum files passed per `RmRegisterResources` call.
     const RM_BATCH_SIZE: usize = 128;
 
     #[repr(C)]

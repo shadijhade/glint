@@ -1,10 +1,10 @@
 //! Glint.exe's icon and version info (resources/glint.rc). The manifest comes from the vendored GPUI.
 //!
-//! The version numbers come from the workspace version (CARGO_PKG_VERSION), written to glint-version.h in
-//! OUT_DIR for the resource compiler. Only Windows builds get resources; other targets skip this.
+//! The version numbers come from the workspace version (`CARGO_PKG_VERSION`), written to glint-version.h in
+//! `OUT_DIR` for the resource compiler. Only Windows builds get resources; other targets skip this.
 //!
 //! It also copies rg.exe and fd.exe next to the built Glint.exe, as the installer does. scripts/fetch-tools.mjs
-//! downloads them into crates/glint/binaries. glint-core runs the copy beside the app first (proc::locate), so a
+//! downloads them into crates/glint/binaries. glint-core runs the copy beside the app first (`proc::locate`), so a
 //! dev build does not fall back to whatever is on the PATH.
 
 use std::fs;
@@ -54,7 +54,7 @@ fn write_version_header(out_dir: &Path, version: &str) -> std::io::Result<()> {
 }
 
 /// Copies the bundled search tools (the official, unsigned rg and fd in crates/glint/binaries) next to the exe
-/// being built (OUT_DIR is <target>/<profile>/build/<pkg>/out).
+/// being built (`OUT_DIR` is <target>/<profile>/build/<pkg>/out).
 fn bundle_tools(manifest_dir: &Path, out_dir: &Path) {
     let binaries = manifest_dir.join("binaries");
     let Some(profile_dir) = out_dir.ancestors().nth(3) else {

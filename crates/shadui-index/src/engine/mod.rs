@@ -479,7 +479,7 @@ struct Slot {
     /// The tree's counts, and when they were worked out.
     counted: Mutex<Option<(Instant, crate::tree::TreeStats)>>,
     /// True while `Engine::save` holds `tree.read()` so `far_round` skips taking `tree.write()`
-    /// and does not cause SRWLock writer-starvation against concurrent queries.
+    /// and does not cause `SRWLock` writer-starvation against concurrent queries.
     saving: AtomicBool,
 }
 

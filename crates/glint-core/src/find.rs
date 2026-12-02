@@ -50,7 +50,7 @@ pub struct FindOptions {
     pub hidden: bool,
     /// Respect .gitignore and .ignore files.
     pub respect_ignore: bool,
-    /// Names or globs to skip, e.g. node_modules.
+    /// Names or globs to skip, e.g. `node_modules`.
     pub exclude: Vec<String>,
     pub max_results: Option<usize>,
     /// When nothing matches as typed, the index looks again with typos allowed (a word an edit or two

@@ -1,4 +1,4 @@
-//! USN change journal records, as FSCTL_READ_USN_JOURNAL returns them, and which file records a batch
+//! USN change journal records, as `FSCTL_READ_USN_JOURNAL` returns them, and which file records a batch
 //! of them touched. The index doesn't replay what the records say happened: it rereads each touched
 //! record as it is now, which gives the same result however often or late a change is seen.
 
@@ -31,12 +31,12 @@ pub struct UsnRecord {
     /// When the change was recorded (FILETIME).
     pub time: i64,
     pub reason: u32,
-    /// FILE_ATTRIBUTE_* bits then (FILE_ATTRIBUTE_DIRECTORY tells folders).
+    /// `FILE_ATTRIBUTE`_* bits then (`FILE_ATTRIBUTE_DIRECTORY` tells folders).
     pub attrs: u32,
     pub name: String,
 }
 
-/// One USN_RECORD_V2, or a V3 (128-bit file IDs, of which NTFS uses the low 64 bits).
+/// One `USN_RECORD_V2`, or a V3 (128-bit file IDs, of which NTFS uses the low 64 bits).
 fn parse_record(r: &[u8]) -> Option<UsnRecord> {
     let (file, parent, rest) = match u16_at(r, 4)? {
         2 => (u64_at(r, 8)?, u64_at(r, 16)?, 24),

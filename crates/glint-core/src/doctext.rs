@@ -42,7 +42,7 @@ const MAX_LINE: usize = 2000;
 const FILE_TIMEOUT: Duration = Duration::from_secs(30);
 const MEMORY: usize = 1 << 30;
 const CACHE_BUDGET: usize = 256 << 20;
-/// Cloud placeholders (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS): reading one
+/// Cloud placeholders (`FILE_ATTRIBUTE_OFFLINE` | `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)`: reading one
 /// would download it, so the search leaves them.
 const ONLINE_ONLY: u32 = 0x0000_1000 | 0x0040_0000;
 

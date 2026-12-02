@@ -52,7 +52,7 @@ pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: 
 /// A folder on a USB stick or memory card isn't watched: the open handle would keep Windows from
 /// ejecting it ("This device is currently in use"). F5 refreshes it, and Glint's own changes show anyway.
 /// Known limit: USB hard drives report as fixed, so they're still watched. Closing the handles on
-/// DBT_DEVICEQUERYREMOVE would cover them too.
+/// `DBT_DEVICEQUERYREMOVE` would cover them too.
 fn removable(path: &str) -> bool {
     if let Some(drive) = path.get(..2).filter(|d| d.ends_with(':')) {
         use windows::Win32::Storage::FileSystem::GetDriveTypeW;

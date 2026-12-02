@@ -214,7 +214,7 @@ mod imp {
 }
 
 /// Whether a path's drive is one that answers now: a local drive that's there; a share is taken as
-/// reachable only while its computer answers File Explorer's own check (fsx::on_other_computer's
+/// reachable only while its computer answers File Explorer's own check (`fsx::on_other_computer`'s
 /// shares are left out, as asking one that's gone can take half a minute).
 fn reachable(path: &str) -> bool {
     if path.starts_with(r"\\") || fsx::on_other_computer(path) {

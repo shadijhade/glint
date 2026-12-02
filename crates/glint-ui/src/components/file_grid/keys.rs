@@ -7,8 +7,8 @@ use crate::explorer::Rows;
 use crate::kit::prelude::Keystroke;
 use std::time::{Duration, Instant};
 
-/// GPUI's key names for the keys that move the cursor, in the DOM's names (`grid_move` speaks those: "ArrowLeft",
-/// "PageUp"…). Left and Right swap in a right-to-left interface, where the next tile is on the left.
+/// GPUI's key names for the keys that move the cursor, in the DOM's names (`grid_move` speaks those: "`ArrowLeft`",
+/// "`PageUp`"…). Left and Right swap in a right-to-left interface, where the next tile is on the left.
 pub fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
     Some(match (key, rtl) {
         ("left", false) | ("right", true) => "ArrowLeft",

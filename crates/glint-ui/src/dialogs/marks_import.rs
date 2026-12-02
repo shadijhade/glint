@@ -50,7 +50,7 @@ const NOTICE_FOR: Duration = Duration::from_secs(20);
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
-/// What the dialog asks of the PC. [CoreBackend] is the real one; tests give a fake.
+/// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
     /// A file the person picks (Windows' open dialog); None when cancelled. `owner` is the window's handle.
     fn pick(&self, owner: isize) -> Fut<Option<String>>;
@@ -220,7 +220,7 @@ fn notice_words_for(report: &ImportReport, following: bool) -> SharedString {
     notice_words(report)
 }
 
-/// [notice_words_for] an import that follows nothing new.
+/// [`notice_words_for`] an import that follows nothing new.
 fn notice_words(report: &ImportReport) -> SharedString {
     let mut parts: Vec<SharedString> = Vec::new();
     if report.marked > 0 {

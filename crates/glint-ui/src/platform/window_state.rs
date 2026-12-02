@@ -420,12 +420,12 @@ const BUTTONS: [(ThumbButton, u16, &str); 3] = [
     (ThumbButton::Forward, 0xE72A, "Forward"),
     (ThumbButton::Up, 0xE74A, "Up"),
 ];
-/// Their ids in the window's WM_COMMAND.
+/// Their ids in the window's `WM_COMMAND`.
 const FIRST_ID: u32 = 0x4C47;
-/// The notification a thumbnail button's click comes with (THBN_CLICKED).
+/// The notification a thumbnail button's click comes with (`THBN_CLICKED`).
 const CLICKED: usize = 0x1800;
 
-/// Which button a WM_COMMAND's WPARAM is a click of, if any.
+/// Which button a `WM_COMMAND`'s WPARAM is a click of, if any.
 pub fn clicked_button(wparam: usize) -> Option<ThumbButton> {
     if (wparam >> 16) & 0xFFFF != CLICKED {
         return None;
@@ -526,7 +526,7 @@ mod imp {
     };
     use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, w};
 
-    /// MONITORINFO.dwFlags bit for the primary monitor (MONITORINFOF_PRIMARY, which the crate does not export).
+    /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
     const MONITOR_PRIMARY: u32 = 1;
 
     // ---- Placement ----

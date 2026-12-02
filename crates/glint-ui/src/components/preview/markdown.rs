@@ -8,8 +8,8 @@
 //! - A binary file gets a [`HexPreview`] in its place.
 //!
 //! Not drawn:
-//! - Diagrams and math are not drawn: a ```mermaid, ```dot or ```math block shows as code, and `$…$` and `$$…$$` as
-//!   the text they are (Mermaid went with merman in 0.12, Graphviz and RaTeX in 0.14).
+//! - Diagrams and math are not drawn: a fenced `mermaid`, `dot` or `math` block shows as code, and `$…$` and
+//!   `$$…$$` as the text they are (Mermaid went with merman in 0.12, Graphviz and RaTeX in 0.14).
 //! - Raw HTML in the Markdown: the TextView's Markdown parser shows what it understands. READMEs that lean on `<div
 //!   align="center">` and `<img>` look plainer; the TextView's HTML mode (`TextView::html`) is the way to bring those
 //!   back.
@@ -308,7 +308,7 @@ pub fn picture_source(
     }
 }
 
-/// The TextView's picture resolver for a document in `folder`.
+/// The `TextView`'s picture resolver for a document in `folder`.
 fn image_source(folder: String, root: String) -> impl Fn(&SharedUri) -> ImageSource + Send + Sync + 'static {
     let written: Mutex<HashMap<String, Arc<Image>>> = Mutex::new(HashMap::new());
     move |uri| picture_source(uri.as_ref(), &folder, &root, &written)
@@ -335,7 +335,7 @@ struct Shown {
     truncated: bool,
 }
 
-/// Markdown rendered with the kit's TextView.
+/// Markdown rendered with the kit's `TextView`.
 pub struct MarkdownPreview {
     path: String,
     source: TextSource,
@@ -814,7 +814,7 @@ mod tests {
 
     // ---- Each block reads in its own direction ----------------------------------------------------------------
 
-    /// Where a document's text is drawn. The whole text is highlighted (the TextView paints a highlight under
+    /// Where a document's text is drawn. The whole text is highlighted (the `TextView` paints a highlight under
     /// the glyphs it lays out, so its boxes are the glyphs' own, row by row, aligned as they are painted), and
     /// the list markers and code are underlined by the document's style.
     mod direction {

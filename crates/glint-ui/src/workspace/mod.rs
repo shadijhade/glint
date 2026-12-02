@@ -15,7 +15,7 @@
 //! **Patterns here:**
 //! - The root has `key_context("Workspace")` and tracks focus, so the key bindings in [`crate::actions`] are
 //!   live; handlers are `.on_action(cx.listener(...))` on the root. The views handle their own contexts
-//!   (FileList, AddressBar...) and let the rest bubble up to here.
+//!   (`FileList`, `AddressBar`...) and let the rest bubble up to here.
 //! - Each view reads the explorer itself; the workspace only decides which view a pane shows and forwards
 //!   what the views can't do alone. What belongs to a later part says so with [`Workspace::not_yet`].
 //! - The window's background material (Mica) follows the theme: while it is on, chrome is see-through.

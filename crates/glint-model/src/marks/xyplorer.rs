@@ -24,7 +24,7 @@ pub struct XyLabel {
     pub back: u32,
 }
 
-/// What an extra field holds (its TypeID).
+/// What an extra field holds (its `TypeID`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum XyKind {
     Text,

@@ -5,7 +5,7 @@
 //! or uses it (`Request::Claim`), keeps it.
 //!
 //! Gone means Windows has it installed for no account (an app it archived for disuse, its files gone
-//! till it's opened again, still counts) and no folder of it is left in WindowsApps, which an uninstall
+//! till it's opened again, still counts) and no folder of it is left in `WindowsApps`, which an uninstall
 //! takes away last; anything it can't tell counts as there.
 
 use std::fs;
@@ -52,7 +52,7 @@ pub fn installed_in(apps: &Path, family: &str) -> io::Result<bool> {
 }
 
 /// Whether the package is still there, from Windows' record of what's installed for any account
-/// (`registered`) and its folders in WindowsApps (`folder`); None when it can't tell. The folder alone
+/// (`registered`) and its folders in `WindowsApps` (`folder`); None when it can't tell. The folder alone
 /// never says it's gone: an archived app has none.
 pub fn present(registered: Option<bool>, folder: Option<bool>) -> Option<bool> {
     match (registered, folder) {

@@ -62,7 +62,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{ComObject, GUID, HSTRING, Interface, PCWSTR, PWSTR, Result as WinResult, implement, w};
 
-/// The shellex key a file type's preview handler is registered under (IPreviewHandler's IID).
+/// The shellex key a file type's preview handler is registered under (`IPreviewHandler`'s IID).
 const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 const CLASS: PCWSTR = w!("GlintPreviewHost");
 /// The subclass id on the GPUI window ("prev" in ASCII), so other subclasses of it don't clash.
@@ -449,7 +449,7 @@ fn broken<T>(result: &WinResult<T>) -> bool {
 
 // ---- Finding the handler --------------------------------------------------------------------------
 
-/// The preview handler for files like `path`: by extension, ProgID, SystemFileAssociations and perceived
+/// The preview handler for files like `path`: by extension, `ProgID`, `SystemFileAssociations` and perceived
 /// type, as File Explorer looks it up.
 fn handler_for(path: &str) -> Option<GUID> {
     let ext = std::path::Path::new(path).extension()?.to_string_lossy().to_lowercase();

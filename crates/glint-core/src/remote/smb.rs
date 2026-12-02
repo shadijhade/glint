@@ -10,7 +10,7 @@
 //!
 //! Where Windows' client stops, Glint goes on:
 //! - **Another account on the same server.** Windows lets a logon session reach a server with one account at a time
-//!   (ERROR_SESSION_CREDENTIAL_CONFLICT). Its client tells servers apart by the name they're reached by, so Glint
+//!   (`ERROR_SESSION_CREDENTIAL_CONFLICT`). Its client tells servers apart by the name they're reached by, so Glint
 //!   signs in through another name of the same server, an address its name has ([`aliases`]), and the share opens
 //!   there. A connection is for its share by any name of its server ([`connection_for`]).
 //! - **A refused password isn't tried again** on every listing: what Windows said is kept until the user name or
@@ -183,9 +183,9 @@ pub fn strict_windows() -> bool {
     windows_version::OsVersion::current().build >= 26100
 }
 
-/// Windows' answers that mean the server didn't answer, or wasn't found: ERROR_BAD_NETPATH, ERROR_UNEXP_NET_ERR,
-/// ERROR_NETNAME_DELETED, ERROR_SEM_TIMEOUT, ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE,
-/// ERROR_CONNECTION_ABORTED.
+/// Windows' answers that mean the server didn't answer, or wasn't found: `ERROR_BAD_NETPATH`, `ERROR_UNEXP_NET_ERR`,
+/// `ERROR_NETNAME_DELETED`, `ERROR_SEM_TIMEOUT`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
+/// `ERROR_CONNECTION_ABORTED`.
 fn unanswered(code: u32) -> bool {
     matches!(code, 53 | 59 | 64 | 121 | 1231 | 1232 | 1236)
 }

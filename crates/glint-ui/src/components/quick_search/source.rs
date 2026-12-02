@@ -120,7 +120,7 @@ pub struct CoreSource {
 }
 
 impl CoreSource {
-    /// A source for `app` (core_bridge's `Core::app`).
+    /// A source for `app` (`core_bridge`'s `Core::app`).
     pub fn new(app: glint_core::host::AppHandle) -> Self {
         Self { app }
     }

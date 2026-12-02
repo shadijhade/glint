@@ -1,4 +1,4 @@
-//! Whether a file's Authenticode signature holds, as Windows checks it (WinVerifyTrust), offline: no
+//! Whether a file's Authenticode signature holds, as Windows checks it (`WinVerifyTrust`), offline: no
 //! revocation lists are fetched, so it answers in milliseconds, with or without a network. A file with
 //! no signature of its own may be signed in one of Windows' catalogs (Windows' own files mostly are),
 //! looked up by the file's hash.
@@ -34,7 +34,7 @@ const TRUST_E_BAD_DIGEST: i32 = 0x8009_6010_u32 as i32;
 const CRYPT_E_BAD_MSG: i32 = 0x8009_200D_u32 as i32;
 const CRYPT_E_SECURITY_SETTINGS: i32 = 0x8009_2026_u32 as i32;
 
-/// What WinVerifyTrust's answer means.
+/// What `WinVerifyTrust`'s answer means.
 fn state_of(status: i32) -> &'static str {
     match status {
         0 => "valid",
@@ -86,7 +86,7 @@ mod imp {
         shadui_index::proto::unix_ms((time.dwHighDateTime as i64) << 32 | time.dwLowDateTime as i64)
     }
 
-    /// A certificate's name, or (with CERT_NAME_ISSUER_FLAG) its issuer's.
+    /// A certificate's name, or (with `CERT_NAME_ISSUER_FLAG`) its issuer's.
     ///
     /// # Safety
     /// `cert` must be null or a certificate context that is valid for the call.
@@ -106,7 +106,7 @@ mod imp {
         Some(String::from_utf16_lossy(&text[..len - 1]))
     }
 
-    /// Runs WinVerifyTrust on `data` (what it checks already chosen), offline, reads who signed it
+    /// Runs `WinVerifyTrust` on `data` (what it checks already chosen), offline, reads who signed it
     /// and when, and lets go of what it kept.
     ///
     /// # Safety

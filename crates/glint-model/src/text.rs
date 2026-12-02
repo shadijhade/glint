@@ -52,7 +52,7 @@ pub struct Segment {
     pub hit: bool,
 }
 
-/// Longest stretch of a line that segments() renders, in UTF-16 units.
+/// Longest stretch of a line that `segments()` renders, in UTF-16 units.
 const RENDER_LIMIT: usize = 2000;
 /// A line longer than this, with a hit, is shortened to its last `TAIL_KEEP` units so the hit stays visible.
 const LONG_LEAD: usize = 40;
@@ -118,7 +118,7 @@ fn js_dot(pattern: &str) -> String {
     out
 }
 
-/// JS RegExp for the search, built with the regex crate. The same semantics where that crate can express
+/// JS `RegExp` for the search, built with the regex crate. The same semantics where that crate can express
 /// them: smart case (rg's `--smart-case`), whole words, literal or pattern queries, and `^`, `$` and `.`
 /// reading line by line when the query spans lines.
 ///
@@ -284,7 +284,7 @@ fn js_len(text: &str) -> usize {
 }
 
 /// `text.slice(0, units)` as JavaScript counts. A surrogate pair cut in half leaves a lone surrogate in
-/// JS, which TextEncoder writes as U+FFFD; that is what is written here too.
+/// JS, which `TextEncoder` writes as U+FFFD; that is what is written here too.
 fn js_slice_front(text: &str, units: usize) -> String {
     let mut out = String::with_capacity(text.len().min(units * 4));
     let mut used = 0;

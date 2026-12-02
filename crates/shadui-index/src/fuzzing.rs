@@ -145,7 +145,7 @@ fn walk(tree: &Tree) {
     }
 }
 
-/// The parts of the NTFS format that are read on their own: the boot sector, a run list, a $FILE_NAME value, an
+/// The parts of the NTFS format that are read on their own: the boot sector, a run list, a $`FILE_NAME` value, an
 /// attribute list, and the three streams Glint keeps a file's marks in.
 pub fn ntfs_parts(data: &[u8]) {
     if let Ok(geometry) = record::parse_boot_sector(data) {

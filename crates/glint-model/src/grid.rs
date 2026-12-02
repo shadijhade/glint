@@ -262,7 +262,7 @@ pub fn grid_columns(width: f32, tile: f32) -> usize {
 /// Where a key moves the cursor in items laid out `cols` to a row (1 for the list), from `at` (-1 when nothing is
 /// focused), with `page` rows on screen; `None` for a key that doesn't move it. Left and Right step through the items
 /// (only in a grid), Up and Down go a row, and Down from above a short last row goes to its last item. Keys have the
-/// DOM's names ("ArrowDown", "PageUp"...).
+/// DOM's names ("`ArrowDown`", "`PageUp`"...).
 pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> Option<usize> {
     if count == 0 {
         return None;

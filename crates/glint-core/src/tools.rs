@@ -564,7 +564,7 @@ async fn found(tool: &'static Tool) -> Result<ToolStatus, Error> {
     Ok(found)
 }
 
-/// winget, where this PC has it: App Installer's alias, on PATH or in the account's WindowsApps folder.
+/// winget, where this PC has it: App Installer's alias, on PATH or in the account's `WindowsApps` folder.
 /// Windows Server, LTSC and some managed PCs have none.
 fn winget() -> Option<PathBuf> {
     let path: Vec<PathBuf> = std::env::var_os("PATH")
@@ -1692,7 +1692,7 @@ mod tests {
     }
 
     /// Every pinned release downloads, matches its SHA-256 and unpacks to its program. About 400 MB, so
-    /// only when asked, after changing a pin: cargo test --lib -- --ignored pinned_releases
+    /// only when asked, after changing a pin: cargo test --lib -- --ignored `pinned_releases`
     #[test]
     #[ignore]
     fn pinned_releases_download_and_unpack() {

@@ -1,7 +1,7 @@
 //! Windows' shadow copies: System Restore's restore points and backups' snapshots, each a whole volume as
 //! it was, readable at its own device path (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\) with every
 //! file's own permissions. VSS lists them only for an administrator, so the service answers
-//! (Request::Snapshots); without it, `probe` finds the copies' devices by name (which any user may see),
+//! (`Request::Snapshots`); without it, `probe` finds the copies' devices by name (which any user may see),
 //! matches each to its drive by serial number and dates it by the newest entry at its top.
 
 use serde::{Deserialize, Serialize};
@@ -34,7 +34,7 @@ pub fn sorted(mut all: Vec<Snapshot>) -> Vec<Snapshot> {
     all
 }
 
-/// The N of HarddiskVolumeShadowCopyN: Windows numbers them as they're made (and again from 1 at boot).
+/// The N of `HarddiskVolumeShadowCopyN`: Windows numbers them as they're made (and again from 1 at boot).
 fn number(root: &str) -> u64 {
     let digits: String = root
         .trim_end_matches('\\')
@@ -71,7 +71,7 @@ mod imp {
 
     /// Windows' own shadow copy provider: System Restore's, File History's and most backups'.
     const SYSTEM_PROVIDER: GUID = GUID::from_u128(0xb5946137_7b9f_4925_af80_51abd60b20d5);
-    /// More of a directory's entries are left (NtQueryDirectoryObject).
+    /// More of a directory's entries are left (`NtQueryDirectoryObject`).
     const STATUS_MORE_ENTRIES: NTSTATUS = NTSTATUS(0x105);
     const DIRECTORY_QUERY: u32 = 1;
     const OBJ_CASE_INSENSITIVE: OBJECT_ATTRIBUTE_FLAGS = OBJECT_ATTRIBUTE_FLAGS(0x40);
@@ -160,7 +160,7 @@ mod imp {
         }
     }
 
-    /// What VSS allocated for a copy's properties (VssFreeSnapshotProperties does just this).
+    /// What VSS allocated for a copy's properties (`VssFreeSnapshotProperties` does just this).
     ///
     /// # Safety
     /// `snap` must be a copy's properties as VSS returned them, its strings not freed yet; none of them may be used
@@ -252,14 +252,14 @@ mod imp {
         win::volume_information(root).ok().map(|(serial, _)| serial)
     }
 
-    /// An entry of an object directory (OBJECT_DIRECTORY_INFORMATION).
+    /// An entry of an object directory (`OBJECT_DIRECTORY_INFORMATION`).
     #[repr(C)]
     struct DirectoryEntry {
         name: UNICODE_STRING,
         kind: UNICODE_STRING,
     }
 
-    /// The names in \Device that are shadow copies (HarddiskVolumeShadowCopyN).
+    /// The names in \Device that are shadow copies (`HarddiskVolumeShadowCopyN`).
     fn shadow_devices() -> Vec<String> {
         let mut out = Vec::new();
         // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, at

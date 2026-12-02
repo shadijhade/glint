@@ -433,7 +433,7 @@ fn stat_file(path: &str) -> Option<(u64, i64, u32)> {
     Some((meta.len(), ms_of(&meta), attrs))
 }
 
-/// FILE_ATTRIBUTE_SYSTEM: the page file, the hibernation file…
+/// `FILE_ATTRIBUTE_SYSTEM`: the page file, the hibernation file…
 const SYSTEM: u32 = 0x4;
 
 /// Cleanups in flight, one per tab, so another scan there or Stop ends one.
@@ -1010,7 +1010,7 @@ fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Erro
     Ok(report(items, false, engines, kept_back, started))
 }
 
-/// Folders big files aren't looked for in, besides hidden ones: a profile's AppData holds programs'
+/// Folders big files aren't looked for in, besides hidden ones: a profile's `AppData` holds programs'
 /// own (WSL's and Docker's disks are whole systems), even where someone has unhidden it.
 const NOT_FOR_BIG: &[&str] = &["AppData"];
 

@@ -1,7 +1,7 @@
 //! ReFS volumes (Dev Drives among them), which have no MFT to read. The first read is a walk of every
 //! folder, each listed in one call with what the index keeps (names, sizes, dates, attributes and
 //! 128-bit file ids: `FileIdExtdDirectoryInfo`), on several threads at once. From then on the change
-//! journal keeps it current, as on NTFS: its records (USN_RECORD_V3, with 128-bit ids) are translated
+//! journal keeps it current, as on NTFS: its records (`USN_RECORD_V3`, with 128-bit ids) are translated
 //! into the form the index reads, each id given a record number of the index's own, which is kept next
 //! to the snapshot so the two always agree.
 //!
@@ -38,7 +38,7 @@ const ROOT_SEQ: u16 = 5;
 #[derive(Default)]
 pub struct Ids {
     numbers: HashMap<u128, u32>,
-    /// By record number (minus FIRST_USER_RECORD); the root's is kept apart.
+    /// By record number (minus `FIRST_USER_RECORD`); the root's is kept apart.
     ids: Vec<u128>,
     root: u128,
     /// The latest name and folder (record number) the journal gave each record, for rereading it.
@@ -303,8 +303,8 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     Ok((builder.finish(), ids))
 }
 
-/// Rewrites a page of ReFS journal records (USN_RECORD_V3) in place as the NTFS form the index reads
-/// (USN_RECORD_V2: 64-bit references, made of the record numbers `ids` gives), noting each record's
+/// Rewrites a page of ReFS journal records (`USN_RECORD_V3`) in place as the NTFS form the index reads
+/// (`USN_RECORD_V2`: 64-bit references, made of the record numbers `ids` gives), noting each record's
 /// latest name and folder. Returns the page's new length.
 pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
     let len = len.min(page.len());

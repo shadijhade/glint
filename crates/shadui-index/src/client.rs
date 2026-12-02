@@ -344,7 +344,7 @@ pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
 }
 
 /// What was renamed, moved and deleted on the indexed drives (see `HistoryRequest`). An older service
-/// that doesn't know the request closes the pipe without an answer: an Io error, UnexpectedEof.
+/// that doesn't know the request closes the pipe without an answer: an Io error, `UnexpectedEof`.
 pub fn history(request: &HistoryRequest) -> Result<HistoryAnswer, Error> {
     call_pooled(|pipe| history_ref(pipe, request))
 }
@@ -376,7 +376,7 @@ pub fn marks() -> Result<proto::MarkCounts, Error> {
     call_pooled(marks_ref)
 }
 
-/// One request, one answer; a pipe closed without one is an UnexpectedEof, as the others give.
+/// One request, one answer; a pipe closed without one is an `UnexpectedEof`, as the others give.
 fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
     ask_ref(pipe, request)?;
     match proto::read_frame(&mut PipeIo(pipe), MAX_FRAME).map_err(Error::Io)? {

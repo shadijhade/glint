@@ -80,7 +80,7 @@ fn visible_windows() -> HashSet<isize> {
 /// The copy engine shows its progress, "Replace or Skip Files" and confirmation dialogs from a
 /// thread of its own, unowned, so they can open behind our window. While `done` is false, bring each new
 /// one to the front like Explorer's (if we're not the foreground app, Windows flashes it instead).
-/// Waits on a Condvar first so quick operations (<100 ms) finish with zero sleep and no EnumWindows call.
+/// Waits on a Condvar first so quick operations (<100 ms) finish with zero sleep and no `EnumWindows` call.
 fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHandle<()> {
     let ours = visible_windows();
     std::thread::spawn(move || {
@@ -518,7 +518,7 @@ unsafe fn open_clipboard(owner: isize) -> Result<(), Error> {
     unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| Error::ClipboardBusy) }
 }
 
-/// Hands a copy of `bytes` to the clipboard, which owns the memory once SetClipboardData succeeds.
+/// Hands a copy of `bytes` to the clipboard, which owns the memory once `SetClipboardData` succeeds.
 ///
 /// # Safety
 /// The clipboard must be open, by this thread (`open_clipboard`).
@@ -1245,7 +1245,7 @@ pub fn open_terminal(path: &Path) -> Result<(), Error> {
 }
 
 /// Runs one of the shell's own verbs on `paths` (in one folder) as their right-click menu does:
-/// Share and Eject aren't in the registry, so ShellExecute can't find them. With `wait`, it returns
+/// Share and Eject aren't in the registry, so `ShellExecute` can't find them. With `wait`, it returns
 /// once the verb has done its work.
 ///
 /// # Safety

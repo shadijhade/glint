@@ -1,6 +1,6 @@
 //! Sizes, dates, times and durations as people read them, in their own locale.
 //!
-//! Dates and times come from Windows' own formatting (GetDateFormatEx and GetTimeFormatEx) for the user's locale. Whole
+//! Dates and times come from Windows' own formatting (`GetDateFormatEx` and `GetTimeFormatEx`) for the user's locale. Whole
 //! numbers are grouped here, with the separator and the grouping Windows gives the locale: they are drawn for every row
 //! of every frame, and asking Windows each time cost eight calls into it. The public functions use the user's locale.
 //! The `_in` functions take a locale name such as "en-US" (or `None` for the user's locale), so the tests do not depend
@@ -926,7 +926,7 @@ mod tests {
         assert_eq!(grouped(3, "0"), "0");
     }
 
-    /// What Windows' GetNumberFormatEx makes of `digits` with the locale's separator and grouping, as Glint asked
+    /// What Windows' `GetNumberFormatEx` makes of `digits` with the locale's separator and grouping, as Glint asked
     /// it until the grouping was done here: what `DigitGroups::push` is checked against.
     fn windows_grouped(digits: &str, locale: Option<&str>) -> String {
         use windows::Win32::Globalization::{GetNumberFormatEx, NUMBERFMTW};

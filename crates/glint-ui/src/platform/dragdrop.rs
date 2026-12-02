@@ -454,7 +454,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
 }
 
-/// The files a drag carries (CF_HDROP), as paths. Empty when it carries none.
+/// The files a drag carries (`CF_HDROP`), as paths. Empty when it carries none.
 ///
 /// # Safety
 /// `data` must be a live data object.

@@ -1126,7 +1126,7 @@ impl Render for BatchRenameDialog {
     }
 }
 
-/// Opens the dialog for `paths`, the items to rename (the selection: the BatchRename action and
+/// Opens the dialog for `paths`, the items to rename (the selection: the `BatchRename` action and
 /// `ExplorerEvent::BatchRename`). Nothing opens for none. The items' dates and the folder's other names come
 /// from the folder on screen.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {

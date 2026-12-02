@@ -1,8 +1,8 @@
 //! Thumbnails for the grid view (and the list's icons), from Windows' own thumbnail cache: the one
-//! Explorer fills, read through IShellItemImageFactory. Only what's on screen is asked for, and it's
+//! Explorer fills, read through `IShellItemImageFactory`. Only what's on screen is asked for, and it's
 //! answered in two steps, so a slow file never holds up a fast one:
 //!
-//! 1. Lookups: the thumbnail as Windows has it cached (SIIGBF_INCACHEONLY), about a millisecond each.
+//! 1. Lookups: the thumbnail as Windows has it cached (`SIIGBF_INCACHEONLY`), about a millisecond each.
 //! 2. Making: for those Windows hasn't seen yet (or has only at a smaller size), the file type's
 //!    thumbnail handler decodes the file (20–35 ms for a photo), on lower-priority threads; Windows
 //!    caches the result for next time.
@@ -57,7 +57,7 @@ pub enum Error {
 /// too, and Windows' cache has them all a few milliseconds away.
 const MEMORY_BUDGET: usize = 32 << 20;
 
-/// The sizes Windows' thumbnail cache keeps thumbnails at (thumbcache_16.db … thumbcache_2560.db).
+/// The sizes Windows' thumbnail cache keeps thumbnails at (`thumbcache_16.db` … `thumbcache_2560.db`).
 const CACHE_SIZES: [u32; 9] = [16, 32, 48, 96, 256, 768, 1280, 1920, 2560];
 
 /// Whether a lookup's answer is a smaller size Windows has cached in place of the one asked for. It
@@ -693,7 +693,7 @@ impl std::fmt::Debug for Pixels {
     }
 }
 
-/// The shell hands out premultiplied alpha (what AlphaBlend wants), and some thumbnails, JPEGs' among
+/// The shell hands out premultiplied alpha (what `AlphaBlend` wants), and some thumbnails, JPEGs' among
 /// them, with alpha 0 everywhere. Turns either into what a browser shows: straight alpha, opaque when
 /// the bitmap has no alpha at all.
 pub fn straighten_alpha(bgra: &mut [u8]) {
@@ -739,17 +739,17 @@ pub(crate) mod win {
     };
     use windows::core::{HRESULT, HSTRING, PWSTR};
 
-    /// Not in the thumbnail cache (STG_E_FILENOTFOUND), or being made elsewhere (WTS_E_EXTRACTIONPENDING,
-    /// E_PENDING).
+    /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
+    /// `E_PENDING`).
     const NOT_CACHED: [HRESULT; 3] = [
         HRESULT(0x8003_0002_u32 as i32),
         HRESULT(0x8004_B205_u32 as i32),
         HRESULT(0x8000_000A_u32 as i32),
     ];
-    /// Worth trying again later: the handler timed out (WTS_E_EXTRACTIONTIMEDOUT) or its surrogate
-    /// process wasn't there (WTS_E_SURROGATEUNAVAILABLE).
+    /// Worth trying again later: the handler timed out (`WTS_E_EXTRACTIONTIMEDOUT`) or its surrogate
+    /// process wasn't there (`WTS_E_SURROGATEUNAVAILABLE`).
     const TRANSIENT: [HRESULT; 2] = [HRESULT(0x8004_B201_u32 as i32), HRESULT(0x8004_B202_u32 as i32)];
-    /// IThumbnailProvider, the key a file type's thumbnail handler is registered under.
+    /// `IThumbnailProvider`, the key a file type's thumbnail handler is registered under.
     const THUMBNAIL_PROVIDER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
     /// Windows' own Photo Thumbnail Provider (PhotoMetadataHandler.dll, decoding with WIC): JPEG, GIF,
     /// TIFF, WebP, HEIC, camera RAW…
@@ -823,7 +823,7 @@ pub(crate) mod win {
         }
     }
 
-    /// The item's thumbnail through IShellItemImageFactory, at most `size` pixels on each side: only
+    /// The item's thumbnail through `IShellItemImageFactory`, at most `size` pixels on each side: only
     /// from Windows' thumbnail cache with `cached_only` (a millisecond or two, at a smaller size when
     /// that's all the cache has), otherwise made by the file type's thumbnail handler where Windows runs
     /// it (an isolated process, usually, which makes about 50 a second however many ask), and cached.
@@ -847,7 +847,7 @@ pub(crate) mod win {
         }
     }
 
-    /// A photo's thumbnail made on this thread by Windows' own photo provider (WTS_EXTRACTINPROC), and
+    /// A photo's thumbnail made on this thread by Windows' own photo provider (`WTS_EXTRACTINPROC`), and
     /// cached by Windows as if Explorer had made it. One thread makes as many a second as the
     /// isolated process does; each thread more adds as many again.
     pub fn made_here(path: &Path, size: u32) -> windows::core::Result<Pixels> {
@@ -997,7 +997,7 @@ pub(crate) mod win {
         })
     }
 
-    /// The thumbnail handler registered for `assoc` (an extension or a ProgID), as a CLSID string.
+    /// The thumbnail handler registered for `assoc` (an extension or a `ProgID`), as a CLSID string.
     fn handler(assoc: &str) -> Option<String> {
         let mut buf = [0u16; 64];
         let mut len = buf.len() as u32;
@@ -1017,7 +1017,7 @@ pub(crate) mod win {
             .then(|| String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]))
     }
 
-    /// The ProgID of the app chosen in Windows' "Open with" for `ext`, if one was.
+    /// The `ProgID` of the app chosen in Windows' "Open with" for `ext`, if one was.
     fn user_choice(ext: &str) -> Option<String> {
         let key = HSTRING::from(format!(
             r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice"

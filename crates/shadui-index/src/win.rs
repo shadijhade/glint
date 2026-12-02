@@ -65,7 +65,7 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
-/// A windows-rs error as an io::Error, keeping the Win32 code when there is one.
+/// A windows-rs error as an `io::Error`, keeping the Win32 code when there is one.
 pub fn os_error(e: windows::core::Error) -> io::Error {
     let code = e.code().0 as u32;
     if code & 0xFFFF_0000 == 0x8007_0000 {
@@ -213,7 +213,7 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
     Ok(Handle(token))
 }
 
-/// Enables a privilege of this process by name, such as "SeBackupPrivilege". It can only enable one the process
+/// Enables a privilege of this process by name, such as "`SeBackupPrivilege`". It can only enable one the process
 /// already has.
 pub fn enable_privilege(name: &str) -> io::Result<()> {
     let token = process_token(TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY)?;
@@ -475,7 +475,7 @@ impl Key {
         reg(unsafe { RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, kind, Some(&value)) })
     }
 
-    /// A REG_SZ or REG_EXPAND_SZ value (expanded).
+    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded).
     pub fn string(&self, name: &str) -> io::Result<String> {
         let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
         // Windows expands a value in place, which can leave characters of the original after the NUL.
@@ -529,7 +529,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
         .join("Index"))
 }
 
-/// From the registry: GetVersionEx answers for compatibility, and ProductName still says
+/// From the registry: `GetVersionEx` answers for compatibility, and `ProductName` still says
 /// "Windows 10" on Windows 11.
 pub fn windows_version() -> String {
     let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else {

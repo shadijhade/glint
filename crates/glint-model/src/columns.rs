@@ -566,7 +566,7 @@ mod tests {
     use super::*;
     use crate::entries::{RawEntry, with_details};
 
-    /// `named(...)` of the check file: files of size 1 in "D:/music".
+    /// `named(...)` of the check file: files of size 1 in `D:/music`.
     fn named(names: &[&str]) -> Vec<FileEntry> {
         names
             .iter()

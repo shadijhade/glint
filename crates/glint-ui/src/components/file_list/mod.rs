@@ -950,7 +950,7 @@ impl FileList {
         Some((tab.rows.clone(), at))
     }
 
-    /// Rows that fit on screen, less one: how far PageUp and PageDown go.
+    /// Rows that fit on screen, less one: how far `PageUp` and `PageDown` go.
     fn page(&self, window: &Window) -> usize {
         let viewport = self
             .scroll

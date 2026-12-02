@@ -313,7 +313,7 @@ fn opens_here(dir: &str) -> bool {
     }
 }
 
-/// shell:Downloads, ::{CLSID} (This PC, Control Panel...), search-ms:, file: and other URLs: File Explorer's.
+/// shell:Downloads, `::{CLSID`} (This PC, Control Panel...), search-ms:, file: and other URLs: File Explorer's.
 fn is_shell_location(arg: &str) -> bool {
     if arg.starts_with("::") {
         return true;

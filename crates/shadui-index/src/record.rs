@@ -3,7 +3,7 @@
 //! and data runs that say where the $MFT itself lies.
 //!
 //! Layouts follow the NTFS on-disk format as documented by the Linux NTFS project (layout.h) and
-//! Microsoft's FILE_RECORD_SEGMENT_HEADER / ATTRIBUTE_RECORD_HEADER. Every offset is bounds-checked:
+//! Microsoft's `FILE_RECORD_SEGMENT_HEADER` / `ATTRIBUTE_RECORD_HEADER`. Every offset is bounds-checked:
 //! a malformed record is skipped, never trusted.
 
 #![deny(clippy::indexing_slicing)]
@@ -23,13 +23,13 @@ const ATTR_END: u32 = 0xFFFF_FFFF;
 const RECORD_IN_USE: u16 = 0x1;
 const RECORD_IS_DIRECTORY: u16 = 0x2;
 
-/// $FILE_NAME namespaces: a DOS name is only an 8.3 alias of another name.
+/// $`FILE_NAME` namespaces: a DOS name is only an 8.3 alias of another name.
 pub const NAMESPACE_POSIX: u8 = 0;
 pub const NAMESPACE_WIN32: u8 = 1;
 pub const NAMESPACE_DOS: u8 = 2;
 pub const NAMESPACE_WIN32_AND_DOS: u8 = 3;
 
-/// Bits $STANDARD_INFORMATION keeps that Windows never reports as file attributes: 0x40000 marks
+/// Bits $`STANDARD_INFORMATION` keeps that Windows never reports as file attributes: 0x40000 marks
 /// extended attributes (system DLLs have them; in directory listings the same value means "recall
 /// on open"), and 0x10000000 and 0x20000000 mark the presence of indexes.
 const INTERNAL_ATTRIBUTES: u32 = 0x0004_0000 | 0x1000_0000 | 0x2000_0000;
@@ -357,7 +357,7 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
     })
 }
 
-/// One $FILE_NAME: a name of the file in folder `parent` (a file reference).
+/// One $`FILE_NAME`: a name of the file in folder `parent` (a file reference).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileName {
     pub parent: u64,
@@ -365,7 +365,7 @@ pub struct FileName {
     pub name: String,
 }
 
-/// Reads a $FILE_NAME value. None for a DOS 8.3 alias (the index keeps the long name beside it) and for a value too
+/// Reads a $`FILE_NAME` value. None for a DOS 8.3 alias (the index keeps the long name beside it) and for a value too
 /// short for the name it claims. The alias is told apart before anything is decoded: a drive has millions of them
 /// and each used to cost two heap allocations to be thrown away.
 pub fn file_name(value: &[u8]) -> Option<FileName> {
@@ -401,7 +401,7 @@ pub struct Parsed {
     pub dir: bool,
     /// Base record reference for an extension record, else 0.
     pub base: u64,
-    /// From $STANDARD_INFORMATION: last write time and attributes (base records only).
+    /// From $`STANDARD_INFORMATION`: last write time and attributes (base records only).
     pub modified: Option<i64>,
     pub attrs: u32,
     /// Names, DOS 8.3 aliases left out.

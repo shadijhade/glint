@@ -105,7 +105,7 @@ pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles
 pub enum Clip {
     /// A PNG as browsers and the Snipping Tool put one there.
     Png(Vec<u8>),
-    /// A device-independent bitmap (CF_DIBV5 or CF_DIB): a screenshot, Paint's.
+    /// A device-independent bitmap (`CF_DIBV5` or `CF_DIB)`: a screenshot, Paint's.
     Bitmap(Vec<u8>),
     Text(String),
 }
@@ -153,7 +153,7 @@ pub(super) fn dib_to_bmp(dib: &[u8]) -> Vec<u8> {
 }
 
 /// Where a DIB's pixels start: after its header, the three colour masks a 40-byte header with
-/// BI_BITFIELDS has after it, and its palette. A V4 or V5 header has the masks in it, but the CF_DIBV5
+/// `BI_BITFIELDS` has after it, and its palette. A V4 or V5 header has the masks in it, but the `CF_DIBV5`
 /// Windows makes of a bitmap repeats them after it too, when there's room for them.
 pub(super) fn dib_pixels_at(dib: &[u8]) -> Option<usize> {
     let u16_at = |at: usize| Some(u16::from_le_bytes(dib.get(at..at + 2)?.try_into().ok()?));

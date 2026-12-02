@@ -1100,7 +1100,7 @@ fn reads_what_makecab_made() {
     }
 }
 
-/// What a test package holds: its folders (key, parent, DefaultDir), files (key, folder, FileName,
+/// What a test package holds: its folders (key, parent, `DefaultDir`), files (key, folder, `FileName`,
 /// bytes), where its cabinet is ("#stream" in it, a file name next to it, or none), its kind and its
 /// word count (compressed or not, short source names).
 struct TestMsi<'a> {

@@ -1,5 +1,5 @@
 //! Debug builds only: drives the real app through file operations without synthetic input, to check
-//! the real Windows paths (the clipboard, IFileOperation, undo) that headless tests fake.
+//! the real Windows paths (the clipboard, `IFileOperation`, undo) that headless tests fake.
 //!
 //! `GLINT_SELFTEST=ops:<folder>` (a scratch folder holding `a.txt` and `b.txt`): Glint opens it, selects
 //! everything, copies and pastes it (through the window's Copy and Paste actions), renames `a.txt` to

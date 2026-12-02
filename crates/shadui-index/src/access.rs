@@ -2,7 +2,7 @@
 //! File Explorer's Continue button does: the user's account is given read access to the folder and
 //! everything in it, for good. The app tries this as the user first, who may own the folder, and else
 //! runs this executable elevated, after the UAC prompt (`grant SID PATH`). Folders even administrators
-//! may not change (System Volume Information, WindowsApps) are left as they are: taking one over can
+//! may not change (System Volume Information, `WindowsApps`) are left as they are: taking one over can
 //! stop Windows, or the apps it holds, from working.
 
 use crate::client::{ElevatedError, run_elevated};

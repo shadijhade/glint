@@ -2,7 +2,7 @@
 //! still being made, so the first listing a tab asks for is waiting for it (used only if the folder hasn't changed
 //! since). The window says which folders those are as its tabs change (`startup_hint`).
 //!
-//! `npm run bench -- --start` measures it: with GLINT_BENCH_START naming a file, the window reports its first
+//! `npm run bench -- --start` measures it: with `GLINT_BENCH_START` naming a file, the window reports its first
 //! folder painted, and Glint writes the time since it started there and quits.
 
 use std::collections::HashMap;
@@ -89,7 +89,7 @@ pub fn startup_hint(paths: Vec<String>) {
     let _ = std::fs::write(file, serde_json::to_vec(&paths).unwrap_or_default());
 }
 
-/// The page painted its first folder: with GLINT_BENCH_START set, the time since Windows made the process is
+/// The page painted its first folder: with `GLINT_BENCH_START` set, the time since Windows made the process is
 /// written there, with every mark along the way on the lines after it, and Glint quits (the bench harness's
 /// cold start).
 pub fn bench_first_folder(app: crate::host::AppHandle) {

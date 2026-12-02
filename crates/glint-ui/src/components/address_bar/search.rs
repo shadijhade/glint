@@ -86,7 +86,7 @@ pub(super) fn is_incomplete_filter(term: &str) -> bool {
     known && value.chars().all(|c| matches!(c, '<' | '>' | '='))
 }
 
-/// Whether the text starts with a drive letter and a separator ("C:\", "d:/"): a path typed in the box.
+/// Whether the text starts with a drive letter and a separator (`C:\`, `d:/`): a path typed in the box.
 pub(super) fn starts_with_drive(text: &str) -> bool {
     let b = text.as_bytes();
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/')

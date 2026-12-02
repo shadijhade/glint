@@ -190,7 +190,7 @@ pub fn pages_of(lines: &[(String, String)]) -> Vec<String> {
 /// Windows.Data.Pdf: the renderer Edge uses, built into Windows.
 pub struct WindowsPdf;
 
-/// ERROR_WRONG_PASSWORD as an HRESULT: what Windows answers when a PDF needs a password, or the one tried is wrong.
+/// `ERROR_WRONG_PASSWORD` as an HRESULT: what Windows answers when a PDF needs a password, or the one tried is wrong.
 const WRONG_PASSWORD: i32 = 0x8007_052B_u32 as i32;
 
 impl PdfEngine for WindowsPdf {

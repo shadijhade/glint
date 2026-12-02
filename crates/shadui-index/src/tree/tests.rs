@@ -1299,9 +1299,9 @@ fn real_names_close_matches() {
 }
 
 /// Real names (NAMES, as for `real_names_close_matches`) searched as typed under the conditions the
-/// service may run in: QOS=high|eco tags the process (SetProcessInformation's power throttling),
-/// THREAD_QOS=high tags the pool's threads as the service does (`win::high_qos`), MASK=<hex> keeps
-/// the process to some processors, THREADS sizes the pool, GAP_MS idles before each search, OUT
+/// service may run in: QOS=high|eco tags the process (`SetProcessInformation`'s power throttling),
+/// `THREAD_QOS=high` tags the pool's threads as the service does (`win::high_qos`), MASK=<hex> keeps
+/// the process to some processors, THREADS sizes the pool, `GAP_MS` idles before each search, OUT
 /// appends the numbers to a file (for a run with no console, such as one started as a service).
 /// Prints each query's times and the processor time a search took. Run with --ignored --nocapture,
 /// in release.

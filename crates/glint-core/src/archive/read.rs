@@ -48,7 +48,7 @@ pub enum Claim {
 }
 
 /// Files that are zips by another name: Office and OpenDocument files, Java and Android packages,
-/// NuGet packages, VSIX extensions, Python wheels, EPUBs, MSIX and AppX packages, Firefox add-ons,
+/// NuGet packages, VSIX extensions, Python wheels, EPUBs, MSIX and `AppX` packages, Firefox add-ons,
 /// KMZ and 3MF. Enter opens them in their app; "Open as archive" looks inside.
 const ZIP_INSIDE: [&str; 36] = [
     "docx",

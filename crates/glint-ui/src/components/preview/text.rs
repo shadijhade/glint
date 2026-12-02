@@ -133,7 +133,7 @@ pub fn editor_language(prism: &str) -> Option<&'static str> {
 const CONVERT_ROW: &str = "convert";
 const READ_AS: &str = "read-as:";
 
-/// Encodings to read a text file as (encoding_rs's names), with what people call them (`ENCODINGS`).
+/// Encodings to read a text file as (`encoding_rs`'s names), with what people call them (`ENCODINGS`).
 pub const ENCODINGS: [(&str, &str); 22] = [
     ("UTF-8", "Unicode (UTF-8)"),
     ("windows-1256", "Arabic (Windows-1256)"),

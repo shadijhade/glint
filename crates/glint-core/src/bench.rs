@@ -234,7 +234,7 @@ fn fixed_drives() -> Vec<String> {
         .collect()
 }
 
-/// `count` files of 4 KB, made in the temp folder, copied one at a time with CopyFileEx (as the copy
+/// `count` files of 4 KB, made in the temp folder, copied one at a time with `CopyFileEx` (as the copy
 /// queue does) and then by a pool of threads, each into a fresh folder; everything made is removed after.
 fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     let root = std::env::temp_dir().join(format!("glint-bench-{}", std::process::id()));

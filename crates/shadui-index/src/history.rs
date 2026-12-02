@@ -4,8 +4,8 @@
 //! The journal names each file as it was then, and its folder by file reference: a path is put
 //! together from the folders the journal itself names (as they stood at each record) and, for the
 //! rest, the index. What programs do with their own files all day is left out: scratch files made
-//! and gone within minutes, a delete that a save puts right back, Windows' folder, ProgramData,
-//! AppData, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
+//! and gone within minutes, a delete that a save puts right back, Windows' folder, `ProgramData`,
+//! `AppData`, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
 //! are counted, so a build or a cleanup doesn't push a month of history out.
 
 #![cfg_attr(
@@ -296,8 +296,8 @@ const NOISE: &[&str] = &[
     ".idea",
 ];
 
-/// Whether `path` is in a folder programs keep for themselves: Windows', ProgramData, a user's
-/// AppData, NTFS's own, caches, temporary and tool folders. (Only the folders count: a folder of
+/// Whether `path` is in a folder programs keep for themselves: Windows', `ProgramData`, a user's
+/// `AppData`, NTFS's own, caches, temporary and tool folders. (Only the folders count: a folder of
 /// one's own named Temp is still told.)
 fn noise(path: &str) -> bool {
     let Some((dir_part, _)) = path.rsplit_once('\\') else {
@@ -414,7 +414,7 @@ impl History {
         }
     }
 
-    /// Forgets what's past: what was made over SCRATCH_MS ago, renames that never got a second
+    /// Forgets what's past: what was made over `SCRATCH_MS` ago, renames that never got a second
     /// half, and bursts that ended.
     fn forget(&mut self, now: i64) {
         while let Some(&(at, file)) = self.made_order.front() {
@@ -720,7 +720,7 @@ pub fn write_encoded(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// Writes the history to `path` atomically (a temporary file, then a rename). Layout
 /// (little-endian): magic, format, the journal id and next USN, the count, then each event (time,
 /// kind, folder, burst, items, file reference, then its path, where it went and where it was, each
-/// a u32 length, u32::MAX for none, and UTF-8), and a checksum of everything before it.
+/// a u32 length, `u32::MAX` for none, and UTF-8), and a checksum of everything before it.
 pub fn save(path: &Path, history: &History) -> io::Result<()> {
     write_encoded(path, &encode(history))
 }

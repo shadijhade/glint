@@ -1,6 +1,6 @@
 //! Get access: into a folder Windows keeps this user out of (C:\PerfLogs, another account's profile),
 //! as File Explorer's Continue button does it. Their account is given read access to the folder and
-//! what's in it, for good (see shadui_index::access); Windows asks for administrator approval unless
+//! what's in it, for good (see `shadui_index::access`); Windows asks for administrator approval unless
 //! the folder is theirs to change.
 
 use crate::fsx;
@@ -21,7 +21,7 @@ pub enum Error {
 }
 
 /// "granted": the folder opens now. "refused": even administrators may not change who opens it
-/// (System Volume Information, WindowsApps). "stillDenied": the account may open it now, yet a rule in
+/// (System Volume Information, `WindowsApps`). "stillDenied": the account may open it now, yet a rule in
 /// its permissions denies it. Fails with [`Failure::Cancelled`] when the approval was declined.
 pub async fn grant_access(window: Window, path: String) -> Result<&'static str, Error> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);

@@ -12,8 +12,8 @@
 //! where the main window was, and it closes when the main process ends. What it keeps is nothing: see
 //! `platform::secondary` and `persistence`.
 //!
-//! **Win32 calls on the main window go through [`core_bridge::post_to_ui`].** ShowWindow, SetWindowPlacement
-//! and SetForegroundWindow send GPUI's window procedure messages at once, and its handlers take the app,
+//! **Win32 calls on the main window go through [`core_bridge::post_to_ui`].** `ShowWindow`, `SetWindowPlacement`
+//! and `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app,
 //! which every GPUI callback and entity update already holds: called from one of those, they panic. A posted
 //! job runs from the message pump, outside them. (The tray's callbacks already run there.)
 

@@ -190,7 +190,7 @@ mod tests {
         out
     }
 
-    /// The order of the keys is natural_compare's, for every pair out of many random and tricky names.
+    /// The order of the keys is `natural_compare`'s, for every pair out of many random and tricky names.
     #[test]
     fn keys_order_names_as_natural_compare_does() {
         let names = names(260, 0x2545_f491_4f6c_dd1d);

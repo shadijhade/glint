@@ -132,7 +132,7 @@ fn pick(name: &str, short: bool) -> Option<String> {
 }
 
 /// A folder of the Directory table: its parent, and its own name where it's installed and in the
-/// source tree ("target[:source]" in DefaultDir).
+/// source tree ("target[:source]" in `DefaultDir`).
 struct Dir {
     parent: Option<String>,
     target: Option<String>,

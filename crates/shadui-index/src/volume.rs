@@ -595,7 +595,7 @@ impl Waiter {
         ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, Some(&input), buf)
     }
 
-    /// Ends a `wait` in progress on another thread (its call fails with ERROR_OPERATION_ABORTED). One that
+    /// Ends a `wait` in progress on another thread (its call fails with `ERROR_OPERATION_ABORTED`). One that
     /// hasn't begun yet isn't caught: the caller repeats it until the thread has stopped.
     pub fn cancel(&self) {
         // SAFETY: the handle is open as long as `self` is; cancelling with no overlapped is for every
@@ -700,7 +700,7 @@ unsafe fn as_bytes_mut<T>(value: &mut T) -> &mut [u8] {
 /// For an [`ioctl`] that takes no input.
 const NO_INPUT: Option<&()> = None;
 
-/// DeviceIoControl on a synchronous handle, its input a structure (or [`NO_INPUT`]); returns the bytes written to
+/// `DeviceIoControl` on a synchronous handle, its input a structure (or [`NO_INPUT`]); returns the bytes written to
 /// `output`.
 fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
     let mut returned = 0u32;

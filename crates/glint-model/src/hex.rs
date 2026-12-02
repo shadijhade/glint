@@ -1,6 +1,6 @@
 //! The hex view: bytes as hex and characters, offsets typed in.
 //!
-//! Offsets are `u64` byte positions. A file offset is never negative, and parse_offset returns one only when
+//! Offsets are `u64` byte positions. A file offset is never negative, and `parse_offset` returns one only when
 //! the text reads as a whole number that fits.
 
 use crate::text::is_space;
@@ -60,7 +60,7 @@ pub fn hex(n: u64, width: usize) -> String {
 
 /// An offset typed to go to: 0x1F00, 1F00h, or 1F00 (hexadecimal, having a letter), or 8192 (decimal).
 ///
-/// Spaces and underscores are ignored, so " 1_000 " is 1000. Returns None when the text is none of these, or
+/// Spaces and underscores are ignored, so " `1_000` " is 1000. Returns None when the text is none of these, or
 /// when the number does not fit in a u64.
 // A number above u64::MAX gives None, which the UI treats as "not an offset".
 pub fn parse_offset(text: &str) -> Option<u64> {

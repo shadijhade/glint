@@ -185,7 +185,7 @@ pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
     .await?
 }
 
-/// The copy's own folder name (HarddiskVolumeShadowCopy3), so versions of one file from two copies
+/// The copy's own folder name (`HarddiskVolumeShadowCopy3`), so versions of one file from two copies
 /// don't meet.
 fn stamp(path: &str) -> String {
     after_devices(path)
@@ -243,7 +243,7 @@ pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error
     })
 }
 
-/// A file, or a folder and all in it, copied (CopyFileEx keeps dates and attributes).
+/// A file, or a folder and all in it, copied (`CopyFileEx` keeps dates and attributes).
 fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     if std::fs::metadata(from)?.is_dir() {
         std::fs::create_dir_all(to)?;

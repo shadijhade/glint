@@ -20,7 +20,7 @@ pub struct Entry {
     pub size: u64,
     /// Last write time in milliseconds since the Unix epoch, 0 when unknown.
     pub modified: i64,
-    /// Windows FILE_ATTRIBUTE_* bits: hidden, system, read-only, online-only…
+    /// Windows `FILE_ATTRIBUTE`_* bits: hidden, system, read-only, online-only…
     pub attrs: u32,
 }
 
@@ -759,7 +759,7 @@ mod win {
         OsStr::new(text).encode_wide().chain(Some(0)).collect()
     }
 
-    /// Paths past MAX_PATH only work with the \\?\ prefix (the app isn't long-path aware).
+    /// Paths past `MAX_PATH` only work with the \\?\ prefix (the app isn't long-path aware).
     fn long_path(path: &Path) -> PathBuf {
         let text = path.to_string_lossy();
         if text.len() < 248 || text.starts_with(r"\\?\") {
@@ -873,7 +873,7 @@ mod win {
 
     /// A listed item's attributes as Windows shows them to everyone else: a cloud file's placeholder
     /// without its reparse point (nor offline and sparse, which only the placeholder is), with CLOUD, and
-    /// CLOUD_PENDING when it isn't in sync.
+    /// `CLOUD_PENDING` when it isn't in sync.
     fn shown(attrs: u32, tag: u32) -> u32 {
         const REPARSE_POINT: u32 = 0x400;
         const PLACEHOLDER_ONLY: u32 = 0x1000 | REPARSE_POINT | 0x200;
@@ -922,7 +922,7 @@ mod win {
         }
     }
 
-    /// FindFirstFileExW with FindExInfoBasic (no 8.3 names) and LARGE_FETCH: 20–35% faster than std::fs::read_dir.
+    /// `FindFirstFileExW` with `FindExInfoBasic` (no 8.3 names) and `LARGE_FETCH`: 20–35% faster than `std::fs::read_dir`.
     /// Cloud files come with their states (`shown`).
     pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
         let pattern = wide(&dir.join("*"));
@@ -1170,7 +1170,7 @@ mod win {
         }
     }
 
-    /// Metadata without opening the file (GetFileAttributesExW), so it's cheap and never triggers a cloud download.
+    /// Metadata without opening the file (`GetFileAttributesExW`), so it's cheap and never triggers a cloud download.
     pub fn stat(path: &Path) -> Option<Entry> {
         stat_sized(path).map(|(entry, _)| entry)
     }

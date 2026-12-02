@@ -85,7 +85,7 @@ pub struct AppState {
     pub usage: Lanes,
 }
 
-/// Writes a temp file next to `path` and swaps it in (ReplaceFileW keeps the original's attributes,
+/// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write.
 pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {

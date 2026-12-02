@@ -119,7 +119,7 @@ pub fn recolor(labels: &[Label], at: usize, color: u32) -> Vec<Label> {
 }
 
 /// A new label at the end: "New label" (with a number while one is called that), in the first color of the
-/// palette no label has. Refused at [MAX_LABELS].
+/// palette no label has. Refused at [`MAX_LABELS`].
 pub fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
     if labels.len() >= MAX_LABELS {
         return Err(t!("32 labels at most"));
@@ -169,7 +169,7 @@ pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 // ---- What the PC knows of the last import -------------------------------------------------------------------
 
 /// What the Marks section asks of the PC: the last import that can be taken back, and taking it back. Tests give
-/// the section a fake (the real one is [CoreSource]).
+/// the section a fake (the real one is [`CoreSource`]).
 pub trait Source: Send + Sync {
     /// The last import whose journal is still kept.
     fn last_import(&self) -> Fut<Option<LastImport>>;

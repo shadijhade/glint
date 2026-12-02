@@ -57,7 +57,7 @@ pub struct TimelineReport {
     pub total_bytes_changed: u64,
     pub total_files_changed: usize,
     pub files_scanned: usize,
-    /// It stopped at MAX_SCAN_FILES: the folder has more files than it looked at.
+    /// It stopped at `MAX_SCAN_FILES`: the folder has more files than it looked at.
     pub stopped_early: bool,
     pub elapsed_ms: f64,
 }

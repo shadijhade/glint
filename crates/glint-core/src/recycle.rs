@@ -2,7 +2,7 @@
 //! for it): what's in it, every drive's, as the shell lists it, each item with the name it had, the
 //! folder it was deleted from, when, and its size (a folder's, everything in it), from the `$I` record
 //! Windows keeps next to its `$R` file. Emptying it asks first, as File Explorer does. Restoring and
-//! deleting for good are file operations on each item's `$R` path (shell/file_op.rs).
+//! deleting for good are file operations on each item's `$R` path (`shell/file_op.rs`).
 
 use crate::fsx::{self, Entry};
 use crate::host::async_runtime::spawn_blocking;

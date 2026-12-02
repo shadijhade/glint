@@ -1,4 +1,4 @@
-//! UnRAR, RARLAB's own C++ library, through unrar_sys. Only the worker process calls it (worker.rs).
+//! UnRAR, RARLAB's own C++ library, through `unrar_sys`. Only the worker process calls it (worker.rs).
 //!
 //! It only ever runs in test mode: it decompresses and checks each file and hands the bytes to a callback, and never
 //! writes a file or makes a link itself.
@@ -12,7 +12,7 @@ extern crate unrar_sys;
 use unrar_sys as codes;
 
 /// UnRAR's DLL interface as its dll.hpp (UnRAR 7.1) declares it. Its structs are byte-packed
-/// (`#pragma pack(1)`), which unrar_sys's own aren't: every field after the first pointer lands 4
+/// (`#pragma pack(1)`), which `unrar_sys`'s own aren't: every field after the first pointer lands 4
 /// bytes off there, and UnRAR then writes through a pointer half made of another field.
 #[allow(non_snake_case)]
 mod ffi {
@@ -233,7 +233,7 @@ struct Opened<'a> {
     flags: u32,
     /// The feed UnRAR's callback was given the address of: a leaked box, taken back once the archive is closed.
     feed: *mut Feed<'a>,
-    /// Room for a long name (UnRAR 7's FileNameEx) and a link's target.
+    /// Room for a long name (UnRAR 7's `FileNameEx`) and a link's target.
     name: Vec<u16>,
     target: Vec<u16>,
 }

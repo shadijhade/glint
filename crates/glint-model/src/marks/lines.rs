@@ -159,7 +159,7 @@ fn version_in(line: &str, key: &str) -> Option<u32> {
     Some(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// Item lines read, the later of two for the same item standing; lines past max_lines are refused.
+/// Item lines read, the later of two for the same item standing; lines past `max_lines` are refused.
 fn read_items<'a>(
     lines: impl Iterator<Item = &'a str>,
     kind: Kind,

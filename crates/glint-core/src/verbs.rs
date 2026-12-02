@@ -110,7 +110,7 @@ mod imp {
 
     /// The app's verbs: where they go and what they run.
     pub(super) struct Verbs {
-        /// Under HKEY_CURRENT_USER: Software\Classes, or a scratch key in tests.
+        /// Under `HKEY_CURRENT_USER`: Software\Classes, or a scratch key in tests.
         pub classes: String,
         /// The verb's key: the app's name, so a test build's own name keeps its verbs apart.
         pub name: String,
@@ -382,7 +382,7 @@ mod imp {
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
 
-    /// The registry under HKEY_CURRENT_USER, by path.
+    /// The registry under `HKEY_CURRENT_USER`, by path.
     pub(crate) mod reg {
         use std::io;
         use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
@@ -649,7 +649,7 @@ mod imp {
         use windows::Win32::System::Registry::REG_EXPAND_SZ;
 
         /// How many tests hold a `Scratch`: the last one out removes Software\GlintTests, and one that
-        /// starts meanwhile waits, so the key isn't deleted under a test making its own (ERROR_KEY_DELETED).
+        /// starts meanwhile waits, so the key isn't deleted under a test making its own (`ERROR_KEY_DELETED`).
         static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
 
         /// A scratch HKCU\Software\GlintTests\… standing in for Software\Classes, removed afterwards.

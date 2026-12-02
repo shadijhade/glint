@@ -3,7 +3,7 @@
 //! checked after copying when asked (each copy read back from the disk and compared with its original,
 //! by BLAKE3). A name that's taken asks: replace it, skip it, or keep both (for the rest too). A move
 //! within a drive is a rename; across drives, a copy whose originals go only once all of an item is
-//! copied (and checked). Glint's own engine (CopyFileEx), for what Windows' copy dialog doesn't do;
+//! copied (and checked). Glint's own engine (`CopyFileEx`), for what Windows' copy dialog doesn't do;
 //! Windows' own stays for every other copy.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -926,8 +926,8 @@ impl Drop for Copies {
     }
 }
 
-/// Whether every source is on `dest`'s volume and that volume clones blocks (ReFS, a Dev Drive). CopyFileEx
-/// clones inside Windows itself there on current Windows 11 (the queue passes no flag but COPY_FILE_COPY_SYMLINK,
+/// Whether every source is on `dest`'s volume and that volume clones blocks (ReFS, a Dev Drive). `CopyFileEx`
+/// clones inside Windows itself there on current Windows 11 (the queue passes no flag but `COPY_FILE_COPY_SYMLINK`,
 /// so nothing turns that off), and a clone shares the original's space.
 fn clones_blocks(sources: &[String], dest: &Path) -> bool {
     !sources.is_empty()
@@ -1057,7 +1057,7 @@ const SMALL_WORKERS: usize = 8;
 #[cfg(test)]
 static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Copies one small file with Windows' CopyFileEx, without progress (its streams, attributes and dates
+/// Copies one small file with Windows' `CopyFileEx`, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).
 fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
@@ -1143,7 +1143,7 @@ unsafe extern "system" fn progress(
     }
 }
 
-/// Copies one file with Windows' CopyFileEx (its streams, attributes and dates go too; a link is copied
+/// Copies one file with Windows' `CopyFileEx` (its streams, attributes and dates go too; a link is copied
 /// as the link).
 fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), FileError> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;

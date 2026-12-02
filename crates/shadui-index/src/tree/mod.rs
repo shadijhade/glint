@@ -27,7 +27,7 @@ const REACHED_KEPT: usize = 4096;
 /// The root folder's MFT record.
 pub const ROOT: u32 = 5;
 
-/// Records below this are NTFS's own metadata ($MFT, $LogFile, $Extend…), except the root.
+/// Records below this are NTFS's own metadata ($MFT, $`LogFile`, $Extend…), except the root.
 pub const FIRST_USER_RECORD: u32 = 16;
 
 /// Deeper chains than this can only come from corruption (a cycle); NTFS paths stop far sooner.
@@ -40,7 +40,7 @@ pub const REC_DIR: u16 = 2;
 /// The biggest size a record holds, 256 TiB: a file or a folder's total beyond it stays there.
 pub const MAX_SIZE: u64 = (1 << 48) - 1;
 
-/// The FILE_ATTRIBUTE_* bits a record keeps: the two above them (which Windows doesn't use) are its
+/// The `FILE_ATTRIBUTE`_* bits a record keeps: the two above them (which Windows doesn't use) are its
 /// flags.
 const ATTRS: u32 = (1 << 30) - 1;
 
@@ -60,7 +60,7 @@ pub struct Rec {
     size_seq: u64,
     /// Last write time as a FILETIME (100 ns ticks since 1601).
     pub modified: i64,
-    /// FILE_ATTRIBUTE_* bits, and the flags in the top two.
+    /// `FILE_ATTRIBUTE`_* bits, and the flags in the top two.
     attrs_flags: u32,
     /// The record's first name, NONE when it has none.
     pub first_link: u32,
@@ -111,14 +111,14 @@ impl Rec {
     pub fn set_seq(&mut self, seq: u16) {
         self.size_seq = self.size_seq & MAX_SIZE | (seq as u64) << 48;
     }
-    /// FILE_ATTRIBUTE_* bits; folders always carry FILE_ATTRIBUTE_DIRECTORY.
+    /// `FILE_ATTRIBUTE`_* bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
     pub fn attrs(&self) -> u32 {
         self.attrs_flags & ATTRS
     }
     pub fn set_attrs(&mut self, attrs: u32) {
         self.attrs_flags = self.attrs_flags & !ATTRS | attrs & ATTRS;
     }
-    /// REC_USED and REC_DIR.
+    /// `REC_USED` and `REC_DIR`.
     pub fn flags(&self) -> u16 {
         (self.attrs_flags >> 30) as u16
     }
@@ -721,7 +721,7 @@ impl Tree {
         }
     }
 
-    /// Depth below the root of every folder that's reachable from it (u32::MAX for the rest).
+    /// Depth below the root of every folder that's reachable from it (`u32::MAX` for the rest).
     fn depths(&self) -> Vec<u32> {
         const UNKNOWN: u32 = u32::MAX - 1;
         let mut depths = vec![u32::MAX; self.recs.len()];

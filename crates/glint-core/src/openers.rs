@@ -27,7 +27,7 @@ pub struct Opener {
 }
 
 /// What Glint looks for: an id, a name, whether it's a terminal, where installers put its program
-/// (below %LOCALAPPDATA% or %ProgramFiles%), and its file name on the PATH ("" for none).
+/// (below %LOCALAPPDATA% or %`ProgramFiles`%), and its file name on the PATH ("" for none).
 const KNOWN: &[(&str, &str, bool, &[&str], &str)] = &[
     (
         "vscode",

@@ -333,7 +333,7 @@ pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
 /// A test of one entry.
 pub type EntryTest<'a> = Box<dyn Fn(&FileEntry) -> bool + 'a>;
 
-/// A filter term (ext:, size:, dm:, file:, folder:) as the index and fd read it (shadui_index::query::parse), for
+/// A filter term (ext:, size:, dm:, file:, folder:) as the index and fd read it (`shadui_index::query::parse`), for
 /// what's on screen; `None` for a name term. One that doesn't read right matches nothing here (the search says
 /// what's wrong with it). A property filter (width:, taken:...) asks what the file says (`facts`, `None` until it's
 /// read): without them it's left to the search.

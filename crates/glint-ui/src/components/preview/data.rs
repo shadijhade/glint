@@ -229,7 +229,7 @@ pub fn key_text(key: &str) -> String {
     }
 }
 
-/// The rows to show for `values` with `open` containers open: json_tree's rows, each made ready to draw.
+/// The rows to show for `values` with `open` containers open: `json_tree`'s rows, each made ready to draw.
 fn build_rows(values: &[JsonValue], open: &HashMap<String, usize>) -> Vec<Row> {
     let mut counters: Vec<usize> = vec![0, 0];
     let mut chain: Vec<usize> = Vec::new();

@@ -11,7 +11,7 @@
 //! - **Main-thread jobs** (`app.run_on_main_thread(job)`) do *not* run inside GPUI's executor, because some
 //!   of them open modal Win32 loops (the shell menu, drag-out) and a modal loop inside a GPUI callback
 //!   re-enters GPUI while it is borrowed. The UI thread owns a hidden message-only window; the hook posts
-//!   each job to it (`PostMessageW`, the boxed job in `LPARAM`) and that window's own WndProc runs it, from
+//!   each job to it (`PostMessageW`, the boxed job in `LPARAM`) and that window's own `WndProc` runs it, from
 //!   whichever message pump is running. Call [`post_to_ui`] to do the same from UI code.
 //! - **Windows**: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
 //!   `window("main")` and shell dialogs' owner HWND keep working.

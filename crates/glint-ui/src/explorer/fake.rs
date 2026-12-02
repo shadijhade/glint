@@ -687,7 +687,7 @@ impl FakeDisk {
 
     // ---- Menu actions ------------------------------------------------------------------------------------
 
-    /// The next call of this kind fails with `message`: "reveal", "forget_recent",
+    /// The next call of this kind fails with `message`: "reveal", "`forget_recent`",
     /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
     pub fn fail_action(&self, kind: &'static str, message: &str) {
         self.state.borrow_mut().act.fail.insert(kind, message.to_string());

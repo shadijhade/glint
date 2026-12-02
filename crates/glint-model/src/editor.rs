@@ -2,7 +2,7 @@
 //!
 //! Editors take a line in their own ways (`code --goto file:12`, `notepad++ -n12 file`, `vim +12 file`), so the
 //! ones that are known are told by the program's name. An editor not known is given the file alone, which opens
-//! it at its top: a made-up "file:12" would be a file that isn't there.
+//! it at its top: a made-up "<file:12>" would be a file that isn't there.
 
 use crate::paths::base_name;
 

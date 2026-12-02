@@ -1,4 +1,4 @@
-//! Copy, move, delete and rename through IFileOperation, and what became of each item.
+//! Copy, move, delete and rename through `IFileOperation`, and what became of each item.
 
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;

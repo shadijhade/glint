@@ -11,7 +11,7 @@ pub const ROOT: u32 = 0;
 /// A folder no entry of the archive stands for: it's only on the way to the entries in it.
 pub const NO_ITEM: u32 = u32::MAX;
 
-/// Attribute bits on entries inside an archive. Windows' own FILE_ATTRIBUTE_ENCRYPTED marks a
+/// Attribute bits on entries inside an archive. Windows' own `FILE_ATTRIBUTE_ENCRYPTED` marks a
 /// password-protected entry; the two high bits aren't Windows attributes (it doesn't use them).
 pub const ENCRYPTED: u32 = 0x4000;
 /// Every entry of an archive: it's read-only, and opening it means extracting it.
@@ -32,7 +32,7 @@ pub struct Item {
     pub size: u64,
     /// Milliseconds since the Unix epoch; 0 when unknown.
     pub modified: i64,
-    /// FILE_ATTRIBUTE_* bits (only `KEPT_ATTRIBUTES` count), plus `ENCRYPTED` or `UNREADABLE`.
+    /// `FILE_ATTRIBUTE`_* bits (only `KEPT_ATTRIBUTES` count), plus `ENCRYPTED` or `UNREADABLE`.
     pub attrs: u32,
 }
 

@@ -231,7 +231,7 @@ mod imp {
     }
 
     /// The extensions File Explorer's New menu lists: its own list, or (before File Explorer has made
-    /// one) every file type with a ShellNew key.
+    /// one) every file type with a `ShellNew` key.
     fn listed() -> Vec<String> {
         if let Some((_, data)) = value(HKEY_CURRENT_USER, EXPLORER_LIST, "Classes") {
             let names: Vec<String> = utf16(&data)
@@ -288,8 +288,8 @@ mod imp {
         how: How,
     }
 
-    /// A template named in a ShellNew key: as it is when it's a full path, else in this account's
-    /// Templates folder, all accounts', or Windows' ShellNew folder.
+    /// A template named in a `ShellNew` key: as it is when it's a full path, else in this account's
+    /// Templates folder, all accounts', or Windows' `ShellNew` folder.
     fn template(file: &str) -> Option<PathBuf> {
         let named = Path::new(file);
         if named.is_absolute() {
@@ -311,7 +311,7 @@ mod imp {
             .find(|p| p.is_file())
     }
 
-    /// What a file type's ShellNew key says; None for a kind a COM handler makes, or one whose template is gone.
+    /// What a file type's `ShellNew` key says; None for a kind a COM handler makes, or one whose template is gone.
     fn entry(ext: &str) -> Option<Entry> {
         let key = shell_new(ext)?;
         let get = |name: &str| value(HKEY_CLASSES_ROOT, &key, name);
@@ -372,8 +372,8 @@ mod imp {
     /// A bitmap's pixels, top-down 32-bit BGRA.
     ///
     /// # Safety
-    /// `bitmap` must be a bitmap that stays valid for the call, and `w` by `h` its size in pixels, small enough that `w
-    /// * h * 4` doesn't overflow (an icon's is 256 by 256 at most).
+    /// `bitmap` must be a bitmap that stays valid for the call, and `w` by `h` its size in pixels, small enough
+    /// that `w * h * 4` doesn't overflow (an icon's is 256 by 256 at most).
     unsafe fn pixels(bitmap: HBITMAP, w: usize, h: usize) -> Option<Vec<u8>> {
         // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
         // `info` asks GetDIBits for.

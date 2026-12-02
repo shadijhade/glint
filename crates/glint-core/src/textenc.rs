@@ -1,7 +1,7 @@
 //! Text in whatever encoding it was saved in. UTF-8 and UTF-16 (by their byte order marks, or UTF-16's
 //! zero bytes) are read as they are; anything else is an older encoding, which Firefox's detector
 //! (chardetng) guesses, with this PC's own code page as the hint (Arabic Windows-1256 on an Arabic
-//! Windows, Cyrillic on a Russian one), and encoding_rs decodes. Convert to UTF-8 rewrites such files.
+//! Windows, Cyrillic on a Russian one), and `encoding_rs` decodes. Convert to UTF-8 rewrites such files.
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx;
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Text, and what it was read as.
 pub struct Decoded {
     pub text: String,
-    /// encoding_rs's name ("UTF-8", "UTF-16LE", "windows-1256"…).
+    /// `encoding_rs`'s name ("UTF-8", "UTF-16LE", "windows-1256"…).
     pub encoding: &'static str,
     /// Whether the encoding was guessed (an older one, without a mark to say so).
     pub guessed: bool,

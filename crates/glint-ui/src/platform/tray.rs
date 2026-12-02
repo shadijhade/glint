@@ -4,12 +4,12 @@
 //! its own; this module only says when to show it):
 //!
 //! - [`set_tray`]: the tray icon and its menu (`Shell_NotifyIconW` + a hidden window).
-//! - [`parse`], [`set_hotkey`]: the global shortcut (RegisterHotKey).
+//! - [`parse`], [`set_hotkey`]: the global shortcut (`RegisterHotKey`).
 //! - [`configure`]: both, as Settings → Quick search has them.
 //! - [`keep_running`] / [`set_keep_running`]: whether closing the main window hides it in the tray.
-//! - [`set_start_with_windows`] (Run key or StartupTask).
+//! - [`set_start_with_windows`] (Run key or `StartupTask`).
 //!
-//! **Threads.** [`init`] makes a hidden window on the calling (UI) thread. Its own WndProc handles the tray's
+//! **Threads.** [`init`] makes a hidden window on the calling (UI) thread. Its own `WndProc` handles the tray's
 //! callback message and shows the menu with `TrackPopupMenu`, so that modal loop runs from the message pump and
 //! never inside a GPUI callback. The hotkey lives on a thread of its own (Windows sends `WM_HOTKEY` to the
 //! thread that registered it); that thread only posts a message to the hidden window, so every callback
@@ -300,7 +300,7 @@ fn remove_icon() {
 }
 
 /// The menu at `at`: Open Glint, Quick search, Quit Glint. The modal `TrackPopupMenu` runs here, in our
-/// WndProc, from the message pump.
+/// `WndProc`, from the message pump.
 fn show_menu(window: HWND, at: POINT) {
     // SAFETY: a menu made, shown and destroyed on this thread; the strings outlive the calls that copy them.
     unsafe {
@@ -374,7 +374,7 @@ pub fn set_keep_running(on: bool) {
 type Listener = (u32, std::thread::JoinHandle<()>);
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
-/// "Ctrl+Alt+Space" as RegisterHotKey's modifiers and virtual key. A key alone is refused (it would be swallowed
+/// "Ctrl+Alt+Space" as `RegisterHotKey`'s modifiers and virtual key. A key alone is refused (it would be swallowed
 /// everywhere). Letters, digits, Space and F1 to F12; modifiers Ctrl, Alt, Shift and Win.
 pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
     let (mut modifiers, mut key) = (0, None);
@@ -486,7 +486,7 @@ pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), String> 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// The Run value's name (the app's name, which the uninstallers expect to take out).
 const RUN_NAME: &str = "Glint";
-/// The Store package's startup task (AppxManifest), which starts Glint with --tray.
+/// The Store package's startup task (`AppxManifest`), which starts Glint with --tray.
 const STARTUP_TASK: &str = "GlintTray";
 
 /// Starts Glint in the tray when this user signs in, or stops doing so. The Microsoft Store copy uses its
@@ -532,7 +532,7 @@ fn win32(error: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
     }
 }
 
-/// Writes a string value under HKEY_CURRENT_USER\`key` (making the key if needed).
+/// Writes a string value under `key` in `HKEY_CURRENT_USER` (making the key if needed).
 fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
     let data: Vec<u8> = command
         .encode_utf16()

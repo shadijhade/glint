@@ -172,7 +172,7 @@ mod imp {
         Ok(stand.told.borrow_mut().take())
     }
 
-    /// This thread's messages, until WM_QUIT: the shell's calls to the stand-in come through them.
+    /// This thread's messages, until `WM_QUIT`: the shell's calls to the stand-in come through them.
     fn pump() {
         let mut message = MSG::default();
         // SAFETY: the message loop of the thread that owns the window; ends on WM_QUIT (0) or an error (-1).

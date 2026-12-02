@@ -62,7 +62,7 @@ pub enum Request {
     /// Every label and tag on the indexed drives with how many items have it, and how many items have a
     /// comment (Marks). A service from before closes the pipe on it.
     Marks,
-    /// The marked items right inside a folder: their names and marks, never a comment's text (MarksIn). A
+    /// The marked items right inside a folder: their names and marks, never a comment's text (`MarksIn`). A
     /// service from before closes the pipe on it.
     MarksIn {
         path: String,
@@ -153,7 +153,7 @@ pub struct UsageRequest {
     /// count in their folders' sizes.
     pub max_items: u32,
     /// What grew since then (Unix ms): each item's size at the daily mark closest to it comes too
-    /// (FRAME_GROWTH). A service from before marks leaves it out.
+    /// (`FRAME_GROWTH`). A service from before marks leaves it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<i64>,
 }
@@ -291,7 +291,7 @@ pub struct UsageMap {
 /// One item of a disk-usage map. The folder mapped comes first; each item's folder comes before it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UsageNode {
-    /// Where the folder it's in is in the map; NO_PARENT for the folder mapped.
+    /// Where the folder it's in is in the map; `NO_PARENT` for the folder mapped.
     pub parent: u32,
     pub name: String,
     pub dir: bool,

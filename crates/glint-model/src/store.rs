@@ -588,7 +588,7 @@ pub struct FolderViewPatch {
     pub view: Option<ViewMode>,
 }
 
-/// A name search kept in the sidebar: what was typed, and the folder it searches (THIS_PC: every drive).
+/// A name search kept in the sidebar: what was typed, and the folder it searches (`THIS_PC`: every drive).
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedSearch {

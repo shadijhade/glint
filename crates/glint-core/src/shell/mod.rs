@@ -1,4 +1,4 @@
-//! Windows shell integration: copy, move, delete and rename through IFileOperation (Explorer's own
+//! Windows shell integration: copy, move, delete and rename through `IFileOperation` (Explorer's own
 //! engine, so progress, conflicts, Recycle Bin and permission prompts behave exactly like Explorer),
 //! opening files as a double-click there does, the file clipboard shared with Explorer, Properties,
 //! Open with and the terminal.
