@@ -6,6 +6,7 @@
 
 use super::{Media, Origin, Signer, Text};
 use glint_model::aware::{Sums, SumsWant};
+use glint_model::num::usize_from_u64;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -129,7 +130,7 @@ pub fn text(path: &Path, stop: &AtomicBool) -> Option<Text> {
     let mut file = std::fs::File::open(path).ok()?;
     let cap = file
         .metadata()
-        .map_or(PIECE, |m| m.len().min(PIECE as u64).max(1) as usize);
+        .map_or(PIECE, |m| usize_from_u64(m.len().min(PIECE as u64).max(1)));
     let mut buf = vec![0u8; cap];
     let mut lines = 0u64;
     let mut last = None;
@@ -235,7 +236,7 @@ fn friendly_name(ext: &str) -> Option<String> {
 
     let dotted = HSTRING::from(format!(".{ext}"));
     let mut buf = [0u16; 260];
-    let mut len = buf.len() as u32;
+    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
     // SAFETY: `buf` holds `len` characters and outlives the call; the extension is a valid wide string.
     let asked = unsafe {
         AssocQueryStringW(

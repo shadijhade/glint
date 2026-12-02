@@ -367,7 +367,7 @@ fn change_words(change: &Change, n: usize) -> (String, SharedString) {
 
 /// Says what changed, with an Undo button that takes the step back as Ctrl+Z would.
 fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut App) {
-    let key = step.0 as usize;
+    let key = glint_model::num::usize_from_u64(step.0);
     let note = Notification::success(said)
         .id1::<MarksToast>(key)
         .action(move |_, _, _| {

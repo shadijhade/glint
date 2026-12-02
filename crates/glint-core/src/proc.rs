@@ -1,3 +1,4 @@
+use glint_model::num::size_u32;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Child, Command};
@@ -313,7 +314,7 @@ impl Job {
                 job.0,
                 JobObjectExtendedLimitInformation,
                 (&raw const info).cast(),
-                std::mem::size_of_val(&info) as u32,
+                size_u32::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>(),
             )?;
             Ok(job)
         }
@@ -335,7 +336,7 @@ impl Job {
                 job.0,
                 JobObjectExtendedLimitInformation,
                 (&raw const info).cast(),
-                std::mem::size_of_val(&info) as u32,
+                size_u32::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>(),
             )?;
             Ok(job)
         }

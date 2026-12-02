@@ -984,7 +984,7 @@ mod tests {
             names: vec![(make_ref(parent, 1), name.into())],
             ..Default::default()
         };
-        tree.set_record(29, &dir(EXTEND as u32, "$Deleted"));
+        tree.set_record(29, &dir(u32::try_from(EXTEND).unwrap(), "$Deleted"));
         tree.set_record(40, &dir(22, "Proj"));
         tree.set_record(41, &dir(40, "src"));
         let mut history = History::default();
@@ -1049,7 +1049,16 @@ mod tests {
         let tree = tree();
         let mut history = History::default();
         let records: Vec<UsnRecord> = (0..60)
-            .map(|i| r(1_000 + i * 100, 200 + i as u32, 23, DELETE, FILE, &format!("f{i}.bin")))
+            .map(|i| {
+                r(
+                    1_000 + i * 100,
+                    200 + u32::try_from(i).unwrap(),
+                    23,
+                    DELETE,
+                    FILE,
+                    &format!("f{i}.bin"),
+                )
+            })
             .collect();
         feed(&mut history, &tree, &records);
         assert_eq!(history.len(), 51);

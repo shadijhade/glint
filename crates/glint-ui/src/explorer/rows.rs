@@ -248,9 +248,9 @@ impl Rows {
             };
         };
         match groups.lines.get(line).copied() {
-            Some(at) if at >= 0 => Line::Row(at as usize),
+            Some(at) if at >= 0 => Line::Row(at.unsigned_abs() as usize),
             Some(at) if at > HIT_BASE => {
-                let index = (-at - 1) as usize;
+                let index = at.unsigned_abs() as usize - 1;
                 groups
                     .headers
                     .get(index)
@@ -258,7 +258,7 @@ impl Rows {
             }
             Some(at) => groups
                 .hit_lines
-                .get((HIT_BASE - at) as usize)
+                .get((HIT_BASE - at).unsigned_abs() as usize)
                 .map_or(Line::Blank, |hit| Line::Hit(*hit)),
             None => Line::Blank,
         }
@@ -631,9 +631,9 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
         headers.clone_from(&layout.headers);
         for &at in &layout.lines {
             if at >= 0 {
-                slots.push(Slot::Row(at as usize));
+                slots.push(Slot::Row(at.unsigned_abs() as usize));
             } else if at > HIT_BASE {
-                slots.push(Slot::Header((-at - 1) as usize));
+                slots.push(Slot::Header(at.unsigned_abs() as usize - 1));
             }
         }
     } else {
@@ -1306,7 +1306,7 @@ mod tests {
             seed ^= seed << 13;
             seed ^= seed >> 7;
             seed ^= seed << 17;
-            (seed % n as u64) as usize
+            glint_model::num::usize_from_u64(seed % n as u64)
         };
         let parts = [
             "amd64_microsoft-windows-",
@@ -1354,7 +1354,7 @@ mod tests {
                 if i % 5 == 0 {
                     folder(name)
                 } else {
-                    file(name, (i % 7) as u64, (i % 11) as i64)
+                    file(name, (i % 7) as u64, i64::try_from(i % 11).unwrap())
                 }
             })
             .collect()

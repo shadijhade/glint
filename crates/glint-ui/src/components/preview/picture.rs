@@ -68,14 +68,14 @@ pub fn release_retired(window: &mut Window) {
 /// instead of thousands of per-cell `paint_quad` calls.
 fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
     const TILE: u32 = 256;
-    const CELL_PX: u32 = CHECK as u32;
+    let cell_px = glint_model::num::saturating_u32(CHECK);
     let c = gpui_kit::Rgba::from(checks);
     // Straight-alpha BGRA matching GPUI's RenderImage pixel format.
     let on = [
-        (c.b.clamp(0., 1.) * 255.).round() as u8,
-        (c.g.clamp(0., 1.) * 255.).round() as u8,
-        (c.r.clamp(0., 1.) * 255.).round() as u8,
-        (c.a.clamp(0., 1.) * 255.).round() as u8,
+        glint_model::num::saturating_u8((c.b.clamp(0., 1.) * 255.).round()),
+        glint_model::num::saturating_u8((c.g.clamp(0., 1.) * 255.).round()),
+        glint_model::num::saturating_u8((c.r.clamp(0., 1.) * 255.).round()),
+        glint_model::num::saturating_u8((c.a.clamp(0., 1.) * 255.).round()),
     ];
     thread_local! {
         static TILE_CACHE: RefCell<Option<([u8; 4], Arc<RenderImage>)>> = const { RefCell::new(None) };
@@ -89,10 +89,10 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
         }
         let mut buf = vec![0u8; (TILE * TILE * 4) as usize];
         for y in 0..TILE {
-            let row = y / CELL_PX;
+            let row = y / cell_px;
             let row_off = (y * TILE * 4) as usize;
             for x in 0..TILE {
-                if (row + x / CELL_PX).is_multiple_of(2) {
+                if (row + x / cell_px).is_multiple_of(2) {
                     let off = row_off + (x * 4) as usize;
                     buf[off..off + 4].copy_from_slice(&on);
                 }
@@ -436,13 +436,15 @@ impl PictureView {
         if w == 0 || h == 0 {
             return None;
         }
-        let px_x = ((rel_x * ready.width as f32).floor() as i64).clamp(0, w - 1);
-        let px_y = ((rel_y * ready.height as f32).floor() as i64).clamp(0, h - 1);
+        let px_x = glint_model::num::saturating_i64((rel_x * ready.width as f32).floor()).clamp(0, w - 1);
+        let px_y = glint_model::num::saturating_i64((rel_y * ready.height as f32).floor()).clamp(0, h - 1);
         let at_pixel = |x: i64, y: i64| -> u32 {
             if x < 0 || y < 0 || x >= w || y >= h {
                 return 0;
             }
-            let i = ((y * w + x) * 4) as usize;
+            let Ok(i) = usize::try_from((y * w + x) * 4) else {
+                return 0;
+            };
             // GPUI keeps pictures as BGRA.
             match bytes.get(i..i + 3) {
                 Some([b, g, r]) => u32::from(*r) << 16 | u32::from(*g) << 8 | u32::from(*b),
@@ -720,8 +722,8 @@ impl Render for PictureView {
                 Backdrop::Checks => {
                     let tile_img = checker_tile(checks);
                     let tile_px = px(256.);
-                    let cols = (f32::from(bounds.size.width) / 256.).ceil() as i32;
-                    let rows = (f32::from(bounds.size.height) / 256.).ceil() as i32;
+                    let cols = glint_model::num::saturating_i32((f32::from(bounds.size.width) / 256.).ceil());
+                    let rows = glint_model::num::saturating_i32((f32::from(bounds.size.height) / 256.).ceil());
                     for row in 0..rows {
                         for col in 0..cols {
                             let tile_bounds = Bounds {
@@ -837,9 +839,9 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
     let lens = canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
-            let n = 2 * RADIUS + 1;
+            let n = usize::try_from(2 * RADIUS + 1).unwrap_or(1);
             for (i, color) in cells.iter().enumerate() {
-                let (x, y) = ((i as i32 % n) as f32, (i as i32 / n) as f32);
+                let (x, y) = ((i % n) as f32, (i / n) as f32);
                 let cell = Bounds {
                     origin: point(bounds.origin.x + px(x * CELL), bounds.origin.y + px(y * CELL)),
                     size: size(px(CELL), px(CELL)),

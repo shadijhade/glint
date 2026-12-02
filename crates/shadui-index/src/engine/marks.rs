@@ -1,6 +1,7 @@
 //! The files a drive's marks are kept in, beside its snapshot.
 
 use crate::le;
+use crate::num;
 use crate::tree::Marked;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -22,7 +23,7 @@ pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> 
         for text in [&marked.label, &marked.tags, &marked.comment] {
             // The three kinds of text are far below 64 KB (a label 256 bytes, tags 64 lines, a comment 4 KB).
             let text = &text.as_bytes()[..text.len().min(MARKS_FIELD_MAX)];
-            out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            out.extend_from_slice(&num::index_u32(text.len()).to_le_bytes());
             out.extend_from_slice(text);
         }
     }

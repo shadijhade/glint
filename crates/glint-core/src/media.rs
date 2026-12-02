@@ -6,6 +6,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
+use glint_model::num::{saturating_i64, saturating_u64};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use shadui_index::query::{Prop, Taken};
@@ -61,7 +62,7 @@ const RAW: &[&str] = &[
 /// Returns `(taken_ms, gps_lat_lon)` from a photo or video's EXIF/container metadata.
 pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
     match picture_or_video(path) {
-        Some(d) => (d.taken.map(|ms| ms as i64), d.place),
+        Some(d) => (d.taken.map(saturating_i64), d.place),
         None => (None, None),
     }
 }
@@ -426,7 +427,7 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
 
 /// 3:07, or 1:02:03 past an hour.
 fn duration(seconds: f64) -> String {
-    let s = seconds.round() as u64;
+    let s = saturating_u64(seconds.round());
     if s >= 3600 {
         format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
     } else {
@@ -588,7 +589,7 @@ fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
     match prop {
         Prop::Width(range) => facts.width.is_some_and(|w| range.holds(w.into())),
         Prop::Height(range) => facts.height.is_some_and(|h| range.holds(h.into())),
-        Prop::Duration(range) => facts.duration.is_some_and(|s| range.holds(s as u64)),
+        Prop::Duration(range) => facts.duration.is_some_and(|s| range.holds(saturating_u64(s))),
         Prop::Camera(wanted) => text(&facts.camera, wanted),
         Prop::Artist(wanted) => text(&facts.artist, wanted),
         Prop::Album(wanted) => text(&facts.album, wanted),

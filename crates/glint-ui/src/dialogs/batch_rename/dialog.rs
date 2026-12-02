@@ -890,7 +890,7 @@ pub(super) fn whole_number(text: &str, fallback: i64) -> i64 {
         return n;
     }
     match text.parse::<f64>() {
-        Ok(f) if f.is_finite() && f.abs() < 9.0e15 => f.trunc() as i64,
+        Ok(f) if f.is_finite() && f.abs() < 9.0e15 => glint_model::num::saturating_i64(f.trunc()),
         _ => fallback,
     }
 }

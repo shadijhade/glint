@@ -21,7 +21,9 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, state};
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{
+    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowRect, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
@@ -250,7 +252,7 @@ fn center(hwnd: HWND) {
         return;
     }
     let mut info = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
+        cbSize: glint_model::num::size_u32::<MONITORINFO>(),
         ..Default::default()
     };
     // SAFETY: `info` is a valid MONITORINFO with cbSize set.
@@ -277,7 +279,7 @@ fn round_corners(hwnd: HWND) {
             hwnd,
             DWMWA_WINDOW_CORNER_PREFERENCE,
             (&raw const preference).cast(),
-            size_of_val(&preference) as u32,
+            glint_model::num::size_u32::<DWM_WINDOW_CORNER_PREFERENCE>(),
         )
     };
 }

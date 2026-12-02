@@ -2,6 +2,7 @@
 
 use super::{Clip, ClipboardFiles, Done, Error, FileOp, Performed};
 use glint_model::cut::after_prefix;
+use glint_model::num::{saturating_u8, size_u32};
 use std::collections::HashSet;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
@@ -46,7 +47,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, w};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
-const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32 as i32;
+const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32.cast_signed();
 
 /// Visible top-level windows of this process.
 fn visible_windows() -> HashSet<isize> {
@@ -559,7 +560,7 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
 pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
     // CF_HDROP is a DROPFILES header followed by double-NUL-terminated UTF-16 paths.
     let header = DROPFILES {
-        pFiles: size_of::<DROPFILES>() as u32,
+        pFiles: size_u32::<DROPFILES>(),
         pt: POINT::default(),
         fNC: false.into(),
         fWide: true.into(),
@@ -804,7 +805,7 @@ pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
         }
         let file = HSTRING::from(path.as_os_str());
         let mut info = SHELLEXECUTEINFOW {
-            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            cbSize: size_u32::<SHELLEXECUTEINFOW>(),
             // The item's default action, as File Explorer runs it; what goes wrong comes back here.
             fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
             hwnd: hwnd(owner),
@@ -842,7 +843,7 @@ pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
         let file = HSTRING::from(path.as_os_str());
         let folder = HSTRING::from(path.parent().map(Path::as_os_str).unwrap_or_default());
         let mut info = SHELLEXECUTEINFOW {
-            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            cbSize: size_u32::<SHELLEXECUTEINFOW>(),
             fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
             hwnd: hwnd(owner),
             lpVerb: windows::core::w!("runas"),
@@ -968,21 +969,22 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
         let mut bm = BITMAP::default();
         if GetObjectW(
             HGDIOBJ(bitmap.0),
-            size_of::<BITMAP>() as i32,
+            size_u32::<BITMAP>().cast_signed(),
             Some((&raw mut bm).cast()),
         ) == 0
         {
             return None;
         }
-        let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
-        if w == 0 || h == 0 || w > 256 || h > 256 {
+        let (width, height) = (bm.bmWidth.unsigned_abs(), bm.bmHeight.unsigned_abs());
+        if width == 0 || height == 0 || width > 256 || height > 256 {
             return None;
         }
+        let (w, h) = (width as usize, height as usize);
         let mut info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: w as i32,
-                biHeight: -(h as i32),
+                biSize: size_u32::<BITMAPINFOHEADER>(),
+                biWidth: width.cast_signed(),
+                biHeight: -height.cast_signed(),
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -996,7 +998,7 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
             dc,
             bitmap,
             0,
-            h as u32,
+            height,
             Some(bgra.as_mut_ptr().cast()),
             &raw mut info,
             DIB_RGB_COLORS,
@@ -1018,9 +1020,9 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
         {
             for p in bgra.as_chunks_mut::<4>().0 {
                 let a = u32::from(p[3]);
-                p[0] = ((u32::from(p[0]) * a + 127) / 255) as u8;
-                p[1] = ((u32::from(p[1]) * a + 127) / 255) as u8;
-                p[2] = ((u32::from(p[2]) * a + 127) / 255) as u8;
+                p[0] = ((u32::from(p[0]) * a + 127) / 255).to_le_bytes()[0];
+                p[1] = ((u32::from(p[1]) * a + 127) / 255).to_le_bytes()[0];
+                p[2] = ((u32::from(p[2]) * a + 127) / 255).to_le_bytes()[0];
             }
         }
         Some((w, h, bgra))
@@ -1034,7 +1036,7 @@ unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
 /// Must be called on a thread where COM is initialized. The bitmap in what it returns is the caller's, to hand to a
 /// drag helper or to delete.
 unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
-    const SIDE: usize = 96;
+    const SIDE: i32 = 96;
     // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
     unsafe {
         let factory: IShellItemImageFactory =
@@ -1050,9 +1052,9 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
 
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: SIDE as i32,
-                biHeight: -(SIDE as i32),
+                biSize: size_u32::<BITMAPINFOHEADER>(),
+                biWidth: SIDE,
+                biHeight: -SIDE,
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -1069,14 +1071,12 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
             let _ = DeleteObject(HGDIOBJ(dib.0));
             return None;
         }
-        let canvas = std::slice::from_raw_parts_mut(bits.cast::<u8>(), SIDE * SIDE * 4);
-        draw_drag_card(canvas, SIDE, &icon, iw, ih, count);
+        let side = SIDE.cast_unsigned() as usize;
+        let canvas = std::slice::from_raw_parts_mut(bits.cast::<u8>(), side * side * 4);
+        draw_drag_card(canvas, side, &icon, iw, ih, count);
 
         Some(SHDRAGIMAGE {
-            sizeDragImage: SIZE {
-                cx: SIDE as i32,
-                cy: SIDE as i32,
-            },
+            sizeDragImage: SIZE { cx: SIDE, cy: SIDE },
             ptOffset: POINT { x: 44, y: 52 },
             hbmpDragImage: dib,
             crColorKey: COLORREF(0xFF00_FF00),
@@ -1121,10 +1121,10 @@ pub(super) fn draw_drag_card(canvas: &mut [u8], side: usize, icon: &[u8], iw: us
                 if dist <= 0.5 {
                     let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
                     let inner = (dist + 1.0).clamp(0.0, 1.0);
-                    let b = (f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner) as u8;
-                    let g = (f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner) as u8;
-                    let r = (f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner) as u8;
-                    let a = ((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov) as u8;
+                    let b = saturating_u8(f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner);
+                    let g = saturating_u8(f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner);
+                    let r = saturating_u8(f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner);
+                    let a = saturating_u8((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov);
                     blend(canvas, x, y, b, g, r, a);
                 }
             }
@@ -1287,7 +1287,7 @@ unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, w
             let popup = CreatePopupMenu()?;
             let _ = menu.QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
             let info = CMINVOKECOMMANDINFO {
-                cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
+                cbSize: size_u32::<CMINVOKECOMMANDINFO>(),
                 // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
                 fMask: if wait { SEE_MASK_NOASYNC } else { 0 },
                 hwnd: HWND(owner as _),
@@ -1358,7 +1358,7 @@ pub fn mounts_by_default(path: &Path) -> bool {
     };
     let ext = HSTRING::from(format!(".{}", ext.to_string_lossy()));
     let mut buf = [0u16; 128];
-    let mut len = buf.len() as u32;
+    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
     // SAFETY: `ext` is a NUL-terminated `HSTRING` that outlives the call; `buf` is 128 units long and `len` says
     // so.
     if unsafe {
@@ -1405,7 +1405,10 @@ pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Err
         // SAFETY: the call takes nothing and returns a bit mask.
         let added = unsafe { GetLogicalDrives() } & !before;
         if added != 0 && added.trailing_zeros() < 26 {
-            return Ok(Some(format!("{}:\\", (b'A' + added.trailing_zeros() as u8) as char)));
+            return Ok(Some(format!(
+                "{}:\\",
+                char::from(b'A' + added.trailing_zeros().to_le_bytes()[0])
+            )));
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -1546,7 +1549,7 @@ pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
                 encoder.FlushAsync()?.join()?;
                 drop(in_stream);
                 drop(file);
-                let size = out_stream.Size()? as u32;
+                let size = u32::try_from(out_stream.Size()?).map_err(|_| Error::OutOfMemory)?;
                 let reader = DataReader::CreateDataReader(&out_stream.GetInputStreamAt(0)?)?;
                 reader.LoadAsync(size)?.join()?;
                 let mut buf = vec![0u8; size as usize];

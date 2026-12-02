@@ -404,7 +404,7 @@ mod imp {
             if status.is_ok() {
                 Ok(())
             } else {
-                Err(io::Error::from_raw_os_error(status.0 as i32))
+                Err(io::Error::from_raw_os_error(status.0.cast_signed()))
             }
         }
 
@@ -588,7 +588,7 @@ mod imp {
                 lines.push(format!("[{relative}]"));
                 for i in 0.. {
                     let mut name = vec![0u16; 16384];
-                    let mut len = name.len() as u32;
+                    let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
                     // SAFETY: `key` is open; `name` is 16,384 units long, the longest a value's name can be, and `len`
                     // says so.
                     if unsafe {
@@ -614,7 +614,7 @@ mod imp {
                 let mut children = Vec::new();
                 for i in 0.. {
                     let mut name = [0u16; 256];
-                    let mut len = name.len() as u32;
+                    let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
                     // SAFETY: `key` is open; `name` is 256 units long, more than a key's name can be, and `len` says
                     // so.
                     if unsafe {

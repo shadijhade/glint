@@ -320,7 +320,7 @@ impl HexPreview {
         }
         self.chunks.insert(n, Chunk::Loading);
         let generation = self.generation;
-        let read = (self.source.bytes)(path.clone(), n * WINDOW, WINDOW as u32);
+        let read = (self.source.bytes)(path.clone(), n * WINDOW, u32::try_from(WINDOW).unwrap_or(u32::MAX));
         let task = cx.spawn(async move |this, cx| {
             let result = core_bridge::run(read).await.and_then(|inner| inner);
             this.update(cx, |this, cx| {
@@ -381,10 +381,10 @@ impl HexPreview {
         let Some(size) = self.size.filter(|&size| size > 0) else {
             return;
         };
-        let to = to.clamp(0, i128::from(size) - 1) as u64; // clamped into 0..size, which is a u64
+        let to = u64::try_from(to.clamp(0, i128::from(size) - 1)).unwrap_or_default(); // clamped into 0..size, which is a u64
         let before = self.base();
         self.at = Some(to);
-        let row = ((to - self.base()) / self.cols()) as usize; // a page holds PAGE_ROWS rows, which fit
+        let row = glint_model::num::usize_from_u64((to - self.base()) / self.cols()); // a page holds PAGE_ROWS rows, which fit
         if self.base() == before {
             self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         } else {
@@ -487,7 +487,7 @@ impl HexPreview {
         let from = i128::from(self.at.unwrap_or(0));
         let rows = (f32::from(self.measured.get().height) / (LINE.0 * f32::from(self.rem(cx)))).floor();
         let page = if rows.is_finite() && rows >= 1. {
-            rows as i128 - 1
+            i128::from(glint_model::num::saturating_i64(rows)) - 1
         } else {
             15
         }
@@ -633,14 +633,13 @@ impl HexPreview {
                 .into_any_element();
         };
         let from = usize::try_from(offset - n * WINDOW).unwrap_or(0).min(bytes.len());
-        let slice = bytes
-            .get(from..(from + cols as usize).min(bytes.len()))
-            .unwrap_or_default();
-        let text = row_text(offset, slice, cols as usize);
+        let width = glint_model::num::usize_from_u64(cols);
+        let slice = bytes.get(from..(from + width).min(bytes.len())).unwrap_or_default();
+        let text = row_text(offset, slice, width);
         let selected = self
             .at
             .filter(|&at| at >= offset && at < offset + slice.len() as u64)
-            .map(|at| (at - offset) as usize);
+            .map(|at| glint_model::num::usize_from_u64(at - offset));
         let label = format!(
             "{}: {}",
             text.offset,
@@ -723,7 +722,7 @@ impl Render for HexPreview {
         let cols = self.cols();
         let page_bytes = PAGE_ROWS * cols;
         let base = self.base();
-        let rows = (size - base).min(page_bytes).div_ceil(cols) as usize; // at most PAGE_ROWS
+        let rows = glint_model::num::usize_from_u64((size - base).min(page_bytes).div_ceil(cols)); // at most PAGE_ROWS
         let mono = theme::mono_font(cx);
 
         // The list's size decides how many bytes a row holds; a canvas under it measures that, and asks for
@@ -865,7 +864,7 @@ mod tests {
     }
 
     fn counting(i: u64) -> u8 {
-        (i % 256) as u8
+        i.to_le_bytes()[0]
     }
 
     fn open(cx: &mut TestAppContext, path: &str, source: HexSource) -> (Entity<HexPreview>, VisualTestContext) {

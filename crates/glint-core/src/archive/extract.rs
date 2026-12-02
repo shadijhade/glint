@@ -233,7 +233,7 @@ pub fn write_entry(
             )));
         }
         if modified > 0 {
-            let _ = file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(modified as u64));
+            let _ = file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(modified.cast_unsigned()));
         }
         drop(file);
         if read_only {

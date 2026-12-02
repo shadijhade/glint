@@ -10,6 +10,7 @@ use calamine::{
     Xlsx, XlsxError,
 };
 use glint_model::cut::Cut;
+use glint_model::num::saturating_i64;
 use std::fs::File;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
@@ -176,7 +177,7 @@ impl Cell {
 /// A number as a sheet shows it: whole ones without a point, others to 10 places without trailing zeros.
 pub(crate) fn number(f: f64) -> String {
     if f.fract() == 0.0 && f.abs() < 1e15 {
-        return format!("{}", f as i64);
+        return format!("{}", saturating_i64(f));
     }
     if f != 0.0 && (f.abs() < 1e-6 || f.abs() >= 1e15) {
         return format!("{f:e}");
@@ -188,7 +189,7 @@ pub(crate) fn number(f: f64) -> String {
 /// A date as 2026-10-23, a time as 14:05:00, both when both are there; a duration as hours.
 fn date(d: &ExcelDateTime) -> String {
     if d.is_duration() {
-        let seconds = (d.as_f64() * 86400.0).round() as i64;
+        let seconds = saturating_i64((d.as_f64() * 86400.0).round());
         return format!("{}:{:02}:{:02}", seconds / 3600, seconds % 3600 / 60, seconds % 60);
     }
     let (y, mo, da, h, mi, s, _) = d.to_ymd_hms_milli();
@@ -297,15 +298,16 @@ impl Grid {
         let mut rows = self.rows.into_iter();
         let names = match header.then(|| rows.next()).flatten() {
             Some(first) => (0..width)
-                .map(|c| {
+                .zip(self.start.1..)
+                .map(|(c, column)| {
                     first
                         .get(c)
                         .map(Cell::display)
                         .filter(|t| !t.is_empty())
-                        .unwrap_or_else(|| letters(self.start.1 + c as u32))
+                        .unwrap_or_else(|| letters(column))
                 })
                 .collect(),
-            None => (0..width).map(|c| letters(self.start.1 + c as u32)).collect(),
+            None => (self.start.1..).take(width).map(letters).collect(),
         };
         let rows = rows
             .take(self.limit)
@@ -434,12 +436,10 @@ impl Book {
                 let range = $book.worksheet_range(name).map_err($error)?;
                 let (rows, cols) = range.get_size();
                 let mut grid = Grid::new(range.start().unwrap_or((0, 0)), limit);
-                'cells: for (r, row) in range.rows().enumerate() {
-                    for (c, value) in row.iter().enumerate() {
-                        if !grid.put(
-                            (grid.start.0 + r as u32, grid.start.1 + c as u32),
-                            Value::from(value),
-                        ) {
+                let (first_row, first_column) = grid.start;
+                'cells: for (row, r) in range.rows().zip(first_row..) {
+                    for (value, c) in row.iter().zip(first_column..) {
+                        if !grid.put((r, c), Value::from(value)) {
                             break 'cells;
                         }
                     }
@@ -592,7 +592,7 @@ mod tests {
             .count();
         assert_eq!(kept, MAX_ROWS + 1);
         assert!(
-            grid.put((0, MAX_COLS as u32 + 5), Value::Int(1)),
+            grid.put((0, u32::try_from(MAX_COLS).unwrap() + 5), Value::Int(1)),
             "columns past the cap are skipped, not the end"
         );
     }

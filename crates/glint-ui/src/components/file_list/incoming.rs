@@ -17,6 +17,7 @@ use crate::drops;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use glint_model::file_lego::{LegoRecipe, classify_drop};
+use glint_model::num::saturating_usize;
 use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin};
 use std::time::{Duration, Instant};
 
@@ -71,7 +72,7 @@ impl FileList {
         let height = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
         let line = (f32::from(at.y - area.origin.y) + self.scroll_top()) / height;
         let row = if line >= 0. {
-            layout_rows::row_of_line(&tab.rows, line as usize)
+            layout_rows::row_of_line(&tab.rows, saturating_usize(line))
         } else {
             None
         };
@@ -98,7 +99,7 @@ impl FileList {
                 let line = (f32::from(at.y - area.origin.y) + self.scroll_top()) / height;
                 // A negative line is above the first row (the scroll's overshoot).
                 let row = if line >= 0. {
-                    layout_rows::row_of_line(&tab.rows, line as usize)
+                    layout_rows::row_of_line(&tab.rows, saturating_usize(line))
                 } else {
                     None
                 };

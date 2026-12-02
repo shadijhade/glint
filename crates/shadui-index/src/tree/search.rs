@@ -2,6 +2,7 @@
 
 use super::{FIRST_USER_RECORD, LINK_USED, MAX_DEPTH, NONE, REACHED_KEPT, ROOT, Rank, Search, Tree};
 use crate::growth::RecordHasher;
+use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
 use crate::query::{fold, is_hidden};
 use rayon::prelude::*;
@@ -217,7 +218,7 @@ impl Tree {
                             continue;
                         }
                     }
-                    let id = (chunk * CHUNK + i) as u32;
+                    let id = num::index_u32(chunk * CHUNK + i);
                     if !search.hidden && is_hidden(self.recs[link.rec as usize].attrs(), name) {
                         continue;
                     }

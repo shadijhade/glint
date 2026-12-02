@@ -159,7 +159,7 @@ fn run(options: &Options) -> Report {
         version: env!("CARGO_PKG_VERSION"),
         when: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as i64),
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
         cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
         threads: std::thread::available_parallelism().map_or(1, NonZero::get),
         runs: options.runs,

@@ -552,7 +552,7 @@ pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
 
 /// A song's or a video's length: "3:05", "1:02:03".
 pub fn clock_time(seconds: f64) -> String {
-    let seconds = seconds.round() as u64;
+    let seconds = crate::num::saturating_u64(seconds.round());
     let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     if h > 0 {
         format!("{h}:{m:02}:{s:02}")

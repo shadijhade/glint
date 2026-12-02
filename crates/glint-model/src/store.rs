@@ -1431,7 +1431,11 @@ mod tests {
         s.set_folder_view("C:\\photos", None, 30);
         assert!(s.folder_views.is_empty());
         for i in 0..(MAX_FOLDER_VIEWS + 3) {
-            s.set_folder_view(&format!("C:\\f{i}"), Some(FolderViewPatch::default()), i as i64);
+            s.set_folder_view(
+                &format!("C:\\f{i}"),
+                Some(FolderViewPatch::default()),
+                i64::try_from(i).unwrap_or(i64::MAX),
+            );
         }
         assert_eq!(s.folder_views.len(), MAX_FOLDER_VIEWS);
         assert!(!s.folder_views.contains_key("c:\\f0") && !s.folder_views.contains_key("c:\\f2"));

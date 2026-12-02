@@ -431,9 +431,9 @@ pub fn encode_usage_node(out: &mut Vec<u8>, node: &UsageNode) {
     out.extend_from_slice(&node.attrs.to_le_bytes());
     out.extend_from_slice(&node.size.to_le_bytes());
     out.extend_from_slice(&node.modified.to_le_bytes());
-    let name = &node.name.as_bytes()[..node.name.len().min(u16::MAX as usize)];
-    out.extend_from_slice(&(name.len() as u16).to_le_bytes());
-    out.extend_from_slice(name);
+    let len = u16::try_from(node.name.len()).unwrap_or(u16::MAX);
+    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&node.name.as_bytes()[..usize::from(len)]);
 }
 
 /// Reads a map back, checking it's a tree: the folder mapped first, every other item after the
@@ -481,9 +481,14 @@ pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
     Ok(words.iter().map(|w| u64::from_le_bytes(*w)).collect())
 }
 
+/// A frame's length as the four bytes that start it.
+fn frame_len(len: usize) -> io::Result<u32> {
+    u32::try_from(len).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "a frame is longer than 4 GB"))
+}
+
 pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io::Result<()> {
     let mut frame = Vec::with_capacity(5 + payload.len());
-    frame.extend_from_slice(&(payload.len() as u32 + 1).to_le_bytes());
+    frame.extend_from_slice(&frame_len(payload.len() + 1)?.to_le_bytes());
     frame.push(kind);
     frame.extend_from_slice(payload);
     w.write_all(&frame)
@@ -492,8 +497,8 @@ pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io
 /// Writes a frame whose first 5 bytes were reserved for the length and kind header, avoiding a full-payload copy.
 pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [u8]) -> io::Result<()> {
     debug_assert!(buf.len() >= 5);
-    let payload_len = (buf.len() - 5) as u32;
-    buf[0..4].copy_from_slice(&(payload_len + 1).to_le_bytes());
+    let len = frame_len(buf.len() - 4)?;
+    buf[0..4].copy_from_slice(&len.to_le_bytes());
     buf[4] = kind;
     w.write_all(buf)
 }
@@ -527,7 +532,7 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
 
 pub fn write_request<W: Write + ?Sized>(w: &mut W, request: &Request) -> io::Result<()> {
     let json = serde_json::to_vec(request).map_err(io::Error::other)?;
-    let mut frame = (json.len() as u32).to_le_bytes().to_vec();
+    let mut frame = frame_len(json.len())?.to_le_bytes().to_vec();
     frame.extend_from_slice(&json);
     w.write_all(&frame)
 }

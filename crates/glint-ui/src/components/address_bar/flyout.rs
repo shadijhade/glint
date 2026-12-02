@@ -3,6 +3,7 @@
 
 use super::*;
 use glint_model::entries::{is_archive_file, is_hidden};
+use glint_model::num::saturating_usize;
 use std::ops::Range;
 
 /// A menu with more items than this has a box to filter them.
@@ -509,7 +510,7 @@ impl AddressBar {
         let row = (space(7.) * 1.).to_pixels(rem);
         let frame = (space(2.) + if filtering { space(11.) } else { space(0.) }).to_pixels(rem) + px(2.);
         let room = (self.menu_cap - frame).max(row * 2.);
-        let fit = rows.min(MOST_ROWS).min((room / row).floor().max(2.) as usize);
+        let fit = rows.min(MOST_ROWS).min(saturating_usize((room / row).floor().max(2.)));
 
         let body = if flyout.loading {
             align_row(2.)

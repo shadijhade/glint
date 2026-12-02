@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn a_file_of_several_pieces_is_hashed_the_same_as_in_one() {
         let dir = Scratch::new();
-        let bytes: Vec<u8> = (0..(PIECE * 2 + 17)).map(|i| (i % 251) as u8).collect();
+        let bytes: Vec<u8> = (0..(PIECE * 2 + 17)).map(|i| u8::try_from(i % 251).unwrap()).collect();
         let file = dir.write("big.bin", &bytes);
         let made = digest(
             &file,

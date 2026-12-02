@@ -149,7 +149,7 @@ fn the_card_opens_after_a_rest_says_what_is_known_and_closes_when_the_pointer_le
     let mut rig = rig(cx);
     // The folder of a tab that shows it (here: the one the explorer is in) is known.
     rig.enter(target("C:\\b", "b", "tab-1"));
-    rig.pass(DWELL.as_millis() as u64 - 100);
+    rig.pass(u64::try_from(DWELL.as_millis()).unwrap() - 100);
     assert!(rig.card().is_none(), "not before the pointer has rested");
     rig.pass(150);
     let (role, label) = rig.card().expect("the card is on screen");
@@ -255,7 +255,7 @@ fn a_folder_nobody_shows_is_read_ahead_and_the_card_fills_in_when_it_arrives(cx:
     let _guard = testing::lock();
     let mut rig = rig(cx);
     rig.enter(target("C:\\a", "a", "crumb-a"));
-    rig.pass(DWELL.as_millis() as u64 + 10);
+    rig.pass(u64::try_from(DWELL.as_millis()).unwrap() + 10);
     // The card is up at once with the name and path; what it holds comes after, without a wait for it.
     assert!(rig.open());
     for _ in 0..200 {

@@ -180,7 +180,10 @@ impl MediaSource for CoreMedia {
 pub fn facts_of(details: &MediaDetails) -> MediaFacts {
     MediaFacts {
         // Milliseconds; a date that is not a number says nothing.
-        taken: details.taken.filter(|ms| ms.is_finite()).map(|ms| ms as i64),
+        taken: details
+            .taken
+            .filter(|ms| ms.is_finite())
+            .map(glint_model::num::saturating_i64),
         width: details.width,
         height: details.height,
         duration: details.duration,
@@ -1267,7 +1270,7 @@ mod tests {
 
     fn entries(count: usize) -> Vec<FileEntry> {
         (0..count)
-            .map(|i| file("C:\\x", &format!("f{i:04}.jpg"), 1, 1000 + i as i64))
+            .map(|i| file("C:\\x", &format!("f{i:04}.jpg"), 1, 1000 + i64::try_from(i).unwrap()))
             .collect()
     }
 

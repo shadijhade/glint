@@ -39,7 +39,7 @@ mod win {
     fn class(hwnd: HWND) -> String {
         let mut buf = [0u16; 64];
         // SAFETY: the buffer goes as a slice, with its length; a handle whose window is gone makes the call answer 0.
-        let len = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
+        let len = usize::try_from(unsafe { GetClassNameW(hwnd, &mut buf) }).unwrap_or(0);
         String::from_utf16_lossy(&buf[..len])
     }
 
@@ -114,7 +114,10 @@ mod win {
         // its size, so it ends in a NUL. The posted messages carry no pointers, and a handle whose window is gone makes
         // a call fail.
         unsafe {
-            let len = SendMessageW(edit, WM_GETTEXTLENGTH, None, None).0.max(0) as usize;
+            let len = SendMessageW(edit, WM_GETTEXTLENGTH, None, None)
+                .0
+                .max(0)
+                .cast_unsigned();
             let mut kept = vec![0u16; len + 1];
             SendMessageW(
                 edit,
@@ -126,12 +129,7 @@ mod win {
             let _ = SetForegroundWindow(dialog);
             SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(path.as_ptr() as isize)));
             PostMessageW(Some(edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(0))?;
-            PostMessageW(
-                Some(edit),
-                WM_KEYUP,
-                WPARAM(VK_RETURN.0 as usize),
-                LPARAM(0xC000_0001u32 as isize),
-            )?;
+            PostMessageW(Some(edit), WM_KEYUP, WPARAM(VK_RETURN.0 as usize), LPARAM(0xC000_0001))?;
             // Once the dialog has moved there, the name typed before (a Save As's) is back.
             let edit_handle = edit.0 as isize;
             std::thread::spawn(move || {

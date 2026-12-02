@@ -15,6 +15,7 @@ use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
 use crate::{dialogs, t};
 use glint_model::format::{format_count, plural};
+use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 use std::sync::Arc;
 use std::time::Duration;
@@ -48,11 +49,11 @@ fn items(count: usize) -> String {
 pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
     let undo_offer = |message: SharedString, undo: UndoId| {
         Notification::success(message)
-            .id1::<UndoToast>(undo.0 as usize)
+            .id1::<UndoToast>(usize_from_u64(undo.0))
             .action(move |_, _, _| {
                 Button::new("undo").label(t!("Undo")).on_click(move |_, window, cx| {
                     explorer::explorer(cx).update(cx, |e, cx| e.undo(Some(undo), cx).detach());
-                    window.remove_notification1::<UndoToast>(undo.0 as usize, cx);
+                    window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
                 })
             })
     };
@@ -168,7 +169,7 @@ fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut Ap
     cx.spawn(async move |cx| {
         cx.background_executor().timer(UNDO_FOR).await;
         let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification1::<UndoToast>(undo.0 as usize, cx);
+            window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
         });
     })
     .detach();
@@ -209,7 +210,7 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
             };
             window.push_notification(
                 Notification::info(message)
-                    .id1::<BusyToast>(*id as usize)
+                    .id1::<BusyToast>(usize_from_u64(*id))
                     .autohide(false),
                 cx,
             );
@@ -217,7 +218,7 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
         }
         BusyEvent::Ended { id, was_shown, idle } => {
             if *was_shown {
-                window.remove_notification1::<BusyToast>(*id as usize, cx);
+                window.remove_notification1::<BusyToast>(usize_from_u64(*id), cx);
             }
             if *idle {
                 window_state::taskbar_progress(window, ProgressState::None, None, None);
@@ -516,13 +517,13 @@ fn working(id: u64, what: &Doing, percent: Option<u8>) -> Notification {
         None => t!("{doing}…", doing = doing(what)),
     };
     let note = Notification::info(message)
-        .id1::<ArchiveToast>(id as usize)
+        .id1::<ArchiveToast>(usize_from_u64(id))
         .autohide(false);
     if !what.stoppable() {
         return note;
     }
     note.action(move |_, _, _| {
-        Button::new(("stop-archive-work", id as usize))
+        Button::new(("stop-archive-work", usize_from_u64(id)))
             .label(t!("Stop"))
             .on_click(move |_, _, cx| {
                 explorer::explorer(cx).update(cx, |e, _| e.stop_archive_work(id));
@@ -556,7 +557,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
         }
         ArchiveNotice::Ended { id, was_shown, idle } => {
             if *was_shown {
-                window.remove_notification1::<ArchiveToast>(*id as usize, cx);
+                window.remove_notification1::<ArchiveToast>(usize_from_u64(*id), cx);
             }
             if *idle {
                 window_state::taskbar_progress(window, ProgressState::None, None, None);

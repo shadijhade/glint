@@ -1,6 +1,7 @@
 //! The name arena (storing, folding and compacting names) and the flat per-folder lists of child links.
 
 use super::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Tree};
+use crate::num;
 use crate::query::fold;
 
 impl Tree {
@@ -33,7 +34,7 @@ impl Tree {
     }
 
     pub(super) fn push_name(&mut self, name: &str) -> (u32, u16, u16) {
-        let at = self.names.len() as u32;
+        let at = num::index_u32(self.names.len());
         // NTFS names are at most 255 UTF-16 units, so 765 bytes of UTF-8.
         let (name, _) = name.split_at(name.floor_char_boundary(u16::MAX as usize / 4));
         make_room(&mut self.names, 2 + 2 * name.len());
@@ -42,11 +43,12 @@ impl Tree {
         if !name.is_ascii() {
             let folded = fold(name);
             let (folded, _) = folded.split_at(folded.floor_char_boundary(u16::MAX as usize / 4));
-            self.names.extend_from_slice(&(folded.len() as u16).to_le_bytes());
+            self.names
+                .extend_from_slice(&u16::try_from(folded.len()).unwrap_or(u16::MAX).to_le_bytes());
             self.names.extend_from_slice(folded.as_bytes());
             flags |= LINK_FOLDED;
         }
-        (at, name.len() as u16, flags)
+        (at, u16::try_from(name.len()).unwrap_or(u16::MAX), flags)
     }
 
     /// Whether the name arena has enough dead bytes to be worth compacting.
@@ -82,8 +84,8 @@ impl Tree {
             loop {
                 let first = firsts[slot];
                 if first == NONE {
-                    firsts[slot] = id as u32;
-                    self.links[id].name = names.len() as u32;
+                    firsts[slot] = num::index_u32(id);
+                    self.links[id].name = num::index_u32(names.len());
                     names.extend_from_slice(stored);
                     different += 1;
                     break;
@@ -144,8 +146,8 @@ impl Kids {
         kids.at.reserve(folders);
         kids.lists.reserve_exact(pairs.len() + 2 * folders);
         for list in pairs.chunk_by(|a, b| a.0 == b.0) {
-            kids.at.insert(list[0].0, kids.lists.len() as u32);
-            kids.lists.extend([list.len() as u32; 2]);
+            kids.at.insert(list[0].0, num::index_u32(kids.lists.len()));
+            kids.lists.extend([num::index_u32(list.len()); 2]);
             kids.lists.extend(list.iter().map(|&(_, link)| link));
         }
         kids
@@ -172,14 +174,14 @@ impl Kids {
             make_room(&mut self.lists, 2 + room);
             let moved = self.lists.len();
             if at == usize::MAX {
-                self.lists.extend([0, room as u32]);
+                self.lists.extend([0, num::index_u32(room)]);
             } else {
                 self.lists.extend_from_within(at..at + 2 + len);
-                self.lists[moved + 1] = room as u32;
+                self.lists[moved + 1] = num::index_u32(room);
                 self.garbage += 2 + len;
             }
             self.lists.resize(moved + 2 + room, NONE);
-            self.at.insert(dir, moved as u32);
+            self.at.insert(dir, num::index_u32(moved));
             at = moved;
         }
         self.lists[at + 2 + len] = link;
@@ -209,8 +211,8 @@ impl Kids {
             let mut lists = Vec::with_capacity(self.lists.len() - self.garbage);
             for at in self.at.values_mut() {
                 let (start, len) = (*at as usize, self.lists[*at as usize] as usize);
-                *at = lists.len() as u32;
-                lists.extend([len as u32; 2]);
+                *at = num::index_u32(lists.len());
+                lists.extend([num::index_u32(len); 2]);
                 lists.extend_from_slice(&self.lists[start + 2..start + 2 + len]);
             }
             self.lists = lists;
@@ -241,5 +243,5 @@ fn slot_of(stored: &[u8], slots: usize) -> usize {
     let hash = words.iter().chain([&tail]).fold(stored.len() as u64, |h, w| {
         (h.rotate_left(5) ^ u64::from_le_bytes(*w)).wrapping_mul(K)
     });
-    (hash >> (64 - slots.trailing_zeros())) as usize
+    num::usize_from_u64(hash >> (64 - slots.trailing_zeros()))
 }

@@ -34,6 +34,7 @@ use crate::fsx::{self, Entry, InArchive, Resolved, ms_since};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::cut::Cut;
+use glint_model::num::usize_from_u64;
 pub use read::Format;
 use read::{ItemIndex, Source};
 use shadui_index::proto::{NO_PARENT, UsageNode};
@@ -44,7 +45,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use tree::{ROOT, Tree};
+use tree::{ROOT, Tree, number};
 
 /// An entry expanding more than this many times over what's stored of it...
 const MAX_RATIO: u64 = 1_000;
@@ -344,7 +345,7 @@ pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec
     let wanted = plain(member);
     match entries.iter().find(|e| plain(&e.item.path) == wanted).map(|e| &e.data) {
         Some(tar::Data::At { offset, size }) => tar
-            .get(*offset as usize..(*offset + *size) as usize)
+            .get(usize_from_u64(*offset)..usize_from_u64(*offset + *size))
             .map(<[u8]>::to_vec)
             .ok_or_else(|| MemberError::CutShort(member.into())),
         _ => Err(MemberError::NotFound(member.into())),
@@ -643,7 +644,7 @@ fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf
     if let (Some(b), Purpose::Thumbnail | Purpose::Preview) = (block, purpose) {
         let before = archive.source.cost(item, 0);
         for (other, o) in archive.tree.nodes.iter().enumerate() {
-            let other = other as u32;
+            let other = number(other);
             // Cheapest tests first: this runs over every entry of the archive.
             if other != node
                 && !o.dir
@@ -806,7 +807,7 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure
             path: prefix(path, parts(&spot.archive.path)).to_string(),
             outer: prefix(path, parts(&spot.archive.outer)).to_string(),
             format: spot.archive.format.label(),
-            entries: tree.len() as u32,
+            entries: u32::try_from(tree.len()).unwrap_or(u32::MAX),
             cached: spot.cached,
             read_ms: spot.read_ms,
         };
@@ -931,7 +932,7 @@ pub fn search(
         let matcher = NameMatcher::from_terms(names);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as i64);
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
         let excludes = Excludes::new(exclude);
         let max = max.filter(|&m| m > 0).unwrap_or(usize::MAX);
         let base = root.trim_end_matches(['\\', '/']);
@@ -1051,7 +1052,7 @@ pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, Fai
             });
             for child in children {
                 let c = tree.node(child);
-                let index = nodes.len() as u32;
+                let index = number(nodes.len());
                 nodes.push(UsageNode {
                     parent: at,
                     name: c.name.to_string(),
@@ -1285,7 +1286,7 @@ pub async fn archive_peek(path: String) -> Result<Peek, Error> {
         Ok(Peek {
             format: archive.format.label(),
             packed,
-            entries: Some(archive.tree.len() as u32),
+            entries: Some(u32::try_from(archive.tree.len()).unwrap_or(u32::MAX)),
             unpacked: Some(archive.tree.node(node).size),
         })
     })

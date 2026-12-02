@@ -11,6 +11,7 @@ use std::hash::BuildHasher;
 use std::ops::Range;
 
 use crate::entries::{FileEntry, RawEntry, attr, with_details};
+use crate::num::nearest_f32;
 use crate::paths::join_path;
 
 /// The folder mapped has no parent.
@@ -98,6 +99,11 @@ impl fmt::Display for UsageError {
     }
 }
 
+/// The number of node `i` as a map stores it. A map's count comes from a `u32`, so no node is past it.
+fn node_number(i: usize) -> u32 {
+    u32::try_from(i).unwrap_or(u32::MAX)
+}
+
 impl UsageMap {
     /// The map of `path` made of its items as measured: the folder first, each item after the folder it's in.
     /// Who drew it and how (`engine`, `elapsed`, the flags, `growth`) are the caller's to set: it's drawn by pdu,
@@ -126,9 +132,9 @@ impl UsageMap {
             paths.push(join_path(&paths[p], &item.name));
             names.push(item.name);
             if end[p] == 0 {
-                first[p] = i as u32; // i < count, which came from a u32
+                first[p] = node_number(i);
             }
-            end[p] = i as u32 + 1;
+            end[p] = node_number(i).saturating_add(1);
         }
         Ok(UsageMap {
             path,
@@ -255,9 +261,8 @@ pub fn usage_entries(map: &UsageMap) -> Vec<FileEntry> {
                     name: map.names.get(i).cloned().unwrap_or_default(),
                     path: map.paths.get(i).cloned(),
                     dir: is_folder(map, i),
-                    // Float to integer casts saturate (and read NaN as 0) in Rust.
-                    size: size_at(map, i) as u64,
-                    modified: map.modified.get(i).copied().unwrap_or(0.0) as i64,
+                    size: crate::num::saturating_u64(size_at(map, i)),
+                    modified: crate::num::saturating_i64(map.modified.get(i).copied().unwrap_or(0.0)),
                     attrs: map.attrs.get(i).copied().unwrap_or(0),
                     origin: None,
                 },
@@ -382,8 +387,14 @@ impl Placer<'_> {
         }
         let map = self.map;
         let l = &mut self.layout;
-        (l.x[i], l.y[i], l.w[i], l.h[i], l.depth[i]) = (x as f32, y as f32, w as f32, h as f32, depth as u8);
-        l.order.push(i as u32); // i < count, which came from a u32
+        (l.x[i], l.y[i], l.w[i], l.h[i], l.depth[i]) = (
+            nearest_f32(x),
+            nearest_f32(y),
+            nearest_f32(w),
+            nearest_f32(h),
+            u8::try_from(depth).unwrap_or(u8::MAX),
+        );
+        l.order.push(node_number(i));
         l.kind[i] = BLOCK;
         let items = children(map, i);
         if items.is_empty() || (i != 0 && (w < MIN_FRAME || h < MIN_FRAME)) {
@@ -402,7 +413,7 @@ impl Placer<'_> {
             return;
         }
         l.kind[i] = FRAME;
-        l.header[i] = header as f32;
+        l.header[i] = nearest_f32(header);
         // What the listed items don't add up to is drawn as one block of smaller items, in size order.
         let mut listed = 0.0;
         for c in items.clone() {
@@ -431,7 +442,8 @@ impl Placer<'_> {
         squarify(&values, ix, iy, iw, ih, |k, cx, cy, cw, ch| {
             if Some(k) == rest_at {
                 let l = &mut self.layout;
-                (l.rest_x[i], l.rest_y[i], l.rest_w[i], l.rest_h[i]) = (cx as f32, cy as f32, cw as f32, ch as f32);
+                (l.rest_x[i], l.rest_y[i], l.rest_w[i], l.rest_h[i]) =
+                    (nearest_f32(cx), nearest_f32(cy), nearest_f32(cw), nearest_f32(ch));
             } else {
                 let after_rest = rest_at.is_some_and(|r| k > r);
                 self.place(first + k - usize::from(after_rest), cx, cy, cw, ch, depth + 1);
@@ -540,9 +552,9 @@ fn pick(map: &UsageMap, place: &[i32], kept: usize, size: &[f64]) -> UsageMap {
         let Some(&p) = parent.get(k) else { break };
         if let (Some(f), Some(e)) = (first.get_mut(p as usize), end.get_mut(p as usize)) {
             if *e == 0 {
-                *f = k as u32; // k < kept <= count, which came from a u32
+                *f = node_number(k);
             }
-            *e = k as u32 + 1;
+            *e = node_number(k).saturating_add(1);
         }
     }
     UsageMap {
@@ -592,7 +604,7 @@ pub fn prune_usage<'a, S: BuildHasher>(map: &'a UsageMap, gone: &HashSet<String,
                 continue;
             }
         }
-        place[i] = kept as i32; // kept <= count; maps are far below 2^31 nodes
+        place[i] = i32::try_from(kept).unwrap_or(i32::MAX);
         kept += 1;
     }
     if kept == map.count {
@@ -614,7 +626,7 @@ pub fn sub_usage(map: &UsageMap, node: usize) -> Option<UsageMap> {
     // Everything below a node comes after it.
     for i in node + 1..map.count {
         if place.get(parent_at(map, i) as usize).is_some_and(|&p| p >= 0) {
-            place[i] = kept as i32; // kept <= count; maps are far below 2^31 nodes
+            place[i] = i32::try_from(kept).unwrap_or(i32::MAX);
             kept += 1;
         }
     }
@@ -654,8 +666,8 @@ mod tests {
             .map(|n| UsageItem {
                 parent: n.parent,
                 name: n.name.to_string(),
-                size: n.size as u64,
-                modified: n.modified as i64,
+                size: crate::num::saturating_u64(n.size),
+                modified: crate::num::saturating_i64(n.modified),
                 attrs: n.attrs | if n.dir { attr::DIRECTORY } else { 0 },
             })
             .collect()

@@ -80,6 +80,7 @@ use crate::{drops, i18n, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
+use glint_model::num::saturating_u64;
 use glint_model::paths::{droppable, is_recycle_bin, same_path};
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
@@ -182,7 +183,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let mut text = t!(
         "{engine} · mapped {size} in {duration}",
         engine = map.engine,
-        size = format_size(map.size.first().copied().unwrap_or(0.) as u64),
+        size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.))),
         duration = took
     )
     .to_string();

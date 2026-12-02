@@ -17,6 +17,7 @@ use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_count, format_date_shared, format_full_date, format_size};
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
+use glint_model::num::saturating_u32;
 use glint_model::paths::parent_path;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
@@ -86,7 +87,7 @@ pub fn size_percent(size: Option<u64>, max: u64) -> u32 {
     let share = size as f64 / max as f64 * 100.;
     if share >= BAR_FROM {
         // Math.round for positive values.
-        (share + 0.5).floor() as u32
+        saturating_u32((share + 0.5).floor())
     } else {
         0
     }

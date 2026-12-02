@@ -74,7 +74,7 @@ impl PlayerSources {
             frames: Rc::new(|path, width| {
                 let running = core_bridge::run(glint_core::scrub::video_frames(
                     path.into(),
-                    super::scrub::COUNT as u32,
+                    u32::try_from(super::scrub::COUNT).unwrap_or(u32::MAX),
                     width,
                 ));
                 Box::pin(async move {

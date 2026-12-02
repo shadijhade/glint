@@ -330,7 +330,7 @@ impl BytesPane {
         let slice = |bytes: &[u8]| -> Vec<u8> {
             bytes
                 .get(local..)
-                .map(|rest| rest[..rest.len().min(BYTES_ROW as usize)].to_vec())
+                .map(|rest| rest[..rest.len().min(glint_model::num::usize_from_u64(BYTES_ROW))].to_vec())
                 .unwrap_or_default()
         };
         let (l, r) = (slice(&window.left), slice(&window.right));

@@ -46,12 +46,18 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     }
     // The size as a float would hold it (whole, and exact below 2^53). Its value in a unit is that over a power of two,
     // which a float divides exactly, so integers give the same answers without rounding errors.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a whole float from 0 to 2^64 fits a u128"
+    )]
     let whole = bytes as f64 as u128;
     let mut unit = 1;
-    while unit < UNITS.len() - 1 && whole >> (10 * (unit + 1)) != 0 {
+    let mut shift = 10;
+    while unit < UNITS.len() - 1 && whole >> (shift + 10) != 0 {
         unit += 1;
+        shift += 10;
     }
-    let shift = 10 * unit as u32;
     let half = 1u128 << (shift - 1);
     let mut text = String::with_capacity(16);
     if whole < 10 << shift {
@@ -138,7 +144,7 @@ pub fn format_duration(ms: f64) -> String {
 #[expect(clippy::float_cmp, reason = "`half` is a power of two, so the remainder is exact")]
 pub fn fixed(x: f64, digits: usize) -> String {
     // Only the odd multiples of this are exactly halfway between two answers.
-    let half = 0.5f64.powi(digits as i32 + 1);
+    let half = 0.5f64.powi(i32::try_from(digits).unwrap_or(i32::MAX).saturating_add(1));
     let x = if (x / half) % 2.0 == 1.0 { x.next_up() } else { x };
     format!("{x:.digits$}")
 }
@@ -306,6 +312,7 @@ fn format_date_with_today_cached(
     let Some(date) = local_datetime(ms) else {
         return String::new();
     };
+    #[expect(clippy::cast_possible_truncation, reason = "at most 23 * 60 + 59")]
     let minute_of_day = (date.hour() * 60 + date.minute()) as u16;
     let time = cache
         .times

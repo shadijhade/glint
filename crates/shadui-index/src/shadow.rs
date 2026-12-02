@@ -51,6 +51,7 @@ pub use imp::{ListError, list, probe};
 #[cfg(windows)]
 mod imp {
     use super::{DEVICES, Snapshot, sorted};
+    use crate::num;
     use crate::win::{self, wide};
     use std::os::windows::fs::MetadataExt;
     use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
@@ -268,14 +269,14 @@ mod imp {
         // them with, and so is each name: its pointer and length are held against the buffer's ends first.
         unsafe {
             let mut path: Vec<u16> = r"\Device".encode_utf16().collect();
-            let bytes = (path.len() * 2) as u16;
+            let bytes = u16::try_from(path.len() * 2).unwrap_or(u16::MAX);
             let name = UNICODE_STRING {
                 Length: bytes,
                 MaximumLength: bytes,
                 Buffer: PWSTR(path.as_mut_ptr()),
             };
             let attributes = OBJECT_ATTRIBUTES {
-                Length: std::mem::size_of::<OBJECT_ATTRIBUTES>() as u32,
+                Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
                 ObjectName: &raw const name,
                 Attributes: OBJ_CASE_INSENSITIVE,
                 ..Default::default()
@@ -292,7 +293,7 @@ mod imp {
                 let status = NtQueryDirectoryObject(
                     dir,
                     Some(buffer.as_mut_ptr().cast()),
-                    (buffer.len() * 8) as u32,
+                    u32::try_from(buffer.len() * 8).unwrap_or(u32::MAX),
                     false,
                     restart,
                     &raw mut context,
@@ -332,7 +333,7 @@ mod imp {
     /// writes as it takes one, among them): when the copy was taken, or a little before.
     fn newest_entry(root: &str) -> i64 {
         let entries = std::fs::read_dir(root).into_iter().flatten().flatten();
-        let written = entries.filter_map(|entry| Some(entry.metadata().ok()?.last_write_time() as i64));
+        let written = entries.filter_map(|entry| i64::try_from(entry.metadata().ok()?.last_write_time()).ok());
         unix_ms(written.max().unwrap_or(0))
     }
 }

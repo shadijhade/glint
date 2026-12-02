@@ -155,7 +155,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, quiet: bool, cx: &App) 
             .child(
                 div()
                     .h_full()
-                    .w(gpui_kit::relative(used as f32))
+                    .w(gpui_kit::relative(glint_model::num::nearest_f32(used)))
                     .rounded_full()
                     .bg(fill),
             ),

@@ -50,6 +50,7 @@ use crate::{aware, drops, i18n, state, t, theme};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, is_recycled};
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
+use glint_model::num::saturating_usize;
 use glint_model::paths::{
     THIS_PC, base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_root, parent_path, same_path,
 };
@@ -608,7 +609,7 @@ impl ColumnsView {
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
         let scrolled = -f32::from(side.scroll.0.borrow().base_handle.offset().y);
         let line = (f32::from(at.y - list.origin.y) + scrolled) / height;
-        let row = (line >= 0.).then_some(line as usize);
+        let row = (line >= 0.).then_some(saturating_usize(line));
         let over_folder = row.and_then(|row| side.entry(row).and_then(drop_path).map(|path| (row, path.to_string())));
         let (place, dest) = if let Some((row, path)) = over_folder {
             (DropOver::Row(which, row), path)

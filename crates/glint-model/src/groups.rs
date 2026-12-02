@@ -212,7 +212,10 @@ fn group_in(
                 return group(-1, crate::english!("Folders"));
             }
             let name = kind_of(entry).group.name;
-            let rank = kind_order().iter().position(|n| *n == name).map_or(-1, |i| i as i64);
+            let rank = kind_order()
+                .iter()
+                .position(|n| *n == name)
+                .map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX));
             group(rank, name)
         }
         GroupBy::Type => {

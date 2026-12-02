@@ -2,6 +2,7 @@
 //! things, and turning it on or off, which runs the service executable elevated behind the UAC prompt.
 
 use crate::install::StepError;
+use crate::num;
 use crate::pipe::PipeIo;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, MAX_FRAME, Message,
@@ -92,7 +93,7 @@ pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Han
             }
             Err(e) => e,
         };
-        match error.raw_os_error().map(|code| WIN32_ERROR(code as u32)) {
+        match error.raw_os_error().map(|code| WIN32_ERROR(code.cast_unsigned())) {
             Some(ERROR_PIPE_BUSY) => {
                 let name = wide(name);
                 // SAFETY: `name` ends in a NUL and outlives the call.
@@ -658,7 +659,7 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     let file = wide(exe);
     let params = wide(args);
     let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        cbSize: num::size_u32::<SHELLEXECUTEINFOW>(),
         fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
         hwnd: HWND(owner.unwrap_or(0) as *mut _),
         lpVerb: PCWSTR(verb.as_ptr()),

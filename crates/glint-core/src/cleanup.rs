@@ -423,7 +423,7 @@ fn ms_of(meta: &std::fs::Metadata) -> i64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_millis() as i64)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// A file's size, date and attributes, for what fd found.
@@ -641,7 +641,7 @@ fn last_changed(project: &Path, skip: &HashSet<String>, stop: &AtomicBool) -> i6
     let Ok(top) = std::fs::metadata(project) else { return 0 };
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let mut newest = ms_of(&top);
     let mut pending = vec![project.to_path_buf()];
     let mut seen = 0;
@@ -1260,7 +1260,7 @@ mod tests {
         set("src", days_ago(70));
         set("", days_ago(80));
         let skip = HashSet::from([dir.0.join("target").to_string_lossy().to_lowercase()]);
-        let ms = |t: SystemTime| t.duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+        let ms = |t: SystemTime| i64::try_from(t.duration_since(UNIX_EPOCH).unwrap().as_millis()).unwrap();
         let stop = AtomicBool::new(false);
         // Its build output and .git are new; nothing of its own is.
         assert!((last_changed(&dir.0, &skip, &stop) - ms(days_ago(60))).abs() < 2_000);
@@ -1417,7 +1417,7 @@ mod tests {
             report.engine,
             report.elapsed
         );
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+        let now = i64::try_from(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis()).unwrap();
         for item in report.items.iter().take(if std::env::var("GLINT_CLEAN_ALL").is_ok() {
             usize::MAX
         } else {

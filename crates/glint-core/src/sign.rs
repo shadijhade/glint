@@ -21,18 +21,18 @@ pub struct Signature {
     pub detail: Option<String>,
 }
 
-const TRUST_E_PROVIDER_UNKNOWN: i32 = 0x800B_0001_u32 as i32;
-const TRUST_E_SUBJECT_FORM_UNKNOWN: i32 = 0x800B_0003_u32 as i32;
-const TRUST_E_SUBJECT_NOT_TRUSTED: i32 = 0x800B_0004_u32 as i32;
-const TRUST_E_NOSIGNATURE: i32 = 0x800B_0100_u32 as i32;
-const CERT_E_EXPIRED: i32 = 0x800B_0101_u32 as i32;
-const CERT_E_UNTRUSTEDROOT: i32 = 0x800B_0109_u32 as i32;
-const CERT_E_CHAINING: i32 = 0x800B_010A_u32 as i32;
-const CERT_E_REVOKED: i32 = 0x800B_010C_u32 as i32;
-const TRUST_E_EXPLICIT_DISTRUST: i32 = 0x800B_0111_u32 as i32;
-const TRUST_E_BAD_DIGEST: i32 = 0x8009_6010_u32 as i32;
-const CRYPT_E_BAD_MSG: i32 = 0x8009_200D_u32 as i32;
-const CRYPT_E_SECURITY_SETTINGS: i32 = 0x8009_2026_u32 as i32;
+const TRUST_E_PROVIDER_UNKNOWN: i32 = 0x800B_0001_u32.cast_signed();
+const TRUST_E_SUBJECT_FORM_UNKNOWN: i32 = 0x800B_0003_u32.cast_signed();
+const TRUST_E_SUBJECT_NOT_TRUSTED: i32 = 0x800B_0004_u32.cast_signed();
+const TRUST_E_NOSIGNATURE: i32 = 0x800B_0100_u32.cast_signed();
+const CERT_E_EXPIRED: i32 = 0x800B_0101_u32.cast_signed();
+const CERT_E_UNTRUSTEDROOT: i32 = 0x800B_0109_u32.cast_signed();
+const CERT_E_CHAINING: i32 = 0x800B_010A_u32.cast_signed();
+const CERT_E_REVOKED: i32 = 0x800B_010C_u32.cast_signed();
+const TRUST_E_EXPLICIT_DISTRUST: i32 = 0x800B_0111_u32.cast_signed();
+const TRUST_E_BAD_DIGEST: i32 = 0x8009_6010_u32.cast_signed();
+const CRYPT_E_BAD_MSG: i32 = 0x8009_200D_u32.cast_signed();
+const CRYPT_E_SECURITY_SETTINGS: i32 = 0x8009_2026_u32.cast_signed();
 
 /// What `WinVerifyTrust`'s answer means.
 fn state_of(status: i32) -> &'static str {
@@ -57,6 +57,7 @@ pub fn verify(path: &Path) -> Signature {
 
 mod imp {
     use super::{Signature, state_of};
+    use glint_model::num::size_u32;
     use std::ffi::OsStr;
     use std::fmt::Write as _;
     use std::os::windows::ffi::OsStrExt;
@@ -115,7 +116,7 @@ mod imp {
     /// for the call.
     unsafe fn check(mut data: WINTRUST_DATA, catalog: bool) -> Signature {
         let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-        data.cbStruct = size_of::<WINTRUST_DATA>() as u32;
+        data.cbStruct = size_u32::<WINTRUST_DATA>();
         data.dwUIChoice = WTD_UI_NONE;
         data.fdwRevocationChecks = WTD_REVOKE_NONE;
         data.dwStateAction = WTD_STATEACTION_VERIFY;
@@ -159,7 +160,7 @@ mod imp {
     pub fn verify(path: &Path) -> Signature {
         let path_w = wide(path);
         let mut file = WINTRUST_FILE_INFO {
-            cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
+            cbStruct: size_u32::<WINTRUST_FILE_INFO>(),
             pcwszFilePath: PCWSTR(path_w.as_ptr()),
             ..Default::default()
         };
@@ -211,7 +212,7 @@ mod imp {
                 let catalog = unsafe { CryptCATAdminEnumCatalogFromHash(admin, &hash, None, None) };
                 if catalog != 0 {
                     let mut info = CATALOG_INFO {
-                        cbStruct: size_of::<CATALOG_INFO>() as u32,
+                        cbStruct: size_u32::<CATALOG_INFO>(),
                         ..Default::default()
                     };
                     // SAFETY: `catalog` was just returned for `admin` (not zero, checked), and `info` is a local with
@@ -223,7 +224,7 @@ mod imp {
                             hex
                         }));
                         let mut member = WINTRUST_CATALOG_INFO {
-                            cbStruct: size_of::<WINTRUST_CATALOG_INFO>() as u32,
+                            cbStruct: size_u32::<WINTRUST_CATALOG_INFO>(),
                             pcwszCatalogFilePath: PCWSTR(info.wszCatalogFile.as_ptr()),
                             pcwszMemberTag: PCWSTR(tag.as_ptr()),
                             pcwszMemberFilePath: PCWSTR(path_w.as_ptr()),

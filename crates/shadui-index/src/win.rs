@@ -1,5 +1,6 @@
 //! Small safe wrappers over the Win32 calls the service, the installer and the client share.
 
+use crate::num;
 use std::ffi::{OsStr, c_void};
 use std::fs::File;
 use std::io;
@@ -48,7 +49,7 @@ pub fn high_qos() {
         ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
         StateMask: 0,
     };
-    let size = size_of::<THREAD_POWER_THROTTLING_STATE>() as u32;
+    let size = num::size_u32::<THREAD_POWER_THROTTLING_STATE>();
     // SAFETY: the thread's own pseudo-handle, and `state` a local passed with its own size.
     let _ = unsafe {
         SetThreadInformation(
@@ -67,9 +68,9 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 
 /// A windows-rs error as an `io::Error`, keeping the Win32 code when there is one.
 pub fn os_error(e: windows::core::Error) -> io::Error {
-    let code = e.code().0 as u32;
+    let code = e.code().0.cast_unsigned();
     if code & 0xFFFF_0000 == 0x8007_0000 {
-        io::Error::from_raw_os_error((code & 0xFFFF) as i32)
+        io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())
     } else {
         io::Error::other(e.message())
     }
@@ -141,7 +142,14 @@ pub fn file_information(
     buf: &mut AlignedBuf,
 ) -> windows::core::Result<()> {
     // SAFETY: `file` is open, and `buf` is passed with its length. It is aligned for every class.
-    unsafe { GetFileInformationByHandleEx(file.0, class, buf.as_mut_ptr().cast(), buf.len() as u32) }
+    unsafe {
+        GetFileInformationByHandleEx(
+            file.0,
+            class,
+            buf.as_mut_ptr().cast(),
+            u32::try_from(buf.len()).unwrap_or(u32::MAX),
+        )
+    }
 }
 
 /// What `GetDriveTypeW` returns for a fixed drive and for a network drive.
@@ -245,7 +253,7 @@ pub fn is_elevated() -> bool {
             token.0,
             TokenElevation,
             Some((&raw mut elevation).cast()),
-            size_of::<TOKEN_ELEVATION>() as u32,
+            num::size_u32::<TOKEN_ELEVATION>(),
             &raw mut len,
         )
     };
@@ -287,7 +295,7 @@ pub fn current_user_sid() -> io::Result<String> {
             token.0,
             TokenUser,
             Some((&raw mut info).cast()),
-            size_of::<TokenUserAndSid>() as u32,
+            num::size_u32::<TokenUserAndSid>(),
             &raw mut len,
         )
     }
@@ -352,7 +360,7 @@ impl SecurityDescriptor {
     /// Valid while `self` lives.
     pub fn attributes(&self) -> SECURITY_ATTRIBUTES {
         SECURITY_ATTRIBUTES {
-            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            nLength: num::size_u32::<SECURITY_ATTRIBUTES>(),
             lpSecurityDescriptor: self.0.0,
             bInheritHandle: false.into(),
         }
@@ -378,7 +386,7 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
         )
     };
     if err != ERROR_SUCCESS {
-        return Err(io::Error::from_raw_os_error(err.0 as i32));
+        return Err(io::Error::from_raw_os_error(err.0.cast_signed()));
     }
     let _memory = LocalMemory(sd.0);
     // SAFETY: the call succeeded, so `owner` points to the owner's SID in `sd`. `_memory` frees `sd` after this.
@@ -414,7 +422,7 @@ fn reg(result: windows::Win32::Foundation::WIN32_ERROR) -> io::Result<()> {
     if result == ERROR_SUCCESS {
         Ok(())
     } else {
-        Err(io::Error::from_raw_os_error(result.0 as i32))
+        Err(io::Error::from_raw_os_error(result.0.cast_signed()))
     }
 }
 
@@ -445,7 +453,9 @@ impl Key {
     fn get(&self, name: &str, types: REG_ROUTINE_FLAGS) -> io::Result<Vec<u16>> {
         let name = wide(name);
         let read = |buf: Option<&mut [u16]>| {
-            let mut len = buf.as_deref().map_or(0, |buf| size_of_val(buf) as u32);
+            let mut len = buf
+                .as_deref()
+                .map_or(0, |buf| u32::try_from(size_of_val(buf)).unwrap_or(u32::MAX));
             let buf = buf.map(|buf| buf.as_mut_ptr().cast());
             // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call. `len` is the
             // buffer's size in bytes. Without a buffer, the call only writes the value's size to `len`.

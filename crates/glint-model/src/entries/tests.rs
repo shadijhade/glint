@@ -90,7 +90,7 @@ fn core_natural_key(lower: &str) -> Vec<u8> {
             }
             let digits = trim_zeros(&bytes[start..i]);
             key.push(b'0');
-            key.push(digits.len().min(255) as u8);
+            key.push(u8::try_from(digits.len()).unwrap_or(u8::MAX));
             key.extend_from_slice(digits);
         }
     }

@@ -577,7 +577,7 @@ fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, re
         explorer::try_explorer(cx)
             .map(|explorer| explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx)))
     });
-    let key = step.map_or(0, |step| step.0 as usize);
+    let key = step.map_or(0, |step| glint_model::num::usize_from_u64(step.0));
     let items = Arc::new(report.items.clone());
     let nothing_listed = items.is_empty();
     let mut note = Notification::success(notice_words_for(&report, follow))

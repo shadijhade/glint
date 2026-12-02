@@ -5,6 +5,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
+use glint_model::num::saturating_u32;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
@@ -54,8 +55,8 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
                 let transform = BitmapTransform::new()?;
                 if width.max(height) > largest {
                     let scale = f64::from(largest) / f64::from(width.max(height));
-                    transform.SetScaledWidth(((f64::from(width) * scale) as u32).max(1))?;
-                    transform.SetScaledHeight(((f64::from(height) * scale) as u32).max(1))?;
+                    transform.SetScaledWidth(saturating_u32(f64::from(width) * scale).max(1))?;
+                    transform.SetScaledHeight(saturating_u32(f64::from(height) * scale).max(1))?;
                 }
                 let bitmap = decoder
                     .GetSoftwareBitmapTransformedAsync(

@@ -23,7 +23,7 @@ use std::time::Duration;
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// A node of a fixture map: name, folder or not, size, the node it is in, and how many days ago it changed.
@@ -41,11 +41,12 @@ fn build_map(path: &str, engine: &'static str, nodes: &[Node]) -> UsageMap {
             continue;
         }
         let p = *parent as usize;
+        let at = u32::try_from(i).unwrap();
         paths.push(join_path(&paths[p], name));
         if end[p] == 0 {
-            first[p] = i as u32;
+            first[p] = at;
         }
-        end[p] = i as u32 + 1;
+        end[p] = at + 1;
     }
     let now = now_ms() as f64;
     UsageMap {
@@ -1206,8 +1207,8 @@ fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut
         cache.borrow().nodes()
     };
     assert!(!nodes.is_empty(), "labels are shaped on the first paint");
-    let arabic = env.node("C:\\data\\تقرير.pdf") as u32;
-    let photos = env.node("C:\\data\\photos") as u32;
+    let arabic = u32::try_from(env.node("C:\\data\\تقرير.pdf")).unwrap();
+    let photos = u32::try_from(env.node("C:\\data\\photos")).unwrap();
     let plan = env.plan();
     // The Arabic file's tile is wide and tall enough for a name; photos' frame has a header.
     assert!(plan.labels.contains(&arabic) && plan.labels.contains(&photos));

@@ -986,7 +986,7 @@ fn reading_key(target: &str) -> usize {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     target.to_lowercase().hash(&mut hasher);
     // Only the notice's key: the hash's low bits are as good as the rest.
-    hasher.finish() as usize
+    glint_model::num::usize_from_u64(hasher.finish())
 }
 
 /// "Reading name… 40%", with what it means and Stop.

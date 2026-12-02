@@ -144,14 +144,15 @@ mod imp {
         });
         // SAFETY: plain COM creation on this initialised thread; ShellWindows is File Explorer's (out of process).
         let windows: IShellWindows = unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_ALL) }?;
+        // Handles fit in 32 bits (HandleToLong), as Register takes them.
+        let handle = i32::try_from(window.0.0 as isize)
+            .map_err(|_| windows::core::Error::from(windows::Win32::Foundation::E_INVALIDARG))?;
         // SAFETY: plain call.
-        let thread = unsafe { GetCurrentThreadId() } as i32;
+        let thread = unsafe { GetCurrentThreadId() }.cast_signed();
         let empty = VARIANT::default();
         // SAFETY: both locations are valid VARIANTs that outlive the call.
         let pending = unsafe { windows.RegisterPending(thread, &raw const location.0, &raw const empty, SWC_BROWSER) }?;
         let dispatch: IDispatch = stand.cast()?;
-        // Handles fit in 32 bits (HandleToLong), as Register takes them.
-        let handle = window.0.0 as isize as i32;
         // SAFETY: `dispatch` is the stand-in, alive while registered; the window is ours.
         let cookie = match unsafe { windows.Register(&dispatch, handle, SWC_BROWSER) } {
             Ok(cookie) => cookie,
@@ -201,7 +202,7 @@ mod imp {
                 unsafe { PostQuitMessage(0) };
                 LRESULT(0)
             }
-            WM_ACTIVATE if (wparam.0 & 0xFFFF) as u32 != WA_INACTIVE => {
+            WM_ACTIVATE if u32::try_from(wparam.0 & 0xFFFF).is_ok_and(|state| state != WA_INACTIVE) => {
                 ACTIVATED.with(|slot| {
                     if let Some(heard) = slot.borrow().as_ref() {
                         heard(Heard::Activated);
@@ -250,7 +251,12 @@ mod imp {
             let cloak = BOOL::from(true);
             // SAFETY: the window was just made; the attribute's value is a BOOL that outlives the call, its size given.
             let _ = unsafe {
-                DwmSetWindowAttribute(window, DWMWA_CLOAK, (&raw const cloak).cast(), size_of::<BOOL>() as u32)
+                DwmSetWindowAttribute(
+                    window,
+                    DWMWA_CLOAK,
+                    (&raw const cloak).cast(),
+                    glint_model::num::size_u32::<BOOL>(),
+                )
             };
             Ok(Window(window))
         }

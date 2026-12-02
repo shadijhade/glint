@@ -33,6 +33,7 @@
 
 use crate::kit::prelude::*;
 use crate::t;
+use glint_model::num::saturating_i32;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -326,8 +327,7 @@ pub fn new_window_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
     let one = |size: f32, least: f32| {
         let size = if size.is_finite() { size } else { least };
         let pixels = (size * scale * SIZE_SHARE).max(least * scale).round();
-        // Within 1..=MAX_SIZE, so the cast cannot truncate.
-        pixels.clamp(1., MAX_SIZE as f32) as i32
+        saturating_i32(pixels.clamp(1., MAX_SIZE as f32))
     };
     (one(logical.0, MIN_SIZE.0), one(logical.1, MIN_SIZE.1))
 }
@@ -337,8 +337,7 @@ pub fn new_window_size(logical: (f32, f32), scale: f32) -> (i32, i32) {
 /// primary monitor stays, since the monitors can be there).
 pub fn corner_for_drop(drop: (i32, i32), scale: f32) -> (i32, i32) {
     let scale = if scale.is_finite() && scale > 0. { scale } else { 1. };
-    // A few hundred pixels at most.
-    let grab = |v: f32| (v * scale).round() as i32;
+    let grab = |v: f32| saturating_i32((v * scale).round());
     (drop.0.saturating_sub(grab(GRAB.0)), drop.1.saturating_sub(grab(GRAB.1)))
 }
 
@@ -347,8 +346,10 @@ pub fn screen_point(window: &Window, point: Point<Pixels>) -> (i32, i32) {
     let scale = window.scale_factor();
     let origin = window.bounds().origin;
     let at = |v: Pixels| (f32::from(v) * scale).round();
-    // Screen coordinates, far inside i32.
-    ((at(origin.x) + at(point.x)) as i32, (at(origin.y) + at(point.y)) as i32)
+    (
+        saturating_i32(at(origin.x) + at(point.x)),
+        saturating_i32(at(origin.y) + at(point.y)),
+    )
 }
 
 /// What starts a window on `folder` from `window`: its 85% size, the corner for a drop at `drop` (centred

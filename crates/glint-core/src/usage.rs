@@ -7,6 +7,7 @@ use crate::fsx::{ms_since, stat_sized};
 use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
+use glint_model::num::saturating_i64;
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
@@ -80,7 +81,7 @@ pub async fn disk_usage(
 ) -> Result<Measured, sizes::Error> {
     let started = Instant::now();
     let (depth, max_items) = (depth.clamp(1, 32), max_items.clamp(1, 500_000));
-    let since = since.map(|s| s as i64);
+    let since = since.map(saturating_i64);
     let slot = state.usage.slot(&lane);
     let asked = path.clone();
     if let Some(found) = spawn_blocking(move || crate::archive::usage(&asked, depth, max_items)).await? {
@@ -175,7 +176,7 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
             node.name.clone()
         };
         let dir = parent == NO_PARENT || !children.is_empty();
-        let at = nodes.len() as u32;
+        let at = u32::try_from(nodes.len()).expect("a listing has at most `max_items` nodes");
         queue.extend(children.into_iter().map(|c| {
             let below = Path::new(&path).join(&c.name).to_string_lossy().into_owned();
             (c, at, below)
@@ -212,7 +213,7 @@ fn biggest(nodes: Vec<(UsageNode, String)>, most: usize) -> Vec<(UsageNode, Stri
     for (i, (node, path)) in nodes.into_iter().enumerate() {
         let parent = if i == 0 { NO_PARENT } else { place[node.parent as usize] };
         if i == 0 || (wanted[i] && parent != NO_PARENT) {
-            place[i] = kept.len() as u32;
+            place[i] = u32::try_from(kept.len()).expect("kept is a part of the nodes");
             kept.push((UsageNode { parent, ..node }, path));
         }
     }
@@ -253,7 +254,7 @@ fn without_folder_entries(mut nodes: Vec<UsageNode>, own: &[u64], depth: u32) ->
     for (i, node) in nodes.into_iter().enumerate() {
         let parent = if i == 0 { NO_PARENT } else { place[node.parent as usize] };
         if i == 0 || (parent != NO_PARENT && node.size > 0) {
-            place[i] = kept.len() as u32;
+            place[i] = u32::try_from(kept.len()).expect("kept is a part of the nodes");
             kept.push(UsageNode { parent, ..node });
         }
     }

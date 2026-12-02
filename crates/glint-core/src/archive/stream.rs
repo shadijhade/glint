@@ -171,13 +171,14 @@ impl StreamSource {
             .modified()
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_millis() as i64);
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
         match kind {
             Kind::Tar(Codec::Plain) => {
                 // Uncompressed: the headers are read with a seek over each entry's data.
                 let mut reader = BufReader::with_capacity(64 << 10, file);
                 let mut entries = tar::walk(&mut reader, max_entries, &mut |r: &mut BufReader<File>, n| {
-                    r.seek_relative(n as i64).map(|()| n)
+                    let by = i64::try_from(n).map_err(|_| io::ErrorKind::InvalidData)?;
+                    r.seek_relative(by).map(|()| n)
                 })?;
                 // A seek goes past the end without failing: data that would be there is missing.
                 for entry in &mut entries {

@@ -522,7 +522,7 @@ impl<'a> Session<'a> {
     }
 
     fn notified(&mut self, event: u32, param1: usize) {
-        match MF_MEDIA_ENGINE_EVENT(event as i32) {
+        match MF_MEDIA_ENGINE_EVENT(event.cast_signed()) {
             MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA
             | MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE
             | MF_MEDIA_ENGINE_EVENT_FORMATCHANGE => self.loaded(),
@@ -675,8 +675,8 @@ impl<'a> Session<'a> {
             let area = RECT {
                 left: 0,
                 top: 0,
-                right: width as i32,
-                bottom: height as i32,
+                right: width.cast_signed(),
+                bottom: height.cast_signed(),
             };
             self.engine
                 .TransferVideoFrame(&target.texture, None, &raw const area, None)

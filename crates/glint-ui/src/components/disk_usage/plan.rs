@@ -15,6 +15,7 @@ use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, gro
 use super::model::Shown;
 use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
+use glint_model::num::saturating_u64;
 use glint_model::usage::{FRAME, Hit, UsageLayout, hit_test, is_folder, layout_usage};
 use gpui_kit::{
     App, BorderStyle, Bounds, ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, TextAlign,
@@ -391,7 +392,7 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
         let i = node as usize;
         let rect @ (x, y, w, _h) = plan.rect(i);
         let Some(name) = map.names.get(i) else { continue };
-        let size_text = format_size(map.size.get(i).copied().unwrap_or(0.) as u64);
+        let size_text = format_size(saturating_u64(map.size.get(i).copied().unwrap_or(0.)));
         let (start, direction) = if plan.rtl { (x + w - PAD, -1.) } else { (x + PAD, 1.) };
         let header = plan.layout.header.get(i).copied().unwrap_or(0.);
         if plan.layout.kind.get(i) == Some(&FRAME) {

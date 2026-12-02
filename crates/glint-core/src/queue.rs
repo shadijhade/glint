@@ -719,7 +719,7 @@ impl Work<'_> {
                         }
                         done.fetch_add(step.size, Ordering::Relaxed);
                         small_done.fetch_add(1, Ordering::Relaxed);
-                        let at_ms = started.elapsed().as_millis() as u64;
+                        let at_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
                         let last = last_tell.load(Ordering::Relaxed);
                         if at_ms >= last + TELL_EVERY_MS && last_tell.compare_exchange(last, at_ms, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
                             tell_view(Some(&step.from));
@@ -1124,7 +1124,8 @@ unsafe extern "system" fn progress(
     unsafe {
         use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
         let p = &*data.cast::<Progress>();
-        p.done.store(p.base + transferred.max(0) as u64, Ordering::Relaxed);
+        p.done
+            .store(p.base + transferred.max(0).cast_unsigned(), Ordering::Relaxed);
         p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));
         // Paused: the copy waits here, its files open, until it's resumed.
         if p.job.paused.load(Ordering::SeqCst) {
@@ -1264,6 +1265,7 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileErr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::usize_from_u64;
 
     fn quiet() -> Job {
         Job {
@@ -1368,7 +1370,7 @@ mod tests {
         let open_alone = |path: &Path, size: u64| {
             let mut options = std::fs::File::options();
             let mut file = options.write(true).create_new(true).share_mode(0).open(path).unwrap();
-            file.write_all(&vec![7; size as usize]).unwrap();
+            file.write_all(&vec![7; usize_from_u64(size)]).unwrap();
             file
         };
         let in_use = [open_alone(&small, 5), open_alone(&big, SMALL_FILE)];

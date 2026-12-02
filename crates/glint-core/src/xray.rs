@@ -143,7 +143,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
             // The unnamed stream is the file's own contents, not an extra stream.
             if !name.eq_ignore_ascii_case("::$DATA") && !name.is_empty() {
                 let clean_name = clean_stream_name(&name).to_string();
-                let size = stream_data.StreamSize.max(0) as u64;
+                let size = stream_data.StreamSize.max(0).cast_unsigned();
                 let preview = if size > 0 && size <= 4096 && !clean_name.is_empty() {
                     fs::read_to_string(stream_path(path, &clean_name))
                         .ok()

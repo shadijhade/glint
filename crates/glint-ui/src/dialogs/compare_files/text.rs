@@ -1195,7 +1195,7 @@ impl TextPane {
                             let height =
                                 (bounds.size.height * ((block.end_row - block.start_row) as f32 / total)).max(px(2.));
                             // Past a thousand changes many share a pixel; one quad per pixel is enough.
-                            let bucket = f32::from(top).floor() as i32;
+                            let bucket = glint_model::num::saturating_i32(f32::from(top).floor());
                             let kind = usize::from(block.left_range.1 > block.left_range.0) * 2
                                 + usize::from(block.right_range.1 > block.right_range.0);
                             if index != at.unwrap_or(usize::MAX) && last == Some((bucket, kind)) {

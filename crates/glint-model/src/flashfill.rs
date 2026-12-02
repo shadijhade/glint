@@ -431,7 +431,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
 
         // 2. Single tokens (positive and negative indices) and trailing/multi-token spans.
         for (i, tok) in parsed_from.tokens.iter().enumerate() {
-            let neg = (i as isize) - (tok_len as isize);
+            let neg = i.cast_signed() - tok_len.cast_signed();
             for (next_rel, _) in boundaries[pos_idx + 1..].iter().enumerate() {
                 let end_byte = boundaries[pos_idx + 1 + next_rel];
                 let slice = to_stem.cut(byte_at..end_byte);
@@ -443,7 +443,10 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                     // Positive index.
                     transitions.push((
                         pos_idx + 1 + next_rel,
-                        DraftAtom::Fixed(Atom::Token { idx: i as isize, case }),
+                        DraftAtom::Fixed(Atom::Token {
+                            idx: i.cast_signed(),
+                            case,
+                        }),
                         3 + cp,
                     ));
                     // Negative index.
@@ -458,7 +461,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                         transitions.push((
                             pos_idx + 1 + next_rel,
                             DraftAtom::Fixed(Atom::TokenRange {
-                                start: i as isize,
+                                start: i.cast_signed(),
                                 end: -1,
                                 sep: Some(" ".to_string()),
                                 case,
@@ -468,7 +471,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                         transitions.push((
                             pos_idx + 1 + next_rel,
                             DraftAtom::Fixed(Atom::TokenRange {
-                                start: i as isize,
+                                start: i.cast_signed(),
                                 end: -1,
                                 sep: None,
                                 case,
@@ -490,7 +493,9 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                         CaseTransform::Upper,
                         CaseTransform::Title,
                     ] {
-                        let Some(rendered) = render_token_range(&parsed_from, s as isize, e as isize, sep, case) else {
+                        let Some(rendered) =
+                            render_token_range(&parsed_from, s.cast_signed(), e.cast_signed(), sep, case)
+                        else {
                             continue;
                         };
                         if !rendered.is_empty() && rest.starts_with(&rendered) {
@@ -502,8 +507,8 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                                 transitions.push((
                                     next_pos,
                                     DraftAtom::Fixed(Atom::TokenRange {
-                                        start: s as isize,
-                                        end: e as isize,
+                                        start: s.cast_signed(),
+                                        end: e.cast_signed(),
                                         sep: sep_owned.clone(),
                                         case,
                                     }),
@@ -514,7 +519,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                                     transitions.push((
                                         next_pos,
                                         DraftAtom::Fixed(Atom::TokenRange {
-                                            start: s as isize,
+                                            start: s.cast_signed(),
                                             end: -1,
                                             sep: sep_owned,
                                             case,

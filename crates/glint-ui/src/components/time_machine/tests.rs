@@ -324,10 +324,10 @@ fn stepping_back_and_forth_shows_kept_stops_at_once_and_reads_each_stop_once(cx:
 #[gpui_kit::test]
 fn the_rail_has_a_named_tick_per_stop_and_the_keys_move_the_playhead(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let now = std::time::SystemTime::now()
+    let since_epoch = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as i64;
+        .unwrap();
+    let now = i64::try_from(since_epoch.as_millis()).unwrap();
     let hour = 3_600_000;
     let (_view, mut visual, tab, _) = open(
         cx,

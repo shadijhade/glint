@@ -82,6 +82,7 @@ pub fn init(app: &str) {
 /// Connections' secrets, in Windows Credential Manager as generic credentials "<app>/remote/<id>".
 pub(crate) mod secrets {
     use super::WindowsError;
+    use windows::Win32::Foundation::E_INVALIDARG;
     use windows::Win32::Security::Credentials::{
         CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
     };
@@ -108,10 +109,11 @@ pub(crate) mod secrets {
         let user = HSTRING::from(target.rsplit('/').next().unwrap_or(target));
         let target = HSTRING::from(target);
         let blob = secret.as_bytes().to_vec();
+        let blob_size = u32::try_from(blob.len()).map_err(|_| windows::core::Error::from(E_INVALIDARG))?;
         let credential = CREDENTIALW {
             Type: CRED_TYPE_GENERIC,
             TargetName: PWSTR(target.as_ptr().cast_mut()),
-            CredentialBlobSize: blob.len() as u32,
+            CredentialBlobSize: blob_size,
             CredentialBlob: blob.as_ptr().cast_mut(),
             Persist: CRED_PERSIST_LOCAL_MACHINE,
             UserName: PWSTR(user.as_ptr().cast_mut()),

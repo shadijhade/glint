@@ -154,7 +154,7 @@ fn the_pointer_resting_on_a_submenus_row_opens_its_flyout_after_a_moment(cx: &mu
     let mut rig = rig_at(cx, with_flyout(3), 100., 20.);
     rig.hover("More");
     assert_eq!(rig.depth(), 1, "not at once");
-    rig.wait(OPEN_AFTER.as_millis() as u64 - 50);
+    rig.wait(u64::try_from(OPEN_AFTER.as_millis()).unwrap_or(u64::MAX) - 50);
     assert_eq!(rig.depth(), 1);
     rig.wait(60);
     assert_eq!(rig.depth(), 2);
@@ -191,7 +191,7 @@ fn moving_toward_the_flyout_across_another_row_keeps_it_for_a_grace_period(cx: &
     let delete = rig.bounds("Delete");
     rig.point(point(delete.right() - px(4.), delete.center().y));
     assert_eq!(rig.depth(), 2, "on its way");
-    rig.wait(GRACE.as_millis() as u64 - 100);
+    rig.wait(u64::try_from(GRACE.as_millis()).unwrap_or(u64::MAX) - 100);
     assert_eq!(rig.depth(), 2);
     rig.wait(150);
     assert_eq!(rig.depth(), 1, "resting on Delete closes it");

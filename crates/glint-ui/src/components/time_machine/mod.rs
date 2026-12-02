@@ -428,7 +428,7 @@ impl TimeMachineModel {
         let Some(at) = visible.iter().position(|&i| i == state.selected) else {
             return false;
         };
-        let next = (at as isize + delta).clamp(0, visible.len() as isize - 1) as usize;
+        let next = at.saturating_add_signed(delta).min(visible.len() - 1);
         if next == at {
             return false;
         }
@@ -512,7 +512,7 @@ impl TimeMachineModel {
         }
         let now = state.row.and_then(|r| rows.iter().position(|&i| i == r));
         let next = match now {
-            Some(at) => (at as isize + delta).clamp(0, rows.len() as isize - 1) as usize,
+            Some(at) => at.saturating_add_signed(delta).min(rows.len() - 1),
             None if delta >= 0 => 0,
             None => rows.len() - 1,
         };
@@ -1033,7 +1033,7 @@ impl Render for TimeMachineView {
         let rtl = i18n::is_rtl();
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as i64);
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
 
         let selected = state.selected_moment().cloned();
         let (deleted_n, modified_n, unchanged_n) = summarize_entries(&state.entries);

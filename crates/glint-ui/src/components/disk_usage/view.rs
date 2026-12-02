@@ -12,6 +12,7 @@ use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
+use glint_model::num::saturating_u64;
 use glint_model::usage::growth_leaders;
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
@@ -187,7 +188,7 @@ impl DiskUsage {
                 let tip = t!(
                     "{name}: {size} among the {things} shown — hover or click to spotlight on map",
                     name = name.clone(),
-                    size = format_size(*bytes as u64),
+                    size = format_size(saturating_u64(*bytes)),
                     things = things.clone()
                 );
                 self.legend_entry(i, group.name, name, colors.band(group), tip, t, cx)
@@ -347,8 +348,8 @@ impl DiskUsage {
         let drive_piece = (!at_root).then(|| {
             let tip = t!(
                 "The whole drive: {then} then, {now} now",
-                then = format_size(growth.drive_then as u64),
-                now = format_size(growth.drive_now as u64)
+                then = format_size(saturating_u64(growth.drive_then)),
+                now = format_size(saturating_u64(growth.drive_now))
             );
             div()
                 .id("disk-usage-drive")
@@ -611,7 +612,9 @@ impl Render for DiskUsage {
                         div()
                             .font_weight(FontWeight::NORMAL)
                             .text_color(t.muted_foreground)
-                            .child(format_size(shown.map.size.first().copied().unwrap_or(0.) as u64))
+                            .child(format_size(saturating_u64(
+                                shown.map.size.first().copied().unwrap_or(0.),
+                            )))
                     }))
                     .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
             )

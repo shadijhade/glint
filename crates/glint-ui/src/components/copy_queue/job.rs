@@ -7,6 +7,7 @@ use crate::platform::window_state::ProgressState;
 use crate::t;
 use glint_core::queue::JobView;
 use glint_model::format::{format_count, format_size, plural};
+use glint_model::num::saturating_u64;
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::SharedString;
 
@@ -44,14 +45,14 @@ pub fn left(job: &JobView) -> String {
     }
     let seconds = (job.bytes - job.bytes_done) as f64 / job.speed;
     if seconds < 60.0 {
-        t!("{n} s left", n = seconds.round().max(1.0) as u64).to_string()
+        t!("{n} s left", n = saturating_u64(seconds.round().max(1.0))).to_string()
     } else if seconds < 3600.0 {
-        t!("{n} min left", n = (seconds / 60.0).round() as u64).to_string()
+        t!("{n} min left", n = saturating_u64((seconds / 60.0).round())).to_string()
     } else {
         t!(
             "{h} h {m} min left",
-            h = (seconds / 3600.0).floor() as u64,
-            m = ((seconds % 3600.0) / 60.0).round() as u64
+            h = saturating_u64((seconds / 3600.0).floor()),
+            m = saturating_u64(((seconds % 3600.0) / 60.0).round())
         )
         .to_string()
     }
@@ -64,9 +65,9 @@ pub fn took(job: &JobView) -> String {
     };
     let seconds = (finished - started) as f64 / 1000.0;
     if seconds < 60.0 {
-        t!("{n} s", n = seconds.round().max(1.0) as u64).to_string()
+        t!("{n} s", n = saturating_u64(seconds.round().max(1.0))).to_string()
     } else {
-        t!("{n} min", n = (seconds / 60.0).round() as u64).to_string()
+        t!("{n} min", n = saturating_u64((seconds / 60.0).round())).to_string()
     }
 }
 
@@ -121,7 +122,7 @@ pub fn status_line(job: &JobView) -> String {
         );
     }
     if job.speed > 0.0 && job.state == "copying" {
-        parts.push(t!("{speed}/s", speed = format_size(job.speed as u64)).to_string());
+        parts.push(t!("{speed}/s", speed = format_size(saturating_u64(job.speed))).to_string());
         // No " · " is left dangling when no time is known yet.
         let left = left(job);
         if !left.is_empty() {
@@ -185,6 +186,6 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
 /// What changed about the taskbar bar: the same string means the same bar, which keeps it from being set again for
 /// every event (it moves in steps of half a percent).
 pub fn taskbar_key(state: ProgressState, done: u64, total: u64) -> String {
-    let steps = (done as f64 / total.max(1) as f64 * 200.0).round() as u64;
+    let steps = saturating_u64((done as f64 / total.max(1) as f64 * 200.0).round());
     format!("{state:?} {steps}")
 }

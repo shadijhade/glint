@@ -5,6 +5,7 @@
 
 use super::Failure;
 use super::tree::{Item, UNREADABLE};
+use glint_model::num::{saturating_i64, usize_from_u64};
 use std::io::{self, Read};
 
 /// The longest name a GNU long-name entry may give (Windows' paths stop well before).
@@ -63,11 +64,11 @@ fn checksum_ok(block: &[u8]) -> bool {
             if (148..156).contains(&i) {
                 i64::from(b' ')
             } else {
-                i64::from(b as i8)
+                i64::from(b.cast_signed())
             }
         })
         .sum();
-    stored == unsigned || stored as i64 == signed
+    stored == unsigned || stored.cast_signed() == signed
 }
 
 /// A header's number: octal digits (spaces and NULs around them), or base-256 when the high bit of
@@ -106,7 +107,7 @@ fn name(bytes: &[u8]) -> String {
 
 /// Reads exactly `n` bytes into a buffer, failing at the end of the tar.
 fn read_vec(reader: &mut impl Read, n: u64) -> Result<Vec<u8>, Failure> {
-    let mut buf = Vec::with_capacity(n as usize);
+    let mut buf = Vec::with_capacity(usize_from_u64(n));
     reader.take(n).read_to_end(&mut buf)?;
     if buf.len() as u64 != n {
         return Err(Failure::Damaged("it ends too early (is it complete?)".into()));
@@ -168,7 +169,7 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
                     into.mtime = std::str::from_utf8(value)
                         .ok()
                         .and_then(|v| v.parse::<f64>().ok())
-                        .map(|s| (s * 1000.0) as i64);
+                        .map(|s| saturating_i64(s * 1000.0));
                 }
                 _ => {}
             }
@@ -259,7 +260,7 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
             .mtime
             .take()
             .or(global_mtime)
-            .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0) as i64 * 1000);
+            .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0).cast_signed() * 1000);
         // Only what Windows has: read-only when nobody may write it.
         let mode = number(&block[100..108]).unwrap_or(0o644);
         let attrs = u32::from(mode & 0o222 == 0);

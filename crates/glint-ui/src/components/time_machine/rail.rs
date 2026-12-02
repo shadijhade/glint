@@ -36,7 +36,7 @@ pub fn positions(times: &[i64], min_gap: f32) -> Vec<f32> {
     let span = (ceil - floor) as f64;
     let mut at: Vec<f32> = times
         .iter()
-        .map(|&t| ((t.max(floor) - floor) as f64 / span) as f32)
+        .map(|&t| glint_model::num::nearest_f32((t.max(floor) - floor) as f64 / span))
         .collect();
     for i in 1..n {
         at[i] = at[i].max(at[i - 1] + min_gap);
@@ -70,7 +70,7 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
     }
     let span = (ceil - floor).max(1) as f64;
     for &t in times {
-        let slice = (((t.max(floor) - floor) as f64 / span) * BARS as f64) as usize;
+        let slice = glint_model::num::saturating_usize(((t.max(floor) - floor) as f64 / span) * BARS as f64);
         bars[slice.min(BARS - 1)] += 1.0;
     }
     let mut smooth = [0f32; BARS];
@@ -105,7 +105,7 @@ pub fn age_phrase(ms_ago: i64) -> SharedString {
     const MINUTE: i64 = 60_000;
     const HOUR: i64 = 60 * MINUTE;
     const DAY: i64 = 24 * HOUR;
-    let n = |unit: i64| (ms_ago / unit) as usize;
+    let n = |unit: i64| usize::try_from(ms_ago / unit).unwrap_or_default();
     if ms_ago < MINUTE {
         t!("just now")
     } else if ms_ago < HOUR {

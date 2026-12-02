@@ -364,7 +364,7 @@ pub fn iso_date(ms: i64) -> String {
 /// A float of milliseconds as whole ones, or `None` for what no date can be made of.
 fn whole_ms(ms: f64) -> Option<i64> {
     // 9e15 ms is beyond any date a file has; inside it the cast cannot saturate.
-    (ms.is_finite() && ms.abs() < 9.0e15).then_some(ms as i64)
+    (ms.is_finite() && ms.abs() < 9.0e15).then_some(glint_model::num::saturating_i64(ms))
 }
 
 /// The device names Windows keeps (`RESERVED_DOS`).

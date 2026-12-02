@@ -183,7 +183,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
     match msg {
         codes::UCM_PROCESSDATA => {
             // SAFETY: UnRAR passes the address and size of the data it just unpacked.
-            let unpacked = unsafe { std::slice::from_raw_parts(p1 as *const u8, p2.max(0) as usize) };
+            let unpacked = unsafe { std::slice::from_raw_parts(p1 as *const u8, p2.max(0).cast_unsigned()) };
             let sent = if feed.serving {
                 data(feed.out, unpacked)
             } else {
@@ -210,7 +210,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             -1
         }
         codes::UCM_NEEDPASSWORDW => match &feed.password {
-            Some(password) if (password.len() as isize) < p2 => {
+            Some(password) if password.len().cast_signed() < p2 => {
                 // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, which fits it and its NUL.
                 unsafe {
                     let dest = p1 as *mut u16;
@@ -258,7 +258,7 @@ impl<'a> Opened<'a> {
         data.user_data = feed as isize;
         // SAFETY: `data` and the name it points to live through the call; UnRAR copies the name.
         let handle = unsafe { ffi::RAROpenArchiveEx(&raw mut data) };
-        let code = data.open_result as i32;
+        let code = data.open_result.cast_signed();
         if handle.is_null() || code != 0 {
             if !handle.is_null() {
                 // SAFETY: `handle` was just returned by `RAROpenArchiveEx`, isn't null, and isn't used after this.
@@ -301,9 +301,9 @@ impl<'a> Opened<'a> {
         self.name.fill(0);
         self.target.fill(0);
         raw.file_name_ex = self.name.as_mut_ptr();
-        raw.file_name_ex_size = self.name.len() as u32;
+        raw.file_name_ex_size = u32::try_from(self.name.len()).unwrap_or(u32::MAX);
         raw.redir_name = self.target.as_mut_ptr();
-        raw.redir_name_size = self.target.len() as u32;
+        raw.redir_name_size = u32::try_from(self.target.len()).unwrap_or(u32::MAX);
         // SAFETY: the header and the buffers it points to live through the call.
         match unsafe { ffi::RARReadHeaderEx(self.handle, &raw mut *raw) } {
             codes::ERAR_SUCCESS => {}

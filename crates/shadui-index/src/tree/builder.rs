@@ -2,8 +2,10 @@
 
 use super::arena::Kids;
 use super::{
-    FILE_ATTRIBUTE_DIRECTORY, FIRST_USER_RECORD, Link, NONE, REC_DIR, REC_USED, ROOT, Rec, RecordState, Tree, split_ref,
+    FILE_ATTRIBUTE_DIRECTORY, FIRST_USER_RECORD, Link, NONE, REC_DIR, REC_USED, ROOT, ROOT_SEQ, Rec, RecordState, Tree,
+    split_ref,
 };
+use crate::num;
 use std::collections::HashMap;
 
 /// Puts each record of a batch after the folders it's in now, where they're in the batch too. NTFS
@@ -61,7 +63,7 @@ impl Builder {
         // The root is there even if its record can't be read, so the drive's top folders keep their
         // parent: record 5, sequence 5 on every NTFS volume.
         if let Some(root) = recs.get_mut(ROOT as usize) {
-            root.set_seq(ROOT as u16);
+            root.set_seq(ROOT_SEQ);
             root.set_attrs(FILE_ATTRIBUTE_DIRECTORY);
             root.set_flags(REC_USED | REC_DIR);
         }
@@ -144,7 +146,7 @@ impl Builder {
         for (i, rec) in tree.recs.iter_mut().enumerate() {
             if !rec.used() {
                 *rec = Rec::default();
-            } else if rec.dir() || i as u32 == ROOT {
+            } else if rec.dir() || i == ROOT as usize {
                 rec.set_size(0);
             }
         }
@@ -156,7 +158,7 @@ impl Builder {
             if !rec.used() || parent == n {
                 continue;
             }
-            let id = tree.links.len() as u32;
+            let id = num::index_u32(tree.links.len());
             tree.links.push(Link {
                 rec: n,
                 parent,

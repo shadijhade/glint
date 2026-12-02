@@ -10,6 +10,7 @@
 
 use crate::proc::Job;
 use crate::sheet::extension;
+use glint_model::num::usize_from_u64;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -336,7 +337,7 @@ fn odf_slides(xml: &str) -> Lines {
     reader.config_mut().check_end_names = false;
     let (mut page, mut start) = (0, None);
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = usize_from_u64(reader.buffer_position());
         match reader.read_event() {
             Ok(Event::Start(e)) if e.local_name().into_inner() == "page" => {
                 page += 1;
@@ -344,7 +345,7 @@ fn odf_slides(xml: &str) -> Lines {
             }
             Ok(Event::End(e)) if e.local_name().into_inner() == "page" => {
                 if let Some(from) = start.take() {
-                    let slice = xml.get(from..reader.buffer_position() as usize).unwrap_or("");
+                    let slice = xml.get(from..usize_from_u64(reader.buffer_position())).unwrap_or("");
                     lines.extend(
                         paragraphs(slice, &["p", "h"], None)
                             .into_iter()
@@ -367,7 +368,7 @@ fn sheets(path: &Path) -> Result<Lines, Error> {
         if table.header {
             lines.push((label(table.first - 1), table.columns.join("  ")));
         }
-        for (i, row) in table.rows.iter().enumerate() {
+        for (row, number) in table.rows.iter().zip(table.first..) {
             let text = row
                 .iter()
                 .map(crate::sheet::Cell::display)
@@ -375,7 +376,7 @@ fn sheets(path: &Path) -> Result<Lines, Error> {
                 .collect::<Vec<_>>()
                 .join("  ");
             if !text.is_empty() {
-                lines.push((label(table.first + i as u32), text));
+                lines.push((label(number), text));
             }
         }
     }
@@ -481,7 +482,7 @@ fn unescape_url(href: &str) -> String {
             bytes.get(i + 2).copied().and_then(hex),
         ) {
             (b'%', Some(hi), Some(lo)) => {
-                out.push((hi * 16 + lo) as u8);
+                out.push((hi * 16 + lo).to_le_bytes()[0]);
                 i += 3;
             }
             (b, _, _) => {

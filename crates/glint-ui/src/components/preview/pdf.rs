@@ -191,7 +191,7 @@ pub fn pages_of(lines: &[(String, String)]) -> Vec<String> {
 pub struct WindowsPdf;
 
 /// `ERROR_WRONG_PASSWORD` as an HRESULT: what Windows answers when a PDF needs a password, or the one tried is wrong.
-const WRONG_PASSWORD: i32 = 0x8007_052B_u32 as i32;
+const WRONG_PASSWORD: i32 = 0x8007_052B_u32.cast_signed();
 
 impl PdfEngine for WindowsPdf {
     fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
@@ -286,7 +286,10 @@ fn render_page(
     let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
     let bitmap = decoder.GetSoftwareBitmapAsync()?.join()?;
     let bitmap = SoftwareBitmap::ConvertWithAlpha(&bitmap, BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied)?;
-    let (width, height) = (bitmap.PixelWidth()? as u32, bitmap.PixelHeight()? as u32);
+    let (width, height) = (
+        bitmap.PixelWidth()?.cast_unsigned(),
+        bitmap.PixelHeight()?.cast_unsigned(),
+    );
     let length = width.saturating_mul(height).saturating_mul(4);
     let buffer = Buffer::Create(length)?;
     bitmap.CopyToBuffer(&buffer)?;
@@ -626,8 +629,8 @@ pub fn device_size(width: f32, height: f32, scale: f32) -> (u32, u32) {
     let cap = MAX_PAGE_PIXELS as f64;
     let k = if pixels > cap { (cap / pixels).sqrt() } else { 1. };
     (
-        ((f64::from(w) * k).floor().max(1.)) as u32,
-        ((f64::from(h) * k).floor().max(1.)) as u32,
+        glint_model::num::saturating_u32((f64::from(w) * k).floor().max(1.)),
+        glint_model::num::saturating_u32((f64::from(h) * k).floor().max(1.)),
     )
 }
 

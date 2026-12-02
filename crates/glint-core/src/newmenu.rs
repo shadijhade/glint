@@ -82,6 +82,7 @@ mod imp {
     use super::{Error, NewKind, with_path, without_access_key};
     use crate::fsx;
     use crate::thumbs::Pixels;
+    use glint_model::num::size_u32;
     use std::collections::HashSet;
     use std::io::Write;
     use std::path::{Path, PathBuf};
@@ -134,7 +135,7 @@ mod imp {
         }
         for _ in 0..3 {
             let mut data = vec![0u8; size as usize + 2];
-            size = data.len() as u32;
+            size = u32::try_from(data.len()).unwrap_or(u32::MAX);
             // SAFETY: as above, and the data pointer goes with `size`, set to the buffer's own length just before.
             match unsafe {
                 RegGetValueW(
@@ -201,7 +202,7 @@ mod imp {
     /// A file type's name, as File Explorer's Type column has it ("Microsoft Word Document").
     fn friendly(ext: &str) -> Option<String> {
         let mut out = [0u16; 512];
-        let mut len = out.len() as u32;
+        let mut len = u32::try_from(out.len()).unwrap_or(u32::MAX);
         // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `out` is 512 units
         // long and `len` says so.
         unsafe {
@@ -246,7 +247,7 @@ mod imp {
         let mut found = Vec::new();
         let mut name = [0u16; 256];
         for i in 0.. {
-            let mut len = name.len() as u32;
+            let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
             // SAFETY: `name` is 256 units long and `len` is set to that before each call.
             match unsafe {
                 RegEnumKeyExW(
@@ -355,7 +356,7 @@ mod imp {
                 &HSTRING::from(ext),
                 FILE_ATTRIBUTE_NORMAL,
                 Some(&raw mut info),
-                size_of::<SHFILEINFOW>() as u32,
+                size_u32::<SHFILEINFOW>(),
                 SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES,
             )
         };
@@ -374,15 +375,15 @@ mod imp {
     /// # Safety
     /// `bitmap` must be a bitmap that stays valid for the call, and `w` by `h` its size in pixels, small enough
     /// that `w * h * 4` doesn't overflow (an icon's is 256 by 256 at most).
-    unsafe fn pixels(bitmap: HBITMAP, w: usize, h: usize) -> Option<Vec<u8>> {
+    unsafe fn pixels(bitmap: HBITMAP, w: u32, h: u32) -> Option<Vec<u8>> {
         // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
         // `info` asks GetDIBits for.
         unsafe {
             let mut info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
-                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: w as i32,
-                    biHeight: -(h as i32),
+                    biSize: size_u32::<BITMAPINFOHEADER>(),
+                    biWidth: w.cast_signed(),
+                    biHeight: -h.cast_signed(),
                     biPlanes: 1,
                     biBitCount: 32,
                     biCompression: BI_RGB.0,
@@ -390,13 +391,13 @@ mod imp {
                 },
                 ..Default::default()
             };
-            let mut bgra = vec![0u8; w * h * 4];
+            let mut bgra = vec![0u8; w as usize * h as usize * 4];
             let dc = CreateCompatibleDC(None);
             let got = GetDIBits(
                 dc,
                 bitmap,
                 0,
-                h as u32,
+                h,
                 Some(bgra.as_mut_ptr().cast()),
                 &raw mut info,
                 DIB_RGB_COLORS,
@@ -420,13 +421,13 @@ mod imp {
                 let mut bm = BITMAP::default();
                 if GetObjectW(
                     HGDIOBJ(info.hbmColor.0),
-                    size_of::<BITMAP>() as i32,
+                    size_u32::<BITMAP>().cast_signed(),
                     Some((&raw mut bm).cast()),
                 ) == 0
                 {
                     return None;
                 }
-                let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
+                let (w, h) = (bm.bmWidth.unsigned_abs(), bm.bmHeight.unsigned_abs());
                 if w == 0 || h == 0 || w > 256 || h > 256 {
                     return None;
                 }
@@ -438,7 +439,7 @@ mod imp {
                     .all(|p| p[3] == 0)
                     .then(|| pixels(info.hbmMask, w, h))
                     .flatten();
-                let mut out = Vec::with_capacity(w * h * 4);
+                let mut out = Vec::with_capacity(w as usize * h as usize * 4);
                 for (i, p) in bgra.as_chunks::<4>().0.iter().enumerate() {
                     let alpha = match &mask {
                         Some(mask) => {
@@ -453,8 +454,8 @@ mod imp {
                     out.extend([p[0], p[1], p[2], alpha]);
                 }
                 Some(Pixels {
-                    width: w as u32,
-                    height: h as u32,
+                    width: w,
+                    height: h,
                     bgra: out,
                 })
             })();
@@ -549,7 +550,7 @@ mod imp {
     fn run(command: &str, folder: &str) -> Result<(), Error> {
         let mut line: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
         let startup = STARTUPINFOW {
-            cb: size_of::<STARTUPINFOW>() as u32,
+            cb: size_u32::<STARTUPINFOW>(),
             ..Default::default()
         };
         let mut process = PROCESS_INFORMATION::default();

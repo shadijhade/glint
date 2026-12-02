@@ -285,7 +285,12 @@ impl SheetPreview {
     /// The header: the format, the counts, how long it took, the sheets, and the filter.
     fn header(&self, sheet: &Sheet, shown: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let filtered = !self.filter.read(cx).value().trim().is_empty();
-        let counts = counts_text(sheet.table.columns.len(), shown, sheet.total_rows as usize, filtered);
+        let counts = counts_text(
+            sheet.table.columns.len(),
+            shown,
+            glint_model::num::usize_from_u64(sheet.total_rows),
+            filtered,
+        );
         let green = theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" }).unwrap_or(t.primary);
         row_start()
             .flex_none()
@@ -394,7 +399,7 @@ impl Render for SheetPreview {
             let text = t!(
                 "Showing the first {count} rows of {total}. Open it to see the rest, or ask Query.",
                 count = format_count(sheet.table.rows.len()),
-                total = format_count(sheet.total_rows as usize)
+                total = format_count(glint_model::num::usize_from_u64(sheet.total_rows))
             );
             div()
                 .id("sheet-truncated")

@@ -572,7 +572,7 @@ impl MarksRows {
                 let when = format_date(last.at, None, i18n::language());
                 Some(t!(
                     "{n} from {name}, {when}",
-                    n = format_count(last.items as usize),
+                    n = format_count(glint_model::num::usize_from_u64(last.items)),
                     name = source,
                     when = when
                 ))

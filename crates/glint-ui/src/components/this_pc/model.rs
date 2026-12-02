@@ -21,8 +21,7 @@ pub const DRIVE_GAP_REM: f32 = 0.75;
 
 /// `Math.round` for a value that is not negative: halves go up.
 fn round_half_up(value: f64) -> u32 {
-    // The clamp keeps the cast from a float in range, so it can't wrap.
-    (value + 0.5).floor().clamp(0., f64::from(u32::MAX)) as u32
+    glint_model::num::saturating_u32((value + 0.5).floor())
 }
 
 /// How much of a drive is used, as a whole percentage (`Math.round(((total - free) / total) * 100)`). A drive
@@ -117,8 +116,8 @@ pub fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
         return 1;
     }
     let columns = ((width + gap) / (min + gap)).floor();
-    // The clamp keeps the cast in range; a window can't have more columns than this.
-    columns.clamp(1., 10_000.) as usize
+    // A window can't have more columns than this.
+    glint_model::num::saturating_usize(columns.clamp(1., 10_000.))
 }
 
 /// The width of one card in a grid of cards at least `min` wide with `gap` between them, in a row `width` wide:

@@ -83,14 +83,17 @@ pub fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(V
     }
     let (w, h) = (aw.max(bw), ah.max(bh));
     let scale = (DIFF_SIDE / f64::from(w.max(h))).min(1.);
-    let cw = ((f64::from(w) * scale).round() as u32).max(1);
-    let ch = ((f64::from(h) * scale).round() as u32).max(1);
+    let cw = glint_model::num::saturating_u32((f64::from(w) * scale).round()).max(1);
+    let ch = glint_model::num::saturating_u32((f64::from(h) * scale).round()).max(1);
     let (da, db) = (a.as_bytes(0)?, b.as_bytes(0)?);
-    let threshold = ((f64::from(tolerance) / 100. * 255.).round()) as i16;
+    let threshold = i16::try_from(glint_model::num::saturating_i32(
+        (f64::from(tolerance) / 100. * 255.).round(),
+    ))
+    .unwrap_or(i16::MAX);
     // The pixel of `bytes` (a picture `iw` wide and `ih` tall, drawn at the corner) at canvas position x, y.
     let sample = |bytes: &[u8], iw: u32, ih: u32, x: u32, y: u32| -> [u8; 4] {
-        let sx = (u64::from(x) * u64::from(w) / u64::from(cw)) as u32;
-        let sy = (u64::from(y) * u64::from(h) / u64::from(ch)) as u32;
+        let sx = u32::try_from(u64::from(x) * u64::from(w) / u64::from(cw)).unwrap_or(u32::MAX);
+        let sy = u32::try_from(u64::from(y) * u64::from(h) / u64::from(ch)).unwrap_or(u32::MAX);
         if sx >= iw || sy >= ih {
             return [0; 4];
         }
@@ -115,9 +118,15 @@ pub fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(V
                 out.extend([85, 45, 255, 240]);
             } else {
                 // Pixels are BGRA: the luminance of the first picture, faint.
-                let lum =
-                    (0.299 * f64::from(pa[2]) + 0.587 * f64::from(pa[1]) + 0.114 * f64::from(pa[0])).round() as u8;
-                out.extend([lum, lum, lum, (f64::from(pa[3]) * 0.28).round() as u8]);
+                let lum = glint_model::num::saturating_u8(
+                    (0.299 * f64::from(pa[2]) + 0.587 * f64::from(pa[1]) + 0.114 * f64::from(pa[0])).round(),
+                );
+                out.extend([
+                    lum,
+                    lum,
+                    lum,
+                    glint_model::num::saturating_u8((f64::from(pa[3]) * 0.28).round()),
+                ]);
             }
         }
     }

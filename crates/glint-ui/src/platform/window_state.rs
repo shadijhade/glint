@@ -533,7 +533,7 @@ mod imp {
 
     fn current(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
         let mut placement = WINDOWPLACEMENT {
-            length: size_of::<WINDOWPLACEMENT>() as u32,
+            length: glint_model::num::size_u32::<WINDOWPLACEMENT>(),
             ..Default::default()
         };
         // SAFETY: `placement` is a valid WINDOWPLACEMENT with its length set; a stale handle just fails.
@@ -553,7 +553,7 @@ mod imp {
             // SAFETY: `data` is the address of the `Vec` below, alive for the whole enumeration, used on this thread.
             let list = unsafe { &mut *(data.0 as *mut Vec<(bool, Rect)>) };
             let mut info = MONITORINFO {
-                cbSize: size_of::<MONITORINFO>() as u32,
+                cbSize: glint_model::num::size_u32::<MONITORINFO>(),
                 ..Default::default()
             };
             // SAFETY: `info` is a valid MONITORINFO with cbSize set.
@@ -639,7 +639,7 @@ mod imp {
             return;
         }
         let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
+            cbSize: glint_model::num::size_u32::<MONITORINFO>(),
             ..Default::default()
         };
         // SAFETY: `info` is a valid MONITORINFO with cbSize set.
@@ -687,7 +687,7 @@ mod imp {
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
         let (path, name) = (HSTRING::from(path), HSTRING::from(name));
         let mut data = 0u32;
-        let mut size = size_of::<u32>() as u32;
+        let mut size = glint_model::num::size_u32::<u32>();
         // SAFETY: `data` and `size` are valid out pointers for a REG_DWORD (4 bytes).
         let status = unsafe {
             RegGetValueW(
@@ -973,10 +973,11 @@ mod imp {
                 let buttons: Vec<THUMBBUTTON> = BUTTONS
                     .iter()
                     .enumerate()
-                    .map(|(i, &(_, _, tip))| {
+                    .zip(FIRST_ID..)
+                    .map(|((i, &(_, _, tip)), id)| {
                         let mut button = THUMBBUTTON {
                             dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
-                            iId: FIRST_ID + i as u32,
+                            iId: id,
                             hIcon: HICON(t.icons.get(i).copied().unwrap_or(0) as *mut _),
                             dwFlags: if t.enabled[i] { THBF_ENABLED } else { THBF_DISABLED },
                             ..Default::default()
@@ -1065,7 +1066,7 @@ mod imp {
                     0,
                     0,
                     0,
-                    FW_NORMAL.0 as i32,
+                    FW_NORMAL.0.cast_signed(),
                     0,
                     0,
                     0,
@@ -1078,7 +1079,8 @@ mod imp {
                 );
                 let old_font = SelectObject(dc, HGDIOBJ(font.0));
                 let mut chosen = [0u16; 64];
-                let len = (GetTextFaceW(dc, Some(&mut chosen)).max(1) as usize - 1).min(chosen.len());
+                let len =
+                    (usize::try_from(GetTextFaceW(dc, Some(&mut chosen)).max(1)).unwrap_or(1) - 1).min(chosen.len());
                 // GDI picks another font for one that isn't there: only the icon font itself will do.
                 if face.as_wide() == &chosen[..len] {
                     SetTextColor(dc, COLORREF(0x00FF_FFFF));
@@ -1105,8 +1107,9 @@ mod imp {
             }
             let _ = GdiFlush();
             let pixels = drawn.then(|| {
-                let (r, g, b) = ((color >> 16) as u8, (color >> 8) as u8, color as u8);
-                let count = (size as usize) * (size as usize) * 4;
+                let [b, g, r, _] = color.to_le_bytes();
+                let side = usize::try_from(size).unwrap_or_default();
+                let count = side * side * 4;
                 let drawn = std::slice::from_raw_parts(bits as *const u8, count);
                 drawn
                     .as_chunks::<4>()
@@ -1126,7 +1129,7 @@ mod imp {
     fn top_down(size: i32) -> BITMAPINFO {
         BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biSize: glint_model::num::size_u32::<BITMAPINFOHEADER>(),
                 biWidth: size,
                 biHeight: -size,
                 biPlanes: 1,

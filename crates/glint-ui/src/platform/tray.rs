@@ -199,14 +199,16 @@ unsafe extern "system" fn tray_proc(window: HWND, message: u32, wparam: WPARAM, 
     match message {
         WM_TRAY => {
             // Version 4: the low word of LPARAM is the event, the high word the icon's id; WPARAM is the cursor.
-            let event = (lparam.0 as u32) & 0xFFFF;
+            let [event_low, event_high, ..] = lparam.0.to_le_bytes();
+            let event = u32::from(u16::from_le_bytes([event_low, event_high]));
             if VERSION4.load(Ordering::SeqCst) {
                 match event {
                     NIN_SELECT | NIN_KEYSELECT => call(|c| c.open_main.clone()),
                     WM_CONTEXTMENU => {
+                        let [x_low, x_high, y_low, y_high, ..] = wparam.0.to_le_bytes();
                         let (x, y) = (
-                            i32::from(wparam.0 as u32 as i16),
-                            i32::from((wparam.0 as u32 >> 16) as i16),
+                            i32::from(i16::from_le_bytes([x_low, x_high])),
+                            i32::from(i16::from_le_bytes([y_low, y_high])),
                         );
                         show_menu(window, POINT { x, y });
                     }
@@ -255,7 +257,7 @@ fn load_icon() -> HICON {
 
 fn icon_data(window: HWND) -> NOTIFYICONDATAW {
     let mut data = NOTIFYICONDATAW {
-        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        cbSize: glint_model::num::size_u32::<NOTIFYICONDATAW>(),
         hWnd: window,
         uID: ICON_ID,
         ..Default::default()
@@ -293,7 +295,7 @@ fn add_icon(window: HWND) -> bool {
 fn remove_icon() {
     let Some(window) = window() else { return };
     let data = NOTIFYICONDATAW {
-        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        cbSize: glint_model::num::size_u32::<NOTIFYICONDATAW>(),
         hWnd: window,
         uID: ICON_ID,
         ..Default::default()
@@ -330,7 +332,7 @@ fn show_menu(window: HWND, at: POINT) {
         // Documented companion of TrackPopupMenu for tray menus: lets the menu close properly.
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
-        match chosen.0 as usize {
+        match usize::try_from(chosen.0).unwrap_or_default() {
             CMD_OPEN => call(|c| c.open_main.clone()),
             CMD_SEARCH => call(|c| c.quick_search.clone()),
             CMD_QUIT => call(|c| c.quit.clone()),
@@ -531,7 +533,7 @@ fn win32(error: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
     if error.0 == 0 {
         Ok(())
     } else {
-        Err(std::io::Error::from_raw_os_error(error.0 as i32).to_string())
+        Err(std::io::Error::from_raw_os_error(error.0.cast_signed()).to_string())
     }
 }
 
@@ -542,6 +544,7 @@ fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
         .chain(Some(0))
         .flat_map(u16::to_le_bytes)
         .collect();
+    let size = u32::try_from(data.len()).map_err(|_| "The command is too long to store".to_string())?;
     // SAFETY: `data` outlives the call and its length is passed; the strings are NUL-terminated HSTRINGs.
     let error = unsafe {
         RegSetKeyValueW(
@@ -550,7 +553,7 @@ fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
             &HSTRING::from(name),
             REG_SZ.0,
             Some(data.as_ptr().cast()),
-            data.len() as u32,
+            size,
         )
     };
     win32(error)

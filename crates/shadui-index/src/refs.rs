@@ -11,7 +11,8 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::le;
-use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
+use crate::num;
+use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle, os_error};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -30,9 +31,6 @@ use windows::Win32::Storage::FileSystem::{
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-/// The root's sequence number in the index, as on NTFS (record 5, sequence 5); every other ReFS record
-/// has sequence 1.
-const ROOT_SEQ: u16 = 5;
 
 /// Each 128-bit file id's record number in the index, and back.
 #[derive(Default)]
@@ -61,7 +59,7 @@ impl Ids {
         if let Some(&n) = self.numbers.get(&id) {
             return n;
         }
-        let n = FIRST_USER_RECORD + self.by_record.len() as u32;
+        let n = FIRST_USER_RECORD + num::index_u32(self.by_record.len());
         self.by_record.push(id);
         self.numbers.insert(id, n);
         n
@@ -200,7 +198,7 @@ pub(crate) fn entries(
                 parent,
                 id,
                 attrs,
-                size: if dir { 0 } else { size.max(0) as u64 },
+                size: if dir { 0 } else { size.max(0).cast_unsigned() },
                 modified,
                 name,
             });
@@ -342,20 +340,17 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             le::u16_at(&r, 74),
             r.get(40..72), // USN, time, reason, source, security id, attributes
         );
-        let (Some(file), Some(parent), Some(reason), Some(name_len), Some(name_off), Some(shared)) = fields else {
+        let (Some(file), Some(parent), Some(reason), Some(name_size), Some(name_off), Some(shared)) = fields else {
             read += rec_len;
             continue;
         };
-        let (name_len, name_off) = (name_len as usize, name_off as usize);
+        let (name_len, name_off) = (usize::from(name_size), usize::from(name_off));
         let Some(name_bytes) = r.get(name_off..name_off + name_len).filter(|_| name_off >= 76) else {
             read += rec_len;
             continue;
         };
+        let (n, parent_n) = (ids.number(file), ids.number(parent));
         let (file_ref, parent_ref) = (ids.reference(file), ids.reference(parent));
-        let (n, parent_n) = (
-            crate::tree::split_ref(file_ref).0 as u32,
-            crate::tree::split_ref(parent_ref).0 as u32,
-        );
         let units: Vec<u16> = name_bytes
             .as_chunks::<2>()
             .0
@@ -367,15 +362,16 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
         } else if reason & crate::usn::REASON_RENAME_OLD_NAME == 0 {
             ids.names.insert(n, (parent_n, String::from_utf16_lossy(&units)));
         }
-        let out_len = (60 + name_len).div_ceil(8) * 8;
+        let out_size = (60 + u32::from(name_size)).div_ceil(8) * 8;
+        let out_len = out_size as usize;
         // The version 2 record. Its name starts at 60.
         let mut v2 = Vec::with_capacity(out_len);
-        v2.extend_from_slice(&(out_len as u32).to_le_bytes());
+        v2.extend_from_slice(&out_size.to_le_bytes());
         v2.extend_from_slice(&2u32.to_le_bytes());
         v2.extend_from_slice(&file_ref.to_le_bytes());
         v2.extend_from_slice(&parent_ref.to_le_bytes());
         v2.extend_from_slice(shared);
-        v2.extend_from_slice(&(name_len as u16).to_le_bytes());
+        v2.extend_from_slice(&name_size.to_le_bytes());
         v2.extend_from_slice(&60u16.to_le_bytes());
         v2.extend_from_slice(name_bytes);
         v2.resize(out_len, 0);
@@ -396,7 +392,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let descriptor = FILE_ID_DESCRIPTOR {
-        dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
+        dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
         Type: ExtendedFileIdType,
         Anonymous: FILE_ID_DESCRIPTOR_0 {
             ExtendedFileId: FILE_ID_128 {
@@ -420,7 +416,7 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let file = match opened {
         Ok(file) => file,
         // Deleted (or never there): out of the index.
-        Err(e) if matches!(e.code().0 as u32 & 0xFFFF, 2 | 3 | 87 | 1168) => return Ok(None),
+        Err(e) if matches!(e.code().0.cast_unsigned() & 0xFFFF, 2 | 3 | 87 | 1168) => return Ok(None),
         Err(e) => return Err(os_error(e)),
     };
     let metadata = file.metadata()?;
@@ -437,7 +433,7 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
         seq: if number == ROOT { ROOT_SEQ } else { 1 },
         dir,
         attrs,
-        modified: metadata.last_write_time() as i64,
+        modified: i64::try_from(metadata.last_write_time()).unwrap_or(i64::MAX),
         size: if dir { 0 } else { metadata.file_size() },
         names,
         ..Default::default()
@@ -466,14 +462,14 @@ pub(crate) mod tests {
         let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let len = (76 + units.len()).div_ceil(8) * 8;
         let mut r = vec![0u8; len];
-        r[0..4].copy_from_slice(&(len as u32).to_le_bytes());
+        r[0..4].copy_from_slice(&u32::try_from(len).unwrap().to_le_bytes());
         r[4..6].copy_from_slice(&3u16.to_le_bytes());
         r[8..24].copy_from_slice(&file.to_le_bytes());
         r[24..40].copy_from_slice(&parent.to_le_bytes());
         r[40..48].copy_from_slice(&usn.to_le_bytes());
         r[56..60].copy_from_slice(&reason.to_le_bytes());
         r[68..72].copy_from_slice(&0x20u32.to_le_bytes());
-        r[72..74].copy_from_slice(&(units.len() as u16).to_le_bytes());
+        r[72..74].copy_from_slice(&u16::try_from(units.len()).unwrap().to_le_bytes());
         r[74..76].copy_from_slice(&76u16.to_le_bytes());
         r[76..76 + units.len()].copy_from_slice(&units);
         r

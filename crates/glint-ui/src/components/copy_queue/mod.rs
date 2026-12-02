@@ -26,6 +26,7 @@ use crate::platform::window_state::taskbar_progress;
 use crate::{core_bridge, t, theme};
 use glint_core::queue::JobView;
 use glint_model::format::format_count;
+use glint_model::num::{nearest_f32, saturating_u64};
 use gpui_kit::{Animation, AnimationExt as _, FocusHandle, KeyDownEvent};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -204,7 +205,7 @@ impl CopyQueue {
         self.errors_open.retain(|id| jobs.iter().any(|j| j.id == *id));
         self.slides.retain(|id, _| jobs.iter().any(|j| j.id == *id));
         for job in &jobs {
-            let to = (share_of(job) / 100.0) as f32;
+            let to = nearest_f32(share_of(job) / 100.0);
             let slide = self.slides.entry(job.id).or_insert((to, to, 0));
             if (slide.1 - to).abs() > f32::EPSILON {
                 *slide = (slide.1, to, slide.2.wrapping_add(1));
@@ -293,7 +294,11 @@ impl CopyQueue {
         let key = job_key(id);
         let over = finished(job);
         let share = share_of(job);
-        let (slide_from, slide_to, version) = self.slides.get(&id).copied().unwrap_or((0., (share / 100.0) as f32, 0));
+        let (slide_from, slide_to, version) =
+            self.slides
+                .get(&id)
+                .copied()
+                .unwrap_or((0., nearest_f32(share / 100.0), 0));
         let title = SharedString::from(job_title(job));
         let status = SharedString::from(status_line(job));
         let from_to = t!("From {from} to {to}", from = job_from(job), to = job.dest);
@@ -384,7 +389,11 @@ impl CopyQueue {
             row_start()
                 .id(("copy-queue-progress", key))
                 .role(Role::ProgressIndicator)
-                .aria_label(t!("{title}: {n}%", title = title.clone(), n = share.round() as u64))
+                .aria_label(t!(
+                    "{title}: {n}%",
+                    title = title.clone(),
+                    n = saturating_u64(share.round())
+                ))
                 .test_support()
                 .h(space(1.5))
                 .w_full()
@@ -620,7 +629,7 @@ impl Render for CopyQueue {
                 t!("The copy queue asks you")
             } else {
                 let percent = if bytes > 0 {
-                    (done as f64 / bytes as f64 * 100.0).round() as u64
+                    saturating_u64((done as f64 / bytes as f64 * 100.0).round())
                 } else {
                     0
                 };

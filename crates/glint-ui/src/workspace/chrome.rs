@@ -559,10 +559,10 @@ impl Workspace {
             let (first, second) = match share.filter(|_| container > 0.) {
                 Some(share) => (
                     resizable_panel()
-                        .size(px(container * share as f32))
+                        .size(px(container * glint_model::num::nearest_f32(share)))
                         .child(self.pane(0, cx)),
                     resizable_panel()
-                        .size(px(container * (1. - share) as f32))
+                        .size(px(container * glint_model::num::nearest_f32(1. - share)))
                         .child(self.pane(1, cx)),
                 ),
                 None => (

@@ -567,8 +567,8 @@ impl PlayerView {
         }
         let area = self.area.get();
         let want = (
-            (f32::from(area.width) * scale).floor().max(0.) as u32,
-            (f32::from(area.height) * scale).floor().max(0.) as u32,
+            glint_model::num::saturating_u32((f32::from(area.width) * scale).floor().max(0.)),
+            glint_model::num::saturating_u32((f32::from(area.height) * scale).floor().max(0.)),
         );
         if want != self.asked && want.0 > 0 && want.1 > 0 {
             self.asked = want;
@@ -1089,6 +1089,7 @@ fn slider(
     )
     .absolute()
     .size_full();
+    let at = glint_model::num::nearest_f32(at);
     let fill_color = fill_color.unwrap_or(t.foreground.opacity(0.7));
     let filled = div()
         .absolute()
@@ -1106,12 +1107,9 @@ fn slider(
         .border_color(if focused { t.ring } else { t.background })
         .shadow_sm();
     let (filled, knob) = if rtl {
-        (
-            filled.right_0(),
-            knob.right(gpui_kit::relative(at as f32)).mr(space(-2.)),
-        )
+        (filled.right_0(), knob.right(gpui_kit::relative(at)).mr(space(-2.)))
     } else {
-        (filled.left_0(), knob.left(gpui_kit::relative(at as f32)).ml(space(-2.)))
+        (filled.left_0(), knob.left(gpui_kit::relative(at)).ml(space(-2.)))
     };
     div()
         .id(id)
@@ -1139,6 +1137,6 @@ fn slider(
                 .rounded_full()
                 .bg(t.muted),
         )
-        .child(filled.w(gpui_kit::relative(at as f32)))
+        .child(filled.w(gpui_kit::relative(at)))
         .child(knob)
 }

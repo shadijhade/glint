@@ -572,7 +572,7 @@ mod tests {
 
     #[test]
     fn checksum_doesnt_depend_on_how_bytes_arrive() {
-        let data: Vec<u8> = (0..1000u32).map(|i| (i * 7) as u8).collect();
+        let data: Vec<u8> = (0..1000u32).map(|i| (i * 7).to_le_bytes()[0]).collect();
         let mut whole = Checksum::default();
         whole.update(&data);
         let mut pieces = Checksum::default();

@@ -669,9 +669,8 @@ impl Notches {
         self.turned += delta;
         let steps = (self.turned / NOTCH).trunc();
         self.turned -= steps * NOTCH;
-        // Whole notches only, and few of them, so the cast is exact.
         Turn {
-            steps: steps.clamp(-16., 16.) as i64,
+            steps: glint_model::num::saturating_i64(steps.clamp(-16., 16.)),
             fresh,
         }
     }

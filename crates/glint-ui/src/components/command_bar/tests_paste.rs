@@ -7,6 +7,7 @@ use super::*;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
+use glint_model::num::saturating_i32;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -198,9 +199,9 @@ impl Rig {
                 let m = &bar.measured;
                 (
                     bar.fold(),
-                    m.bar.get() as i32,
-                    m.left.get() as i32,
-                    m.right.get() as i32,
+                    saturating_i32(m.bar.get()),
+                    saturating_i32(m.left.get()),
+                    saturating_i32(m.right.get()),
                 )
             });
             if last == Some(now) {

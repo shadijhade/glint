@@ -43,7 +43,8 @@ pub struct Frames {
 impl Frames {
     /// The picture for the pointer `at` (0 to 1) across the tile: the frame whose tenth it falls in.
     pub fn at(&self, at: f32) -> Option<&Arc<RenderImage>> {
-        let index = ((at.clamp(0., 1.) * self.count as f32).floor() as usize).min(self.count.saturating_sub(1));
+        let index = glint_model::num::saturating_usize((at.clamp(0., 1.) * self.count as f32).floor())
+            .min(self.count.saturating_sub(1));
         self.images.get(index)
     }
 
@@ -133,7 +134,7 @@ impl Scrub {
     /// The width to ask for on a tile `box_px` wide (logical pixels) on a screen of `scale`: the tile's width in
     /// device pixels, at most two device pixels to a logical one.
     pub fn width_for(box_px: f32, scale: f32) -> u32 {
-        (box_px * scale.min(2.)).round().max(1.) as u32
+        glint_model::num::saturating_u32((box_px * scale.min(2.)).round().max(1.))
     }
 
     /// An overlay for the video at `path`, to be read at `width` pixels across.
@@ -334,7 +335,7 @@ mod tests {
             seconds,
             // BGRA: red grows with the frame.
             frames: (0..count)
-                .map(|frame| [30, 20, frame as u8 * 10, 255].repeat((width * height) as usize))
+                .map(|frame| [30, 20, frame.to_le_bytes()[0] * 10, 255].repeat((width * height) as usize))
                 .collect(),
         }
     }

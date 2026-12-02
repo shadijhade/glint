@@ -2,6 +2,7 @@
 
 use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
 use crate::growth::RecordHasher;
+use crate::num;
 use crate::query::fold;
 use rayon::prelude::*;
 use std::cmp::Reverse;
@@ -133,7 +134,7 @@ impl Tree {
         let folders = self.kids.of(dir);
         // The counts only size the list: like the totals they can be off until the next recount (a
         // record the batch reuses), so they never decide whether to look for files.
-        let mut out: Vec<u32> = Vec::with_capacity(folders.len() + self.direct_file_count(dir) as usize);
+        let mut out: Vec<u32> = Vec::with_capacity(folders.len() + num::usize_from_u64(self.direct_file_count(dir)));
         out.extend(
             folders
                 .iter()
@@ -156,7 +157,7 @@ impl Tree {
                     .iter()
                     .enumerate()
                     .filter(|(_, link)| inside(link))
-                    .map(|(i, _)| (chunk * CHUNK + i) as u32)
+                    .map(|(i, _)| num::index_u32(chunk * CHUNK + i))
                     .collect()
             })
             .collect();
@@ -236,7 +237,7 @@ impl Tree {
                     floor = biggest.peek().map_or(0, |s| s.0);
                 }
                 if level + 1 < depth {
-                    frontier.push((size, rec, (items.len() - 1) as u32, level + 1));
+                    frontier.push((size, rec, num::index_u32(items.len() - 1), level + 1));
                 }
             }
         }
@@ -267,7 +268,7 @@ impl Tree {
                     if rec.size() < floor {
                         smaller = true;
                     } else {
-                        found.push((chunk * CHUNK + i) as u32);
+                        found.push(num::index_u32(chunk * CHUNK + i));
                     }
                 }
                 (found, smaller)
@@ -291,7 +292,7 @@ impl Tree {
         let mut keep = vec![true; items.len()];
         let limited = left_out || items.len() - 1 > max;
         if items.len() - 1 > max {
-            let mut order: Vec<u32> = (1..items.len() as u32).collect();
+            let mut order: Vec<u32> = (1..num::index_u32(items.len())).collect();
             order.select_nth_unstable_by(max, |&a, &b| {
                 items[b as usize].size.cmp(&items[a as usize].size).then(a.cmp(&b))
             });
@@ -324,7 +325,7 @@ impl Tree {
         for (i, item) in items.iter().enumerate().skip(1) {
             if keep[i] {
                 let slot = &mut fill[item.parent as usize];
-                inside[*slot as usize] = i as u32;
+                inside[*slot as usize] = num::index_u32(i);
                 *slot += 1;
             }
         }
@@ -343,7 +344,7 @@ impl Tree {
             });
             for &i in range.iter() {
                 map.push(UsageItem {
-                    parent: at as u32,
+                    parent: num::index_u32(at),
                     ..items[i as usize]
                 });
                 queue.push(i);

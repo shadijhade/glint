@@ -192,11 +192,11 @@ impl Palette {
 
     /// Moves the highlight `step` results, round the ends.
     fn step(&mut self, step: isize, cx: &mut Context<Self>) {
-        let n = self.results.len() as isize;
+        let n = self.results.len().cast_signed();
         if n == 0 {
             return;
         }
-        self.active = (self.active as isize + step).rem_euclid(n) as usize;
+        self.active = (self.active.cast_signed() + step).rem_euclid(n).cast_unsigned();
         self.scroll
             .scroll_to_item(self.row_of(self.active), ScrollStrategy::Nearest);
         cx.notify();

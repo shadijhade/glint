@@ -7,6 +7,7 @@ use glint_model::entries::FileEntry;
 use glint_model::file_types::type_label;
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::i18n::translate;
+use glint_model::num::{saturating_i64, saturating_u64, saturating_usize};
 use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
 use gpui_kit::SharedString;
 
@@ -29,14 +30,14 @@ pub fn share(bytes: f64, total: f64) -> String {
 /// A size change with its sign: "+1.2 GB", "−340 MB" (`signed`).
 pub fn signed(bytes: f64) -> String {
     let sign = if bytes < 0. { '−' } else { '+' };
-    format!("{sign}{}", format_size(bytes.abs() as u64))
+    format!("{sign}{}", format_size(saturating_u64(bytes.abs())))
 }
 
 /// When a mark was taken, as the app writes dates elsewhere: "Today 9:02 AM", "Yesterday 12:00 AM", "Oct 16, 2026
 /// 9:02 AM". The second is whether it reads as a day word, which "on" doesn't go before.
 pub fn mark_date(ms: f64) -> (String, bool) {
     let language = i18n::language();
-    let text = format_date(ms as i64, None, language);
+    let text = format_date(saturating_i64(ms), None, language);
     let day_word = [translate(language, "Today"), translate(language, "Yesterday")]
         .iter()
         .any(|word| text.starts_with(word));
@@ -66,7 +67,7 @@ pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
         } else {
             t!(
                 "Was {size} {on} · {change}",
-                size = format_size(then.max(0.) as u64),
+                size = format_size(saturating_u64(then.max(0.))),
                 on = on,
                 change = signed(grew)
             )
@@ -79,9 +80,9 @@ pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
 pub fn growth_headline(title: &str, grew: f64, since: f64) -> String {
     let (when, _) = mark_date(since);
     let change = if grew > 0. {
-        t!("grew {size}", size = format_size(grew as u64))
+        t!("grew {size}", size = format_size(saturating_u64(grew)))
     } else if grew < 0. {
-        t!("shrank {size}", size = format_size((-grew) as u64))
+        t!("shrank {size}", size = format_size(saturating_u64(-grew)))
     } else {
         t!("hasn't changed size")
     };
@@ -142,7 +143,7 @@ pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, res
             line(Style::Muted, t!("in {path}", path = path)),
             line(
                 Style::Plain,
-                format!("{} · {}", format_size(bytes as u64), share(bytes, total)),
+                format!("{} · {}", format_size(saturating_u64(bytes)), share(bytes, total)),
             ),
         ];
         if node != 0 {
@@ -162,9 +163,13 @@ pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, res
     } else {
         entry.map(type_label).unwrap_or_default()
     };
-    let mut sizes = format!("{} · {} · {kind}", format_size(size as u64), share(size, total));
+    let mut sizes = format!(
+        "{} · {} · {kind}",
+        format_size(saturating_u64(size)),
+        share(size, total)
+    );
     if size >= 1024. {
-        sizes.push_str(&t!(" · {count} bytes", count = format_count(size as usize)));
+        sizes.push_str(&t!(" · {count} bytes", count = format_count(saturating_usize(size))));
     }
     let mut lines = vec![
         line(Style::Title, name),
@@ -204,7 +209,7 @@ pub fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
         .zip(&map.size)
         .skip(1)
         .take(5)
-        .map(|(name, size)| format!("{name} {}", format_size(*size as u64)))
+        .map(|(name, size)| format!("{name} {}", format_size(saturating_u64(*size))))
         .collect::<Vec<_>>()
         .join(", ");
     t!("Disk usage of {title}: {items}", title = title, items = items)

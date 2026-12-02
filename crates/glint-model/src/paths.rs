@@ -291,14 +291,14 @@ pub fn volume_of(path: &str) -> &str {
 
 /// The bytes of `text` with its `%XX` escapes decoded. A `%` that isn't followed by two hexadecimal digits stays.
 pub fn percent_decode(text: &str) -> Vec<u8> {
-    let digit = |byte: &u8| (*byte as char).to_digit(16);
+    let digit = |byte: &u8| char::from(*byte).to_digit(16).and_then(|d| u8::try_from(d).ok());
     let mut out = Vec::with_capacity(text.len());
     let mut rest = text.as_bytes();
     while let [first, after @ ..] = rest {
         if let (b'%', [high, low, after @ ..]) = (first, after)
             && let (Some(high), Some(low)) = (digit(high), digit(low))
         {
-            out.push((high * 16 + low) as u8);
+            out.push(high * 16 + low);
             rest = after;
         } else {
             out.push(*first);

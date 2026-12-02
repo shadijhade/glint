@@ -252,7 +252,7 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
     if let Some(first) = label.get_mut(..1) {
         first.make_ascii_uppercase();
     }
-    let key = step.0 as usize;
+    let key = glint_model::num::usize_from_u64(step.0);
     let note = Notification::success(SharedString::from(label))
         .id1::<ActionUndoToast>(key)
         .action(move |_, _, _| {

@@ -340,7 +340,7 @@ pub fn hand_to_explorer(items: &[String]) {
     for item in items {
         let file = HSTRING::from(item.as_str());
         let mut info = SHELLEXECUTEINFOW {
-            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            cbSize: glint_model::num::size_u32::<SHELLEXECUTEINFOW>(),
             // Finished before it returns, since this process may end right after.
             fMask: SEE_MASK_NOASYNC,
             lpVerb: w!("open"),

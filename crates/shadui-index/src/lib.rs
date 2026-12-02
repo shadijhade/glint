@@ -19,6 +19,7 @@ pub mod fuzzing;
 pub mod growth;
 pub mod history;
 mod le;
+mod num;
 pub mod proto;
 pub mod query;
 pub mod record;

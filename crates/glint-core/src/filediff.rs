@@ -5,6 +5,7 @@
 use crate::fsx::ms_since;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::cut::Cut;
+use glint_model::num::usize_from_u64;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -79,7 +80,7 @@ fn utf16_at(line: &str, at: usize) -> u32 {
         .rev()
         .find(|&i| line.is_char_boundary(i))
         .unwrap_or(0);
-    line.cut(..at).encode_utf16().count() as u32
+    u32::try_from(line.cut(..at).encode_utf16().count()).unwrap_or(u32::MAX)
 }
 
 fn normalize_line(line: &str, options: CompareOptions) -> String {
@@ -318,13 +319,13 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
     let input = InternedInput::new(a_str, b_str);
     let mut diff = Diff::compute(Algorithm::Histogram, &input);
     diff.postprocess_lines(&input);
-    let (before, mut i, mut j) = (input.before.len() as u32, 0u32, 0u32);
+    let (before, mut i, mut j) = (u32::try_from(input.before.len()).unwrap_or(u32::MAX), 0u32, 0u32);
     for hunk in diff.hunks() {
         while i < hunk.before.start {
             compare.rows.push([Some(i), Some(j)]);
             (i, j) = (i + 1, j + 1);
         }
-        let (removed, added) = (hunk.before.len() as u32, hunk.after.len() as u32);
+        let (removed, added) = (hunk.before.end - hunk.before.start, hunk.after.end - hunk.after.start);
         for k in 0..removed.max(added) {
             let (l, r) = (
                 (k < removed).then_some(hunk.before.start + k),
@@ -400,7 +401,8 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
         return false;
     };
     let (lefts, rights) = (compare.left.len() as u64, compare.right.len() as u64);
-    let side = |v: &serde_json::Value, count: u64| v.as_u64().filter(|&n| n < count).map(|n| n as u32);
+    let side =
+        |v: &serde_json::Value, count: u64| v.as_u64().filter(|&n| n < count).and_then(|n| u32::try_from(n).ok());
     for pair in aligned {
         let (l, r) = (side(&pair[0], lefts), side(&pair[1], rights));
         if l.is_some() || r.is_some() {
@@ -425,14 +427,15 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
             let Some(number) = side
                 .get("line_number")
                 .and_then(serde_json::Value::as_u64)
-                .filter(|&n| n < lines.len() as u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|&n| (n as usize) < lines.len())
             else {
                 continue;
             };
             let text = &lines[number as usize];
-            let spans = changes.entry(number as u32).or_default();
+            let spans = changes.entry(number).or_default();
             for change in side.get("changes").and_then(|c| c.as_array()).into_iter().flatten() {
-                let at = |key: &str| change.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0) as usize;
+                let at = |key: &str| usize_from_u64(change.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0));
                 spans.push([utf16_at(text, at("start")), utf16_at(text, at("end"))]);
             }
         }
@@ -455,7 +458,7 @@ fn read_capped(path: &Path) -> Result<(Vec<u8>, bool), Error> {
     if size > TEXT_BYTES {
         return Ok((Vec::new(), true));
     }
-    let mut bytes = Vec::with_capacity(size as usize);
+    let mut bytes = Vec::with_capacity(usize_from_u64(size));
     file.take(TEXT_BYTES).read_to_end(&mut bytes)?;
     Ok((bytes, false))
 }
@@ -590,7 +593,7 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
             return Ok(0);
         }
         file.seek(SeekFrom::Start(start))?;
-        let want = len.min((size - start) as usize);
+        let want = len.min(usize_from_u64(size - start));
         let mut got = 0;
         while got < want {
             match file.read(&mut buf[got..want])? {
@@ -603,7 +606,7 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
     while end > 0 {
         // The start of a row, rounded up. Rounded down, the read could be up to 15 bytes longer than the buffers.
         let start = end.saturating_sub(chunk_size as u64).next_multiple_of(16);
-        let len = (end - start) as usize;
+        let len = usize_from_u64(end - start);
         let (n, m) = (
             fill(&mut a, size_a, start, len, &mut x)?,
             fill(&mut b, size_b, start, len, &mut y)?,

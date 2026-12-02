@@ -63,7 +63,7 @@ impl SettingsView {
                     let value = if files > 0 {
                         t!(
                             "On · {files} files on {drives}",
-                            files = format_count(files as usize),
+                            files = format_count(glint_model::num::usize_from_u64(files)),
                             drives = glint_model::format::plural(drives, "drive")
                         )
                     } else {

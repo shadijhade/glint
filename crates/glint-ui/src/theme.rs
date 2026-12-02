@@ -707,7 +707,7 @@ fn supported_material() -> Option<WindowBackgroundAppearance> {
     use windows::Wdk::System::SystemServices::RtlGetVersion;
     use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
     let mut info = OSVERSIONINFOW {
-        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
+        dwOSVersionInfoSize: glint_model::num::size_u32::<OSVERSIONINFOW>(),
         ..Default::default()
     };
     // SAFETY: `info` is a valid OSVERSIONINFOW with its size field set, as RtlGetVersion requires.

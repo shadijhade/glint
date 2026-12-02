@@ -140,7 +140,7 @@ pub fn clock_ms(ms: u64) -> String {
 /// [`clock_ms`] of a time in seconds (negative and not-a-number times are 0).
 pub fn clock(seconds: f64) -> String {
     if seconds.is_finite() && seconds > 0. {
-        clock_ms((seconds * 1000.) as u64)
+        clock_ms(glint_model::num::saturating_u64(seconds * 1000.))
     } else {
         clock_ms(0)
     }
@@ -164,7 +164,10 @@ pub fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
         return (0, 0);
     }
     let scale = (area.0 as f32 / w).min(area.1 as f32 / h).min(1.);
-    (((w * scale).round() as u32).max(2), ((h * scale).round() as u32).max(2))
+    (
+        glint_model::num::saturating_u32((w * scale).round()).max(2),
+        glint_model::num::saturating_u32((h * scale).round()).max(2),
+    )
 }
 
 /// What Media Foundation's error code means (`MF_MEDIA_ENGINE_ERR`), in the words the player shows underneath

@@ -302,6 +302,7 @@ impl MapColors {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::saturating_i64;
     use glint_model::usage::UsageGrowth;
 
     fn map_with(previous: Vec<f64>, size: Vec<f64>) -> UsageMap {
@@ -341,7 +342,7 @@ mod tests {
     #[test]
     fn age_bands_run_from_hot_to_frozen_and_an_unknown_date_is_frozen() {
         let now = 1_000.0 * DAY_MS;
-        let ago = |days: f64| (now - days * DAY_MS) as i64;
+        let ago = |days: f64| saturating_i64(now - days * DAY_MS);
         assert_eq!(age_band(ago(0.5), now).name, "Hot (<24h)");
         assert_eq!(age_band(ago(3.0), now).name, "Recent (≤7d)");
         assert_eq!(age_band(ago(20.0), now).name, "Warm (≤30d)");
@@ -351,7 +352,7 @@ mod tests {
         assert_eq!(age_band(0, now).name, "Frozen (>1y)");
         assert_eq!(age_band(-5, now).name, "Frozen (>1y)");
         // A date ahead of the clock is "just now".
-        assert_eq!(age_band((now + DAY_MS) as i64, now).name, "Hot (<24h)");
+        assert_eq!(age_band(saturating_i64(now + DAY_MS), now).name, "Hot (<24h)");
     }
 
     #[test]

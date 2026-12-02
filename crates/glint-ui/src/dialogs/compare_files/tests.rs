@@ -351,9 +351,9 @@ impl Backend for Fake {
             c.left = text(&lb).lines().map(str::to_string).collect();
             c.right = text(&rb).lines().map(str::to_string).collect();
             for i in 0..c.left.len().max(c.right.len()) {
-                let at = |n: usize, len: usize| u32::try_from(i).ok().filter(|_| i < len).map(|_| n as u32);
-                c.rows.push([at(i, c.left.len()), at(i, c.right.len())]);
-                let i32_ = i as u32;
+                let at = |len: usize| u32::try_from(i).ok().filter(|_| i < len);
+                c.rows.push([at(c.left.len()), at(c.right.len())]);
+                let i32_ = u32::try_from(i).unwrap();
                 match (c.left.get(i), c.right.get(i)) {
                     (Some(a), Some(b)) if a != b => {
                         let common = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();

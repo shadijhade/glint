@@ -112,7 +112,7 @@ pub(crate) mod tests {
         let units: Vec<u16> = name.encode_utf16().collect();
         let len = (60 + 2 * units.len() + 7) & !7;
         let mut r = vec![0u8; len];
-        r[0..4].copy_from_slice(&(len as u32).to_le_bytes());
+        r[0..4].copy_from_slice(&u32::try_from(len).unwrap().to_le_bytes());
         r[4..6].copy_from_slice(&2u16.to_le_bytes());
         r[8..16].copy_from_slice(&file.to_le_bytes());
         r[16..24].copy_from_slice(&parent.to_le_bytes());
@@ -120,7 +120,7 @@ pub(crate) mod tests {
         r[32..40].copy_from_slice(&(usn * 10).to_le_bytes());
         r[40..44].copy_from_slice(&reason.to_le_bytes());
         r[52..56].copy_from_slice(&(if name.contains('.') { 0x20u32 } else { 0x10 }).to_le_bytes());
-        r[56..58].copy_from_slice(&((2 * units.len()) as u16).to_le_bytes());
+        r[56..58].copy_from_slice(&u16::try_from(2 * units.len()).unwrap().to_le_bytes());
         r[58..60].copy_from_slice(&60u16.to_le_bytes());
         for (i, u) in units.iter().enumerate() {
             r[60 + 2 * i..62 + 2 * i].copy_from_slice(&u.to_le_bytes());

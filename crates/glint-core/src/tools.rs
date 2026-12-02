@@ -10,6 +10,7 @@ use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes, Origin};
+use glint_model::num::saturating_u64;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -588,7 +589,7 @@ pub fn tool_cancel_install(id: String, installs: State<Installs>) {
 }
 
 /// winget's "no installer for that scope": the package only installs for every user.
-const NO_APPLICABLE_INSTALLER: i32 = 0x8A15_0010_u32 as i32;
+const NO_APPLICABLE_INSTALLER: i32 = 0x8A15_0010_u32.cast_signed();
 
 fn winget_install(
     winget: &Path,
@@ -716,7 +717,7 @@ fn bytes_of(line: &str) -> Option<(u64, u64)> {
             "GB" => 1024.0 * 1024.0 * 1024.0,
             _ => return None,
         };
-        Some((number * unit) as u64)
+        Some(saturating_u64(number * unit))
     };
     let mut tail = left.split_whitespace().rev();
     let unit = tail.next()?;

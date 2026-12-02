@@ -89,7 +89,9 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
         (8, [b, ..]) => (f32::from(*b) - 128.).abs() / 128.,
         (16, [lo, hi, ..]) => f32::from(i16::from_le_bytes([*lo, *hi])).abs() / 32768.,
         (24, [a, b, c, ..]) => (i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs() as f32 / 8_388_608.,
-        (32, [a, b, c, d, ..]) => f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs() as f32 / 2_147_483_648.,
+        (32, [a, b, c, d, ..]) => {
+            glint_model::num::nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2_147_483_648.
+        }
         _ => 0.,
     }
 }
@@ -128,9 +130,9 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
         let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
         let reader =
             MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
-        let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+        let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
         reader
-            .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)
+            .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)
             .map_err(failed("Media Foundation"))?;
         reader
             .SetStreamSelection(stream, true)

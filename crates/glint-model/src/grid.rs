@@ -81,10 +81,14 @@ fn tile_index(size: &str) -> usize {
 
 /// The size `steps` up from `size` (down when negative), as far as the smallest and the biggest.
 pub fn zoom_tiles(size: &str, steps: i64) -> TileSize {
-    let last = TILE_SIZES.len() as i64 - 1;
-    let at = (tile_index(size) as i64).saturating_add(steps).clamp(0, last);
-    // The index is clamped to 0..=last just above.
-    TILE_SIZES[at as usize].size
+    let by = crate::num::usize_from_u64(steps.unsigned_abs());
+    let from = tile_index(size);
+    let moved = if steps < 0 {
+        from.saturating_sub(by)
+    } else {
+        from.saturating_add(by)
+    };
+    TILE_SIZES[moved.min(TILE_SIZES.len() - 1)].size
 }
 
 /// A grid tile's measurements.
@@ -155,14 +159,13 @@ pub fn marquee_hits(
     let clamp_col = |x: f32| -> usize {
         if cols > 1 && col_width > 0.0 {
             // A grid with a zero or negative column width selects column 0.
-            ((x - pad) / col_width).floor().clamp(0.0, (cols - 1) as f32) as usize
+            crate::num::saturating_usize(((x - pad) / col_width).floor().clamp(0.0, (cols - 1) as f32))
         } else {
             0
         }
     };
     let (c0, c1) = (clamp_col(a.x.min(b.x)), clamp_col(a.x.max(b.x)));
-    // Both are within 0..rows after the clamps above, so the casts cannot truncate.
-    let (r0, r1) = (r0 as usize, r1 as usize);
+    let (r0, r1) = (crate::num::saturating_usize(r0), crate::num::saturating_usize(r1));
     let mut hits = Vec::new();
     for r in r0..=r1 {
         for c in c0..=c1 {
@@ -184,8 +187,7 @@ pub fn marquee_lines(a: Point, b: Point, count: usize, row_height: f32) -> Optio
     }
     let first = (a.y.min(b.y) / row_height).floor().max(0.0);
     let last = (a.y.max(b.y) / row_height).floor().min((count - 1) as f32);
-    // Both are within 0..count after the clamps, so the casts cannot truncate.
-    (first <= last).then_some((first as usize, last as usize))
+    (first <= last).then_some((crate::num::saturating_usize(first), crate::num::saturating_usize(last)))
 }
 
 /// How a grid is laid out: tiles to a row, and each row's height.
@@ -219,8 +221,9 @@ pub fn top_of(place: f32, at: GridLayout) -> f32 {
 /// was on screen, whole if it fits; otherwise the tiles at the top stay at the top. `top` and `height`
 /// are where the view was scrolled to and how tall it is, `rows` how many rows there are now.
 pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: i64) -> f32 {
+    let kept = usize::try_from(keep).unwrap_or(0);
     let row = if keep >= 0 {
-        (keep as usize / was.cols.max(1)) as f32
+        (kept / was.cols.max(1)) as f32
     } else {
         -1.0
     };
@@ -230,7 +233,7 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
         let at = (y + (was.row_height - now.row_height) / 2.0)
             .max(0.0)
             .min((height - now.row_height).max(0.0));
-        (keep as usize / now.cols.max(1)) as f32 * now.row_height - at
+        (kept / now.cols.max(1)) as f32 * now.row_height - at
     } else {
         top_of(place_of(top, was), now)
     };
@@ -243,11 +246,10 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
 pub fn thumb_step(css: f32, dpr: f32) -> u32 {
     let px = (css * dpr - 0.01).ceil();
     let stepped = (px / 4.0).ceil() * 4.0;
-    // Clamped to 16..=1024 (NaN falls to 16), so the cast cannot truncate.
     if stepped.is_nan() {
         return 16;
     }
-    stepped.clamp(16.0, 1024.0) as u32
+    crate::num::saturating_u32(stepped.clamp(16.0, 1024.0))
 }
 
 /// How many tiles at least `tile` pixels wide fit across `width`: one at the least.
@@ -255,8 +257,7 @@ pub fn grid_columns(width: f32, tile: f32) -> usize {
     if tile.is_nan() || tile <= 0.0 || width.is_nan() {
         return 1;
     }
-    // Clamped below by 1 and finite above by f32's range, so the cast is exact enough to be safe.
-    (width / tile).floor().max(1.0) as usize
+    crate::num::saturating_usize((width / tile).floor().max(1.0))
 }
 
 /// Where a key moves the cursor in items laid out `cols` to a row (1 for the list), from `at` (-1 when nothing is
@@ -267,11 +268,12 @@ pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> 
     if count == 0 {
         return None;
     }
-    let last = count as i64 - 1;
-    let cols = cols.max(1) as i64;
-    let page = page as i64;
+    let wide = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
+    let last = wide(count) - 1;
+    let cols = wide(cols.max(1));
+    let page = wide(page);
     let row = |i: i64| i / cols;
-    let to = |i: i64| Some(i.clamp(0, last) as usize);
+    let to = |i: i64| usize::try_from(i.clamp(0, last)).ok();
     match key {
         "ArrowRight" => (cols > 1).then(|| at.saturating_add(1).min(last)).and_then(to),
         "ArrowLeft" => (cols > 1).then(|| at.saturating_sub(1).max(0)).and_then(to),

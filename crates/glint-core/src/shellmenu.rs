@@ -3,6 +3,7 @@
 
 use crate::host::Window;
 use crate::shell::{self, Error};
+use glint_model::num::saturating_i32;
 use std::path::PathBuf;
 
 /// Windows' context menu for `paths` (in one folder) at a point in the window, in CSS pixels. The shell runs
@@ -11,12 +12,13 @@ use std::path::PathBuf;
 pub async fn shell_menu(window: Window, paths: Vec<PathBuf>, x: f64, y: f64) -> Result<String, Error> {
     let owner = shell::owner(&window);
     let scale = window.scale_factor().unwrap_or(1.0);
-    let (x, y) = ((x * scale).round() as i32, (y * scale).round() as i32);
+    let (x, y) = (saturating_i32((x * scale).round()), saturating_i32((y * scale).round()));
     shell::on_main(&window, move || imp::show(owner, &paths, x, y)).await?
 }
 
 mod imp {
     use super::Error;
+    use glint_model::num::size_u32;
     use std::cell::RefCell;
     use std::path::PathBuf;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -126,8 +128,9 @@ mod imp {
                         OPEN.set(Some((menu.cast().ok(), menu.cast().ok())));
                         let _ = SetWindowSubclass(hwnd, Some(forward), SUBCLASS, 0);
                         let chosen =
-                            TrackPopupMenuEx(popup, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.x, at.y, hwnd, None).0
-                                as u32;
+                            TrackPopupMenuEx(popup, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.x, at.y, hwnd, None)
+                                .0
+                                .cast_unsigned();
                         let _ = RemoveWindowSubclass(hwnd, Some(forward), SUBCLASS);
                         OPEN.set(None);
                         (chosen, at)
@@ -150,7 +153,7 @@ mod imp {
                     }
                     // The item by its offset, which the shell reads from the verb's place.
                     let info = CMINVOKECOMMANDINFOEX {
-                        cbSize: size_of::<CMINVOKECOMMANDINFOEX>() as u32,
+                        cbSize: size_u32::<CMINVOKECOMMANDINFOEX>(),
                         fMask: mask,
                         hwnd,
                         lpVerb: PCSTR(offset as *const u8),
@@ -186,7 +189,7 @@ mod imp {
                 GCS_VERBW,
                 None,
                 PSTR(name.as_mut_ptr().cast::<u8>()),
-                name.len() as u32,
+                u32::try_from(name.len()).unwrap_or(u32::MAX),
             )
         }
         .ok()?;

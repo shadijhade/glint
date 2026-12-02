@@ -6,6 +6,7 @@
 //! input that once failed is kept under tests/data/fuzz, with a test of its own next to the parser it broke.
 
 use crate::history::{self, History, Paths};
+use crate::num;
 use crate::query::{Excludes, Filters, NameMatcher};
 use crate::record::{self, AttributeList, Parsed};
 use crate::snapshot::{self, Checksum};
@@ -66,7 +67,7 @@ pub fn scan_number(i: usize) -> u32 {
     if i == 0 {
         ROOT
     } else {
-        crate::tree::FIRST_USER_RECORD + i as u32 - 1
+        crate::tree::FIRST_USER_RECORD + num::index_u32(i) - 1
     }
 }
 
@@ -119,7 +120,7 @@ fn state_of(parsed: Parsed) -> RecordState {
 /// What a search, a listing and a map ask of an index, over every name it holds.
 fn walk(tree: &Tree) {
     let mut cache = HashMap::new();
-    for id in 0..tree.links.len() as u32 {
+    for id in 0..num::index_u32(tree.links.len()) {
         if tree.link(id).flags & LINK_USED != 0 {
             let _ = tree.path(id, &mut cache);
         }
@@ -266,7 +267,7 @@ pub fn snapshot(data: &[u8]) {
         return;
     };
     walk(&tree);
-    for n in 0..tree.record_count() as u32 {
+    for n in 0..num::index_u32(tree.record_count()) {
         if n % 2 == 0 {
             tree.remove_record(n);
         }
@@ -567,11 +568,11 @@ mod tests {
         let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let len = (88 + units.len()).div_ceil(8) * 8;
         let mut e = vec![0u8; len];
-        e[0..4].copy_from_slice(&(if last { 0 } else { len as u32 }).to_le_bytes());
+        e[0..4].copy_from_slice(&(if last { 0 } else { u32::try_from(len).unwrap() }).to_le_bytes());
         e[24..32].copy_from_slice(&133_000_000_000_000_000i64.to_le_bytes());
         e[40..48].copy_from_slice(&size.to_le_bytes());
         e[56..60].copy_from_slice(&attrs.to_le_bytes());
-        e[60..64].copy_from_slice(&(units.len() as u32).to_le_bytes());
+        e[60..64].copy_from_slice(&(u32::try_from(units.len()).unwrap()).to_le_bytes());
         e[72..88].copy_from_slice(&id.to_le_bytes());
         e[88..88 + units.len()].copy_from_slice(&units);
         e
@@ -667,7 +668,7 @@ mod tests {
         tags.extend(2u64.to_le_bytes());
         for (n, text) in [(40u32, "work\nhome"), (41, "é")] {
             tags.extend(n.to_le_bytes());
-            tags.extend((text.len() as u32).to_le_bytes());
+            tags.extend(u32::try_from(text.len()).unwrap().to_le_bytes());
             tags.extend(text.as_bytes());
         }
         vec![
@@ -682,8 +683,8 @@ mod tests {
     fn stream(id: u32, name: &str, data: &[u8]) -> Vec<u8> {
         let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let mut out = [id.to_le_bytes(), 0u32.to_le_bytes()].concat();
-        out.extend((data.len() as i64).to_le_bytes());
-        out.extend((name.len() as u32).to_le_bytes());
+        out.extend(i64::try_from(data.len()).unwrap().to_le_bytes());
+        out.extend(u32::try_from(name.len()).unwrap().to_le_bytes());
         out.extend(name);
         out.extend(data);
         out
@@ -695,8 +696,8 @@ mod tests {
         let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let len = (24 + units.len()).div_ceil(8) * 8;
         let mut e = vec![0u8; len];
-        e[0..4].copy_from_slice(&(if last { 0 } else { len as u32 }).to_le_bytes());
-        e[4..8].copy_from_slice(&(units.len() as u32).to_le_bytes());
+        e[0..4].copy_from_slice(&(if last { 0 } else { u32::try_from(len).unwrap() }).to_le_bytes());
+        e[4..8].copy_from_slice(&(u32::try_from(units.len()).unwrap()).to_le_bytes());
         e[24..24 + units.len()].copy_from_slice(&units);
         e
     }

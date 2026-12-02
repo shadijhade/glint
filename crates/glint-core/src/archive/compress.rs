@@ -109,9 +109,10 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
 fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    let ticks = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos() as u64 / 100 + 116_444_736_000_000_000;
+    let nanos = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos();
+    let ticks = u64::try_from(nanos).ok()? / 100 + 116_444_736_000_000_000;
     let filetime = FILETIME {
-        dwLowDateTime: ticks as u32,
+        dwLowDateTime: (ticks & 0xFFFF_FFFF) as u32,
         dwHighDateTime: (ticks >> 32) as u32,
     };
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
@@ -123,11 +124,11 @@ fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     }
     zip::DateTime::from_date_and_time(
         local.wYear,
-        local.wMonth as u8,
-        local.wDay as u8,
-        local.wHour as u8,
-        local.wMinute as u8,
-        local.wSecond as u8,
+        u8::try_from(local.wMonth).ok()?,
+        u8::try_from(local.wDay).ok()?,
+        u8::try_from(local.wHour).ok()?,
+        u8::try_from(local.wMinute).ok()?,
+        u8::try_from(local.wSecond).ok()?,
     )
     .ok()
 }
@@ -812,8 +813,8 @@ mod tests {
         let dir = scratch("measure");
         let folder = dir.join("many");
         fs::create_dir_all(&folder).unwrap();
-        for i in 0..10_000 {
-            fs::write(folder.join(format!("f{i:05}.bin")), [i as u8; 64]).unwrap();
+        for i in 0..10_000_i32 {
+            fs::write(folder.join(format!("f{i:05}.bin")), [i.to_le_bytes()[0]; 64]).unwrap();
         }
         let paths = [folder.clone()];
         let run = |skip: bool| {

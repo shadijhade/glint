@@ -310,7 +310,7 @@ mod tests {
         let mut growth = Growth::default();
         assert_eq!(growth.closest(0), None);
         for day in 0..50 {
-            growth.mark(day * DAY + 3_600_000, 1000 + day as u64);
+            growth.mark(day * DAY + 3_600_000, 1000 + day.cast_unsigned());
         }
         assert_eq!(growth.marks().len(), 50);
         // Folders compare with the last 41 marks; the drive's totals go back further.

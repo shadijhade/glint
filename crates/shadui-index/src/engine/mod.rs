@@ -33,7 +33,7 @@ pub(crate) use queries::collect_hits;
 
 /// What a search for a client that has gone ends with: the error a write to its pipe gets, which the pipe's
 /// server says nothing of.
-const ERROR_BROKEN_PIPE: i32 = windows::Win32::Foundation::ERROR_BROKEN_PIPE.0 as i32;
+const ERROR_BROKEN_PIPE: i32 = windows::Win32::Foundation::ERROR_BROKEN_PIPE.0.cast_signed();
 
 /// How often a journal is checked where it can't be waited on (its watcher couldn't start, or failed).
 const POLL: Duration = Duration::from_millis(250);
@@ -357,16 +357,17 @@ impl Drop for Watch {
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// The day `ms` (Unix ms) falls on in this PC's time zone, counted from 1601: marks of what grew
 /// are taken a day apart, as people count days.
 fn local_day(ms: i64) -> i64 {
     let utc = ms * 10_000 + 116_444_736_000_000_000;
+    let [l0, l1, l2, l3, h0, h1, h2, h3] = utc.to_le_bytes();
     let at = FILETIME {
-        dwLowDateTime: utc as u32,
-        dwHighDateTime: (utc >> 32) as u32,
+        dwLowDateTime: u32::from_le_bytes([l0, l1, l2, l3]),
+        dwHighDateTime: u32::from_le_bytes([h0, h1, h2, h3]),
     };
     let mut local = FILETIME::default();
     // SAFETY: the call reads one local structure and writes another.
@@ -792,7 +793,8 @@ impl Engine {
                 state: "scanning".into(),
                 ..Default::default()
             };
-            let since = (now_ms() - SCAN_REPLAY.as_millis() as i64) * 10_000 + 116_444_736_000_000_000;
+            let since = (now_ms() - i64::try_from(SCAN_REPLAY.as_millis()).unwrap_or(i64::MAX)) * 10_000
+                + 116_444_736_000_000_000;
             let progress = |done: u64, total: u64| {
                 let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
                 (status.progress, status.progress_total) = (done, total);

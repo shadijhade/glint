@@ -71,7 +71,7 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
     }
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let since = now_ms.saturating_sub(30 * 86_400_000);
     let Ok(ans) = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
         query: clean.to_string(),

@@ -165,7 +165,7 @@ mod imp {
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buf = [0u16; 1024];
-            let mut size = buf.len() as u32;
+            let mut size = u32::try_from(buf.len()).unwrap_or(u32::MAX);
             let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &raw mut size);
             let _ = CloseHandle(handle);
             ok.ok()?;
@@ -288,7 +288,7 @@ mod imp {
             let rc = unsafe {
                 RmRegisterResources(
                     session.0,
-                    ptrs.len() as u32,
+                    u32::try_from(ptrs.len()).expect("a chunk holds at most RM_BATCH_SIZE files"),
                     ptrs.as_ptr(),
                     0,
                     ptr::null(),

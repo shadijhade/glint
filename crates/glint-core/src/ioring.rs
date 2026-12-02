@@ -81,7 +81,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
 
     let api = ring_api()?;
     let cached = RING.with(|slot| slot.borrow_mut().take()).or_else(|| {
-        let queue = (BATCH * 2).next_power_of_two() as u32;
+        let queue = u32::try_from((BATCH * 2).next_power_of_two()).unwrap_or(u32::MAX);
         let flags = IORING_CREATE_FLAGS {
             Required: IORING_CREATE_REQUIRED_FLAGS_NONE,
             Advisory: IORING_CREATE_ADVISORY_FLAGS_NONE,
@@ -292,7 +292,9 @@ mod tests {
         let mut paths = Vec::new();
         for i in 0..300u32 {
             let path = dir.join(format!("{i}.bin"));
-            let bytes: Vec<u8> = (0..10_000u32).map(|b| (b.wrapping_mul(7) ^ i) as u8).collect();
+            let bytes: Vec<u8> = (0..10_000u32)
+                .map(|b| (b.wrapping_mul(7) ^ i).to_le_bytes()[0])
+                .collect();
             std::fs::write(&path, &bytes).unwrap();
             paths.push((path, bytes));
         }

@@ -10,6 +10,7 @@ use crate::{i18n, state, t};
 use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING};
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
+use glint_model::num::nearest_f32;
 use glint_model::store::Column;
 use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant};
@@ -214,7 +215,7 @@ impl FileList {
             return px(now);
         }
         match layout::saved_width(&state::settings(cx).columns, name) {
-            Some(width) => px(width as f32),
+            Some(width) => px(nearest_f32(width)),
             None => rems(layout::default_rems(name)).to_pixels(window.rem_size()),
         }
     }

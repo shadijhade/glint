@@ -3,6 +3,7 @@
 //! total size below every folder, kept current as changes come in.
 
 use crate::growth::{ABSENT, Growth, RecordHasher};
+use crate::num;
 use crate::query::{Excludes, Filters, NameMatcher};
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasherDefault;
@@ -26,6 +27,8 @@ const REACHED_KEPT: usize = 4096;
 
 /// The root folder's MFT record.
 pub const ROOT: u32 = 5;
+/// The root's sequence number, as on NTFS (record 5, sequence 5).
+pub const ROOT_SEQ: u16 = 5;
 
 /// Records below this are NTFS's own metadata ($MFT, $`LogFile`, $Extend…), except the root.
 pub const FIRST_USER_RECORD: u32 = 16;
@@ -274,7 +277,7 @@ impl Tree {
         let mut folders = Vec::new();
         for (id, link) in tree.links.iter().enumerate() {
             if link.flags & LINK_USED == 0 {
-                tree.free.push(id as u32);
+                tree.free.push(num::index_u32(id));
                 continue;
             }
             let (word, bit) = (link.name as usize / 64, 1u64 << (link.name % 64));
@@ -283,7 +286,7 @@ impl Tree {
                 live += Tree::stored_len(&tree.names, link);
             }
             if tree.recs[link.rec as usize].dir() && link.parent != NONE {
-                folders.push((link.parent, id as u32));
+                folders.push((link.parent, num::index_u32(id)));
             }
         }
         tree.garbage = tree.names.len().saturating_sub(live);
@@ -373,12 +376,10 @@ impl Tree {
     /// The parent record a name points at, or NONE when that record now holds another file.
     fn parent_number(&self, parent: u64) -> u32 {
         let (number, seq) = split_ref(parent);
-        if number >= u64::from(NONE) {
-            return NONE;
-        }
+        let number = u32::try_from(number).unwrap_or(NONE);
         match self.recs.get(number as usize) {
             Some(r) if r.used() && seq != 0 && r.seq() != seq => NONE,
-            _ => number as u32,
+            _ => number,
         }
     }
 
@@ -397,7 +398,7 @@ impl Tree {
         } else {
             make_room(&mut self.links, 1);
             self.links.push(link);
-            (self.links.len() - 1) as u32
+            num::index_u32(self.links.len() - 1)
         };
         // The new name goes first.
         let r = self.recs[rec as usize];
@@ -415,7 +416,7 @@ impl Tree {
             }
         }
         if r.size() != 0 {
-            self.add_up(parent, r.size() as i64);
+            self.add_up(parent, r.size().cast_signed());
         }
     }
 
@@ -449,7 +450,7 @@ impl Tree {
             }
         }
         if r.size() != 0 {
-            self.add_up(link.parent, -(r.size() as i64));
+            self.add_up(link.parent, -r.size().cast_signed());
         }
         // Counted as gone even when other links share the name: compacting finds out.
         self.garbage += Tree::stored_len(&self.names, &link);
@@ -481,8 +482,8 @@ impl Tree {
                 return;
             }
             let (f, d) = self.desc_counts.get(&dir).copied().unwrap_or((0, 0));
-            let nf = (i64::from(f) + d_files).clamp(0, i64::from(u32::MAX)) as u32;
-            let nd = (i64::from(d) + d_folders).clamp(0, i64::from(u32::MAX)) as u32;
+            let nf = u32::try_from((i64::from(f) + d_files).max(0)).unwrap_or(u32::MAX);
+            let nd = u32::try_from((i64::from(d) + d_folders).max(0)).unwrap_or(u32::MAX);
             if nf == 0 && nd == 0 {
                 self.desc_counts.remove(&dir);
             } else {
@@ -537,7 +538,12 @@ impl Tree {
             // What a record keeps of a size stops at MAX_SIZE, so that is what its folders gain or lose: a damaged
             // record can claim any size at all, and the difference of two kept sizes always fits.
             let size = state.size.min(MAX_SIZE);
-            let delta = size as i64 - if used { self.recs[n as usize].size() as i64 } else { 0 };
+            let delta = size.cast_signed()
+                - if used {
+                    self.recs[n as usize].size().cast_signed()
+                } else {
+                    0
+                };
             self.recs[n as usize].set_size(size);
             if used && delta != 0 {
                 let parents: Vec<u32> = self.links_of(n).map(|id| self.links[id as usize].parent).collect();
@@ -658,7 +664,7 @@ impl Tree {
         }
         // …then hands its total and counts to its parent, deepest folders first.
         let depths = self.depths();
-        let mut order: Vec<u32> = (0..self.recs.len() as u32)
+        let mut order: Vec<u32> = (0..num::index_u32(self.recs.len()))
             .filter(|&n| depths[n as usize] != u32::MAX && n != ROOT)
             .collect();
         order.sort_unstable_by_key(|&n| std::cmp::Reverse(depths[n as usize]));
@@ -699,7 +705,7 @@ impl Tree {
             }
         }
         let depths = self.depths();
-        let mut order: Vec<u32> = (0..self.recs.len() as u32)
+        let mut order: Vec<u32> = (0..num::index_u32(self.recs.len()))
             .filter(|&n| depths[n as usize] != u32::MAX && n != ROOT)
             .collect();
         order.sort_unstable_by_key(|&n| std::cmp::Reverse(depths[n as usize]));
@@ -731,7 +737,7 @@ impl Tree {
             *root = 0;
         }
         let mut chain = Vec::new();
-        for n in 0..self.recs.len() as u32 {
+        for n in 0..num::index_u32(self.recs.len()) {
             if depths[n as usize] != UNKNOWN {
                 continue;
             }
@@ -750,7 +756,7 @@ impl Tree {
                 }
             };
             for (i, &dir) in chain.iter().rev().enumerate() {
-                depths[dir as usize] = base.map_or(u32::MAX, |d| d + 1 + i as u32);
+                depths[dir as usize] = base.map_or(u32::MAX, |d| d + 1 + num::index_u32(i));
             }
         }
         depths

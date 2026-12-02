@@ -1145,7 +1145,7 @@ impl Sidebar {
             None if delta > 0 => stops[0][0],
             None => stops[last][0],
             Some((line, cell)) => {
-                let next = (line as isize + delta).clamp(0, last as isize) as usize;
+                let next = line.saturating_add_signed(delta).min(last);
                 let cells = &stops[next];
                 if next == line {
                     stops[line][cell]
@@ -1169,7 +1169,7 @@ impl Sidebar {
             return false;
         };
         let cells = &stops[line];
-        let to = (cell as isize + delta).clamp(0, cells.len() as isize - 1) as usize;
+        let to = cell.saturating_add_signed(delta).min(cells.len() - 1);
         if to == cell {
             return false;
         }

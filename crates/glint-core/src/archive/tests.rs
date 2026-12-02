@@ -706,7 +706,7 @@ fn extracts_here_next_to_the_archive() {
     let noise: Vec<u8> = (0..40_000)
         .map(|_| {
             seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-            (seed >> 16) as u8
+            (seed >> 16).to_le_bytes()[0]
         })
         .collect();
     let damaged = |data: &[u8]| {
@@ -814,7 +814,13 @@ fn reads_zstandard_entries() {
         ("old.txt", 20, crc32fast::hash(text_data.as_bytes())),
         ("bad.txt", 93, 12345),
     ] {
-        patch_zip_crc(&zip, name, Some(method), Some(text_data.len() as u32), Some(crc));
+        patch_zip_crc(
+            &zip,
+            name,
+            Some(method),
+            Some(u32::try_from(text_data.len()).unwrap()),
+            Some(crc),
+        );
     }
     let z = text(&zip);
     let top = listing(&z);
@@ -872,10 +878,18 @@ fn reads_7z_blocks_in_zstandard_and_lz4() {
     let dir = scratch("7zextra");
     // Calls for BCJ to rewrite, text, and 16-bit samples for Delta.
     let code: Vec<u8> = (0..20_000u32)
-        .flat_map(|i| [0xE8, i as u8, (i >> 8) as u8, 0, 0, 0x90])
+        .flat_map(|i| {
+            let [low, high, ..] = i.to_le_bytes();
+            [0xE8, low, high, 0, 0, 0x90]
+        })
         .collect();
     let words = "Zstandard in a 7z, as 7-Zip ZS and NanaZip write it. ".repeat(400);
-    let samples: Vec<u8> = (0..30_000u32).flat_map(|i| ((i * 7) as u16).to_le_bytes()).collect();
+    let samples: Vec<u8> = (0..30_000u32)
+        .flat_map(|i| {
+            let [low, high, ..] = (i * 7).to_le_bytes();
+            [low, high]
+        })
+        .collect();
     let files: &[(&str, &[u8])] = &[
         ("bin/app.exe", &code),
         ("docs/readme.txt", words.as_bytes()),
@@ -942,7 +956,7 @@ fn reads_7z_blocks_in_zstandard_and_lz4() {
         .unwrap()
         .pack_sizes()[0];
     let mut bytes = fs::read(&path).unwrap();
-    bytes[32 + packed as usize / 2] ^= 0x5A;
+    bytes[32 + usize_from_u64(packed) / 2] ^= 0x5A;
     fs::write(&path, bytes).unwrap();
     let error = copy(&format!("{}\\docs\\readme.txt", text(&path)), Purpose::Preview).unwrap_err();
     assert!(matches!(error, Failure::Damaged(_)), "{error:?}");
@@ -1170,9 +1184,9 @@ fn write_msi(path: &Path, spec: &TestMsi) {
                 Value::from(*k),
                 Value::from(format!("C_{d}")),
                 Value::from(*n),
-                Value::Int(data.len() as i32),
+                Value::Int(i32::try_from(data.len()).unwrap()),
                 Value::Int(0),
-                Value::Int(i as i32 + 1),
+                Value::Int(i32::try_from(i).unwrap() + 1),
             ]
         })
         .collect();
@@ -1192,7 +1206,7 @@ fn write_msi(path: &Path, spec: &TestMsi) {
     if spec.cabinet != Some(MERGE_MODULE) {
         let media = vec![vec![
             Value::Int(1),
-            Value::Int(spec.files.len() as i32),
+            Value::Int(i32::try_from(spec.files.len()).unwrap()),
             spec.cabinet.map_or(Value::Null, Value::from),
         ]];
         create(

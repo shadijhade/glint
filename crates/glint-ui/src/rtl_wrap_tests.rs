@@ -593,7 +593,7 @@ fn the_caret_is_where_the_text_is_drawn() {
     for shaped in [&paragraphs().arabic, &paragraphs().mixed] {
         for (index, position) in &shaped.positions {
             let (x, y) = position.unwrap_or_else(|| panic!("no position for {index}"));
-            let row_ix = (y / LINE_HEIGHT) as usize;
+            let row_ix = glint_model::num::saturating_usize(y / LINE_HEIGHT);
             let row = &shaped.rows[row_ix];
             // The index is on the row it is shown on...
             assert!(

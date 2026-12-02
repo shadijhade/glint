@@ -8,6 +8,7 @@
 //! the lane is rayon's own global pool for good, and nothing else changes.
 
 use super::Lane;
+use glint_model::num::size_u32;
 use std::cell::Cell;
 use std::num::NonZero;
 use std::sync::OnceLock;
@@ -66,7 +67,7 @@ fn begin_thread(lane: Lane) {
                 thread,
                 ThreadPowerThrottling,
                 (&raw const state).cast(),
-                size_of_val(&state) as u32,
+                size_u32::<THREAD_POWER_THROTTLING_STATE>(),
             );
         }
     }

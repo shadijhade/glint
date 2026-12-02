@@ -127,7 +127,7 @@ mod tests {
         }
 
         fn below(&mut self, n: usize) -> usize {
-            (self.next() % n as u64) as usize
+            crate::num::usize_from_u64(self.next() % n as u64)
         }
     }
 

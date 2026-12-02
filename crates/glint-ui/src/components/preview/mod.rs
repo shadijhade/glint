@@ -107,6 +107,6 @@ pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) ->
     let list = if medium { 30. } else { 19. } * rem;
     let min = (16. * rem).min(container - list).max(0.);
     let max = (0.6 * container).min(container - list);
-    let wanted = saved.map_or_else(|| (0.28 * container).min(28. * rem), |width| width as f32);
+    let wanted = saved.map_or_else(|| (0.28 * container).min(28. * rem), glint_model::num::nearest_f32);
     wanted.min(max).max(min)
 }

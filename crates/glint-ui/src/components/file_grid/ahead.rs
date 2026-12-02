@@ -11,6 +11,7 @@ use super::GridLayout;
 use super::thumbnail::{Thumbnails, Want, is_eligible};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
+use glint_model::num::saturating_usize;
 use std::hash::{Hash, Hasher};
 
 /// The most thumbnails asked for ahead at once: a screenful of the biggest windows, not a whole folder.
@@ -80,8 +81,8 @@ impl ScrollAhead {
         let cols = layout.cols.max(1);
         let lines = len.div_ceil(cols);
         let row_height = layout.row_height.max(1.0);
-        let first = ((top / row_height).floor().max(0.0) as usize).min(lines);
-        let end = (((top + body_height) / row_height).ceil().max(0.0) as usize).min(lines);
+        let first = saturating_usize((top / row_height).floor().max(0.0)).min(lines);
+        let end = saturating_usize(((top + body_height) / row_height).ceil().max(0.0)).min(lines);
         let screen = end.saturating_sub(first).max(1);
         let (from, to) = if dir > 0 {
             (end, end.saturating_add(screen).min(lines))

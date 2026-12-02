@@ -94,7 +94,9 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
             crate::persistence::init_at(cx, dir.join("state.json"));
             // Oldest first, so the newest ends up on top.
             for (at, (query, folder)) in history.iter().rev().enumerate() {
-                crate::persistence::update_app(cx, |app| app.add_to_history(query, folder, at as i64 + 1));
+                crate::persistence::update_app(cx, |app| {
+                    app.add_to_history(query, folder, i64::try_from(at).unwrap() + 1);
+                });
             }
         });
     }

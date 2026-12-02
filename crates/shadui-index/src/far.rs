@@ -17,6 +17,7 @@
 
 #![deny(clippy::indexing_slicing)]
 
+use crate::num;
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Rec, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle};
@@ -97,7 +98,7 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
         Buffer: PWSTR((&raw mut id).cast()),
     };
     let attributes = OBJECT_ATTRIBUTES {
-        Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
+        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
         RootDirectory: root.0,
         ObjectName: &raw const name,
         Attributes: OBJECT_ATTRIBUTE_FLAGS(0),
@@ -580,13 +581,13 @@ mod tests {
             });
             let mut input = Box::new(REQUEST_OPLOCK_INPUT_BUFFER {
                 StructureVersion: 1,
-                StructureLength: size_of::<REQUEST_OPLOCK_INPUT_BUFFER>() as u16,
+                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_INPUT_BUFFER>()).unwrap(),
                 RequestedOplockLevel: OPLOCK_LEVEL_CACHE_READ | OPLOCK_LEVEL_CACHE_WRITE | OPLOCK_LEVEL_CACHE_HANDLE,
                 Flags: REQUEST_OPLOCK_INPUT_FLAG_REQUEST,
             });
             let mut output = Box::new(REQUEST_OPLOCK_OUTPUT_BUFFER {
                 StructureVersion: 1,
-                StructureLength: size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>() as u16,
+                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>()).unwrap(),
                 ..Default::default()
             });
             // SAFETY: the buffers and the OVERLAPPED are boxed and kept until the request completes (the drop).
@@ -595,9 +596,9 @@ mod tests {
                     file.0,
                     FSCTL_REQUEST_OPLOCK,
                     Some((&raw mut *input).cast()),
-                    size_of::<REQUEST_OPLOCK_INPUT_BUFFER>() as u32,
+                    num::size_u32::<REQUEST_OPLOCK_INPUT_BUFFER>(),
                     Some((&raw mut *output).cast()),
-                    size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>() as u32,
+                    num::size_u32::<REQUEST_OPLOCK_OUTPUT_BUFFER>(),
                     None,
                     Some(&raw mut *over),
                 )
@@ -779,7 +780,7 @@ mod tests {
         assert_eq!(&*read_ref(&root, reference).unwrap().label, "Important");
         std::fs::write(format!("{p}:glint.tags"), "tag\n".repeat(25_000)).unwrap();
         let tags = read_ref(&root, reference).unwrap().tags;
-        assert!(tags.len() <= TAGS_READ as usize && tags.lines().count() <= 64);
+        assert!(tags.len() <= num::usize_from_u64(TAGS_READ) && tags.lines().count() <= 64);
     }
 
     #[test]
@@ -806,14 +807,19 @@ mod tests {
             size.to_le_bytes().to_vec(),
         ]
         .concat();
-        out.extend((name.len() as u32).to_le_bytes());
+        out.extend(u32::try_from(name.len()).unwrap().to_le_bytes());
         out.extend(name);
         out.extend(data);
         out
     }
 
     fn glint(name: &str, data: &[u8]) -> Vec<u8> {
-        piece(ALTERNATE_DATA, &format!(":{name}:$DATA"), data.len() as i64, data)
+        piece(
+            ALTERNATE_DATA,
+            &format!(":{name}:$DATA"),
+            i64::try_from(data.len()).unwrap(),
+            data,
+        )
     }
 
     /// Bytes read as a file's streams are.
@@ -827,7 +833,7 @@ mod tests {
         }
         fn seek(&mut self, n: u64) -> u64 {
             let moved = n.min((self.0.len() - self.1) as u64);
-            self.1 += moved as usize;
+            self.1 += num::usize_from_u64(moved);
             moved
         }
     }
@@ -1083,7 +1089,7 @@ mod tests {
 
     #[test]
     fn one_pass_takes_a_batch_the_next_the_rest_and_none_far_asks_nothing() {
-        let tree = RwLock::new(far_tree(BATCH as u32 + 10));
+        let tree = RwLock::new(far_tree(u32::try_from(BATCH).unwrap() + 10));
         let reader = |_: u64| Some(marks("L", "", ""));
         assert_eq!(drain_with(&tree, &never, &reader), BATCH);
         assert_eq!(drain_with(&tree, &never, &reader), 10);

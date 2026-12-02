@@ -22,7 +22,7 @@ pub fn roll(
     }
     div()
         .with_animation(
-            (name, to as usize),
+            (name, glint_model::num::usize_from_u64(to)),
             Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
             move |el, delta| el.child(words(roll_value(from, to, delta))),
         )
@@ -40,8 +40,7 @@ pub fn roll_value(from: u64, to: u64, delta: f32) -> u64 {
     }
     let (low, high) = (from.min(to), from.max(to));
     let at = from as f64 + (to as f64 - from as f64) * f64::from(delta);
-    // `as` saturates for floats, so nothing here can overflow.
-    (at.round() as u64).clamp(low, high)
+    glint_model::num::saturating_u64(at.round()).clamp(low, high)
 }
 
 /// A line through the last counts, the oldest at the start edge: 44 px wide and 16 px high unless resized.
@@ -110,31 +109,35 @@ pub fn glint_ring(name: &'static str, turn: u64, radius: Pixels, cx: &App) -> An
     div()
         .absolute()
         .inset_0()
-        .with_animation((name, turn as usize), Animation::new(RING_TURN), move |layer, delta| {
-            let angle = ring_angle(delta);
-            let opacity = ring_opacity(delta);
-            layer.child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds: Bounds<Pixels>, (), window, _| {
-                        if opacity <= 0. {
-                            return;
-                        }
-                        let Some(path) = ring_path(bounds, radius) else {
-                            return;
-                        };
-                        // The opacity goes into the colors, so the path alone carries it.
-                        let paint = linear_gradient(
-                            angle,
-                            linear_color_stop(from.opacity(opacity), 0.),
-                            linear_color_stop(to.opacity(0.), 1.),
-                        );
-                        window.paint_path(path, paint);
-                    },
+        .with_animation(
+            (name, glint_model::num::usize_from_u64(turn)),
+            Animation::new(RING_TURN),
+            move |layer, delta| {
+                let angle = ring_angle(delta);
+                let opacity = ring_opacity(delta);
+                layer.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |bounds: Bounds<Pixels>, (), window, _| {
+                            if opacity <= 0. {
+                                return;
+                            }
+                            let Some(path) = ring_path(bounds, radius) else {
+                                return;
+                            };
+                            // The opacity goes into the colors, so the path alone carries it.
+                            let paint = linear_gradient(
+                                angle,
+                                linear_color_stop(from.opacity(opacity), 0.),
+                                linear_color_stop(to.opacity(0.), 1.),
+                            );
+                            window.paint_path(path, paint);
+                        },
+                    )
+                    .size_full(),
                 )
-                .size_full(),
-            )
-        })
+            },
+        )
         .into_any_element()
 }
 
@@ -235,7 +238,7 @@ mod tests {
 
     #[test]
     fn thirty_values_give_thirty_points_that_never_go_back() {
-        let values: Vec<u8> = (0..30).map(|i| (i * 7 % 11) as u8).collect();
+        let values: Vec<u8> = (0..30).map(|i| i * 7 % 11).collect();
         let points = spark_points(&values, 44., 16.);
         assert_eq!(points.len(), 30);
         assert!(points.windows(2).all(|pair| pair[0].0 <= pair[1].0));

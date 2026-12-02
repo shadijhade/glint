@@ -1104,7 +1104,7 @@ impl StatusBar {
             div()
                 .child(pieces)
                 .with_animation(
-                    ("status-work", self.arrived as usize),
+                    ("status-work", glint_model::num::usize_from_u64(self.arrived)),
                     Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
                     Styled::opacity,
                 )
@@ -1299,7 +1299,7 @@ impl StatusBar {
                 .children(stage_rows.iter().enumerate().map(|(i, stage)| {
                     let line = format!("{} · {}", stage.label, stage.detail);
                     let time = glint_model::format::format_duration(stage.ms);
-                    let fraction = (stage.ms / max_ms).clamp(0.06, 1.0) as f32;
+                    let fraction = glint_model::num::nearest_f32((stage.ms / max_ms).clamp(0.06, 1.0));
                     col()
                         .id(("status-stage", i))
                         .role(Role::Group)

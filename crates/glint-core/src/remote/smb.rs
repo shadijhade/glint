@@ -888,7 +888,7 @@ fn probe(targets: &[IpAddr], wait: Duration) -> bool {
 fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     use windows::Win32::NetworkManagement::IpHelper::SendARP;
     let mut mac = [0u8; 8];
-    let mut length = mac.len() as u32;
+    let mut length = u32::try_from(mac.len()).unwrap_or(u32::MAX);
     // SAFETY: the buffer and its length live through the call, which writes at most `length` bytes.
     let status = unsafe {
         SendARP(

@@ -44,7 +44,7 @@ fn read_info(bytes: &[u8]) -> Option<(u64, i64, String)> {
         .collect();
     let path = String::from_utf16(&wide).ok()?;
     // A FILETIME: 100 ns since 1601.
-    let ms = (deleted as i64).saturating_sub(116_444_736_000_000_000) / 10_000;
+    let ms = deleted.cast_signed().saturating_sub(116_444_736_000_000_000) / 10_000;
     (!path.is_empty()).then_some((size, ms.max(0), path))
 }
 
@@ -91,6 +91,7 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::E
 
 mod imp {
     use crate::shell::{Error, in_sta};
+    use glint_model::num::size_u32;
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
     use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
     use windows::Win32::UI::Shell::{
@@ -100,7 +101,7 @@ mod imp {
     use windows::core::{HRESULT, PCWSTR};
 
     /// "Cancelled" from the copy engine, which empties the bin.
-    const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32 as i32);
+    const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32.cast_signed());
 
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.
@@ -135,7 +136,7 @@ mod imp {
         // SAFETY: `info` is a live local with its size set, as SHQueryRecycleBinW asks.
         unsafe {
             let mut info = SHQUERYRBINFO {
-                cbSize: size_of::<SHQUERYRBINFO>() as u32,
+                cbSize: size_u32::<SHQUERYRBINFO>(),
                 ..Default::default()
             };
             if SHQueryRecycleBinW(PCWSTR::null(), &raw mut info).is_ok() {
@@ -180,7 +181,7 @@ mod tests {
         if version == 1 {
             wide.resize(260, 0);
         } else {
-            bytes.extend((wide.len() as u32).to_le_bytes());
+            bytes.extend(u32::try_from(wide.len()).unwrap().to_le_bytes());
         }
         bytes.extend(wide.iter().flat_map(|u| u.to_le_bytes()));
         bytes

@@ -11,6 +11,7 @@
 use super::super::Failure;
 use super::unrar;
 use crate::proc::Job;
+use glint_model::num::size_u32;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{self, BufReader, Read, Write};
@@ -104,7 +105,8 @@ pub(super) fn data(out: &mut dyn Write, bytes: &[u8]) -> io::Result<()> {
 
 fn frame(out: &mut dyn Write, kind: u8, bytes: &[u8]) -> io::Result<()> {
     out.write_all(&[kind])?;
-    out.write_all(&(bytes.len() as u32).to_le_bytes())?;
+    let len = u32::try_from(bytes.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
+    out.write_all(&len.to_le_bytes())?;
     out.write_all(bytes)
 }
 
@@ -278,7 +280,7 @@ fn restrict() -> windows::core::Result<()> {
     use windows::Win32::System::SystemServices::{SE_GROUP_INTEGRITY, SECURITY_MANDATORY_LOW_RID, SID_REVISION};
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     let mut low = SID {
-        Revision: SID_REVISION as u8,
+        Revision: SID_REVISION.to_le_bytes()[0],
         SubAuthorityCount: 1,
         IdentifierAuthority: SECURITY_MANDATORY_LABEL_AUTHORITY,
         SubAuthority: [SECURITY_MANDATORY_LOW_RID as u32],
@@ -298,7 +300,7 @@ fn restrict() -> windows::core::Result<()> {
             token,
             TokenIntegrityLevel,
             (&raw const label).cast(),
-            (size_of_val(&label) + size_of_val(&low)) as u32,
+            size_u32::<TOKEN_MANDATORY_LABEL>() + size_u32::<SID>(),
         );
         let _ = CloseHandle(token);
         lowered
@@ -415,7 +417,7 @@ pub(super) mod tests {
     #[test]
     fn frames_come_back_as_they_went() {
         let mut out = Vec::new();
-        let unpacked: Vec<u8> = (0..MAX_FRAME + 3).map(|n| n as u8).collect();
+        let unpacked: Vec<u8> = (0..MAX_FRAME + 3).map(|n| n.to_le_bytes()[0]).collect();
         let done = Say::Done(Some(Trouble {
             code: 15,
             missing: Some("a.part2.rar".into()),
@@ -437,7 +439,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_frame_too_long_unknown_or_cut_off_is_an_error() {
-        let long = (MAX_FRAME as u32 + 1).to_le_bytes();
+        let long = (u32::try_from(MAX_FRAME).unwrap() + 1).to_le_bytes();
         let too_long: Vec<u8> = [DATA].into_iter().chain(long).chain(vec![0; MAX_FRAME + 1]).collect();
         assert!(read_frame(&mut too_long.as_slice()).is_err(), "too long");
         assert!(read_frame(&mut [9, 0, 0, 0, 0].as_slice()).is_err(), "unknown");

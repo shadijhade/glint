@@ -272,7 +272,7 @@ fn share_error(path: &str, refusal: Refusal) -> ListError {
 /// Windows' error `e` for a path on a share (or a server) as a listing's error, when it's one the folder view can
 /// help with.
 fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
-    let code = e.raw_os_error()? as u32;
+    let code = e.raw_os_error()?.cast_unsigned();
     crate::remote::smb::listing_refused(path, code).map(|refusal| share_error(path, refusal))
 }
 
@@ -434,7 +434,7 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
             })
             .collect())
     } else {
-        Err(io::Error::from_raw_os_error(status as i32))
+        Err(io::Error::from_raw_os_error(status.cast_signed()))
     };
     if !buffer.is_null() {
         // SAFETY: `buffer` is the allocation `NetShareEnum` returned, not null; it is freed once, after the last use of
@@ -629,12 +629,12 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
                 natural_key_into(&e.name.to_lowercase(), &mut keys);
             }
             let key = &keys[start..];
-            let index = (block * BLOCK + i) as u32;
+            let index = u32::try_from(block * BLOCK + i).expect("a folder has fewer than 2^32 entries");
             items.push(Item {
                 head: head(key),
-                block: block as u32,
-                start: start as u32,
-                end: keys.len() as u32,
+                block: u32::try_from(block).expect("a folder has fewer than 2^32 entries"),
+                start: u32::try_from(start).expect("a block's keys are far under 4 GB"),
+                end: u32::try_from(keys.len()).expect("a block's keys are far under 4 GB"),
                 index,
                 dir: e.dir,
             });
@@ -777,9 +777,9 @@ mod win {
     }
 
     pub fn io_error(e: windows::core::Error) -> io::Error {
-        let code = e.code().0 as u32;
+        let code = e.code().0.cast_unsigned();
         if code & 0xFFFF_0000 == 0x8007_0000 {
-            io::Error::from_raw_os_error((code & 0xFFFF) as i32)
+            io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())
         } else {
             io::Error::other(e.message())
         }
@@ -790,7 +790,7 @@ mod win {
         if ticks == 0 {
             0
         } else {
-            (ticks / 10_000) as i64 - 11_644_473_600_000
+            (ticks / 10_000).cast_signed() - 11_644_473_600_000
         }
     }
 
@@ -918,8 +918,8 @@ mod win {
     /// each unit as a character.
     pub(super) fn name_of(units: &[u16]) -> String {
         if units.iter().all(|&unit| unit < 0x80) {
-            // `unit < 0x80` above, so the cast loses nothing.
-            let bytes: Vec<u8> = units.iter().map(|&unit| unit as u8).collect();
+            // `unit < 0x80` above, so the low byte is all of it.
+            let bytes: Vec<u8> = units.iter().map(|&unit| unit.to_le_bytes()[0]).collect();
             // SAFETY: every byte is below 0x80, so the bytes are valid UTF-8.
             unsafe { String::from_utf8_unchecked(bytes) }
         } else {
@@ -1279,7 +1279,7 @@ fn wsl_distros() -> Vec<Drive> {
     let mut distros = Vec::new();
     for i in 0..64 {
         let mut buf = [0u16; 256];
-        let mut len = buf.len() as u32;
+        let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
         // SAFETY: `buf` is 256 units long and `len` says so; `root` was opened above and isn't closed yet.
         if unsafe {
             RegEnumKeyExW(
@@ -1355,7 +1355,7 @@ fn drive_info(letter: char) -> Drive {
         // Mapped drives are best known by their share, e.g. \\server\projects.
         let local = win::wide_str(&format!("{letter}:"));
         let mut remote = [0u16; 512];
-        let mut len = remote.len() as u32;
+        let mut len = u32::try_from(remote.len()).unwrap_or(u32::MAX);
         // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.
         if unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &raw mut len) }.is_ok()
         {
@@ -1480,6 +1480,7 @@ pub(crate) fn numbered(name: &str, dir: bool, n: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::usize_from_u64;
 
     fn names(list: &[&str]) -> Vec<String> {
         let mut entries: Vec<Entry> = list
@@ -1672,7 +1673,7 @@ mod tests {
             let names: Vec<Entry> = (0..count)
                 .map(|_| {
                     let name: String = (0..=(next() % 6))
-                        .map(|_| parts[(next() % parts.len() as u64) as usize])
+                        .map(|_| parts[usize_from_u64(next() % parts.len() as u64)])
                         .collect();
                     entry(name, next() % 5 == 0)
                 })

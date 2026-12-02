@@ -202,7 +202,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         .summary_info()
         .creation_time()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_millis() as i64);
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let short_source = word_count & SHORT_SOURCE_NAMES != 0;
     let dirs: HashMap<String, Dir> = rows(&mut package, "Directory")?
         .iter()
@@ -292,7 +292,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
             .map_or("TARGETDIR", String::as_str);
         let attributes = int(row, "Attributes").unwrap_or(0);
         let sequence = int(row, "Sequence").unwrap_or(0);
-        let size = int(row, "FileSize").map_or(0, |s| u64::from(s as u32));
+        let size = int(row, "FileSize").map_or(0, |s| u64::from(s.cast_unsigned()));
         let compressed =
             attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
         let cabinet = media.iter().find(|m| m.0 >= sequence).and_then(|m| m.1.as_ref());
@@ -327,7 +327,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                 }
             }
         };
-        let mut attrs = (attributes & 0x7) as u32;
+        let mut attrs = (attributes & 0x7).cast_unsigned();
         let problem = match &place {
             Place::Missing(why) => Some(why.clone()),
             Place::Cab { cabinet, file } => cabinets[*cabinet].cabinet.files[*file].problem.clone(),

@@ -2,6 +2,7 @@
 //! archives they wrap), Zstandard frames for zip's method 93 too, and a CRC32 check on what comes
 //! out. All pure Rust, like the archive readers.
 
+use glint_model::num::usize_from_u64;
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 use std::fs::File;
@@ -116,7 +117,7 @@ fn xz_size(file: &mut File, len: u64) -> Option<u64> {
         if index_size > 64 << 20 {
             return None;
         }
-        let mut index = vec![0u8; index_size as usize];
+        let mut index = vec![0u8; usize_from_u64(index_size)];
         file.seek(SeekFrom::Start(index_at)).ok()?;
         file.read_exact(&mut index).ok()?;
         let mut at = 1usize;

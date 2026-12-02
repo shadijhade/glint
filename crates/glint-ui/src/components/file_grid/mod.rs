@@ -81,6 +81,7 @@ use glint_model::grid::{
     GridLayout, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of, tile_layout,
     top_of, zoom_tiles,
 };
+use glint_model::num::saturating_usize;
 use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -438,7 +439,7 @@ impl FileGrid {
             Some((index, at)) => (index, Some(f32::from(at.y - self.body.get().origin.y))),
             // The scroll is not negative and a row's height is above zero: the row's number is whole.
             None => (
-                (self.scroll_top() / metrics.row_height.max(1.)).floor() as usize * metrics.cols.max(1),
+                saturating_usize((self.scroll_top() / metrics.row_height.max(1.)).floor()) * metrics.cols.max(1),
                 None,
             ),
         };
@@ -934,7 +935,7 @@ impl FileGrid {
             let at = Self::focus_index(&rows, &selection);
             let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
             // One row of tiles less than the screen holds (at least one).
-            let page = (rows_on_screen as usize).saturating_sub(1).max(1);
+            let page = saturating_usize(rows_on_screen).saturating_sub(1).max(1);
             if let Some(to) = grid_move(key, at, rows.len(), layout.cols, page) {
                 cx.stop_propagation();
                 let Some(path) = rows.get(to).map(|entry| entry.path.clone()) else {
@@ -1119,9 +1120,11 @@ impl FileGrid {
         if !(col >= 0.0 && row >= 0.0 && col < metrics.cols as f32) {
             return None;
         }
-        // Both are whole and non-negative, and the column is below the column count: the casts are exact (a row
+        // Both are whole and non-negative, and the column is below the column count: the conversions are exact (a row
         // far beyond the rows is cut off by the count below).
-        let index = (row as usize).checked_mul(metrics.cols)?.checked_add(col as usize)?;
+        let index = saturating_usize(row)
+            .checked_mul(metrics.cols)?
+            .checked_add(saturating_usize(col))?;
         (index < count).then_some(index)
     }
 

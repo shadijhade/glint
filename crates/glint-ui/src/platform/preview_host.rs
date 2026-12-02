@@ -282,7 +282,7 @@ impl Logical {
         let dpi = unsafe { GetDpiForWindow(owner) };
         let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
         // Both edges are rounded, not the size, so neighbouring rectangles still meet without a gap.
-        let edge = |v: f32| (v * scale).round() as i32;
+        let edge = |v: f32| glint_model::num::saturating_i32((v * scale).round());
         let (left, top) = (edge(self.x), edge(self.y));
         let (right, bottom) = (edge(self.x + self.width), edge(self.y + self.height));
         let mut origin = POINT { x: left, y: top };
@@ -457,7 +457,7 @@ fn handler_for(path: &str) -> Option<GUID> {
         return None;
     }
     let mut buf = [0u16; 64];
-    let mut len = buf.len() as u32;
+    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
     // SAFETY: `buf` and `len` live through the call, and `len` is its capacity in characters.
     unsafe {
         AssocQueryStringW(
@@ -534,12 +534,14 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
     // released here.
     unsafe {
         if msg == WM_MOUSEACTIVATE {
-            return LRESULT(MA_NOACTIVATE as isize);
+            return LRESULT(MA_NOACTIVATE.cast_signed() as isize);
         }
         if msg == WM_ERASEBKGND {
             let mut client = RECT::default();
             let _ = GetClientRect(hwnd, &raw mut client);
-            let brush = CreateSolidBrush(COLORREF(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as u32));
+            let brush = CreateSolidBrush(COLORREF(
+                u32::try_from(GetWindowLongPtrW(hwnd, GWLP_USERDATA)).unwrap_or_default(),
+            ));
             FillRect(HDC(wparam.0 as _), &raw const client, brush);
             let _ = DeleteObject(brush.into());
             return LRESULT(1);
@@ -974,6 +976,7 @@ unsafe fn preview(clsid: &GUID, path: &str, host: HWND, inside: RECT, dark: bool
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::num::saturating_i32;
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE as NOACTIVATE,
         SWP_NOZORDER as NOZORDER, SetWindowPos as MoveWindow, TranslateMessage, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
@@ -1041,11 +1044,11 @@ mod tests {
         // SAFETY: a plain query.
         let dpi = unsafe { GetDpiForWindow(owner) }.max(96);
         let scale = dpi as f32 / 96.0;
-        assert_eq!(at.left, origin.x + (10.0 * scale).round() as i32);
-        assert_eq!(at.top, origin.y + (20.0 * scale).round() as i32);
+        assert_eq!(at.left, origin.x + saturating_i32((10.0 * scale).round()));
+        assert_eq!(at.top, origin.y + saturating_i32((20.0 * scale).round()));
         assert_eq!(
             at.right - at.left,
-            ((110.0 * scale).round() - (10.0 * scale).round()) as i32
+            saturating_i32((110.0 * scale).round() - (10.0 * scale).round())
         );
         // SAFETY: the window is ours.
         unsafe {

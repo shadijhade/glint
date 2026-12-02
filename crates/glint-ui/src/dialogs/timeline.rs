@@ -274,7 +274,7 @@ pub fn relative_folder(root: &str, folder: &str) -> String {
 pub fn bar_percent(bytes: u64, busiest: u64) -> f32 {
     let busiest = busiest.max(1);
     let pct = (bytes as f64 / busiest as f64 * 100.0).round();
-    pct.clamp(4.0, 100.0) as f32
+    glint_model::num::nearest_f32(pct.clamp(4.0, 100.0))
 }
 
 // ---- The dialog -----------------------------------------------------------------------------------------------------------

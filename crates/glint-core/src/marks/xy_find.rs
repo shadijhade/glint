@@ -52,7 +52,7 @@ fn programs() -> Vec<PathBuf> {
     fn string(root: HKEY, key: &str, name: &str) -> Option<String> {
         let (key, name) = (HSTRING::from(key), HSTRING::from(name));
         let mut buf = vec![0u16; 1024];
-        let mut size = (buf.len() * 2) as u32;
+        let mut size = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
         // SAFETY: `buf` holds `size` bytes; the call writes at most that many and says how many it wrote.
         let got = unsafe {
             RegGetValueW(
@@ -83,7 +83,7 @@ fn programs() -> Vec<PathBuf> {
         let mut names = Vec::new();
         for i in 0..2000 {
             let mut buf = [0u16; 256];
-            let mut len = buf.len() as u32;
+            let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
             // SAFETY: `buf` holds `len` units; the call writes at most that many.
             let got = unsafe {
                 RegEnumKeyExW(

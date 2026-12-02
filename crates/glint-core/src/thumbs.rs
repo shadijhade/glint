@@ -17,6 +17,7 @@
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
+use glint_model::num::{saturating_i64, saturating_u64};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::num::NonZero;
 use std::path::Path;
@@ -599,8 +600,8 @@ async fn request(
     let key = Key {
         path: path.to_lowercase(),
         size: size.clamp(16, 1024),
-        modified: modified as i64,
-        bytes: bytes as u64,
+        modified: saturating_i64(modified),
+        bytes: saturating_u64(bytes),
     };
     // A file in an archive: the thumbnail is made of a temp copy of it (extracted once, within a
     // budget); one that can't be extracted has none.
@@ -711,6 +712,7 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
 
 pub(crate) mod win {
     use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
+    use glint_model::num::{nearest_f32, saturating_u32, size_u32};
     use std::path::Path;
     use std::sync::OnceLock;
     use std::time::Instant;
@@ -735,13 +737,16 @@ pub(crate) mod win {
     /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
     /// `E_PENDING`).
     const NOT_CACHED: [HRESULT; 3] = [
-        HRESULT(0x8003_0002_u32 as i32),
-        HRESULT(0x8004_B205_u32 as i32),
-        HRESULT(0x8000_000A_u32 as i32),
+        HRESULT(0x8003_0002_u32.cast_signed()),
+        HRESULT(0x8004_B205_u32.cast_signed()),
+        HRESULT(0x8000_000A_u32.cast_signed()),
     ];
     /// Worth trying again later: the handler timed out (`WTS_E_EXTRACTIONTIMEDOUT`) or its surrogate
     /// process wasn't there (`WTS_E_SURROGATEUNAVAILABLE`).
-    const TRANSIENT: [HRESULT; 2] = [HRESULT(0x8004_B201_u32 as i32), HRESULT(0x8004_B202_u32 as i32)];
+    const TRANSIENT: [HRESULT; 2] = [
+        HRESULT(0x8004_B201_u32.cast_signed()),
+        HRESULT(0x8004_B202_u32.cast_signed()),
+    ];
     /// `IThumbnailProvider`, the key a file type's thumbnail handler is registered under.
     const THUMBNAIL_PROVIDER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
     /// Windows' own Photo Thumbnail Provider (PhotoMetadataHandler.dll, decoding with WIC): JPEG, GIF,
@@ -791,7 +796,7 @@ pub(crate) mod win {
             return match pdf_page(path, size) {
                 Ok(pixels) => Outcome::Found {
                     pixels,
-                    ms: (started.elapsed().as_secs_f64() * 1000.0) as f32,
+                    ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
                 },
                 Err(_) => Outcome::Nothing { lasting: true },
             };
@@ -803,7 +808,7 @@ pub(crate) mod win {
         } else {
             from_shell(path, size, false)
         };
-        let ms = || (started.elapsed().as_secs_f64() * 1000.0) as f32;
+        let ms = || nearest_f32(started.elapsed().as_secs_f64() * 1000.0);
         match made {
             Ok(pixels) if lookup && from_smaller_size(pixels.width, pixels.height, size) => {
                 Outcome::Smaller { pixels, ms: ms() }
@@ -832,7 +837,7 @@ pub(crate) mod win {
             } else {
                 SIIGBF_THUMBNAILONLY
             };
-            let side = size as i32;
+            let side = size.cast_signed();
             let bitmap = factory.GetImage(SIZE { cx: side, cy: side }, flags)?;
             let pixels = read(bitmap, false);
             let _ = DeleteObject(HGDIOBJ(bitmap.0));
@@ -958,7 +963,7 @@ pub(crate) mod win {
                     let draw =
                         |per_unit: f32| -> windows::core::Result<(windows::Graphics::Imaging::SoftwareBitmap, f32)> {
                             let scale = size as f32 / long / per_unit;
-                            let units = |side: f32| ((side * scale).round() as u32).max(1);
+                            let units = |side: f32| saturating_u32((side * scale).round()).max(1);
                             options.SetDestinationWidth(units(page_size.Width))?;
                             options.SetDestinationHeight(units(page_size.Height))?;
                             let stream = InMemoryRandomAccessStream::new()?;
@@ -978,7 +983,10 @@ pub(crate) mod win {
                         PDF_PIXELS_PER_UNIT.store(per_unit.to_bits(), Ordering::Relaxed);
                         bitmap = draw(per_unit)?.0;
                     }
-                    let (width, height) = (bitmap.PixelWidth()? as u32, bitmap.PixelHeight()? as u32);
+                    let (width, height) = (
+                        bitmap.PixelWidth()?.cast_unsigned(),
+                        bitmap.PixelHeight()?.cast_unsigned(),
+                    );
                     let buffer = Buffer::Create(width * height * 4)?;
                     bitmap.CopyToBuffer(&buffer)?;
                     let mut bgra = vec![0u8; buffer.Length()? as usize];
@@ -993,7 +1001,7 @@ pub(crate) mod win {
     /// The thumbnail handler registered for `assoc` (an extension or a `ProgID`), as a CLSID string.
     fn handler(assoc: &str) -> Option<String> {
         let mut buf = [0u16; 64];
-        let mut len = buf.len() as u32;
+        let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
         // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns; `buf` is 64 units long and
         // `len` says so.
         let hr = unsafe {
@@ -1016,7 +1024,7 @@ pub(crate) mod win {
             r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice"
         ));
         let mut buf = [0u16; 260];
-        let mut bytes = (buf.len() * 2) as u32;
+        let mut bytes = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
         // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that live until the call returns; `buf` is
         // 260 units long and `bytes` gives that in bytes.
         let found = unsafe {
@@ -1066,7 +1074,7 @@ pub(crate) mod win {
             let mut info = BITMAP::default();
             if GetObjectW(
                 HGDIOBJ(bitmap.0),
-                size_of::<BITMAP>() as i32,
+                size_u32::<BITMAP>().cast_signed(),
                 Some((&raw mut info).cast()),
             ) == 0
             {
@@ -1078,7 +1086,7 @@ pub(crate) mod win {
             }
             let mut header = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
-                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biSize: size_u32::<BITMAPINFOHEADER>(),
                     biWidth: width,
                     biHeight: -height,
                     biPlanes: 1,
@@ -1088,14 +1096,14 @@ pub(crate) mod win {
                 },
                 ..Default::default()
             };
-            let mut bgra = vec![0u8; width as usize * height as usize * 4];
+            let mut bgra = vec![0u8; width.cast_unsigned() as usize * height.cast_unsigned() as usize * 4];
             let lines = DC.with(|cell| {
                 let dc = cell.get_or_init(|| MemDc(CreateCompatibleDC(None))).0;
                 GetDIBits(
                     dc,
                     bitmap,
                     0,
-                    height as u32,
+                    height.cast_unsigned(),
                     Some(bgra.as_mut_ptr().cast()),
                     &raw mut header,
                     DIB_RGB_COLORS,
@@ -1110,8 +1118,8 @@ pub(crate) mod win {
                 straighten_alpha(&mut bgra);
             }
             Some(Pixels {
-                width: width as u32,
-                height: height as u32,
+                width: width.cast_unsigned(),
+                height: height.cast_unsigned(),
                 bgra,
             })
         }
@@ -1229,8 +1237,8 @@ mod tests {
     fn prefetches_are_made_a_few_at_a_time() {
         let mut q: Queue<u32> = Queue::new(1 << 20);
         q.ahead_cap = 1;
-        for (n, name) in ["p1", "p2"].into_iter().enumerate() {
-            q.want(key(name), name.into(), false, ahead_waiter("t", n as u32 + 1, n as u32));
+        for (n, name) in (0u32..).zip(["p1", "p2"]) {
+            q.want(key(name), name.into(), false, ahead_waiter("t", n + 1, n));
             let task = q.next(false).unwrap();
             assert!(q.finish(&task.key, Outcome::NotCached).is_none());
         }

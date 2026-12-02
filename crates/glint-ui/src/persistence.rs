@@ -17,6 +17,7 @@
 //! `update` calls [`sync`] after every change, so changed settings are saved soon.
 
 use glint_model::marks::{Label, MAX_LABELS, label_of};
+use glint_model::num::{saturating_i64, saturating_u64};
 use glint_model::rank::Visit;
 use glint_model::store::{
     AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings, load_persisted,
@@ -931,7 +932,7 @@ fn read_labels(value: Option<&Value>) -> Vec<Label> {
         let color = map
             .get("color")
             .and_then(Value::as_f64)
-            .map_or(0, |c| (c as u64 & 0xff_ffff) as u32);
+            .map_or(0, |c| (saturating_u64(c) & 0xff_ffff) as u32);
         let was = match map.get("was") {
             Some(Value::Array(names)) => names.iter().filter_map(clean_name).collect(),
             _ => Vec::new(),
@@ -1104,8 +1105,8 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
             ) else {
                 continue;
             };
-            // Saturating float casts: no value in a file can panic here.
-            let (count, last) = (count.max(0.0) as u64, last as i64);
+            // Saturating conversions: no value in a file can panic here.
+            let (count, last) = (saturating_u64(count.max(0.0)), saturating_i64(last));
             let merged = match visits.get(path) {
                 Some(here) => Visit {
                     count: here.count.max(count),
@@ -1199,11 +1200,11 @@ mod tests {
     /// A state as big as a heavy user's: years of folders opened and searches made.
     fn heavy() -> AppState {
         let mut s = sample();
-        for n in 0..4000 {
+        for n in 0..4000_i64 {
             s.visits.insert(
                 format!(r"C:\Users\someone\Projects\folder-{n}\src"),
                 Visit {
-                    count: n as u64 + 1,
+                    count: n.cast_unsigned() + 1,
                     last: 1_700_000_000_000 + n,
                 },
             );

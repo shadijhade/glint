@@ -544,13 +544,13 @@ pub(crate) mod tests {
             bytes[0..4].copy_from_slice(b"FILE");
             let count = size / FIXUP_STRIDE + 1;
             bytes[4..6].copy_from_slice(&0x30u16.to_le_bytes());
-            bytes[6..8].copy_from_slice(&(count as u16).to_le_bytes());
+            bytes[6..8].copy_from_slice(&u16::try_from(count).unwrap().to_le_bytes());
             bytes[0x10..0x12].copy_from_slice(&seq.to_le_bytes());
             bytes[0x16..0x18].copy_from_slice(&flags.to_le_bytes());
-            bytes[0x1C..0x20].copy_from_slice(&(size as u32).to_le_bytes());
+            bytes[0x1C..0x20].copy_from_slice(&u32::try_from(size).unwrap().to_le_bytes());
             bytes[0x20..0x28].copy_from_slice(&base.to_le_bytes());
             let attrs = (0x30 + 2 * count + 7) & !7;
-            bytes[0x14..0x16].copy_from_slice(&(attrs as u16).to_le_bytes());
+            bytes[0x14..0x16].copy_from_slice(&u16::try_from(attrs).unwrap().to_le_bytes());
             RecordBuilder { bytes, at: attrs }
         }
 
@@ -568,22 +568,22 @@ pub(crate) mod tests {
             let len = (value_at + body_len + 7) & !7;
             let a = &mut self.bytes[self.at..self.at + len];
             a[0..4].copy_from_slice(&kind.to_le_bytes());
-            a[4..8].copy_from_slice(&(len as u32).to_le_bytes());
-            a[9] = name.len() as u8;
-            a[10..12].copy_from_slice(&(name_at as u16).to_le_bytes());
+            a[4..8].copy_from_slice(&u32::try_from(len).unwrap().to_le_bytes());
+            a[9] = u8::try_from(name.len()).unwrap();
+            a[10..12].copy_from_slice(&u16::try_from(name_at).unwrap().to_le_bytes());
             for (i, u) in name.iter().enumerate() {
                 a[name_at + 2 * i..name_at + 2 * i + 2].copy_from_slice(&u.to_le_bytes());
             }
             match (resident, non_resident) {
                 (Some(value), _) => {
-                    a[0x10..0x14].copy_from_slice(&(value.len() as u32).to_le_bytes());
-                    a[0x14..0x16].copy_from_slice(&(value_at as u16).to_le_bytes());
+                    a[0x10..0x14].copy_from_slice(&u32::try_from(value.len()).unwrap().to_le_bytes());
+                    a[0x14..0x16].copy_from_slice(&u16::try_from(value_at).unwrap().to_le_bytes());
                     a[value_at..value_at + value.len()].copy_from_slice(value);
                 }
                 (None, Some((lowest_vcn, data_size, runs))) => {
                     a[8] = 1;
                     a[0x10..0x18].copy_from_slice(&lowest_vcn.to_le_bytes());
-                    a[0x20..0x22].copy_from_slice(&(value_at as u16).to_le_bytes());
+                    a[0x20..0x22].copy_from_slice(&u16::try_from(value_at).unwrap().to_le_bytes());
                     a[0x30..0x38].copy_from_slice(&data_size.to_le_bytes());
                     a[value_at..value_at + runs.len()].copy_from_slice(runs);
                 }
@@ -604,7 +604,7 @@ pub(crate) mod tests {
             let units: Vec<u16> = name.encode_utf16().collect();
             let mut value = vec![0u8; 0x42 + 2 * units.len()];
             value[0..8].copy_from_slice(&parent.to_le_bytes());
-            value[0x40] = units.len() as u8;
+            value[0x40] = u8::try_from(units.len()).unwrap();
             value[0x41] = namespace;
             for (i, u) in units.iter().enumerate() {
                 value[0x42 + 2 * i..0x44 + 2 * i].copy_from_slice(&u.to_le_bytes());
@@ -649,7 +649,7 @@ pub(crate) mod tests {
         pub fn build(&mut self) -> Vec<u8> {
             let mut bytes = self.bytes.clone();
             bytes[self.at..self.at + 4].copy_from_slice(&ATTR_END.to_le_bytes());
-            bytes[0x18..0x1C].copy_from_slice(&((self.at + 8) as u32).to_le_bytes());
+            bytes[0x18..0x1C].copy_from_slice(&u32::try_from(self.at + 8).unwrap().to_le_bytes());
             let count = u16_at(&bytes, 6).unwrap() as usize;
             let check = [0x5A, 0xA5];
             bytes[0x30..0x32].copy_from_slice(&check);
@@ -790,7 +790,7 @@ pub(crate) mod tests {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut value = vec![0u8; 0x42 + 2 * units.len()];
         value[0..8].copy_from_slice(&(0x5u64 | 5 << 48).to_le_bytes());
-        value[0x40] = units.len() as u8;
+        value[0x40] = u8::try_from(units.len()).unwrap();
         value[0x41] = namespace;
         for (i, u) in units.iter().enumerate() {
             value[0x42 + 2 * i..0x44 + 2 * i].copy_from_slice(&u.to_le_bytes());

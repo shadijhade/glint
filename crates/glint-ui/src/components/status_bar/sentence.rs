@@ -147,8 +147,7 @@ fn size_of_picture(media: &Media) -> SharedString {
 
 /// A length of time as a person says it: "45 s", "12 min 31 s", "1 h 5 min".
 pub fn length(seconds: f64) -> SharedString {
-    // `as` saturates for floats (and makes NaN zero), so nothing here can overflow.
-    let total = (seconds.round() as u64).max(1);
+    let total = glint_model::num::saturating_u64(seconds.round()).max(1);
     let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60);
     if hours > 0 {
         if minutes == 0 {

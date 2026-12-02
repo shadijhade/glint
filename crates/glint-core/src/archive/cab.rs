@@ -359,7 +359,8 @@ impl<R: Read> FolderReader<R> {
         self.blocks_left -= 1;
         let mut head = [0u8; 8];
         self.source.read_exact(&mut head)?;
-        let (sum, packed, unpacked) = (le32(&head, 0), le16(&head, 4) as usize, le16(&head, 6) as usize);
+        let (sum, packed16, unpacked16) = (le32(&head, 0), le16(&head, 4), le16(&head, 6));
+        let (packed, unpacked) = (usize::from(packed16), usize::from(unpacked16));
         if unpacked == 0 {
             return Err(invalid("its data goes on in the next cabinet file"));
         }
@@ -369,7 +370,9 @@ impl<R: Read> FolderReader<R> {
         self.source.read_exact(&mut self.reserve)?;
         self.data.resize(packed, 0);
         self.source.read_exact(&mut self.data)?;
-        if sum != 0 && checksum(&[&self.reserve, &self.data]) ^ (packed as u32 | (unpacked as u32) << 16) != sum {
+        if sum != 0
+            && checksum(&[&self.reserve, &self.data]) ^ (u32::from(packed16) | u32::from(unpacked16) << 16) != sum
+        {
             return Err(invalid("a data block's checksum doesn't match"));
         }
         self.at = 0;

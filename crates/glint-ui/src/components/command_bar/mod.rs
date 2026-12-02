@@ -81,6 +81,7 @@ use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
 use glint_model::format::plural;
 use glint_model::grid::{TileSize, zoom_tiles};
+use glint_model::num::saturating_u32;
 use glint_model::store::ViewMode;
 use gpui_kit::{Anchor, Stateful, anchored, deferred};
 use std::cell::{Cell, RefCell};
@@ -381,7 +382,7 @@ impl CommandBar {
             f.whole_archive.is_some(),
             self.sizing,
             i18n::is_rtl(),
-            (rem * 10.) as u32,
+            saturating_u32(rem * 10.),
         )
             .hash(&mut hasher);
         // What else comes and goes with the place.

@@ -202,7 +202,7 @@ fn listing(path: &Path) -> Option<[bool; 3]> {
             HANDLE(file.as_raw_handle()),
             FileStreamInfo,
             stack.as_mut_ptr().cast(),
-            (stack.len() * 8) as u32,
+            u32::try_from(stack.len() * 8).unwrap_or(u32::MAX),
         )
     };
     match got {
@@ -224,7 +224,7 @@ fn listing(path: &Path) -> Option<[bool; 3]> {
                 HANDLE(file.as_raw_handle()),
                 FileStreamInfo,
                 buf.as_mut_ptr().cast(),
-                size as u32,
+                u32::try_from(size).unwrap_or(u32::MAX),
             )
         };
         match got {
@@ -246,9 +246,10 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
     let wanted = [":", stream, ":$DATA"].into_iter().flat_map(str::bytes);
     rest.is_empty()
         && units.len() == stream.len() + 7
-        && units.iter().zip(wanted).all(|(unit, b)| {
-            u16::from_le_bytes(*unit) < 0x80 && (u16::from_le_bytes(*unit) as u8).eq_ignore_ascii_case(&b)
-        })
+        && units
+            .iter()
+            .zip(wanted)
+            .all(|(unit, b)| u16::from_le_bytes(*unit) < 0x80 && unit[0].eq_ignore_ascii_case(&b))
 }
 
 /// Walks `FILE_STREAM_INFO` entries: next offset (u32), name length in bytes (u32), two sizes (i64 each), the name.

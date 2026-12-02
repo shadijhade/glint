@@ -8,6 +8,7 @@ use crate::actions::{self, ToolError};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::tools;
+use glint_model::num::nearest_f32;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -135,8 +136,8 @@ fn read_probe(json: &str, ext: &str) -> Probe {
     };
     if let Some(v) = of("video") {
         probe.video = v["codec_name"].as_str().unwrap_or_default().to_string();
-        probe.width = v["width"].as_u64().unwrap_or(0) as u32;
-        probe.height = v["height"].as_u64().unwrap_or(0) as u32;
+        probe.width = u32::try_from(v["width"].as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
+        probe.height = u32::try_from(v["height"].as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
         probe.fps = v["avg_frame_rate"]
             .as_str()
             .and_then(rate)
@@ -236,7 +237,7 @@ fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<()
             .and_then(|v| v.trim().parse::<f64>().ok())
             && seconds > 0.0
         {
-            part((us / 1e6 / seconds) as f32);
+            part(nearest_f32(us / 1e6 / seconds));
         }
     })
     .map(drop)

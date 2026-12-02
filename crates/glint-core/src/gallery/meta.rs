@@ -7,6 +7,7 @@
 //! EXIF from those bytes; a file the ring can't read, whose EXIF is longer than that, or that is not a JPEG
 //! is read the plain way. Results are handed on every ~100 ms while the scan runs.
 
+use glint_model::num::{saturating_i32, saturating_i64};
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaParser, MediaSource};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -80,7 +81,7 @@ impl Meta {
             place.filter(|[lat, lon]| lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0);
         (self.lat, self.lon) = match valid {
             // Within ±180e6, so the casts are exact.
-            Some([lat, lon]) => ((lat * 1e6).round() as i32, (lon * 1e6).round() as i32),
+            Some([lat, lon]) => (saturating_i32((lat * 1e6).round()), saturating_i32((lon * 1e6).round())),
             None => (NO_COORD, NO_COORD),
         };
     }
@@ -416,7 +417,7 @@ fn read_one(job: &Job, header: Option<Vec<u8>>) -> Meta {
     let parsed = match from_header {
         Some(p) => Some(p),
         None => crate::media::details_now(Path::new(&job.path)).map(|d| Parsed {
-            taken: d.taken.map(|ms| ms as i64),
+            taken: d.taken.map(saturating_i64),
             place: d.place,
             width: d.width,
             height: d.height,
@@ -509,6 +510,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use glint_model::num::saturating_u32;
 
     /// A JPEG of `pad` bytes with an EXIF header: its date taken, its place (when given), and its size.
     pub(crate) fn test_jpeg(date: &str, place: Option<(f64, f64)>, size: (u32, u32), pad: usize) -> Vec<u8> {
@@ -524,7 +526,11 @@ pub(crate) mod tests {
             let m = ((deg - d) * 60.0).floor();
             let s = ((deg - d) * 60.0 - m) * 60.0;
             let mut out = Vec::new();
-            for (n, den) in [(d as u32, 1u32), (m as u32, 1), ((s * 10_000.0).round() as u32, 10_000)] {
+            for (n, den) in [
+                (saturating_u32(d), 1u32),
+                (saturating_u32(m), 1),
+                (saturating_u32((s * 10_000.0).round()), 10_000),
+            ] {
                 out.extend(n.to_le_bytes());
                 out.extend(den.to_le_bytes());
             }
@@ -541,13 +547,13 @@ pub(crate) mod tests {
         let mut t: Vec<u8> = vec![b'I', b'I', 0x2A, 0, 8, 0, 0, 0];
         t.extend((2 + u16::from(gps)).to_le_bytes());
         entry(&mut t, 0x0112, 3, 1, [1, 0, 0, 0]);
-        entry(&mut t, 0x8769, 4, 1, (exif_at as u32).to_le_bytes());
+        entry(&mut t, 0x8769, 4, 1, u32::try_from(exif_at).unwrap().to_le_bytes());
         if gps {
-            entry(&mut t, 0x8825, 4, 1, (gps_at as u32).to_le_bytes());
+            entry(&mut t, 0x8825, 4, 1, u32::try_from(gps_at).unwrap().to_le_bytes());
         }
         t.extend([0; 4]);
         t.extend(3u16.to_le_bytes());
-        entry(&mut t, 0x9003, 2, 20, (date_at as u32).to_le_bytes());
+        entry(&mut t, 0x9003, 2, 20, u32::try_from(date_at).unwrap().to_le_bytes());
         entry(&mut t, 0xA002, 4, 1, size.0.to_le_bytes());
         entry(&mut t, 0xA003, 4, 1, size.1.to_le_bytes());
         t.extend([0; 4]);
@@ -556,23 +562,23 @@ pub(crate) mod tests {
         if let Some((lat, lon)) = place {
             t.extend(4u16.to_le_bytes());
             entry(&mut t, 1, 2, 2, [if lat >= 0.0 { b'N' } else { b'S' }, 0, 0, 0]);
-            entry(&mut t, 2, 5, 3, (lat_at as u32).to_le_bytes());
+            entry(&mut t, 2, 5, 3, u32::try_from(lat_at).unwrap().to_le_bytes());
             entry(&mut t, 3, 2, 2, [if lon >= 0.0 { b'E' } else { b'W' }, 0, 0, 0]);
-            entry(&mut t, 4, 5, 3, (lon_at as u32).to_le_bytes());
+            entry(&mut t, 4, 5, 3, u32::try_from(lon_at).unwrap().to_le_bytes());
             t.extend([0; 4]);
             t.extend(dms(lat));
             t.extend(dms(lon));
         }
         let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE1];
-        jpeg.extend(((2 + 6 + t.len()) as u16).to_be_bytes());
+        jpeg.extend(u16::try_from(2 + 6 + t.len()).unwrap().to_be_bytes());
         jpeg.extend(b"Exif\0\0");
         jpeg.extend(t);
         jpeg.extend([0xFF, 0xC0, 0, 17, 8]);
-        jpeg.extend((size.1 as u16).to_be_bytes());
-        jpeg.extend((size.0 as u16).to_be_bytes());
+        jpeg.extend(u16::try_from(size.1).unwrap().to_be_bytes());
+        jpeg.extend(u16::try_from(size.0).unwrap().to_be_bytes());
         jpeg.extend([3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
         jpeg.extend([0xFF, 0xDA, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 0x3F, 0]);
-        jpeg.extend((0..pad).map(|i| (i % 200) as u8));
+        jpeg.extend((0..pad).map(|i| u8::try_from(i % 200).unwrap()));
         jpeg.extend([0xFF, 0xD9]);
         jpeg
     }
@@ -618,7 +624,7 @@ pub(crate) mod tests {
         assert!(decode(b"[{\"json\":true}]").is_none());
         // Noise after a valid header.
         let mut noisy = bytes[..HEADER_LEN].to_vec();
-        noisy.extend((0..500u32).map(|i| (i * 7) as u8));
+        noisy.extend((0..500u32).map(|i| (i * 7).to_le_bytes()[0]));
         let _ = decode(&noisy);
     }
 
@@ -669,7 +675,7 @@ pub(crate) mod tests {
         std::fs::write(&path, &bytes).unwrap();
         let whole = crate::media::details_now(&path).expect("details");
         let parsed = parse_header(bytes.clone(), true).expect("the header holds it");
-        assert_eq!(parsed.taken, whole.taken.map(|ms| ms as i64));
+        assert_eq!(parsed.taken, whole.taken.map(saturating_i64));
         assert!(parsed.taken.is_some_and(|t| t > 0));
         let [lat, lon] = parsed.place.expect("a place");
         assert!(
@@ -731,10 +737,14 @@ pub(crate) mod tests {
         rows.sort_by_key(|r| r.0);
         assert_eq!(rows.len(), jobs.len());
         for (i, meta) in &rows[..300] {
-            assert_eq!(meta.modified, *i as i64);
+            assert_eq!(meta.modified, i64::try_from(*i).unwrap());
             assert!(meta.taken > 0, "file {i} has a date");
             assert_eq!(meta.place().is_some(), i % 3 != 0, "file {i}");
-            assert_eq!((meta.width, meta.height), (640 + *i as u32, 480), "file {i}");
+            assert_eq!(
+                (meta.width, meta.height),
+                (640 + u32::try_from(*i).unwrap(), 480),
+                "file {i}"
+            );
             assert_eq!(meta.flags, F_DATE | F_GEO | F_DIMS);
         }
         // Missing and plain files are answered (nothing found), not left out.
@@ -752,7 +762,10 @@ pub(crate) mod tests {
         let mut records = Records::with_capacity(n);
         for i in 0..n {
             let path = format!(r"c:\users\someone\pictures\2023\trip {}\img_{i:06}.jpg", i % 400);
-            let mut m = Meta::new(2_000_000 + i as u64, 1_700_000_000_000 + i as i64 * 1_000);
+            let mut m = Meta::new(
+                2_000_000 + i as u64,
+                1_700_000_000_000 + i64::try_from(i).unwrap() * 1_000,
+            );
             m.taken = m.modified - 86_400_000;
             if i % 3 != 0 {
                 m.set_place(Some([

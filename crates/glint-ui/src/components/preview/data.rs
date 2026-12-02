@@ -665,7 +665,7 @@ impl DataTree {
         let Some(last) = self.rows.len().checked_sub(1) else {
             return;
         };
-        let index = index.clamp(0, last as isize) as usize;
+        let index = index.clamp(0, last.cast_signed()).cast_unsigned();
         self.selected = Some(self.rows[index].id.clone());
         self.scroll.scroll_to_item(index, ScrollStrategy::Nearest);
         cx.notify();
@@ -707,18 +707,18 @@ impl DataTree {
 
     /// The arrows, Home, End, Page, Enter and Ctrl+C.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let at = self.selected_index().map_or(-1, |i| i as isize);
+        let at = self.selected_index().map_or(-1, usize::cast_signed);
         let rows = self.rows.clone();
         let row = usize::try_from(at).ok().and_then(|i| rows.get(i));
         let key = event.keystroke.key.as_str();
         let ctrl = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
-        let page =
-            ((f32::from(self.height.get()) / (ROW.0 * f32::from(theme::rem_size(cx)))).floor() as isize - 1).max(1);
+        let visible = (f32::from(self.height.get()) / (ROW.0 * f32::from(theme::rem_size(cx)))).floor();
+        let page = (isize::try_from(glint_model::num::saturating_i64(visible)).unwrap_or(isize::MAX) - 1).max(1);
         match key {
             "down" => self.select(at + 1, cx),
             "up" => self.select(at - 1, cx),
             "home" => self.select(0, cx),
-            "end" => self.select(rows.len() as isize - 1, cx),
+            "end" => self.select(rows.len().cast_signed() - 1, cx),
             "pagedown" => self.select(at + page, cx),
             "pageup" => self.select(at - page, cx),
             "right" => match row.map(|r| (&r.id, &r.body)) {
@@ -737,8 +737,8 @@ impl DataTree {
                 if matches!(row.body, Body::Container { open: true, .. }) {
                     let id = row.id.clone();
                     self.toggle(&id, cx);
-                } else if let Some(parent) = rows[..at as usize].iter().rposition(|r| r.depth < row.depth) {
-                    self.select(parent as isize, cx);
+                } else if let Some(parent) = rows[..at.cast_unsigned()].iter().rposition(|r| r.depth < row.depth) {
+                    self.select(parent.cast_signed(), cx);
                 }
             }
             "enter" | "space" => {

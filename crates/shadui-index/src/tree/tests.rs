@@ -6,6 +6,7 @@ use super::{
     ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rank, Rec, RecordState,
     Search, Tree, UsageItem, make_ref,
 };
+use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
 use crate::query::{Excludes, Filters, NameMatcher, fold};
 use std::collections::HashMap;
@@ -761,7 +762,7 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
             && rec.size() > 0
             && link.rec >= FIRST_USER_RECORD
         {
-            found.push((id as u32, rec.size(), false));
+            found.push((u32::try_from(id).unwrap(), rec.size(), false));
         }
     }
     let mut order: Vec<usize> = (0..found.len()).collect();
@@ -815,7 +816,7 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
         );
         let mut folders = vec![ROOT];
         for n in 20..45u32 {
-            let parent = folders[next(folders.len() as u64) as usize];
+            let parent = folders[num::usize_from_u64(next(folders.len() as u64))];
             tree.set_record(n, &dir(1, &[(parent, &format!("d{n}"))]));
             folders.push(n);
         }
@@ -823,8 +824,8 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
         // them together stay below MAX_SIZE).
         let mut bits: Vec<u32> = (0..47).collect();
         for n in 100..100 + 17 + round {
-            let bit = bits.swap_remove(next(bits.len() as u64) as usize);
-            let parent = folders[next(folders.len() as u64) as usize];
+            let bit = bits.swap_remove(num::usize_from_u64(next(bits.len() as u64)));
+            let parent = folders[num::usize_from_u64(next(folders.len() as u64))];
             tree.set_record(n, &file(1 << bit, &[(parent, &format!("f{n}"))]));
         }
         for depth in [1, 2, 3, 5, 9] {
@@ -850,7 +851,7 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
                 );
                 // And in map order: each folder's items together after it, biggest first.
                 for (i, item) in items.iter().enumerate().skip(1) {
-                    assert!(item.parent < i as u32 && items[item.parent as usize].dir);
+                    assert!(item.parent < u32::try_from(i).unwrap() && items[item.parent as usize].dir);
                     if i > 1 && items[i - 1].parent == item.parent {
                         assert!(items[i - 1].size >= item.size);
                     }
@@ -1014,7 +1015,7 @@ fn common_words_under_many_exclusions_cost_little() {
         seed ^= seed << 13;
         seed ^= seed >> 7;
         seed ^= seed << 17;
-        (seed % n) as usize
+        num::usize_from_u64(seed % n)
     };
     let mut builder = Builder::new(1_900_000);
     builder.record(ROOT, 5, true, 0, 0);
@@ -1205,10 +1206,10 @@ fn close_matches_cost_little_more() {
         builder.record(n, 1, false, 0x20, 0);
         let name = format!(
             "{}_{} {}.{}",
-            WORDS[next(24) as usize],
-            WORDS[next(24) as usize],
+            WORDS[num::usize_from_u64(next(24))],
+            WORDS[num::usize_from_u64(next(24))],
             next(10_000),
-            ["txt", "pdf", "jpg", "dll"][next(4) as usize]
+            ["txt", "pdf", "jpg", "dll"][num::usize_from_u64(next(4))]
         );
         builder.name(n, make_ref(20, 1), &name);
     }
@@ -1249,7 +1250,7 @@ fn real_names_close_matches() {
     builder.record(20, 1, true, 0, 0);
     builder.name(20, make_ref(ROOT, 5), "Folder");
     for (i, name) in names.iter().enumerate() {
-        let n = 21 + i as u32;
+        let n = 21 + u32::try_from(i).unwrap();
         builder.record(n, 1, false, 0x20, 0);
         builder.name(n, make_ref(20, 1), name);
     }
@@ -1347,7 +1348,7 @@ fn plain_search_conditions() {
                 process,
                 ProcessPowerThrottling,
                 (&raw const state).cast(),
-                size_of_val(&state) as u32,
+                u32::try_from(size_of_val(&state)).unwrap(),
             )
         }
         .unwrap();
@@ -1369,7 +1370,7 @@ fn plain_search_conditions() {
     builder.record(20, 1, true, 0, 0);
     builder.name(20, make_ref(ROOT, 5), "Folder");
     for (i, name) in names.iter().enumerate() {
-        let n = 21 + i as u32;
+        let n = 21 + u32::try_from(i).unwrap();
         builder.record(n, 1, false, 0x20, 0);
         builder.name(n, make_ref(20, 1), name);
     }
@@ -1467,10 +1468,10 @@ fn folder_lists_follow_every_change() {
     let mut kids = Kids::from_pairs(vec![(7, 3), (5, 1), (7, 2), (5, 4)]);
     let mut model: HashMap<u32, Vec<u32>> = HashMap::from([(5, vec![1, 4]), (7, vec![2, 3])]);
     for round in 0..200_000u32 {
-        let dir = next(300) as u32;
+        let dir = u32::try_from(next(300)).unwrap();
         if next(3) == 0 {
             if let Some(list) = model.get_mut(&dir) {
-                let link = list.remove(next(list.len() as u64) as usize);
+                let link = list.remove(num::usize_from_u64(next(list.len() as u64)));
                 kids.remove(dir, link);
                 if list.is_empty() {
                     model.remove(&dir);
@@ -1589,7 +1590,7 @@ fn records_and_names_take_what_they_need() {
     let tree = builder.finish();
     // 24 bytes a record, 16 a name (and a sixteenth more for what comes next), 5,000 different
     // names of about 13 bytes, each stored once, and the lists of folders.
-    let memory = tree.stats().memory as usize;
+    let memory = num::usize_from_u64(tree.stats().memory);
     assert!(
         memory < 101_000 * 24 + 100_000 * 17 + 5_000 * 15 + 1_000 * 8 + 64 * 1024,
         "{memory}"
@@ -1632,12 +1633,12 @@ fn random_changes_keep_totals_exact() {
     let mut tree = sample();
     let dirs = [ROOT, 20, 21, 23, 25, 30];
     for round in 0..2000 {
-        let n = 100 + next(60) as u32;
+        let n = 100 + u32::try_from(next(60)).unwrap();
         match next(4) {
             0 => tree.remove_record(n),
             1 if n.is_multiple_of(7) => {
                 // Folders only move under the fixed ones, so no cycles.
-                let parent = dirs[next(dirs.len() as u64) as usize];
+                let parent = dirs[num::usize_from_u64(next(dirs.len() as u64))];
                 if !tree.rec(n).is_some_and(|r| r.used() && !r.dir()) {
                     tree.set_record(n, &dir(1, &[(parent, &format!("d{n}"))]));
                 }
@@ -1646,9 +1647,9 @@ fn random_changes_keep_totals_exact() {
                 if tree.rec(n).is_some_and(Rec::dir) {
                     continue;
                 }
-                let links = 1 + next(2) as usize;
+                let links = 1 + num::usize_from_u64(next(2));
                 let names: Vec<(u32, String)> = (0..links)
-                    .map(|i| (dirs[next(dirs.len() as u64) as usize], format!("f{n}-{i}")))
+                    .map(|i| (dirs[num::usize_from_u64(next(dirs.len() as u64))], format!("f{n}-{i}")))
                     .collect();
                 let names: Vec<(u32, &str)> = names.iter().map(|(p, s)| (*p, s.as_str())).collect();
                 tree.set_record(n, &file(next(10_000), &names));

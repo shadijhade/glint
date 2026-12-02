@@ -11,6 +11,12 @@ pub const ROOT: u32 = 0;
 /// A folder no entry of the archive stands for: it's only on the way to the entries in it.
 pub const NO_ITEM: u32 = u32::MAX;
 
+/// A node or entry number as the `u32` the tree keeps. An archive can't hold 2^32 entries in the memory it is read
+/// into; a number that large would be out of range, not wrapped to another entry.
+pub fn number(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(NO_ITEM)
+}
+
 /// Attribute bits on entries inside an archive. Windows' own `FILE_ATTRIBUTE_ENCRYPTED` marks a
 /// password-protected entry; the two high bits aren't Windows attributes (it doesn't use them).
 pub const ENCRYPTED: u32 = 0x4000;
@@ -181,7 +187,7 @@ impl Tree {
             if item.dir {
                 let node = tree.folder(parent, last);
                 let n = &mut tree.nodes[node as usize];
-                n.item = i as u32;
+                n.item = number(i);
                 n.modified = item.modified;
                 n.attrs = IN_ARCHIVE | (attrs & KEPT_ATTRIBUTES);
                 // What's in it is usually next, and finds it by its path at once (a deep tree would
@@ -192,7 +198,7 @@ impl Tree {
             let file = Node {
                 name: last.clone().into_boxed_str(),
                 parent,
-                item: i as u32,
+                item: number(i),
                 dir: false,
                 size: item.size,
                 modified: item.modified,
@@ -204,7 +210,7 @@ impl Tree {
                 Entry::Occupied(existing) if nodes[*existing.get() as usize].dir => {}
                 Entry::Occupied(existing) => nodes[*existing.get() as usize] = file,
                 Entry::Vacant(place) => {
-                    let node = nodes.len() as u32;
+                    let node = number(nodes.len());
                     nodes.push(file);
                     nodes[parent as usize].children.push(node);
                     place.insert(node);
@@ -234,7 +240,7 @@ impl Tree {
             }
             return node;
         }
-        let node = self.nodes.len() as u32;
+        let node = number(self.nodes.len());
         self.nodes.push(Node {
             name: name.into(),
             parent,

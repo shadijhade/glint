@@ -394,7 +394,8 @@ pub fn byte_row(row: &[u8]) -> ByteRow {
     let mut cell_ranges = Vec::new();
     let mut chars = String::new();
     let mut char_ranges = Vec::new();
-    for k in 0..BYTES_ROW as usize {
+    let row_len = glint_model::num::usize_from_u64(BYTES_ROW);
+    for k in 0..row_len {
         if k == 8 {
             cells.push(' ');
         }
@@ -409,7 +410,7 @@ pub fn byte_row(row: &[u8]) -> ByteRow {
             cells.push_str("  ");
             chars.push(' ');
         }
-        if k + 1 < BYTES_ROW as usize {
+        if k + 1 < row_len {
             cells.push(' ');
         }
     }

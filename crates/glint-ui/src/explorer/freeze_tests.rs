@@ -312,7 +312,7 @@ fn a_big_folder_costs_one_pass_a_re_read_while_frozen_and_nothing_while_off(cx: 
     let _guard = testing::lock();
     let h = harness(cx);
     let big: Vec<_> = (0..100_000)
-        .map(|i| file(DIR, &format!("file{i:06}.dat"), i % 977, i as i64))
+        .map(|i| file(DIR, &format!("file{i:06}.dat"), i % 977, i.cast_signed()))
         .collect();
     h.disk.folder(DIR, big.clone());
     h.go(cx, DIR);

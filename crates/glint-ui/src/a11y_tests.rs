@@ -591,7 +591,7 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
         let mut visual = dialog_window(cx, rtl);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_millis() as i64);
+            .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
         let events: Vec<HistoryEvent> = [
             (Kind::Renamed, "C:\\Work\\old.txt", Some("C:\\Work\\new.txt")),
             (Kind::Recycled, "C:\\Work\\gone.txt", None),
@@ -599,9 +599,9 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
             (Kind::Moved, "C:\\Work\\moved.txt", Some("C:\\Other\\moved.txt")),
         ]
         .into_iter()
-        .enumerate()
-        .map(|(i, (kind, path, to))| HistoryEvent {
-            time: now - 60_000 * (i as i64 + 1),
+        .zip(1_i64..)
+        .map(|((kind, path, to), minute)| HistoryEvent {
+            time: now - 60_000 * minute,
             kind,
             dir: false,
             path: path.to_string(),

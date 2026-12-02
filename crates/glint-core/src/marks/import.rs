@@ -375,9 +375,9 @@ fn local_drives() -> Vec<char> {
     use windows::core::PCWSTR;
     // SAFETY: reads the bitmask of logical drives.
     let mask = unsafe { GetLogicalDrives() };
-    (0..26u32)
+    (0..26u8)
         .filter(|i| mask & (1 << i) != 0)
-        .map(|i| (b'A' + i as u8) as char)
+        .map(|i| char::from(b'A' + i))
         .filter(|letter| {
             let root: Vec<u16> = format!("{letter}:\\").encode_utf16().chain([0]).collect();
             // SAFETY: `root` is NUL-terminated.

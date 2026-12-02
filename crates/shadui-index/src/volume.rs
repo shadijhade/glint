@@ -6,6 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 use crate::le;
+use crate::num;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
@@ -108,8 +109,8 @@ impl Volume {
             bytes_per_sector: data.BytesPerSector,
             bytes_per_cluster: data.BytesPerCluster,
             record_size: data.BytesPerFileRecordSegment,
-            mft_lcn: data.MftStartLcn as u64,
-            total_sectors: data.NumberSectors as u64,
+            mft_lcn: data.MftStartLcn.cast_unsigned(),
+            total_sectors: data.NumberSectors.cast_unsigned(),
         };
         if geometry.record_size < 1024 || !geometry.record_size.is_power_of_two() || geometry.bytes_per_cluster == 0 {
             return Err(io::Error::other(format!("unexpected NTFS geometry {geometry:?}")));
@@ -118,8 +119,8 @@ impl Volume {
             handle,
             letter,
             geometry,
-            serial: data.VolumeSerialNumber as u64,
-            mft_valid: data.MftValidDataLength as u64,
+            serial: data.VolumeSerialNumber.cast_unsigned(),
+            mft_valid: data.MftValidDataLength.cast_unsigned(),
             refs: None,
         })
     }
@@ -153,8 +154,9 @@ impl Volume {
     /// Reads `buf.len()` bytes at `offset` (both sector-aligned, as unbuffered reads require).
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         let mut overlapped = OVERLAPPED::default();
-        overlapped.Anonymous.Anonymous.Offset = offset as u32;
-        overlapped.Anonymous.Anonymous.OffsetHigh = (offset >> 32) as u32;
+        let [l0, l1, l2, l3, h0, h1, h2, h3] = offset.to_le_bytes();
+        overlapped.Anonymous.Anonymous.Offset = u32::from_le_bytes([l0, l1, l2, l3]);
+        overlapped.Anonymous.Anonymous.OffsetHigh = u32::from_le_bytes([h0, h1, h2, h3]);
         let mut read = 0;
         // SAFETY: the volume isn't opened for overlapped I/O, so the read is over when the call returns: `overlapped`
         // only says where to read. The buffer goes as a slice and `read` is a local.
@@ -179,9 +181,10 @@ impl Volume {
         let unit = self.cluster().max(4096);
         let before = offset % unit;
         let len = (before + buf.len() as u64).div_ceil(unit) * unit;
-        let mut units = AlignedBuf::new(len as usize);
+        let from = num::usize_from_u64(before);
+        let mut units = AlignedBuf::new(num::usize_from_u64(len));
         self.read_at(offset - before, &mut units)?;
-        let bytes = units.get(before as usize..before as usize + buf.len());
+        let bytes = units.get(from..from + buf.len());
         buf.copy_from_slice(bytes.ok_or_else(past_the_buffer)?);
         Ok(())
     }
@@ -294,7 +297,7 @@ impl Volume {
             let (from, to) = (at.max(start), (at + len).min(end));
             if from < to {
                 let offset = disk + (from - at);
-                let dst = buf.get_mut((from - start) as usize..(to - start) as usize);
+                let dst = buf.get_mut(num::usize_from_u64(from - start)..num::usize_from_u64(to - start));
                 let dst = dst.ok_or_else(past_the_buffer)?;
                 // Unbuffered reads on 4Kn drives require 4096-byte buffer, offset, and length alignment.
                 if (from - start).is_multiple_of(4096) && dst.len().is_multiple_of(4096) && offset.is_multiple_of(4096)
@@ -319,6 +322,7 @@ impl Volume {
         }
         let (layout, size) = self.mft_layout()?;
         let record_size = u64::from(self.geometry.record_size);
+        let record_len = num::usize_from_u64(record_size);
         let total = size.min(if self.mft_valid > 0 { self.mft_valid } else { size }) / record_size;
         let end = total * record_size;
         let unit = self.cluster().max(record_size).max(4096);
@@ -326,7 +330,7 @@ impl Volume {
         let pieces: Vec<(u64, u64)> = (0..end.div_ceil(piece))
             .map(|i| (i * piece, (end - i * piece).min(piece)))
             .collect();
-        let mut builder = Builder::new(total as usize);
+        let mut builder = Builder::new(num::usize_from_u64(total));
         // Records with the FILE signature that didn't parse (torn mid-write on a busy drive), reread
         // through the file system once the pass is done.
         let mut torn = Vec::new();
@@ -335,7 +339,7 @@ impl Volume {
             let (full_tx, full_rx) = mpsc::sync_channel::<io::Result<(u64, AlignedBuf, usize)>>(2);
             let (free_tx, free_rx) = mpsc::channel::<AlignedBuf>();
             for _ in 0..3 {
-                let _ = free_tx.send(AlignedBuf::new(piece as usize));
+                let _ = free_tx.send(AlignedBuf::new(num::usize_from_u64(piece)));
             }
             let layout = &layout;
             scope.spawn(move || {
@@ -343,10 +347,10 @@ impl Volume {
                     let Ok(mut buf) = free_rx.recv() else { return };
                     let read = len.div_ceil(unit) * unit;
                     let result = buf
-                        .get_mut(..read as usize)
+                        .get_mut(..num::usize_from_u64(read))
                         .ok_or_else(past_the_buffer)
                         .and_then(|piece| self.read_mft(layout, start, piece))
-                        .map(|()| (start, buf, len as usize));
+                        .map(|()| (start, buf, num::usize_from_u64(len)));
                     let failed = result.is_err();
                     if full_tx.send(result).is_err() || failed {
                         return;
@@ -359,14 +363,14 @@ impl Volume {
                 let parsed: Vec<Option<Parsed>> = buf
                     .get_mut(..len)
                     .ok_or_else(past_the_buffer)?
-                    .par_chunks_mut(record_size as usize)
+                    .par_chunks_mut(num::usize_from_u64(record_size))
                     .map(|r| record::parse(r, true))
                     .collect();
                 for (i, parsed) in parsed.into_iter().enumerate() {
                     let number = first + i as u64;
                     if let Some(parsed) = parsed {
                         merge(&mut builder, number, parsed);
-                    } else if buf.get(i * record_size as usize..i * record_size as usize + 4) == Some(b"FILE") {
+                    } else if buf.get(i * record_len..i * record_len + 4) == Some(b"FILE") {
                         torn.push(number);
                     }
                 }
@@ -395,7 +399,7 @@ impl Volume {
     /// isn't in use.
     fn file_record(&self, number: u64) -> io::Result<Option<Vec<u8>>> {
         let input = NTFS_FILE_RECORD_INPUT_BUFFER {
-            FileReferenceNumber: number as i64,
+            FileReferenceNumber: number.cast_signed(),
         };
         // The output header is 12 bytes; Windows wants room for its padded size plus a record.
         let mut out = vec![0u8; 16 + self.geometry.record_size as usize];
@@ -481,7 +485,7 @@ impl Volume {
             if out.len() as u64 >= size || run.clusters > (64 << 20) / self.cluster() {
                 break;
             }
-            let len = (run.clusters * self.cluster()) as usize;
+            let len = num::usize_from_u64(run.clusters * self.cluster());
             match run.lcn {
                 Some(lcn) => {
                     let at = lcn
@@ -494,7 +498,7 @@ impl Volume {
                 None => out.resize(out.len() + len, 0),
             }
         }
-        out.truncate(size as usize);
+        out.truncate(num::usize_from_u64(size));
         Ok(out)
     }
 
@@ -648,11 +652,13 @@ pub(crate) fn extends_mft(record: &[u8]) -> bool {
 /// Adds one scanned record to the index being built: a base record as itself, an extension record's
 /// names and data size to its base record.
 pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
-    if !parsed.in_use || number >= u64::from(u32::MAX) {
+    if !parsed.in_use {
         return;
     }
+    let Some(number) = u32::try_from(number).ok().filter(|&n| n != u32::MAX) else {
+        return;
+    };
     let owner = if parsed.base == 0 {
-        let number = number as u32;
         builder.record(
             number,
             parsed.seq,
@@ -662,8 +668,8 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
         );
         number
     } else {
-        match split_ref(parsed.base).0 {
-            base if base < u64::from(u32::MAX) => base as u32,
+        match u32::try_from(split_ref(parsed.base).0) {
+            Ok(base) if base != u32::MAX => base,
             _ => return,
         }
     };
@@ -712,9 +718,9 @@ fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) ->
             handle.0,
             code,
             input.map(|input| std::ptr::from_ref::<I>(input).cast()),
-            input.map_or(0, |_| size_of::<I>() as u32),
+            input.map_or(0, |_| num::size_u32::<I>()),
             (!output.is_empty()).then_some(output.as_mut_ptr().cast()),
-            output.len() as u32,
+            u32::try_from(output.len()).unwrap_or(u32::MAX),
             Some(&raw mut returned),
             None,
         )
@@ -760,7 +766,7 @@ mod tests {
 
     #[test]
     fn reads_bytes_at_any_offset() {
-        let disk: Vec<u8> = (0..64 << 10).map(|i| (i % 251) as u8).collect();
+        let disk: Vec<u8> = (0..64 << 10).map(|i| u8::try_from(i % 251).unwrap()).collect();
         with_volume("bytes", &disk, 0, |volume| {
             for (offset, len) in [
                 (0, 1),
@@ -787,9 +793,9 @@ mod tests {
         let mut last = 0;
         for &(lcn, clusters) in runs {
             out.push(0x32);
-            out.extend_from_slice(&(clusters as u16).to_le_bytes());
-            out.extend_from_slice(&(lcn as i32 - last).to_le_bytes()[..3]);
-            last = lcn as i32;
+            out.extend_from_slice(&u16::try_from(clusters).unwrap().to_le_bytes());
+            out.extend_from_slice(&(i32::try_from(lcn).unwrap() - last).to_le_bytes()[..3]);
+            last = i32::try_from(lcn).unwrap();
         }
         out.push(0);
         out
@@ -822,13 +828,13 @@ mod tests {
                 .build(),
             n => RecordBuilder::new(1024, 1, 1, 0)
                 .file_name(ROOT, 1, &format!("{n}.txt"))
-                .data(&[0; 8][..n as usize % 8])
+                .data(&[0; 8][..num::usize_from_u64(n) % 8])
                 .build(),
         };
         let mut disk = vec![0xEE; 9_900 * 1024];
         for (first, lcn, count) in extents {
             for i in 0..count {
-                let at = (lcn + i) as usize * 1024;
+                let at = num::usize_from_u64(lcn + i) * 1024;
                 disk[at..at + 1024].copy_from_slice(&record(first + i));
                 if first + i == TORN {
                     disk[at + 1022] ^= 1;
@@ -836,7 +842,7 @@ mod tests {
             }
         }
         let tree = with_volume("scan", &disk, 7, |volume| volume.scan(&|_, _| true)).unwrap();
-        for n in crate::tree::FIRST_USER_RECORD..RECORDS as u32 {
+        for n in crate::tree::FIRST_USER_RECORD..u32::try_from(RECORDS).unwrap() {
             let names: Vec<&str> = tree.links_of(n).map(|id| tree.name(id)).collect();
             if matches!(u64::from(n), EXTENSION | TORN) {
                 assert!(names.is_empty(), "record {n}: {names:?}");

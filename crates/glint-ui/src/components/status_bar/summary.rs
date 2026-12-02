@@ -536,7 +536,13 @@ pub fn thumbs_title(th: &Thumbs) -> SharedString {
         0.0
     };
     let rate_text = if rate >= 1.0 {
-        format!(" {}", t!("({rate} a second)", rate = format_count(rate as usize)))
+        format!(
+            " {}",
+            t!(
+                "({rate} a second)",
+                rate = format_count(glint_model::num::saturating_usize(rate))
+            )
+        )
     } else {
         String::new()
     };

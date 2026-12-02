@@ -48,7 +48,7 @@ impl Failure {
     pub fn exit_code(&self) -> i32 {
         match self {
             Failure::NotAFolder => 2 << 16,
-            Failure::Refused => (3 << 16) | ERROR_ACCESS_DENIED.0 as i32,
+            Failure::Refused => (3 << 16) | ERROR_ACCESS_DENIED.0.cast_signed(),
             Failure::Cancelled => 5 << 16,
             Failure::Other(e) => (4 << 16) | (e.raw_os_error().unwrap_or(0) & 0xFFFF),
         }
@@ -60,7 +60,7 @@ impl Failure {
             2 => Failure::NotAFolder,
             3 => Failure::Refused,
             5 => Failure::Cancelled,
-            _ => Failure::Other(io::Error::from_raw_os_error((code & 0xFFFF) as i32)),
+            _ => Failure::Other(io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())),
         }
     }
 }
@@ -69,7 +69,7 @@ fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
     match error {
         ERROR_SUCCESS => Ok(()),
         ERROR_ACCESS_DENIED => Err(Failure::Refused),
-        error => Err(Failure::Other(io::Error::from_raw_os_error(error.0 as i32))),
+        error => Err(Failure::Other(io::Error::from_raw_os_error(error.0.cast_signed()))),
     }
 }
 
@@ -200,10 +200,14 @@ mod tests {
     #[test]
     fn exit_codes_round_trip() {
         for failure in [Failure::NotAFolder, Failure::Refused, Failure::Cancelled] {
-            let back = Failure::from_exit_code(failure.exit_code() as u32);
+            let back = Failure::from_exit_code(failure.exit_code().cast_unsigned());
             assert_eq!(back.to_string(), failure.to_string());
         }
-        let other = Failure::from_exit_code(Failure::Other(io::Error::from_raw_os_error(32)).exit_code() as u32);
+        let other = Failure::from_exit_code(
+            Failure::Other(io::Error::from_raw_os_error(32))
+                .exit_code()
+                .cast_unsigned(),
+        );
         assert!(matches!(other, Failure::Other(e) if e.raw_os_error() == Some(32)));
     }
 

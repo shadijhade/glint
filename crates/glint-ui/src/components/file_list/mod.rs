@@ -71,6 +71,7 @@ use glint_model::columns::{ColumnId, FolderKind, GridTrack};
 use glint_model::entries::{FileEntry, Sort, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::groups::GroupBy;
+use glint_model::num::saturating_usize;
 use glint_model::paths::{THIS_PC, in_archive_path, is_gallery, is_recent, same_path};
 use glint_model::store::Column;
 use incoming::DropAt;
@@ -688,7 +689,7 @@ impl FileList {
         let area = self.area.get();
         let top = self.scroll_top();
         // The line is whole and not negative before it is a line's number.
-        let line_at = |y: f32| (y >= 0.).then(|| (y / row).floor() as usize);
+        let line_at = |y: f32| (y >= 0.).then(|| saturating_usize((y / row).floor()));
         let path_on = |line: usize| Some(rows.get(layout_rows::row_of_line(rows, line)?)?.path.clone());
         let under = at.filter(|at| area.contains(at)).and_then(|at| {
             let y = f32::from(at.y - area.origin.y);
@@ -959,7 +960,7 @@ impl FileList {
             .last_item_size
             .map_or(rems(25.).to_pixels(window.rem_size()), |size| size.item.height);
         let row = ROW_HEIGHT.to_pixels(window.rem_size());
-        ((f32::from(viewport) / f32::from(row)).floor() as usize)
+        saturating_usize((f32::from(viewport) / f32::from(row)).floor())
             .saturating_sub(1)
             .max(1)
     }
@@ -1001,7 +1002,13 @@ impl FileList {
             "end" => "End",
             _ => "",
         };
-        if let Some(to) = grid_move(dom_key, at.map_or(-1, |i| i as i64), rows.len(), 1, self.page(window)) {
+        if let Some(to) = grid_move(
+            dom_key,
+            at.map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX)),
+            rows.len(),
+            1,
+            self.page(window),
+        ) {
             self.go(&rows, to, modifiers.shift, ctrl, cx);
             cx.stop_propagation();
             return;

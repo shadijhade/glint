@@ -510,10 +510,10 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
     // SAFETY: `data` is a live data object (this function's contract); the block is allocated here with room for
     // `bytes` and freed here unless the data object takes it.
     unsafe {
-        let cf = RegisterClipboardFormatW(format);
-        if cf == 0 {
+        // Registered formats are numbered 0xC000 to 0xFFFF, and 0 is a failure.
+        let Ok(cf @ 1..) = u16::try_from(RegisterClipboardFormatW(format)) else {
             return;
-        }
+        };
         let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
             return;
         };
@@ -525,7 +525,7 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), at.cast::<u8>(), bytes.len());
         let _ = GlobalUnlock(global);
         let format = FORMATETC {
-            cfFormat: cf as u16,
+            cfFormat: cf,
             ptd: std::ptr::null_mut(),
             dwAspect: DVASPECT_CONTENT.0,
             lindex: -1,

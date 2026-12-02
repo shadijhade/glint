@@ -145,9 +145,9 @@ pub(super) fn dib_to_bmp(dib: &[u8]) -> Vec<u8> {
     let pixels = 14 + dib_pixels_at(dib).unwrap_or(dib.len().min(40));
     let mut bmp = Vec::with_capacity(14 + dib.len());
     bmp.extend(b"BM");
-    bmp.extend(((14 + dib.len()) as u32).to_le_bytes());
+    bmp.extend(u32::try_from(14 + dib.len()).unwrap_or(u32::MAX).to_le_bytes());
     bmp.extend([0; 4]);
-    bmp.extend((pixels as u32).to_le_bytes());
+    bmp.extend(u32::try_from(pixels).unwrap_or(u32::MAX).to_le_bytes());
     bmp.extend(dib);
     bmp
 }
@@ -159,7 +159,7 @@ pub(super) fn dib_pixels_at(dib: &[u8]) -> Option<usize> {
     let u16_at = |at: usize| Some(u16::from_le_bytes(dib.get(at..at + 2)?.try_into().ok()?));
     let u32_at = |at: usize| Some(u32::from_le_bytes(dib.get(at..at + 4)?.try_into().ok()?));
     let header = u32_at(0)? as usize;
-    let (width, height) = (u32_at(4)? as i32, u32_at(8)? as i32);
+    let (width, height) = (u32_at(4)?.cast_signed(), u32_at(8)?.cast_signed());
     let (bits, compression, used) = (u16_at(14)?, u32_at(16)?, u32_at(32)? as usize);
     let image = (width.unsigned_abs() as usize * bits as usize).div_ceil(32) * 4 * height.unsigned_abs() as usize;
     let repeated = header >= 108 && dib.get(header..header + 12) == dib.get(40..52) && dib.len() >= header + 12 + image;
@@ -185,7 +185,7 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     let u16_at = |at: usize| Some(u16::from_le_bytes(dib.get(at..at + 2)?.try_into().ok()?));
     let u32_at = |at: usize| Some(u32::from_le_bytes(dib.get(at..at + 4)?.try_into().ok()?));
     let header = u32_at(0)? as usize;
-    let (width, height) = (u32_at(4)? as i32, u32_at(8)? as i32);
+    let (width, height) = (u32_at(4)?.cast_signed(), u32_at(8)?.cast_signed());
     let (bits, compression) = (u16_at(14)?, u32_at(16)?);
     let bitfields = compression == 3;
     if header < 40 || !(compression == 0 || (bitfields && bits == 32)) || !(bits == 24 || bits == 32) {
@@ -216,7 +216,7 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
         rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
     }
     let mut png = Vec::new();
-    let mut encoder = png::Encoder::new(&mut png, w as u32, h as u32);
+    let mut encoder = png::Encoder::new(&mut png, u32::try_from(w).ok()?, u32::try_from(h).ok()?);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.write_header().ok()?.write_image_data(&rgba).ok()?;

@@ -43,6 +43,7 @@ use crate::theme;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
 use glint_model::file_types::Kind;
 use glint_model::grid::thumb_step;
+use glint_model::num::saturating_i32;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
@@ -389,7 +390,7 @@ fn draw_vector(path: &str, step: u32, renderer: SvgRenderer) -> Option<Arc<Rende
     } else {
         let tall = f64::from(natural.height) / f64::from(natural.width);
         // Rounded; at least one pixel, at most the square.
-        ((f64::from(step) / tall).round() as i32).clamp(1, step)
+        saturating_i32((f64::from(step) / tall).round()).clamp(1, step)
     };
     renderer.render_parsed(&svg, at(width)).ok()
 }

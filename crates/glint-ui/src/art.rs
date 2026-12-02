@@ -19,6 +19,7 @@ use crate::kit::IconName;
 use crate::theme;
 use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
+use glint_model::num::{saturating_u8, saturating_u16};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize, div, img, px, size};
 use std::cell::{Cell, RefCell};
@@ -113,8 +114,7 @@ pub fn set_scale(scale: f32) {
 }
 
 fn byte(v: f32) -> u8 {
-    // A color channel is 0..=1, so the product is 0..=255.
-    (v.clamp(0., 1.) * 255.).round() as u8
+    saturating_u8((v.clamp(0., 1.) * 255.).round())
 }
 
 fn rgb_of(color: Hsla) -> [u8; 3] {
@@ -267,8 +267,8 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
 /// A square `across` wide holding the picture, or, if it couldn't be drawn, the icon set's `spare` in `color`.
 fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spare: IconName, cx: &App) -> Div {
     let scale = SCALE.with(Cell::get);
-    // A picture is at least a few pixels and at most a large tile's worth: the cast is in range.
-    let device = (f32::from(across) * scale).round().clamp(8., 1024.) as u16;
+    // A picture is at least a few pixels and at most a large tile's worth.
+    let device = saturating_u16((f32::from(across) * scale).round().clamp(8., 1024.));
     let key = Key {
         shape,
         device,
@@ -343,8 +343,10 @@ pub fn kind(kind: &Kind, across: Pixels, cx: &App) -> Div {
 // ---- The light behind the window ---------------------------------------------------------------------------
 
 /// The light's picture is this many pixels; the window stretches it over itself (it is all soft slopes).
-const LIGHT_W: usize = 144;
-const LIGHT_H: usize = 90;
+const LIGHT_W_PX: u32 = 144;
+const LIGHT_H_PX: u32 = 90;
+const LIGHT_W: usize = LIGHT_W_PX as usize;
+const LIGHT_H: usize = LIGHT_H_PX as usize;
 
 /// How strong the light is where it is strongest: at the top of the window, at its start edge.
 const LIGHT_IN_THE_DARK: f32 = 0.16;
@@ -369,7 +371,7 @@ fn lit(x: f32, y: f32) -> f32 {
 /// the window, fullest over the rail, see-through everywhere else. `rtl` mirrors it, so it stays over the rail.
 pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
     // Hues a few degrees apart share a picture.
-    let step = (hue.rem_euclid(1.) * 120.).round() as u16 % 120;
+    let step = saturating_u16((hue.rem_euclid(1.) * 120.).round()) % 120;
     if let Some(kept) = LIGHTS.with(|lights| lights.borrow().get(&(step, dark, rtl)).cloned()) {
         return kept;
     }
@@ -392,7 +394,7 @@ pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
             bgra.extend_from_slice(&[b, g, r, byte(strong * lit(x, y))]);
         }
     }
-    let image = image::RgbaImage::from_raw(LIGHT_W as u32, LIGHT_H as u32, bgra).map_or_else(
+    let image = image::RgbaImage::from_raw(LIGHT_W_PX, LIGHT_H_PX, bgra).map_or_else(
         || {
             // The buffer is exactly width x height x 4 bytes, so this isn't reached; an empty picture if it were.
             Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(1, 1))]))
@@ -515,7 +517,7 @@ mod tests {
                     let alpha = f32::from(pixel[3]) / 255.;
                     for channel in [2, 1, 0] {
                         let mixed = f32::from(pixel[channel]) * alpha + under[2 - channel] * (1. - alpha);
-                        out.push(mixed.round().clamp(0., 255.) as u8);
+                        out.push(saturating_u8(mixed.round()));
                     }
                 }
                 let file = format!("{folder}/light-{name}-{}.ppm", if dark { "dark" } else { "light" });

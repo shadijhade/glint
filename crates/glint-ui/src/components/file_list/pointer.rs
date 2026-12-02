@@ -422,12 +422,7 @@ pub(super) mod layout_rows {
     /// The row on line `line`, or None on a group's header (and past the end).
     pub fn row_of_line(rows: &Rows, line: usize) -> Option<usize> {
         match rows.groups() {
-            Some(groups) => groups
-                .lines
-                .get(line)
-                .copied()
-                .filter(|&at| at >= 0)
-                .map(|at| at as usize),
+            Some(groups) => groups.lines.get(line).copied().and_then(|at| usize::try_from(at).ok()),
             None => (line < rows.len()).then_some(line),
         }
     }
@@ -435,7 +430,10 @@ pub(super) mod layout_rows {
     /// The line a row is on.
     pub fn line_of_row(rows: &Rows, row: usize) -> usize {
         match rows.groups() {
-            Some(groups) => groups.line_of.get(row).map_or(row, |&line| line.max(0) as usize),
+            Some(groups) => groups
+                .line_of
+                .get(row)
+                .map_or(row, |&line| usize::try_from(line).unwrap_or(0)),
             None => row,
         }
     }

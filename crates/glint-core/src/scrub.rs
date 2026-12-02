@@ -4,6 +4,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
+use glint_model::num::saturating_i64;
 use std::path::{Path, PathBuf};
 
 /// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
@@ -68,7 +69,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
             let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
             let reader = MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), &attributes)
                 .map_err(failed("Windows can't read this video"))?;
-            let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+            let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
             let wanted = MFCreateMediaType().map_err(failed("Media Foundation"))?;
             wanted
                 .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
@@ -88,11 +89,14 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
                 return Err(Error::NoPicture);
             }
             // A negative stride: the rows come bottom up.
+            let Ok(row_bytes) = i32::try_from(src_w * 4) else {
+                return Err(Error::NoPicture);
+            };
             let stride = current
                 .GetUINT32(&MF_MT_DEFAULT_STRIDE)
-                .map_or((src_w * 4) as i32, |s| s as i32);
+                .map_or(row_bytes, u32::cast_signed);
             let duration: u64 = reader
-                .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
+                .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0.cast_unsigned(), &MF_PD_DURATION)
                 .ok()
                 .and_then(|v| u64::try_from(&v).ok())
                 .unwrap_or(0);
@@ -100,7 +104,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
             let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
             for i in 0..count {
                 // The middle of each stretch, so the first frame isn't a black lead-in.
-                let at = (duration as f64 * (f64::from(i) + 0.5) / f64::from(count)) as i64;
+                let at = saturating_i64(duration as f64 * (f64::from(i) + 0.5) / f64::from(count));
                 let _ = reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at));
                 let mut frame = None;
                 for _ in 0..8 {
@@ -144,8 +148,8 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
                 frames.push(pixels);
             }
             Ok(VideoFrames {
-                width: out_w as u32,
-                height: out_h as u32,
+                width,
+                height: u32::try_from(out_h).unwrap_or(u32::MAX),
                 seconds: duration as f64 / 10_000_000.0,
                 frames,
             })
@@ -161,13 +165,8 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
 /// BGRX rows (`stride` bytes apart, bottom up when negative) to `out_w`×`out_h` opaque BGRA, each pixel the
 /// average of the source pixels it covers (a box filter: smooth, and quick at these sizes).
 fn scale(src: &[u8], src_w: usize, src_h: usize, stride: i32, out_w: usize, out_h: usize) -> Vec<u8> {
-    let row = |y: usize| -> usize {
-        if stride < 0 {
-            (src_h - 1 - y) * (-stride) as usize
-        } else {
-            y * stride as usize
-        }
-    };
+    let pitch = stride.unsigned_abs() as usize;
+    let row = |y: usize| -> usize { if stride < 0 { (src_h - 1 - y) * pitch } else { y * pitch } };
     let mut out = vec![0u8; out_w * out_h * 4];
     for oy in 0..out_h {
         let (y0, y1) = (
@@ -198,10 +197,11 @@ fn scale(src: &[u8], src_w: usize, src_h: usize, stride: i32, out_w: usize, out_
                 y += sy;
             }
             let at = (oy * out_w + ox) * 4;
+            // Each is an average of bytes, so a byte.
             if let (Some(r), Some(g), Some(b)) = (r.checked_div(n), g.checked_div(n), b.checked_div(n)) {
-                out[at] = b as u8;
-                out[at + 1] = g as u8;
-                out[at + 2] = r as u8;
+                out[at] = b.to_le_bytes()[0];
+                out[at + 1] = g.to_le_bytes()[0];
+                out[at + 2] = r.to_le_bytes()[0];
             }
             out[at + 3] = 255;
         }

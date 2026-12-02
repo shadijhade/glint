@@ -8,6 +8,8 @@
 //! Filters narrow the matches Everything-style ([`parse`]): `ext:`, `size:`, `dm:`, `file:` and
 //! `folder:`. The index applies them itself, and the app turns them into fd's flags.
 
+use crate::num;
+
 /// Splits a query into terms; "double quotes" keep spaces in one term.
 pub fn terms(query: &str) -> Vec<String> {
     let mut terms = Vec::new();
@@ -406,14 +408,14 @@ fn prefix_distance(word: &[char], len: usize, at: impl Fn(usize) -> char, k: u8)
     let m = word.len();
     let (mut before, mut last, mut column) = ([0u8; MAX_NEAR + 1], [0u8; MAX_NEAR + 1], [0u8; MAX_NEAR + 1]);
     for (i, cell) in last.iter_mut().enumerate().take(m + 1) {
-        *cell = i as u8;
+        *cell = u8::try_from(i).unwrap_or(u8::MAX);
     }
     let mut best = last[m];
     // The character before this column's, for swaps.
     let mut previous = '\0';
     for j in 1..=len {
         let c = at(j - 1);
-        column[0] = j as u8;
+        column[0] = u8::try_from(j).unwrap_or(u8::MAX);
         let mut lowest = column[0];
         for i in 1..=m {
             let changed = u8::from(word[i - 1] != c);
@@ -971,8 +973,12 @@ impl Filters {
         (self.exts.is_empty() || self.exts.iter().any(ext))
             && self.min_size.is_none_or(|min| size >= min)
             && self.max_size.is_none_or(|max| size <= max)
-            && self.newer_than.is_none_or(|secs| age < secs as i64)
-            && self.older_than.is_none_or(|secs| age > secs as i64)
+            && self
+                .newer_than
+                .is_none_or(|secs| age < i64::try_from(secs).unwrap_or(i64::MAX))
+            && self
+                .older_than
+                .is_none_or(|secs| age > i64::try_from(secs).unwrap_or(i64::MAX))
     }
 }
 
@@ -1208,7 +1214,7 @@ fn seconds(text: &str) -> Option<u64> {
         "h" | "hr" => 3600.0,
         _ => return None,
     };
-    Some((number * unit).round() as u64)
+    Some(num::saturating_u64((number * unit).round()))
 }
 
 fn days_in(year: i32, month: u32) -> u32 {
@@ -1228,7 +1234,7 @@ fn period(text: &str) -> Option<(Day, Day)> {
             .then(|| part.parse::<u32>().ok())
             .flatten()
     };
-    let year = number(parts.first()?, 4)? as i32;
+    let year = i32::try_from(number(parts.first()?, 4)?).ok()?;
     Some(match parts[1..] {
         [] => ((year, 1, 1), (year + 1, 1, 1)),
         [month] => {
@@ -1364,7 +1370,7 @@ fn size(text: &str) -> Option<u64> {
         "t" | "tb" => 1 << 40,
         _ => return None,
     };
-    Some((number * unit as f64) as u64)
+    Some(num::saturating_u64(number * unit as f64))
 }
 
 /// "12h", "7d", "2w" or "1y", in seconds.
@@ -1712,10 +1718,10 @@ mod tests {
         let (m, n) = (word.len(), text.len());
         let mut d = vec![vec![0u8; n + 1]; m + 1];
         for (i, row) in d.iter_mut().enumerate() {
-            row[0] = i as u8;
+            row[0] = u8::try_from(i).unwrap();
         }
         for (j, cell) in d[0].iter_mut().enumerate() {
-            *cell = j as u8;
+            *cell = u8::try_from(j).unwrap();
         }
         for i in 1..=m {
             for j in 1..=n {
@@ -1773,10 +1779,10 @@ mod tests {
         let mut found = 0;
         for _ in 0..200_000 {
             let word: Vec<char> = (0..4 + next() % 6)
-                .map(|_| WORD[(next() % WORD.len() as u64) as usize] as char)
+                .map(|_| WORD[num::usize_from_u64(next() % WORD.len() as u64)] as char)
                 .collect();
             let name: Vec<u8> = (0..next() % 20)
-                .map(|_| NAME[(next() % NAME.len() as u64) as usize])
+                .map(|_| NAME[num::usize_from_u64(next() % NAME.len() as u64)])
                 .collect();
             let near = Near::new(word.clone(), edits(word.len()));
             let laid_out = Words::of(&name, None).map(|words| near.distance(&words));

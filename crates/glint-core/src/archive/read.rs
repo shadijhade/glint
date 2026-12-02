@@ -8,6 +8,7 @@ use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
+use glint_model::num::usize_from_u64;
 use lzma_rust2::filter::bcj::BcjReader;
 use lzma_rust2::filter::delta::DeltaReader;
 use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, Block, BlockDecoder, EncoderMethod, Password};
@@ -429,7 +430,7 @@ impl ZipTail {
         let directory = directory_size(&tail).unwrap_or(0).min(MAX_ZIP_DIRECTORY);
         let want = (directory + probe).min(len);
         if want > probe {
-            let mut more = vec![0; (want - probe) as usize];
+            let mut more = vec![0; usize_from_u64(want - probe)];
             file.seek(SeekFrom::Start(len - want))?;
             file.read_exact(&mut more)?;
             more.extend_from_slice(&tail);
@@ -467,7 +468,7 @@ fn directory_size(tail: &[u8]) -> Option<u64> {
 impl Read for ZipTail {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.pos >= self.start {
-            let at = (self.pos - self.start) as usize;
+            let at = usize_from_u64(self.pos - self.start);
             let n = buf.len().min(self.tail.len().saturating_sub(at));
             buf[..n].copy_from_slice(&self.tail[at..at + n]);
             self.pos += n as u64;
@@ -475,7 +476,7 @@ impl Read for ZipTail {
         }
         self.file.seek(SeekFrom::Start(self.pos))?;
         // Never past the start of what's in memory, so the next read comes from there.
-        let room = (self.start - self.pos).min(buf.len() as u64) as usize;
+        let room = usize_from_u64((self.start - self.pos).min(buf.len() as u64));
         let n = self.file.read(&mut buf[..room])?;
         self.pos += n as u64;
         Ok(n)
@@ -630,13 +631,13 @@ fn oem_name(raw: &[u8]) -> String {
     let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
     // SAFETY: the input goes as a slice, and with no output buffer the call only measures.
     let len = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, None) };
-    if len <= 0 {
+    let Some(len) = usize::try_from(len).ok().filter(|&n| n > 0) else {
         return String::from_utf8_lossy(raw).into_owned();
-    }
-    let mut wide = vec![0u16; len as usize];
+    };
+    let mut wide = vec![0u16; len];
     // SAFETY: the output slice is the `len` units the first call asked for.
     let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, Some(&mut wide)) };
-    String::from_utf16_lossy(&wide[..written.max(0) as usize])
+    String::from_utf16_lossy(&wide[..usize::try_from(written).unwrap_or(0)])
 }
 
 /// The exact modification time from a zip entry's extra fields, when it has one: NTFS (0x000a,
@@ -675,7 +676,7 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
 
 /// A Windows FILETIME (100 ns ticks since 1601) as milliseconds since 1970.
 pub fn filetime_ms(ticks: u64) -> Option<i64> {
-    (ticks > 0).then(|| (ticks / 10_000) as i64 - 11_644_473_600_000)
+    (ticks > 0).then(|| (ticks / 10_000).cast_signed() - 11_644_473_600_000)
 }
 
 /// Turns a zip's (or a cabinet's) local date and time into a moment, in this PC's time zone (as File
@@ -1181,7 +1182,7 @@ impl Bytes<'_> {
     /// A count of things that each take at least a byte: never more than the bytes left.
     fn count(&mut self) -> Option<usize> {
         let n = self.number()?;
-        (n <= (self.bytes.len() - self.at) as u64).then_some(n as usize)
+        (n <= (self.bytes.len() - self.at) as u64).then_some(usize_from_u64(n))
     }
 
     fn skip_digests(&mut self, n: usize) -> Option<()> {
@@ -1396,10 +1397,12 @@ fn block_entries_here<R: Read + Seek>(
             Some(file.crc)
         } else {
             (b.has_crc && count == 1).then_some(b.crc)
-        };
+        }
+        // A 7z CRC is 32 bits wide.
+        .and_then(|crc| u32::try_from(crc).ok());
         let mut entry = (&mut reader).take(file.size);
         let go = match crc {
-            Some(crc) => each(file, &mut Crc32Checked::new(&mut entry, crc as u32))?,
+            Some(crc) => each(file, &mut Crc32Checked::new(&mut entry, crc))?,
             None => each(file, &mut entry)?,
         };
         if !go {
