@@ -635,24 +635,27 @@ mod tests {
         let labels = default_labels();
         // Label(None) on a file whose "label" is a color tag: the color goes, the other tags stay. Written:
         // no label, tags `work`. (It does not become the label again: that is what the person took off.)
-        let a = raw(&dir, "a.txt", tagged(&["Red", "work"]), &w);
-        let out = work_with(vec![(a.clone(), Change::Label(None))], &w, &labels);
+        let a_txt = raw(&dir, "a.txt", tagged(&["Red", "work"]), &w);
+        let out = work_with(vec![(a_txt.clone(), Change::Label(None))], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&tagged(&["work"])));
         // The path of marking.rs's take_label_off: the tag is taken off by name.
-        let b = raw(&dir, "b.txt", tagged(&["Red", "work"]), &w);
+        let b_txt = raw(&dir, "b.txt", tagged(&["Red", "work"]), &w);
         let remove = Change::Tags {
             add: Vec::new(),
             remove: vec!["Red".into()],
         };
-        let out = work_with(vec![(b.clone(), remove)], &w, &labels);
+        let out = work_with(vec![(b_txt.clone(), remove)], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&tagged(&["work"])));
-        assert_eq!(read_all(&[a, b], &w), vec![tagged(&["work"]), tagged(&["work"])]);
+        assert_eq!(
+            read_all(&[a_txt, b_txt], &w),
+            vec![tagged(&["work"]), tagged(&["work"])]
+        );
         // A tag `Red` added to a file with no label is the label Red; a new label replaces the old color.
-        let c = file(&dir, "c.txt");
-        let out = work_with(vec![(c.clone(), add("Red"))], &w, &labels);
+        let c_txt = file(&dir, "c.txt");
+        let out = work_with(vec![(c_txt.clone(), add("Red"))], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&marked("Red")));
-        let d = raw(&dir, "d.txt", tagged(&["Red"]), &w);
-        let out = work_with(vec![(d, Change::Label(Some("Blue".into())))], &w, &labels);
+        let d_txt = raw(&dir, "d.txt", tagged(&["Red"]), &w);
+        let out = work_with(vec![(d_txt, Change::Label(Some("Blue".into())))], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&marked("Blue")));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -792,15 +795,18 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
-        let (c, a, b, d) = (
+        let (c_txt, a_txt, b_txt, d_txt) = (
             file(&dir, "c.txt"),
             file(&dir, "a.txt"),
             file(&dir, "b.txt"),
             file(&dir, "d.txt"),
         );
         let gone = dir.join("e.txt").to_string_lossy().into_owned();
-        let out = set(&[&c, &a, &b], &label("Red"), &w);
-        assert_eq!(out.iter().map(|o| o.path.as_str()).collect::<Vec<_>>(), [&c, &a, &b]);
+        let out = set(&[&c_txt, &a_txt, &b_txt], &label("Red"), &w);
+        assert_eq!(
+            out.iter().map(|o| o.path.as_str()).collect::<Vec<_>>(),
+            [&c_txt, &a_txt, &b_txt]
+        );
         assert!(out.iter().all(|o| o.after == Ok((marked("Red"), Home::Beside))));
         let names: Vec<String> = sidecar_text(&dir)
             .lines()
@@ -813,10 +819,10 @@ mod tests {
             })
             .collect();
         assert_eq!(names, ["a.txt", "b.txt", "c.txt"]);
-        let read = read_all(&[a, d, gone, c, b], &w);
+        let back = read_all(&[a_txt, d_txt, gone, c_txt, b_txt], &w);
         let red = marked("Red");
         assert_eq!(
-            read,
+            back,
             vec![red.clone(), Marks::default(), Marks::default(), red.clone(), red]
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -841,11 +847,11 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
-        let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
-        set(&[&a, &b], &label("Red"), &w);
-        std::fs::remove_file(&a).unwrap();
+        let (removed, kept) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
+        set(&[&removed, &kept], &label("Red"), &w);
+        std::fs::remove_file(&removed).unwrap();
         assert!(sidecar_text(&dir).contains("a.txt"));
-        set(&[&b], &label("Blue"), &w);
+        set(&[&kept], &label("Blue"), &w);
         let text = sidecar_text(&dir);
         assert!(!text.contains("a.txt") && text.contains("b.txt"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);

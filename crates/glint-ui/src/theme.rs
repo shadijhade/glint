@@ -781,8 +781,8 @@ pub fn init(cx: &mut App) {
     }
     apply(cx);
     // Windows' accent: read now and again whenever Windows says it changed, from one UISettings activation.
-    let (changed, changes) = async_channel::unbounded::<WindowsAccent>();
-    watch_windows_accent(changed);
+    let (on_change, changes) = async_channel::unbounded::<WindowsAccent>();
+    watch_windows_accent(on_change);
     cx.spawn(async move |cx| {
         while let Ok(accent) = changes.recv().await {
             cx.update(|cx| set_windows_accent(cx, accent));

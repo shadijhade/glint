@@ -707,7 +707,7 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let mut candidates = Vec::new();
     let queries: Vec<String> = names.iter().map(|name| format!("folder: \"{name}*\"")).collect();
     // A whole-name glob finds "build*" too: the exact name is kept.
-    let named = |hit: &shadui_index::proto::Hit| {
+    let exact = |hit: &shadui_index::proto::Hit| {
         hit.dir
             && hit
                 .path
@@ -717,7 +717,7 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     };
     let indexed = if use_index {
         index_search(root, &queries, true, &[], &run.stop, |hit| {
-            if named(&hit) {
+            if exact(&hit) {
                 candidates.push(Candidate {
                     path: hit.path,
                     size: Some(hit.size),

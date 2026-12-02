@@ -366,21 +366,21 @@ impl Aware {
                     let quiet = self.pending(Lane::Quiet, &entry.path);
                     // Checksums stay with the quiet lane, which goes on reading while the menu opens.
                     hashing |= !quiet.sums.is_empty();
-                    let late = self.cache.unanswered(
+                    let overdue = self.cache.unanswered(
                         entry,
                         Want {
                             sums: SumsWant::default(),
                             ..quiet
                         },
                     );
-                    let late = if self.pending(Lane::Now, &entry.path).is_empty() {
-                        late
+                    let overdue = if self.pending(Lane::Now, &entry.path).is_empty() {
+                        overdue
                     } else {
                         Want::default()
                     };
-                    if !late.is_empty() {
+                    if !overdue.is_empty() {
                         promoted = true;
-                        want = want.and(late);
+                        want = want.and(overdue);
                     }
                 }
                 if !want.is_empty() {

@@ -457,20 +457,20 @@ mod tests {
 
     #[test]
     fn a_line_one_took_stays_taken_when_the_other_saves_and_the_last_to_save_wins_a_shared_line() {
-        let d = dir("taken");
-        let file = d.join("marks.jsonl");
+        let home = dir("taken");
+        let file = home.join("marks.jsonl");
         let mut seed = Ledger::open(Some(file.clone()));
         put_and_save(&file, &mut seed, "C:\\x");
-        let (mut a, mut b) = (Ledger::open(Some(file.clone())), Ledger::open(Some(file.clone())));
-        a.take("C:\\x");
-        a.save().unwrap();
-        b.save().unwrap(); // touched nothing: writes nothing
-        put_and_save(&file, &mut b, "C:\\y");
+        let (mut one, mut other) = (Ledger::open(Some(file.clone())), Ledger::open(Some(file.clone())));
+        one.take("C:\\x");
+        one.save().unwrap();
+        other.save().unwrap(); // touched nothing: writes nothing
+        put_and_save(&file, &mut other, "C:\\y");
         assert_eq!(names(&Ledger::open(Some(file.clone()))), ["C:\\y"]);
-        assert_eq!(names(&b), ["C:\\y"]);
+        assert_eq!(names(&other), ["C:\\y"]);
         // The same line changed by both: the last to save wins, and the other lines stay.
-        let (mut c, mut e) = (Ledger::open(Some(file.clone())), Ledger::open(Some(file.clone())));
-        c.put(
+        let (mut blue, mut green) = (Ledger::open(Some(file.clone())), Ledger::open(Some(file.clone())));
+        blue.put(
             "C:\\y",
             &Marks {
                 label: Some("Blue".into()),
@@ -479,7 +479,7 @@ mod tests {
             Why::Shut,
             2,
         );
-        e.put(
+        green.put(
             "C:\\y",
             &Marks {
                 label: Some("Green".into()),
@@ -488,16 +488,16 @@ mod tests {
             Why::Shut,
             3,
         );
-        e.put("C:\\z", &red(), Why::Shut, 3);
-        c.save().unwrap();
-        e.save().unwrap();
+        green.put("C:\\z", &red(), Why::Shut, 3);
+        blue.save().unwrap();
+        green.save().unwrap();
         let end = Ledger::open(Some(file));
         assert_eq!(
             end.get("C:\\y").and_then(|x| x.marks.label.clone()).as_deref(),
             Some("Green")
         );
         assert_eq!(names(&end), ["C:\\y", "C:\\z"]);
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

@@ -332,8 +332,8 @@ impl Backend for Fake {
         let sides = [self.read(left), self.read(right)];
         let too_big = self.too_big;
         Box::pin(async move {
-            let [l, r] = sides;
-            let (lb, rb) = (l?, r?);
+            let [left_read, right_read] = sides;
+            let (left_bytes, right_bytes) = (left_read?, right_read?);
             let mut c = TextCompare {
                 engine: "lines".into(),
                 elapsed: 3.0,
@@ -343,13 +343,13 @@ impl Backend for Fake {
                 c.too_big = true;
                 return Ok(c);
             }
-            if lb.contains(&0) || rb.contains(&0) {
+            if left_bytes.contains(&0) || right_bytes.contains(&0) {
                 c.binary = true;
                 return Ok(c);
             }
             let text = |b: &[u8]| String::from_utf8_lossy(b).replace("\r\n", "\n");
-            c.left = text(&lb).lines().map(str::to_string).collect();
-            c.right = text(&rb).lines().map(str::to_string).collect();
+            c.left = text(&left_bytes).lines().map(str::to_string).collect();
+            c.right = text(&right_bytes).lines().map(str::to_string).collect();
             for i in 0..c.left.len().max(c.right.len()) {
                 let at = |len: usize| u32::try_from(i).ok().filter(|_| i < len);
                 c.rows.push([at(c.left.len()), at(c.right.len())]);
@@ -1090,11 +1090,11 @@ fn write_bmp(name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {
 fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let a = write_bmp("a.bmp", 8, 4, [10, 20, 30, 255]);
-    let b = write_bmp("b.bmp", 8, 4, [10, 20, 30, 255]);
-    let c = write_bmp("c.bmp", 8, 4, [200, 20, 30, 255]);
+    let first_path = write_bmp("a.bmp", 8, 4, [10, 20, 30, 255]);
+    let same_path = write_bmp("b.bmp", 8, 4, [10, 20, 30, 255]);
+    let third_path = write_bmp("c.bmp", 8, 4, [200, 20, 30, 255]);
     let fake = Fake::with(&[]);
-    let dialog = open_fake(&mut visual, &fake, Side::new(&a), Side::new(&b));
+    let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&same_path));
     assert_eq!(
         dialog.read_with(&visual, |d, _| d.views()),
         [View::Text, View::Pictures, View::Bytes]
@@ -1150,8 +1150,8 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     // Pictures that do differ: every pixel of the third is another blue.
     let renderer = visual.update(|_, cx| cx.svg_renderer());
     let (first, third) = (
-        decode(&a, renderer.clone()).expect("a"),
-        decode(&c, renderer).expect("c"),
+        decode(&first_path, renderer.clone()).expect("a"),
+        decode(&third_path, renderer).expect("c"),
     );
     let (bmp, w, h, changed, total) = pixel_diff(&first, &third, 5).expect("a difference");
     assert_eq!((w, h, changed, total), (8, 4, 32, 32));

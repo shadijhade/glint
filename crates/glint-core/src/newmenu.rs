@@ -528,9 +528,9 @@ mod imp {
         for n in 1..10_000 {
             let path = Path::new(folder).join(fsx::numbered(name, false, n));
             match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(mut file) => {
-                    let filled = fill(&mut file);
-                    drop(file);
+                Ok(mut created) => {
+                    let filled = fill(&mut created);
+                    drop(created);
                     return match filled {
                         Ok(()) => Ok(Some(path.to_string_lossy().into_owned())),
                         Err(e) => {

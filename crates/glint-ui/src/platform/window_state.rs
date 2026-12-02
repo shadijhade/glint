@@ -1108,8 +1108,8 @@ mod imp {
             let _ = GdiFlush();
             let pixels = drawn.then(|| {
                 let [b, g, r, _] = color.to_le_bytes();
-                let side = usize::try_from(size).unwrap_or_default();
-                let count = side * side * 4;
+                let edge = usize::try_from(size).unwrap_or_default();
+                let count = edge * edge * 4;
                 let drawn = std::slice::from_raw_parts(bits as *const u8, count);
                 drawn
                     .as_chunks::<4>()

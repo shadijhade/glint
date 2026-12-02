@@ -510,10 +510,10 @@ fn start(shared: &Arc<Shared>) {
         let (lookups, makers) = workers();
         for n in 0..lookups + makers {
             let shared = shared.clone();
-            let makes = n >= lookups;
+            let makes_thumbs = n >= lookups;
             let _ = std::thread::Builder::new()
                 .name(format!("thumbs-{n}"))
-                .spawn(move || work(&shared, makes));
+                .spawn(move || work(&shared, makes_thumbs));
         }
     });
 }
@@ -843,8 +843,8 @@ pub(crate) mod win {
             } else {
                 SIIGBF_THUMBNAILONLY
             };
-            let side = size.cast_signed();
-            let bitmap = factory.GetImage(SIZE { cx: side, cy: side }, flags)?;
+            let edge = size.cast_signed();
+            let bitmap = factory.GetImage(SIZE { cx: edge, cy: edge }, flags)?;
             let pixels = read(bitmap, false);
             let _ = DeleteObject(HGDIOBJ(bitmap.0));
             pixels.ok_or_else(|| E_FAIL.into())

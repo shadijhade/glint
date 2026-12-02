@@ -213,40 +213,40 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
     if ltoks.is_empty() || rtoks.is_empty() || ltoks.len() * rtoks.len() > 40_000 {
         return (Vec::new(), Vec::new());
     }
-    let (n, m) = (ltoks.len(), rtoks.len());
-    let mut dp = vec![0u16; (n + 1) * (m + 1)];
-    let stride = m + 1;
-    for i in (0..n).rev() {
-        let lt = left_eff.cut(ltoks[i].0..ltoks[i].1);
-        for j in (0..m).rev() {
-            let rt = right_eff.cut(rtoks[j].0..rtoks[j].1);
-            dp[i * stride + j] = if tokens_eq(lt, rt, options) {
-                dp[(i + 1) * stride + (j + 1)] + 1
+    let (left_count, right_count) = (ltoks.len(), rtoks.len());
+    let mut dp = vec![0u16; (left_count + 1) * (right_count + 1)];
+    let stride = right_count + 1;
+    for left_at in (0..left_count).rev() {
+        let lt = left_eff.cut(ltoks[left_at].0..ltoks[left_at].1);
+        for right_at in (0..right_count).rev() {
+            let rt = right_eff.cut(rtoks[right_at].0..rtoks[right_at].1);
+            dp[left_at * stride + right_at] = if tokens_eq(lt, rt, options) {
+                dp[(left_at + 1) * stride + (right_at + 1)] + 1
             } else {
-                dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)])
+                dp[(left_at + 1) * stride + right_at].max(dp[left_at * stride + (right_at + 1)])
             };
         }
     }
     let mut matches = Vec::new();
-    let (mut i, mut j) = (0, 0);
+    let (mut left_at, mut right_at) = (0, 0);
     let mut meaningful_match = false;
-    while i < n && j < m {
-        let lt = left_eff.cut(ltoks[i].0..ltoks[i].1);
-        let rt = right_eff.cut(rtoks[j].0..rtoks[j].1);
+    while left_at < left_count && right_at < right_count {
+        let lt = left_eff.cut(ltoks[left_at].0..ltoks[left_at].1);
+        let rt = right_eff.cut(rtoks[right_at].0..rtoks[right_at].1);
         if tokens_eq(lt, rt, options) {
             if !lt.chars().all(char::is_whitespace) {
                 meaningful_match = true;
             }
-            matches.push((i, j));
-            i += 1;
-            j += 1;
-        } else if dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)] {
-            i += 1;
+            matches.push((left_at, right_at));
+            left_at += 1;
+            right_at += 1;
+        } else if dp[(left_at + 1) * stride + right_at] >= dp[left_at * stride + (right_at + 1)] {
+            left_at += 1;
         } else {
-            j += 1;
+            right_at += 1;
         }
     }
-    matches.push((n, m));
+    matches.push((left_count, right_count));
 
     let mut l_spans: Vec<[u32; 2]> = Vec::new();
     let mut r_spans: Vec<[u32; 2]> = Vec::new();
@@ -266,11 +266,12 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
             other => other,
         };
         let push_span = |spans: &mut Vec<[u32; 2]>, text: &str, range: Option<(usize, usize)>| {
-            let Some((s, e)) = range else { return };
-            if options.ignore_whitespace == IgnoreWhitespace::All && text.cut(s..e).chars().all(char::is_whitespace) {
+            let Some((from, to)) = range else { return };
+            if options.ignore_whitespace == IgnoreWhitespace::All && text.cut(from..to).chars().all(char::is_whitespace)
+            {
                 return;
             }
-            let (u_start, u_end) = (utf16_at(text, s), utf16_at(text, e));
+            let (u_start, u_end) = (utf16_at(text, from), utf16_at(text, to));
             if u_start < u_end {
                 if let Some(last) = spans.last_mut().filter(|last| last[1] >= u_start) {
                     last[1] = last[1].max(u_end);
@@ -544,8 +545,8 @@ fn next_difference(left: &Path, right: &Path, from: u64) -> Result<Option<u64>, 
         file.seek(SeekFrom::Start(from))?;
         Ok(file)
     };
-    let (mut a, mut b) = (open_at(left)?, open_at(right)?);
-    let (mut x, mut y) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+    let (mut left_file, mut right_file) = (open_at(left)?, open_at(right)?);
+    let (mut left_buf, mut right_buf) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     let mut at = from;
     loop {
         let fill = |file: &mut File, buf: &mut [u8]| -> io::Result<usize> {
@@ -553,23 +554,30 @@ fn next_difference(left: &Path, right: &Path, from: u64) -> Result<Option<u64>, 
             while got < buf.len() {
                 match file.read(&mut buf[got..])? {
                     0 => break,
-                    n => got += n,
+                    read => got += read,
                 }
             }
             Ok(got)
         };
-        let (n, m) = (fill(&mut a, &mut x)?, fill(&mut b, &mut y)?);
-        let common = n.min(m);
-        if let Some(i) = x[..common].iter().zip(&y[..common]).position(|(p, q)| p != q) {
-            return Ok(Some(at + i as u64));
+        let (left_read, right_read) = (
+            fill(&mut left_file, &mut left_buf)?,
+            fill(&mut right_file, &mut right_buf)?,
+        );
+        let common = left_read.min(right_read);
+        if let Some(offset) = left_buf[..common]
+            .iter()
+            .zip(&right_buf[..common])
+            .position(|(left_byte, right_byte)| left_byte != right_byte)
+        {
+            return Ok(Some(at + offset as u64));
         }
-        if n != m {
+        if left_read != right_read {
             return Ok(Some(at + common as u64));
         }
-        if n == 0 {
+        if left_read == 0 {
             return Ok(None);
         }
-        at += n as u64;
+        at += left_read as u64;
     }
 }
 
@@ -579,15 +587,15 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
     if before == 0 {
         return Ok(None);
     }
-    let (mut a, mut b) = (open(left)?, open(right)?);
-    let (size_a, size_b) = (a.metadata()?.len(), b.metadata()?.len());
+    let (mut left_file, mut right_file) = (open(left)?, open(right)?);
+    let (size_a, size_b) = (left_file.metadata()?.len(), right_file.metadata()?.len());
     let max_size = size_a.max(size_b);
     let mut end = before.min(max_size);
     if end == 0 {
         return Ok(None);
     }
     let chunk_size = 1usize << 20;
-    let (mut x, mut y) = (vec![0u8; chunk_size], vec![0u8; chunk_size]);
+    let (mut left_buf, mut right_buf) = (vec![0u8; chunk_size], vec![0u8; chunk_size]);
     let fill = |file: &mut File, size: u64, start: u64, len: usize, buf: &mut [u8]| -> io::Result<usize> {
         if start >= size {
             return Ok(0);
@@ -598,7 +606,7 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
         while got < want {
             match file.read(&mut buf[got..want])? {
                 0 => break,
-                n => got += n,
+                read => got += read,
             }
         }
         Ok(got)
@@ -607,19 +615,22 @@ fn prev_difference(left: &Path, right: &Path, before: u64) -> Result<Option<u64>
         // The start of a row, rounded up. Rounded down, the read could be up to 15 bytes longer than the buffers.
         let start = end.saturating_sub(chunk_size as u64).next_multiple_of(16);
         let len = usize_from_u64(end - start);
-        let (n, m) = (
-            fill(&mut a, size_a, start, len, &mut x)?,
-            fill(&mut b, size_b, start, len, &mut y)?,
+        let (left_read, right_read) = (
+            fill(&mut left_file, size_a, start, len, &mut left_buf)?,
+            fill(&mut right_file, size_b, start, len, &mut right_buf)?,
         );
-        let limit = len.min(n.max(m));
-        if let Some(i) = (0..limit)
+        let limit = len.min(left_read.max(right_read));
+        if let Some(at) = (0..limit)
             .rev()
-            .find(|&i| x.get(i).filter(|_| i < n) != y.get(i).filter(|_| i < m))
+            .find(|&at| left_buf.get(at).filter(|_| at < left_read) != right_buf.get(at).filter(|_| at < right_read))
         {
-            let row_start = i & !15;
-            let first_in_row = (row_start..=i)
-                .find(|&k| x.get(k).filter(|_| k < n) != y.get(k).filter(|_| k < m))
-                .unwrap_or(i);
+            let row_start = at & !15;
+            let first_in_row = (row_start..=at)
+                .find(|&row_at| {
+                    left_buf.get(row_at).filter(|_| row_at < left_read)
+                        != right_buf.get(row_at).filter(|_| row_at < right_read)
+                })
+                .unwrap_or(at);
             return Ok(Some(start + first_in_row as u64));
         }
         end = start;

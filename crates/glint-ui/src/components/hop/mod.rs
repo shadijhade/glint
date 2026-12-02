@@ -217,20 +217,20 @@ pub fn mark<E: ParentElement>(el: E, make: impl FnOnce() -> Mark) -> E {
 
 /// Notes where a mark was drawn, if it is on screen in the window the mode is in.
 fn record(mark: Mark, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-    let (mask, id) = (window.content_mask().bounds, window.window_handle().window_id());
-    note(mark, bounds, mask, id, cx);
+    let (visible_area, id) = (window.content_mask().bounds, window.window_handle().window_id());
+    note(mark, bounds, visible_area, id, cx);
 }
 
 /// [`record`], given the clip and the window.
-fn note(mark: Mark, bounds: Bounds<Pixels>, mask: Bounds<Pixels>, id: WindowId, cx: &mut App) {
+fn note(mark: Mark, bounds: Bounds<Pixels>, visible_area: Bounds<Pixels>, id: WindowId, cx: &mut App) {
     // The rail's tab list scrolls by itself; clip tabs to the tablist viewport recorded during prepaint
     // (falling back to the window mask if none was recorded).
     let clip = if mark.kind == Kind::Tab {
         cx.try_global::<Hop>()
             .and_then(|hop| hop.tab_clips.get(&mark.group).copied())
-            .unwrap_or(mask)
+            .unwrap_or(visible_area)
     } else {
-        mask
+        visible_area
     };
     let visible = bounds.intersect(&clip);
     let (area, seen) = (

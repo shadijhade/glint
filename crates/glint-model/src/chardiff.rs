@@ -121,15 +121,21 @@ pub fn diff(old: &str, new: &str) -> CharDiff {
     }
 }
 
-/// Marks the clusters of `a` and `b` that stay (the longest common subsequence) and the ones that don't.
-fn common<'a>(a: &[&'a str], b: &[&'a str], old: &mut Vec<(&'a str, Edit)>, new: &mut Vec<(&'a str, Edit)>) {
-    let (n, m) = (a.len(), b.len());
-    // lcs[i][j]: the length of the common subsequence of a[i..] and b[j..].
-    let width = m + 1;
-    let mut lcs = vec![0u32; (n + 1) * width];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            lcs[i * width + j] = if a[i] == b[j] {
+/// Marks the clusters of `old_clusters` and `new_clusters` that stay (the longest common subsequence) and the
+/// ones that do not.
+fn common<'a>(
+    old_clusters: &[&'a str],
+    new_clusters: &[&'a str],
+    old_marks: &mut Vec<(&'a str, Edit)>,
+    new_marks: &mut Vec<(&'a str, Edit)>,
+) {
+    let (old_len, new_len) = (old_clusters.len(), new_clusters.len());
+    // lcs[i][j]: the length of the common subsequence of old_clusters[i..] and new_clusters[j..].
+    let width = new_len + 1;
+    let mut lcs = vec![0u32; (old_len + 1) * width];
+    for i in (0..old_len).rev() {
+        for j in (0..new_len).rev() {
+            lcs[i * width + j] = if old_clusters[i] == new_clusters[j] {
                 lcs[(i + 1) * width + j + 1] + 1
             } else {
                 lcs[(i + 1) * width + j].max(lcs[i * width + j + 1])
@@ -137,22 +143,22 @@ fn common<'a>(a: &[&'a str], b: &[&'a str], old: &mut Vec<(&'a str, Edit)>, new:
         }
     }
     let (mut i, mut j) = (0, 0);
-    while i < n && j < m {
-        if a[i] == b[j] {
-            old.push((a[i], Edit::Same));
-            new.push((b[j], Edit::Same));
+    while i < old_len && j < new_len {
+        if old_clusters[i] == new_clusters[j] {
+            old_marks.push((old_clusters[i], Edit::Same));
+            new_marks.push((new_clusters[j], Edit::Same));
             i += 1;
             j += 1;
         } else if lcs[(i + 1) * width + j] >= lcs[i * width + j + 1] {
-            old.push((a[i], Edit::Deleted));
+            old_marks.push((old_clusters[i], Edit::Deleted));
             i += 1;
         } else {
-            new.push((b[j], Edit::Inserted));
+            new_marks.push((new_clusters[j], Edit::Inserted));
             j += 1;
         }
     }
-    old.extend(a[i..].iter().map(|c| (*c, Edit::Deleted)));
-    new.extend(b[j..].iter().map(|c| (*c, Edit::Inserted)));
+    old_marks.extend(old_clusters[i..].iter().map(|c| (*c, Edit::Deleted)));
+    new_marks.extend(new_clusters[j..].iter().map(|c| (*c, Edit::Inserted)));
 }
 
 /// Neighbouring clusters with the same edit joined into one piece.

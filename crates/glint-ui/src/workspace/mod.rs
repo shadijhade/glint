@@ -369,14 +369,14 @@ impl Workspace {
             head: cx.new(|cx| PaneHead::new(pane, window, cx)),
         };
         // Where the pane draws an item, for what opens out of one (Quick Look).
-        let (list, grid, page) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
+        let (list, grid, this_pc) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
         stage::set_spotter(
             cx,
             pane,
             Rc::new(move |path, window, cx| match Self::shown_in(pane, cx) {
                 Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(path, window),
                 Some(Shown::Grid) => grid.read(cx).spot_of(path),
-                Some(Shown::ThisPc) => page.read(cx).spot_of(path),
+                Some(Shown::ThisPc) => this_pc.read(cx).spot_of(path),
                 _ => None,
             }),
         );

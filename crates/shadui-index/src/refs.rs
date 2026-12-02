@@ -422,11 +422,11 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let metadata = file.metadata()?;
     let attrs = metadata.file_attributes();
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-    let named = match ids.names.get(&number).cloned() {
-        Some(named) => Some(named),
+    let place = match ids.names.get(&number).cloned() {
+        Some(place) => Some(place),
         None => name_from_path(&file.into(), letter, ids),
     };
-    let names = named
+    let names = place
         .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
         .unwrap_or_default();
     Ok(Some(RecordState {

@@ -397,14 +397,14 @@ pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
     let strong = if dark { LIGHT_IN_THE_DARK } else { LIGHT_IN_THE_LIGHT };
     // One color all over (straight alpha: where the light is gone the color is still its own, so the stretch
     // never mixes in a darker one); only how much of it there is changes.
-    let (b, g, r) = (byte(color.b), byte(color.g), byte(color.r));
+    let (blue, green, red) = (byte(color.b), byte(color.g), byte(color.r));
     let mut bgra = Vec::with_capacity(LIGHT_W * LIGHT_H * 4);
     for row in 0..LIGHT_H {
         let y = (row as f32 + 0.5) / LIGHT_H as f32;
         for col in 0..LIGHT_W {
             let across = (col as f32 + 0.5) / LIGHT_W as f32;
             let x = if rtl { 1. - across } else { across };
-            bgra.extend_from_slice(&[b, g, r, byte(strong * lit(x, y))]);
+            bgra.extend_from_slice(&[blue, green, red, byte(strong * lit(x, y))]);
         }
     }
     let image = image::RgbaImage::from_raw(LIGHT_W_PX, LIGHT_H_PX, bgra).map_or_else(

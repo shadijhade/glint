@@ -656,14 +656,14 @@ fn run_winget(
     let mut said = String::new();
     if let Some(out) = stdout {
         // winget draws its progress bars with carriage returns: each \r or \n ends a line.
-        let mut line = Vec::new();
+        let mut pending = Vec::new();
         for byte in std::io::BufReader::new(out).bytes().map_while(Result::ok) {
             if byte != b'\r' && byte != b'\n' {
-                line.push(byte);
+                pending.push(byte);
                 continue;
             }
-            let text = String::from_utf8_lossy(&line).trim().to_string();
-            line.clear();
+            let text = String::from_utf8_lossy(&pending).trim().to_string();
+            pending.clear();
             if let Some((done, total)) = bytes_of(&text) {
                 let _ = progress.send(Progress {
                     stage: "Downloading".into(),

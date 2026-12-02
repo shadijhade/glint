@@ -25,9 +25,9 @@ pub const AGAIN: Duration = Duration::from_mins(10);
 /// A package family name (`Name_PublisherId`), split into its two parts; None for anything else.
 pub fn split(family: &str) -> Option<(&str, &str)> {
     let (name, publisher) = family.rsplit_once('_')?;
-    let named = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
-    let published = publisher.len() == 13 && publisher.chars().all(|c| c.is_ascii_alphanumeric());
-    (named && published).then_some((name, publisher))
+    let name_fits = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    let publisher_fits = publisher.len() == 13 && publisher.chars().all(|c| c.is_ascii_alphanumeric());
+    (name_fits && publisher_fits).then_some((name, publisher))
 }
 
 /// Whether `apps` (Program Files\WindowsApps) holds a folder of the package family's: each version

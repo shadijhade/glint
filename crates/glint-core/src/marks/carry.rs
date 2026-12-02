@@ -414,21 +414,21 @@ mod tests {
         let stop = std::sync::atomic::AtomicBool::new(false);
         let watched = dst.join(".glint-marks");
         let seen = std::thread::scope(|scope| {
-            let watcher = scope.spawn(|| {
-                let mut seen = Vec::new();
+            let sampler = scope.spawn(|| {
+                let mut stamps = Vec::new();
                 while !stop.load(Ordering::Relaxed) {
                     if let Ok(t) = std::fs::metadata(&watched).and_then(|m| m.modified())
-                        && seen.last() != Some(&t)
+                        && stamps.last() != Some(&t)
                     {
-                        seen.push(t);
+                        stamps.push(t);
                     }
                     std::thread::yield_now();
                 }
-                seen
+                stamps
             });
             carry_in(&pairs, false, true, &world(&l, &no));
             stop.store(true, Ordering::Relaxed);
-            watcher.join().unwrap_or_default()
+            sampler.join().unwrap_or_default()
         });
         assert!(seen.len() <= 1, "{} writes", seen.len());
         assert_eq!(beside::read(&dst).map(|b| b.lines.len()), Some(20));

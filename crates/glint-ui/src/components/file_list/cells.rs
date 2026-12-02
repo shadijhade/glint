@@ -750,7 +750,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                     (None, false) => String::new(),
                 };
                 // Its title was the folder it is in (where it was deleted from, in the Recycle Bin).
-                let full = isolate(if frame.source.recycled() {
+                let title = isolate(if frame.source.recycled() {
                     entry.origin.clone().unwrap_or_default()
                 } else {
                     parent_path(&entry.path)
@@ -761,7 +761,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                         .text_size(theme::size::XS)
                         .text_color(t.muted_foreground)
                         .child(isolate(place))
-                        .tooltip(move |window, cx| tooltip_under(full.clone(), window, cx)),
+                        .tooltip(move |window, cx| tooltip_under(title.clone(), window, cx)),
                 )
             }
             Track::Column { id, width } => fill.child(match id {

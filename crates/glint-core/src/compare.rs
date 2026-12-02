@@ -217,15 +217,15 @@ fn compare_files(
 
 /// Reads both until they differ.
 fn same_contents(left: &Path, right: &Path) -> io::Result<bool> {
-    let (mut a, mut b) = (File::open(left)?, File::open(right)?);
-    let (mut x, mut y) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+    let (mut left_file, mut right_file) = (File::open(left)?, File::open(right)?);
+    let (mut left_buf, mut right_buf) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     loop {
-        let n = read_full(&mut a, &mut x)?;
-        let m = read_full(&mut b, &mut y)?;
-        if n != m || x[..n] != y[..m] {
+        let left_len = read_full(&mut left_file, &mut left_buf)?;
+        let right_len = read_full(&mut right_file, &mut right_buf)?;
+        if left_len != right_len || left_buf[..left_len] != right_buf[..right_len] {
             return Ok(false);
         }
-        if n == 0 {
+        if left_len == 0 {
             return Ok(true);
         }
     }

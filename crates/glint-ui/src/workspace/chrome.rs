@@ -405,8 +405,8 @@ impl Workspace {
                     Some(Shown::Grid) => views.grid.read(cx).spot_of(&step),
                     // This PC has a tile for the folder itself (Documents) or for its drive.
                     Some(Shown::ThisPc) => {
-                        let page = views.this_pc.read(cx);
-                        page.spot_of(&now.path).or_else(|| page.spot_of(&step))
+                        let this_pc = views.this_pc.read(cx);
+                        this_pc.spot_of(&now.path).or_else(|| this_pc.spot_of(&step))
                     }
                     _ => None,
                 };
@@ -414,14 +414,14 @@ impl Workspace {
             }
             // Out to a folder above: onto the row or tile of the one left, once the new view has placed it.
             if let Some(step) = stage::step_toward(&now.path, &before.path) {
-                let (list, grid, page) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
+                let (list, grid, this_pc) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
                 let (shown, left) = (now.shown, before.path.clone());
                 let spot: stage::Spot = Rc::new(move |window, cx| match shown {
                     Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(&step, window),
                     Some(Shown::Grid) => grid.read(cx).spot_of(&step),
                     Some(Shown::ThisPc) => {
-                        let page = page.read(cx);
-                        page.spot_of(&left).or_else(|| page.spot_of(&step))
+                        let this_pc = this_pc.read(cx);
+                        this_pc.spot_of(&left).or_else(|| this_pc.spot_of(&step))
                     }
                     _ => None,
                 });

@@ -638,12 +638,12 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
         let mut found = 0;
         for round in 0..24 {
             let started = Instant::now();
-            let (hits, matched) = engine::collect_hits(tree, letter, &search, 50_000);
+            let (hits, count) = engine::collect_hits(tree, letter, &search, 50_000);
             std::hint::black_box(hits);
             if round >= 3 {
                 times.push(ms(started));
             }
-            found = matched;
+            found = count;
         }
         let (median, p95) = median_p95(times);
         println!("    {query:<66} {found:>9} {median:>7.1}ms {p95:>6.1}ms");

@@ -723,9 +723,9 @@ impl Work<'_> {
         if stopped.load(Ordering::SeqCst) {
             return false;
         }
-        let mut copied: Vec<(usize, bool)> = made.into_iter().flatten().collect();
-        copied.sort_unstable_by_key(|(at, _)| *at);
-        for (at, good) in copied {
+        let mut ordered: Vec<(usize, bool)> = made.into_iter().flatten().collect();
+        ordered.sort_unstable_by_key(|(at, _)| *at);
+        for (at, good) in ordered {
             let (index, to) = &small[at];
             let step = &steps[*index];
             self.created[step.item].push((step.from.clone(), to.clone()));
@@ -749,8 +749,8 @@ impl Work<'_> {
             }
             job.set(|v| v.current = Some(step.from.to_string_lossy().into_owned()));
             let base = done.load(Ordering::Relaxed);
-            let copied = copy_file(&step.from, &to, job, done, base);
-            match copied {
+            let result = copy_file(&step.from, &to, job, done, base);
+            match result {
                 Ok(()) => {
                     copies.add(&step.from, &to);
                     self.created[step.item].push((step.from.clone(), to.clone()));

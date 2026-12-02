@@ -982,7 +982,7 @@ pub fn search(
     std::thread::scope(|scope| {
         scope.spawn(move || walk(folder, request, run, &paths));
         let readers = scope.spawn(move || read_all(queue, run, &found));
-        let mut sent = Instant::now();
+        let mut last_sent = Instant::now();
         for document in documents {
             if !current(run) {
                 break;
@@ -997,9 +997,9 @@ pub fn search(
                     }
                 }
             }
-            if !batch.is_empty() && (batch.len() >= 1000 || sent.elapsed() >= Duration::from_millis(50)) {
+            if !batch.is_empty() && (batch.len() >= 1000 || last_sent.elapsed() >= Duration::from_millis(50)) {
                 send(TextSaid::Matches(std::mem::take(&mut batch)));
-                sent = Instant::now();
+                last_sent = Instant::now();
             }
             if matches >= max {
                 stop(run);

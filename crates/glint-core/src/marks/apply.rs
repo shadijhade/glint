@@ -1204,8 +1204,14 @@ mod tests {
         let source = r.root.join("tag.dat");
         std::fs::write(&source, b"version one").unwrap();
         let src = source.to_string_lossy().into_owned();
-        let [a, b, c, d, e] = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map(|n| r.file(n));
-        let mut first = plan(&src, [&a, &b, &c, &d].iter().map(|p| here(p, label("One"))).collect());
+        let [a_txt, b_txt, c_txt, d_txt, e_txt] = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map(|n| r.file(n));
+        let mut first = plan(
+            &src,
+            [&a_txt, &b_txt, &c_txt, &d_txt]
+                .iter()
+                .map(|p| here(p, label("One")))
+                .collect(),
+        );
         first.options.meet = Meet::Replace;
         r.import(&first);
 
@@ -1223,8 +1229,8 @@ mod tests {
             None
         );
 
-        // The person marked d themselves since.
-        work(vec![(d.clone(), Change::Put(label("Mine")))], &r.w());
+        // The person marked d.txt themselves since.
+        work(vec![(d_txt.clone(), Change::Put(label("Mine")))], &r.w());
         std::thread::sleep(std::time::Duration::from_millis(30));
         std::fs::write(&source, b"version two, longer").unwrap();
         let (found, options) = changed_source(&r.data).expect("the source changed");
@@ -1233,16 +1239,20 @@ mod tests {
 
         let mut second = plan(
             &src,
-            vec![here(&a, label("One")), here(&b, label("Two")), here(&e, label("New"))],
+            vec![
+                here(&a_txt, label("One")),
+                here(&b_txt, label("Two")),
+                here(&e_txt, label("New")),
+            ],
         );
         second.options.meet = Meet::Replace;
         let followed = follow_plan(&second, &r.data, &r.w()).expect("something came");
         assert_eq!((followed.came, followed.gone), (2, 1));
         let mut paths = followed.paths.clone();
         paths.sort();
-        assert_eq!(paths, [b.clone(), c.clone(), e.clone()]);
+        assert_eq!(paths, [b_txt.clone(), c_txt.clone(), e_txt.clone()]);
         assert_eq!(
-            r.read(&[&a, &b, &c, &d, &e]),
+            r.read(&[&a_txt, &b_txt, &c_txt, &d_txt, &e_txt]),
             vec![
                 label("One"),
                 label("Two"),
@@ -1251,16 +1261,16 @@ mod tests {
                 label("New")
             ]
         );
-        // What was followed is the new state: the source is as it is now, and a second look finds nothing.
+        // What was followed is the new state: the source is as it is now, and a_txt second look finds nothing.
         assert!(changed_source(&r.data).is_none());
         assert_eq!(follow_plan(&second, &r.data, &r.w()), None);
         assert!(
             !load(&r.data)
                 .sources
                 .values()
-                .any(|s| s.items.contains_key(&path_key(&c)) || s.items.contains_key(&path_key(&d)))
+                .any(|s| s.items.contains_key(&path_key(&c_txt)) || s.items.contains_key(&path_key(&d_txt)))
         );
-        // It wrote a journal of its own, so the last import can be taken back.
+        // It wrote a_txt journal of its own, so the last import can be taken back.
         assert!(last_import_in(&r.data).is_some());
     }
 

@@ -1106,47 +1106,47 @@ type Bgra = (u8, u8, u8, u8);
 /// Over-blends `color` onto the pixel at (`x`, `y`) of a `side` wide premultiplied BGRA buffer; a
 /// pixel outside it, or one with no alpha, is left alone.
 fn blend(canvas: &mut [u8], side: usize, x: usize, y: usize, color: Bgra) {
-    let (b, g, r, a) = color;
-    if x >= side || y >= side || a == 0 {
+    let (blue, green, red, alpha) = color;
+    if x >= side || y >= side || alpha == 0 {
         return;
     }
     let idx = (y * side + x) * 4;
-    let inv = 255 - u32::from(a);
-    // Source is straight (r, g, b, a); convert to premultiplied and over-blend.
-    let sb = (u32::from(b) * u32::from(a) + 127) / 255;
-    let sg = (u32::from(g) * u32::from(a) + 127) / 255;
-    let sr = (u32::from(r) * u32::from(a) + 127) / 255;
+    let inv = 255 - u32::from(alpha);
+    // Source is straight (blue, green, red, alpha); convert to premultiplied and over-blend.
+    let sb = (u32::from(blue) * u32::from(alpha) + 127) / 255;
+    let sg = (u32::from(green) * u32::from(alpha) + 127) / 255;
+    let sr = (u32::from(red) * u32::from(alpha) + 127) / 255;
     canvas[idx] = (sb + (u32::from(canvas[idx]) * inv + 127) / 255).min(255) as u8;
     canvas[idx + 1] = (sg + (u32::from(canvas[idx + 1]) * inv + 127) / 255).min(255) as u8;
     canvas[idx + 2] = (sr + (u32::from(canvas[idx + 2]) * inv + 127) / 255).min(255) as u8;
-    canvas[idx + 3] = (u32::from(a) + (u32::from(canvas[idx + 3]) * inv + 127) / 255).min(255) as u8;
+    canvas[idx + 3] = (u32::from(alpha) + (u32::from(canvas[idx + 3]) * inv + 127) / 255).min(255) as u8;
 }
 
-/// Draws the rounded rectangle `(x0, y0, w, h)` with corner radius `rad`, `fill` inside and `border`
+/// Draws the rounded rectangle `(x0, y0, width, height)` with corner radius `rad`, `fill` inside and `border`
 /// at its edge, anti-aliased.
 fn rounded_rect(
     canvas: &mut [u8],
     side: usize,
-    (x0, y0, w, h): (usize, usize, usize, usize),
+    (x0, y0, width, height): (usize, usize, usize, usize),
     rad: f32,
     fill: Bgra,
     border: Bgra,
 ) {
-    for y in y0..y0 + h {
-        for x in x0..x0 + w {
+    for y in y0..y0 + height {
+        for x in x0..x0 + width {
             let lx = (x - x0) as f32 + 0.5;
             let ly = (y - y0) as f32 + 0.5;
-            let dx = (lx - rad).max(0.0).max(lx - (w as f32 - rad));
-            let dy = (ly - rad).max(0.0).max(ly - (h as f32 - rad));
+            let dx = (lx - rad).max(0.0).max(lx - (width as f32 - rad));
+            let dy = (ly - rad).max(0.0).max(ly - (height as f32 - rad));
             let dist = (dx * dx + dy * dy).sqrt() - rad;
             if dist <= 0.5 {
                 let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
                 let inner = (dist + 1.0).clamp(0.0, 1.0);
-                let b = saturating_u8(f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner);
-                let g = saturating_u8(f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner);
-                let r = saturating_u8(f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner);
-                let a = saturating_u8((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov);
-                blend(canvas, side, x, y, (b, g, r, a));
+                let blue = saturating_u8(f32::from(fill.0) * (1.0 - inner) + f32::from(border.0) * inner);
+                let green = saturating_u8(f32::from(fill.1) * (1.0 - inner) + f32::from(border.1) * inner);
+                let red = saturating_u8(f32::from(fill.2) * (1.0 - inner) + f32::from(border.2) * inner);
+                let alpha = saturating_u8((f32::from(fill.3) * (1.0 - inner) + f32::from(border.3) * inner) * edge_cov);
+                blend(canvas, side, x, y, (blue, green, red, alpha));
             }
         }
     }

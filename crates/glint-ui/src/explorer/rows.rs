@@ -758,13 +758,13 @@ fn place_rows(rows: &Rows, inside: &RowInside) -> Placement {
                 slots.extend((first..first + rows).map(Slot::Row));
                 Some(headers.len() - 1)
             };
-            let names = part("Names", named.len(), 0);
-            let comments = part("In comments", commented.len(), named.len());
-            let inside_files = part("Inside files", found.len(), named.len() + commented.len());
+            let names_header = part("Names", named.len(), 0);
+            let comments_header = part("In comments", commented.len(), named.len());
+            let inside_header = part("Inside files", found.len(), named.len() + commented.len());
             sections = Some(Sections {
-                names,
-                comments,
-                inside: inside_files.unwrap_or(usize::MAX),
+                names: names_header,
+                comments: comments_header,
+                inside: inside_header.unwrap_or(usize::MAX),
             });
             named.append(&mut commented);
             named.append(&mut found);

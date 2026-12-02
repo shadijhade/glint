@@ -41,20 +41,24 @@ fn parse_time(text: &str) -> i64 {
     if t.len() < 19 {
         return 0;
     }
-    let num = |a: usize, b: usize| t.get(a..b).and_then(|s| s.parse::<i64>().ok());
-    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(s)) =
+    let num = |from: usize, to: usize| t.get(from..to).and_then(|s| s.parse::<i64>().ok());
+    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) =
         (num(0, 4), num(5, 7), num(8, 10), num(11, 13), num(14, 16), num(17, 19))
     else {
         return 0;
     };
-    // Days from the civil date (Howard Hinnant's algorithm).
-    let (y2, m2) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
-    let era = y2.div_euclid(400);
-    let yoe = y2 - era * 400;
-    let doy = (153 * m2 + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    ((days * 86_400) + h * 3600 + mi * 60 + s) * 1000
+    // Days from the civil date (Howard Hinnant's algorithm), counting a year from March.
+    let (shifted_year, shifted_month) = if month <= 2 {
+        (year - 1, month + 9)
+    } else {
+        (year, month - 3)
+    };
+    let era = shifted_year.div_euclid(400);
+    let year_of_era = shifted_year - era * 400;
+    let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    ((days * 86_400) + hour * 3600 + minute * 60 + second) * 1000
 }
 
 /// 7-Zip's technical listing: the entries, and each one's name as 7-Zip calls it.

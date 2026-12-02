@@ -1541,12 +1541,12 @@ fn stage(
 fn plan_jobs(folder: &Path, paths: &[String], named: Option<&str>) -> Result<(Vec<Job>, Vec<String>), Failure> {
     let mut jobs = Vec::new();
     let mut staged = Vec::new();
-    let mut names = std::collections::HashSet::new();
+    let mut used = std::collections::HashSet::new();
     for (k, path) in paths.iter().enumerate() {
         let spot = spot(path).ok_or(Failure::NotFound)??;
         let top = named.map_or_else(|| spot.node().name.to_string(), str::to_string);
         // Two of the same name (search results from different folders) each get a folder of their own.
-        let dest_top = if names.insert(top.to_lowercase()) {
+        let dest_top = if used.insert(top.to_lowercase()) {
             extract::inside(folder, &[&top])?
         } else {
             extract::inside(folder, &[&k.to_string(), &top])?
@@ -1649,12 +1649,12 @@ fn extract_jobs(
     let mut by_archive: Vec<(Arc<Opened>, Vec<&Job>)> = Vec::new();
     for job in jobs {
         match by_archive.iter_mut().find(|(a, _)| Arc::ptr_eq(a, &job.archive)) {
-            Some((_, list)) => list.push(job),
+            Some((_, jobs_of)) => jobs_of.push(job),
             None => by_archive.push((job.archive.clone(), vec![job])),
         }
     }
-    for (archive, list) in by_archive {
-        let by_item: HashMap<ItemIndex, &Job> = list
+    for (archive, its_jobs) in by_archive {
+        let by_item: HashMap<ItemIndex, &Job> = its_jobs
             .iter()
             .map(|j| (archive.tree.node(j.node).item as ItemIndex, *j))
             .collect();

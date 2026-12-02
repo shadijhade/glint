@@ -312,51 +312,55 @@ pub struct UsageLayout {
 
 /// Lays `values` (largest first) out in the box as a squarified treemap (Bruls, Huizing and van Wijk):
 /// rows along the shorter side, each grown while that keeps its rectangles closer to square.
-/// `place(k, x, y, w, h)` is told where value `k` goes.
+/// `place(k, x, y, width, height)` is told where value `k` goes.
 pub fn squarify(
     values: &[f64],
     mut x: f64,
     mut y: f64,
-    mut w: f64,
-    mut h: f64,
+    mut width: f64,
+    mut height: f64,
     mut place: impl FnMut(usize, f64, f64, f64, f64),
 ) {
     let total: f64 = values.iter().sum();
-    if total <= 0.0 || w <= 0.0 || h <= 0.0 {
+    if total <= 0.0 || width <= 0.0 || height <= 0.0 {
         return;
     }
-    let scale = (w * h) / total;
-    let mut i = 0;
-    while i < values.len() {
-        let wide = w >= h;
-        let side = if wide { h } else { w };
+    let scale = (width * height) / total;
+    let mut first = 0;
+    while first < values.len() {
+        let wide = width >= height;
+        let side = if wide { height } else { width };
         let mut sum = 0.0;
         let mut min = f64::INFINITY;
         let mut max = 0.0;
         let mut worst = f64::INFINITY;
-        let mut j = i;
-        while j < values.len() {
-            let area = values[j] * scale;
-            let s = sum + area;
+        let mut end = first;
+        while end < values.len() {
+            let area = values[end] * scale;
+            let grown = sum + area;
             let lo = area.min(min);
             let hi = area.max(max);
-            let ratio = ((side * side * hi) / (s * s)).max((s * s) / (side * side * lo));
-            if j > i && ratio > worst {
+            let ratio = ((side * side * hi) / (grown * grown)).max((grown * grown) / (side * side * lo));
+            if end > first && ratio > worst {
                 break;
             }
-            (sum, min, max, worst) = (s, lo, hi, ratio);
-            j += 1;
+            (sum, min, max, worst) = (grown, lo, hi, ratio);
+            end += 1;
         }
         // The last row takes whatever is left, so rounding never leaves a gap.
-        let room = if wide { w } else { h };
-        let thick = if j == values.len() {
+        let room = if wide { width } else { height };
+        let thick = if end == values.len() {
             room
         } else {
             (sum / side).min(room)
         };
         let mut at = 0.0;
-        for (k, &value) in values.iter().enumerate().take(j).skip(i) {
-            let len = if k == j - 1 { side - at } else { (value * scale) / thick };
+        for (k, &value) in values.iter().enumerate().take(end).skip(first) {
+            let len = if k == end - 1 {
+                side - at
+            } else {
+                (value * scale) / thick
+            };
             if wide {
                 place(k, x, y + at, thick, len);
             } else {
@@ -365,11 +369,11 @@ pub fn squarify(
             at += len;
         }
         if wide {
-            (x, w) = (x + thick, w - thick);
+            (x, width) = (x + thick, width - thick);
         } else {
-            (y, h) = (y + thick, h - thick);
+            (y, height) = (y + thick, height - thick);
         }
-        i = j;
+        first = end;
     }
 }
 
@@ -380,46 +384,52 @@ struct Placer<'a> {
 }
 
 impl Placer<'_> {
-    /// `i` is always below `map.count`: the root is checked, children come from [`children`].
-    fn place(&mut self, i: usize, x: f64, y: f64, w: f64, h: f64, depth: usize) {
-        if w < 0.5 || h < 0.5 {
+    /// `node` is always below `map.count`: the root is checked, children come from [`children`].
+    fn place(&mut self, node: usize, x: f64, y: f64, width: f64, height: f64, depth: usize) {
+        if width < 0.5 || height < 0.5 {
             return;
         }
         let map = self.map;
-        let l = &mut self.layout;
-        (l.x[i], l.y[i], l.w[i], l.h[i], l.depth[i]) = (
+        let layout = &mut self.layout;
+        (
+            layout.x[node],
+            layout.y[node],
+            layout.w[node],
+            layout.h[node],
+            layout.depth[node],
+        ) = (
             nearest_f32(x),
             nearest_f32(y),
-            nearest_f32(w),
-            nearest_f32(h),
+            nearest_f32(width),
+            nearest_f32(height),
             u8::try_from(depth).unwrap_or(u8::MAX),
         );
-        l.order.push(node_number(i));
-        l.kind[i] = BLOCK;
-        let items = children(map, i);
-        if items.is_empty() || (i != 0 && (w < MIN_FRAME || h < MIN_FRAME)) {
+        layout.order.push(node_number(node));
+        layout.kind[node] = BLOCK;
+        let items = children(map, node);
+        if items.is_empty() || (node != 0 && (width < MIN_FRAME || height < MIN_FRAME)) {
             return;
         }
         // The folder mapped fills the box; others get a frame, and a header when there's room.
-        let header = if i != 0 && w >= MIN_HEADER_W && h >= MIN_HEADER_H {
+        let header = if node != 0 && width >= MIN_HEADER_W && height >= MIN_HEADER_H {
             HEADER
         } else {
             0.0
         };
-        let pad = if i == 0 { 0.0 } else { PAD };
+        let pad = if node == 0 { 0.0 } else { PAD };
         let top = if header == 0.0 { pad } else { header };
-        let (ix, iy, iw, ih) = (x + pad, y + top, w - 2.0 * pad, h - top - pad);
+        let (ix, iy, iw, ih) = (x + pad, y + top, width - 2.0 * pad, height - top - pad);
         if iw < 2.0 || ih < 2.0 {
             return;
         }
-        l.kind[i] = FRAME;
-        l.header[i] = nearest_f32(header);
+        layout.kind[node] = FRAME;
+        layout.header[node] = nearest_f32(header);
         // What the listed items don't add up to is drawn as one block of smaller items, in size order.
         let mut listed = 0.0;
-        for c in items.clone() {
-            listed += size_at(map, c);
+        for item in items.clone() {
+            listed += size_at(map, item);
         }
-        let own = size_at(map, i);
+        let own = size_at(map, node);
         let rest = if own - listed > listed * 1e-4 {
             own - listed
         } else {
@@ -427,26 +437,30 @@ impl Placer<'_> {
         };
         let mut values: Vec<f64> = Vec::with_capacity(items.len() + 1);
         let mut rest_at: Option<usize> = None;
-        for c in items.clone() {
-            if rest_at.is_none() && rest > size_at(map, c) {
+        for item in items.clone() {
+            if rest_at.is_none() && rest > size_at(map, item) {
                 values.push(rest);
                 rest_at = Some(values.len() - 1);
             }
-            values.push(size_at(map, c).max(0.0));
+            values.push(size_at(map, item).max(0.0));
         }
         if rest_at.is_none() && rest > 0.0 {
             values.push(rest);
             rest_at = Some(values.len() - 1);
         }
         let first = items.start;
-        squarify(&values, ix, iy, iw, ih, |k, cx, cy, cw, ch| {
-            if Some(k) == rest_at {
-                let l = &mut self.layout;
-                (l.rest_x[i], l.rest_y[i], l.rest_w[i], l.rest_h[i]) =
-                    (nearest_f32(cx), nearest_f32(cy), nearest_f32(cw), nearest_f32(ch));
+        squarify(&values, ix, iy, iw, ih, |nth, cx, cy, cw, ch| {
+            if Some(nth) == rest_at {
+                let layout = &mut self.layout;
+                (
+                    layout.rest_x[node],
+                    layout.rest_y[node],
+                    layout.rest_w[node],
+                    layout.rest_h[node],
+                ) = (nearest_f32(cx), nearest_f32(cy), nearest_f32(cw), nearest_f32(ch));
             } else {
-                let after_rest = rest_at.is_some_and(|r| k > r);
-                self.place(first + k - usize::from(after_rest), cx, cy, cw, ch, depth + 1);
+                let after_rest = rest_at.is_some_and(|at_rest| nth > at_rest);
+                self.place(first + nth - usize::from(after_rest), cx, cy, cw, ch, depth + 1);
             }
         });
     }
@@ -526,8 +540,9 @@ fn pick(map: &UsageMap, place: &[i32], kept: usize, size: &[f64]) -> UsageMap {
     let index: Vec<usize> = (0..map.count)
         .filter(|&i| place.get(i).is_some_and(|&p| p >= 0))
         .collect();
-    let take_f64 = |from: &[f64]| -> Vec<f64> { index.iter().map(|&i| from.get(i).copied().unwrap_or(0.0)).collect() };
-    let take_u32 = |from: &[u32]| -> Vec<u32> { index.iter().map(|&i| from.get(i).copied().unwrap_or(0)).collect() };
+    let take_floats =
+        |from: &[f64]| -> Vec<f64> { index.iter().map(|&i| from.get(i).copied().unwrap_or(0.0)).collect() };
+    let take_ints = |from: &[u32]| -> Vec<u32> { index.iter().map(|&i| from.get(i).copied().unwrap_or(0)).collect() };
     let parent: Vec<u32> = index
         .iter()
         .enumerate()
@@ -559,13 +574,13 @@ fn pick(map: &UsageMap, place: &[i32], kept: usize, size: &[f64]) -> UsageMap {
     }
     UsageMap {
         count: kept,
-        size: take_f64(size),
-        modified: take_f64(&map.modified),
+        size: take_floats(size),
+        modified: take_floats(&map.modified),
         growth: map.growth.as_ref().map(|g| UsageGrowth {
-            previous: take_f64(&g.previous),
+            previous: take_floats(&g.previous),
             ..g.clone()
         }),
-        attrs: take_u32(&map.attrs),
+        attrs: take_ints(&map.attrs),
         parent,
         names: index
             .iter()

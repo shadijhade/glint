@@ -1042,16 +1042,16 @@ impl AppState {
             None => {
                 self.folder_views.remove(&key);
             }
-            Some(patch) => {
+            Some(change) => {
                 let mut next = self.folder_views.get(&key).cloned().unwrap_or_default();
-                if patch.columns.is_some() {
-                    next.columns = patch.columns;
+                if change.columns.is_some() {
+                    next.columns = change.columns;
                 }
-                if patch.sort.is_some() {
-                    next.sort = patch.sort;
+                if change.sort.is_some() {
+                    next.sort = change.sort;
                 }
-                if patch.view.is_some() {
-                    next.view = patch.view;
+                if change.view.is_some() {
+                    next.view = change.view;
                 }
                 next.at = now;
                 self.folder_views.insert(key, next);
