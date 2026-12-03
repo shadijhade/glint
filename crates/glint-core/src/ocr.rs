@@ -77,7 +77,7 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
                         .Lines()?
                         .into_iter()
                         .filter_map(|line| line.Text().ok())
-                        .map(|text| text.to_string())
+                        .map(|text| text.to_string_lossy())
                         .filter(|text| !text.trim().is_empty())
                         .collect(),
                 ))

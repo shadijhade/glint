@@ -316,7 +316,7 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
 
         match dialog.Show(Some(HWND(options.owner as *mut _))) {
             Ok(()) => {}
-            Err(error) if error.code() == windows::core::HRESULT::from_win32(ERROR_CANCELLED.0) => {
+            Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => {
                 return Ok(Vec::new());
             }
             Err(error) => return Err(error),

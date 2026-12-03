@@ -112,10 +112,10 @@ lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "x
 
 [target.'cfg(windows)'.dependencies]
 # Whether this is Windows 11 24H2 or later, which requires SMB signing (remote/smb.rs).
-windows-version = "0.1"
+windows-version = "0.101"
 # What windows' #[implement] expands to (the file engine's progress sink, for Undo); already in the build.
-windows-core = "0.62"
-windows = { version = "0.62", features = [
+windows-core = "0.101"
+windows = { version = "0.101", features = [
     # A PDF's first page as a thumbnail, by Windows' own PDF renderer (thumbs.rs).
     "Data_Pdf",
     "Foundation_Collections",

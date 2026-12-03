@@ -236,20 +236,19 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
 /// Hears from the copy engine what became of each item: where the copy, the moved or renamed
 /// item or the Recycle Bin entry ended up (after "Keep both" or a "- Copy" name, too).
 #[expect(
-    clippy::ref_as_ptr,
     clippy::inline_always,
-    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+    reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 mod track {
     use super::Done;
-    use std::cell::RefCell;
+    use std::sync::Mutex;
     use windows::Win32::UI::Shell::IFileOperationProgressSink;
     use windows::core::implement;
 
     #[implement(IFileOperationProgressSink)]
     #[derive(Default)]
     pub(super) struct Track {
-        pub(super) done: RefCell<Vec<Done>>,
+        pub(super) done: Mutex<Vec<Done>>,
     }
 }
 use track::{Track, Track_Impl};
@@ -260,7 +259,7 @@ impl Track {
             return;
         }
         if let Some(from) = item.as_ref().and_then(|i| display(i, SIGDN_FILESYSPATH)) {
-            self.done.borrow_mut().push(Done {
+            self.done.lock().unwrap_or_else(PoisonError::into_inner).push(Done {
                 from,
                 to: created.as_ref().and_then(|i| display(i, name)),
             });
@@ -540,9 +539,7 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         // engine reports every item inside the folders too, and a big delete compared each with every one asked.
         let key = |p: &str| p.trim_end_matches('\\').to_ascii_lowercase();
         let wanted: std::collections::HashSet<String> = asked.iter().map(|a| key(a)).collect();
-        let items: Vec<Done> = track
-            .done
-            .take()
+        let items: Vec<Done> = std::mem::take(&mut *track.done.lock().unwrap_or_else(PoisonError::into_inner))
             .into_iter()
             .filter(|d| wanted.contains(&key(&d.from)))
             .collect();

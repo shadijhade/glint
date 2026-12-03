@@ -493,9 +493,8 @@ fn handler_for(path: &str) -> Option<GUID> {
 
 /// The host's side of the conversation: no accelerators of its own, no keys taken back.
 #[expect(
-    clippy::ref_as_ptr,
     clippy::inline_always,
-    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+    reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 mod frame {
     use windows::Win32::UI::Shell::IPreviewHandlerFrame;

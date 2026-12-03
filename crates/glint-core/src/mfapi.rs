@@ -12,11 +12,12 @@
 
 use std::ffi::c_void;
 use std::sync::LazyLock;
+use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSourceReader, MF_FILE_ACCESSMODE,
     MF_FILE_FLAGS, MF_FILE_OPENMODE,
 };
-use windows::core::{Error, HRESULT, PCWSTR, Param, Result, Type};
+use windows::core::{Error, HRESULT, Interface, PCWSTR, Param, Result};
 
 type Raw = *mut c_void;
 
@@ -78,12 +79,29 @@ pub fn available() -> bool {
 /// When Media Foundation can't be loaded: Windows' N editions don't have it.
 fn api() -> Result<&'static Api> {
     API.as_ref().ok_or_else(|| {
-        // ERROR_MOD_NOT_FOUND, as Windows itself would say.
+        // What Windows itself says when a DLL isn't there.
         Error::new(
-            HRESULT::from_win32(126),
+            ERROR_MOD_NOT_FOUND.to_hresult(),
             "Windows has no Media Foundation here (on an N edition of Windows, the Media Feature Pack adds it)",
         )
     })
+}
+
+/// The interface a call's out parameter was given, as the windows crate's own wrappers take it.
+///
+/// # Errors
+///
+/// `E_POINTER` when `raw` is null.
+///
+/// # Safety
+///
+/// `raw` is null or holds one reference to a `T`, which the result takes over.
+unsafe fn take<T: Interface>(raw: Raw) -> Result<T> {
+    if raw.is_null() {
+        return Err(E_POINTER.into());
+    }
+    // SAFETY: `raw` is not null, and holds one reference to a `T` by this function's contract.
+    Ok(unsafe { T::from_raw(raw) })
 }
 
 /// Starts Media Foundation once for the rest of the run, the first time something needs it. Every user still
@@ -150,10 +168,10 @@ pub unsafe fn mf_create_attributes(attributes: *mut Option<IMFAttributes>, initi
 pub unsafe fn mf_create_media_type() -> Result<IMFMediaType> {
     let api = api()?;
     // SAFETY: `raw` is a local the call writes; on success it holds one reference to an `IMFMediaType`, which
-    // `from_abi` takes over.
+    // `take` takes over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_media_type)(&raw mut raw).and_then(|| Type::from_abi(raw))
+        (api.create_media_type)(&raw mut raw).and_then(|| take(raw))
     }
 }
 
@@ -176,11 +194,11 @@ where
 {
     let api = api()?;
     // SAFETY: `url` is a NUL-terminated string by this function's contract, kept alive for the call by `param()`; `raw`
-    // is a local the call writes, and on success holds one reference to an `IMFByteStream`, which `from_abi` takes
+    // is a local the call writes, and on success holds one reference to an `IMFByteStream`, which `take` takes
     // over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_file)(access, open, flags, url.param().abi(), &raw mut raw).and_then(|| Type::from_abi(raw))
+        (api.create_file)(access, open, flags, url.param().abi(), &raw mut raw).and_then(|| take(raw))
     }
 }
 
@@ -217,11 +235,11 @@ where
     let api = api()?;
     // SAFETY: `url` is a NUL-terminated string by this function's contract and `attributes` a live interface or null,
     // both kept alive for the call by `param()`; `raw` is a local the call writes, and on success holds one reference
-    // to an `IMFSourceReader`, which `from_abi` takes over.
+    // to an `IMFSourceReader`, which `take` takes over.
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
         (api.create_source_reader_from_url)(url.param().abi(), attributes.param().abi(), &raw mut raw)
-            .and_then(|| Type::from_abi(raw))
+            .and_then(|| take(raw))
     }
 }
 

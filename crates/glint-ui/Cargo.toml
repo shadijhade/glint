@@ -22,7 +22,7 @@ rayon = "1.12"
 glint-core = { path = "../glint-core" }
 async-channel = "2"
 # The `implement` macro (dragdrop.rs) names this crate.
-windows-core = "0.62"
+windows-core = "0.101"
 raw-window-handle = "0.6"
 serde = { workspace = true }
 serde_json = { workspace = true }

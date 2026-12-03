@@ -304,8 +304,8 @@ mod imp {
                     dir,
                     Some(buffer.as_mut_ptr().cast()),
                     u32::try_from(buffer.len() * 8).unwrap_or(u32::MAX),
-                    false,
-                    restart,
+                    u8::from(false),
+                    u8::from(restart),
                     &raw mut context,
                     None,
                 );

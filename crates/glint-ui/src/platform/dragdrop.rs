@@ -18,6 +18,7 @@
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
 //! the message pump and never inside a GPUI callback.
 
+use super::on_thread::OnThread;
 use crate::core_bridge;
 use gpui_kit::App;
 use std::cell::{Cell, RefCell};
@@ -229,15 +230,17 @@ fn make_target(
     let (sender, events) = async_channel::unbounded();
     let answers = DropAnswers::default();
     let target: IDropTarget = Target {
-        hwnd,
-        helper,
         sender,
         answers: answers.clone(),
-        data: RefCell::new(None),
-        files: Cell::new(false),
-        allowed: Cell::new(0),
-        sent: Cell::new(None),
-        said: RefCell::new(None),
+        ui: OnThread::new(Ui {
+            hwnd,
+            helper,
+            data: RefCell::new(None),
+            files: Cell::new(false),
+            allowed: Cell::new(0),
+            sent: Cell::new(None),
+            said: RefCell::new(None),
+        }),
     }
     .into();
     (target, events, answers)
@@ -245,41 +248,42 @@ fn make_target(
 
 /// The drop target Windows calls while something is dragged over the window.
 #[expect(
-    clippy::ref_as_ptr,
     clippy::inline_always,
-    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+    reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 mod target {
-    use super::{DropAnswers, DropEvent};
-    use std::cell::{Cell, RefCell};
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::Com::IDataObject;
+    use super::{DropAnswers, DropEvent, OnThread, Ui};
     use windows::Win32::System::Ole::IDropTarget;
-    use windows::Win32::UI::Shell::IDropTargetHelper;
     use windows::core::implement;
 
     #[implement(IDropTarget)]
     pub(super) struct Target {
-        /// The window it is registered on, which the pointer is measured from.
-        pub(super) hwnd: HWND,
-        pub(super) helper: Option<IDropTargetHelper>,
         pub(super) sender: async_channel::Sender<DropEvent>,
         pub(super) answers: DropAnswers,
-        /// What is being dragged, while it is over the window: the words go on it.
-        pub(super) data: RefCell<Option<IDataObject>>,
-        /// Whether it carries files (only files are taken).
-        pub(super) files: Cell<bool>,
-        /// What its source lets a drop do (DROPEFFECT bits).
-        pub(super) allowed: Cell<u32>,
-        /// Where the UI was last told the pointer is.
-        pub(super) sent: Cell<Option<(i32, i32)>>,
-        /// The words last put on the drag.
-        pub(super) said: RefCell<Option<(i32, String, String)>>,
+        /// What only the UI thread uses: Windows calls the target there, on the thread that registered it.
+        pub(super) ui: OnThread<Ui>,
     }
 }
 use target::{Target, Target_Impl};
 
-impl Target {
+/// What the drop target keeps on the UI thread.
+struct Ui {
+    /// The window it is registered on, which the pointer is measured from.
+    hwnd: HWND,
+    helper: Option<IDropTargetHelper>,
+    /// What is being dragged, while it is over the window: the words go on it.
+    data: RefCell<Option<IDataObject>>,
+    /// Whether it carries files (only files are taken).
+    files: Cell<bool>,
+    /// What its source lets a drop do (DROPEFFECT bits).
+    allowed: Cell<u32>,
+    /// Where the UI was last told the pointer is.
+    sent: Cell<Option<(i32, i32)>>,
+    /// The words last put on the drag.
+    said: RefCell<Option<(i32, String, String)>>,
+}
+
+impl Ui {
     /// The pointer in logical pixels from the window's corner.
     fn point(&self, pt: &POINTL) -> (f32, f32, (i32, i32)) {
         let mut p = POINT { x: pt.x, y: pt.y };
@@ -289,25 +293,6 @@ impl Target {
             GetDpiForWindow(self.hwnd)
         };
         (to_logical(p.x, dpi), to_logical(p.y, dpi), (p.x, p.y))
-    }
-
-    fn tell(&self, event: DropEvent) {
-        // Unbounded: never blocks OLE's callback. It only fails once the UI has stopped listening.
-        let _ = self.sender.try_send(event);
-    }
-
-    /// What a drop here does now, and into what, as far as the UI has said.
-    fn effect(&self, keys: MODIFIERKEYS_FLAGS) -> (DropEffect, Option<Under>) {
-        if !self.files.get() {
-            return (DropEffect::None, None);
-        }
-        let into = match self.answers.get() {
-            Answer::Refuse => return (DropEffect::None, None),
-            Answer::Accept(into) => Some(into),
-            Answer::Unknown => None,
-        };
-        let always = into.as_ref().is_some_and(|u| u.always_move);
-        (effect_for(keys.0, self.allowed.get(), always), into)
     }
 
     /// Puts what a drop does on the dragged picture, when that changed.
@@ -330,12 +315,33 @@ impl Target {
         unsafe { words(data, DROPIMAGETYPE(now.0), &now.1, &now.2) };
         *self.said.borrow_mut() = Some(now);
     }
+}
 
-    fn done(&self) {
-        self.data.replace(None);
-        self.said.replace(None);
-        self.sent.set(None);
-        self.files.set(false);
+impl Target {
+    fn tell(&self, event: DropEvent) {
+        // Unbounded: never blocks OLE's callback. It only fails once the UI has stopped listening.
+        let _ = self.sender.try_send(event);
+    }
+
+    /// What a drop here does now, and into what, as far as the UI has said.
+    fn effect(&self, ui: &Ui, keys: MODIFIERKEYS_FLAGS) -> (DropEffect, Option<Under>) {
+        if !ui.files.get() {
+            return (DropEffect::None, None);
+        }
+        let into = match self.answers.get() {
+            Answer::Refuse => return (DropEffect::None, None),
+            Answer::Accept(into) => Some(into),
+            Answer::Unknown => None,
+        };
+        let always = into.as_ref().is_some_and(|u| u.always_move);
+        (effect_for(keys.0, ui.allowed.get(), always), into)
+    }
+
+    fn done(&self, ui: &Ui) {
+        ui.data.replace(None);
+        ui.said.replace(None);
+        ui.sent.set(None);
+        ui.files.set(false);
         self.answers.set(Answer::Unknown);
     }
 }
@@ -348,29 +354,30 @@ impl IDropTarget_Impl for Target_Impl {
         pt: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
+        let ui = self.ui.get()?;
         // The UI says anew what is under the pointer.
-        self.done();
+        self.done(ui);
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        self.allowed.set(unsafe { *effect }.0);
+        ui.allowed.set(unsafe { *effect }.0);
         let data = data.as_ref();
         // SAFETY: `d` is the drag's live data object.
         let paths = data.map(|d| unsafe { files(d) }).unwrap_or_default();
-        self.files.set(!paths.is_empty());
-        *self.data.borrow_mut() = data.cloned();
-        let (chosen, into) = self.effect(keys);
-        self.describe(chosen, into.as_ref());
+        ui.files.set(!paths.is_empty());
+        *ui.data.borrow_mut() = data.cloned();
+        let (chosen, into) = self.effect(ui, keys);
+        ui.describe(chosen, into.as_ref());
         // SAFETY: as above, the out-pointer is valid for the call.
         unsafe { *effect = chosen.to_ole() };
-        if let (Some(helper), Some(data)) = (&self.helper, data) {
+        if let (Some(helper), Some(data)) = (&ui.helper, data) {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: the helper draws the picture for this drag; failure just means no picture.
             unsafe {
-                let _ = helper.DragEnter(self.hwnd, data, &raw const at, chosen.to_ole());
+                let _ = helper.DragEnter(ui.hwnd, data, &raw const at, chosen.to_ole());
             }
         }
         if !paths.is_empty() {
-            let (x, y, physical) = self.point(pt);
-            self.sent.set(Some(physical));
+            let (x, y, physical) = ui.point(pt);
+            ui.sent.set(Some(physical));
             self.tell(DropEvent::Enter {
                 paths,
                 x,
@@ -382,23 +389,24 @@ impl IDropTarget_Impl for Target_Impl {
     }
 
     fn DragOver(&self, keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
+        let ui = self.ui.get()?;
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        self.allowed.set(unsafe { *effect }.0);
-        let (chosen, into) = self.effect(keys);
-        self.describe(chosen, into.as_ref());
+        ui.allowed.set(unsafe { *effect }.0);
+        let (chosen, into) = self.effect(ui, keys);
+        ui.describe(chosen, into.as_ref());
         // SAFETY: as above.
         unsafe { *effect = chosen.to_ole() };
-        if let Some(helper) = &self.helper {
+        if let Some(helper) = &ui.helper {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: see DragEnter.
             unsafe {
                 let _ = helper.DragOver(&raw const at, chosen.to_ole());
             }
         }
-        if self.files.get() {
-            let (x, y, physical) = self.point(pt);
-            if self.sent.get() != Some(physical) {
-                self.sent.set(Some(physical));
+        if ui.files.get() {
+            let (x, y, physical) = ui.point(pt);
+            if ui.sent.get() != Some(physical) {
+                ui.sent.set(Some(physical));
                 self.tell(DropEvent::Over { x, y, effect: chosen });
             }
         }
@@ -406,21 +414,22 @@ impl IDropTarget_Impl for Target_Impl {
     }
 
     fn DragLeave(&self) -> windows::core::Result<()> {
-        if let Some(helper) = &self.helper {
+        let ui = self.ui.get()?;
+        if let Some(helper) = &ui.helper {
             // SAFETY: see DragEnter.
             unsafe {
                 let _ = helper.DragLeave();
             }
         }
         // Past the window, the source's own words again.
-        if let Some(data) = self.data.borrow().as_ref() {
+        if let Some(data) = ui.data.borrow().as_ref() {
             // SAFETY: the drag's live data object.
             unsafe { words(data, DROPIMAGE_INVALID, "", "") };
         }
-        if self.files.get() {
+        if ui.files.get() {
             self.tell(DropEvent::Leave);
         }
-        self.done();
+        self.done(ui);
         Ok(())
     }
 
@@ -431,11 +440,12 @@ impl IDropTarget_Impl for Target_Impl {
         pt: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
+        let ui = self.ui.get()?;
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        self.allowed.set(unsafe { *effect }.0);
-        let (chosen, _) = self.effect(keys);
+        ui.allowed.set(unsafe { *effect }.0);
+        let (chosen, _) = self.effect(ui, keys);
         let data = data.as_ref();
-        if let (Some(helper), Some(data)) = (&self.helper, data) {
+        if let (Some(helper), Some(data)) = (&ui.helper, data) {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: see DragEnter.
             unsafe {
@@ -445,7 +455,7 @@ impl IDropTarget_Impl for Target_Impl {
         // SAFETY: `d` is the drag's live data object.
         let paths = data.map(|d| unsafe { files(d) }).unwrap_or_default();
         if !paths.is_empty() {
-            let (x, y, _) = self.point(pt);
+            let (x, y, _) = ui.point(pt);
             self.tell(DropEvent::Drop {
                 paths,
                 x,
@@ -469,7 +479,7 @@ impl IDropTarget_Impl for Target_Impl {
         };
         // SAFETY: as above, the out-pointer is valid for the call.
         unsafe { *effect = result };
-        self.done();
+        self.done(ui);
         Ok(())
     }
 }

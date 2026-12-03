@@ -54,13 +54,9 @@ fn in_folder(folder: &str, item: &str) -> String {
 }
 
 #[cfg(windows)]
-#[expect(
-    clippy::ref_as_ptr,
-    clippy::inline_always,
-    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
-)]
 mod imp {
     use super::{Heard, in_folder};
+    use crate::platform::on_thread::OnThread;
     use std::cell::RefCell;
     use std::ffi::c_void;
     use std::rc::Rc;
@@ -144,10 +140,12 @@ mod imp {
         let location = Location::of(&pidl)?;
         let window = Window::new()?;
         let stand = ComObject::new(Stand {
-            window: window.0,
             folder: folder.to_string(),
-            pidl,
-            told: RefCell::new(None),
+            kept: OnThread::new(Kept {
+                window: window.0,
+                pidl,
+                told: RefCell::new(None),
+            }),
         });
         // SAFETY: plain COM creation on this initialised thread; ShellWindows is File Explorer's (out of process).
         let windows: IShellWindows = unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_ALL) }?;
@@ -182,7 +180,7 @@ mod imp {
                 let _ = windows.Revoke(pending);
             }
         }
-        Ok(stand.told.borrow_mut().take())
+        Ok(stand.kept.get()?.told.borrow_mut().take())
     }
 
     /// This thread's messages, until `WM_QUIT`: the shell's calls to the stand-in come through them.
@@ -345,11 +343,27 @@ mod imp {
 
     /// The stand-in: a folder's window as far as `SHOpenFolderAndSelectItems` asks of one. Its `Document` and services
     /// are itself; `SelectItem` is the only call that does anything.
-    #[implement(IWebBrowserApp, IServiceProvider, IShellView, Agile = false)]
-    struct Stand {
+    #[expect(
+        clippy::inline_always,
+        reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interfaces named here"
+    )]
+    mod stand {
+        use super::{IServiceProvider, IShellView, IWebBrowserApp, Kept, OnThread, implement};
+
+        #[implement(IWebBrowserApp, IServiceProvider, IShellView, Agile = false)]
+        pub(super) struct Stand {
+            /// The folder as Glint has it.
+            pub(super) folder: String,
+            /// What only this thread uses: the stand-in isn't agile, so the shell's calls come through its window's
+            /// messages, here.
+            pub(super) kept: OnThread<Kept>,
+        }
+    }
+    use stand::{Stand, Stand_Impl};
+
+    /// What the stand-in keeps on its thread.
+    struct Kept {
         window: HWND,
-        /// The folder as Glint has it.
-        folder: String,
         pidl: Pidl,
         /// The item the shell told, the first one.
         told: RefCell<Option<String>>,
@@ -412,19 +426,20 @@ mod imp {
         /// The item to select, as a child of the folder: kept (the first one told), and the stand-in goes a moment
         /// later.
         fn SelectItem(&self, pidlitem: *const ITEMIDLIST, uflags: u32) -> windows::core::Result<()> {
+            let kept = self.kept.get()?;
             let selects = (SVSI_SELECT.0 | SVSI_FOCUSED.0 | SVSI_ENSUREVISIBLE.0 | SVSI_EDIT.0) as u32;
-            if pidlitem.is_null() || uflags & selects == 0 || self.told.borrow().is_some() {
+            if pidlitem.is_null() || uflags & selects == 0 || kept.told.borrow().is_some() {
                 return Ok(());
             }
             // SAFETY: two valid ID lists (ours, and the child the caller passes for the call); the result is ours.
-            let item = Pidl(unsafe { ILCombine(Some(self.pidl.0), Some(pidlitem)) });
+            let item = Pidl(unsafe { ILCombine(Some(kept.pidl.0), Some(pidlitem)) });
             if item.0.is_null() {
                 return Err(E_OUTOFMEMORY.into());
             }
             if let Some(path) = item.path() {
-                *self.told.borrow_mut() = Some(in_folder(&self.folder, &path));
+                *kept.told.borrow_mut() = Some(in_folder(&self.folder, &path));
                 // SAFETY: a timer on our own window, set from its thread (the shell's calls come through its messages).
-                unsafe { SetTimer(Some(self.window), SETTLE_TIMER, SETTLE_MS, None) };
+                unsafe { SetTimer(Some(kept.window), SETTLE_TIMER, SETTLE_MS, None) };
             }
             Ok(())
         }
@@ -440,7 +455,7 @@ mod imp {
 
     impl IOleWindow_Impl for Stand_Impl {
         fn GetWindow(&self) -> windows::core::Result<HWND> {
-            Ok(self.window)
+            Ok(self.kept.get()?.window)
         }
 
         fn ContextSensitiveHelp(&self, _: BOOL) -> windows::core::Result<()> {
@@ -609,8 +624,9 @@ mod imp {
 
     impl IWebBrowserApp_Impl for Stand_Impl {
         fn Quit(&self) -> windows::core::Result<()> {
+            let window = self.kept.get()?.window;
             // SAFETY: posting to our own window.
-            unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+            unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }
         }
 
         fn ClientToWindow(&self, pcx: *mut i32, pcy: *mut i32) -> windows::core::Result<()> {
@@ -634,7 +650,7 @@ mod imp {
         }
 
         fn HWND(&self) -> windows::core::Result<SHANDLE_PTR> {
-            Ok(SHANDLE_PTR(self.window.0 as isize))
+            Ok(SHANDLE_PTR(self.kept.get()?.window.0 as isize))
         }
 
         fn FullName(&self) -> windows::core::Result<BSTR> {

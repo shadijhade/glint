@@ -165,22 +165,13 @@ fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, li
 /// `ID3D10Multithread`, which the media engine needs the device to have switched on (it uses the device from its
 /// own threads while this one reads frames back). The `windows` features this crate has don't include
 /// Direct3D 10, so the four methods are declared here (only their order matters to COM, so the names are Rust's).
-#[expect(
-    clippy::transmute_ptr_to_ptr,
-    reason = "raised inside windows-rs' #[interface] expansion"
-)]
-mod multithread {
-    use windows::core::BOOL;
-
-    #[windows::core::interface("9b7e4e00-342c-4106-a19f-4f2704f689f0")]
-    pub(super) unsafe trait ID3D10Multithread: windows::core::IUnknown {
-        pub(super) fn enter(&self);
-        pub(super) fn leave(&self);
-        pub(super) fn set_multithread_protected(&self, protect: BOOL) -> BOOL;
-        pub(super) fn get_multithread_protected(&self) -> BOOL;
-    }
+#[windows::core::interface("9b7e4e00-342c-4106-a19f-4f2704f689f0")]
+unsafe trait ID3D10Multithread: windows::core::IUnknown {
+    fn enter(&self);
+    fn leave(&self);
+    fn set_multithread_protected(&self, protect: BOOL) -> BOOL;
+    fn get_multithread_protected(&self) -> BOOL;
 }
-use multithread::ID3D10Multithread;
 
 /// The textures a frame is scaled into and read back from, at one size.
 struct Target {
@@ -331,9 +322,8 @@ unsafe fn make_device(
 
 /// Where Media Foundation tells the engine's events: on its own threads, so each is only posted to ours.
 #[expect(
-    clippy::ref_as_ptr,
     clippy::inline_always,
-    reason = "raised inside windows-rs' #[implement] expansion, which sits beside the struct and not on it"
+    reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 mod callback {
     use super::Msg;

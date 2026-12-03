@@ -4,6 +4,7 @@
 pub mod dragdrop;
 pub mod haptics;
 pub mod launch;
+mod on_thread;
 /// Windows' open and save pickers, with file-type filters, for every view.
 pub mod pickers;
 pub mod preview_host;
