@@ -21,9 +21,13 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # Outside the tests (clippy.toml lets them), what can fail is handled, and an invariant says why it holds
 # with `expect`.
 [workspace.lints.clippy]
+# All of clippy's pedantic group as well, as warnings, which CI's `-D warnings` fails on. The exceptions say why
+# where they are: test functions may panic without a `# Panics` section (each crate root), and windows-rs'
+# #[implement] adds #[inline(always)] helpers (an #[expect] on each COM object it makes).
+pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 # `&text[a..b]` panics when an end is inside a character (issue #12). glint-model's `cut`, `split_once`,
-# `strip_prefix` and the like don't. Tests may slice: each crate allows it there.
+# `strip_prefix` and the like don't.
 string_slice = "deny"
 # Every `unsafe` block says why it is sound, and every `unsafe fn` what its caller owes it (clippy.toml has the
 # private ones looked at too).
