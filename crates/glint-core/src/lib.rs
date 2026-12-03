@@ -114,16 +114,18 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
     drop(file);
     let written = written.and_then(|()| {
         use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
-        use windows::core::{HSTRING, PCWSTR};
+        use windows::core::PCWSTR;
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
         if !path.exists() {
             return fs::rename(&temp, path);
         }
-        // SAFETY: both paths are NUL-terminated `HSTRING`s that live until the call returns; no backup name is given.
+        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
+        let (old, new) = (fsx::wide(path), fsx::wide(&temp));
+        // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
         unsafe {
             ReplaceFileW(
-                &HSTRING::from(path),
-                &HSTRING::from(temp.as_path()),
+                PCWSTR(old.as_ptr()),
+                PCWSTR(new.as_ptr()),
                 PCWSTR::null(),
                 REPLACEFILE_IGNORE_MERGE_ERRORS,
                 None,
@@ -821,5 +823,20 @@ mod tests {
         let (start, end) = found.hits[0];
         assert_eq!(shown.cut(start..end), "needle");
         assert_eq!(found.line_number, Some(1));
+    }
+
+    #[test]
+    fn a_file_past_max_path_is_replaced_like_any_other() {
+        let top = std::env::temp_dir().join(format!("glint-replace-{}", std::process::id()));
+        let dir = top.join("d".repeat(120)).join("e".repeat(120));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("f".repeat(40));
+        assert!(file.as_os_str().len() > 260);
+        replace_contents(&file, b"one").unwrap();
+        // The second write finds a file to replace.
+        replace_contents(&file, b"two").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
+        let _ = std::fs::remove_dir_all(&top);
     }
 }
