@@ -214,16 +214,13 @@ pub fn load(file: &Path) -> Option<Placement> {
 }
 
 /// Keeps a place (best effort: a window that can't be remembered still works). Written beside the file first
-/// and renamed over it, so a crash mid-write never leaves a half file.
+/// and swapped in, so a crash mid-write never leaves a half file.
 pub fn store(file: &Path, placement: &Placement) {
     let (Some(folder), Ok(json)) = (file.parent(), serde_json::to_vec(placement)) else {
         return;
     };
     let _ = std::fs::create_dir_all(folder);
-    let temp = file.with_extension("json.tmp");
-    if std::fs::write(&temp, json).is_ok() && std::fs::rename(&temp, file).is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
+    let _ = glint_core::replace_contents(file, &json);
 }
 
 /// Where the place is kept: `window.json` in the local data folder.
