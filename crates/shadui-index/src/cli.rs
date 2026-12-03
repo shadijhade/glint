@@ -2,7 +2,7 @@
 
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
-use crate::proto::{SearchRequest, UsageRequest};
+use crate::proto::{SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
 use crate::query::{Excludes, Filters, NameMatcher};
 use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
@@ -290,10 +290,14 @@ fn search(args: &[String]) -> i32 {
                 .and_then(|m| m.parse().ok())
                 .unwrap_or(50_000),
         ),
-        fuzzy: args.iter().any(|a| a == "--fuzzy"),
-        rank: args.iter().any(|a| a == "--rank"),
-        marks: args.iter().any(|a| a == "--marks"),
-        count_only: args.iter().any(|a| a == "--count"),
+        matching: SearchMatching {
+            fuzzy: args.iter().any(|a| a == "--fuzzy"),
+            rank: args.iter().any(|a| a == "--rank"),
+        },
+        answer: SearchAnswer {
+            marks: args.iter().any(|a| a == "--marks"),
+            count_only: args.iter().any(|a| a == "--count"),
+        },
     };
     let repeat: usize = values(args, "--repeat")
         .first()

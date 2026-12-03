@@ -507,10 +507,8 @@ fn index_search(
             hidden,
             exclude: exclude.clone(),
             max_results: None,
-            fuzzy: false,
-            rank: false,
-            marks: false,
-            count_only: false,
+            matching: shadui_index::proto::SearchMatching::default(),
+            answer: shadui_index::proto::SearchAnswer::default(),
         };
         let mut answered = false;
         let ran = client::search(&request, |event| {

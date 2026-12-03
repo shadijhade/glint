@@ -663,6 +663,52 @@ impl ClientGone {
     }
 }
 
+/// Answers a `Claim`: a copy of Glint that isn't the Store's uses the service, so it stays when the Store's goes.
+fn answer_claim(io: &mut impl Write, engine: &Engine) -> io::Result<()> {
+    match crate::service::claim() {
+        Ok(true) => engine
+            .log
+            .line("a copy of Glint that isn't the Microsoft Store's uses the service: it stays when the Store's goes"),
+        Ok(false) => {}
+        Err(e) => engine
+            .log
+            .line(&format!("couldn't keep the service for a copy that uses it: {e}")),
+    }
+    proto::write_message(io, &Message::Status(engine.status()))
+}
+
+/// Answers an `Update`: takes the executable that follows it, and says which version the service restarts into, or why
+/// it didn't take it.
+fn answer_update(
+    io: &mut (impl Read + Write),
+    signature: &str,
+    size: u64,
+    engine: &Engine,
+    updater: Option<&Updater>,
+) -> io::Result<()> {
+    match receive_update(io, signature, size, updater) {
+        Ok(version) => {
+            engine.log.line(&format!("updating to {version}: restarting into it"));
+            let answered = proto::write_message(io, &Message::Updating { version });
+            // Only once the answer is out: finish-update waits for this process to stop, then
+            // starts the service from the new executable.
+            if let Some(u) = updater {
+                u.stop.set();
+            }
+            answered
+        }
+        Err(why) => {
+            engine.log.line(&format!("didn't take an update: {why}"));
+            proto::write_message(
+                io,
+                &Message::Error {
+                    message: format!("The instant search service didn't take the update: {why}"),
+                },
+            )
+        }
+    }
+}
+
 /// Serves one persistent connection across one or more framed requests until the client closes it,
 /// idles out, the server stops, or an update completes.
 fn answer_connection(
@@ -701,31 +747,20 @@ fn answer_connection(
             Request::Sizes { path, count } => {
                 let answer = match engine.sizes(&path, count) {
                     Ok(sizes) => Message::Sizes(sizes),
-                    Err(why) => Message::error(why),
+                    Err(why) => Message::error(&why),
                 };
                 proto::write_message(&mut io, &answer)
             }
             Request::Usage(request) => engine.usage(&request, &mut io),
             Request::List { path } => engine.list(&path, &mut io),
             Request::History(request) => proto::write_message(&mut io, &Message::History(engine.history(&request))),
-            Request::Claim => {
-                match crate::service::claim() {
-                    Ok(true) => engine.log.line(
-                        "a copy of Glint that isn't the Microsoft Store's uses the service: it stays when the Store's goes",
-                    ),
-                    Ok(false) => {}
-                    Err(e) => engine
-                        .log
-                        .line(&format!("couldn't keep the service for a copy that uses it: {e}")),
-                }
-                proto::write_message(&mut io, &Message::Status(engine.status()))
-            }
+            Request::Claim => answer_claim(&mut io, engine),
             Request::Tags => proto::write_message(&mut io, &Message::Tags { tags: engine.tags() }),
             Request::Marks => proto::write_message(&mut io, &Message::Marks(engine.marks())),
             Request::MarksIn { path } => {
                 let answer = match engine.marks_in(&path) {
                     Ok(items) => Message::MarksIn { items },
-                    Err(why) => Message::error(why),
+                    Err(why) => Message::error(&why),
                 };
                 proto::write_message(&mut io, &answer)
             }
@@ -733,32 +768,12 @@ fn answer_connection(
                 &mut io,
                 &match crate::shadow::list() {
                     Ok(snapshots) => Message::Snapshots { snapshots },
-                    Err(why) => Message::error(why),
+                    Err(why) => Message::error(&why),
                 },
             ),
             Request::Update { signature, size } => {
                 close_after = true;
-                match receive_update(&mut io, &signature, size, updater) {
-                    Ok(version) => {
-                        engine.log.line(&format!("updating to {version}: restarting into it"));
-                        let answered = proto::write_message(&mut io, &Message::Updating { version });
-                        // Only once the answer is out: finish-update waits for this process to stop, then
-                        // starts the service from the new executable.
-                        if let Some(u) = updater {
-                            u.stop.set();
-                        }
-                        answered
-                    }
-                    Err(why) => {
-                        engine.log.line(&format!("didn't take an update: {why}"));
-                        proto::write_message(
-                            &mut io,
-                            &Message::Error {
-                                message: format!("The instant search service didn't take the update: {why}"),
-                            },
-                        )
-                    }
-                }
+                answer_update(&mut io, &signature, size, engine, updater)
             }
         };
         handled += 1;
@@ -776,16 +791,17 @@ fn answer_connection(
             break;
         }
     }
-    // Dropping `pipe` closes this non-reused server handle, signaling clean ERROR_BROKEN_PIPE
-    // EOF to any client (old or new) without discarding buffered bytes. No FlushFileBuffers first:
-    // it waits until the client reads, and `Server::stop` waits for this worker.
+    // Closing this non-reused server handle signals a clean ERROR_BROKEN_PIPE EOF to any client (old or new)
+    // without discarding buffered bytes. No FlushFileBuffers first: it waits until the client reads, and
+    // `Server::stop` waits for this worker.
+    drop(pipe);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::client::{self, Error, Event};
-    use crate::proto::{HistoryRequest, Kind, NO_PARENT, SearchRequest, UsageRequest};
+    use crate::proto::{HistoryRequest, Kind, NO_PARENT, SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
     use crate::tree::{ROOT, RecordState, Tree, make_ref};
     use crate::usn::{REASON_CLOSE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord};
 
@@ -866,10 +882,8 @@ mod tests {
                     hidden: false,
                     exclude: vec![],
                     max_results: None,
-                    fuzzy: false,
-                    rank: false,
-                    marks: false,
-                    count_only: false,
+                    matching: SearchMatching::default(),
+                    answer: SearchAnswer::default(),
                 };
                 let ended =
                     client::search_on_until(client::connect_to(&name, &trust).unwrap(), &request, &cancel, |_| true);
@@ -903,9 +917,9 @@ mod tests {
         assert!(gone.check(), "the service sees the client has gone");
     }
 
-    #[test]
-    fn answers_over_a_real_pipe() {
-        let name = test_pipe("answers");
+    /// The service answering over a pipe of its own (named for `tag`): `sample`'s drive, with a little history.
+    fn serve_sample(tag: &str) -> (String, Server) {
+        let name = test_pipe(tag);
         let me = win::current_user_sid().unwrap();
         // This test serves the pipe as itself, so it needs the instance-creating right the service has.
         let dacl = format!("{}(A;;GA;;;{me})", sddl(&[]));
@@ -926,6 +940,12 @@ mod tests {
             record(2_000, 30, REASON_FILE_DELETE | REASON_CLOSE, 0x20, "old.txt"),
         ]);
         let server = serve_on(&name, engine, &dacl, None).unwrap();
+        (name, server)
+    }
+
+    #[test]
+    fn answers_status_and_a_search_over_a_real_pipe() {
+        let (name, server) = serve_sample("answers");
         // The app refuses a server that isn't SYSTEM or administrators: a test run isn't.
         if !win::is_elevated() {
             assert!(matches!(
@@ -952,10 +972,8 @@ mod tests {
             hidden: false,
             exclude: vec![],
             max_results: None,
-            fuzzy: false,
-            rank: false,
-            marks: false,
-            count_only: false,
+            matching: SearchMatching::default(),
+            answer: SearchAnswer::default(),
         };
         let (mut plan, mut hits, mut done) = (None, Vec::new(), None);
         client::search_on(client::connect_to(&name, &trust).unwrap(), &request, |event| {
@@ -977,7 +995,13 @@ mod tests {
             (r"T:\Users\me\report.pdf", 1000, false, 1_655_526_400_000)
         );
         assert_eq!(done, Some((1, false)));
+        server.stop();
+    }
 
+    #[test]
+    fn answers_close_matches_and_ranked_searches_over_a_real_pipe() {
+        let (name, server) = serve_sample("close");
+        let trust = |_: &str| true;
         // A typo: nothing as typed, so close matches when asked for, said to be so.
         let search = |query: &str, fuzzy, rank| {
             let request = SearchRequest {
@@ -986,10 +1010,8 @@ mod tests {
                 hidden: false,
                 exclude: vec![],
                 max_results: None,
-                fuzzy,
-                rank,
-                marks: false,
-                count_only: false,
+                matching: SearchMatching { fuzzy, rank },
+                answer: SearchAnswer::default(),
             };
             let (mut paths, mut done) = (Vec::new(), None);
             client::search_on(client::connect_to(&name, &trust).unwrap(), &request, |event| {
@@ -1033,7 +1055,13 @@ mod tests {
             ],
             "the shorter path first, among names as good"
         );
+        server.stop();
+    }
 
+    #[test]
+    fn answers_sizes_over_a_real_pipe() {
+        let (name, server) = serve_sample("sizes");
+        let trust = |_: &str| true;
         let sizes = client::sizes_on(client::connect_to(&name, &trust).unwrap(), r"t:\users", false).unwrap();
         assert_eq!((sizes.total, sizes.sizes), (1024, vec![("me".to_string(), 1024)]));
         assert_eq!((sizes.files, sizes.folders), (None, None), "counted only when asked");
@@ -1046,6 +1074,13 @@ mod tests {
             client::sizes_on(client::connect_to(&name, &trust).unwrap(), r"T:\Nowhere", true),
             Err(Error::Service(_))
         ));
+        server.stop();
+    }
+
+    #[test]
+    fn answers_disk_usage_maps_over_a_real_pipe() {
+        let (name, server) = serve_sample("usage");
+        let trust = |_: &str| true;
 
         let map = |path: &str, depth, since| {
             client::usage_on(
@@ -1103,6 +1138,13 @@ mod tests {
             Err(Error::Service(_))
         ));
         assert!(matches!(map(r"Z:\", 2, None), Err(Error::Service(_))));
+        server.stop();
+    }
+
+    #[test]
+    fn lists_folders_over_a_real_pipe() {
+        let (name, server) = serve_sample("list");
+        let trust = |_: &str| true;
 
         let list = |path: &str| {
             let hits = client::list_on(client::connect_to(&name, &trust).unwrap(), path)?;
@@ -1119,6 +1161,13 @@ mod tests {
         );
         assert_eq!(list(r"T:\").unwrap(), [(r"T:\Users".to_string(), true, 1024, 0)]);
         assert!(matches!(list(r"T:\Nowhere"), Err(Error::Service(_))));
+        server.stop();
+    }
+
+    #[test]
+    fn answers_history_and_closes_on_a_request_it_does_not_know_over_a_real_pipe() {
+        let (name, server) = serve_sample("history");
+        let trust = |_: &str| true;
 
         // What was renamed, moved and deleted: newest first, with where it is now.
         let history = |query: &str, since| {

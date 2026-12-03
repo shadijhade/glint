@@ -174,10 +174,8 @@ fn index_list(drive: &str, names: &[String]) -> Option<Vec<String>> {
         hidden: true,
         exclude: Vec::new(),
         max_results: None,
-        fuzzy: false,
-        rank: false,
-        marks: false,
-        count_only: false,
+        matching: shadui_index::proto::SearchMatching::default(),
+        answer: shadui_index::proto::SearchAnswer::default(),
     };
     let (mut found, mut answered) = (Vec::new(), false);
     let ran = client::search(&request, |event| {

@@ -118,10 +118,8 @@ fn files_by_search(path: &Path) -> Option<u64> {
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_FILES_FROM_INDEX),
-        fuzzy: false,
-        rank: false,
-        marks: false,
-        count_only: false,
+        matching: shadui_index::proto::SearchMatching::default(),
+        answer: shadui_index::proto::SearchAnswer::default(),
     };
     let mut covered = false;
     let mut files = None;

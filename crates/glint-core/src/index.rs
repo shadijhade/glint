@@ -81,10 +81,11 @@ pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Resul
             hidden: false,
             exclude: Vec::new(),
             max_results: Some(max.clamp(1, 100_000)),
-            fuzzy: false,
-            rank: false,
-            marks: false,
-            count_only: true,
+            matching: shadui_index::proto::SearchMatching::default(),
+            answer: shadui_index::proto::SearchAnswer {
+                marks: false,
+                count_only: true,
+            },
         };
         let mut answer = None;
         let mut covered = false;

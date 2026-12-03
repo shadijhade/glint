@@ -3,7 +3,9 @@
 use super::marks::save_marks;
 use super::queries::split_drive;
 use super::*;
-use crate::proto::{self, FRAME_HITS, GrowthSummary, Message, NEW, SearchRequest, UsageRequest, WRITTEN};
+use crate::proto::{
+    self, FRAME_HITS, GrowthSummary, Message, NEW, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, WRITTEN,
+};
 use std::sync::PoisonError;
 
 #[test]
@@ -441,10 +443,11 @@ fn search(query: &str, marks: bool) -> SearchRequest {
         hidden: true,
         exclude: vec![],
         max_results: None,
-        fuzzy: false,
-        rank: false,
-        marks,
-        count_only: false,
+        matching: SearchMatching::default(),
+        answer: SearchAnswer {
+            marks,
+            count_only: false,
+        },
     }
 }
 
@@ -527,7 +530,7 @@ fn a_search_with_marks_sends_what_is_named_and_what_is_marked_each_once() {
         (vec![("lacp.txt".to_string(), 0)], (1, false, false))
     );
     let mut ranked = search("lacp", true);
-    ranked.rank = true;
+    ranked.matching.rank = true;
     let (hits, done) = ask(&engine, &ranked);
     assert_eq!(
         by(&hits),
@@ -559,7 +562,7 @@ fn wildcards_and_paths_look_at_names_only_and_max_results_limits_marks_too() {
     one.max_results = Some(1);
     let (hits, done) = ask(&engine, &one);
     assert_eq!((hits.len(), done), (1, (1, true, false)));
-    one.rank = true;
+    one.matching.rank = true;
     let (hits, done) = ask(&engine, &one);
     assert_eq!((hits.len(), done), (1, (1, true, false)));
 }
@@ -576,7 +579,7 @@ fn a_count_only_search_says_how_many_and_sends_no_hit() {
     ] {
         let mut request = search(query, marks);
         let (hits, done) = ask(&engine, &request);
-        request.count_only = true;
+        request.answer.count_only = true;
         let (none, counted) = ask(&engine, &request);
         assert!(none.is_empty(), "{query}: no hit is sent");
         assert_eq!(
@@ -585,11 +588,11 @@ fn a_count_only_search_says_how_many_and_sends_no_hit() {
             "{query}: the same count as the hits'"
         );
         // Ranked or not, a count is the same, and its limit is said the same way.
-        request.rank = true;
+        request.matching.rank = true;
         assert_eq!(ask(&engine, &request), (Vec::new(), done), "{query}");
     }
     let mut one = search("lacp", true);
-    (one.max_results, one.count_only) = (Some(1), true);
+    (one.max_results, one.answer.count_only) = (Some(1), true);
     assert_eq!(ask(&engine, &one), (Vec::new(), (1, true, false)));
 }
 
@@ -624,7 +627,7 @@ fn measure_a_count_of_100_000_with_and_without_its_hits() {
     let mut request = search("holiday", false);
     request.max_results = Some(100_000);
     for count_only in [false, true] {
-        request.count_only = count_only;
+        request.answer.count_only = count_only;
         let mut wire = Vec::new();
         let started = Instant::now();
         for _ in 0..10 {
@@ -645,7 +648,7 @@ fn a_tag_typed_wrong_finds_the_nearest_tag_only_when_fuzzy_and_says_so() {
     let mut request = search("tag:netpaln", false);
     let (hits, done) = ask(&engine, &request);
     assert_eq!((hits.len(), done), (0, (0, false, false)));
-    request.fuzzy = true;
+    request.matching.fuzzy = true;
     let (hits, done) = ask(&engine, &request);
     assert_eq!((by(&hits).len(), done), (2, (2, false, true)));
     request.query = "tag:netplan".into();

@@ -280,7 +280,9 @@ pub(crate) fn status_ref(pipe: &Handle) -> Result<Status, Error> {
 /// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
-    status_ref(&pipe)
+    let answer = status_ref(&pipe);
+    drop(pipe);
+    answer
 }
 
 /// Says this copy of Glint, not the Microsoft Store's, uses the service, so it stays when the Store's
@@ -354,7 +356,9 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
 /// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn sizes_on(pipe: Handle, path: &str, count: bool) -> Result<Sizes, Error> {
-    sizes_ref(&pipe, path, count)
+    let answer = sizes_ref(&pipe, path, count);
+    drop(pipe);
+    answer
 }
 
 /// A disk-usage map of a folder (see `UsageRequest`). An older service that doesn't know the request
@@ -414,7 +418,9 @@ pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMa
 /// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn usage_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
-    usage_ref(&pipe, request)
+    let answer = usage_ref(&pipe, request);
+    drop(pipe);
+    answer
 }
 
 /// Everything right inside a folder, for one Windows keeps this user out of. An older service that
@@ -463,7 +469,9 @@ pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
 /// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
-    list_ref(&pipe, path)
+    let answer = list_ref(&pipe, path);
+    drop(pipe);
+    answer
 }
 
 /// What was renamed, moved and deleted on the indexed drives (see `HistoryRequest`). An older service
@@ -499,7 +507,9 @@ pub(crate) fn history_ref(pipe: &Handle, request: &HistoryRequest) -> Result<His
 /// answers isn't the reply to this request.
 #[cfg(test)]
 pub(crate) fn history_on(pipe: Handle, request: &HistoryRequest) -> Result<HistoryAnswer, Error> {
-    history_ref(&pipe, request)
+    let answer = history_ref(&pipe, request);
+    drop(pipe);
+    answer
 }
 
 /// Every tag on the indexed drives with how many items have it, most used first. An older service closes
@@ -635,14 +645,25 @@ pub fn update(exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
     update_on(connect()?, exe, signature)
 }
 
-/// `update` on a pipe it takes.
+/// `update` on a pipe it takes, which closes after.
 ///
 /// # Errors
 ///
 /// As `update`, for all but connecting.
 pub(crate) fn update_on(pipe: Handle, exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
+    let answer = update_ref(&pipe, exe, signature);
+    drop(pipe);
+    answer
+}
+
+/// `update` on the pipe given.
+///
+/// # Errors
+///
+/// As `update`, for all but connecting.
+fn update_ref(pipe: &Handle, exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
     use std::io::Write;
-    let mut io = PipeIo(&pipe);
+    let mut io = PipeIo(pipe);
     let request = Request::Update {
         signature: signature.to_string(),
         size: exe.len() as u64,

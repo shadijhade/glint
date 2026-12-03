@@ -124,16 +124,34 @@ pub struct SearchRequest {
     /// Names or globs to skip, with everything inside them (fd's --exclude).
     pub exclude: Vec<String>,
     pub max_results: Option<usize>,
+    #[serde(flatten)]
+    pub matching: SearchMatching,
+    #[serde(flatten)]
+    pub answer: SearchAnswer,
+}
+
+/// How a search's matches are found and put in order. Each is left out of the request when off, and a service from
+/// before it ignores it.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchMatching {
     /// When nothing matches as typed, look again with typos allowed (`NameMatcher::near`); Done then
-    /// says `fuzzy`. A service from before this ignores it.
+    /// says `fuzzy`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fuzzy: bool,
     /// The best `max_results` of every drive's matches, best first (`Tree::rank`), instead of the first
-    /// ones in index order, drive by drive. A service from before this ignores it.
+    /// ones in index order, drive by drive.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rank: bool,
+}
+
+/// What a search's answer holds beyond the names that match. Each is left out of the request when off, and a service
+/// from before it ignores it.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchAnswer {
     /// Plain words look in tags and comments too, not only in names: such a hit says how it was found
-    /// ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]). A service from before this ignores it.
+    /// ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marks: bool,
     /// Only how many match is wanted (a saved search's count in the sidebar): no hit is put into words or sent,
@@ -382,7 +400,7 @@ pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size
 
 impl Message {
     /// An error, as its text says it.
-    pub fn error(why: impl ToString) -> Self {
+    pub fn error(why: &(impl ToString + ?Sized)) -> Self {
         Message::Error {
             message: why.to_string(),
         }
@@ -610,10 +628,8 @@ mod tests {
             hidden: false,
             exclude: vec!["node_modules".into()],
             max_results: Some(50_000),
-            fuzzy: false,
-            rank: false,
-            marks: false,
-            count_only: false,
+            matching: SearchMatching::default(),
+            answer: SearchAnswer::default(),
         })
     }
 
@@ -649,6 +665,57 @@ mod tests {
         );
     }
 
+    /// The request crosses the pipe between an app and a service of any two versions: its JSON is fixed.
+    #[test]
+    fn a_search_request_is_the_same_json_as_always() {
+        let all = SearchRequest {
+            query: "q".into(),
+            roots: vec![r"C:\Users".into(), r"D:\".into()],
+            hidden: true,
+            exclude: vec!["x".into()],
+            max_results: Some(5),
+            matching: SearchMatching {
+                fuzzy: true,
+                rank: true,
+            },
+            answer: SearchAnswer {
+                marks: true,
+                count_only: true,
+            },
+        };
+        let all_json = r#"{"query":"q","roots":["C:\\Users","D:\\"],"hidden":true,"exclude":["x"],"maxResults":5,"fuzzy":true,"rank":true,"marks":true,"countOnly":true}"#;
+        assert_eq!(serde_json::to_string(&all).unwrap(), all_json);
+        assert_eq!(serde_json::from_str::<SearchRequest>(all_json).unwrap(), all);
+        assert_eq!(
+            serde_json::to_string(&Request::Search(all.clone())).unwrap(),
+            format!(r#"{{"op":"search",{}"#, all_json.strip_prefix('{').unwrap())
+        );
+
+        let defaults = SearchRequest {
+            query: String::new(),
+            roots: Vec::new(),
+            hidden: false,
+            exclude: Vec::new(),
+            max_results: None,
+            matching: SearchMatching::default(),
+            answer: SearchAnswer::default(),
+        };
+        let defaults_json = r#"{"query":"","roots":[],"hidden":false,"exclude":[],"maxResults":null}"#;
+        assert_eq!(serde_json::to_string(&defaults).unwrap(), defaults_json);
+        assert_eq!(serde_json::from_str::<SearchRequest>(defaults_json).unwrap(), defaults);
+        let ranked = SearchRequest {
+            matching: SearchMatching {
+                rank: true,
+                ..defaults.matching
+            },
+            ..defaults
+        };
+        assert_eq!(
+            serde_json::to_string(&ranked).unwrap(),
+            r#"{"query":"","roots":[],"hidden":false,"exclude":[],"maxResults":null,"rank":true}"#
+        );
+    }
+
     #[test]
     fn new_search_options_are_left_out_for_older_services() {
         let request = search_request();
@@ -663,11 +730,17 @@ mod tests {
             unreachable!()
         };
         let fuzzy = Request::Search(SearchRequest {
-            fuzzy: true,
+            matching: SearchMatching {
+                fuzzy: true,
+                ..search.matching
+            },
             ..search.clone()
         });
         let ranked = Request::Search(SearchRequest {
-            rank: true,
+            matching: SearchMatching {
+                rank: true,
+                ..search.matching
+            },
             ..search.clone()
         });
         assert!(serde_json::to_string(&ranked).unwrap().contains(r#""rank":true"#));
@@ -680,7 +753,10 @@ mod tests {
         assert!(
             matches!(
                 serde_json::from_str::<Request>(newer),
-                Ok(Request::Search(SearchRequest { fuzzy: true, .. }))
+                Ok(Request::Search(SearchRequest {
+                    matching: SearchMatching { fuzzy: true, .. },
+                    ..
+                }))
             ),
             "what a service doesn't know is left"
         );

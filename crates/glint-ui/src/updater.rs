@@ -256,7 +256,7 @@ fn from_github(text: &str, current: &Version) -> Result<Option<Available>, Strin
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
 /// A piece of a download, as [`Source::download`] hands them over.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum Piece<'a> {
     /// The download starts at byte `from` of the file: 0, or where an earlier try stopped when the server took up
     /// from there. The whole file is `total` bytes when the server said.
@@ -1149,10 +1149,7 @@ pub struct Updater {
     /// Updates install by themselves (Settings → About): downloaded in the background, installed on quitting or
     /// after a start in the tray.
     auto: bool,
-    /// The download going on was started by Glint itself: no progress notices, and it waits once it is in.
-    quiet: bool,
-    /// Glint restarts as soon as the download is in (Install, or Restart now while it was coming).
-    restart_when_ready: bool,
+    fetch: Fetch,
     /// A version whose download was refused (its signature): it isn't fetched again by itself.
     refused: Option<String>,
     /// A version whose install was started before and didn't take: it installs again only when asked.
@@ -1163,6 +1160,20 @@ pub struct Updater {
     last_quiet_try: Option<SystemTime>,
     /// When this run started (by the wall clock).
     started_at: SystemTime,
+    tray: Tray,
+}
+
+/// What the download going on is for.
+#[derive(Default)]
+struct Fetch {
+    /// Glint started it itself: no progress notices, and it waits once it is in.
+    quiet: bool,
+    /// Glint restarts as soon as the download is in (Install, or Restart now while it was coming).
+    restart_when_ready: bool,
+}
+
+/// Where a start in the tray stands.
+struct Tray {
     /// Started in the tray, and the window not opened since: an update installs as soon as it is ready.
     untouched: bool,
     /// A later try at installing by itself is already on the clock.
@@ -1198,16 +1209,17 @@ impl Updater {
             marks_saved: 0,
             marks_written: Arc::new(Mutex::new(0)),
             auto: false,
-            quiet: false,
-            restart_when_ready: false,
+            fetch: Fetch::default(),
             refused: None,
             failed_before: None,
             last_check: None,
             last_failed: false,
             last_quiet_try: None,
             started_at,
-            untouched,
-            install_later: false,
+            tray: Tray {
+                untouched,
+                install_later: false,
+            },
         }
     }
 
@@ -1253,7 +1265,7 @@ impl Updater {
 
     /// Whether the download going on is one Glint started by itself (nothing to do until it is in).
     pub fn fetching_quietly(&self) -> bool {
-        self.quiet && self.install.working()
+        self.fetch.quiet && self.install.working()
     }
 
     fn now(&self) -> SystemTime {
@@ -1317,7 +1329,7 @@ impl Updater {
                     this.restore(record, path, cx);
                 }
                 if let Some(said) = scoop_said {
-                    this.scoop_said(said, cx);
+                    this.scoop_said(&said, cx);
                 }
                 this.bring_sibling_along(cx);
                 this.check(false, cx);
@@ -1355,7 +1367,7 @@ impl Updater {
 
     /// The window came to the front: nobody waits unseen any more, and after a long time away Glint looks again.
     pub fn window_shown(&mut self, cx: &mut Context<Self>) {
-        self.untouched = false;
+        self.tray.untouched = false;
         if self
             .since(self.last_check)
             .is_some_and(|away| away >= LOOK_AGAIN_AFTER_AWAY)
@@ -1415,7 +1427,7 @@ impl Updater {
     }
 
     /// At start: how this copy's last update through Scoop went. A failure is said; the update is still offered.
-    fn scoop_said(&mut self, outcome: scoop::Outcome, cx: &mut Context<Self>) {
+    fn scoop_said(&mut self, outcome: &scoop::Outcome, cx: &mut Context<Self>) {
         let arrived = parse_version(&outcome.target).is_some_and(|target| self.current >= target);
         if outcome.ok || arrived || self.marks.scoop_told.as_deref() == Some(outcome.target.as_str()) {
             return;
@@ -1596,7 +1608,7 @@ impl Updater {
         }
         self.install = Install::None;
         self.install_error = None;
-        self.restart_when_ready = false;
+        self.fetch.restart_when_ready = false;
         let version = found.version.clone();
         self.available = Some(found);
         if self.can_fetch_quietly() {
@@ -1645,9 +1657,9 @@ impl Updater {
             _ => return cx.open_url(&available.url),
         }
         match self.install {
-            Install::Downloading { .. } | Install::Verifying if self.quiet => {
-                self.restart_when_ready = true;
-                self.quiet = false;
+            Install::Downloading { .. } | Install::Verifying if self.fetch.quiet => {
+                self.fetch.restart_when_ready = true;
+                self.fetch.quiet = false;
                 cx.emit(UpdaterEvent::Downloading {
                     version: available.version,
                     percent: self.install.percent(),
@@ -1657,7 +1669,7 @@ impl Updater {
             Install::Downloading { .. } | Install::Verifying | Install::Launching => {}
             Install::Ready if self.ready.is_some() => self.go_ahead(Relaunch::Window, cx),
             _ => {
-                self.restart_when_ready = true;
+                self.fetch.restart_when_ready = true;
                 self.download(false, cx);
             }
         }
@@ -1674,7 +1686,7 @@ impl Updater {
             return;
         };
         let version = available.version.clone();
-        self.quiet = quiet;
+        self.fetch.quiet = quiet;
         if quiet {
             self.last_quiet_try = Some(self.now());
         }
@@ -1766,7 +1778,7 @@ impl Updater {
         }
         let before = self.install.percent();
         self.install = Install::Downloading { received, total };
-        if let (Some(available), false) = (&self.available, self.quiet) {
+        if let (Some(available), false) = (&self.available, self.fetch.quiet) {
             let now = self.install.percent();
             if now != before || total.is_none() {
                 cx.emit(UpdaterEvent::Downloading {
@@ -1783,8 +1795,8 @@ impl Updater {
     fn now_ready(&mut self, path: PathBuf, version: String, cx: &mut Context<Self>) {
         self.ready = Some(path);
         self.install = Install::Ready;
-        self.quiet = false;
-        if std::mem::take(&mut self.restart_when_ready) {
+        self.fetch.quiet = false;
+        if std::mem::take(&mut self.fetch.restart_when_ready) {
             cx.emit(UpdaterEvent::Ready {
                 version,
                 waiting: false,
@@ -1804,10 +1816,10 @@ impl Updater {
     /// Installing didn't work. A download Glint started by itself fails quietly: the update is offered as it would
     /// have been (once), and the clock tries the download again. One the person asked for says why.
     fn failed(&mut self, reason: String, cx: &mut Context<Self>) {
-        let quiet = std::mem::take(&mut self.quiet);
+        let quiet = std::mem::take(&mut self.fetch.quiet);
         self.install = Install::None;
         self.ready = None;
-        self.restart_when_ready = false;
+        self.fetch.restart_when_ready = false;
         self.install_error = Some(reason.clone());
         match self.available.clone() {
             Some(available) if quiet => {
@@ -1987,7 +1999,7 @@ impl Updater {
     /// Glint starts again in the tray (a Scoop copy's goes to Scoop), unless something is going on or another Glint
     /// process runs. Start-up settles first ([`SETTLE`]). True when it is installing, or will be shortly.
     fn install_if_untouched(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.untouched
+        if !self.tray.untouched
             || !self.auto
             || self.install == Install::Launching
             || crate::platform::secondary::is_secondary()
@@ -2006,13 +2018,13 @@ impl Updater {
         }
         let since_start = self.now().duration_since(self.started_at).unwrap_or_default();
         if since_start < SETTLE {
-            if !self.install_later {
-                self.install_later = true;
+            if !self.tray.install_later {
+                self.tray.install_later = true;
                 let wait = SETTLE.saturating_sub(since_start);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(wait).await;
                     let _ = this.update(cx, |this, cx| {
-                        this.install_later = false;
+                        this.tray.install_later = false;
                         this.install_if_untouched(cx);
                     });
                 })
@@ -2485,62 +2497,8 @@ fn tell_windows(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
 /// The in-app notice for an event.
 fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     match event {
-        UpdaterEvent::Found { version, offer } => {
-            let (message, label) = match offer {
-                Offer::Install => (
-                    t!(
-                        "Version {version} is ready. Installing it restarts the app.",
-                        version = version.clone()
-                    ),
-                    t!("Install"),
-                ),
-                Offer::Scoop => (
-                    t!(
-                        "Version {version} is out. Scoop updates Glint, then it starts again.",
-                        version = version.clone()
-                    ),
-                    t!("Update"),
-                ),
-                Offer::Download => (
-                    t!("Version {version} is out.", version = version.clone()),
-                    t!("Download"),
-                ),
-            };
-            window.push_notification(
-                Notification::info(message)
-                    .title(t!("Update available"))
-                    .id::<OfferToast>()
-                    .action(move |_, _, _| {
-                        Button::new("update-found-install")
-                            .label(label.clone())
-                            .on_click(|_, window, cx| {
-                                window.remove_notification::<OfferToast>(cx);
-                                if let Some(updater) = try_shared(cx) {
-                                    updater.update(cx, Updater::install);
-                                }
-                            })
-                    }),
-                cx,
-            );
-        }
-        UpdaterEvent::Ready { version, waiting: true } => {
-            window.push_notification(
-                Notification::success(t!("It installs when you quit Glint, or restart now."))
-                    .title(t!("Glint {version} is ready", version = version.clone()))
-                    .id::<OfferToast>()
-                    .action(move |_, _, _| {
-                        Button::new("update-restart")
-                            .label(t!("Restart now"))
-                            .on_click(|_, window, cx| {
-                                window.remove_notification::<OfferToast>(cx);
-                                if let Some(updater) = try_shared(cx) {
-                                    updater.update(cx, Updater::install);
-                                }
-                            })
-                    }),
-                cx,
-            );
-        }
+        UpdaterEvent::Found { version, offer } => push_found(version, *offer, window, cx),
+        UpdaterEvent::Ready { version, waiting: true } => push_waiting(version, window, cx),
         UpdaterEvent::Ready { waiting: false, .. } => window.remove_notification::<ProgressToast>(cx),
         UpdaterEvent::Updated { version } => {
             let version = version.clone();
@@ -2573,22 +2531,85 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
                 .autohide(false),
             cx,
         ),
-        UpdaterEvent::Failed { reason, url } => {
-            let url = url.clone();
-            window.remove_notification::<ProgressToast>(cx);
-            window.push_notification(
-                Notification::error(reason.clone())
-                    .title(t!("Couldn't install the update"))
-                    .action(move |_, _, _| {
-                        let url = url.clone();
-                        Button::new("update-failed-download")
-                            .label(t!("Download"))
-                            .on_click(move |_, _, cx| cx.open_url(&url))
-                    }),
-                cx,
-            );
-        }
+        UpdaterEvent::Failed { reason, url } => push_failed(reason, url, window, cx),
     }
+}
+
+/// The notice that a newer version is out, with the button its install path calls for.
+fn push_found(version: &str, offer: Offer, window: &mut Window, cx: &mut App) {
+    let (message, label) = match offer {
+        Offer::Install => (
+            t!(
+                "Version {version} is ready. Installing it restarts the app.",
+                version = version.to_owned()
+            ),
+            t!("Install"),
+        ),
+        Offer::Scoop => (
+            t!(
+                "Version {version} is out. Scoop updates Glint, then it starts again.",
+                version = version.to_owned()
+            ),
+            t!("Update"),
+        ),
+        Offer::Download => (
+            t!("Version {version} is out.", version = version.to_owned()),
+            t!("Download"),
+        ),
+    };
+    window.push_notification(
+        Notification::info(message)
+            .title(t!("Update available"))
+            .id::<OfferToast>()
+            .action(move |_, _, _| {
+                Button::new("update-found-install")
+                    .label(label.clone())
+                    .on_click(|_, window, cx| {
+                        window.remove_notification::<OfferToast>(cx);
+                        if let Some(updater) = try_shared(cx) {
+                            updater.update(cx, Updater::install);
+                        }
+                    })
+            }),
+        cx,
+    );
+}
+
+/// The notice that the download is in and installs on quitting, with a button to restart now.
+fn push_waiting(version: &str, window: &mut Window, cx: &mut App) {
+    window.push_notification(
+        Notification::success(t!("It installs when you quit Glint, or restart now."))
+            .title(t!("Glint {version} is ready", version = version.to_owned()))
+            .id::<OfferToast>()
+            .action(move |_, _, _| {
+                Button::new("update-restart")
+                    .label(t!("Restart now"))
+                    .on_click(|_, window, cx| {
+                        window.remove_notification::<OfferToast>(cx);
+                        if let Some(updater) = try_shared(cx) {
+                            updater.update(cx, Updater::install);
+                        }
+                    })
+            }),
+        cx,
+    );
+}
+
+/// The notice that installing failed, with a button to the page to download from.
+fn push_failed(reason: &str, url: &str, window: &mut Window, cx: &mut App) {
+    let url = url.to_owned();
+    window.remove_notification::<ProgressToast>(cx);
+    window.push_notification(
+        Notification::error(reason.to_owned())
+            .title(t!("Couldn't install the update"))
+            .action(move |_, _, _| {
+                let url = url.clone();
+                Button::new("update-failed-download")
+                    .label(t!("Download"))
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+            }),
+        cx,
+    );
 }
 
 /// The header's Update button: there once there is something to do (not while an update comes in by itself), a

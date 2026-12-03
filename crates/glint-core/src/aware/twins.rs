@@ -130,10 +130,8 @@ fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_CANDIDATES),
-        fuzzy: false,
-        rank: false,
-        marks: false,
-        count_only: false,
+        matching: shadui_index::proto::SearchMatching::default(),
+        answer: shadui_index::proto::SearchAnswer::default(),
     };
     let mut found = Vec::new();
     let mut limited = false;

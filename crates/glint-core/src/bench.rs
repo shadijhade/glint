@@ -189,10 +189,8 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
             hidden: false,
             exclude: Vec::new(),
             max_results: Some(1000),
-            fuzzy,
-            rank: true,
-            marks: false,
-            count_only: false,
+            matching: shadui_index::proto::SearchMatching { fuzzy, rank: true },
+            answer: shadui_index::proto::SearchAnswer::default(),
         };
         let mut count = 0;
         let _ = client::search(&request, |event| {

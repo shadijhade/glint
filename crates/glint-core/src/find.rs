@@ -514,10 +514,14 @@ fn index_request(
         hidden: options.hidden,
         exclude: options.exclude.clone(),
         max_results: options.max_results,
-        fuzzy: options.index.fuzzy,
-        rank: options.index.rank,
-        marks,
-        count_only: false,
+        matching: shadui_index::proto::SearchMatching {
+            fuzzy: options.index.fuzzy,
+            rank: options.index.rank,
+        },
+        answer: shadui_index::proto::SearchAnswer {
+            marks,
+            count_only: false,
+        },
     }
 }
 
@@ -1084,12 +1088,17 @@ mod tests {
     fn the_request_says_marks_only_when_asked_to() {
         let roots = vec![r"C:\".to_string()];
         let plain = index_request(&roots, "lacp", &options(), false);
-        assert!(!plain.marks);
+        assert!(!plain.answer.marks);
         assert_eq!(
-            (plain.query.as_str(), plain.fuzzy, plain.rank, plain.max_results),
+            (
+                plain.query.as_str(),
+                plain.matching.fuzzy,
+                plain.matching.rank,
+                plain.max_results
+            ),
             ("lacp", false, false, Some(100))
         );
-        assert!(index_request(&roots, "lacp", &options(), true).marks);
+        assert!(index_request(&roots, "lacp", &options(), true).answer.marks);
     }
 
     fn sent(hits: Vec<shadui_index::proto::Hit>) -> Vec<FindEvent> {

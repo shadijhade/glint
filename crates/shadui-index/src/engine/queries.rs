@@ -145,7 +145,7 @@ impl Engine {
         let started = Instant::now();
         let (names, filters) = match query::parse(&request.query) {
             Ok(parsed) => parsed,
-            Err(why) => return proto::write_message(out, &Message::error(why)),
+            Err(why) => return proto::write_message(out, &Message::error(&why)),
         };
         if names.is_empty() && filters.is_empty() {
             return proto::write_message(out, &Message::error("Type part of a file name to search for"));
@@ -156,9 +156,10 @@ impl Engine {
 
         let word = ranking_word(&names);
         // Plain words only: a wildcard or a path looks at names alone.
-        let words: Option<Vec<String>> =
-            (request.marks && !names.is_empty() && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
-                .then(|| names.iter().map(|t| query::fold(t)).collect());
+        let words: Option<Vec<String>> = (request.answer.marks
+            && !names.is_empty()
+            && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
+        .then(|| names.iter().map(|t| query::fold(t)).collect());
         let run = SearchRun {
             targets: &targets,
             request,
@@ -172,7 +173,7 @@ impl Engine {
         // Nothing as typed: a tag or label that nothing has gives way to the nearest that something has.
         let mut nearer = None;
         if count == 0
-            && request.fuzzy
+            && request.matching.fuzzy
             && !filters.marks.is_empty()
             && let Some(marks) = nearest_marks(&targets, &filters)
         {
@@ -186,7 +187,7 @@ impl Engine {
         }
         let fuzzy_marks = count > 0 && nearer.is_some();
         // Still nothing: close matches of the names, when asked for and a word is long enough to have typos.
-        let near = if count == 0 && request.fuzzy {
+        let near = if count == 0 && request.matching.fuzzy {
             NameMatcher::near(names)
         } else {
             None
@@ -303,7 +304,7 @@ impl Engine {
                     },
                 )
             }
-            Err(why) => proto::write_message(out, &Message::error(why)),
+            Err(why) => proto::write_message(out, &Message::error(&why)),
         }
     }
 
@@ -323,7 +324,7 @@ impl Engine {
                 }
                 proto::write_message(out, &Message::Usage(summary))
             }
-            Err(why) => proto::write_message(out, &Message::error(why)),
+            Err(why) => proto::write_message(out, &Message::error(&why)),
         }
     }
 
@@ -540,7 +541,7 @@ impl SearchRun<'_> {
         out: &mut dyn Write,
     ) -> io::Result<(usize, bool)> {
         // A count needs no order, so it is never ranked.
-        let (mut count, mut limited) = if self.request.rank && !self.request.count_only {
+        let (mut count, mut limited) = if self.request.matching.rank && !self.request.answer.count_only {
             self.send_ranked(matcher, filters, out)?
         } else {
             self.send_unranked(matcher, filters, out)?
@@ -573,7 +574,7 @@ impl SearchRun<'_> {
             let (mut frames, found) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
-                if self.request.count_only {
+                if self.request.answer.count_only {
                     // Counted, and no path put together or sent for any of them.
                     (Vec::new(), tree.search_until(&search, self.gone).len())
                 } else {
@@ -609,7 +610,7 @@ impl SearchRun<'_> {
                 let found = tree.search_marks(&search, words, self.gone);
                 let taken = &found[..found.len().min(self.max - *count)];
                 let drive = format!("{}:\\", slot.letter);
-                let taken = if self.request.count_only { &[][..] } else { taken };
+                let taken = if self.request.answer.count_only { &[][..] } else { taken };
                 let frames: Vec<Vec<u8>> = taken
                     .chunks(BATCH)
                     .map(|c| encode_hits_by(&tree, c, &drive, true))

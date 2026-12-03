@@ -106,10 +106,8 @@ fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
         hidden: false,
         exclude: Vec::new(),
         max_results: Some(MOST),
-        fuzzy: false,
-        rank: false,
-        marks: false,
-        count_only: false,
+        matching: shadui_index::proto::SearchMatching::default(),
+        answer: shadui_index::proto::SearchAnswer::default(),
     };
     let mut found = Vec::new();
     let mut whole = true;
