@@ -64,7 +64,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ---- The feed and the key ---------------------------------------------------------------------------------
@@ -83,24 +83,24 @@ pub const RELEASES: &str = "https://github.com/shadijhade/glint/releases";
 pub const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFMzYxRjUwQTI4MTYxQzcKUldUSFlZR2lVQjgyenRlb0tmR1RMMEprZWxKdTNHZVhON0hNU1haSGNUYzdSY0czYkt0dXJLaXgK";
 
 /// How often Glint looks, by the wall clock (time asleep counts).
-pub const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
+pub const CHECK_EVERY: Duration = Duration::from_hours(1);
 
 /// After a look that failed (offline, or just woken with the network not back yet), the next one comes sooner.
-pub const RETRY_AFTER: Duration = Duration::from_secs(10 * 60);
+pub const RETRY_AFTER: Duration = Duration::from_mins(10);
 
 /// How often the clock is read. Windows' timers don't count time asleep (since Windows 8), so one long timer would
 /// wait for hours of time awake; a short one wakes nothing that matters.
-pub const TICK: Duration = Duration::from_secs(5 * 60);
+pub const TICK: Duration = Duration::from_mins(5);
 
 /// Coming back to the window after this long away looks again.
-pub const LOOK_AGAIN_AFTER_AWAY: Duration = Duration::from_secs(30 * 60);
+pub const LOOK_AGAIN_AFTER_AWAY: Duration = Duration::from_mins(30);
 
 /// After a start in the tray, an update waits this long before installing itself (start-up settles first).
 const SETTLE: Duration = Duration::from_secs(20);
 
 /// A Scoop copy beside this one that is still behind is tried again after this long (Scoop's bucket follows a
 /// release by minutes, and Scoop skips an app that is running).
-const SIBLING_AGAIN: Duration = Duration::from_secs(6 * 60 * 60);
+const SIBLING_AGAIN: Duration = Duration::from_hours(6);
 
 /// The updater targets latest.json may list, most specific first (the plugin's `{os}-{arch}-{bundle}` then
 /// `{os}-{arch}`).
@@ -113,10 +113,10 @@ const MAX_INSTALLER: u64 = 1 << 30;
 const WORK_PREFIX: &str = "glint-update-";
 
 /// How old such a folder is before a start removes it.
-const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
+const STALE_AFTER: Duration = Duration::from_hours(24);
 
 /// A download broken off is picked up again for this long; an older part is removed.
-const PART_KEPT: Duration = Duration::from_secs(3 * 24 * 60 * 60);
+const PART_KEPT: Duration = Duration::from_hours(72);
 
 /// The record of the checked setup program waiting in the updates folder.
 const READY_FILE: &str = "ready.json";
@@ -823,7 +823,7 @@ fn other_glints() -> bool {
             ..Default::default()
         };
         let mut found = false;
-        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+        let mut more = Process32FirstW(snapshot, &raw mut entry).is_ok();
         while more && !found {
             let len = entry
                 .szExeFile
@@ -834,7 +834,7 @@ fn other_glints() -> bool {
             if file == name && entry.th32ProcessID != me && entry.th32ParentProcessID != me {
                 found = runs(entry.th32ProcessID, &exe);
             }
-            more = Process32NextW(snapshot, &mut entry).is_ok();
+            more = Process32NextW(snapshot, &raw mut entry).is_ok();
         }
         let _ = CloseHandle(snapshot);
         found
@@ -856,7 +856,7 @@ fn runs(pid: u32, exe: &Path) -> bool {
             return false;
         };
         let read =
-            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut len).is_ok();
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &raw mut len).is_ok();
         let _ = CloseHandle(process);
         read
     };
@@ -1067,15 +1067,14 @@ impl Config {
         let exe_name = exe
             .as_deref()
             .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Glint.exe".into());
+            .map_or_else(|| "Glint.exe".into(), |name| name.to_string_lossy().into_owned());
         Config {
             current: env!("CARGO_PKG_VERSION").to_string(),
             policy,
-            work_dir: glint_core::host::PathResolver
-                .app_local_data_dir()
-                .map(|dir| dir.join("updates"))
-                .unwrap_or_else(|_| std::env::temp_dir().join("glint-updates")),
+            work_dir: glint_core::host::PathResolver.app_local_data_dir().map_or_else(
+                |_| std::env::temp_dir().join("glint-updates"),
+                |dir| dir.join("updates"),
+            ),
             legacy_dir: Some(std::env::temp_dir()),
             marks: glint_core::host::PathResolver
                 .app_data_dir()
@@ -1328,7 +1327,7 @@ impl Updater {
             }
             loop {
                 cx.background_executor().timer(TICK).await;
-                if this.update(cx, |this, cx| this.tick(cx)).is_err() {
+                if this.update(cx, Self::tick).is_err() {
                     return;
                 }
             }
@@ -1434,9 +1433,11 @@ impl Updater {
             None => "Scoop didn't update Glint".to_string(),
         };
         self.install_error = Some(reason.clone());
-        let url = parse_version(&outcome.target)
-            .map(|_| Available::release_page(&outcome.target))
-            .unwrap_or_else(|| RELEASES.to_string());
+        let url = if parse_version(&outcome.target).is_some() {
+            Available::release_page(&outcome.target)
+        } else {
+            RELEASES.to_string()
+        };
         cx.emit(UpdaterEvent::Failed { reason, url });
     }
 
@@ -1837,7 +1838,7 @@ impl Updater {
                 Box::new(move |cx| {
                     let _ = me.update(cx, |this, cx| this.launch(relaunch, cx));
                 }),
-            )
+            );
         });
     }
 
@@ -1845,13 +1846,13 @@ impl Updater {
     /// while they run), checks the file once more and runs it, or hands over to Scoop; then quits. Anything that
     /// goes wrong leaves Glint running.
     fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
+        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), (String, Option<PathBuf>)> + Send>;
         if self.install == Install::Launching {
             return;
         }
         let Some(available) = self.available.clone() else {
             return;
         };
-        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), (String, Option<PathBuf>)> + Send>;
         let start: Start = match self.config.policy {
             Policy::SelfUpdating => {
                 let (Some(path), Some(installer)) = (self.ready.clone(), available.installer.clone()) else {
@@ -1886,8 +1887,8 @@ impl Updater {
         persistence::save_now(cx);
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
         let stopping = core_bridge::run(async move {
-            use glint_core::host::Manager as _;
-            if let Some(state) = app.as_ref().and_then(|app| app.try_state::<glint_core::AppState>()) {
+            use glint_core::host::Manager;
+            if let Some(state) = app.as_ref().and_then(Manager::try_state::<glint_core::AppState>) {
                 let _ = glint_core::stop_tools(state).await;
             }
         });
@@ -2007,7 +2008,7 @@ impl Updater {
         if since_start < SETTLE {
             if !self.install_later {
                 self.install_later = true;
-                let wait = SETTLE - since_start;
+                let wait = SETTLE.saturating_sub(since_start);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(wait).await;
                     let _ = this.update(cx, |this, cx| {
@@ -2030,11 +2031,11 @@ fn is_newer(a: &str, b: &str) -> bool {
 }
 
 fn unix_seconds(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    time.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 // ---- Files ------------------------------------------------------------------------------------------------
@@ -2212,7 +2213,7 @@ fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<(ReadyRecor
         let keep = (name == READY_FILE && kept.is_some())
             || kept.as_ref().is_some_and(|(_, ready)| *ready == path)
             || name.starts_with("scoop-")
-            || (name.ends_with(".part") && fresh);
+            || (path.extension().is_some_and(|ext| ext == "part") && fresh);
         if !keep && path.is_file() {
             let _ = std::fs::remove_file(&path);
         }
@@ -2277,7 +2278,7 @@ pub fn init(cx: &mut App, source: Arc<dyn Source>, hooks: Hooks, started_in_tray
         updater
     });
     cx.set_global(Shared(updater.clone()));
-    updater.update(cx, |updater, cx| updater.start(cx));
+    updater.update(cx, Updater::start);
     updater
 }
 
@@ -2375,7 +2376,7 @@ pub(crate) fn pretend_hidden(hidden: bool) {
 /// Whether `window` is where the person can see it: shown, and not minimized.
 fn on_screen(window: &Window) -> bool {
     #[cfg(test)]
-    if HIDDEN.with(|hidden| hidden.get()) {
+    if HIDDEN.with(std::cell::Cell::get) {
         return false;
     }
     core_bridge::hwnd_of(window).is_none_or(|hwnd| {
@@ -2402,7 +2403,7 @@ pub fn window_active(window: &mut Window, cx: &mut App) {
         return;
     }
     if let Some(updater) = try_shared(cx) {
-        updater.update(cx, |updater, cx| updater.window_shown(cx));
+        updater.update(cx, Updater::window_shown);
     }
     if crate::startup::main_window(cx).is_none_or(|main| main == window.window_handle()) {
         show_held(window, cx);
@@ -2515,7 +2516,7 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
                             .on_click(|_, window, cx| {
                                 window.remove_notification::<OfferToast>(cx);
                                 if let Some(updater) = try_shared(cx) {
-                                    updater.update(cx, |updater, cx| updater.install(cx));
+                                    updater.update(cx, Updater::install);
                                 }
                             })
                     }),
@@ -2533,7 +2534,7 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
                             .on_click(|_, window, cx| {
                                 window.remove_notification::<OfferToast>(cx);
                                 if let Some(updater) = try_shared(cx) {
-                                    updater.update(cx, |updater, cx| updater.install(cx));
+                                    updater.update(cx, Updater::install);
                                 }
                             })
                     }),
@@ -2634,7 +2635,7 @@ pub fn update_button(cx: &App) -> Option<AnyElement> {
             .on_click(move |_, window, cx| {
                 if ready {
                     if let Some(updater) = try_shared(cx) {
-                        updater.update(cx, |updater, cx| updater.install(cx));
+                        updater.update(cx, Updater::install);
                     }
                 } else {
                     crate::components::settings::open_at(window, cx, Some(crate::components::settings::ABOUT));
@@ -2668,7 +2669,7 @@ pub(crate) mod tests {
     const INSTALLER: &[u8] = b"MZ pretend installer for Glint 0.99.0";
 
     pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-        mutex.lock().unwrap_or_else(|e| e.into_inner())
+        mutex.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Runs a future that is ready at once (the fakes' are) without a runtime.
@@ -2851,7 +2852,7 @@ pub(crate) mod tests {
     #[test]
     fn versions_compare_as_semver_says() {
         assert!(version("0.10.0") > version("0.9.5"));
-        assert!(version("v1.0.0") == version("1.0.0"));
+        assert_eq!(version("v1.0.0"), version("1.0.0"));
         assert!(version("1.0.0") > version("1.0.0-beta.2"));
         assert!(version("1.0.0-beta.10") > version("1.0.0-beta.2"));
         assert!(version("1.0.0-beta") > version("1.0.0-alpha"));
@@ -3020,7 +3021,7 @@ pub(crate) mod tests {
             "pre-releases are not offered"
         );
         assert!(ask(r#"{"tag_name":"nightly"}"#).is_none());
-        assert!(ask(r#"{}"#).is_none());
+        assert!(ask("{}").is_none());
         assert_eq!(ask(r#"{"tag_name":"0.10.0"}"#).expect("newer").version, "0.10.0");
         assert!(from_github("nope", &current).is_err());
     }
@@ -3322,8 +3323,8 @@ pub(crate) mod tests {
     #[test]
     #[ignore = "uses the network: GitHub's latest release"]
     fn the_real_release_reads_resumes_and_passes_its_signature() {
-        let source = HttpSource::new(glint_core::tools::install_tls_provider);
         use glint_core::host::async_runtime::block_on as block;
+        let source = HttpSource::new(glint_core::tools::install_tls_provider);
         let found = block(find(&source, Policy::SelfUpdating, &version("0.0.1")))
             .expect("the feed reads")
             .expect("a release");
@@ -3382,7 +3383,7 @@ pub(crate) mod tests {
     /// A model over fakes, with what it was asked kept for the tests to read.
     pub(crate) struct Rig {
         pub(crate) fake: Arc<Fake>,
-        launched: Arc<Recorded>,
+        recorded: Arc<Recorded>,
         asked: Rc<std::cell::RefCell<usize>>,
         pub(crate) quit: Rc<std::cell::RefCell<usize>>,
         say_yes: Rc<std::cell::Cell<bool>>,
@@ -3469,7 +3470,7 @@ pub(crate) mod tests {
 
     fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
         let fake = Fake::new();
-        let launched = Arc::new(Recorded::default());
+        let recorded = Arc::new(Recorded::default());
         let asked = Rc::new(std::cell::RefCell::new(0));
         let quit = Rc::new(std::cell::RefCell::new(0));
         let say_yes = Rc::new(std::cell::Cell::new(true));
@@ -3511,7 +3512,7 @@ pub(crate) mod tests {
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
         let updater = {
             let source: Arc<dyn Source> = fake.clone();
-            let launcher: Arc<dyn Launcher> = launched.clone();
+            let launcher: Arc<dyn Launcher> = recorded.clone();
             let events = events.clone();
             let updater = cx.new(|_| {
                 let mut updater = Updater::new(source, launcher, hooks, config);
@@ -3519,14 +3520,14 @@ pub(crate) mod tests {
                 updater
             });
             cx.subscribe(&updater, move |_, event: &UpdaterEvent, _| {
-                events.borrow_mut().push(event.clone())
+                events.borrow_mut().push(event.clone());
             })
             .detach();
             updater
         };
         Rig {
             fake,
-            launched,
+            recorded,
             asked,
             quit,
             say_yes,
@@ -3568,15 +3569,15 @@ pub(crate) mod tests {
     }
 
     fn install(cx: &mut TestAppContext, rig: &Rig) {
-        cx.update(|cx| rig.updater.update(cx, |u, cx| u.install(cx)));
+        cx.update(|cx| rig.updater.update(cx, Updater::install));
     }
 
     fn start(cx: &mut TestAppContext, rig: &Rig) {
-        cx.update(|cx| rig.updater.update(cx, |u, cx| u.start(cx)));
+        cx.update(|cx| rig.updater.update(cx, Updater::start));
     }
 
     fn tick(cx: &mut TestAppContext, rig: &Rig) {
-        cx.update(|cx| rig.updater.update(cx, |u, cx| u.tick(cx)));
+        cx.update(|cx| rig.updater.update(cx, Updater::tick));
         settle(cx, |cx| {
             read(cx, rig, |u| {
                 *u.status() != Status::Checking
@@ -3586,7 +3587,7 @@ pub(crate) mod tests {
     }
 
     fn runs(rig: &Rig) -> Vec<(PathBuf, String)> {
-        lock(&rig.launched.runs).clone()
+        lock(&rig.recorded.runs).clone()
     }
 
     fn manifests(rig: &Rig) -> usize {
@@ -3735,10 +3736,10 @@ pub(crate) mod tests {
         check(cx, &rig, false);
         assert_eq!(manifests(&rig), 1);
         // A tick within the hour asks nothing (time asleep counts: it is the wall clock).
-        turn_clock(Duration::from_secs(50 * 60));
+        turn_clock(Duration::from_mins(50));
         tick(cx, &rig);
         assert_eq!(manifests(&rig), 1);
-        turn_clock(Duration::from_secs(11 * 60));
+        turn_clock(Duration::from_mins(11));
         tick(cx, &rig);
         assert_eq!(manifests(&rig), 2, "an hour on, it looks again");
         // Offline: the next look comes ten minutes later, not an hour.
@@ -3762,13 +3763,13 @@ pub(crate) mod tests {
         let _guard = testing::lock();
         let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
         let shown = |cx: &mut TestAppContext| {
-            cx.update(|cx| rig.updater.update(cx, |u, cx| u.window_shown(cx)));
+            cx.update(|cx| rig.updater.update(cx, Updater::window_shown));
             settle(cx, |cx| read(cx, &rig, |u| *u.status() != Status::Checking));
         };
         shown(cx);
         assert_eq!(manifests(&rig), 0, "the start looks first");
         check(cx, &rig, false);
-        turn_clock(Duration::from_secs(5 * 60));
+        turn_clock(Duration::from_mins(5));
         shown(cx);
         assert_eq!(manifests(&rig), 1);
         turn_clock(LOOK_AGAIN_AFTER_AWAY);
@@ -3794,7 +3795,7 @@ pub(crate) mod tests {
             "the Store's copy asks nobody: {:?}",
             rig.fake.asked()
         );
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         let _ = std::fs::remove_dir_all(&rig.dir);
     }
 
@@ -3805,7 +3806,7 @@ pub(crate) mod tests {
         rig.fake.serve("0.99.0", SIG_GOOD);
         check(cx, &rig, true);
         assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Off);
-        assert!(rig.fake.asked().is_empty());
+        assert_eq!(rig.fake.asked(), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&rig.dir);
     }
 
@@ -3876,7 +3877,7 @@ pub(crate) mod tests {
             // The refused file is gone, and the person can still get it by hand.
             assert!(read(cx, &rig, |u| u.downloaded().is_none()));
             let work = rig.dir.join("work");
-            let left = std::fs::read_dir(&work).map(|d| d.flatten().count()).unwrap_or(0);
+            let left = std::fs::read_dir(&work).map_or(0, |d| d.flatten().count());
             assert_eq!(left, 0, "the refused download was left in {}", work.display());
             assert!(matches!(rig.events.borrow().last(), Some(UpdaterEvent::Failed { .. })));
             let _ = std::fs::remove_dir_all(&rig.dir);
@@ -3894,7 +3895,7 @@ pub(crate) mod tests {
         settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
         let error = read(cx, &rig, |u| u.install_error().map(str::to_string)).expect("a reason");
         assert!(error.contains("doesn't match its signature"), "{error}");
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         let _ = std::fs::remove_dir_all(&rig.dir);
     }
 
@@ -3911,7 +3912,7 @@ pub(crate) mod tests {
             read(cx, &rig, |u| u.install_error().map(str::to_string)).as_deref(),
             Some("The download failed: connection reset")
         );
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         let part = rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe.part");
         let kept = std::fs::metadata(&part).expect("what came is kept").len();
         assert!(kept > 0 && kept < INSTALLER.len() as u64, "{kept}");
@@ -3975,7 +3976,7 @@ pub(crate) mod tests {
         let _guard = testing::lock();
         let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
         rig.fake.serve("0.99.0", SIG_GOOD);
-        *lock(&rig.launched.fail) = Some("Windows didn't let the installer start".into());
+        *lock(&rig.recorded.fail) = Some("Windows didn't let the installer start".into());
         check(cx, &rig, true);
         install(cx, &rig);
         settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
@@ -4007,7 +4008,7 @@ pub(crate) mod tests {
         rig.say_yes.set(true);
         install(cx, &rig);
         settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         assert_eq!(*rig.quit.borrow(), 0);
         assert!(!path.exists(), "the swapped file is removed");
         assert!(!rig.dir.join("work").join(READY_FILE).exists(), "and its record");
@@ -4105,7 +4106,7 @@ pub(crate) mod tests {
                 waiting: true
             }]
         );
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         assert_eq!(*rig.quit.borrow(), 0);
         install(cx, &rig);
         settle(cx, |_| *rig.quit.borrow() == 1);
@@ -4205,12 +4206,12 @@ pub(crate) mod tests {
         assert!(!quit_installs(cx, &rig));
         // On, but Windows is signing out, or another process runs this Glint.exe.
         cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
-        *lock(&rig.launched.ending) = true;
+        *lock(&rig.recorded.ending) = true;
         assert!(!quit_installs(cx, &rig));
-        *lock(&rig.launched.ending) = false;
-        *lock(&rig.launched.others) = true;
+        *lock(&rig.recorded.ending) = false;
+        *lock(&rig.recorded.others) = true;
         assert!(!quit_installs(cx, &rig));
-        assert!(runs(&rig).is_empty());
+        assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
         let _ = std::fs::remove_dir_all(&rig.dir);
         // Nothing downloaded yet.
         let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
@@ -4314,11 +4315,11 @@ pub(crate) mod tests {
         );
         opened.fake.serve("0.99.0", SIG_GOOD);
         turn_clock(SETTLE);
-        cx.update(|cx| opened.updater.update(cx, |u, cx| u.window_shown(cx)));
+        cx.update(|cx| opened.updater.update(cx, Updater::window_shown));
         check(cx, &opened, false);
         settle(cx, |cx| read(cx, &opened, |u| *u.install_state() == Install::Ready));
         idle(cx);
-        assert!(runs(&opened).is_empty());
+        assert_eq!(runs(&opened), Vec::<(PathBuf, String)>::new());
         assert!(opened.events.borrow().contains(&UpdaterEvent::Ready {
             version: "0.99.0".into(),
             waiting: true
@@ -4390,7 +4391,7 @@ pub(crate) mod tests {
         settle(cx, |_| *rig.quit.borrow() == 1);
         assert_eq!(*rig.asked.borrow(), 1, "the questions before quitting first");
         assert_eq!(rig.fake.downloads(), 0, "Scoop downloads it");
-        let spawned = lock(&rig.launched.spawned).clone();
+        let spawned = lock(&rig.recorded.spawned).clone();
         assert_eq!(spawned.len(), 1);
         let (program, args, cwd) = &spawned[0];
         assert!(
@@ -4467,7 +4468,7 @@ pub(crate) mod tests {
             dir: Some(dir.clone()),
             ..Setup::new(Policy::SelfUpdating, "0.13.1").auto()
         };
-        let spawns = |rig: &Rig| lock(&rig.launched.spawned).len();
+        let spawns = |rig: &Rig| lock(&rig.recorded.spawned).len();
         let rig = rig_with(cx, setup.clone());
         start(cx, &rig);
         settle(cx, |_| spawns(&rig) == 1);
@@ -4618,10 +4619,23 @@ pub(crate) mod tests {
         }
     }
 
-    fn button(visual: &mut gpui_kit::VisualTestContext) -> Option<Option<String>> {
+    /// The header's update button as the window shows it.
+    #[derive(Debug, PartialEq)]
+    enum Button {
+        Absent,
+        Unlabelled,
+        Labelled(String),
+    }
+
+    fn button(visual: &mut gpui_kit::VisualTestContext) -> Button {
         visual.update(|window, cx| {
             window.render_frame(cx);
-            window.try_find("update").map(|e| e.label().map(str::to_string))
+            match window.try_find("update") {
+                None => Button::Absent,
+                Some(element) => element
+                    .label()
+                    .map_or(Button::Unlabelled, |label| Button::Labelled(label.to_string())),
+            }
         })
     }
 
@@ -4651,12 +4665,12 @@ pub(crate) mod tests {
             visual.update(|_, cx| bar.update(cx, |_, cx| cx.notify()));
             visual.run_until_parked();
         };
-        assert_eq!(button(&mut visual), None, "nothing newer is known: no button");
+        assert_eq!(button(&mut visual), Button::Absent, "nothing newer is known: no button");
         rig.fake.serve("0.99.0", SIG_GOOD);
         visual.update(|_, cx| rig.updater.update(cx, |u, cx| u.check(true, cx)));
         wait_for(&mut visual, &rig, |u| u.available().is_some());
         redraw(&mut visual);
-        assert_eq!(button(&mut visual), Some(Some("Update".to_string())));
+        assert_eq!(button(&mut visual), Button::Labelled("Update".to_string()));
     }
 
     #[gpui_kit::test]
@@ -4675,7 +4689,7 @@ pub(crate) mod tests {
         wait_for(&mut visual, &rig, |u| *u.install_state() == Install::Ready);
         visual.update(|_, cx| bar.update(cx, |_, cx| cx.notify()));
         visual.run_until_parked();
-        assert_eq!(button(&mut visual), Some(Some("Restart to update".to_string())));
+        assert_eq!(button(&mut visual), Button::Labelled("Restart to update".to_string()));
         visual.update(|window, cx| {
             window.render_frame(cx);
             window.click(SharedString::from("update"), cx);

@@ -250,7 +250,7 @@ pub fn take_outcome(dir: &Path) -> Option<Outcome> {
         .and_then(|m| m.modified())
         .ok()
         .and_then(|modified| modified.elapsed().ok())
-        .is_some_and(|age| age > std::time::Duration::from_secs(10 * 60));
+        .is_some_and(|age| age > std::time::Duration::from_mins(10));
     if stale {
         let _ = std::fs::remove_file(&job);
         return Some(Outcome {

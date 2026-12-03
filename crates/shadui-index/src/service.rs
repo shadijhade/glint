@@ -7,7 +7,7 @@ use crate::win::{self, os_error, wide};
 use crate::{pipe, store};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use windows::Win32::Foundation::{ERROR_CALL_NOT_IMPLEMENTED, NO_ERROR};
 use windows::Win32::System::Services::{
     RegisterServiceCtrlHandlerExW, SERVICE_ACCEPT_SHUTDOWN, SERVICE_ACCEPT_STOP, SERVICE_CONTROL_INTERROGATE,
@@ -157,7 +157,7 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
     // SAFETY: the handle goes by value (one the service manager no longer knows makes the call fail), and `status_info`
     // is a local.
     unsafe {
-        let _ = SetServiceStatus(status, &status_info);
+        let _ = SetServiceStatus(status, &raw const status_info);
     }
 }
 
@@ -195,7 +195,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     let remove = Arc::new(AtomicBool::new(false));
     watch_package(stop.clone(), remove.clone());
     let result = run(&stop, &allowed_users(), None, false, true, || {
-        report(status, SERVICE_RUNNING, 0, 0)
+        report(status, SERVICE_RUNNING, 0, 0);
     });
     let exit = match result {
         Ok(()) => 0,
@@ -221,7 +221,7 @@ unsafe extern "system" fn control(
     match code {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
             if let Some(control) = CONTROL.get() {
-                let control = control.lock().unwrap_or_else(|e| e.into_inner());
+                let control = control.lock().unwrap_or_else(PoisonError::into_inner);
                 // Saving snapshots takes a moment on big drives.
                 report(control.status, SERVICE_STOP_PENDING, 0, 30_000);
                 control.stop.set();

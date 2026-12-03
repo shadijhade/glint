@@ -118,7 +118,7 @@ fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
 fn state(service: &Sc) -> io::Result<SERVICE_STATUS_CURRENT_STATE> {
     let mut status = SERVICE_STATUS::default();
     // SAFETY: `service` is open, and `status` is a local the call fills.
-    unsafe { QueryServiceStatus(service.0, &mut status) }.map_err(os_error)?;
+    unsafe { QueryServiceStatus(service.0, &raw mut status) }.map_err(os_error)?;
     Ok(status.dwCurrentState)
 }
 
@@ -139,7 +139,7 @@ fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duratio
 fn stop(service: &Sc) -> io::Result<()> {
     let mut status = SERVICE_STATUS::default();
     // SAFETY: `service` is open, and `status` is a local the call fills.
-    match unsafe { ControlService(service.0, SERVICE_CONTROL_STOP, &mut status) } {
+    match unsafe { ControlService(service.0, SERVICE_CONTROL_STOP, &raw mut status) } {
         Ok(()) => {}
         Err(e) if e.code() == ERROR_SERVICE_NOT_ACTIVE.to_hresult() => return Ok(()),
         Err(e) => return Err(os_error(e)),
@@ -319,14 +319,8 @@ fn configure(service: &Sc) -> io::Result<()> {
     };
     // SAFETY: `service` is open; `info` is a local that points to `description`, a NUL-terminated buffer: both outlive
     // the call, which copies the text.
-    unsafe {
-        ChangeServiceConfig2W(
-            service.0,
-            SERVICE_CONFIG_DESCRIPTION,
-            Some(&info as *const _ as *const _),
-        )
-    }
-    .map_err(os_error)?;
+    unsafe { ChangeServiceConfig2W(service.0, SERVICE_CONFIG_DESCRIPTION, Some((&raw const info).cast())) }
+        .map_err(os_error)?;
 
     let delayed = SERVICE_DELAYED_AUTO_START_INFO {
         fDelayedAutostart: true.into(),
@@ -336,7 +330,7 @@ fn configure(service: &Sc) -> io::Result<()> {
         ChangeServiceConfig2W(
             service.0,
             SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
-            Some(&delayed as *const _ as *const _),
+            Some((&raw const delayed).cast()),
         )
     }
     .map_err(os_error)?;
@@ -366,7 +360,7 @@ fn configure(service: &Sc) -> io::Result<()> {
         ChangeServiceConfig2W(
             service.0,
             SERVICE_CONFIG_FAILURE_ACTIONS,
-            Some(&failure as *const _ as *const _),
+            Some((&raw const failure).cast()),
         )
     }
     .map_err(os_error)?;
@@ -392,7 +386,7 @@ fn configure(service: &Sc) -> io::Result<()> {
         ChangeServiceConfig2W(
             service.0,
             SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO,
-            Some(&required as *const _ as *const _),
+            Some((&raw const required).cast()),
         )
     }
     .map_err(os_error)

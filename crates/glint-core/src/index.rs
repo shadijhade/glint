@@ -215,7 +215,7 @@ fn update_quietly() -> Result<(), String> {
     }
 }
 
-/// Updates an older service to this app's without administrator approval (update_quietly); rejects
+/// Updates an older service to this app's without administrator approval (`update_quietly`); rejects
 /// with why not, for the UI to offer the UAC route instead.
 pub async fn index_update() -> Result<IndexInfo, String> {
     #[cfg(windows)]

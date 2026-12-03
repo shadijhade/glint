@@ -7,9 +7,10 @@ use crate::proto::{self, Message, Request};
 use crate::update::{self, UpdateError, Updater};
 use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
 use std::collections::VecDeque;
+use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
@@ -27,7 +28,7 @@ use windows::Win32::System::Pipes::{
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, ResetEvent, SetEvent, WaitForMultipleObjects};
 use windows::core::PCWSTR;
 
-/// Read and write (FILE_GENERIC_READ | FILE_GENERIC_WRITE) without FILE_CREATE_PIPE_INSTANCE (0x4).
+/// Read and write (`FILE_GENERIC_READ | FILE_GENERIC_WRITE`) without `FILE_CREATE_PIPE_INSTANCE` (0x4).
 const USER_ACCESS: u32 = (0x0012_0089 | 0x0012_0116) & !0x4;
 
 /// The pipe's DACL: full control for SYSTEM and administrators, read and write for each allowed user.
@@ -35,7 +36,7 @@ const USER_ACCESS: u32 = (0x0012_0089 | 0x0012_0116) & !0x4;
 pub fn sddl(allowed: &[String]) -> String {
     let mut sddl = String::from("D:P(A;;GA;;;SY)(A;;GA;;;BA)");
     for sid in allowed.iter().filter(|s| win::is_sid(s)) {
-        sddl.push_str(&format!("(A;;0x{USER_ACCESS:x};;;{sid})"));
+        let _ = write!(sddl, "(A;;0x{USER_ACCESS:x};;;{sid})");
     }
     sddl
 }
@@ -53,7 +54,7 @@ impl Read for PipeIo<'_> {
         let len = buf.len().min(u32::MAX as usize);
         // SAFETY: the pipe is open as long as the borrowed `Handle`; it isn't opened for overlapped I/O, so the read is
         // over when the call returns; the buffer goes as a slice and `read` is a local.
-        match unsafe { ReadFile(self.0.0, Some(&mut buf[..len]), Some(&mut read), None) } {
+        match unsafe { ReadFile(self.0.0, Some(&mut buf[..len]), Some(&raw mut read), None) } {
             Ok(()) => Ok(read as usize),
             Err(e) if is_pipe_eof(&e) => Ok(0),
             Err(e) => Err(os_error(e)),
@@ -67,7 +68,7 @@ impl Write for PipeIo<'_> {
         let len = buf.len().min(1 << 30);
         // SAFETY: the pipe is open as long as the borrowed `Handle`; it isn't opened for overlapped I/O, so the write
         // is over when the call returns; the bytes go as a slice and `written` is a local.
-        unsafe { WriteFile(self.0.0, Some(&buf[..len]), Some(&mut written), None) }.map_err(os_error)?;
+        unsafe { WriteFile(self.0.0, Some(&buf[..len]), Some(&raw mut written), None) }.map_err(os_error)?;
         Ok(written as usize)
     }
 
@@ -110,7 +111,7 @@ fn instance_ex(name: &str, sd: &SecurityDescriptor, first: bool, overlapped: boo
             1 << 19,
             1 << 19,
             0,
-            Some(&attributes),
+            Some(&raw const attributes),
         )
     };
     if handle == INVALID_HANDLE_VALUE {
@@ -149,12 +150,12 @@ impl Read for OverlappedPipe<'_> {
         let _ = unsafe { ResetEvent(self.event.0) };
         // SAFETY: `ov` and `buf` outlive the read: when it is left pending, every path below waits for it to finish (or
         // cancels it and then waits) before either goes.
-        match unsafe { ReadFile(self.pipe.0, Some(&mut buf[..len]), None, Some(&mut ov)) } {
+        match unsafe { ReadFile(self.pipe.0, Some(&mut buf[..len]), None, Some(&raw mut ov)) } {
             Ok(()) => {
                 let mut transferred = 0u32;
                 // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only once
                 // the read is over; `transferred` is a local.
-                match unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) } {
+                match unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) } {
                     Ok(()) => Ok(transferred as usize),
                     Err(e) if is_pipe_eof(&e) => Ok(0),
                     Err(e) => Err(os_error(e)),
@@ -170,7 +171,7 @@ impl Read for OverlappedPipe<'_> {
                     let mut transferred = 0u32;
                     // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only
                     // once the read is over; `transferred` is a local.
-                    match unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) } {
+                    match unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) } {
                         Ok(()) => Ok(transferred as usize),
                         Err(e) if is_pipe_eof(&e) => Ok(0),
                         Err(e) => Err(os_error(e)),
@@ -181,8 +182,8 @@ impl Read for OverlappedPipe<'_> {
                     // SAFETY: the read is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns only
                     // once it is over (done or cancelled): after this nothing can write to `buf` or `ov`.
                     let res = unsafe {
-                        let _ = CancelIoEx(self.pipe.0, Some(&ov));
-                        GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true)
+                        let _ = CancelIoEx(self.pipe.0, Some(&raw const ov));
+                        GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true)
                     };
                     if wait.0 == WAIT_OBJECT_0.0 + 1 {
                         return Ok(0);
@@ -212,12 +213,13 @@ impl Write for OverlappedPipe<'_> {
         let _ = unsafe { ResetEvent(self.event.0) };
         // SAFETY: `ov` and `buf` outlive the write: when it is left pending, every path below waits for it to finish
         // (or cancels it and then waits) before either goes.
-        match unsafe { WriteFile(self.pipe.0, Some(&buf[..len]), None, Some(&mut ov)) } {
+        match unsafe { WriteFile(self.pipe.0, Some(&buf[..len]), None, Some(&raw mut ov)) } {
             Ok(()) => {
                 let mut transferred = 0u32;
                 // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only once
                 // the write is over; `transferred` is a local.
-                unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) }.map_err(os_error)?;
+                unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) }
+                    .map_err(os_error)?;
                 Ok(transferred as usize)
             }
             Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
@@ -231,15 +233,16 @@ impl Write for OverlappedPipe<'_> {
                     let mut transferred = 0u32;
                     // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only
                     // once the write is over; `transferred` is a local.
-                    unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) }.map_err(os_error)?;
+                    unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) }
+                        .map_err(os_error)?;
                     Ok(transferred as usize)
                 } else {
                     let mut transferred = 0u32;
                     // SAFETY: the write is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns
                     // only once it is over (done or cancelled): after this nothing can read `buf` or write `ov`.
                     let res = unsafe {
-                        let _ = CancelIoEx(self.pipe.0, Some(&ov));
-                        GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true)
+                        let _ = CancelIoEx(self.pipe.0, Some(&raw const ov));
+                        GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true)
                     };
                     if res.is_ok() && transferred > 0 {
                         return Ok(transferred as usize);
@@ -325,7 +328,7 @@ impl WorkerPool {
     }
 
     fn dispatch(self: &Arc<Self>, pipe: Handle) {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if state.closed {
             self.active.fetch_sub(1, Ordering::SeqCst);
             return;
@@ -348,7 +351,7 @@ impl WorkerPool {
                 .spawn(move || pool.worker_loop())
                 .is_err()
             {
-                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
                 state.total_workers = state.total_workers.saturating_sub(1);
                 self.cv.notify_all();
             }
@@ -357,18 +360,15 @@ impl WorkerPool {
 
     fn worker_loop(self: Arc<Self>) {
         win::high_qos();
-        let io_event = match manual_event() {
-            Ok(ev) => ev,
-            Err(_) => {
-                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-                state.total_workers = state.total_workers.saturating_sub(1);
-                self.cv.notify_all();
-                return;
-            }
+        let Ok(io_event) = manual_event() else {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            state.total_workers = state.total_workers.saturating_sub(1);
+            self.cv.notify_all();
+            return;
         };
         loop {
             let pipe = {
-                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
                 let mut waited = false;
                 loop {
                     if let Some(pipe) = state.queue.pop_front() {
@@ -381,7 +381,7 @@ impl WorkerPool {
                     let (next, timeout) = self
                         .cv
                         .wait_timeout(state, WORKER_IDLE_EXIT)
-                        .unwrap_or_else(|e| e.into_inner());
+                        .unwrap_or_else(PoisonError::into_inner);
                     state = next;
                     state.idle_workers -= 1;
                     waited = timeout.timed_out();
@@ -399,20 +399,20 @@ impl WorkerPool {
                     &self.active,
                     &self.engine,
                     self.updater.as_deref(),
-                )
+                );
             };
             // A panic only closes its own connection. If it ended this thread, `active` and `total_workers` would
             // stay too high. The service would then run out of connections, and `shutdown` would never return.
             self.engine.log.catch("answering a request", answer);
             self.active.fetch_sub(1, Ordering::SeqCst);
         }
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.total_workers = state.total_workers.saturating_sub(1);
         self.cv.notify_all();
     }
 
     fn shutdown(&self) {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.closed = true;
         // Drain queued connections that have not started yet.
         let dropped = state.queue.len();
@@ -424,13 +424,13 @@ impl WorkerPool {
         drop(
             self.cv
                 .wait_while(state, |s| s.total_workers > 0)
-                .unwrap_or_else(|e| e.into_inner()),
+                .unwrap_or_else(PoisonError::into_inner),
         );
     }
 }
 
 /// Serves `name` with the given DACL. Each connection gets an overlapped pipe instance, which takes
-/// FILE_CREATE_PIPE_INSTANCE: SYSTEM and administrators have it, users never do.
+/// `FILE_CREATE_PIPE_INSTANCE`: SYSTEM and administrators have it, users never do.
 pub(crate) fn serve_on(
     name: &str,
     engine: Arc<Engine>,
@@ -469,7 +469,7 @@ pub(crate) fn serve_on(
             let _ = unsafe { ResetEvent(connect_event.0) };
             // SAFETY: `next` is the open pipe instance, and `ov` outlives the connect: when it is left pending, both
             // paths below wait for it to finish (the second cancels it first) before `ov` goes.
-            let client = match unsafe { ConnectNamedPipe(next.0, Some(&mut ov)) } {
+            let client = match unsafe { ConnectNamedPipe(next.0, Some(&raw mut ov)) } {
                 Ok(()) => true,
                 Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => true,
                 Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
@@ -480,14 +480,14 @@ pub(crate) fn serve_on(
                         let mut transferred = 0u32;
                         // SAFETY: `ov` is the structure this connect was started with, and with `true` the call returns
                         // only once it is over; `transferred` is a local.
-                        unsafe { GetOverlappedResult(next.0, &ov, &mut transferred, true) }.is_ok()
+                        unsafe { GetOverlappedResult(next.0, &raw const ov, &raw mut transferred, true) }.is_ok()
                     } else {
                         // SAFETY: the connect is cancelled by its own `ov`, and with `true` `GetOverlappedResult`
                         // returns only once it is over: after this nothing can write to `ov`.
                         unsafe {
-                            let _ = CancelIoEx(next.0, Some(&ov));
+                            let _ = CancelIoEx(next.0, Some(&raw const ov));
                             let mut transferred = 0u32;
-                            let _ = GetOverlappedResult(next.0, &ov, &mut transferred, true);
+                            let _ = GetOverlappedResult(next.0, &raw const ov, &raw mut transferred, true);
                         }
                         break;
                     }
@@ -566,7 +566,7 @@ fn request_arrives(pipe: &Handle, limit: Duration) -> bool {
         let mut available = 0u32;
         // SAFETY: the pipe is open as long as the borrowed `Handle`; no bytes are read, and `available` is a local the
         // call writes.
-        if unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&mut available), None) }.is_err() {
+        if unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&raw mut available), None) }.is_err() {
             return false;
         }
         if available > 0 {
@@ -1174,6 +1174,7 @@ mod tests {
         use crate::update::tests::{EXE, KEY, SIGNED};
         use std::path::Path;
         use std::sync::Mutex;
+        static STARTED: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
         let me = win::current_user_sid().unwrap();
         let dacl = format!("{}(A;;GA;;;{me})", sddl(&[]));
         let trust = |_: &str| true;
@@ -1193,11 +1194,10 @@ mod tests {
         );
         server.stop();
 
-        static STARTED: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
-        fn finisher(exe: &Path) -> io::Result<()> {
+        let finisher: fn(&Path) -> io::Result<()> = |exe| {
             STARTED.lock().unwrap().push(exe.to_path_buf());
             Ok(())
-        }
+        };
         let updater = Arc::new(Updater::for_test(KEY, dir.clone(), finisher));
         let name = test_pipe("update");
         let server = serve_on(&name, Engine::with_tree('T', sample()), &dacl, Some(updater.clone())).unwrap();
@@ -1258,7 +1258,7 @@ mod tests {
         assert_eq!(hits.len(), 2);
 
         let marks = client::marks_in_ref(&pipe, r"T:\Users\me").unwrap();
-        assert!(marks.is_empty());
+        assert_eq!(marks, Vec::<crate::proto::MarkedChild>::new());
 
         let again = client::status_ref(&pipe).unwrap();
         assert_eq!(again.volumes[0].files, 2);

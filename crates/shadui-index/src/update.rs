@@ -391,7 +391,7 @@ mod installing {
                 Ok(())
             };
             let result = finish_in(&dir, || Err(io::Error::other("crashed")), start_again, &|_| {
-                notes.set(notes.get() + 1)
+                notes.set(notes.get() + 1);
             });
             assert!(result.is_err());
             assert_eq!(
