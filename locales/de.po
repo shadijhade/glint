@@ -9290,6 +9290,12 @@ msgid "Remove the connection"
 msgstr "Verbindung entfernen"
 
 #: crates/glint-ui/src/dialogs/remote.rs
+msgid "Couldn't take the secret out of Credential Manager"
+msgstr ""
+"Das Geheimnis konnte nicht aus der Anmeldeinformationsverwaltung entfernt "
+"werden"
+
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't keep the secret in Credential Manager"
 msgstr ""
 "Das Geheimnis konnte nicht in der Anmeldeinformationsverwaltung gespeichert "

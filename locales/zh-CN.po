@@ -8934,6 +8934,10 @@ msgid "Remove the connection"
 msgstr "移除连接"
 
 #: crates/glint-ui/src/dialogs/remote.rs
+msgid "Couldn't take the secret out of Credential Manager"
+msgstr "无法从凭据管理器中移除密钥"
+
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't keep the secret in Credential Manager"
 msgstr "无法将密钥保留在凭据管理器"
 

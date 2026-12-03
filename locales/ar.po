@@ -9458,6 +9458,10 @@ msgid "Remove the connection"
 msgstr "إزالة الاتصال"
 
 #: crates/glint-ui/src/dialogs/remote.rs
+msgid "Couldn't take the secret out of Credential Manager"
+msgstr "تعذر حذف البيانات السرية من إدارة بيانات الاعتماد"
+
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't keep the secret in Credential Manager"
 msgstr "تعذر حفظ البيانات السرية في إدارة بيانات الاعتماد"
 

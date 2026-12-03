@@ -59,9 +59,28 @@ pub fn remote_secret_set(id: &str, secret: &str) -> Result<(), WindowsError> {
     Ok(())
 }
 
-pub fn remote_secret_delete(id: &str) {
-    let _ = secrets::delete(id);
+/// Forgets a connection's password: takes it out of Credential Manager. A connection that kept none is fine.
+///
+/// # Errors
+///
+/// When Credential Manager has the password and can't delete it.
+pub fn remote_secret_delete(id: &str) -> Result<(), WindowsError> {
+    let deleted = nothing_kept_is_fine(secrets::delete(id));
     smb::forget(&with_id(id));
+    deleted
+}
+
+/// A delete that found nothing to delete did what was asked of it.
+///
+/// # Errors
+///
+/// Any other error `deleted` holds.
+fn nothing_kept_is_fine(deleted: Result<(), WindowsError>) -> Result<(), WindowsError> {
+    use windows::Win32::Foundation::ERROR_NOT_FOUND;
+    match deleted {
+        Err(e) if e.code == ERROR_NOT_FOUND.to_hresult() => Ok(()),
+        other => other,
+    }
 }
 
 /// Whether a connection has a secret kept.
@@ -179,5 +198,24 @@ pub(crate) mod secrets {
     pub fn delete_target(target: &str) -> Result<(), WindowsError> {
         // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns.
         unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(WindowsError::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::{E_ACCESSDENIED, ERROR_NOT_FOUND};
+
+    #[test]
+    fn forgetting_a_password_that_was_never_kept_is_not_a_failure() {
+        let said = |code| {
+            nothing_kept_is_fine(Err(WindowsError {
+                code,
+                message: String::new(),
+            }))
+        };
+        assert!(said(ERROR_NOT_FOUND.to_hresult()).is_ok());
+        assert!(said(E_ACCESSDENIED).is_err());
+        assert!(nothing_kept_is_fine(Ok(())).is_ok());
     }
 }

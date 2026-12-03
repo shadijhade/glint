@@ -71,10 +71,7 @@ impl Backend for CoreBackend {
     }
 
     fn secret_delete(&self, id: String) -> Fut<()> {
-        core_bridge::call(async move {
-            glint_core::remote::remote_secret_delete(&id);
-            Ok(())
-        })
+        core_bridge::call(async move { glint_core::remote::remote_secret_delete(&id).map_err(|e| e.to_string()) })
     }
 }
 
@@ -189,8 +186,15 @@ pub fn remove_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>,
 fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, remote: RemoteConnection, then: Then) {
     window
         .spawn(cx, async move |cx| {
-            let _ = backend.secret_delete(remote.id.clone()).await;
+            let forgotten = backend.secret_delete(remote.id.clone()).await;
             let _ = cx.update(|window, cx| {
+                // The connection goes all the same. Its secret is still in Credential Manager, which the person is told.
+                if let Err(why) = forgotten {
+                    window.push_notification(
+                        Notification::warning(why).title(t!("Couldn't take the secret out of Credential Manager")),
+                        cx,
+                    );
+                }
                 persistence::update_app(cx, |app| app.remove_remote(&remote.id));
                 // Core signs out of a share whose connection went (remote/smb.rs).
                 push_to_core(cx);
@@ -961,7 +965,14 @@ mod tests {
 
         fn secret_delete(&self, id: String) -> Fut<()> {
             self.log(format!("secret-delete {id}"));
-            Box::pin(async { Ok(()) })
+            let fails = self.0.lock().unwrap().secret_fails;
+            Box::pin(async move {
+                if fails {
+                    Err("Credential Manager said no".into())
+                } else {
+                    Ok(())
+                }
+            })
         }
     }
 
@@ -1300,6 +1311,20 @@ mod tests {
         assert_eq!(fake.calls(), ["secret-delete nas"]);
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the form closed with it"));
+    }
+
+    #[gpui_kit::test]
+    fn a_secret_that_cannot_be_forgotten_is_said_and_the_connection_still_goes(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx, vec![saved("nas", "NAS", r"\\nas\photos")]);
+        let fake = Fake::new();
+        fake.with(|l| l.secret_fails = true);
+        let backend: Arc<dyn Backend> = fake.clone();
+        visual.update(|window, cx| remove_with(window, cx, backend, "nas", Rc::new(|_, _| {})));
+        click(&mut visual, "confirm-ok");
+        settle(&mut visual, "the removal", |cx| stored(cx).is_empty());
+        assert_eq!(fake.calls(), ["secret-delete nas"]);
+        assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), 1);
     }
 
     #[gpui_kit::test]
