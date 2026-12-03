@@ -6,9 +6,9 @@
 
 use crate::archive;
 use crate::checksums::hex;
-use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use crate::host::{State, identifier};
 use crate::proc::{self, Lanes, Origin};
 use glint_model::num::{nearest_f64, saturating_u64};
 use sha2::{Digest, Sha256};
@@ -1287,15 +1287,6 @@ fn reason(error: &Error) -> String {
 /// Glint's local data folder (LOCALAPPDATA\<identifier>), known before the app is (startup.rs).
 pub(crate) fn local_data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()))
-}
-
-/// The app's identifier, as its local data folder is named.
-fn identifier() -> String {
-    // A build with a config overlay (`tauri build --config`, a test copy's own identifier) has it here.
-    option_env!("TAURI_CONFIG")
-        .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
-        .and_then(|c| c["identifier"].as_str().map(str::to_string))
-        .unwrap_or_else(|| crate::host::identifier().to_string())
 }
 
 /// Installs one for `tools install`, and what to say once it's done. One that stops making progress for
