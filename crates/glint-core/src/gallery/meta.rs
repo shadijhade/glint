@@ -198,18 +198,13 @@ fn old_geo_in(dir: &Path) -> PathBuf {
     dir.join("gallery-geo.json")
 }
 
-/// Writes the records so that a reader never sees half a file: to a temp file beside it, then renamed over it.
+/// Writes the records so that a reader never sees half a file: to a temp file beside it, then swapped in.
 ///
 /// # Errors
 ///
-/// When the temp file can't be written or renamed over `file`.
+/// When the temp file can't be written or swapped in for `file`.
 pub fn save_to(file: &Path, records: &Records) -> std::io::Result<()> {
-    let bytes = encode(records);
-    let temp = file.with_extension("bin.tmp");
-    std::fs::write(&temp, bytes)?;
-    std::fs::rename(&temp, file).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temp);
-    })
+    crate::replace_contents(file, &encode(records))
 }
 
 /// What `gallery-dates.json` held: path, size, modified, taken.
@@ -672,7 +667,7 @@ pub(crate) mod tests {
         let (again, imported) = load(&dir);
         assert!(!imported);
         assert_eq!(again, records);
-        assert!(!dir.join("gallery-meta.bin.tmp").exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
