@@ -262,30 +262,12 @@ fn export_in(
     let count = found.len() as u64;
 
     let bytes = encode(format, found, labels);
-    put(to, &bytes, stop)?;
-    Ok(count)
-}
-
-/// Writes `bytes` whole or not at all: to a temporary file beside `to` that then takes its name.
-///
-/// # Errors
-///
-/// `Error::Stopped` when `stop` is set, or an I/O error when `to` can't be written.
-fn put(to: &Path, bytes: &[u8], stop: &AtomicBool) -> Result<(), Error> {
-    let tmp = to.with_file_name(format!(
-        "{}.glint-tmp",
-        to.file_name().unwrap_or_default().to_string_lossy()
-    ));
-    let done = std::fs::write(&tmp, bytes).map_err(Error::from).and_then(|()| {
-        if stop.load(Ordering::Relaxed) {
-            return Err(Error::Stopped);
-        }
-        Ok(std::fs::rename(&tmp, to)?)
-    });
-    if done.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+    if stopped() {
+        return Err(Error::Stopped);
     }
-    done
+    // Whole or not at all: to a temporary file beside `to` that then takes its name.
+    crate::replace_contents(to, &bytes)?;
+    Ok(count)
 }
 
 #[cfg(test)]
@@ -362,6 +344,14 @@ mod tests {
         export_in(root, to, format, labels, &AtomicBool::new(false), w).map_err(|e| e.to_string())
     }
 
+    /// Whether a write left its temporary file in `dir`.
+    fn temp_in(dir: &Path) -> bool {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().ends_with(".glint-tmp"))
+    }
+
     fn two_labels() -> Vec<Label> {
         default_labels()
             .into_iter()
@@ -397,7 +387,9 @@ mod tests {
         let got: Vec<(&str, Marks)> = read.lines.iter().map(|l| (l.name.as_str(), l.marks.clone())).collect();
         let want: Vec<(&str, Marks)> = items.iter().map(|(n, m)| (*n, m.clone())).collect();
         assert_eq!(got, want);
-        assert!(!root.join("all.glint-marks.jsonl.glint-tmp").exists());
+        // A second export replaces the first.
+        assert_eq!(run(&root, &to, Format::Glint, &labels, &w), Ok(4));
+        assert!(!temp_in(&root));
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out);
     }
@@ -490,7 +482,7 @@ mod tests {
         let to = root.join("e.jsonl");
         let got = export_in(&root, &to, Format::Glint, &[], &stop, &w);
         assert!(matches!(got, Err(Error::Stopped)), "{got:?}");
-        assert!(!to.exists() && !root.join("e.jsonl.glint-tmp").exists());
+        assert!(!to.exists() && !temp_in(&root));
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out);
