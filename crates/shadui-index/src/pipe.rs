@@ -48,6 +48,18 @@ fn is_pipe_eof(e: &windows::core::Error) -> bool {
     e.code() == ERROR_BROKEN_PIPE.to_hresult() || e.code() == ERROR_PIPE_NOT_CONNECTED.to_hresult()
 }
 
+/// Whether a write failed because the client closed its end.
+fn client_closed(e: &io::Error) -> bool {
+    [ERROR_NO_DATA, ERROR_BROKEN_PIPE]
+        .iter()
+        .any(|code| e.raw_os_error() == Some(code.0.cast_signed()))
+}
+
+/// `limit` in milliseconds as a wait takes it, never as long as `INFINITE` (`u32::MAX`).
+fn wait_ms(limit: Duration) -> u32 {
+    u32::try_from(limit.as_millis()).map_or(u32::MAX - 1, |ms| ms.min(u32::MAX - 1))
+}
+
 impl Read for PipeIo<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut read = 0;
@@ -164,7 +176,7 @@ impl Read for OverlappedPipe<'_> {
             Err(e) if is_pipe_eof(&e) => Ok(0),
             Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
                 let handles = [self.event.0, self.stop.0];
-                let timeout_ms = self.read_timeout.as_millis().min(u32::MAX as u128 - 1) as u32;
+                let timeout_ms = wait_ms(self.read_timeout);
                 // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
@@ -226,7 +238,7 @@ impl Write for OverlappedPipe<'_> {
                 // The stop too: `Server::stop` waits for the workers, and a client that stopped reading
                 // mustn't hold it up for the whole timeout.
                 let handles = [self.event.0, self.stop.0];
-                let timeout_ms = self.write_timeout.as_millis().min(u32::MAX as u128 - 1) as u32;
+                let timeout_ms = wait_ms(self.write_timeout);
                 // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
@@ -596,7 +608,7 @@ fn receive_update(
     if RECEIVING.swap(true, Ordering::SeqCst) {
         return Err(UpdateError::AnotherArriving);
     }
-    let mut exe = vec![0u8; size as usize];
+    let mut exe = vec![0u8; crate::num::usize_from_u64(size)];
     let arrived = io.read_exact(&mut exe).map_err(UpdateError::CutShort);
     RECEIVING.store(false, Ordering::SeqCst);
     arrived?;
@@ -631,7 +643,7 @@ impl ClientGone {
         if self.gone.load(Ordering::Relaxed) {
             return true;
         }
-        let now = self.began.elapsed().as_micros() as u64;
+        let now = u64::try_from(self.began.elapsed().as_micros()).unwrap_or(u64::MAX);
         let asked = self.asked.load(Ordering::Relaxed);
         if now.saturating_sub(asked) < Self::EVERY_US
             || self
@@ -752,10 +764,7 @@ fn answer_connection(
         handled += 1;
         match result {
             Ok(()) => {}
-            Err(e)
-                if e.raw_os_error() == Some(ERROR_NO_DATA.0 as i32)
-                    || e.raw_os_error() == Some(ERROR_BROKEN_PIPE.0 as i32) =>
-            {
+            Err(e) if client_closed(&e) => {
                 break;
             }
             Err(e) => {
@@ -1149,7 +1158,8 @@ mod tests {
         let pipe = client::connect_to(&name, &trust).unwrap();
         let mut io = PipeIo(&pipe);
         let unknown = br#"{"op":"listAll"}"#;
-        io.write_all(&(unknown.len() as u32).to_le_bytes()).unwrap();
+        io.write_all(&u32::try_from(unknown.len()).unwrap().to_le_bytes())
+            .unwrap();
         io.write_all(unknown).unwrap();
         assert!(proto::read_frame(&mut io, proto::MAX_FRAME).unwrap().is_none());
         server.stop();

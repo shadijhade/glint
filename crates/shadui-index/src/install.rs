@@ -69,7 +69,7 @@ impl StepError {
     /// Back from an exit code.
     pub fn from_exit_code(code: u32) -> Self {
         let steps = [Step::NotElevated, Step::Copy, Step::Register, Step::Start, Step::Remove];
-        let error = (code & 0xFFFF) as i32;
+        let error = (code & 0xFFFF).cast_signed();
         StepError {
             step: steps
                 .into_iter()
@@ -277,7 +277,7 @@ fn start(service: &Sc) -> io::Result<()> {
 
 fn installed_service() -> io::Result<Sc> {
     let manager = open_manager()?;
-    open_service(&manager)?.ok_or_else(|| io::Error::from_raw_os_error(ERROR_SERVICE_DOES_NOT_EXIST.0 as i32))
+    open_service(&manager)?.ok_or_else(|| io::Error::from_raw_os_error(ERROR_SERVICE_DOES_NOT_EXIST.0.cast_signed()))
 }
 
 /// For `finish-update` (update.rs): once the service's old process (`pid`) has stopped, starts the
@@ -351,7 +351,7 @@ fn configure(service: &Sc) -> io::Result<()> {
     ];
     let failure = SERVICE_FAILURE_ACTIONSW {
         dwResetPeriod: 86_400,
-        cActions: actions.len() as u32,
+        cActions: u32::try_from(actions.len()).unwrap_or(u32::MAX),
         lpsaActions: actions.as_mut_ptr(),
         ..Default::default()
     };
@@ -477,7 +477,7 @@ mod tests {
                 .starts_with("Couldn't copy the service to Program Files: ")
         );
         for failed in [failed, StepError::new(Step::Remove, io::Error::from_raw_os_error(2))] {
-            let back = StepError::from_exit_code(failed.exit_code() as u32);
+            let back = StepError::from_exit_code(failed.exit_code().cast_unsigned());
             assert_eq!(back.to_string(), failed.to_string());
         }
         // Without a Windows error, the step alone; a code of no step (a crash's) says only that.

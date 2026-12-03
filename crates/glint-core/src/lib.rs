@@ -698,7 +698,7 @@ pub fn package_family() -> Option<&'static str> {
     FAMILY
         .get_or_init(|| {
             let mut name = [0u16; 256];
-            let mut len = name.len() as u32;
+            let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
             // APPMODEL_ERROR_NO_PACKAGE when it isn't one.
             // SAFETY: `name` is 256 units long and `len` says so.
             (unsafe { GetCurrentPackageFamilyName(&raw mut len, Some(windows::core::PWSTR(name.as_mut_ptr()))) }

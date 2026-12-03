@@ -199,7 +199,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     });
     let exit = match result {
         Ok(()) => 0,
-        Err(e) => e.raw_os_error().unwrap_or(1) as u32,
+        Err(e) => e.raw_os_error().map_or(1, i32::cast_unsigned),
     };
     if remove.load(Ordering::SeqCst) {
         report(status, SERVICE_STOP_PENDING, 0, 30_000);

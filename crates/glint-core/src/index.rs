@@ -130,7 +130,7 @@ pub async fn index_history(query: String, since: f64, max: u32) -> Result<Histor
     spawn_blocking(move || {
         match history(&HistoryRequest {
             query,
-            since: since as i64,
+            since: glint_model::num::saturating_i64(since),
             max,
         }) {
             Ok(answer) => Ok(answer),

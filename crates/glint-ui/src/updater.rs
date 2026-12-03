@@ -819,7 +819,7 @@ fn other_glints() -> bool {
             return false;
         };
         let mut entry = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            dwSize: glint_model::num::size_u32::<PROCESSENTRY32W>(),
             ..Default::default()
         };
         let mut found = false;
@@ -849,7 +849,7 @@ fn runs(pid: u32, exe: &Path) -> bool {
     };
     use windows::core::PWSTR;
     let mut buffer = [0u16; 1024];
-    let mut len = buffer.len() as u32;
+    let mut len = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
     // SAFETY: the handle is opened and closed here; the buffer and its length outlive the call.
     let read = unsafe {
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
@@ -2051,7 +2051,7 @@ struct Target {
     file: Option<std::fs::File>,
     received: u64,
     total: Option<u64>,
-    last_step: Option<u8>,
+    last_step: Option<u64>,
 }
 
 impl Target {
@@ -2117,7 +2117,7 @@ impl Target {
     /// hundred redraws for the whole download.
     fn report(&mut self, progress: &async_channel::Sender<(u64, Option<u64>)>) {
         let now = self.total.map(|total| percent(self.received, total));
-        let step = now.or(Some((self.received >> 20) as u8));
+        let step = now.map(u64::from).or(Some(self.received >> 20));
         if step != self.last_step {
             self.last_step = step;
             let _ = progress.try_send((self.received, self.total));
@@ -2756,8 +2756,9 @@ pub(crate) mod tests {
             lock(&self.froms).push(from);
             let payload = lock(&self.payload).clone();
             let error = lock(&self.download_error).clone();
-            let start = if *lock(&self.ranges) && (from as usize) < payload.len() {
-                from as usize
+            let resume = glint_model::num::usize_from_u64(from);
+            let start = if *lock(&self.ranges) && resume < payload.len() {
+                resume
             } else {
                 0
             };
