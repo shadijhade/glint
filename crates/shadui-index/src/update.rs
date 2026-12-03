@@ -31,6 +31,7 @@ pub const MAX_SIZE: u64 = 16 << 20;
 const UPDATE_PUBKEY: &str = include_str!("../update-pubkey.txt");
 
 /// The public half of the update key; None in a build without one, which never updates itself.
+#[must_use]
 pub fn update_key() -> Option<String> {
     let key = UPDATE_PUBKEY.trim();
     (!key.is_empty()).then(|| key.to_string())
@@ -116,6 +117,7 @@ pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, UpdateEr
 
 /// Whether `version` is later than `than`, both of them releases (`0.10.0`, no pre-release or build part); false
 /// when either isn't.
+#[must_use]
 pub fn newer(version: &str, than: &str) -> bool {
     let release = |text| {
         let version = semver::Version::parse(text).ok()?;
@@ -176,6 +178,7 @@ mod installing {
 
     impl Updater {
         /// For the service installed in `dir`, trusting the update key it was built with.
+        #[must_use]
         pub fn new(dir: PathBuf, stop: Arc<Stop>) -> Updater {
             Updater {
                 key: super::update_key(),

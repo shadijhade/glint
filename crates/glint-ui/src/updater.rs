@@ -227,6 +227,7 @@ pub fn parse_manifest(text: &str) -> Result<Release, String> {
 
 /// What the notes say when they are words: the manifest's `notes` is usually just the release page's address,
 /// which "What's new" opens, so an address isn't shown as text.
+#[must_use]
 pub fn notes_text(notes: &str) -> Option<&str> {
     let notes = notes.trim();
     (!notes.is_empty() && !notes.starts_with("http://") && !notes.starts_with("https://")).then_some(notes)
@@ -320,6 +321,7 @@ pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Res
 
 /// Whether a failure reads as "no network" (`/fetch|network|sending request|dns|timed? ?out|connect/i`), which
 /// is said plainly instead of in the library's words.
+#[must_use]
 pub fn looks_offline(error: &str) -> bool {
     let error = error.to_lowercase();
     [
@@ -737,6 +739,7 @@ pub enum Relaunch {
 /// The setup program's command line for `relaunch`: passive (`/P`, a progress bar) or silent (`/S`), as an update
 /// (`/UPDATE`, which hooks.nsh and the installer template treat as "keep everything"), then `/R /ARGS …` when Glint
 /// starts again. The spelling and order are the Tauri plugin's, which the installer template reads.
+#[must_use]
 pub fn installer_parameters(relaunch: Relaunch) -> Vec<u16> {
     match relaunch {
         Relaunch::Window => command_line("/P", Some(&[])),
@@ -941,6 +944,7 @@ pub enum Policy {
 
 impl Policy {
     /// This copy's policy: the Store's first, then debug builds, then by how it was installed.
+    #[must_use]
     pub fn detect() -> Policy {
         if glint_core::store_copy() {
             Policy::Store
@@ -960,6 +964,7 @@ impl Policy {
     }
 
     /// Whether this copy installs an update itself (the setup program, or Scoop for it).
+    #[must_use]
     pub fn installs(self) -> bool {
         matches!(self, Policy::SelfUpdating | Policy::Scoop)
     }
@@ -999,6 +1004,7 @@ pub enum Install {
 
 impl Install {
     /// Whether the Update button spins: work is going on.
+    #[must_use]
     pub fn working(&self) -> bool {
         matches!(
             self,
@@ -1007,6 +1013,7 @@ impl Install {
     }
 
     /// The percent downloaded, when the total is known.
+    #[must_use]
     pub fn percent(&self) -> Option<u8> {
         match self {
             Install::Downloading { received, total } => total.map(|total| percent(*received, total)),
@@ -1275,46 +1282,55 @@ impl Updater {
     }
 
     /// The newer version, once one is found.
+    #[must_use]
     pub fn available(&self) -> Option<&Available> {
         self.available.as_ref()
     }
 
     /// How the last check went.
+    #[must_use]
     pub fn status(&self) -> &Status {
         &self.status
     }
 
     /// How far installing has got.
+    #[must_use]
     pub fn install_state(&self) -> &Install {
         &self.install
     }
 
     /// Why the last install failed.
+    #[must_use]
     pub fn install_error(&self) -> Option<&str> {
         self.install_error.as_deref()
     }
 
     /// How this copy updates.
+    #[must_use]
     pub fn policy(&self) -> Policy {
         self.config.policy
     }
 
     /// The setup program waiting to be run, once downloaded and checked.
+    #[must_use]
     pub fn downloaded(&self) -> Option<&Path> {
         self.ready.as_deref()
     }
 
     /// Whether updates install by themselves.
+    #[must_use]
     pub fn auto(&self) -> bool {
         self.auto
     }
 
     /// When Glint last looked, by the wall clock.
+    #[must_use]
     pub fn last_checked(&self) -> Option<SystemTime> {
         self.last_check
     }
 
     /// Whether the download going on is one Glint started by itself (nothing to do until it is in).
+    #[must_use]
     pub fn fetching_quietly(&self) -> bool {
         self.fetch.quiet && self.install.working()
     }
@@ -2358,6 +2374,7 @@ pub fn init(cx: &mut App, source: Arc<dyn Source>, hooks: Hooks, started_in_tray
 /// `GLINT_UPDATE_DRY_RUN=<version>`, in a debug build only: the updater behaves as the setup program's copy of
 /// that version (the real feed, download, signature check, notices and quitting), but starts nothing, saying on
 /// stderr what it would have run. For seeing the whole update in a dev build without touching an installed Glint.
+#[must_use]
 pub fn dry_run() -> Option<String> {
     if !cfg!(debug_assertions) {
         return None;
