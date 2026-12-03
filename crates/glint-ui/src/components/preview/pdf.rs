@@ -210,12 +210,8 @@ impl PdfEngine for WindowsPdf {
     fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
         use windows::Data::Pdf::PdfDocument;
         use windows::Storage::StorageFile;
-        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
         use windows::core::HSTRING;
-        // SAFETY: a plain COM call on this thread; it fails harmlessly when the thread is already initialized.
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
+        glint_core::com::mta();
         match looks_like_pdf(path) {
             Ok(true) => {}
             Ok(false) => return Err(OpenError::NotPdf),

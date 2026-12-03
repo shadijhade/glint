@@ -38,8 +38,8 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, DeleteObject, FillRect, HDC};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::Com::{
-    CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoCancelCall,
-    CoCreateInstance, CoEnableCallCancellation, CoInitializeEx, IBindCtx, IStream, STGM_READ, STGM_SHARE_DENY_NONE,
+    CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoCreateInstance,
+    CoEnableCallCancellation, CoInitializeEx, IBindCtx, IStream, STGM_READ, STGM_SHARE_DENY_NONE,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::IObjectWithSite;
@@ -421,10 +421,7 @@ fn ui_ready() {
 
 /// Cancels a call into a handler that hangs, so the UI thread comes back.
 fn watchdog(thread: u32) {
-    // SAFETY: COM setup on the watchdog's own thread.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
+    glint_core::com::mta();
     loop {
         std::thread::sleep(Duration::from_secs(1));
         let since = BUSY.load(Ordering::Relaxed);
@@ -983,7 +980,7 @@ unsafe fn preview(clsid: &GUID, path: &str, host: HWND, inside: RECT, dark: bool
             handler.cast::<IInitializeWithItem>()?.Initialize(&item, STGM_READ.0)?;
         }
         if let Ok(site) = handler.cast::<IObjectWithSite>() {
-            site.SetSite(&ComObject::new(Frame).to_interface::<IPreviewHandlerFrame>())?;
+            site.SetSite(&*ComObject::new(Frame).as_interface::<IPreviewHandlerFrame>())?;
         }
         if let (true, Ok(visuals)) = (dark, handler.cast::<IPreviewHandlerVisuals>()) {
             let _ = visuals.SetBackgroundColor(COLORREF(0x001C_1C1C));

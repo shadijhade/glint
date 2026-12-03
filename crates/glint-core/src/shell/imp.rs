@@ -506,7 +506,7 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
             fo.SetOwnerWindow(hwnd(owner))?;
         }
         let track = ComObject::new(Track::default());
-        let cookie = fo.Advise(&track.to_interface::<IFileOperationProgressSink>())?;
+        let cookie = fo.Advise(&*track.as_interface::<IFileOperationProgressSink>())?;
         // The items asked for: the engine reports what's inside folders too.
         let asked: Vec<String> = match &op {
             FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
@@ -1677,16 +1677,11 @@ pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     };
     use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
     use windows::Storage::{FileAccessMode, StorageFile};
-    use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
     let bytes = std::thread::scope(|scope| {
         scope
             .spawn(|| -> Result<Vec<u8>, Error> {
-                // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
-                // multithreaded apartment the calls below need.
-                unsafe {
-                    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-                }
+                crate::com::mta();
                 let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
                 let in_stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
                 let decoder = BitmapDecoder::CreateAsync(&in_stream)?.join()?;

@@ -66,9 +66,7 @@ mod imp {
     use windows::Win32::Storage::Vss::{
         IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP, VssSnapshotMgmt,
     };
-    use windows::Win32::System::Com::{
-        CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
-    };
+    use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
     use windows::core::{GUID, PCWSTR, PWSTR};
 
     /// Windows' own shadow copy provider: System Restore's, File History's and most backups'.
@@ -102,16 +100,11 @@ mod imp {
     ///
     /// `NotAdministrator` when the caller isn't one, and `Vss` when VSS fails to list the copies.
     pub fn list() -> Result<Vec<Snapshot>, ListError> {
-        // SAFETY: COM is initialized on this thread before `query` (where the thread has it already in another mode,
-        // the call fails and COM is there all the same), and uninitialized after it only if this call succeeded.
-        unsafe {
-            let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-            let result = query();
-            if com {
-                CoUninitialize();
-            }
-            result
-        }
+        // It fails only when COM can't start at all, and then `query` says so itself.
+        let _ = windows::core::init_mta();
+        // SAFETY: the process's multithreaded apartment exists, and a thread that joined no apartment of its own is in
+        // it; a thread in another one has COM all the same.
+        unsafe { query() }
     }
 
     /// Every volume's shadow copies, as VSS lists them.

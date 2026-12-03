@@ -47,7 +47,6 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::core::{BOOL, BSTR, Interface, PCWSTR, create_instance};
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{mf_create_attributes, mf_create_dxgi_device_manager, mf_create_file, mf_shutdown, mf_startup};
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 /// How often the time is told to the view while playing.
 const TIME_EVERY: Duration = Duration::from_millis(50);
@@ -138,10 +137,10 @@ impl Link {
 
 /// The thread: apartment, Media Foundation, the session, and all of it taken down again.
 fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
-    // SAFETY: COM and Media Foundation are started and stopped on this thread alone, and every object made in
-    // between is dropped (the session's `Drop` shuts the engine down) before they are stopped.
+    glint_core::com::mta();
+    // SAFETY: Media Foundation is started and stopped on this thread alone, and every object made in between is
+    // dropped (the session's `Drop` shuts the engine down) before it is stopped.
     unsafe {
-        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         match mf_startup(MF_VERSION, MFSTARTUP_FULL) {
             Ok(()) => {
                 match Session::open(path, kind, callbacks, link) {
@@ -151,9 +150,6 @@ fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, li
                 let _ = mf_shutdown();
             }
             Err(e) => link.emit(Event::Failed(format!("Media Foundation didn't start: {}", e.message()))),
-        }
-        if com {
-            CoUninitialize();
         }
     }
 }

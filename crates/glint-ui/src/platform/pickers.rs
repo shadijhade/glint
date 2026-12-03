@@ -31,7 +31,7 @@ use crate::core_bridge;
 use std::future::Future;
 use std::pin::Pin;
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
@@ -228,14 +228,13 @@ pub fn pick(request: Request) -> Fut<Result<Vec<String>, String>> {
 ///
 /// The message of the COM error when the picker can't be made or shown.
 fn show(request: &Request) -> Result<Vec<String>, String> {
-    // SAFETY: COM calls on the UI thread, which GPUI has already put in a single-threaded apartment (a second
-    // CoInitializeEx with the same mode is harmless; a different mode is reported and ignored). The owner is a
-    // window handle that may be stale, which the dialog tolerates by showing unowned. Every string handed to
-    // COM outlives the call, and the ones COM gives back are freed once.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        run(request).map_err(|error| error.message())
-    }
+    // GPUI has already put the UI thread in a single-threaded apartment; joining it again is harmless, and a
+    // different mode is reported and ignored.
+    let _apartment = windows::core::init_sta();
+    // SAFETY: COM calls on the UI thread, in a single-threaded apartment. The owner is a window handle that may be
+    // stale, which the dialog tolerates by showing unowned. Every string handed to COM outlives the call, and the
+    // ones COM gives back are freed once.
+    unsafe { run(request) }.map_err(|error| error.message())
 }
 
 /// # Errors

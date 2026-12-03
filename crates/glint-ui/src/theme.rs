@@ -548,11 +548,9 @@ fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Resul
 /// Any error from creating the UI settings or from reading one of its colors.
 pub fn read_windows_accent() -> Result<WindowsAccent, String> {
     use windows::UI::ViewManagement::UISettings;
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-    // WinRT on a thread of the pool: in the process's multithreaded apartment. It may already be initialised
-    // in another mode on this thread; either way WinRT works, so the result is ignored.
-    // SAFETY: plain COM initialisation of the calling thread, balanced by the thread ending.
-    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    // WinRT on a thread of the pool: in the process's multithreaded apartment. A thread already in another
+    // apartment stays in it; either way WinRT works.
+    glint_core::com::mta();
     let settings = UISettings::new().map_err(|e| e.to_string())?;
     read_accent_from(&settings)
 }
@@ -564,9 +562,7 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
     std::thread::spawn(move || {
         use windows::Foundation::TypedEventHandler;
         use windows::UI::ViewManagement::UISettings;
-        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-        // SAFETY: plain COM initialisation of this thread.
-        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        glint_core::com::mta();
         let Ok(settings) = UISettings::new() else { return };
         if let Ok(accent) = read_accent_from(&settings) {
             let _ = changed.try_send(accent);

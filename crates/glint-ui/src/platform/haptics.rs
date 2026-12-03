@@ -89,7 +89,6 @@ mod win {
         KnownSimpleHapticsControllerWaveforms, SimpleHapticsController, SimpleHapticsControllerFeedback,
         VibrationDevice,
     };
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
     fn resolve_waveform_id(kind: WaveformKind) -> Option<u16> {
         match kind {
@@ -141,10 +140,7 @@ mod win {
     }
 
     pub(super) fn worker(rx: &Receiver<HapticCue>) {
-        // SAFETY: Initialize WinRT MTA apartment once on this dedicated background haptics thread.
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
+        glint_core::com::mta();
         let controller = probe_controller();
         let supported: Vec<SimpleHapticsControllerFeedback> = controller
             .as_ref()

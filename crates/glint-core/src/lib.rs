@@ -14,6 +14,7 @@ pub mod bench;
 pub mod cancel;
 pub mod checksums;
 pub mod cleanup;
+pub mod com;
 pub mod compare;
 pub mod crash;
 pub mod data_lens;

@@ -30,7 +30,7 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
 /// When Windows doesn't know one of the folders, or File Explorer can't open it and select the items.
 #[cfg(windows)]
 pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
-    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, IBindCtx};
+    use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{ILFindLastID, ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName};
     use windows::core::HSTRING;
@@ -59,8 +59,7 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
     if paths.is_empty() {
         return Ok(());
     }
-    // SAFETY: COM is set up for this blocking thread and torn down again if it was set up here.
-    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+    let _apartment = windows::core::init_sta();
     let mut failure = None;
     for (folder, items) in by_folder(paths) {
         let shown = (|| -> Result<(), String> {
@@ -82,10 +81,6 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
         if let Err(message) = shown {
             failure.get_or_insert(message);
         }
-    }
-    if initialized {
-        // SAFETY: pairs the successful CoInitializeEx above.
-        unsafe { CoUninitialize() };
     }
     failure.map_or(Ok(()), Err)
 }

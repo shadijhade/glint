@@ -15,7 +15,6 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::core::PCWSTR;
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{mf_create_media_type, mf_create_source_reader_from_url, mf_shutdown, mf_startup};
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 /// Recordings up to this size are decoded for their waveform (`MAX_BYTES`).
 pub const MAX_BYTES: u64 = 80 * 1024 * 1024;
@@ -105,22 +104,18 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
 ///
 /// When Media Foundation can't start, or `decode` fails.
 pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
-    // SAFETY: COM and Media Foundation are started and stopped here, on this thread, and every object made in
-    // between is dropped before they stop.
+    glint_core::com::mta();
+    // SAFETY: Media Foundation is started and stopped here, on this thread, and every object made in between is
+    // dropped before it stops.
     unsafe {
-        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let result = match mf_startup(MF_VERSION, MFSTARTUP_LITE) {
+        match mf_startup(MF_VERSION, MFSTARTUP_LITE) {
             Ok(()) => {
                 let result = decode(path);
                 let _ = mf_shutdown();
                 result
             }
             Err(e) => Err(e.message()),
-        };
-        if com {
-            CoUninitialize();
         }
-        result
     }
 }
 

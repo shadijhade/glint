@@ -43,16 +43,14 @@ pub fn in_mta() -> bool {
 /// What a lane's thread does first: COM (shortcuts and the PDF reader need it), and for the quiet lane the
 /// efficiency mode and background priority. Older Windows may refuse either: the answers are ignored.
 fn begin_thread(lane: Lane) {
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::Win32::System::Threading::{
         GetCurrentThread, SetThreadInformation, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
         THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
         THREAD_POWER_THROTTLING_STATE, ThreadPowerThrottling,
     };
 
-    // SAFETY: plain COM initialisation of the calling thread, which is rayon's own.
-    let initialised = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
-    IN_MTA.with(|flag| flag.set(initialised));
+    crate::com::mta();
+    IN_MTA.with(|flag| flag.set(true));
     if lane == Lane::Quiet {
         // SAFETY: the handle is this thread's own pseudo-handle, and the struct outlives the call.
         unsafe {

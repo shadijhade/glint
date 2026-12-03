@@ -956,16 +956,11 @@ pub(crate) mod win {
         use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat};
         use windows::Storage::StorageFile;
         use windows::Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream};
-        use windows::Win32::System::Com::COINIT_MULTITHREADED;
         let path = HSTRING::from(path.as_os_str());
         std::thread::scope(|scope| {
             scope
                 .spawn(|| -> windows::core::Result<Pixels> {
-                    // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
-                    // multithreaded apartment the WinRT calls below need.
-                    unsafe {
-                        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-                    }
+                    crate::com::mta();
                     let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
                     let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
                     let page = document.GetPage(0)?;

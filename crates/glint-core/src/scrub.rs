@@ -52,19 +52,15 @@ pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<Video
 fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     use crate::mfapi::{mf_shutdown, mf_startup};
     use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE};
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
-    // SAFETY: COM and Media Foundation are started here and stopped below on every way out, on this one thread, where
+    crate::com::mta();
+    // SAFETY: Media Foundation is started here and stopped below on every way out, on this one thread, where
     // `read_video` makes and uses every interface.
     unsafe {
-        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         crate::mfapi::keep_started();
         mf_startup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
         let result = read_video(path, count, width);
         let _ = mf_shutdown();
-        if com {
-            CoUninitialize();
-        }
         result
     }
 }

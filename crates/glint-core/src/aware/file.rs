@@ -178,7 +178,6 @@ pub fn text(path: &Path, stop: &AtomicBool) -> Option<Text> {
 /// lane that couldn't be made, a test) gets a scoped thread of its own, as ocr.rs does.
 #[must_use]
 pub fn pages(path: &Path) -> Option<u32> {
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::core::HSTRING;
 
     let path = HSTRING::from(path);
@@ -188,10 +187,7 @@ pub fn pages(path: &Path) -> Option<u32> {
         std::thread::scope(|scope| {
             scope
                 .spawn(|| {
-                    // SAFETY: plain COM initialisation of this scoped thread.
-                    unsafe {
-                        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-                    }
+                    crate::com::mta();
                     count_pages(&path)
                 })
                 .join()

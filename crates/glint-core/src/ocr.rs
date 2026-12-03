@@ -8,7 +8,6 @@ use crate::shell::WindowsError;
 use glint_model::num::saturating_u32;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_FAIL;
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::HSTRING;
 
 /// Why the text in a picture couldn't be read.
@@ -43,11 +42,7 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
     let read = std::thread::scope(|scope| {
         scope
             .spawn(|| -> windows::core::Result<Option<Vec<String>>> {
-                // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
-                // multithreaded apartment the WinRT calls below need.
-                unsafe {
-                    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-                }
+                crate::com::mta();
                 let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() else {
                     return Ok(None);
                 };
