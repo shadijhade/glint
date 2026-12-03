@@ -40,6 +40,10 @@ pub fn store_package() -> Option<String> {
 
 /// A copy of Glint that isn't the Store's uses the service: it stays when the Store's copy goes. True
 /// if the Store's copy had installed it.
+///
+/// # Errors
+///
+/// When the service's registry key can't be opened for writing, or its value can't be deleted.
 pub fn claim() -> io::Result<bool> {
     win::Key::create(&parameters_key(), true)?.delete(store::VALUE)
 }
@@ -86,6 +90,10 @@ fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
 /// Runs the index until `stop` is set: answers on the pipe once it's listening (the drives fill
 /// in as they're read), then stops the workers, which save their snapshots. `installed` when it's the
 /// Windows service, which can update itself.
+///
+/// # Errors
+///
+/// When the data folder can't be found, or the pipe can't be served (`pipe::serve`).
 pub fn run(
     stop: &Arc<Stop>,
     allowed: &[String],
@@ -162,6 +170,10 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
 }
 
 /// Hands the process to the service manager; returns when the service has stopped.
+///
+/// # Errors
+///
+/// When the service manager refuses the dispatch, as when this isn't started as a service.
 pub fn dispatch() -> io::Result<()> {
     let mut name = wide(crate::SERVICE_NAME);
     let table = [

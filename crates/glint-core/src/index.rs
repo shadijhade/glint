@@ -66,12 +66,22 @@ pub(crate) fn info() -> IndexInfo {
     info
 }
 
+/// The instant search service's state, read on a blocking thread.
+///
+/// # Errors
+///
+/// When the blocking task that reads the service's state is cancelled or panics.
 pub async fn index_status() -> Result<IndexInfo, JoinError> {
     spawn_blocking(info).await
 }
 
 /// How many items a saved search finds below `roots`, from the index (the sidebar's counts): up to
 /// `max`, and whether there are more. None when the index doesn't cover them or doesn't run.
+///
+/// # Errors
+///
+/// When the blocking task that asks the service is cancelled or panics. A service that doesn't cover the roots, or
+/// doesn't run, is `Ok(None)`.
 pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Result<Option<(u64, bool)>, JoinError> {
     spawn_blocking(move || {
         use shadui_index::client::{self, Event};
@@ -125,6 +135,11 @@ pub enum HistoryError {
 
 /// What was renamed, moved and deleted on the drives instant search covers, newest first: since
 /// `since` (ms), with `query` in a path, at most `max`.
+///
+/// # Errors
+///
+/// `TooOld` when the service is from before it kept history, `Off` when instant search isn't running, `Service` for any
+/// other error from the service, and `Task` when the blocking task is cancelled or panics.
 pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, HistoryError> {
     use shadui_index::client::{Error, history};
     use shadui_index::proto::HistoryRequest;
@@ -170,6 +185,10 @@ pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
 /// The service executable that ships next to the app's own. A dev build (`tauri dev` builds only the
 /// app) also takes one from the other build profile's folder. Whatever this returns is installed as a
 /// LocalSystem service (or run elevated to get into a folder), so release builds never look anywhere else.
+///
+/// # Errors
+///
+/// When this program's own path can't be read, or the service's executable isn't next to it.
 pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let service = exe.with_file_name(shadui_index::SERVICE_EXE);
@@ -194,6 +213,11 @@ pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
 /// approval: the service takes it only with its signature from the release (update.rs in the index
 /// crate). Err with why not when it can't that way (a service from before it could, a build without the
 /// signature, or the service refused it), leaving the UAC route.
+///
+/// # Errors
+///
+/// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
+/// the update, or doesn't come back as the new version within two minutes. The text says which.
 #[cfg(windows)]
 fn update_quietly() -> Result<(), String> {
     use shadui_index::{client, update};
@@ -218,6 +242,10 @@ fn update_quietly() -> Result<(), String> {
 
 /// Updates an older service to this app's without administrator approval (`update_quietly`); rejects
 /// with why not, for the UI to offer the UAC route instead.
+///
+/// # Errors
+///
+/// With the reason `update_quietly` gives when the service can't be updated that way. Off Windows, always.
 pub async fn index_update() -> Result<IndexInfo, String> {
     #[cfg(windows)]
     {
@@ -236,6 +264,11 @@ pub async fn index_update() -> Result<IndexInfo, String> {
 /// Installs (or updates) and starts the service for this user, after the UAC prompt; an update goes
 /// without the prompt when the service can take it by itself. Rejects with "cancelled" when the prompt
 /// is declined.
+///
+/// # Errors
+///
+/// When the UAC prompt is declined ("cancelled"), the service's executable is missing next to the app, or installing
+/// the service fails. Off Windows, always.
 pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
     #[cfg(windows)]
     {
@@ -269,6 +302,11 @@ pub enum DisableError {
 }
 
 /// Stops and removes the service and its index files, after the UAC prompt.
+///
+/// # Errors
+///
+/// `NoProgram` when the service's executable is missing next to the app, `Elevated` when the elevated run fails or the
+/// UAC prompt is declined, and `Task` when the blocking task is cancelled or panics.
 pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {

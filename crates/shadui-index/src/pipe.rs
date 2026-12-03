@@ -96,12 +96,23 @@ pub struct Server {
     thread: Option<JoinHandle<()>>,
 }
 
+/// A manual-reset event that starts unsignaled.
+///
+/// # Errors
+///
+/// When Windows can't create the event.
 fn manual_event() -> io::Result<Handle> {
     // SAFETY: the call takes no pointer of ours: an unnamed event with default security.
     let h = unsafe { CreateEventW(None, true, false, PCWSTR::null()) }.map_err(os_error)?;
     Ok(Handle(h))
 }
 
+/// One instance of the pipe `name` with the descriptor `sd`; the first of them if `first`, and `overlapped` for
+/// asynchronous I/O.
+///
+/// # Errors
+///
+/// When Windows can't create the pipe instance, as when `first` is set and something else serves `name` already.
 fn instance_ex(name: &str, sd: &SecurityDescriptor, first: bool, overlapped: bool) -> io::Result<Handle> {
     let attributes = sd.attributes();
     // The first instance must be ours: if anything else already serves the name, fail.
@@ -132,6 +143,11 @@ fn instance_ex(name: &str, sd: &SecurityDescriptor, first: bool, overlapped: boo
     Ok(Handle(handle))
 }
 
+/// A synchronous instance of the pipe, for tests.
+///
+/// # Errors
+///
+/// As `instance_ex`.
 #[cfg(test)]
 fn instance(name: &str, sd: &SecurityDescriptor, first: bool) -> io::Result<Handle> {
     instance_ex(name, sd, first, false)
@@ -273,6 +289,11 @@ impl Write for OverlappedPipe<'_> {
 
 /// Serves the engine to the `allowed` users; `updater` when this is the installed service, which can
 /// update itself (update.rs).
+///
+/// # Errors
+///
+/// When the pipe can't be served under the legacy name either: the error of that one, as the failure under the
+/// protected name is logged.
 pub fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
     let sddl = sddl(allowed);
     serve_on(crate::PIPE_NAME, engine.clone(), &sddl, updater.clone()).or_else(|e| {
@@ -443,6 +464,11 @@ impl WorkerPool {
 
 /// Serves `name` with the given DACL. Each connection gets an overlapped pipe instance, which takes
 /// `FILE_CREATE_PIPE_INSTANCE`: SYSTEM and administrators have it, users never do.
+///
+/// # Errors
+///
+/// When the DACL isn't valid, the first pipe instance can't be created (as when something else serves `name`), or an
+/// event can't be created.
 pub(crate) fn serve_on(
     name: &str,
     engine: Arc<Engine>,
@@ -594,6 +620,12 @@ fn request_arrives(pipe: &Handle, limit: Duration) -> bool {
 
 /// Reads the executable that follows an Update request and hands it to the updater: its version, once
 /// it's in place and this service is to stop. Read in full first, so the client hears why if it isn't.
+///
+/// # Errors
+///
+/// `TooBig` when `size` is past `update::MAX_SIZE`, `AnotherArriving` when another executable is being read, `CutShort`
+/// when fewer than `size` bytes arrive, `NotInstalled` when there is no `updater`, and what the updater refuses
+/// (`Updater::take`).
 fn receive_update(
     io: &mut impl Read,
     signature: &str,
@@ -664,6 +696,10 @@ impl ClientGone {
 }
 
 /// Answers a `Claim`: a copy of Glint that isn't the Store's uses the service, so it stays when the Store's goes.
+///
+/// # Errors
+///
+/// When the answer can't be written to the client.
 fn answer_claim(io: &mut impl Write, engine: &Engine) -> io::Result<()> {
     match crate::service::claim() {
         Ok(true) => engine
@@ -679,6 +715,10 @@ fn answer_claim(io: &mut impl Write, engine: &Engine) -> io::Result<()> {
 
 /// Answers an `Update`: takes the executable that follows it, and says which version the service restarts into, or why
 /// it didn't take it.
+///
+/// # Errors
+///
+/// When the answer can't be written to the client.
 fn answer_update(
     io: &mut (impl Read + Write),
     signature: &str,

@@ -194,6 +194,10 @@ pub struct Release {
 }
 
 /// Reads latest.json. Errors say what is wrong with it; [`find`] treats any of them as "ask GitHub instead".
+///
+/// # Errors
+///
+/// When the text isn't JSON in latest.json's shape, or its version isn't a usable one.
 pub fn parse_manifest(text: &str) -> Result<Release, String> {
     let manifest: Manifest = serde_json::from_str(text).map_err(|e| format!("latest.json isn't readable: {e}"))?;
     let version = manifest.version.trim().trim_start_matches('v').to_string();
@@ -230,6 +234,10 @@ pub fn notes_text(notes: &str) -> Option<&str> {
 
 /// GitHub's latest-release answer as an [`Available`] when it is newer than `current` (the fallback): the tag must be
 /// plain dotted numbers, and the update has no installer, only the release page.
+///
+/// # Errors
+///
+/// When GitHub's answer isn't readable JSON.
 fn from_github(text: &str, current: &Version) -> Result<Option<Available>, String> {
     #[derive(Deserialize)]
     struct Latest {
@@ -287,6 +295,10 @@ pub trait Source: Send + Sync + 'static {
 /// Looks for a newer version than `current`: the manifest first, then GitHub's latest release. Only the setup program's
 /// copy takes the manifest's installer; the others are sent to the release page or to Scoop. A manifest that can't be
 /// fetched or read falls through to GitHub; a manifest that says "nothing newer" does not.
+///
+/// # Errors
+///
+/// When the manifest can't be used and GitHub's latest release can't be fetched or read either.
 pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Result<Option<Available>, String> {
     match source.manifest().await {
         Ok(None) => return Ok(None),
@@ -337,6 +349,11 @@ impl HttpSource {
         Self { tls: install_tls }
     }
 
+    /// A client with the timeouts for a download (a stalled one ends) or for a short question.
+    ///
+    /// # Errors
+    ///
+    /// When secure connections aren't set up in this build, or the client can't be built.
     fn client(&self, for_download: bool) -> Result<reqwest::Client, String> {
         (self.tls)();
         let mut builder = reqwest::Client::builder()
@@ -354,6 +371,13 @@ impl HttpSource {
             .map_err(|e| e.to_string())
     }
 
+    /// The text GitHub answers `url` with, or none when it answers 204 No Content (`what` names the request in the
+    /// error).
+    ///
+    /// # Errors
+    ///
+    /// When the client can't be built, the request fails, or the answer is a failing status other than 204 or its text
+    /// can't be read.
     async fn get_text(&self, url: &str, what: &str) -> Result<Option<String>, String> {
         let response = self
             .client(false)?
@@ -561,6 +585,11 @@ fn minisign_text(base64: &str) -> Option<String> {
 /// The signature's trusted comment has to name the version the manifest announced (`requireSignedVersion`):
 /// otherwise a changed manifest could pair a new version number with an older release's signed file. Read only
 /// after the signature itself verified, because it is the signature's global part that covers the comment.
+///
+/// # Errors
+///
+/// With [`Refusal::NoSignedVersion`] when the comment names no version, and with [`Refusal::WrongVersion`] when it
+/// names another one than `announced`.
 fn check_signed_version(trusted_comment: &str, announced: &str) -> Result<(), Refusal> {
     let Some(signed) = trusted_comment
         .split('\t')
@@ -593,6 +622,11 @@ fn refusal(error: MinisignError) -> Refusal {
 
 /// Checks that `data` is what `signature` (base64, as latest.json holds it) was made for with `public_key`
 /// (base64, [`PUBLIC_KEY`]'s form), and for version `announced`.
+///
+/// # Errors
+///
+/// With the [`Refusal`] that says why: the key or signature can't be read, the signature isn't the releases' key's or
+/// doesn't belong to `data`, or it was made for another version.
 #[cfg(test)]
 pub fn verify_bytes(data: &[u8], signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let (key, signature) = decode_pair(public_key, signature)?;
@@ -600,6 +634,11 @@ pub fn verify_bytes(data: &[u8], signature: &str, public_key: &str, announced: &
     check_signed_version(signature.trusted_comment(), announced)
 }
 
+/// Reads the base64 key and signature.
+///
+/// # Errors
+///
+/// With [`Refusal::BadKey`] or [`Refusal::BadSignature`] when the key or the signature can't be read.
 fn decode_pair(public_key: &str, signature: &str) -> Result<(PublicKey, Signature), Refusal> {
     let key = minisign_text(public_key)
         .and_then(|text| PublicKey::decode(&text).ok())
@@ -612,6 +651,10 @@ fn decode_pair(public_key: &str, signature: &str) -> Result<(PublicKey, Signatur
 
 /// [`verify_bytes`] for a file on disk, read in pieces (a setup program is tens of megabytes). A signature made
 /// the old, un-hashed way can't be streamed, so such a file is read whole.
+///
+/// # Errors
+///
+/// As [`verify_bytes`], and with [`Refusal::Unreadable`] when the file can't be read or doesn't start with `MZ`.
 pub fn verify_file(path: &Path, signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let unreadable = |e: std::io::Error| Refusal::Unreadable(format!("Couldn't read the download: {e}"));
     let (key, signature) = decode_pair(public_key, signature)?;
@@ -720,9 +763,17 @@ fn command_line(mode: &str, restart: Option<&[Vec<u16>]>) -> Vec<u16> {
 /// What the updater asks of Windows. [`Windows`] is the real one; tests record what it would have done.
 pub trait Launcher: Send + Sync + 'static {
     /// Runs `installer` with `parameters` (UTF-16, no terminator) and returns once Windows has started it.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't start the installer.
     fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String>;
     /// Starts `program` with `args` in `dir`, with no window and apart from Glint, so that it outlives it (the
     /// Scoop helper).
+    ///
+    /// # Errors
+    ///
+    /// When the process can't be started.
     fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> Result<(), String>;
     /// Whether another process runs this same Glint.exe that this one didn't start: the setup program would
     /// close it, so nothing installs by itself meanwhile.
@@ -2087,6 +2138,12 @@ impl Target {
             .unwrap_or(0)
     }
 
+    /// Applies one piece of the download to the part.
+    ///
+    /// # Errors
+    ///
+    /// When the download is too big, the folder or the part can't be made, the part isn't as long as the download takes
+    /// up from, bytes arrive before it starts, or they can't be written.
     fn take(&mut self, piece: Piece<'_>, progress: &async_channel::Sender<(u64, Option<u64>)>) -> Result<(), String> {
         match piece {
             Piece::Start { from, total } => {
@@ -2177,6 +2234,10 @@ fn remove_download(path: &Path) {
 }
 
 /// Puts the checked download in its place (`<name>`, without `.part`) and writes `ready.json` beside it.
+///
+/// # Errors
+///
+/// When the part can't be moved into place or `ready.json` can't be written.
 fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Result<PathBuf, String> {
     let path = dir.join(&record.file);
     let _ = std::fs::remove_file(&path);

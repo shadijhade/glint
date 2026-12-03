@@ -71,6 +71,11 @@ pub enum UpdateError {
     NotInPlace(io::Error),
 }
 
+/// Decodes base64 `value` into text.
+///
+/// # Errors
+///
+/// `NotBase64` when `value` isn't base64, and `NotText` when what it decodes to isn't UTF-8 (`what` says what it was).
 fn base64_text(value: &str, what: &'static str) -> Result<String, UpdateError> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(value.trim())
@@ -87,6 +92,11 @@ pub struct Signed {
 
 /// Checks `data` against `signature` with `key` (as a .sig file and update-pubkey.txt hold them); what the signature
 /// says, once it holds.
+///
+/// # Errors
+///
+/// `NotBase64` or `NotText` when the key or the signature isn't base64 text, `Key` or `Signature` when either can't be
+/// read, and `DoesNotHold` when the signature isn't of `data` made with the key.
 pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, UpdateError> {
     let key = PublicKey::decode(&base64_text(key, "the update key")?).map_err(UpdateError::Key)?;
     let signature = Signature::decode(&base64_text(signature, "the signature")?).map_err(UpdateError::Signature)?;
@@ -116,6 +126,11 @@ pub fn newer(version: &str, than: &str) -> bool {
 
 /// Checks a service executable sent to replace the running one, whose version is `running`: signed with
 /// `key`, for the service's executable, from a later version. That version, if so.
+///
+/// # Errors
+///
+/// As `check`; `OtherFile` when the signature is for another file, `NoVersion` when it names no version, and `NotLater`
+/// when its version isn't later than `running`.
 pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<String, UpdateError> {
     let signed = check(exe, signature, key)?;
     if signed.file != crate::SERVICE_EXE {
@@ -185,6 +200,11 @@ mod installing {
 
         /// Checks `exe` and, when it's a later service signed with the update key, puts it in place of
         /// the running one and starts `finish-update`: this service must stop then. Its version if so.
+        ///
+        /// # Errors
+        ///
+        /// `NoKey` when this build has no update key, what `verify` refuses, `UnderWay` when another update is being
+        /// put in place, and `NotInPlace` when putting it in place fails.
         pub fn take(&self, exe: &[u8], signature: &str) -> Result<String, UpdateError> {
             let key = self.key.as_deref().ok_or(UpdateError::NoKey)?;
             let version = super::verify(exe, signature, key, crate::VERSION)?;
@@ -203,6 +223,11 @@ mod installing {
         dir.join(format!("{}{suffix}", crate::SERVICE_EXE))
     }
 
+    /// Renames `from` to `to`, replacing what is there, and writes it through.
+    ///
+    /// # Errors
+    ///
+    /// When Windows refuses the move.
     fn rename(from: &Path, to: &Path) -> io::Result<()> {
         // SAFETY: both paths end in a NUL, and the temporaries that hold them live until the call has returned.
         unsafe {
@@ -217,6 +242,11 @@ mod installing {
 
     /// Writes `exe` next to the installed executable in `dir` and swaps the two, keeping the running
     /// one aside as .old; then `finisher` starts the new one. Whatever fails, what was there is put back.
+    ///
+    /// # Errors
+    ///
+    /// When writing the new executable, moving either one aside or `finisher` fails; whatever was moved is put back
+    /// first.
     pub(crate) fn install(exe: &[u8], dir: &Path, finisher: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
         let (installed, new, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".new"), sibling(dir, ".old"));
         let written = fs::File::create(&new).and_then(|mut file| {
@@ -246,6 +276,10 @@ mod installing {
     }
 
     /// Starts `finish-update` from the new executable, told this process's ID.
+    ///
+    /// # Errors
+    ///
+    /// When the process can't be started.
     fn start_finisher(installed: &Path) -> io::Result<()> {
         use std::os::windows::process::CommandExt;
         use std::process::{Command, Stdio};
@@ -279,6 +313,11 @@ mod installing {
     /// Once the old service has stopped: `first` starts the service from the new executable. If that
     /// fails, the old executable goes back in place (the new one kept as .failed, to look at) and `again`
     /// starts it. Err when the new one didn't take.
+    ///
+    /// # Errors
+    ///
+    /// The error of `first` once the old executable is back and `again` has started it; sooner, when moving the
+    /// executables back or `again` fails.
     pub(crate) fn finish_in(
         dir: &Path,
         first: impl FnOnce() -> io::Result<()>,

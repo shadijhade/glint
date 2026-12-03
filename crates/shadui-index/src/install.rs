@@ -91,6 +91,11 @@ impl Drop for Sc {
     }
 }
 
+/// Opens the service manager.
+///
+/// # Errors
+///
+/// When Windows refuses access to the service manager.
 fn open_manager() -> io::Result<Sc> {
     // SAFETY: both names are null (this computer, its active database): the call takes no pointer of ours.
     Ok(Sc(unsafe {
@@ -99,6 +104,11 @@ fn open_manager() -> io::Result<Sc> {
     .map_err(os_error)?))
 }
 
+/// Opens the installed service; `None` when there is none.
+///
+/// # Errors
+///
+/// When Windows refuses to open the service for any reason but that it isn't installed.
 fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
     // SAFETY: `manager` is open; the service's name ends in a NUL, and the temporary that holds it lives until the call
     // has returned.
@@ -115,6 +125,11 @@ fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
     }
 }
 
+/// The service's current state.
+///
+/// # Errors
+///
+/// When the service's status can't be read.
 fn state(service: &Sc) -> io::Result<SERVICE_STATUS_CURRENT_STATE> {
     let mut status = SERVICE_STATUS::default();
     // SAFETY: `service` is open, and `status` is a local the call fills.
@@ -122,6 +137,11 @@ fn state(service: &Sc) -> io::Result<SERVICE_STATUS_CURRENT_STATE> {
     Ok(status.dwCurrentState)
 }
 
+/// Waits for the service to reach `wanted`.
+///
+/// # Errors
+///
+/// `TimedOut` when the service isn't in the `wanted` state after `timeout`, and any error from reading its state.
 fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duration) -> io::Result<()> {
     let started = Instant::now();
     while state(service)? != wanted {
@@ -136,6 +156,12 @@ fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duratio
     Ok(())
 }
 
+/// Stops the service and waits for it to stop; one that isn't running is left as it is.
+///
+/// # Errors
+///
+/// When the stop request is refused for any reason but that the service isn't running, or the service hasn't stopped
+/// within a minute.
 fn stop(service: &Sc) -> io::Result<()> {
     let mut status = SERVICE_STATUS::default();
     // SAFETY: `service` is open, and `status` is a local the call fills.
@@ -148,6 +174,10 @@ fn stop(service: &Sc) -> io::Result<()> {
 }
 
 /// Where the installed service lives.
+///
+/// # Errors
+///
+/// When Windows can't say where Program Files is.
 pub fn install_dir() -> io::Result<PathBuf> {
     Ok(known_folder(&FOLDERID_ProgramFiles)?.join("ShadUI Ripgrep"))
 }
@@ -157,6 +187,11 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Copies, retrying while a just-stopped service's executable is still being released.
+///
+/// # Errors
+///
+/// When copying fails for any reason but the destination being in use, or it still is in use after about five seconds
+/// of retries.
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
     let mut tries = 0;
     loop {
@@ -175,6 +210,12 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 /// `package` is the Microsoft Store copy's package family, when that's what installs it: the service
 /// then goes once that package does (store.rs). Any other install clears it, as that copy relies on
 /// the service too.
+///
+/// # Errors
+///
+/// `NotElevated` when this isn't run as an administrator, `Copy` when stopping the old service or putting the
+/// executable in Program Files fails, `Register` when registering or configuring the service or recording its users
+/// fails, and `Start` when it isn't running within a minute.
 pub fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError> {
     let fail = |step| move |e: io::Error| StepError::new(step, e);
     if !win::is_elevated() {
@@ -265,6 +306,11 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError>
 }
 
 /// Starts the service and waits for it to run.
+///
+/// # Errors
+///
+/// When the start request is refused for any reason but that the service is running already, or it isn't running within
+/// a minute.
 fn start(service: &Sc) -> io::Result<()> {
     // SAFETY: `service` is open, and no arguments are passed.
     match unsafe { StartServiceW(service.0, None) } {
@@ -275,6 +321,11 @@ fn start(service: &Sc) -> io::Result<()> {
     wait_for(service, SERVICE_RUNNING, Duration::from_secs(60))
 }
 
+/// Opens the installed service.
+///
+/// # Errors
+///
+/// When the service manager can't be opened, or the service isn't installed.
 fn installed_service() -> io::Result<Sc> {
     let manager = open_manager()?;
     open_service(&manager)?.ok_or_else(|| io::Error::from_raw_os_error(ERROR_SERVICE_DOES_NOT_EXIST.0.cast_signed()))
@@ -282,6 +333,11 @@ fn installed_service() -> io::Result<Sc> {
 
 /// For `finish-update` (update.rs): once the service's old process (`pid`) has stopped, starts the
 /// service again, from the executable now in place.
+///
+/// # Errors
+///
+/// When the service isn't installed, its state can't be read, it hasn't stopped within five minutes, or starting it
+/// fails.
 pub(crate) fn start_after(pid: u32) -> io::Result<()> {
     let service = installed_service()?;
     // SAFETY: the call takes no pointers; a process that is gone makes it fail.
@@ -304,6 +360,10 @@ pub(crate) fn start_after(pid: u32) -> io::Result<()> {
 }
 
 /// For `finish-update`, once the executable from before is back in place: starts it.
+///
+/// # Errors
+///
+/// When the service isn't installed, or starting it fails.
 pub(crate) fn start_again() -> io::Result<()> {
     let service = installed_service()?;
     let _ = wait_for(&service, SERVICE_STOPPED, Duration::from_secs(30));
@@ -312,6 +372,10 @@ pub(crate) fn start_again() -> io::Result<()> {
 
 /// Description, a delayed start (so it never slows down booting), restarts after a crash, and only
 /// the privileges it uses.
+///
+/// # Errors
+///
+/// When Windows refuses any of these settings.
 fn configure(service: &Sc) -> io::Result<()> {
     let mut description = wide(DESCRIPTION);
     let info = SERVICE_DESCRIPTIONW {
@@ -393,6 +457,11 @@ fn configure(service: &Sc) -> io::Result<()> {
 }
 
 /// Stops and removes the service, its snapshots and the installed executable.
+///
+/// # Errors
+///
+/// `NotElevated` when this isn't run as an administrator, and `Remove` when finding Program Files, opening, stopping or
+/// deleting the service, or deleting the installed executable (after about five seconds of retries) fails.
 pub fn uninstall() -> Result<(), StepError> {
     let fail = |e: io::Error| StepError::new(Step::Remove, e);
     if !win::is_elevated() {
@@ -433,6 +502,11 @@ pub fn uninstall() -> Result<(), StepError> {
 /// (store.rs): Windows deletes the service as it stops, its snapshots go now, and its executable, which
 /// is running, is moved aside and deleted at the next restart (as is its folder, if nothing is in it
 /// by then: turning instant search on again before that puts a new one there).
+///
+/// # Errors
+///
+/// When the service manager can't be opened, the service can't be marked for deletion, or the executable can't be moved
+/// aside or its deletion scheduled.
 pub fn remove_self() -> io::Result<()> {
     let manager = open_manager()?;
     if let Some(service) = open_service(&manager)? {

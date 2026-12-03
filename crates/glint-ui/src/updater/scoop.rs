@@ -221,6 +221,10 @@ pub fn arguments(script: &Path, job: &Path) -> Vec<OsString> {
 }
 
 /// Writes the helper and `job` (as `job_name`) into `dir`, and starts it with no window, so that it outlives Glint.
+///
+/// # Errors
+///
+/// When the updates folder, the helper or the job can't be written, or the helper can't be started.
 pub fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make Glint's updates folder: {e}"))?;
     let script = dir.join(SCRIPT_NAME);
