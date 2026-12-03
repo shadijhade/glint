@@ -684,7 +684,6 @@ pub fn stream_search(
 /// manifest deletes the one 7-Zip extracts). Only those update themselves: a Scoop or portable copy, or
 /// a dev build, is updated by whatever put it there, so the app just links to the new release.
 #[must_use]
-#[cfg(desktop)]
 pub fn installed_by_setup() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())
 }
