@@ -6,7 +6,7 @@ This file is made by [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 
 | License | Crates |
 | :--- | ---: |
-| MIT License | 476 |
+| MIT License | 477 |
 | BSD 3-Clause "New" or "Revised" License | 36 |
 | Apache License 2.0 | 31 |
 | Unicode License v3 | 24 |
@@ -9493,7 +9493,7 @@ SOFTWARE.
 
 ## MIT License
 
-[cfb 0.14.0](https://github.com/mdsteele/rust-cfb), [msi 0.10.0](https://github.com/mdsteele/rust-msi)
+[cfb 0.14.0](https://github.com/mdsteele/rust-cfb), [cfb 0.16.0](https://github.com/mdsteele/rust-cfb), [msi 0.10.0](https://github.com/mdsteele/rust-msi)
 
 ````text
 MIT License
@@ -11243,7 +11243,7 @@ SOFTWARE.
 
 ## MIT License
 
-[calamine 0.38.0](https://github.com/tafia/calamine), [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
+[calamine 0.39.0](https://github.com/tafia/calamine), [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 
 ````text
 The MIT License (MIT)
