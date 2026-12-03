@@ -1117,14 +1117,6 @@ msgid "Basket: {summary}"
 msgstr "السلة: {summary}"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
-msgid "Compare needs exactly two files in the basket"
-msgstr "تتطلب المقارنة ملفين بالضبط في السلة"
-
-#: crates/glint-ui/src/components/basket_drawer.rs
-msgid "Open a folder here first: it takes what the basket holds"
-msgstr "افتح مجلدًا هنا أولًا ليستقبل ما في السلة"
-
-#: crates/glint-ui/src/components/basket_drawer.rs
 msgid "Clear"
 msgstr "مسح"
 
@@ -1139,6 +1131,14 @@ msgstr "إغلاق السلة"
 #: crates/glint-ui/src/components/basket_drawer.rs
 msgid "Close the basket (Esc)"
 msgstr "إغلاق السلة (Esc)"
+
+#: crates/glint-ui/src/components/basket_drawer.rs
+msgid "Compare needs exactly two files in the basket"
+msgstr "تتطلب المقارنة ملفين بالضبط في السلة"
+
+#: crates/glint-ui/src/components/basket_drawer.rs
+msgid "Open a folder here first: it takes what the basket holds"
+msgstr "افتح مجلدًا هنا أولًا ليستقبل ما في السلة"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/command_bar/menus.rs
@@ -1526,12 +1526,6 @@ msgstr "نسخ ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare “{a}” and “{b}” ({0})"
-msgstr "مقارنة «{a}» و«{b}» ({0})"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Rename {n} items ({0})"
 msgstr "إعادة تسمية {n} من العناصر ({0})"
 
@@ -1544,6 +1538,12 @@ msgstr "إعادة تسمية ({0}) · {1} لإعادة تسمية عدة عنا
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Delete ({0}) · {1} deletes permanently"
 msgstr "حذف ({0}) · {1} للحذف النهائي"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare “{a}” and “{b}” ({0})"
+msgstr "مقارنة «{a}» و«{b}» ({0})"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Basket {n} · {size}"
@@ -1651,11 +1651,6 @@ msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Command palette ({0})"
-msgstr "لوحة الأوامر ({0})"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Show hidden items ({0})"
 msgstr "إظهار العناصر المخفية ({0})"
 
@@ -1690,6 +1685,11 @@ msgstr ""
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "View: hidden items, preview pane, dual pane, compare panes"
 msgstr "عرض: العناصر المخفية، جزء المعاينة، جزءان، مقارنة الجزأين"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/mod.rs
+msgid "Command palette ({0})"
+msgstr "لوحة الأوامر ({0})"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/palette/mod.rs
@@ -1769,55 +1769,6 @@ msgid "Only the differences"
 msgstr "الاختلافات فقط"
 
 #: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare options"
-msgstr "خيارات المقارنة"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare “{a}” ↔ “{b}”"
-msgstr "مقارنة «{a}» ↔ «{b}»"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Selected across panes: “{a}” ↔ “{b}”"
-msgstr "المحدد في الجزأين: «{a}» ↔ «{b}»"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Selected across panes:"
-msgstr "المحدد في الجزأين:"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare files"
-msgstr "مقارنة الملفات"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare the two files selected across both panes ({0})"
-msgstr "مقارنة الملفين المحددين في الجزأين ({0})"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Stop comparing panes"
-msgstr "إيقاف مقارنة الجزأين"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Stop comparing panes ({0})"
-msgstr "إيقاف مقارنة الجزأين ({0})"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Comparing “{a}” and “{b}” in this folder"
-msgstr "تجري مقارنة «{a}» و«{b}» في هذا المجلد"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid ""
-"Both panes show this folder — select a file in each pane to compare them, or "
-"open another folder"
-msgstr ""
-"يعرض الجزءان هذا المجلد — حدّد ملفًا في كل جزء لمقارنتهما، أو افتح مجلدًا آخر"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Open a folder in the other pane to compare"
-msgstr "افتح مجلدًا في الجزء الآخر للمقارنة"
-
-#: crates/glint-ui/src/components/compare_bar/mod.rs
 msgid "{n} only here"
 msgstr "هنا فقط: {n}"
 
@@ -1854,9 +1805,58 @@ msgid "Couldn't compare deeper: {error}"
 msgstr "تعذّرت المقارنة بعمق: {error}"
 
 #: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare options"
+msgstr "خيارات المقارنة"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare “{a}” ↔ “{b}”"
+msgstr "مقارنة «{a}» ↔ «{b}»"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Selected across panes: “{a}” ↔ “{b}”"
+msgstr "المحدد في الجزأين: «{a}» ↔ «{b}»"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Selected across panes:"
+msgstr "المحدد في الجزأين:"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare files"
+msgstr "مقارنة الملفات"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare the two files selected across both panes ({0})"
+msgstr "مقارنة الملفين المحددين في الجزأين ({0})"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
 msgid "Compare subfolders too, file contents, or show only the differences"
 msgstr ""
 "مقارنة المجلدات الفرعية أيضًا أو محتوى الملفات، أو إظهار الاختلافات فقط"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Comparing “{a}” and “{b}” in this folder"
+msgstr "تجري مقارنة «{a}» و«{b}» في هذا المجلد"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid ""
+"Both panes show this folder — select a file in each pane to compare them, or "
+"open another folder"
+msgstr ""
+"يعرض الجزءان هذا المجلد — حدّد ملفًا في كل جزء لمقارنتهما، أو افتح مجلدًا آخر"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Open a folder in the other pane to compare"
+msgstr "افتح مجلدًا في الجزء الآخر للمقارنة"
+
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Stop comparing panes"
+msgstr "إيقاف مقارنة الجزأين"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Stop comparing panes ({0})"
+msgstr "إيقاف مقارنة الجزأين ({0})"
 
 #: crates/glint-ui/src/components/compare_bar/mod.rs
 msgid "Select differences ({n})"
@@ -2027,10 +2027,6 @@ msgid "{verb} {what} to “{dest}”"
 msgstr "{verb}: {what} إلى «{dest}»"
 
 #: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "From {from} to {to}"
-msgstr "من {from} إلى {to}"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
 msgid "Resume"
 msgstr "استئناف"
 
@@ -2066,38 +2062,6 @@ msgstr "إلغاء: يبقى ما نُسخ، ويُزال الملف المنس�
 #: crates/glint-ui/src/components/copy_queue/mod.rs
 msgid "{title}: {n}%"
 msgstr "{title}: {n}%"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "«{name}» موجود بالفعل."
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "is there already."
-msgstr "موجود بالفعل."
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "Replace it"
-msgstr "استبداله"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "Skip it"
-msgstr "تخطيه"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "Keep both"
-msgstr "الاحتفاظ بالاثنين"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "For the rest too"
-msgstr "للبقية أيضًا"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "1 didn't go"
-msgstr "فشل عنصر واحد"
-
-#: crates/glint-ui/src/components/copy_queue/mod.rs
-msgid "{n} didn't go"
-msgstr "عناصر فشلت ({n})"
 
 #: crates/glint-ui/src/components/copy_queue/mod.rs
 msgid "The copy queue asks you"
@@ -2139,6 +2103,42 @@ msgstr "إخفاء قائمة انتظار النسخ"
 msgid "Jobs"
 msgstr "المهام"
 
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "From {from} to {to}"
+msgstr "من {from} إلى {to}"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "«{name}» موجود بالفعل."
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "is there already."
+msgstr "موجود بالفعل."
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "Replace it"
+msgstr "استبداله"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "Skip it"
+msgstr "تخطيه"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "Keep both"
+msgstr "الاحتفاظ بالاثنين"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "For the rest too"
+msgstr "للبقية أيضًا"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "1 didn't go"
+msgstr "فشل عنصر واحد"
+
+#: crates/glint-ui/src/components/copy_queue/mod.rs
+msgid "{n} didn't go"
+msgstr "عناصر فشلت ({n})"
+
 #: crates/glint-ui/src/components/disk_usage/mod.rs
 msgid "pdu · measuring…"
 msgstr "pdu · جارٍ القياس…"
@@ -2170,6 +2170,10 @@ msgid ""
 msgstr ""
 "رسم {who} خريطة هذا المجلد خلال {duration}؛ وظهرت على الشاشة بعد {shown} من "
 "النقر."
+
+#: crates/glint-ui/src/components/disk_usage/view.rs
+msgid "What grew"
+msgstr "ما نما"
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 msgid "Color tiles by file type (T)"
@@ -2230,8 +2234,28 @@ msgid "Legend"
 msgstr "وسيلة الإيضاح"
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
-msgid "What grew"
-msgstr "ما نما"
+msgid "The whole drive: {then} then, {now} now"
+msgstr "محرك الأقراص كله: {then} حينها، و{now} الآن"
+
+#: crates/glint-ui/src/components/disk_usage/view.rs
+msgid "(as far back as the marks go)"
+msgstr "(بقدر ما تمتد السجلات)"
+
+#: crates/glint-ui/src/components/disk_usage/view.rs
+msgid "Measuring “{title}” with pdu…"
+msgstr "جارٍ قياس «{title}» باستخدام pdu…"
+
+#: crates/glint-ui/src/components/disk_usage/view.rs
+msgid "Mapping “{title}”…"
+msgstr "جارٍ رسم خريطة «{title}»…"
+
+#: crates/glint-ui/src/components/disk_usage/view.rs
+msgid ""
+"Big folders take a while. With instant search on (in Settings), folders on "
+"indexed drives are mapped in milliseconds."
+msgstr ""
+"تستغرق المجلدات الكبيرة بعض الوقت. وعند تشغيل البحث الفوري (في الإعدادات)، "
+"تُرسم خرائط المجلدات على محركات الأقراص المفهرسة في أجزاء من الثانية."
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 msgid ""
@@ -2282,30 +2306,6 @@ msgstr "يوم واحد"
 #: crates/glint-ui/src/components/disk_usage/view.rs
 msgid "{n} days"
 msgstr "{n} يوم"
-
-#: crates/glint-ui/src/components/disk_usage/view.rs
-msgid "The whole drive: {then} then, {now} now"
-msgstr "محرك الأقراص كله: {then} حينها، و{now} الآن"
-
-#: crates/glint-ui/src/components/disk_usage/view.rs
-msgid "(as far back as the marks go)"
-msgstr "(بقدر ما تمتد السجلات)"
-
-#: crates/glint-ui/src/components/disk_usage/view.rs
-msgid "Measuring “{title}” with pdu…"
-msgstr "جارٍ قياس «{title}» باستخدام pdu…"
-
-#: crates/glint-ui/src/components/disk_usage/view.rs
-msgid "Mapping “{title}”…"
-msgstr "جارٍ رسم خريطة «{title}»…"
-
-#: crates/glint-ui/src/components/disk_usage/view.rs
-msgid ""
-"Big folders take a while. With instant search on (in Settings), folders on "
-"indexed drives are mapped in milliseconds."
-msgstr ""
-"تستغرق المجلدات الكبيرة بعض الوقت. وعند تشغيل البحث الفوري (في الإعدادات)، "
-"تُرسم خرائط المجلدات على محركات الأقراص المفهرسة في أجزاء من الثانية."
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 msgid "Couldn't map “{title}”"
@@ -2436,14 +2436,29 @@ msgstr "استخدام القرص في {title}: {items}"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-msgid "The search failed"
-msgstr "فشل البحث"
-
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/quick_search/mod.rs
 msgid "Searching…"
 msgstr "جارٍ البحث…"
+
+#: crates/glint-ui/src/components/file_grid/empty.rs
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid "The Recycle Bin is empty"
+msgstr "سلة المحذوفات فارغة"
+
+#: crates/glint-ui/src/components/file_grid/empty.rs
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid "What you delete waits here, to be restored or deleted for good."
+msgstr "ما تحذفه ينتظر هنا، لاستعادته أو حذفه نهائيًا."
+
+#: crates/glint-ui/src/components/file_grid/empty.rs
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid "This folder only has hidden items."
+msgstr "لا يحتوي هذا المجلد إلا على عناصر مخفية."
+
+#: crates/glint-ui/src/components/file_grid/empty.rs
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid "The search failed"
+msgstr "فشل البحث"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
@@ -2552,16 +2567,6 @@ msgstr "البحث في المجلدات الفرعية أيضًا"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-msgid "The Recycle Bin is empty"
-msgstr "سلة المحذوفات فارغة"
-
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-msgid "What you delete waits here, to be restored or deleted for good."
-msgstr "ما تحذفه ينتظر هنا، لاستعادته أو حذفه نهائيًا."
-
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
 msgid "No differences in this pane"
 msgstr "لا اختلافات في هذا الجزء"
 
@@ -2574,11 +2579,6 @@ msgstr "كل العناصر ({n}) تطابق الجزء الآخر."
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "إظهار العناصر المتطابقة"
-
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-msgid "This folder only has hidden items."
-msgstr "لا يحتوي هذا المجلد إلا على عناصر مخفية."
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
@@ -2710,18 +2710,6 @@ msgid "A folder for the gallery"
 msgstr "مجلد للمعرض"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-msgid "1 more matching line"
-msgstr "سطر مطابق آخر"
-
-#: crates/glint-ui/src/components/file_list/cells.rs
-msgid "{n} more matching lines"
-msgstr "أسطر مطابقة أخرى ({n})"
-
-#: crates/glint-ui/src/components/file_list/cells.rs
-msgid "Line {n}: {text}"
-msgstr "السطر {n}: {text}"
-
-#: crates/glint-ui/src/components/file_list/cells.rs
 #: crates/glint-ui/src/components/menus/head.rs
 msgid "1 item"
 msgstr "عنصر واحد"
@@ -2777,6 +2765,18 @@ msgstr "الوسوم: {tags}"
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "+{n}"
 msgstr "+{n}"
+
+#: crates/glint-ui/src/components/file_list/cells.rs
+msgid "1 more matching line"
+msgstr "سطر مطابق آخر"
+
+#: crates/glint-ui/src/components/file_list/cells.rs
+msgid "{n} more matching lines"
+msgstr "أسطر مطابقة أخرى ({n})"
+
+#: crates/glint-ui/src/components/file_list/cells.rs
+msgid "Line {n}: {text}"
+msgstr "السطر {n}: {text}"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Modified within the last hour"
@@ -3033,22 +3033,6 @@ msgid "Windows won't sign in to {server} as a guest"
 msgstr "لن يسجّل Windows الدخول إلى {server} كضيف"
 
 #: crates/glint-ui/src/components/file_list/states.rs
-msgid ""
-"{server} lets in guests only, which Windows 11 24H2 and later refuse to keep "
-"this PC safe. Give {server} an account and sign in with it."
-msgstr ""
-"لا يسمح {server} إلا بدخول الضيوف، وهو ما يرفضه Windows 11 24H2 وما بعده "
-"لحماية هذا الحاسوب. أنشئ حسابًا على {server} وسجّل الدخول به."
-
-#: crates/glint-ui/src/components/file_list/states.rs
-msgid ""
-"{server} lets in guests only, which this edition of Windows refuses to keep "
-"this PC safe. Give {server} an account and sign in with it."
-msgstr ""
-"لا يسمح {server} إلا بدخول الضيوف، وهو ما يرفضه هذا الإصدار من Windows "
-"لحماية هذا الحاسوب. أنشئ حسابًا على {server} وسجّل الدخول به."
-
-#: crates/glint-ui/src/components/file_list/states.rs
 msgid "Sign in with an account…"
 msgstr "تسجيل الدخول بحساب…"
 
@@ -3083,6 +3067,22 @@ msgid ""
 msgstr ""
 "ربما يكون في وضع السكون أو مطفأً أو على شبكة أخرى. يُفتح «{share}» بمجرد أن "
 "يستجيب {server}."
+
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid ""
+"{server} lets in guests only, which Windows 11 24H2 and later refuse to keep "
+"this PC safe. Give {server} an account and sign in with it."
+msgstr ""
+"لا يسمح {server} إلا بدخول الضيوف، وهو ما يرفضه Windows 11 24H2 وما بعده "
+"لحماية هذا الحاسوب. أنشئ حسابًا على {server} وسجّل الدخول به."
+
+#: crates/glint-ui/src/components/file_list/states.rs
+msgid ""
+"{server} lets in guests only, which this edition of Windows refuses to keep "
+"this PC safe. Give {server} an account and sign in with it."
+msgstr ""
+"لا يسمح {server} إلا بدخول الضيوف، وهو ما يرفضه هذا الإصدار من Windows "
+"لحماية هذا الحاسوب. أنشئ حسابًا على {server} وسجّل الدخول به."
 
 #: crates/glint-ui/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -3169,6 +3169,10 @@ msgid "{hint}: {name}"
 msgstr "{hint}: {name}"
 
 #: crates/glint-ui/src/components/hop/mod.rs
+msgid "Hop mode"
+msgstr "وضع القفز"
+
+#: crates/glint-ui/src/components/hop/mod.rs
 msgid ""
 "Type the letters on a badge to go there. Backspace takes one back. Escape "
 "cancels."
@@ -3179,10 +3183,6 @@ msgstr ""
 #: crates/glint-ui/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "القفز"
-
-#: crates/glint-ui/src/components/hop/mod.rs
-msgid "Hop mode"
-msgstr "وضع القفز"
 
 #: crates/glint-ui/src/components/hop/mod.rs
 msgid ""
@@ -3485,6 +3485,10 @@ msgid "Remove from Recent"
 msgstr "إزالة من الأخيرة"
 
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "Open {n} folders in new tabs"
+msgstr "فتح {n} من المجلدات في علامات تبويب جديدة"
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Open extracted folder"
 msgstr "فتح المجلد المستخرج"
 
@@ -3495,10 +3499,6 @@ msgstr "استخراج هنا"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Open with its app"
 msgstr "فتح بتطبيقه"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Open {n} folders in new tabs"
-msgstr "فتح {n} من المجلدات في علامات تبويب جديدة"
 
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
@@ -3576,6 +3576,10 @@ msgid "Move to “{name}” in the other pane"
 msgstr "نقل إلى «{name}» في الجزء الآخر"
 
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "Compare with “{name}” in the other pane"
+msgstr "مقارنة مع «{name}» في الجزء الآخر"
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Compress to"
 msgstr "ضغط إلى"
 
@@ -3594,10 +3598,6 @@ msgstr "ملف tar.zst"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "With a password…"
 msgstr "بكلمة مرور…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Compare with “{name}” in the other pane"
-msgstr "مقارنة مع «{name}» في الجزء الآخر"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Open as archive"
@@ -4788,16 +4788,16 @@ msgid "Selected items"
 msgstr "العناصر المحددة"
 
 #: crates/glint-ui/src/components/preview/pane.rs
+msgid "Select a file to preview it"
+msgstr "حدّد ملفًا لمعاينته"
+
+#: crates/glint-ui/src/components/preview/pane.rs
 msgid "Select an item to look at it before you restore it"
 msgstr "حدّد عنصرًا لمعاينته قبل استعادته"
 
 #: crates/glint-ui/src/components/preview/pane.rs
 msgid "Select one to look at it"
 msgstr "حدّد عنصرًا واحدًا لمعاينته"
-
-#: crates/glint-ui/src/components/preview/pane.rs
-msgid "Select a file to preview it"
-msgstr "حدّد ملفًا لمعاينته"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Page"
@@ -4852,12 +4852,12 @@ msgid "Copied the text of page {n}"
 msgstr "تم نسخ نص الصفحة {n}"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n}"
-msgstr "الصفحة {n}"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Pages of {name}"
 msgstr "صفحات {name}"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Page {n}"
+msgstr "الصفحة {n}"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 msgid "That password didn't open it."
@@ -5360,22 +5360,6 @@ msgid "Couldn't copy diagnostics"
 msgstr "تعذّر نسخ معلومات التشخيص"
 
 #: crates/glint-ui/src/components/settings/about.rs
-msgid "Updates"
-msgstr "التحديثات"
-
-#: crates/glint-ui/src/components/settings/about.rs
-msgid "The Microsoft Store keeps Glint up to date"
-msgstr "يتولى Microsoft Store تحديث Glint"
-
-#: crates/glint-ui/src/components/settings/about.rs
-msgid "Check for updates"
-msgstr "التحقق من وجود تحديثات"
-
-#: crates/glint-ui/src/components/settings/about.rs
-msgid "Updates are off in a debug build"
-msgstr "التحديثات متوقفة في إصدار تصحيح الأخطاء"
-
-#: crates/glint-ui/src/components/settings/about.rs
 #: crates/glint-ui/src/updater.rs
 msgid "Version {version} is available"
 msgstr "الإصدار {version} متوفر"
@@ -5455,15 +5439,6 @@ msgid "Download"
 msgstr "تنزيل"
 
 #: crates/glint-ui/src/components/settings/about.rs
-msgid "Couldn't install: {reason}"
-msgstr "تعذّر التثبيت: {reason}"
-
-#: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/updater.rs
-msgid "What's new"
-msgstr "ما الجديد"
-
-#: crates/glint-ui/src/components/settings/about.rs
 msgid "You have the latest version"
 msgstr "لديك أحدث إصدار"
 
@@ -5474,6 +5449,31 @@ msgstr "تعذّر الوصول إلى GitHub للتحقق. هل أنت متصل
 #: crates/glint-ui/src/components/settings/about.rs
 msgid "Couldn't check: {reason}"
 msgstr "تعذّر التحقق: {reason}"
+
+#: crates/glint-ui/src/components/settings/about.rs
+msgid "Updates"
+msgstr "التحديثات"
+
+#: crates/glint-ui/src/components/settings/about.rs
+msgid "Check for updates"
+msgstr "التحقق من وجود تحديثات"
+
+#: crates/glint-ui/src/components/settings/about.rs
+msgid "The Microsoft Store keeps Glint up to date"
+msgstr "يتولى Microsoft Store تحديث Glint"
+
+#: crates/glint-ui/src/components/settings/about.rs
+msgid "Updates are off in a debug build"
+msgstr "التحديثات متوقفة في إصدار تصحيح الأخطاء"
+
+#: crates/glint-ui/src/components/settings/about.rs
+msgid "Couldn't install: {reason}"
+msgstr "تعذّر التثبيت: {reason}"
+
+#: crates/glint-ui/src/components/settings/about.rs
+#: crates/glint-ui/src/updater.rs
+msgid "What's new"
+msgstr "ما الجديد"
 
 #: crates/glint-ui/src/components/settings/about.rs
 msgid "Scoop updates Glint when you quit it, or when it starts with Windows"
@@ -6408,6 +6408,14 @@ msgid "Take back the last import"
 msgstr "التراجع عن آخر استيراد"
 
 #: crates/glint-ui/src/components/settings/mod.rs
+msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
+msgstr "أضف مجلدًا أو نمطًا، مثل node_modules أو *.tmp"
+
+#: crates/glint-ui/src/components/settings/mod.rs
+msgid "Add a pattern: folder, *.log, or file name"
+msgstr "أضف نمطًا: مجلد، أو *.log، أو اسم ملف"
+
+#: crates/glint-ui/src/components/settings/mod.rs
 msgid "System default"
 msgstr "افتراضي النظام"
 
@@ -6418,14 +6426,6 @@ msgstr "اختصار آخر، مثل Ctrl+Alt+K"
 #: crates/glint-ui/src/components/settings/mod.rs
 msgid "Search settings"
 msgstr "البحث في الإعدادات"
-
-#: crates/glint-ui/src/components/settings/mod.rs
-msgid "Add a folder or pattern, e.g. node_modules or *.tmp"
-msgstr "أضف مجلدًا أو نمطًا، مثل node_modules أو *.tmp"
-
-#: crates/glint-ui/src/components/settings/mod.rs
-msgid "Add a pattern: folder, *.log, or file name"
-msgstr "أضف نمطًا: مجلد، أو *.log، أو اسم ملف"
 
 #: crates/glint-ui/src/components/settings/mod.rs
 msgid "Settings sections"
@@ -6829,14 +6829,6 @@ msgid "Import…"
 msgstr "استيراد…"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "Glint {app}, {date}"
-msgstr "Glint {app}، {date}"
-
-#: crates/glint-ui/src/components/settings/transfer.rs
-msgid "There's nothing in it to take."
-msgstr "لا يحتوي على شيء لاستيراده."
-
-#: crates/glint-ui/src/components/settings/transfer.rs
 msgid "{part} ({count})"
 msgstr "{part} ({count})"
 
@@ -6855,6 +6847,14 @@ msgstr "استبدال الموجود هنا"
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid "Each part ticked becomes the file's"
 msgstr "يصبح كل جزء محدد مطابقًا لما في الملف"
+
+#: crates/glint-ui/src/components/settings/transfer.rs
+msgid "Glint {app}, {date}"
+msgstr "Glint {app}، {date}"
+
+#: crates/glint-ui/src/components/settings/transfer.rs
+msgid "There's nothing in it to take."
+msgstr "لا يحتوي على شيء لاستيراده."
 
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
@@ -7212,10 +7212,6 @@ msgid "Files being written"
 msgstr "الملفات قيد الكتابة"
 
 #: crates/glint-ui/src/components/status_bar/activity.rs
-msgid "and {count} more"
-msgstr "و{count} أخرى"
-
-#: crates/glint-ui/src/components/status_bar/activity.rs
 msgid "Freeze order"
 msgstr "تجميد الترتيب"
 
@@ -7223,9 +7219,17 @@ msgstr "تجميد الترتيب"
 msgid "Keep every file where it is while the folder changes"
 msgstr "إبقاء كل ملف في مكانه أثناء تغيّر المجلد"
 
+#: crates/glint-ui/src/components/status_bar/activity.rs
+msgid "and {count} more"
+msgstr "و{count} أخرى"
+
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Copied {count} paths"
 msgstr "تم نسخ المسارات ({count})"
+
+#: crates/glint-ui/src/components/status_bar/mod.rs
+msgid "How long it took"
+msgstr "المدة المستغرقة"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
@@ -7242,6 +7246,10 @@ msgid "Status bar"
 msgstr "شريط الحالة"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
+msgid "Copy selected paths (Ctrl+Shift+C)"
+msgstr "نسخ مسارات العناصر المحددة (Ctrl+Shift+C)"
+
+#: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "X-Ray"
 msgstr "X-Ray"
 
@@ -7252,10 +7260,6 @@ msgstr "إعادة تسمية العناصر المحددة (F2)"
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Compress the selected items to a .zip archive"
 msgstr "ضغط العناصر المحددة في أرشيف .zip"
-
-#: crates/glint-ui/src/components/status_bar/mod.rs
-msgid "Copy selected paths (Ctrl+Shift+C)"
-msgstr "نسخ مسارات العناصر المحددة (Ctrl+Shift+C)"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Changing"
@@ -7317,10 +7321,6 @@ msgstr ""
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Show everything again"
 msgstr "إظهار كل شيء مجددًا"
-
-#: crates/glint-ui/src/components/status_bar/mod.rs
-msgid "How long it took"
-msgstr "المدة المستغرقة"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "What's in this folder"
@@ -7660,16 +7660,16 @@ msgid "Map disk usage"
 msgstr "عرض خريطة استخدام القرص"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
+msgid "Devices and drives"
+msgstr "الأجهزة ومحركات الأقراص"
+
+#: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Total: {used} used of {capacity}"
 msgstr "الإجمالي: {used} مستخدمة من {capacity}"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "{free} free"
 msgstr "{free} متاحة"
-
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Devices and drives"
-msgstr "الأجهزة ومحركات الأقراص"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
@@ -7722,6 +7722,10 @@ msgid "Scanning snapshots…"
 msgstr "جارٍ فحص اللقطات…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Still looking for more…"
+msgstr "جارٍ البحث عن المزيد…"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "All"
@@ -7734,10 +7738,6 @@ msgstr "موضع آلة الزمن"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Timeline"
 msgstr "المخطط الزمني"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Still looking for more…"
-msgstr "جارٍ البحث عن المزيد…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
@@ -7926,6 +7926,34 @@ msgid "No shared pattern yet — adjust or add a 2nd example"
 msgstr "لا يوجد نمط مشترك بعد — عدّل أو أضف مثالًا ثانيًا"
 
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Rename mode"
+msgstr "وضع إعادة التسمية"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Rules"
+msgstr "القواعد"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "By example"
+msgstr "بالمثال"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Every item is renamed, or none is, and Undo puts the names back"
+msgstr "تُعاد تسمية كل العناصر أو لا شيء منها، ويعيد التراجع الأسماء كما كانت"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Undo last batch"
+msgstr "التراجع عن آخر دفعة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Undo last batch: {what}"
+msgstr "التراجع عن آخر دفعة: {what}"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+msgid "Rename {what}"
+msgstr "إعادة التسمية ({what})"
+
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{what} detected — resolve before renaming"
 msgstr "اكتُشف {what} — يجب حل ذلك قبل إعادة التسمية"
 
@@ -7991,34 +8019,6 @@ msgstr "الاستبدال (مثل Photo_$1)"
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace with…"
 msgstr "النص البديل…"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Rename mode"
-msgstr "وضع إعادة التسمية"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Rules"
-msgstr "القواعد"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "By example"
-msgstr "بالمثال"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Every item is renamed, or none is, and Undo puts the names back"
-msgstr "تُعاد تسمية كل العناصر أو لا شيء منها، ويعيد التراجع الأسماء كما كانت"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Undo last batch"
-msgstr "التراجع عن آخر دفعة"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Undo last batch: {what}"
-msgstr "التراجع عن آخر دفعة: {what}"
-
-#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
-msgid "Rename {what}"
-msgstr "إعادة التسمية ({what})"
 
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
@@ -8499,10 +8499,6 @@ msgid "No earlier differences before this one"
 msgstr "لا توجد اختلافات قبل هذا"
 
 #: crates/glint-ui/src/dialogs/compare_files/bytes.rs
-msgid "Reading the files…"
-msgstr "جارٍ قراءة الملفين…"
-
-#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
 msgid "Looking for where they differ…"
 msgstr "جارٍ البحث عن مواضع الاختلاف…"
 
@@ -8551,6 +8547,10 @@ msgstr "التالي"
 #: crates/glint-ui/src/dialogs/compare_files/bytes.rs
 msgid "Next difference (Alt+Down)"
 msgstr "الاختلاف التالي (Alt+Down)"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Reading the files…"
+msgstr "جارٍ قراءة الملفين…"
 
 #: crates/glint-ui/src/dialogs/compare_files/bytes.rs
 msgid "Bytes side by side"
@@ -9062,6 +9062,10 @@ msgstr ""
 "مكانه"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
+msgid "Export"
+msgstr "تصدير"
+
+#: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Exporting…"
 msgstr "جارٍ التصدير…"
 
@@ -9072,10 +9076,6 @@ msgstr "لا شيء تحت «{name}» عليه علامات"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Exported the marks of {n}"
 msgstr "تم تصدير علامات {n}"
-
-#: crates/glint-ui/src/dialogs/marks_export.rs
-msgid "Export"
-msgstr "تصدير"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Import marks"
@@ -9338,6 +9338,10 @@ msgid "Already marked in Glint"
 msgstr "عليها علامات في Glint بالفعل"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
+msgid "Where the items are"
+msgstr "أماكن العناصر"
+
+#: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Fill what is empty"
 msgstr "ملء الفارغ فقط"
 
@@ -9352,10 +9356,6 @@ msgstr "تعذر على Glint معرفة مكان XYplorer"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Choose its folder…"
 msgstr "اختيار مجلده…"
-
-#: crates/glint-ui/src/dialogs/marks_import.rs
-msgid "Where the items are"
-msgstr "أماكن العناصر"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "A newer format than Glint knows: read by the same rules"
@@ -9487,10 +9487,6 @@ msgstr ""
 "حساب جهاز NAS الخاص به بالشكل NAS\\name."
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connecting…"
-msgstr "جارٍ الاتصال…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
 "Windows' own SMB client opens it, without a drive letter or a place in File "
 "Explorer. The password stays in Windows Credential Manager, never in Glint's "
@@ -9499,6 +9495,10 @@ msgstr ""
 "يفتحه عميل SMB الخاص بـ Windows، دون حرف محرك أقراص أو مكان في مستكشف "
 "الملفات. تبقى كلمة المرور في إدارة بيانات الاعتماد في Windows، ولا تُحفظ "
 "أبدًا في إعدادات Glint."
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connecting…"
+msgstr "جارٍ الاتصال…"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Test"
@@ -9623,6 +9623,14 @@ msgid "Work, Taxes 2026, Red"
 msgstr "عمل، ضرائب 2026، أحمر"
 
 #: crates/glint-ui/src/dialogs/tags.rs
+msgid "Suggested tags"
+msgstr "وسوم مقترحة"
+
+#: crates/glint-ui/src/dialogs/tags.rs
+msgid "Tags to add or take off"
+msgstr "وسوم لإضافتها أو إزالتها"
+
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid ""
 "Kept in the files themselves: they go where the files go, on NTFS and ReFS "
 "drives."
@@ -9636,14 +9644,6 @@ msgstr "الوسوم، تفصل بينها فواصل"
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Couldn't read the tags: {reason}"
 msgstr "تعذرت قراءة الوسوم: {reason}"
-
-#: crates/glint-ui/src/dialogs/tags.rs
-msgid "Suggested tags"
-msgstr "وسوم مقترحة"
-
-#: crates/glint-ui/src/dialogs/tags.rs
-msgid "Tags to add or take off"
-msgstr "وسوم لإضافتها أو إزالتها"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Tags of “{name}”"
@@ -9686,14 +9686,6 @@ msgid "Time window"
 msgstr "الفترة الزمنية"
 
 #: crates/glint-ui/src/dialogs/timeline.rs
-msgid "Changed files"
-msgstr "الملفات المتغيرة"
-
-#: crates/glint-ui/src/dialogs/timeline.rs
-msgid "Live"
-msgstr "مباشر"
-
-#: crates/glint-ui/src/dialogs/timeline.rs
 msgid "In: {name}"
 msgstr "في: {name}"
 
@@ -9704,6 +9696,18 @@ msgstr "مسح تصفية المجلد الفرعي"
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Clear subfolder filter: {label}"
 msgstr "مسح تصفية المجلد الفرعي: {label}"
+
+#: crates/glint-ui/src/dialogs/timeline.rs
+msgid "Couldn't scan folder timeline"
+msgstr "تعذر فحص المخطط الزمني للمجلد"
+
+#: crates/glint-ui/src/dialogs/timeline.rs
+msgid "Changed files"
+msgstr "الملفات المتغيرة"
+
+#: crates/glint-ui/src/dialogs/timeline.rs
+msgid "Live"
+msgstr "مباشر"
 
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "{files} touched ({size})"
@@ -9789,10 +9793,6 @@ msgid "Scanning modification timestamps across {name}…"
 msgstr "جارٍ فحص أوقات التعديل في {name}…"
 
 #: crates/glint-ui/src/dialogs/timeline.rs
-msgid "Couldn't scan folder timeline"
-msgstr "تعذر فحص المخطط الزمني للمجلد"
-
-#: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Recent changes in “{name}”"
 msgstr "التغييرات الأخيرة في «{name}»"
 
@@ -9845,14 +9845,6 @@ msgid "Replace"
 msgstr "استبدال"
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "The folder as it was"
-msgstr "المجلد كما كان"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "{size} · modified {date}"
-msgstr "{size} · تاريخ التعديل {date}"
-
-#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Open the folder as it was, in a new tab"
 msgstr "فتح المجلد كما كان، في علامة تبويب جديدة"
 
@@ -9885,16 +9877,16 @@ msgid "Put it back in place of what's there now"
 msgstr "إعادته بدلًا من الموجود حاليًا"
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "gone now"
-msgstr "لم يعد موجودًا"
+msgid "The folder as it was"
+msgstr "المجلد كما كان"
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid ""
-"As Windows' shadow copies kept it: restore points and backups. They're "
-"read-only; restoring copies out of them."
-msgstr ""
-"كما حفظته نسخ الظل في Windows: نقاط الاستعادة والنسخ الاحتياطية. وهي للقراءة "
-"فقط؛ والاستعادة تنسخ منها."
+msgid "{size} · modified {date}"
+msgstr "{size} · تاريخ التعديل {date}"
+
+#: crates/glint-ui/src/dialogs/versions.rs
+msgid "gone now"
+msgstr "لم يعد موجودًا"
 
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Looking for earlier versions…"
@@ -9919,6 +9911,14 @@ msgid "System Protection…"
 msgstr "حماية النظام…"
 
 #: crates/glint-ui/src/dialogs/versions.rs
+msgid ""
+"As Windows' shadow copies kept it: restore points and backups. They're "
+"read-only; restoring copies out of them."
+msgstr ""
+"كما حفظته نسخ الظل في Windows: نقاط الاستعادة والنسخ الاحتياطية. وهي للقراءة "
+"فقط؛ والاستعادة تنسخ منها."
+
+#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Previous versions"
 msgstr "الإصدارات السابقة"
 
@@ -9937,10 +9937,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
 msgstr "الصق مجموعًا اختباريًا للمقارنة"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checksums"
-msgstr "المجاميع الاختبارية"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "{algo} matches"
@@ -9971,14 +9967,6 @@ msgid "Hash the whole file"
 msgstr "حساب تجزئة الملف كاملًا"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
-msgstr "مجموع اختباري SHA-256 أو BLAKE3 أو CRC32، كما تنشره صفحة التنزيل"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "File X-Ray: {name}"
-msgstr "X-Ray الملف: {name}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "{ms} ms"
 msgstr "{ms} ms"
 
@@ -10001,6 +9989,18 @@ msgstr "SHA-256 وBLAKE3 وCRC32 للملف كاملًا"
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "SHA-256 وBLAKE3 وCRC32 لأول 256 MB"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Checksums"
+msgstr "المجاميع الاختبارية"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
+msgstr "مجموع اختباري SHA-256 أو BLAKE3 أو CRC32، كما تنشره صفحة التنزيل"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "File X-Ray: {name}"
+msgstr "X-Ray الملف: {name}"
 
 #: crates/glint-ui/src/drops.rs
 msgid "Copy to %1"
@@ -10033,6 +10033,20 @@ msgstr "لا توجد علامات في الحافظة"
 #: crates/glint-ui/src/marks_follow.rs
 msgid "{n} came from XYplorer"
 msgstr "وصلت {n} من XYplorer"
+
+#: crates/glint-ui/src/notices.rs
+msgid "Archives are read-only: open a folder in the other pane to copy into"
+msgstr "الأرشيفات للقراءة فقط: افتح مجلدًا في الجزء الآخر للنسخ إليه"
+
+#: crates/glint-ui/src/notices.rs
+msgid ""
+"Windows keeps the other pane's folder closed: open another one there to copy "
+"into"
+msgstr "يُبقي Windows مجلد الجزء الآخر مغلقًا: افتح مجلدًا آخر هناك للنسخ إليه"
+
+#: crates/glint-ui/src/notices.rs
+msgid "Open a folder in the other pane first"
+msgstr "افتح مجلدًا في الجزء الآخر أولًا"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Copied {what} to “{dest}”"
@@ -10117,20 +10131,6 @@ msgstr "سيظهر هنا بمجرد إنشائه."
 #: crates/glint-ui/src/notices.rs
 msgid "Your {kind} app is making it"
 msgstr "يعمل تطبيق «{kind}» على إنشائه"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Archives are read-only: open a folder in the other pane to copy into"
-msgstr "الأرشيفات للقراءة فقط: افتح مجلدًا في الجزء الآخر للنسخ إليه"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"Windows keeps the other pane's folder closed: open another one there to copy "
-"into"
-msgstr "يُبقي Windows مجلد الجزء الآخر مغلقًا: افتح مجلدًا آخر هناك للنسخ إليه"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Open a folder in the other pane first"
-msgstr "افتح مجلدًا في الجزء الآخر أولًا"
 
 #: crates/glint-ui/src/notices.rs
 msgid "{what} didn't move"
@@ -10296,18 +10296,6 @@ msgid "{doing}…"
 msgstr "{doing}…"
 
 #: crates/glint-ui/src/notices.rs
-msgid "{files} couldn't be added"
-msgstr "تعذرت إضافة {files}"
-
-#: crates/glint-ui/src/notices.rs
-msgid "{files} couldn't be extracted"
-msgstr "تعذر استخراج {files}"
-
-#: crates/glint-ui/src/notices.rs
-msgid " and {n} more"
-msgstr " وغيرها ({n})"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't compress {what}"
 msgstr "تعذر ضغط {what}"
 
@@ -10324,14 +10312,6 @@ msgid "Compressed {what} into “{zip}”"
 msgstr "تم ضغط {what} في «{zip}»"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Extracted “{archive}” as “{folder}”"
-msgstr "تم استخراج «{archive}» باسم «{folder}»"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Extracted “{archive}” into “{folder}”"
-msgstr "تم استخراج «{archive}» إلى «{folder}»"
-
-#: crates/glint-ui/src/notices.rs
 msgid "They took a moment to extract: drag them again."
 msgstr "استغرق استخراجها لحظة: اسحبها مجددًا."
 
@@ -10346,6 +10326,26 @@ msgstr "تم تحميل «{name}» كمحرك الأقراص {drive}"
 #: crates/glint-ui/src/notices.rs
 msgid "Mounted “{name}”"
 msgstr "تم تحميل «{name}»"
+
+#: crates/glint-ui/src/notices.rs
+msgid "{files} couldn't be added"
+msgstr "تعذرت إضافة {files}"
+
+#: crates/glint-ui/src/notices.rs
+msgid "{files} couldn't be extracted"
+msgstr "تعذر استخراج {files}"
+
+#: crates/glint-ui/src/notices.rs
+msgid " and {n} more"
+msgstr " وغيرها ({n})"
+
+#: crates/glint-ui/src/notices.rs
+msgid "Extracted “{archive}” as “{folder}”"
+msgstr "تم استخراج «{archive}» باسم «{folder}»"
+
+#: crates/glint-ui/src/notices.rs
+msgid "Extracted “{archive}” into “{folder}”"
+msgstr "تم استخراج «{archive}» إلى «{folder}»"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't open the file"
@@ -10637,26 +10637,6 @@ msgid "Open Glint to download it."
 msgstr "افتح Glint لتنزيله."
 
 #: crates/glint-ui/src/updater.rs
-msgid "Version {version} is ready. Installing it restarts the app."
-msgstr "الإصدار {version} جاهز. تثبيته يعيد تشغيل التطبيق."
-
-#: crates/glint-ui/src/updater.rs
-msgid "Version {version} is out. Scoop updates Glint, then it starts again."
-msgstr "صدر الإصدار {version}. يحدّث Scoop برنامج Glint، ثم يبدأ من جديد."
-
-#: crates/glint-ui/src/updater.rs
-msgid "Version {version} is out."
-msgstr "صدر الإصدار {version}."
-
-#: crates/glint-ui/src/updater.rs
-msgid "Update available"
-msgstr "يتوفر تحديث"
-
-#: crates/glint-ui/src/updater.rs
-msgid "It installs when you quit Glint, or restart now."
-msgstr "يُثبَّت عند الخروج من Glint، أو أعد التشغيل الآن."
-
-#: crates/glint-ui/src/updater.rs
 msgid "See what's new in this version."
 msgstr "اطلع على الجديد في هذا الإصدار."
 
@@ -10675,6 +10655,26 @@ msgstr "جارٍ تنزيل الإصدار {version}…"
 #: crates/glint-ui/src/updater.rs
 msgid "Installing version {version}…"
 msgstr "جارٍ تثبيت الإصدار {version}…"
+
+#: crates/glint-ui/src/updater.rs
+msgid "Version {version} is ready. Installing it restarts the app."
+msgstr "الإصدار {version} جاهز. تثبيته يعيد تشغيل التطبيق."
+
+#: crates/glint-ui/src/updater.rs
+msgid "Version {version} is out. Scoop updates Glint, then it starts again."
+msgstr "صدر الإصدار {version}. يحدّث Scoop برنامج Glint، ثم يبدأ من جديد."
+
+#: crates/glint-ui/src/updater.rs
+msgid "Version {version} is out."
+msgstr "صدر الإصدار {version}."
+
+#: crates/glint-ui/src/updater.rs
+msgid "Update available"
+msgstr "يتوفر تحديث"
+
+#: crates/glint-ui/src/updater.rs
+msgid "It installs when you quit Glint, or restart now."
+msgstr "يُثبَّت عند الخروج من Glint، أو أعد التشغيل الآن."
 
 #: crates/glint-ui/src/updater.rs
 msgid "Couldn't install the update"
