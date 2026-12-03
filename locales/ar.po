@@ -10498,12 +10498,23 @@ msgid "Windows doesn't let Glint start when you sign in"
 msgstr "لا يسمح Windows بأن يبدأ Glint عند تسجيل الدخول"
 
 #: crates/glint-ui/src/startup.rs
-msgid "Glint started with its defaults and kept the old file as {name}."
-msgstr "بدأ Glint بإعداداته الافتراضية واحتفظ بالملف القديم باسم {name}."
+msgid "Couldn't save your settings"
+msgstr "تعذّر حفظ إعداداتك"
+
+#: crates/glint-ui/src/startup.rs
+msgid ""
+"Glint started with its defaults and left the file as it is. What you change "
+"now won't be saved."
+msgstr ""
+"بدأ Glint بإعداداته الافتراضية وترك الملف كما هو. ما تغيّره الآن لن يُحفظ."
 
 #: crates/glint-ui/src/startup.rs
 msgid "Your saved settings couldn't be read"
 msgstr "تعذرت قراءة إعداداتك المحفوظة"
+
+#: crates/glint-ui/src/startup.rs
+msgid "Glint started with its defaults and kept the old file as {name}."
+msgstr "بدأ Glint بإعداداته الافتراضية واحتفظ بالملف القديم باسم {name}."
 
 #: crates/glint-ui/src/startup.rs
 msgid "Close Glint?"

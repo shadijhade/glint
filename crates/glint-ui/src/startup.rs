@@ -163,8 +163,23 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     true
 }
 
-/// Tells the person when the saved settings couldn't be read and were set aside.
+/// Tells the person that the settings couldn't be saved, with why. `persistence` calls it when a write fails.
+pub(crate) fn notify_save_failed(cx: &mut App, why: String) {
+    notify(cx, Notification::error(why).title(t!("Couldn't save your settings")));
+}
+
+/// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then
+/// this run saves nothing.
 fn notify_corrupt_settings(cx: &mut App) {
+    if persistence::file_kept(cx) {
+        notify(
+            cx,
+            Notification::warning(t!(
+                "Glint started with its defaults and left the file as it is. What you change now won't be saved."
+            ))
+            .title(t!("Your saved settings couldn't be read")),
+        );
+    }
     if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
         let name = aside
             .file_name()

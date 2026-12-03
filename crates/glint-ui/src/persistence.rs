@@ -233,6 +233,15 @@ enum Message {
     Flush(Box<AppState>, Sender<()>),
 }
 
+/// What the worker tells the app, on the channel [`Saver::start_asking`] returns.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Said {
+    /// Things have settled: hand the state over ([`Saver::write`]).
+    Ask,
+    /// The state couldn't be written, with why. Said once, and again only after a write that worked.
+    Failed(String),
+}
+
 /// How long the worker waits for the state it asked for before asking again (and keeping the change in mind).
 const ASK_AGAIN: Duration = Duration::from_secs(10);
 
@@ -251,17 +260,27 @@ impl Saver {
     /// The worker holds only a weak end of the channel: the strong one (returned) is the app's to keep and drop
     /// on its own thread, so the channel is never closed by the worker as it ends (which would wake the task
     /// waiting on it from the wrong thread).
-    pub fn start_asking(path: PathBuf) -> (Saver, async_channel::Sender<()>, async_channel::Receiver<()>) {
+    pub fn start_asking(path: PathBuf) -> (Saver, async_channel::Sender<Said>, async_channel::Receiver<Said>) {
         let (asks, asked) = async_channel::bounded(1);
         (Self::start_with(path, asks.downgrade()), asks, asked)
     }
 
-    fn start_with(path: PathBuf, asks: async_channel::WeakSender<()>) -> Saver {
+    fn start_with(path: PathBuf, asks: async_channel::WeakSender<Said>) -> Saver {
         let (to_worker, inbox) = mpsc::channel::<Message>();
         let spawned = std::thread::Builder::new().name("glint-persist".into()).spawn(move || {
-            let write = |state: &AppState| {
-                if let Err(e) = save_to(&path, state) {
-                    eprintln!("glint: couldn't save the state: {e}");
+            // Whether the app was told that writing fails: it hears of it once, not at every change while it lasts.
+            let told = std::cell::Cell::new(false);
+            let write = |state: &AppState| match save_to(&path, state) {
+                Ok(()) => told.set(false),
+                // With the channel full (an ask the app hasn't taken yet), the next write that fails says it.
+                Err(why) => {
+                    if !told.get()
+                        && asks
+                            .upgrade()
+                            .is_some_and(|asks| asks.try_send(Said::Failed(why)).is_ok())
+                    {
+                        told.set(true);
+                    }
                 }
             };
             // Changes the app hasn't handed over yet; when the app was asked for its state (and not answered yet);
@@ -272,7 +291,10 @@ impl Saver {
             // Asks the app for its state: the changes are its to hand over now. Without anyone to ask, forgotten.
             let ask = |changed: &mut bool, asked: &mut Option<Instant>| {
                 let sent = asks.upgrade().is_some_and(|asks| {
-                    matches!(asks.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(())))
+                    matches!(
+                        asks.try_send(Said::Ask),
+                        Ok(()) | Err(async_channel::TrySendError::Full(_))
+                    )
                 });
                 *asked = sent.then(Instant::now);
                 *changed = false;
@@ -356,10 +378,13 @@ pub struct Persistence {
     /// None when this run mustn't write the file ([`Loaded::keep_file`]), and in a secondary window.
     saver: Option<Saver>,
     set_aside: Option<PathBuf>,
+    /// This run saves nothing, because the file was there but couldn't be read or moved aside
+    /// ([`Loaded::keep_file`]).
+    file_kept: bool,
     /// A secondary window's watch on the file, for as long as the app runs.
     _follow: Option<Follow>,
     /// The strong end of the channel the saver asks for the state on (see `Saver::start_asking`).
-    _asks: Option<async_channel::Sender<()>>,
+    _asks: Option<async_channel::Sender<Said>>,
 }
 
 /// A secondary window's watch on `state.json`, with the one strong end of the channel it reports on (the watching
@@ -411,12 +436,6 @@ pub fn init_at(cx: &mut App, path: &Path) {
         apply_debug_overrides(cx);
         app.settings = crate::state::settings(cx).clone();
     }
-    if loaded.keep_file && !secondary {
-        eprintln!(
-            "glint: {} couldn't be read or moved aside; this run won't save over it",
-            path.display()
-        );
-    }
     let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.to_path_buf()))
     {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
@@ -427,20 +446,24 @@ pub fn init_at(cx: &mut App, path: &Path) {
         app,
         saver: saver.clone(),
         set_aside: loaded.set_aside,
+        file_kept: loaded.keep_file && !secondary,
         _follow: follow,
         _asks: asks,
     });
-    // The saver asks for the state once changes settle: handed over as it is then.
+    // The saver asks for the state once changes settle: handed over as it is then. A write that failed is told.
     if let Some(asked) = asked {
         cx.spawn(async move |cx| {
-            while asked.recv().await.is_ok() {
-                // Ends with the saver's worker, which closes the channel.
-                cx.update(|cx| {
-                    if let Some(p) = cx.try_global::<Persistence>()
-                        && let Some(saver) = &p.saver
-                    {
-                        saver.write(p.app.clone());
+            // Ends with the saver's worker, which closes the channel.
+            while let Ok(said) = asked.recv().await {
+                cx.update(|cx| match said {
+                    Said::Ask => {
+                        if let Some(p) = cx.try_global::<Persistence>()
+                            && let Some(saver) = &p.saver
+                        {
+                            saver.write(p.app.clone());
+                        }
                     }
+                    Said::Failed(why) => crate::startup::notify_save_failed(cx, why),
                 });
             }
         })
@@ -623,6 +646,12 @@ pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
 /// Where the state file that wasn't a saved state was moved to at start, if there was one.
 pub fn corrupt_file_set_aside(cx: &App) -> Option<&Path> {
     cx.try_global::<Persistence>().and_then(|p| p.set_aside.as_deref())
+}
+
+/// Whether this run leaves the state file alone and saves nothing: the file was there at start but couldn't be read,
+/// or wasn't a saved state and couldn't be moved aside.
+pub fn file_kept(cx: &App) -> bool {
+    cx.try_global::<Persistence>().is_some_and(|p| p.file_kept)
 }
 
 fn save_soon(cx: &App) {
@@ -1437,6 +1466,49 @@ mod tests {
         state.pinned.push("G:\\".into());
         saver.flush(state.clone());
         assert_eq!(load_from(&path).state, state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_write_that_fails_is_said_once_and_again_after_one_that_worked() {
+        let dir = temp_dir("failing");
+        // A file where the state's folder should be: nothing can be written in it.
+        let blocker = dir.join("folder");
+        std::fs::write(&blocker, b"").expect("writes");
+        let (saver, _asks, asked) = Saver::start_asking(blocker.join(STATE_FILE));
+        saver.flush(sample());
+        assert!(
+            matches!(asked.try_recv(), Ok(Said::Failed(why)) if why.contains("folder")),
+            "with why"
+        );
+        saver.flush(sample());
+        assert!(asked.try_recv().is_err(), "once while it lasts");
+        // The way is clear: a write works, and a failure after it is news again.
+        std::fs::remove_file(&blocker).expect("removes");
+        saver.flush(sample());
+        assert!(asked.try_recv().is_err() && blocker.join(STATE_FILE).exists());
+        std::fs::remove_dir_all(&blocker).expect("removes");
+        std::fs::write(&blocker, b"").expect("writes");
+        saver.flush(sample());
+        assert!(matches!(asked.try_recv(), Ok(Said::Failed(_))));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[gpui_kit::test]
+    fn a_file_that_cannot_be_read_is_left_alone_and_the_run_saves_nothing(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        let dir = temp_dir("unreadable");
+        let path = dir.join(STATE_FILE);
+        // A folder where the file should be: reading it fails, and not because nothing is there.
+        std::fs::create_dir_all(&path).expect("makes");
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            init_at(cx, &path);
+            assert!(file_kept(cx) && corrupt_file_set_aside(cx).is_none());
+            crate::state::update(cx, |s| s.show_hidden = true);
+            save_now(cx);
+        });
+        assert!(path.is_dir(), "left as it was");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

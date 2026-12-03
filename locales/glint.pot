@@ -9902,11 +9902,21 @@ msgid "Windows doesn't let Glint start when you sign in"
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
-msgid "Glint started with its defaults and kept the old file as {name}."
+msgid "Couldn't save your settings"
+msgstr ""
+
+#: crates/glint-ui/src/startup.rs
+msgid ""
+"Glint started with its defaults and left the file as it is. What you change "
+"now won't be saved."
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
 msgid "Your saved settings couldn't be read"
+msgstr ""
+
+#: crates/glint-ui/src/startup.rs
+msgid "Glint started with its defaults and kept the old file as {name}."
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
