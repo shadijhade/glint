@@ -7,6 +7,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::collections::HashSet;
+use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,12 +55,48 @@ pub enum Error {
     #[error("Cannot determine parent folder of {0}")]
     NoFolder(String),
     /// An item couldn't be renamed to its temporary name.
-    #[error("Couldn't stage “{path}”: {error}")]
-    Stage { path: String, error: io::Error },
-    #[error("Couldn't rename to “{}”: {error}", path.display())]
-    Rename { path: PathBuf, error: io::Error },
+    #[error("Couldn't stage “{path}”: {error}{left}")]
+    Stage { path: String, error: io::Error, left: Left },
+    #[error("Couldn't rename to “{}”: {error}{left}", path.display())]
+    Rename {
+        path: PathBuf,
+        error: io::Error,
+        left: Left,
+    },
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// The items a failed batch couldn't put back, each as where it is now and the name it had. Empty when all of them
+/// went back, which is the usual case: then it adds nothing to the error's text.
+#[derive(Debug, Default)]
+pub struct Left(pub Vec<(PathBuf, PathBuf)>);
+
+impl fmt::Display for Left {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        /// The names the text spells out; the rest are counted.
+        const NAMED: usize = 3;
+        if self.0.is_empty() {
+            return Ok(());
+        }
+        let name = |path: &Path| {
+            path.file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy()
+                .into_owned()
+        };
+        let named: Vec<String> = self
+            .0
+            .iter()
+            .take(NAMED)
+            .map(|(now, was)| format!("“{}” is now “{}”", name(was), name(now)))
+            .collect();
+        write!(f, "; {} couldn't be put back: {}", self.0.len(), named.join(", "))?;
+        match self.0.len().saturating_sub(NAMED) {
+            0 => Ok(()),
+            more => write!(f, ", and {more} more"),
+        }
+    }
 }
 
 /// Renames the files of `ops` together, on a thread of the engine's.
@@ -146,7 +183,30 @@ fn validate_filename(name: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// Renames every pair of `ops`, all or none: a failure puts back what was renamed.
+/// Puts a failed batch back. Each of `staged` is an item's own name, its temporary name and its new name; the first
+/// `completed` of them have their new names, the rest their temporary ones. Those with new names go back to their
+/// temporary names first, so that every name is free again, then each goes from its temporary name to its own.
+/// Returns the items Windows wouldn't move, which stay where they are.
+fn put_back(staged: &[(PathBuf, PathBuf, PathBuf)], completed: usize) -> Left {
+    let mut left = Vec::new();
+    let mut kept_new = vec![false; staged.len()];
+    for (i, (orig, tmp, dst)) in staged.iter().enumerate().take(completed).rev() {
+        if move_no_replace(dst, tmp).is_err() {
+            kept_new[i] = true;
+            left.push((dst.clone(), orig.clone()));
+        }
+    }
+    for (i, (orig, tmp, _)) in staged.iter().enumerate().rev() {
+        // One that kept its new name has nothing under its temporary name to move.
+        if !kept_new[i] && move_no_replace(tmp, orig).is_err() {
+            left.push((tmp.clone(), orig.clone()));
+        }
+    }
+    Left(left)
+}
+
+/// Renames every pair of `ops`, all or none: a failure puts back what was renamed, and its error names what
+/// couldn't be put back.
 ///
 /// # Errors
 ///
@@ -225,12 +285,10 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
 
         if let Err(error) = move_no_replace(&from_path, &temp_path) {
             // Roll back all Phase 1 moves completed so far.
-            for (orig, tmp, _) in staged.iter().rev() {
-                let _ = move_no_replace(tmp, orig);
-            }
             return Err(Error::Stage {
                 path: pair.from.clone(),
                 error,
+                left: put_back(&staged, 0),
             });
         }
         staged.push((from_path, temp_path, to_path));
@@ -240,16 +298,10 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
     let mut completed = 0usize;
     for (_, temp_path, to_path) in &staged {
         if let Err(error) = move_no_replace(temp_path, to_path) {
-            // Roll back Phase 2 moves that already finished back to temp, then all temps back to original.
-            for (_, tmp, dst) in staged[..completed].iter().rev() {
-                let _ = move_no_replace(dst, tmp);
-            }
-            for (orig, tmp, _) in staged.iter().rev() {
-                let _ = move_no_replace(tmp, orig);
-            }
             return Err(Error::Rename {
                 path: to_path.clone(),
                 error,
+                left: put_back(&staged, completed),
             });
         }
         completed += 1;
@@ -334,6 +386,62 @@ mod tests {
         assert_eq!(undo.renamed, 3);
         assert_eq!(fs::read_to_string(&f1).unwrap(), "one");
         assert_eq!(fs::read_to_string(&f2).unwrap(), "two");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_a_failed_batch_cannot_put_back_is_named() {
+        let dir = std::env::temp_dir().join(format!("glint_batch_rename_left_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let at = |name: &str| dir.join(name);
+        // Four items of a batch that failed part way: "a" and "d" have their new names, "b" and "c" their
+        // temporary ones.
+        fs::write(at("a-new.txt"), b"a").unwrap();
+        fs::write(at("d-new.txt"), b"d").unwrap();
+        fs::write(at("b.tmp"), b"b").unwrap();
+        fs::write(at("c.tmp"), b"c").unwrap();
+        // Meanwhile something took d's temporary name and b's own name: neither can go back.
+        fs::write(at("d.tmp"), b"other").unwrap();
+        fs::write(at("b.txt"), b"other").unwrap();
+        let staged = vec![
+            (at("a.txt"), at("a.tmp"), at("a-new.txt")),
+            (at("d.txt"), at("d.tmp"), at("d-new.txt")),
+            (at("b.txt"), at("b.tmp"), at("b-new.txt")),
+            (at("c.txt"), at("c.tmp"), at("c-new.txt")),
+        ];
+
+        let left = put_back(&staged, 2);
+        assert_eq!(
+            left.0,
+            vec![(at("d-new.txt"), at("d.txt")), (at("b.tmp"), at("b.txt"))],
+            "each where it is now, with the name it had"
+        );
+        assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(at("c.txt")).unwrap(), "c");
+        assert_eq!(fs::read_to_string(at("d-new.txt")).unwrap(), "d");
+        assert_eq!(fs::read_to_string(at("b.tmp")).unwrap(), "b");
+        assert_eq!(fs::read_to_string(at("b.txt")).unwrap(), "other", "nothing is replaced");
+
+        let error = Error::Rename {
+            path: at("b-new.txt"),
+            error: io::Error::other("refused"),
+            left,
+        };
+        assert!(
+            error
+                .to_string()
+                .ends_with("refused; 2 couldn't be put back: “d.txt” is now “d-new.txt”, “b.txt” is now “b.tmp”"),
+            "{error}"
+        );
+        // A batch that went back whole says nothing more.
+        let whole = Error::Stage {
+            path: "x".into(),
+            error: io::Error::other("refused"),
+            left: Left::default(),
+        };
+        assert_eq!(whole.to_string(), "Couldn't stage “x”: refused");
 
         let _ = fs::remove_dir_all(&dir);
     }
