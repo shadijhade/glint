@@ -88,8 +88,8 @@ pub struct CoreEvents;
 
 impl EventEmitter<CoreEvent> for CoreEvents {}
 
-/// Start-up step 5: makes the app handle, registers core's states (what src-tauri's `setup` registered with
-/// `manage`), starts its background housekeeping and begins draining its events.
+/// Start-up step 5: makes the app handle, registers core's states, starts its background housekeeping and begins
+/// draining its events.
 pub fn init(cx: &mut App) {
     // A secondary window leaves the housekeeping (crash reports, sweeps of old temp folders) to the main one.
     init_with(cx, !crate::platform::secondary::is_secondary());
@@ -148,8 +148,8 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     cx.set_global(Core { app, events });
 }
 
-/// What src-tauri's `run()` registered with `manage` (lib.rs): the work in flight, the folder watcher, the
-/// thumbnail service and the tool installs. Without them core's `State<T>` lookups would panic.
+/// Core's states, registered with `manage`: the work in flight, the folder watcher, the thumbnail service and the
+/// tool installs. Without them core's `State<T>` lookups would panic.
 fn register_states(app: &AppHandle) {
     app.manage(glint_core::AppState::default());
     app.manage(glint_core::watch::FolderWatcher::default());

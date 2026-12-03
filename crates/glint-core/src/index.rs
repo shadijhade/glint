@@ -182,7 +182,7 @@ pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
     Some(entries.collect())
 }
 
-/// The service executable that ships next to the app's own. A dev build (`tauri dev` builds only the
+/// The service executable that ships next to the app's own. A dev build (`cargo run -p glint` builds only the
 /// app) also takes one from the other build profile's folder. Whatever this returns is installed as a
 /// LocalSystem service (or run elevated to get into a folder), so release builds never look anywhere else.
 ///
