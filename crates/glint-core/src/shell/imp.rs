@@ -19,8 +19,8 @@ use windows::Win32::Graphics::Gdi::{
     DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::System::Com::{
-    CLSCTX_ALL, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
-    CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, IDataObject, IPersistFile, STGM_READ,
+    CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+    CoUninitialize, IBindCtx, IDataObject, IPersistFile, STGM_READ,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
@@ -44,7 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetSystemMetrics, GetWindowThreadProcessId, IsWindowVisible, SM_SWAPBUTTON, SW_SHOWNORMAL,
     SetForegroundWindow,
 };
-use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, w};
+use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, create_instance, w};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
 const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32.cast_signed();
@@ -958,7 +958,7 @@ unsafe fn shortcut_folder(path: &Path) -> Option<String> {
     // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
     // given its length.
     unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let link: IShellLinkW = create_instance(&ShellLink).ok()?;
         link.cast::<IPersistFile>()
             .ok()?
             .Load(&HSTRING::from(path.as_os_str()), STGM_READ)
@@ -1039,8 +1039,7 @@ unsafe fn attach_drag_image(data: &IDataObject, paths: &[PathBuf]) {
     unsafe {
         const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
         let Some(first) = paths.first() else { return };
-        let Ok(helper) = CoCreateInstance::<_, IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER, None, CLSCTX_INPROC_SERVER)
-        else {
+        let Ok(helper) = create_instance::<IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER) else {
             return;
         };
         let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);

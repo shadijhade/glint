@@ -240,15 +240,14 @@ fn junction(target: &Path, link: &Path) -> Result<(), Error> {
 ///
 /// When Windows has no shortcut object, or the shortcut can't be pointed at `target` or saved at `link`.
 fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
+    use windows::Win32::System::Com::IPersistFile;
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
-    use windows::core::{HSTRING, Interface};
+    use windows::core::{HSTRING, Interface, create_instance};
     let (target, link) = (target.to_path_buf(), link.to_path_buf());
     // SAFETY: this runs on `in_sta`'s thread, where COM is initialized; the interfaces are the live ones just made, and
     // every string is a NUL-terminated `HSTRING` that lives until its call returns.
     shell::in_sta(move || unsafe {
-        let shell_link: IShellLinkW =
-            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| Error::NoShortcut(e.into()))?;
+        let shell_link: IShellLinkW = create_instance(&ShellLink).map_err(|e| Error::NoShortcut(e.into()))?;
         shell_link
             .SetPath(&HSTRING::from(target.as_path()))
             .map_err(|e| Error::Shortcut {

@@ -107,9 +107,9 @@ mod imp {
     use super::{Entry, MOST};
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READ};
+    use windows::Win32::System::Com::{IPersistFile, STGM_READ};
     use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
-    use windows::core::{HSTRING, Interface};
+    use windows::core::{HSTRING, Interface, create_instance};
 
     /// Where `shortcut` points, read through a shell link object that is reused from one shortcut to the next.
     ///
@@ -135,32 +135,27 @@ mod imp {
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
     /// control panel or a web page).
     pub fn target(shortcut: &Path) -> Option<String> {
-        // SAFETY: the two interfaces are made here, on this thread, and used only by `target_with` before they drop;
-        // where COM isn't initialized, `CoCreateInstance` fails and nothing else runs.
-        unsafe {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-            let persist: IPersistFile = link.cast().ok()?;
-            target_with(&link, &persist, shortcut)
-        }
+        let link: IShellLinkW = create_instance(&ShellLink).ok()?;
+        let persist: IPersistFile = link.cast().ok()?;
+        // SAFETY: the two interfaces are made here, on this thread, and `persist` is `link`'s own `IPersistFile`.
+        unsafe { target_with(&link, &persist, shortcut) }
     }
 
     pub fn forget(shortcuts: &[(PathBuf, i64)], wanted: &HashSet<String>) {
         if wanted.is_empty() {
             return;
         }
-        // SAFETY: the two interfaces are made here, on this thread, and used only by `target_with` before they drop;
-        // where COM isn't initialized, `CoCreateInstance` fails and nothing else runs.
-        unsafe {
-            let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
-                return;
-            };
-            let Ok(persist) = link.cast::<IPersistFile>() else {
-                return;
-            };
-            for (shortcut, _) in shortcuts {
-                if target_with(&link, &persist, shortcut).is_some_and(|t| wanted.contains(&t.to_lowercase())) {
-                    let _ = std::fs::remove_file(shortcut);
-                }
+        let Ok(link) = create_instance::<IShellLinkW>(&ShellLink) else {
+            return;
+        };
+        let Ok(persist) = link.cast::<IPersistFile>() else {
+            return;
+        };
+        for (shortcut, _) in shortcuts {
+            // SAFETY: `link` and `persist` were made above on this thread, and `persist` is `link`'s own
+            // `IPersistFile`.
+            if unsafe { target_with(&link, &persist, shortcut) }.is_some_and(|t| wanted.contains(&t.to_lowercase())) {
+                let _ = std::fs::remove_file(shortcut);
             }
         }
     }
@@ -170,16 +165,11 @@ mod imp {
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         let mut drive_ok = [None::<bool>; 26];
-        // SAFETY: the two interfaces are made here, on this thread; where COM isn't initialized, `CoCreateInstance`
-        // fails and nothing else runs.
-        let (link, persist) = unsafe {
-            let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
-                return items;
-            };
-            let Ok(persist) = link.cast::<IPersistFile>() else {
-                return items;
-            };
-            (link, persist)
+        let Ok(link) = create_instance::<IShellLinkW>(&ShellLink) else {
+            return items;
+        };
+        let Ok(persist) = link.cast::<IPersistFile>() else {
+            return items;
         };
         for (shortcut, opened) in shortcuts {
             if items.len() >= MOST {

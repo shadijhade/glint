@@ -730,10 +730,7 @@ pub(crate) mod win {
         BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
         GetDIBits, GetObjectW, HBITMAP, HDC, HGDIOBJ,
     };
-    use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
-        IBindCtx,
-    };
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IBindCtx};
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
     use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
     use windows::Win32::UI::Shell::{
@@ -741,7 +738,7 @@ pub(crate) mod win {
         IThumbnailCache, LocalThumbnailCache, SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
         WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE, WTSAT_RGB,
     };
-    use windows::core::{HRESULT, HSTRING, PWSTR};
+    use windows::core::{HRESULT, HSTRING, PWSTR, create_instance};
 
     /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
     /// `E_PENDING`).
@@ -873,10 +870,8 @@ pub(crate) mod win {
         // `shared` is a local the call writes; the bitmap it shares stays its own, and it is alive while `read` reads
         // it.
         unsafe {
-            let Some(cache) = CACHE.with(|c| {
-                c.get_or_init(|| CoCreateInstance(&LocalThumbnailCache, None, CLSCTX_INPROC_SERVER).ok())
-                    .clone()
-            }) else {
+            let Some(cache) = CACHE.with(|c| c.get_or_init(|| create_instance(&LocalThumbnailCache).ok()).clone())
+            else {
                 return from_shell(path, size, false);
             };
             let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None::<&IBindCtx>)?;

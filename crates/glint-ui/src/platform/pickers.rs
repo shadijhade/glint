@@ -31,16 +31,14 @@ use crate::core_bridge;
 use std::future::Future;
 use std::pin::Pin;
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
-};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
     FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
     SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
-use windows::core::{HSTRING, Interface as _, PCWSTR};
+use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
 
 /// A future of the choice. It holds only the channel the posted picker answers on, so it is `Send`: callers
 /// whose futures must be (Settings' backend) take it as it is.
@@ -254,11 +252,11 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
         // The open dialog is kept as it is when several results are wanted: only it has `GetResults`.
         let open: Option<IFileOpenDialog> = match kind {
             Kind::Save { .. } => None,
-            _ => Some(CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?),
+            _ => Some(create_instance(&FileOpenDialog)?),
         };
         let dialog: IFileDialog = match &open {
             Some(open) => open.cast()?,
-            None => CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?.cast()?,
+            None => create_instance::<IFileSaveDialog>(&FileSaveDialog)?.cast()?,
         };
         if let Some(title) = options.title.as_deref().filter(|t| !t.is_empty()) {
             dialog.SetTitle(&HSTRING::from(title))?;

@@ -26,10 +26,7 @@ use std::mem::{ManuallyDrop, size_of};
 use std::sync::{Arc, Mutex, PoisonError};
 use windows::Win32::Foundation::{GlobalFree, HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0,
-    TYMED_HGLOBAL,
-};
+use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::{
@@ -43,7 +40,7 @@ use windows::Win32::UI::Shell::{
     DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
     DragQueryFileW, HDROP, IDropTargetHelper,
 };
-use windows::core::{PCWSTR, Ref};
+use windows::core::{PCWSTR, Ref, create_instance};
 
 /// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
 const MK_SHIFT: u32 = 0x04;
@@ -206,9 +203,7 @@ impl Drop for DropTarget {
 /// When Windows refuses to register the drop target on `hwnd`.
 pub fn register(hwnd: HWND) -> Result<DropTarget, String> {
     // The picture dragged over the window, with the words on it; without it the drag still works.
-    // SAFETY: creating the shell's drag-drop helper object in-process.
-    let helper =
-        unsafe { CoCreateInstance::<_, IDropTargetHelper>(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok() };
+    let helper = create_instance::<IDropTargetHelper>(&CLSID_DragDropHelper).ok();
     let (target, events, answers) = make_target(hwnd, helper);
     // SAFETY: registering an object we own on a window handle; both calls are fine on a window that has none.
     unsafe {

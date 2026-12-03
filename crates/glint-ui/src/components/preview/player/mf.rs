@@ -44,12 +44,10 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MEDIA_ENGINE_EVENT_WAITING, MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
     MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_VERSION, MFSTARTUP_FULL,
 };
-use windows::core::{BOOL, BSTR, Interface, PCWSTR};
+use windows::core::{BOOL, BSTR, Interface, PCWSTR, create_instance};
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{mf_create_attributes, mf_create_dxgi_device_manager, mf_create_file, mf_shutdown, mf_startup};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 /// How often the time is told to the view while playing.
 const TIME_EVERY: Duration = Duration::from_millis(50);
@@ -405,8 +403,7 @@ impl<'a> Session<'a> {
                     .map_err(failed("Media Foundation"))?;
             }
             let factory: IMFMediaEngineClassFactory =
-                CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)
-                    .map_err(failed("Windows has no media engine"))?;
+                create_instance(&CLSID_MFMediaEngineClassFactory).map_err(failed("Windows has no media engine"))?;
             let flags = if video { 0 } else { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 };
             let engine = factory
                 .CreateInstance(flags, &attributes)

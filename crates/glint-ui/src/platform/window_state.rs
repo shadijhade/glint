@@ -511,7 +511,6 @@ mod imp {
         MonitorFromWindow, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
@@ -528,7 +527,7 @@ mod imp {
         SWP_NOZORDER, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_COMMAND, WM_NCDESTROY,
         WM_SETTINGCHANGE, WPF_RESTORETOMAXIMIZED,
     };
-    use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, w};
+    use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, create_instance, w};
 
     /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
     const MONITOR_PRIMARY: u32 = 1;
@@ -727,7 +726,7 @@ mod imp {
             // SAFETY: COM is initialized on this thread, the UI's, which is the one that asks; the taskbar list is made
             // and kept here, one for the thread.
             cell.get_or_init(|| unsafe {
-                let bar: ITaskbarList3 = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER).ok()?;
+                let bar: ITaskbarList3 = create_instance(&TaskbarList).ok()?;
                 bar.HrInit().ok()?;
                 Some(bar)
             })
@@ -765,7 +764,7 @@ mod imp {
     fn make_link(exe: &Path, spec: &LinkSpec) -> Option<IShellLinkW> {
         // SAFETY: COM calls on this thread's apartment with strings that outlive each call.
         unsafe {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+            let link: IShellLinkW = create_instance(&ShellLink).ok()?;
             let exe_w = HSTRING::from(exe.as_os_str());
             let args_w = HSTRING::from(spec.args.as_str());
             let desc_w = HSTRING::from(spec.description.as_str());
@@ -823,8 +822,7 @@ mod imp {
             let system_dir = format!(r"{sys}\System32");
             // SAFETY: COM calls on this thread's apartment, on interfaces made here.
             unsafe {
-                let list: ICustomDestinationList =
-                    CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER).map_err(|e| e.message())?;
+                let list: ICustomDestinationList = create_instance(&DestinationList).map_err(|e| e.message())?;
                 let mut slots = 0u32;
                 let removed = removed(
                     &list
@@ -832,9 +830,7 @@ mod imp {
                         .map_err(|e| e.message())?,
                 );
 
-                if let Ok(tasks) =
-                    CoCreateInstance::<_, IObjectCollection>(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)
-                {
+                if let Ok(tasks) = create_instance::<IObjectCollection>(&EnumerableObjectCollection) {
                     for spec in task_links(&icon_str, &system_dir) {
                         if let Some(link) = make_link(&exe, &spec) {
                             let _ = tasks.AddObject(&link);
@@ -845,9 +841,7 @@ mod imp {
                     }
                 }
 
-                if let Ok(places) =
-                    CoCreateInstance::<_, IObjectCollection>(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)
-                {
+                if let Ok(places) = create_instance::<IObjectCollection>(&EnumerableObjectCollection) {
                     let shell32 = format!(r"{system_dir}\shell32.dll");
                     let folders = folder_links(
                         &pinned,
