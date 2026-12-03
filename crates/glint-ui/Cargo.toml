@@ -23,6 +23,8 @@ glint-core = { path = "../glint-core" }
 async-channel = "2"
 # The `implement` macro (dragdrop.rs) names this crate.
 windows-core = "0.101"
+# Starting with Windows, and the taskbar's and theme's settings.
+windows-registry = { workspace = true }
 raw-window-handle = "0.6"
 serde = { workspace = true }
 serde_json = { workspace = true }

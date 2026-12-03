@@ -24,9 +24,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ,
-    REG_VALUE_TYPE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW,
-    RegDeleteValueW, RegGetValueW, RegSetValueExW,
+    HKEY, REG_ROUTINE_FLAGS, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegGetValueW,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetCurrentThread, OpenProcessToken, SetThreadInformation,
@@ -35,6 +33,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 use windows::core::{GUID, PCWSTR, PWSTR};
+use windows_registry::LOCAL_MACHINE;
 
 /// Asks Windows to run the calling thread at high quality of service, as it runs a focused app's. A
 /// service's threads are utility ones otherwise, which Windows keeps to a hybrid processor's efficient
@@ -451,16 +450,7 @@ pub fn known_folder(id: &GUID) -> io::Result<PathBuf> {
 }
 
 /// An open HKLM key, closed when dropped.
-pub struct Key(HKEY);
-
-impl Drop for Key {
-    fn drop(&mut self) {
-        // SAFETY: the key is the one `create` opened for this value alone, closed once.
-        unsafe {
-            let _ = RegCloseKey(self.0);
-        }
-    }
-}
+pub struct Key(windows_registry::Key);
 
 /// A registry status as a result.
 ///
@@ -482,24 +472,12 @@ impl Key {
     ///
     /// Any error from Windows for creating or opening the key.
     pub fn create(path: &str, write: bool) -> io::Result<Key> {
-        let mut key = HKEY::default();
-        let access = if write { KEY_READ | KEY_WRITE } else { KEY_READ };
-        // SAFETY: the path ends in a NUL, and the temporary that holds it lives until the call has returned; `key` is a
-        // local the call writes.
-        reg(unsafe {
-            RegCreateKeyExW(
-                HKEY_LOCAL_MACHINE,
-                PCWSTR(wide(path).as_ptr()),
-                None,
-                None,
-                REG_OPTION_NON_VOLATILE,
-                access,
-                None,
-                &raw mut key,
-                None,
-            )
-        })?;
-        Ok(Key(key))
+        let mut options = LOCAL_MACHINE.options();
+        options.read().create();
+        if write {
+            options.write();
+        }
+        options.open(path).map(Key).map_err(os_error)
     }
 
     /// Reads a value of one of the types in `types`.
@@ -518,7 +496,7 @@ impl Key {
             // buffer's size in bytes. Without a buffer, the call only writes the value's size to `len`.
             reg(unsafe {
                 RegGetValueW(
-                    self.0,
+                    HKEY(self.0.as_raw()),
                     None,
                     PCWSTR(name.as_ptr()),
                     types,
@@ -533,18 +511,6 @@ impl Key {
         let len = read(Some(&mut buf))?;
         buf.truncate(len / 2);
         Ok(buf)
-    }
-
-    /// Writes a value of the type `kind`.
-    ///
-    /// # Errors
-    ///
-    /// Any error from Windows for writing the value.
-    fn set(&self, name: &str, kind: REG_VALUE_TYPE, value: &[u16]) -> io::Result<()> {
-        let name = wide(name);
-        let value: Vec<u8> = value.iter().flat_map(|u| u.to_le_bytes()).collect();
-        // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call.
-        reg(unsafe { RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, kind, Some(&value)) })
     }
 
     /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded).
@@ -579,7 +545,7 @@ impl Key {
     ///
     /// Any error from writing the value.
     pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
-        self.set(name, REG_SZ, &wide(value))
+        self.0.set_string(name, value).map_err(os_error)
     }
 
     /// Deletes a value; one that isn't there is fine. True if there was one.
@@ -588,9 +554,7 @@ impl Key {
     ///
     /// Any error from deleting the value other than that there is none.
     pub fn delete(&self, name: &str) -> io::Result<bool> {
-        // SAFETY: the key is open as long as `self`; the name ends in a NUL, and the temporary that holds it lives
-        // until the call has returned.
-        match reg(unsafe { RegDeleteValueW(self.0, PCWSTR(wide(name).as_ptr())) }) {
+        match self.0.remove_value(name).map_err(os_error) {
             Ok(()) => Ok(true),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(e) => Err(e),
@@ -603,10 +567,7 @@ impl Key {
     ///
     /// Any error from writing the value.
     pub fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
-        // Each string ends in a NUL, and one more ends the list.
-        let mut list: Vec<u16> = values.iter().flat_map(wide).collect();
-        list.push(0);
-        self.set(name, REG_MULTI_SZ, &list)
+        self.0.set_multi_string(name.to_owned(), values).map_err(os_error)
     }
 }
 
@@ -651,7 +612,7 @@ pub fn windows_version() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_PROCESS_APPKEY, RegLoadAppKeyW};
+    use windows::Win32::System::Registry::{KEY_READ, KEY_WRITE, REG_PROCESS_APPKEY, RegLoadAppKeyW};
 
     #[test]
     fn knows_who_it_runs_as() {
@@ -698,7 +659,8 @@ mod tests {
             )
         })
         .unwrap();
-        let key = Key(hive);
+        // SAFETY: `RegLoadAppKeyW` just opened `hive`; nothing else owns or closes it.
+        let key = Key(unsafe { windows_registry::Key::from_raw(hive.0) });
         assert_eq!(key.string("Package").unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!key.delete("Package").unwrap());
         for text in ["Glint.Tést_4cqh9yg7jc6m4", ""] {
@@ -717,8 +679,7 @@ mod tests {
             key.string("Users").is_err() && key.strings("Package").is_err(),
             "the wrong type"
         );
-        key.set("Profile", REG_EXPAND_SZ, &wide(r"%SystemRoot%\config"))
-            .unwrap();
+        key.0.set_expand_string("Profile", r"%SystemRoot%\config").unwrap();
         let expanded = format!(r"{}\config", std::env::var("SystemRoot").unwrap());
         assert_eq!(key.string("Profile").unwrap(), expanded);
         assert!(key.delete("Package").unwrap());

@@ -440,13 +440,13 @@ mod imp {
     /// The registry under `HKEY_CURRENT_USER`, by path.
     pub(crate) mod reg {
         use std::io;
-        use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
+        use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
         use windows::Win32::System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
-            RRF_NOEXPAND, RRF_RT_ANY, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteKeyW, RegDeleteTreeW,
-            RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetValueExW,
+            HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_VALUE_TYPE, RRF_NOEXPAND, RRF_RT_ANY,
+            RegGetValueW, RegQueryInfoKeyW,
         };
-        use windows::core::{HSTRING, PCWSTR};
+        use windows::core::HSTRING;
+        use windows_registry::{CURRENT_USER, Key, Type};
 
         /// A value as stored: its type and bytes.
         #[derive(Clone, Debug, PartialEq)]
@@ -455,58 +455,33 @@ mod imp {
             pub data: Vec<u8>,
         }
 
-        /// Turns a registry status into an `io::Result`.
-        ///
-        /// # Errors
-        ///
-        /// When `status` isn't success.
-        fn check(status: WIN32_ERROR) -> io::Result<()> {
-            if status.is_ok() {
-                Ok(())
-            } else {
-                Err(io::Error::from_raw_os_error(status.0.cast_signed()))
-            }
-        }
-
         /// Missing is fine for deleting.
         ///
         /// # Errors
         ///
-        /// When `status` is an error other than the key or value being missing.
-        fn gone(status: WIN32_ERROR) -> io::Result<()> {
-            if status == ERROR_FILE_NOT_FOUND {
-                Ok(())
-            } else {
-                check(status)
+        /// When `result` is an error other than the key or value being missing.
+        fn gone(result: windows::core::Result<()>) -> io::Result<()> {
+            match result {
+                Err(e) if e.code() != ERROR_FILE_NOT_FOUND.to_hresult() => Err(e.into()),
+                _ => Ok(()),
             }
         }
 
-        pub struct Key(HKEY);
-
-        impl Drop for Key {
-            fn drop(&mut self) {
-                // SAFETY: the key is the one `open` or `create` got, owned by this value and closed once.
-                let _ = unsafe { RegCloseKey(self.0) };
-            }
-        }
-
-        /// Opens the registry key `path` with `access`.
+        /// Opens the registry key `path` with `access` only.
         ///
         /// # Errors
         ///
         /// When the key can't be opened.
-        fn open(path: &str, access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> io::Result<Key> {
-            let mut key = HKEY::default();
-            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
-            // call writes.
-            check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, access, &raw mut key) })?;
-            Ok(Key(key))
+        fn open(path: &str, access: u32) -> windows::core::Result<Key> {
+            CURRENT_USER.options().access(access).open(path)
         }
 
         pub fn exists(path: &str) -> bool {
-            open(path, KEY_QUERY_VALUE).is_ok()
+            open(path, KEY_QUERY_VALUE.0).is_ok()
         }
 
+        /// The value as stored, except that string data always ends in a NUL: `RegGetValueW` adds one where the
+        /// stored value has none, which `set` needs to write it back.
         pub fn get(path: &str, name: &str) -> Option<Value> {
             let (path, name) = (HSTRING::from(path), HSTRING::from(name));
             let mut kind = REG_VALUE_TYPE::default();
@@ -565,23 +540,7 @@ mod imp {
         ///
         /// When the key can't be created or opened.
         pub fn create(path: &str) -> io::Result<Key> {
-            let mut key = HKEY::default();
-            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
-            // call writes, and nothing else is asked back.
-            check(unsafe {
-                RegCreateKeyExW(
-                    HKEY_CURRENT_USER,
-                    &HSTRING::from(path),
-                    None,
-                    PCWSTR::null(),
-                    REG_OPTION_NON_VOLATILE,
-                    KEY_SET_VALUE,
-                    None,
-                    &raw mut key,
-                    None,
-                )
-            })?;
-            Ok(Key(key))
+            Ok(CURRENT_USER.options().access(KEY_SET_VALUE.0).create().open(path)?)
         }
 
         /// Writes the registry value `name` of the key `path`.
@@ -590,10 +549,7 @@ mod imp {
         ///
         /// When the key can't be created or the value can't be written.
         pub fn set(path: &str, name: &str, value: &Value) -> io::Result<()> {
-            let key = create(path)?;
-            // SAFETY: `key` is open until it drops, after the call; the name is a NUL-terminated `HSTRING`, and the
-            // data goes as a slice.
-            check(unsafe { RegSetValueExW(key.0, &HSTRING::from(name), None, value.kind, Some(&value.data)) })
+            Ok(create(path)?.set_bytes(name, Type::from(value.kind.0), &value.data)?)
         }
 
         /// Writes a string value.
@@ -602,8 +558,7 @@ mod imp {
         ///
         /// When the key can't be created or the value can't be written.
         pub fn set_string(path: &str, name: &str, text: &str) -> io::Result<()> {
-            let data = text.encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect();
-            set(path, name, &Value { kind: REG_SZ, data })
+            Ok(create(path)?.set_string(name, text)?)
         }
 
         /// Deletes a registry value; one that isn't there is fine.
@@ -612,8 +567,10 @@ mod imp {
         ///
         /// When the value can't be deleted.
         pub fn delete_value(path: &str, name: &str) -> io::Result<()> {
-            // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns.
-            gone(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(path), &HSTRING::from(name)) })
+            match open(path, KEY_SET_VALUE.0) {
+                Ok(key) => gone(key.remove_value(name)),
+                Err(e) => gone(Err(e)),
+            }
         }
 
         /// Deletes a registry key and everything under it.
@@ -622,8 +579,7 @@ mod imp {
         ///
         /// When the key can't be deleted.
         pub fn delete_tree(path: &str) -> io::Result<()> {
-            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns.
-            gone(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(path)) })
+            gone(CURRENT_USER.remove_tree(path))
         }
 
         /// Deletes the key if it has no subkeys and no values (a default value counts).
@@ -632,16 +588,16 @@ mod imp {
         ///
         /// When the key can't be opened, read or deleted.
         pub fn delete_if_empty(path: &str) -> io::Result<()> {
-            let key = match open(path, KEY_QUERY_VALUE) {
+            let key = match open(path, KEY_QUERY_VALUE.0) {
                 Ok(key) => key,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-                Err(e) => return Err(e),
+                Err(e) if io::Error::from(e.clone()).kind() == io::ErrorKind::NotFound => return Ok(()),
+                Err(e) => return Err(e.into()),
             };
             let (mut subkeys, mut values) = (0u32, 0u32);
             // SAFETY: `key` is open (it drops below); the two counts are locals the call writes.
-            check(unsafe {
+            unsafe {
                 RegQueryInfoKeyW(
-                    key.0,
+                    HKEY(key.as_raw()),
                     None,
                     None,
                     None,
@@ -654,11 +610,11 @@ mod imp {
                     None,
                     None,
                 )
-            })?;
+            }
+            .ok()?;
             drop(key);
             if subkeys == 0 && values == 0 {
-                // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns.
-                gone(unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, &HSTRING::from(path)) })?;
+                delete_tree(path)?;
             }
             Ok(())
         }
@@ -670,7 +626,6 @@ mod imp {
         mod test_only {
             use super::*;
             use glint_model::cut::Cut;
-            use windows::Win32::System::Registry::{KEY_READ, RegEnumKeyExW, RegEnumValueW};
 
             /// Everything under `path` (keys and values, sorted), to compare before and after.
             pub fn dump(path: &str) -> Vec<String> {
@@ -681,58 +636,14 @@ mod imp {
             }
 
             fn walk(root: &str, path: &str, lines: &mut Vec<String>) {
-                let Ok(key) = open(path, KEY_READ) else { return };
+                let Ok(key) = CURRENT_USER.open(path) else { return };
                 let relative = path.cut(root.len()..).to_string();
                 lines.push(format!("[{relative}]"));
-                for i in 0.. {
-                    let mut name = vec![0u16; 16384];
-                    let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
-                    // SAFETY: `key` is open; `name` is 16,384 units long, the longest a value's name can be, and `len`
-                    // says so.
-                    if unsafe {
-                        RegEnumValueW(
-                            key.0,
-                            i,
-                            Some(windows::core::PWSTR(name.as_mut_ptr())),
-                            &raw mut len,
-                            None,
-                            None,
-                            None,
-                            None,
-                        )
-                    }
-                    .is_err()
-                    {
-                        break;
-                    }
-                    let name = String::from_utf16_lossy(&name[..len as usize]);
+                for name in key.values().into_iter().flatten().map(|(name, _)| name) {
                     let value = get(path, &name).unwrap();
                     lines.push(format!("[{relative}] {name:?} = {:?} {:?}", value.kind, value.data));
                 }
-                let mut children = Vec::new();
-                for i in 0.. {
-                    let mut name = [0u16; 256];
-                    let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
-                    // SAFETY: `key` is open; `name` is 256 units long, more than a key's name can be, and `len` says
-                    // so.
-                    if unsafe {
-                        RegEnumKeyExW(
-                            key.0,
-                            i,
-                            Some(windows::core::PWSTR(name.as_mut_ptr())),
-                            &raw mut len,
-                            None,
-                            None,
-                            None,
-                            None,
-                        )
-                    }
-                    .is_err()
-                    {
-                        break;
-                    }
-                    children.push(String::from_utf16_lossy(&name[..len as usize]));
-                }
+                let children: Vec<String> = key.keys().into_iter().flatten().collect();
                 for child in children {
                     walk(root, &format!(r"{path}\{child}"), lines);
                 }

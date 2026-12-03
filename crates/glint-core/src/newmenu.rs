@@ -103,8 +103,7 @@ mod imp {
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::System::Registry::{
-        HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_VALUE_TYPE, RRF_RT_ANY, RegCloseKey,
-        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+        HKEY, KEY_QUERY_VALUE, REG_BINARY, REG_VALUE_TYPE, RRF_RT_ANY, RegGetValueW,
     };
     use windows::Win32::System::Threading::{
         CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
@@ -116,21 +115,23 @@ mod imp {
     };
     use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
     use windows::core::{HSTRING, PCWSTR, PWSTR};
+    use windows_registry::{CLASSES_ROOT, CURRENT_USER, Key};
 
     /// What File Explorer keeps of its New menu after reading every file type, in its order.
     const EXPLORER_LIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Discardable\PostSetup\ShellNew";
 
     /// A value as it's stored (strings with their environment variables filled in): its type and bytes.
-    fn value(root: HKEY, key: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)> {
-        let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    fn value(root: &Key, key: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)> {
+        let key = root.options().access(KEY_QUERY_VALUE.0).open(key).ok()?;
+        let name = HSTRING::from(name);
         let mut kind = REG_VALUE_TYPE::default();
         let mut size = 0u32;
-        // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that outlive the call; with no data buffer
-        // the call only writes the type and the size, into two locals.
+        // SAFETY: `key` is open and the value's name is a NUL-terminated `HSTRING`, both outliving the call; with no data
+        // buffer the call only writes the type and the size, into two locals.
         if unsafe {
             RegGetValueW(
-                root,
-                &key,
+                HKEY(key.as_raw()),
+                None,
                 &name,
                 RRF_RT_ANY,
                 Some(&raw mut kind),
@@ -147,8 +148,8 @@ mod imp {
             // SAFETY: as above, and the data pointer goes with `size`, set to the buffer's own length just before.
             match unsafe {
                 RegGetValueW(
-                    root,
-                    &key,
+                    HKEY(key.as_raw()),
+                    None,
                     &name,
                     RRF_RT_ANY,
                     Some(&raw mut kind),
@@ -176,21 +177,12 @@ mod imp {
         String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())])
     }
 
-    fn string(root: HKEY, key: &str, name: &str) -> Option<String> {
+    fn string(root: &Key, key: &str, name: &str) -> Option<String> {
         value(root, key, name).map(|(_, data)| text(&data))
     }
 
-    fn exists(root: HKEY, key: &str) -> bool {
-        let mut opened = HKEY::default();
-        // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `opened` is a local
-        // the call writes.
-        let found =
-            unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &raw mut opened) } == ERROR_SUCCESS;
-        if found {
-            // SAFETY: `opened` was just opened, and is closed once.
-            let _ = unsafe { RegCloseKey(opened) };
-        }
-        found
+    fn exists(root: &Key, key: &str) -> bool {
+        root.open(key).is_ok()
     }
 
     /// A string such as "@shell32.dll,-30397" as it reads ("New shortcut"); plain text as it is.
@@ -231,18 +223,18 @@ mod imp {
 
     /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
     fn shell_new(ext: &str) -> Option<String> {
-        let progid = string(HKEY_CLASSES_ROOT, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
+        let progid = string(CLASSES_ROOT, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
         progid
             .map(|p| format!(r"{ext}\{p}\ShellNew"))
             .into_iter()
             .chain([format!(r"{ext}\ShellNew")])
-            .find(|key| exists(HKEY_CLASSES_ROOT, key))
+            .find(|key| exists(CLASSES_ROOT, key))
     }
 
     /// The extensions File Explorer's New menu lists: its own list, or (before File Explorer has made
     /// one) every file type with a `ShellNew` key.
     fn listed() -> Vec<String> {
-        if let Some((_, data)) = value(HKEY_CURRENT_USER, EXPLORER_LIST, "Classes") {
+        if let Some((_, data)) = value(CURRENT_USER, EXPLORER_LIST, "Classes") {
             let names: Vec<String> = utf16(&data)
                 .split(|&u| u == 0)
                 .filter(|s| !s.is_empty())
@@ -252,34 +244,12 @@ mod imp {
                 return names;
             }
         }
-        let mut found = Vec::new();
-        let mut name = [0u16; 256];
-        for i in 0.. {
-            let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
-            // SAFETY: `name` is 256 units long and `len` is set to that before each call.
-            match unsafe {
-                RegEnumKeyExW(
-                    HKEY_CLASSES_ROOT,
-                    i,
-                    Some(PWSTR(name.as_mut_ptr())),
-                    &raw mut len,
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            } {
-                ERROR_SUCCESS => {
-                    let ext = String::from_utf16_lossy(&name[..len as usize]);
-                    if ext.starts_with('.') && shell_new(&ext).is_some() {
-                        found.push(ext);
-                    }
-                }
-                ERROR_MORE_DATA => {}
-                _ => break,
-            }
-        }
-        found
+        CLASSES_ROOT
+            .keys()
+            .into_iter()
+            .flatten()
+            .filter(|ext| ext.starts_with('.') && shell_new(ext).is_some())
+            .collect()
     }
 
     /// How a kind is made.
@@ -323,11 +293,11 @@ mod imp {
     /// What a file type's `ShellNew` key says; None for a kind a COM handler makes, or one whose template is gone.
     fn entry(ext: &str) -> Option<Entry> {
         let key = shell_new(ext)?;
-        let get = |name: &str| value(HKEY_CLASSES_ROOT, &key, name);
+        let get = |name: &str| value(CLASSES_ROOT, &key, name);
         if get("Handler").is_some() {
             return None;
         }
-        let how = if let Some(command) = string(HKEY_CLASSES_ROOT, &key, "Command").filter(|c| !c.trim().is_empty()) {
+        let how = if let Some(command) = string(CLASSES_ROOT, &key, "Command").filter(|c| !c.trim().is_empty()) {
             How::Run(command)
         } else if let Some((kind, data)) = get("Data") {
             How::Bytes(if kind == REG_BINARY {
@@ -335,7 +305,7 @@ mod imp {
             } else {
                 text(&data).into_bytes()
             })
-        } else if let Some(file) = string(HKEY_CLASSES_ROOT, &key, "FileName").filter(|f| !f.is_empty()) {
+        } else if let Some(file) = string(CLASSES_ROOT, &key, "FileName").filter(|f| !f.is_empty()) {
             How::Copy(template(&file)?)
         } else if get("NullFile").is_some() {
             How::Empty
@@ -343,7 +313,7 @@ mod imp {
             return None;
         };
         let read = |name: &str| {
-            string(HKEY_CLASSES_ROOT, &key, name)
+            string(CLASSES_ROOT, &key, name)
                 .and_then(|t| indirect(&t))
                 .map(|t| without_access_key(&t))
                 .filter(|t| !t.trim().is_empty())

@@ -30,6 +30,8 @@ minisign-verify = "0.3"
 semver.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# Where the profiles are, and which Windows this is.
+windows-registry.workspace = true
 windows = { version = "0.101", features = [
     # Whether the Microsoft Store package that installed the service is still installed (service.rs).
     "ApplicationModel",

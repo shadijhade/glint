@@ -42,6 +42,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Checked conversions between floats and integers (glint-model's and the index's num modules).
 num-traits = "0.2"
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Globalization"] }
+# The registry through a safe API, from the same project as `windows`.
+windows-registry = "0.101"
 proptest = { version = "1", default-features = false, features = ["std"] }
 semver = "1"
 thiserror = "2"

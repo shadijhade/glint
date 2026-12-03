@@ -25,11 +25,11 @@
 use crate::t;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HWND, LPARAM, LRESULT, POINT, WIN32_ERROR, WPARAM,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW};
-#[cfg(test)]
-use windows::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
+use windows::Win32::System::Registry::KEY_SET_VALUE;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
 use windows::Win32::UI::Shell::{
@@ -45,6 +45,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_QUIT, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_POPUP,
 };
 use windows::core::{HSTRING, PCWSTR, w};
+use windows_registry::CURRENT_USER;
 
 // ---- What start-up wires ------------------------------------------------------------------------------
 
@@ -545,43 +546,24 @@ fn run_command(exe: &std::path::Path) -> String {
 /// link. A portable copy or a dev build has none.
 use glint_core::verbs::installed_exe;
 
-/// Ok for a successful Win32 status, else its error.
-///
-/// # Errors
-///
-/// The system's message for a failed status.
-fn win32(error: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
-    if error.0 == 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::from_raw_os_error(error.0.cast_signed()).to_string())
-    }
+/// A registry error as the system words it.
+fn registry_error(error: windows::core::Error) -> String {
+    std::io::Error::from(error).to_string()
 }
 
 /// Writes a string value under `key` in `HKEY_CURRENT_USER` (making the key if needed).
 ///
 /// # Errors
 ///
-/// When the command is too long to store, or the registry refuses the write.
+/// When the registry refuses the write.
 fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
-    let data: Vec<u8> = command
-        .encode_utf16()
-        .chain(Some(0))
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    let size = u32::try_from(data.len()).map_err(|_| "The command is too long to store".to_string())?;
-    // SAFETY: `data` outlives the call and its length is passed; the strings are NUL-terminated HSTRINGs.
-    let error = unsafe {
-        RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            &HSTRING::from(key),
-            &HSTRING::from(name),
-            REG_SZ.0,
-            Some(data.as_ptr().cast()),
-            size,
-        )
-    };
-    win32(error)
+    CURRENT_USER
+        .options()
+        .access(KEY_SET_VALUE.0)
+        .create()
+        .open(key)
+        .and_then(|key| key.set_string(name, command))
+        .map_err(registry_error)
 }
 
 /// Deletes a value; one that isn't there (or a missing key) counts as done.
@@ -590,49 +572,33 @@ fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
 ///
 /// When the registry refuses to delete the value.
 fn delete_run(key: &str, name: &str) -> Result<(), String> {
-    // SAFETY: plain registry call with NUL-terminated strings.
-    let error = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name)) };
-    if error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND {
-        return Ok(());
+    match CURRENT_USER
+        .options()
+        .access(KEY_SET_VALUE.0)
+        .open(key)
+        .and_then(|key| key.remove_value(name))
+    {
+        Err(e)
+            if [ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND]
+                .map(WIN32_ERROR::to_hresult)
+                .contains(&e.code()) =>
+        {
+            Ok(())
+        }
+        result => result.map_err(registry_error),
     }
-    win32(error)
 }
 
 /// A string value, if there is one.
 #[cfg(test)]
 fn read_run(key: &str, name: &str) -> Option<String> {
-    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
-    let mut size = 0u32;
-    // SAFETY: the first call only asks for the size; the second fills a buffer of exactly that many bytes.
-    unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            &key,
-            &name,
-            RRF_RT_REG_SZ,
-            None,
-            None,
-            Some(&raw mut size),
-        )
-        .ok()
-        .ok()?;
-        let mut data = vec![0u8; size as usize];
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            &key,
-            &name,
-            RRF_RT_REG_SZ,
-            None,
-            Some(data.as_mut_ptr().cast()),
-            Some(&raw mut size),
-        )
-        .ok()
-        .ok()?;
-        data.truncate(size as usize);
-        let units: Vec<u16> = data.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect();
-        let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
-        Some(String::from_utf16_lossy(&units[..end]))
+    use windows::Win32::System::Registry::KEY_QUERY_VALUE;
+    use windows_registry::Type;
+    let key = CURRENT_USER.options().access(KEY_QUERY_VALUE.0).open(key).ok()?;
+    if key.get_type(name).ok()? != Type::String {
+        return None;
     }
+    Some(key.get_hstring(name).ok()?.to_string_lossy())
 }
 
 /// The Microsoft Store copy starts at sign-in by its package's startup task (`GlintTray`, which starts it with
@@ -666,7 +632,6 @@ fn startup_task(enabled: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Registry::RegDeleteTreeW;
 
     #[test]
     fn reads_shortcuts() {
@@ -736,8 +701,7 @@ mod tests {
 
     impl Drop for TestKey {
         fn drop(&mut self) {
-            // SAFETY: deletes the test key made by this test, by name.
-            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(self.0.as_str())) };
+            let _ = CURRENT_USER.remove_tree(&self.0);
         }
     }
 

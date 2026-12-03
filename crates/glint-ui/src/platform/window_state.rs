@@ -511,7 +511,7 @@ mod imp {
         MonitorFromWindow, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::Win32::System::Registry::KEY_QUERY_VALUE;
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
@@ -528,6 +528,7 @@ mod imp {
         WM_SETTINGCHANGE, WPF_RESTORETOMAXIMIZED,
     };
     use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, create_instance, w};
+    use windows_registry::{CURRENT_USER, Type};
 
     /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
     const MONITOR_PRIMARY: u32 = 1;
@@ -688,22 +689,11 @@ mod imp {
     // ---- Registry (HKCU DWORDs) ----
 
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
-        let (path, name) = (HSTRING::from(path), HSTRING::from(name));
-        let mut data = 0u32;
-        let mut size = glint_model::num::size_u32::<u32>();
-        // SAFETY: `data` and `size` are valid out pointers for a REG_DWORD (4 bytes).
-        let status = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                &path,
-                &name,
-                RRF_RT_REG_DWORD,
-                None,
-                Some((&raw mut data).cast()),
-                Some(&raw mut size),
-            )
-        };
-        status.is_ok().then_some(data)
+        let key = CURRENT_USER.options().access(KEY_QUERY_VALUE.0).open(path).ok()?;
+        if key.get_type(name).ok()? != Type::U32 {
+            return None;
+        }
+        key.get_u32(name).ok()
     }
 
     /// Windows' "Show recently opened items in Start, Jump Lists and File Explorer": on unless the DWORD is 0.

@@ -1335,40 +1335,14 @@ pub(crate) fn drives() -> Vec<Drive> {
 /// Installed WSL Linux distributions (`\\wsl.localhost\<name>`), read directly from the registry in
 /// sub-millisecond time without waking the WSL2 VM.
 fn wsl_distros() -> Vec<Drive> {
-    use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW,
-    };
-    use windows::core::{HSTRING, PWSTR};
+    use windows_registry::CURRENT_USER;
 
     let lxss = r"Software\Microsoft\Windows\CurrentVersion\Lxss";
-    let mut root = HKEY::default();
-    // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `root` is a local the
-    // call writes.
-    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(lxss), None, KEY_READ, &raw mut root) }.is_err() {
+    let Ok(root) = CURRENT_USER.open(lxss) else {
         return Vec::new();
-    }
+    };
     let mut distros = Vec::new();
-    for i in 0..64 {
-        let mut buf = [0u16; 256];
-        let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-        // SAFETY: `buf` is 256 units long and `len` says so; `root` was opened above and isn't closed yet.
-        if unsafe {
-            RegEnumKeyExW(
-                root,
-                i,
-                Some(PWSTR(buf.as_mut_ptr())),
-                &raw mut len,
-                None,
-                None,
-                None,
-                None,
-            )
-        }
-        .is_err()
-        {
-            break;
-        }
-        let sub = String::from_utf16_lossy(&buf[..len as usize]);
+    for sub in root.keys().into_iter().flatten().take(64) {
         if !sub.starts_with('{') {
             continue;
         }
@@ -1386,8 +1360,6 @@ fn wsl_distros() -> Vec<Drive> {
             }
         }
     }
-    // SAFETY: `root` was opened above and is closed once, here, after its last use.
-    let _ = unsafe { RegCloseKey(root) };
     distros.sort_by_key(|d| d.label.to_ascii_lowercase());
     distros
 }

@@ -45,23 +45,23 @@ pub(crate) fn modified_ms(path: &Path) -> i64 {
 /// The folders where Windows says an `XYplorer.exe` is (App Paths and the uninstall entries), each with the
 /// program in it. Registry reads only.
 fn programs() -> Vec<PathBuf> {
-    use windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
-    use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey,
-        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
-    };
-    use windows::core::{HSTRING, PWSTR};
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{HKEY, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
+    use windows::core::HSTRING;
+    use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
     /// A string value (environment variables filled in) of `key` under `root`; the key's own when `name` is empty.
-    fn string(root: HKEY, key: &str, name: &str) -> Option<String> {
-        let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    fn string(root: &Key, key: &str, name: &str) -> Option<String> {
+        let key = root.open(key).ok()?;
+        let name = HSTRING::from(name);
         let mut buf = vec![0u16; 1024];
         let mut size = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
-        // SAFETY: `buf` holds `size` bytes; the call writes at most that many and says how many it wrote.
+        // SAFETY: `key` is open until the call returns; `buf` holds `size` bytes, the call writes at most that many
+        // and says how many it wrote.
         let got = unsafe {
             RegGetValueW(
-                root,
-                &key,
+                HKEY(key.as_raw()),
+                None,
                 &name,
                 RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
                 None,
@@ -78,39 +78,10 @@ fn programs() -> Vec<PathBuf> {
     }
 
     /// The names of `key`'s subkeys (at most 2,000).
-    fn subkeys(root: HKEY, key: &str) -> Vec<String> {
-        let mut opened = HKEY::default();
-        // SAFETY: `opened` is a valid out-parameter; it is closed below.
-        if unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &raw mut opened) } != ERROR_SUCCESS {
-            return Vec::new();
-        }
-        let mut names = Vec::new();
-        for i in 0..2000 {
-            let mut buf = [0u16; 256];
-            let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-            // SAFETY: `buf` holds `len` units; the call writes at most that many.
-            let got = unsafe {
-                RegEnumKeyExW(
-                    opened,
-                    i,
-                    Some(PWSTR(buf.as_mut_ptr())),
-                    &raw mut len,
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            };
-            if got == ERROR_NO_MORE_ITEMS {
-                break;
-            }
-            if got == ERROR_SUCCESS {
-                names.push(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]));
-            }
-        }
-        // SAFETY: `opened` was opened above and is closed once.
-        let _ = unsafe { RegCloseKey(opened) };
-        names
+    fn subkeys(root: &Key, key: &str) -> Vec<String> {
+        root.open(key)
+            .and_then(|opened| opened.keys().map(|names| names.take(2000).collect()))
+            .unwrap_or_default()
     }
 
     /// A program path as a registry holds it: quoted, with arguments or an icon number after it.
@@ -128,7 +99,7 @@ fn programs() -> Vec<PathBuf> {
     let paths32 = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\XYplorer.exe";
     let uninstall = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     let uninstall32 = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
-    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+    for root in [CURRENT_USER, LOCAL_MACHINE] {
         for key in [paths, paths32] {
             found.extend(string(root, key, "").and_then(|v| exe_folder(&v)));
         }

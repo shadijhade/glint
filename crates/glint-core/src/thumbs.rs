@@ -731,7 +731,7 @@ pub(crate) mod win {
         GetDIBits, GetObjectW, HBITMAP, HDC, HGDIOBJ,
     };
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IBindCtx};
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    use windows::Win32::System::Registry::KEY_QUERY_VALUE;
     use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
     use windows::Win32::UI::Shell::{
         ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW, ISharedBitmap, IShellItem, IShellItemImageFactory,
@@ -739,6 +739,7 @@ pub(crate) mod win {
         WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE, WTSAT_RGB,
     };
     use windows::core::{HRESULT, HSTRING, PWSTR, create_instance};
+    use windows_registry::{CURRENT_USER, Type};
 
     /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
     /// `E_PENDING`).
@@ -1031,32 +1032,17 @@ pub(crate) mod win {
 
     /// The `ProgID` of the app chosen in Windows' "Open with" for `ext`, if one was.
     fn user_choice(ext: &str) -> Option<String> {
-        let key = HSTRING::from(format!(
-            r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice"
-        ));
-        let mut buf = [0u16; 260];
-        let mut bytes = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
-        // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that live until the call returns; `buf` is
-        // 260 units long and `bytes` gives that in bytes.
-        let found = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                &key,
-                &HSTRING::from("ProgId"),
-                RRF_RT_REG_SZ,
-                None,
-                Some(buf.as_mut_ptr().cast()),
-                Some(&raw mut bytes),
-            )
-        };
-        // A name too long for the buffer fails with the length it needs, so it's read only once found.
-        if found.is_err() {
+        let key = CURRENT_USER
+            .options()
+            .access(KEY_QUERY_VALUE.0)
+            .open(format!(
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice"
+            ))
+            .ok()?;
+        if key.get_type("ProgId").ok()? != Type::String {
             return None;
         }
-        let units = (bytes as usize / 2).min(buf.len());
-        let text = String::from_utf16_lossy(&buf[..units])
-            .trim_end_matches('\0')
-            .to_string();
+        let text = key.get_hstring("ProgId").ok()?.to_string_lossy();
         (!text.is_empty()).then_some(text)
     }
 
