@@ -316,39 +316,29 @@ impl PictureView {
             let too_big = entry.size > MAX_BYTES;
             let ext = entry.ext().to_string();
             let (read_path, read_renderer) = (path.clone(), renderer.clone());
-            let decoded = cx
+            let mut decoded = cx
                 .background_executor()
                 .spawn(async move {
                     if too_big {
-                        Err(t!("Too big to preview here: open it to read it.").to_string())
+                        None
                     } else {
                         decode_file(&read_path, &ext, read_renderer).map(with_alpha)
                     }
                 })
                 .await;
-            let decoded = match decoded {
-                Ok(image) => Ok(image),
-                Err(reason) => {
-                    // HEIC, AVIF, RAW, PSD…: Windows can draw them, as a thumbnail.
-                    let answer = (sources.thumbnail)(&path, entry.modified, entry.size).await;
-                    let from_thumbnail = cx
-                        .background_executor()
-                        .spawn(async move { answer.ok().and_then(|thumb| decode_thumbnail(&thumb)).map(with_alpha) })
-                        .await;
-                    from_thumbnail.ok_or(reason)
-                }
-            };
+            if decoded.is_none() {
+                // HEIC, AVIF, RAW, PSD…: Windows can draw them, as a thumbnail.
+                let answer = (sources.thumbnail)(&path, entry.modified, entry.size).await;
+                decoded = cx
+                    .background_executor()
+                    .spawn(async move { answer.ok().and_then(|thumb| decode_thumbnail(&thumb)).map(with_alpha) })
+                    .await;
+            }
             this.update(cx, |this, cx| match decoded {
-                Ok((image, alpha)) => this.decoded(image, alpha, cx),
-                Err(reason) => {
-                    // The reason a file couldn't be read is for the log; the person is told in plain words.
-                    let note = if reason.starts_with("Too big") {
-                        SharedString::from(reason)
-                    } else {
-                        t!("This image can't be shown here")
-                    };
-                    this.failed(note, cx);
-                }
+                Some((image, alpha)) => this.decoded(image, alpha, cx),
+                None if too_big => this.failed(t!("Too big to preview here: open it to read it."), cx),
+                // Why the file couldn't be read isn't said: the person is told in plain words.
+                None => this.failed(t!("This image can't be shown here"), cx),
             })
             .ok();
         }));
@@ -634,18 +624,13 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     head.windows(4).any(|w| w == b"<svg")
 }
 
-/// Reads and decodes a picture file (on a background thread).
-///
-/// # Errors
-///
-/// When the file can't be read, its bytes aren't a format GPUI decodes, or decoding them fails (the message says
-/// which).
-fn decode_file(path: &str, ext: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let format = sniff(&bytes, ext).ok_or_else(|| "a picture format GPUI doesn't decode".to_string())?;
-    Image::from_bytes(format, bytes)
+/// Reads and decodes a picture file (on a background thread). None when the file can't be read, its bytes aren't a
+/// format GPUI decodes, or decoding them fails.
+fn decode_file(path: &str, ext: &str, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
+    let bytes = std::fs::read(path).ok()?;
+    Image::from_bytes(sniff(&bytes, ext)?, bytes)
         .to_image_data(renderer)
-        .map_err(|e| e.to_string())
+        .ok()
 }
 
 /// The decoded picture, and whether any of it is see-through (read on the background thread: a big picture has
