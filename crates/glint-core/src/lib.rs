@@ -92,12 +92,12 @@ pub struct AppState {
 
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
-/// as it was. A folder that doesn't allow a new file gets a plain write.
+/// as it was. A folder that doesn't allow a new file gets a plain write. The swap is tried five times.
 ///
 /// # Errors
 ///
-/// When the temp file can't be made or swapped in, or `path` isn't a file; a folder that refuses a new file gets a
-/// plain write, whose error is returned.
+/// When the temp file can't be made, or swapped in after five tries, or `path` isn't a file; a folder that refuses a
+/// new file gets a plain write, whose error is returned.
 pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let name = path
@@ -121,24 +121,37 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
     let written = written.and_then(|()| {
         use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
         use windows::core::PCWSTR;
-        // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
-        if !path.exists() {
-            return fs::rename(&temp, path);
+        let swap = || {
+            // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
+            if !path.exists() {
+                return fs::rename(&temp, path);
+            }
+            // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
+            let (old, new) = (fsx::wide(path), fsx::wide(&temp));
+            // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
+            unsafe {
+                ReplaceFileW(
+                    PCWSTR(old.as_ptr()),
+                    PCWSTR(new.as_ptr()),
+                    PCWSTR::null(),
+                    REPLACEFILE_IGNORE_MERGE_ERRORS,
+                    None,
+                    None,
+                )
+            }
+            .map_err(std::io::Error::from)
+        };
+        // A virus scanner, an indexer or another copy of Glint writing the file holds it for a moment.
+        let mut failed = 0;
+        loop {
+            match swap() {
+                Err(_) if failed < 4 => {
+                    failed += 1;
+                    thread::sleep(Duration::from_millis(20 * failed));
+                }
+                done => break done,
+            }
         }
-        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
-        let (old, new) = (fsx::wide(path), fsx::wide(&temp));
-        // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
-        unsafe {
-            ReplaceFileW(
-                PCWSTR(old.as_ptr()),
-                PCWSTR(new.as_ptr()),
-                PCWSTR::null(),
-                REPLACEFILE_IGNORE_MERGE_ERRORS,
-                None,
-                None,
-            )
-        }
-        .map_err(std::io::Error::from)
     });
     if written.is_err() {
         if path.exists() {
@@ -864,6 +877,41 @@ mod tests {
             "it may be another write's: left alone"
         );
         assert_eq!(std::fs::read_dir(&top).unwrap().count(), 2);
+        let _ = std::fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_file_held_for_a_moment_is_replaced_once_it_is_let_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+        let top = std::env::temp_dir().join(format!("glint-replace-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        std::fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        std::fs::write(&file, b"old").unwrap();
+        // As a virus scanner or an indexer opens it: others may read it, none may replace it.
+        let scanner = || {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ.0)
+                .open(&file)
+                .unwrap()
+        };
+        let held = scanner();
+        let holder = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            drop(held);
+        });
+        replace_contents(&file, b"new").unwrap();
+        holder.join().unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+
+        // Held for good: it gives up, and the file is as it was.
+        let held = scanner();
+        assert!(replace_contents(&file, b"newer").is_err());
+        drop(held);
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = std::fs::remove_dir_all(&top);
     }
 }
