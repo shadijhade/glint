@@ -659,12 +659,34 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
-    /// Reads what the index and fd found, until they are done or the search stops.
+    /// The next entry to check; None once what finds them is done.
+    fn next(&self) -> Option<(Entry, bool)> {
+        self.checks.lock().unwrap_or_else(PoisonError::into_inner).recv().ok()
+    }
+
+    /// Stops the index and fd.
+    fn halt(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.index_cancel.cancel();
+        self.slot.kill();
+    }
+
+    /// `check`, and when it panics: the search stops, and this thread goes on taking what is left. What finds it
+    /// would otherwise wait for good once the queue is full and the last thread reading it is gone. The panic then
+    /// goes on to the search's thread, which says the search failed.
     fn run(&self, channel: &Channel<FindEvent>) {
+        if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.check(channel))) {
+            self.halt();
+            while self.next().is_some() {}
+            std::panic::resume_unwind(panic);
+        }
+    }
+
+    /// Reads what the index and fd found, until they are done or the search stops.
+    fn check(&self, channel: &Channel<FindEvent>) {
         let mut out = Out::new(channel, None);
         out.started = true;
-        let next = || self.checks.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        while let Ok((entry, marks_too)) = next() {
+        while let Some((entry, marks_too)) = self.next() {
             // Stopped: what's left is passed over, so what finds it never waits.
             if self.stop.load(Ordering::SeqCst) {
                 continue;
@@ -693,9 +715,7 @@ impl Checker<'_> {
                 .is_some_and(|w| self.held.fetch_add(1, Ordering::SeqCst) >= w)
             {
                 // The limit: the index and fd stop too.
-                self.stop.store(true, Ordering::SeqCst);
-                self.index_cancel.cancel();
-                self.slot.kill();
+                self.halt();
                 continue;
             }
             if self.wanted.is_none() {
@@ -1159,6 +1179,57 @@ mod tests {
         let run = Run::default();
         run_search(&run, &channel, || {});
         assert!(events().is_empty() && !run.stop.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
+        let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
+        let (done, ended) = mpsc::channel();
+        thread::spawn(move || {
+            let checks = Mutex::new(checks);
+            let (held, seen, marked) = (AtomicUsize::new(0), Mutex::new(HashSet::new()), None);
+            let run = Run::default();
+            // Whatever a checker sends panics, so each of the four is gone with its first batch: after 10,000 entries
+            // at the latest, and more than four times that are found.
+            let channel = Channel::new(|_| panic!("on purpose"));
+            let searched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                thread::scope(|scope| {
+                    for _ in 0..4 {
+                        let checker = Checker {
+                            checks: &checks,
+                            held: &held,
+                            props: &[],
+                            marked: &marked,
+                            seen: &seen,
+                            stop: &run.stop,
+                            slot: &run.fd,
+                            index_cancel: &run.index,
+                            wanted: None,
+                            marks_only: false,
+                        };
+                        let channel = channel.clone();
+                        scope.spawn(move || checker.run(&channel));
+                    }
+                    let mut out = Out::new(&channel, Some(to_check));
+                    for _ in 0..50_000 {
+                        out.push(Entry {
+                            name: "b.txt".into(),
+                            path: Some(r"C:\a\b.txt".into()),
+                            dir: false,
+                            size: 1,
+                            modified: 0,
+                            attrs: 0,
+                        });
+                    }
+                });
+            }));
+            let _ = done.send((searched.is_err(), run.stop.load(Ordering::SeqCst)));
+        });
+        let (panicked, stopped) = ended
+            .recv_timeout(Duration::from_secs(30))
+            .expect("what finds isn't left waiting for the checkers");
+        assert!(panicked, "the panic reaches the search's thread");
+        assert!(stopped, "and the search is stopped");
     }
 
     fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {
