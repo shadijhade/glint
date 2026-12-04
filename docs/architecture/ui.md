@@ -21,6 +21,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - **The UI thread never waits:**
   - File system, index service, process work and hashing go to `cx.background_spawn`, with results coming back to the entity.
   - Streams arrive through `Sink`s and update the view at most once per frame.
+  - Every thread and pool, by name: [threads.md](threads.md).
 - **Modal Win32 loops never run inside a GPUI callback:** the shell context menu, drag-out, and anything that pumps messages. Post a message and run it from the window subclass (`core_bridge::post_to_ui`).
 - **Nor do Win32 calls that send a GPUI window messages at once:** ShowWindow, SetWindowPos, SetWindowPlacement, SetForegroundWindow, SetFocus, DestroyWindow on a GPUI window. GPUI's window procedure handles them by taking the app, which every GPUI callback and entity update already holds, so they panic. Post them with `core_bridge::post_to_ui`, or call them in a task between updates (outside `cx.update`). GetWindowPlacement and the other getters are safe.
 - **Native windows:**
