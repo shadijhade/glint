@@ -44,6 +44,9 @@ pub enum Error {
     /// What fd printed.
     #[error("{0}")]
     Fd(String),
+    /// The search's thread panicked; `panics.log` has what it said.
+    #[error("Glint's search stopped on an error of its own (see panics.log)")]
+    Panicked,
 }
 
 /// What the index is asked besides the words.
@@ -820,6 +823,21 @@ impl Pass<'_> {
     }
 }
 
+/// Runs a search on its thread. One that panics is stopped and says it failed: without that the interface would
+/// take what had come until then for all there is. Nothing follows the error. The stream closes with the thread,
+/// which is how a search's end is known when it doesn't say `Finished`.
+fn run_search(run: &Run, on_event: &Channel<FindEvent>, search: impl FnOnce()) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(search)).is_err() {
+        run.end();
+        tell(
+            on_event,
+            FindEvent::Error {
+                message: Error::Panicked.to_string(),
+            },
+        );
+    }
+}
+
 /// Searches `roots` by name for the tab `lane`, stopping that tab's previous search (another tab's
 /// keeps going).
 ///
@@ -855,91 +873,93 @@ pub fn find_files(
     let run = state.finds.start(&lane);
     let finds = state.finds.clone();
     crate::named_thread("find", move || {
-        // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
-        // on its pipe, so it's asked here.
-        let index_reads = service_reads(&terms, &filters);
-        let (stop, slot) = (&run.stop, &run.fd);
-        let started = Instant::now();
-        // With properties to check, the index and fd find every candidate, which four threads read
-        // (each file once a session): the limit is on what holds them.
-        let wanted = options.max_results.filter(|&m| m > 0);
-        let checking = !props.is_empty();
-        // Properties and marks are read by four threads (each file once a session) after the index and fd.
-        let marked = (!wanted_marks.is_empty()).then(|| MarkedBy::new(wanted_marks));
-        let threaded = checking || marked.is_some();
-        let seen: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
-        let options = if threaded {
-            FindOptions {
-                max_results: None,
-                ..options
-            }
-        } else {
-            options
-        };
-        let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
-        let checks = Mutex::new(checks);
-        let held = AtomicUsize::new(0);
-        let pass = Pass {
-            roots: &roots,
-            query: &query,
-            terms: &terms,
-            props: &props,
-            wanted,
-            run: &run,
-            on_event: &on_event,
-        };
-        let (count, limited, fuzzy) = thread::scope(|scope| {
-            let index_cancel = &run.index;
-            for _ in 0..if threaded { 4 } else { 0 } {
-                let channel = on_event.clone();
-                let checker = Checker {
-                    checks: &checks,
-                    held: &held,
-                    props: &props,
-                    marked: &marked,
-                    seen: &seen,
-                    stop,
-                    slot,
-                    index_cancel,
-                    wanted,
-                    marks_only,
-                };
-                scope.spawn(move || checker.run(&channel));
-            }
-            let mut out = Out::new(&on_event, threaded.then_some(to_check));
-            // A folder in an archive: searched in the archive's own list of entries.
-            if let [root] = roots.as_slice()
-                && let Some(limited) = pass.archive(root, &options, checking, &mut out)
+        run_search(&run, &on_event, || {
+            // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
+            // on its pipe, so it's asked here.
+            let index_reads = service_reads(&terms, &filters);
+            let (stop, slot) = (&run.stop, &run.fd);
+            let started = Instant::now();
+            // With properties to check, the index and fd find every candidate, which four threads read
+            // (each file once a session): the limit is on what holds them.
+            let wanted = options.max_results.filter(|&m| m > 0);
+            let checking = !props.is_empty();
+            // Properties and marks are read by four threads (each file once a session) after the index and fd.
+            let marked = (!wanted_marks.is_empty()).then(|| MarkedBy::new(wanted_marks));
+            let threaded = checking || marked.is_some();
+            let seen: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
+            let options = if threaded {
+                FindOptions {
+                    max_results: None,
+                    ..options
+                }
+            } else {
+                options
+            };
+            let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
+            let checks = Mutex::new(checks);
+            let held = AtomicUsize::new(0);
+            let pass = Pass {
+                roots: &roots,
+                query: &query,
+                terms: &terms,
+                props: &props,
+                wanted,
+                run: &run,
+                on_event: &on_event,
+            };
+            let (count, limited, fuzzy) = thread::scope(|scope| {
+                let index_cancel = &run.index;
+                for _ in 0..if threaded { 4 } else { 0 } {
+                    let channel = on_event.clone();
+                    let checker = Checker {
+                        checks: &checks,
+                        held: &held,
+                        props: &props,
+                        marked: &marked,
+                        seen: &seen,
+                        stop,
+                        slot,
+                        index_cancel,
+                        wanted,
+                        marks_only,
+                    };
+                    scope.spawn(move || checker.run(&channel));
+                }
+                let mut out = Out::new(&on_event, threaded.then_some(to_check));
+                // A folder in an archive: searched in the archive's own list of entries.
+                if let [root] = roots.as_slice()
+                    && let Some(limited) = pass.archive(root, &options, checking, &mut out)
+                {
+                    return (out.count, limited, false);
+                }
+                let (limited, fuzzy) = pass.index_then_fd(options, index_reads, marked.is_some(), &mut out);
+                out.flush();
+                (out.count, limited, fuzzy)
+            });
+            // Checked: as many as held, up to the limit.
+            let (mut count, mut limited) = if threaded {
+                let held = held.into_inner();
+                (wanted.map_or(held, |w| held.min(w)), wanted.is_some_and(|w| held > w))
+            } else {
+                (count, limited)
+            };
+            // What only this PC knows of (marks in the ledger: inside an archive, on a remote) joins what was found.
+            if let Some(marked) = marked
+                .as_ref()
+                .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
             {
-                return (out.count, limited, false);
+                (count, limited) = pass.join_ledger(marked, seen, count, limited);
             }
-            let (limited, fuzzy) = pass.index_then_fd(options, index_reads, marked.is_some(), &mut out);
-            out.flush();
-            (out.count, limited, fuzzy)
+            tell(
+                &on_event,
+                FindEvent::Finished {
+                    count,
+                    elapsed: ms_since(started),
+                    limited,
+                    fuzzy,
+                },
+            );
         });
-        // Checked: as many as held, up to the limit.
-        let (mut count, mut limited) = if threaded {
-            let held = held.into_inner();
-            (wanted.map_or(held, |w| held.min(w)), wanted.is_some_and(|w| held > w))
-        } else {
-            (count, limited)
-        };
-        // What only this PC knows of (marks in the ledger: inside an archive, on a remote) joins what was found.
-        if let Some(marked) = marked
-            .as_ref()
-            .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
-        {
-            (count, limited) = pass.join_ledger(marked, seen, count, limited);
-        }
-        tell(
-            &on_event,
-            FindEvent::Finished {
-                count,
-                elapsed: ms_since(started),
-                limited,
-                fuzzy,
-            },
-        );
         finds.finished(&lane, &run);
     });
     Ok(())
@@ -1101,18 +1121,44 @@ mod tests {
         assert!(index_request(&roots, "lacp", &options(), true).answer.marks);
     }
 
-    fn sent(hits: Vec<shadui_index::proto::Hit>) -> Vec<FindEvent> {
+    /// A channel, and what it was sent.
+    fn listener() -> (Channel<FindEvent>, impl Fn() -> Vec<FindEvent>) {
         let events = Arc::new(Mutex::new(Vec::new()));
         let seen = events.clone();
         let channel = Channel::new(move |event| {
             seen.lock().unwrap_or_else(PoisonError::into_inner).push(event);
             Ok(())
         });
+        (channel, move || {
+            events.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        })
+    }
+
+    fn sent(hits: Vec<shadui_index::proto::Hit>) -> Vec<FindEvent> {
+        let (channel, events) = listener();
         let mut out = Out::new(&channel, None);
         add_hits(hits, &mut out);
         out.flush();
+        events()
+    }
 
-        events.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    #[test]
+    fn a_search_that_panics_is_stopped_and_says_it_failed() {
+        let (channel, events) = listener();
+        let run = Run::default();
+        run_search(&run, &channel, || panic!("on purpose"));
+        let events = events();
+        assert!(
+            matches!(events.as_slice(), [FindEvent::Error { message }] if message.contains("panics.log")),
+            "{events:?}"
+        );
+        assert!(run.stop.load(Ordering::SeqCst));
+
+        // One that ends by itself is left alone.
+        let (channel, events) = listener();
+        let run = Run::default();
+        run_search(&run, &channel, || {});
+        assert!(events().is_empty() && !run.stop.load(Ordering::SeqCst));
     }
 
     fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {

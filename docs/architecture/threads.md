@@ -22,7 +22,8 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
   - Core's runtime: the call fails with the reason, and the app carries on.
   - A job posted to the UI thread, or a tray callback: caught, and the app carries on.
   - A thumbnail worker, or the queue's worker: that job fails and the worker takes the next.
-  - A thread of one job: the thread ends, and its job gives no answer.
+  - A search (`find`, and the threads that check what it found): the search stops and says it failed.
+  - Any other thread of one job: the thread ends, and its job gives no answer.
 - **A lock survives a panic.** Locks are taken with `lock().unwrap_or_else(PoisonError::into_inner)`, so one job's panic doesn't shut every later job out.
 - **A message loop for other processes gets its own thread.** A hot key (`dialog-hotkey`, `glint-shortcut`), the window later launches look for (`glint-launch`) and the stand-in among the shell's windows (`glint-shell-window`) each pump messages on a thread of their own.
 - **COM is set up per thread.** The lanes' threads are in the multithreaded apartment (`com::mta`). A shell call that needs a single-threaded one gets a thread for it (`shell::in_sta`, named `shell-sta`).
