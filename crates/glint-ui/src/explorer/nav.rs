@@ -185,7 +185,7 @@ pub(super) fn failure_notice(
         });
     }
     // A disk image or installer before 7-Zip is installed: install it, then open it.
-    if message.contains("7-Zip isn't installed") {
+    if kind == ListKind::NoSevenZip {
         return Some(Notice::NeedsSevenZip {
             path: target.to_string(),
             tab,
@@ -1377,8 +1377,18 @@ mod tests {
             Some(Notice::CannotOpen { .. })
         ));
         assert!(matches!(
-            failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), select.as_ref()),
+            failure_notice(
+                ListKind::NoSevenZip,
+                "7-Zip isn't installed",
+                "C:\\a.iso",
+                TabId(1),
+                select.as_ref()
+            ),
             Some(Notice::NeedsSevenZip { .. })
+        ));
+        assert!(matches!(
+            failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), select.as_ref()),
+            Some(Notice::CannotOpen { .. })
         ));
         assert!(matches!(
             failure_notice(other, "Access is denied", "C:\\x", TabId(1), select.as_ref()),

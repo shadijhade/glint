@@ -104,6 +104,8 @@ pub enum ListKind {
     Cancelled,
     /// The archive wants its password (none yet, or the one given doesn't open it): the tab asks for it.
     Password,
+    /// A disk image or an installer before 7-Zip is installed: the tab offers to install it, then opens it.
+    NoSevenZip,
     Other,
 }
 
@@ -132,6 +134,7 @@ impl ListError {
             kind: match failure {
                 archive::Failure::Cancelled => ListKind::Cancelled,
                 wanted if wanted.wants_password() => ListKind::Password,
+                archive::Failure::NoSevenZip => ListKind::NoSevenZip,
                 _ => ListKind::Other,
             },
             ..ListError::other(path, failure.to_string())
@@ -2003,6 +2006,7 @@ mod tests {
             assert!(Error::InArchive(wanted.clone()).wants_password(), "{wanted:?}");
             assert_eq!(kind(wanted), ListKind::Password);
         }
+        assert_eq!(kind(Failure::NoSevenZip), ListKind::NoSevenZip);
         assert_eq!(kind(Failure::NotFound), ListKind::Other);
         // The failure's kind decides, not its words.
         assert_eq!(kind(Failure::Io("password-protected".into())), ListKind::Other);

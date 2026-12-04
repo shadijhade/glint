@@ -33,11 +33,7 @@ pub struct ImageSource {
 ///
 /// When 7-Zip isn't installed.
 fn seven_zip() -> Result<Command, Failure> {
-    crate::tools::command("7zip").map_err(|_| {
-        Failure::Unreadable(
-            "7-Zip isn't installed: Settings → Tools installs it with one click, then this opens".into(),
-        )
-    })
+    crate::tools::command("7zip").map_err(|_| Failure::NoSevenZip)
 }
 
 /// 7-Zip's local date, "2024-01-02 03:04:05[.fraction]", as Unix ms (taken as UTC: close enough for a listing).

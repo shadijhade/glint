@@ -82,6 +82,11 @@ pub enum Failure {
     /// Something else Glint doesn't read ("it's a sparse file…").
     #[error("Glint can't read it: {0}.")]
     Unreadable(String),
+    /// A disk image or an installer, which 7-Zip reads, before 7-Zip is installed.
+    #[error(
+        "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
+    )]
+    NoSevenZip,
     #[error("The archive is damaged: {0}.")]
     Damaged(String),
     #[error("Glint won't extract it, because it looks like a zip bomb: {0}.")]
