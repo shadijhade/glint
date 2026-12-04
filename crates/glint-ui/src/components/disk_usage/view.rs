@@ -13,7 +13,7 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
 use glint_model::num::saturating_u64;
-use glint_model::usage::{UsageMap, growth_leaders};
+use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
 
@@ -342,14 +342,14 @@ impl DiskUsage {
         let title_text = crate::kit::isolate(title.to_string());
         let busy = centered(t, "disk-usage-working")
             .role(Role::Status)
-            .aria_label(if run.engine == "pdu" {
+            .aria_label(if run.engine == UsageEngine::Pdu {
                 t!("Measuring “{title}” with pdu…", title = title)
             } else {
                 t!("Mapping “{title}”…", title = title)
             })
             .test_support()
             .child(Spinner::new().color(t.primary));
-        let busy = if run.engine == "pdu" {
+        let busy = if run.engine == UsageEngine::Pdu {
             let seconds = run.started.elapsed().as_secs();
             busy.child(
                     row_start()
@@ -379,19 +379,19 @@ impl DiskUsage {
     fn no_growth(&self, map: &UsageMap, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let index_on = self.explorer.read(cx).search_index().is_some_and(|i| i.on);
         let (why, action): (SharedString, Option<SharedString>) = match map.engine {
-            "index" => (
+            UsageEngine::Index => (
                 t!("The instant search service running is too old to keep daily marks of what grew."),
                 Some(t!("Update instant search")),
             ),
-            "pdu" if index_on => (
+            UsageEngine::Pdu if index_on => (
                 t!("What grew comes from instant search, which doesn't cover this drive."),
                 None,
             ),
-            "pdu" => (
+            UsageEngine::Pdu => (
                 t!("What grew comes from instant search's daily marks."),
                 Some(t!("Turn on instant search")),
             ),
-            _ => (t!("Nothing grows inside an archive."), None),
+            UsageEngine::Archive(_) => (t!("Nothing grows inside an archive."), None),
         };
         growth_row(t)
             .child(div().min_w_0().truncate().child(why))
@@ -457,7 +457,7 @@ impl DiskUsage {
         let tab = self.tab(cx);
         let usage = self.usage.clone();
         let title_text = crate::kit::isolate(title.to_string());
-        if current.is_none() && run.running && (run.engine == "pdu" || run.shown.is_none()) {
+        if current.is_none() && run.running && (run.engine == UsageEngine::Pdu || run.shown.is_none()) {
             return Some(self.working_body(run, title, t, cx));
         }
         if current.is_none() && !run.error.is_empty() {
@@ -568,7 +568,7 @@ impl DiskUsage {
                     .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
             )
             .child(self.mode_picker(t, cx));
-        if current.is_some_and(|s| matches!(s.map.engine, "index" | "pdu")) {
+        if current.is_some_and(|s| matches!(s.map.engine, UsageEngine::Index | UsageEngine::Pdu)) {
             let folder = run.path.clone();
             bar = bar.child(
                 Button::new("disk-usage-free-up")
@@ -796,7 +796,7 @@ impl Render for DiskUsage {
             self.drawn = None;
             self.building = None;
         }
-        self.ensure_ticker(run.running && run.engine == "pdu", cx);
+        self.ensure_ticker(run.running && run.engine == UsageEngine::Pdu, cx);
 
         let current = run.current().cloned();
         let state = self.state_body(&run, &title, &t, cx);

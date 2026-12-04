@@ -351,7 +351,7 @@ impl Usage {
                 path: path.clone(),
                 shown: None,
                 running: false,
-                engine: "pdu",
+                engine: UsageEngine::Pdu,
                 error: String::new(),
                 started: Instant::now(),
                 shown_in: 0.0,
@@ -428,7 +428,7 @@ impl Usage {
             shown_in: 0.0,
             preview: false,
         };
-        if engine == "pdu" {
+        if engine == UsageEngine::Pdu {
             let known = (!again).then(|| self.known_map(path)).flatten();
             if let Some(known) = known {
                 run.shown = Some(known);
@@ -468,13 +468,13 @@ impl Usage {
         let explorer = explorer(cx);
         let explorer = explorer.read(cx);
         if let Some(archive) = explorer.tab(tab).and_then(|t| t.archive()) {
-            return archive.format;
+            return UsageEngine::Archive(archive.format);
         }
         let indexed = explorer.search_index().is_some_and(|index| index.indexed(path));
         if indexed && !self.service_too_old {
-            "index"
+            UsageEngine::Index
         } else {
-            "pdu"
+            UsageEngine::Pdu
         }
     }
 
@@ -539,7 +539,7 @@ impl Usage {
             Ok(shown) => {
                 let shown = Arc::new(shown);
                 self.service_too_old = shown.map.service_too_old;
-                if shown.map.engine == "pdu" {
+                if shown.map.engine == UsageEngine::Pdu {
                     self.remember(shown.clone());
                 }
                 if let Some(run) = self.runs.get_mut(&tab) {
@@ -643,7 +643,7 @@ impl Usage {
                 this.timers.remove(&tab);
                 let Some(run) = this.runs.get(&tab) else { return };
                 let path = explorer(cx).read(cx).tab(tab).map(|t| t.path.clone());
-                let from_index = run.shown.as_ref().is_some_and(|s| s.map.engine != "pdu");
+                let from_index = run.shown.as_ref().is_some_and(|s| s.map.engine != UsageEngine::Pdu);
                 if let Some(path) = path.filter(|p| !run.running && from_index && same_path(&run.path, p)) {
                     this.map_path(tab, &path, false, cx);
                 }

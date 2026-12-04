@@ -17,9 +17,27 @@ use crate::paths::join_path;
 /// The folder mapped has no parent.
 pub const NO_PARENT: u32 = 0xffff_ffff;
 
-/// Who drew a map: `"index"`, `"pdu"`, or (a folder in an archive) the archive's own list of entries, by its
-/// format ("zip", "7z"…).
-pub type UsageEngine = &'static str;
+/// Who drew a map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UsageEngine {
+    /// The instant search index.
+    Index,
+    /// pdu, reading the disk.
+    Pdu,
+    /// A folder in an archive: the archive's own list of entries, by its format ("zip", "7z"…).
+    Archive(&'static str),
+}
+
+/// Its name as a status line writes it: "index", "pdu" or the archive's format, never translated.
+impl fmt::Display for UsageEngine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            UsageEngine::Index => "index",
+            UsageEngine::Pdu => "pdu",
+            UsageEngine::Archive(format) => format,
+        })
+    }
+}
 
 /// One item of a map as it was measured.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -142,7 +160,7 @@ impl UsageMap {
         }
         Ok(UsageMap {
             path,
-            engine: "pdu",
+            engine: UsageEngine::Pdu,
             elapsed: 0.0,
             limited: false,
             service_too_old: false,
@@ -722,7 +740,7 @@ mod tests {
 
     fn usage() -> UsageMap {
         UsageMap {
-            engine: "index",
+            engine: UsageEngine::Index,
             elapsed: 3.5,
             limited: true,
             ..UsageMap::of_items("C:\\".into(), items(&sample())).unwrap()
@@ -732,7 +750,7 @@ mod tests {
     fn grown() -> UsageMap {
         let previous = vec![700.0, 200.0, 350.0, 60.0, WAS_NOT_THERE, WRITTEN_SINCE, 250.0, 300.0];
         UsageMap {
-            engine: "index",
+            engine: UsageEngine::Index,
             elapsed: 1.0,
             growth: Some(UsageGrowth {
                 since: 1e12,
@@ -757,7 +775,7 @@ mod tests {
                 usage.service_too_old,
                 usage.count
             ),
-            ("C:\\", "index", 3.5, true, false, 8)
+            ("C:\\", UsageEngine::Index, 3.5, true, false, 8)
         );
         assert_eq!(
             usage.paths,

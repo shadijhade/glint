@@ -13,7 +13,7 @@ use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
 use glint_model::paths::join_path;
-use glint_model::usage::{NO_PARENT, UsageGrowth, UsageMap, WAS_NOT_THERE};
+use glint_model::usage::{NO_PARENT, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
@@ -31,7 +31,7 @@ type Node = (&'static str, bool, f64, u32, f64);
 
 /// A map as core's measuring makes it: `nodes` in the index's order (the folder first, each folder's items
 /// together after it).
-fn build_map(path: &str, engine: &'static str, nodes: &[Node]) -> UsageMap {
+fn build_map(path: &str, engine: UsageEngine, nodes: &[Node]) -> UsageMap {
     let count = nodes.len();
     let (mut first, mut end) = (vec![0u32; count], vec![0u32; count]);
     let mut paths: Vec<String> = Vec::new();
@@ -74,7 +74,7 @@ fn build_map(path: &str, engine: &'static str, nodes: &[Node]) -> UsageMap {
 }
 
 /// `C:\data`: a folder of pictures, a video and an Arabic-named document.
-fn data_map(engine: &'static str) -> UsageMap {
+fn data_map(engine: UsageEngine) -> UsageMap {
     build_map(
         "C:\\data",
         engine,
@@ -90,7 +90,7 @@ fn data_map(engine: &'static str) -> UsageMap {
 }
 
 /// `C:\data\photos` on its own.
-fn photos_map(engine: &'static str) -> UsageMap {
+fn photos_map(engine: UsageEngine) -> UsageMap {
     build_map(
         "C:\\data\\photos",
         engine,
@@ -462,7 +462,7 @@ use gpui_kit::InputEvent as _;
 #[gpui_kit::test]
 fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
 
     let run = env.run().expect("the tab shows its map");
@@ -521,7 +521,7 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn tiles_fill_the_map_without_overlapping_and_are_hit_where_they_are(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     let plan = env.plan();
     let shown = env.shown();
@@ -548,7 +548,7 @@ fn tiles_fill_the_map_without_overlapping_and_are_hit_where_they_are(cx: &mut Te
 #[gpui_kit::test]
 fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.hover_node("C:\\data\\movie.mp4");
     let shown = env.shown();
@@ -580,7 +580,11 @@ fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestA
 #[gpui_kit::test]
 fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_measuring_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu"), photos_map("pdu")]));
+    let mut env = setup(
+        cx,
+        false,
+        Fake::with(vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)]),
+    );
     env.show_map();
     assert_eq!(env.path(), "C:\\data");
 
@@ -617,7 +621,7 @@ fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_mea
 #[gpui_kit::test]
 fn clicking_a_folder_maps_it_while_showing_its_part_of_the_map_meanwhile(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = Fake::with(vec![data_map("pdu"), photos_map("pdu")]);
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)]);
     let mut env = setup(cx, false, fake.clone());
     env.show_map();
     fake.hold("C:\\data\\photos");
@@ -653,7 +657,7 @@ fn clicking_a_folder_maps_it_while_showing_its_part_of_the_map_meanwhile(cx: &mu
 #[gpui_kit::test]
 fn a_file_at_the_top_is_selected_by_a_click_and_opened_by_the_second(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.click_node("C:\\data\\movie.mp4", 1);
     assert_eq!(env.selection(), ["C:\\data\\movie.mp4"]);
@@ -671,7 +675,7 @@ fn a_file_at_the_top_is_selected_by_a_click_and_opened_by_the_second(cx: &mut Te
 #[gpui_kit::test]
 fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     // Give the map the keyboard by clicking its empty root, which also clears the selection.
     env.visual.update(|window, cx| {
@@ -704,7 +708,7 @@ fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn t_goes_round_type_age_and_growth_and_the_legend_follows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
@@ -738,7 +742,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
     let mb = f64::from(1u32 << 20);
     let mut map = build_map(
         "C:\\data",
-        "index",
+        UsageEngine::Index,
         &[
             ("data", true, 10. * mb, NO_PARENT, 0.),
             ("cache", true, 6. * mb, 0, 0.),
@@ -791,7 +795,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
 #[gpui_kit::test]
 fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
@@ -810,7 +814,7 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = Fake::with(vec![data_map("pdu")]);
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);
     fake.hold("C:\\data");
     let mut env = setup(cx, false, fake.clone());
     let tab = env.tab;
@@ -845,7 +849,7 @@ fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestApp
 #[gpui_kit::test]
 fn a_failed_measurement_says_why_and_try_again_works(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = Fake::with(vec![data_map("pdu")]);
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);
     fake.fail("C:\\data", "Failed to start pdu: not found");
     let mut env = setup(cx, false, fake.clone());
     let tab = env.tab;
@@ -869,7 +873,7 @@ fn a_failed_measurement_says_why_and_try_again_works(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_empty_folder_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let empty = build_map("C:\\data", "pdu", &[("data", true, 0., NO_PARENT, 0.)]);
+    let empty = build_map("C:\\data", UsageEngine::Pdu, &[("data", true, 0., NO_PARENT, 0.)]);
     let mut env = setup(cx, false, Fake::with(vec![empty]));
     let tab = env.tab;
     env.visual.update(|_, cx| set(cx, tab, true));
@@ -880,7 +884,7 @@ fn an_empty_folder_says_so(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn toggling_a_tab_off_stops_pdu_and_closing_the_tab_drops_the_map(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = Fake::with(vec![data_map("pdu")]);
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);
     fake.hold("C:\\data");
     let mut env = setup(cx, false, fake.clone());
     let tab = env.tab;
@@ -915,7 +919,7 @@ fn toggling_a_tab_off_stops_pdu_and_closing_the_tab_drops_the_map(cx: &mut TestA
 #[gpui_kit::test]
 fn this_pc_and_search_results_keep_their_own_views(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     let tab = env.tab;
     env.visual.update(|_, cx| set(cx, tab, true));
     env.settle();
@@ -934,7 +938,7 @@ fn this_pc_and_search_results_keep_their_own_views(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.click_node("C:\\data\\movie.mp4", 1);
     let tab = env.tab;
@@ -960,7 +964,7 @@ fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn right_click_selects_the_item_and_asks_for_its_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.right_click_node("C:\\data\\photos\\b.jpg");
     assert_eq!(env.selection(), ["C:\\data\\photos\\b.jpg"]);
@@ -979,7 +983,7 @@ fn right_click_selects_the_item_and_asks_for_its_menu(cx: &mut TestAppContext) {
 fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     // The folder holds 1200 but its items add up to 1000: the rest is "smaller items" of the folder itself.
-    let mut map = data_map("pdu");
+    let mut map = data_map(UsageEngine::Pdu);
     map.size[0] = 1200.;
     let mut env = setup(cx, false, Fake::with(vec![map]));
     env.show_map();
@@ -1019,7 +1023,7 @@ fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn the_menu_key_asks_for_the_selection_s_menu_at_its_corner(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.click_node("C:\\data\\movie.mp4", 1);
     env.view.update(&mut env.visual, DiskUsage::keyboard_menu);
@@ -1036,7 +1040,7 @@ fn the_menu_key_asks_for_the_selection_s_menu_at_its_corner(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut old = data_map("pdu");
+    let mut old = data_map(UsageEngine::Pdu);
     old.service_too_old = true;
     let mut env = setup(cx, false, Fake::with(vec![old]));
     env.show_map();
@@ -1062,7 +1066,7 @@ fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppC
 #[gpui_kit::test]
 fn the_legend_spotlights_a_kind_on_hover_and_keeps_it_on_click(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     let plan = env.plan();
     let shown = env.shown();
@@ -1095,7 +1099,7 @@ fn the_legend_spotlights_a_kind_on_hover_and_keeps_it_on_click(cx: &mut TestAppC
 #[gpui_kit::test]
 fn an_index_map_is_made_again_after_the_folder_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("index")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Index)]));
     env.usage
         .update(&mut env.visual, |u, _| u.set_remap_after(Duration::from_millis(10)));
     env.show_map();
@@ -1113,7 +1117,7 @@ fn an_index_map_is_made_again_after_the_folder_is_read_again(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn a_pdu_map_stays_as_measured_when_the_folder_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.usage
         .update(&mut env.visual, |u, _| u.set_remap_after(Duration::from_millis(10)));
     env.show_map();
@@ -1129,7 +1133,7 @@ fn a_pdu_map_stays_as_measured_when_the_folder_is_read_again(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn what_was_selected_and_is_gone_leaves_the_map_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     env.click_node("C:\\data\\movie.mp4", 1);
     // The item is deleted: the folder is read again, the selection is gone, the disk says the file is missing.
@@ -1155,7 +1159,7 @@ fn what_was_selected_and_is_gone_leaves_the_map_at_once(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, true, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, true, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     let plan = env.plan();
     assert!(plan.rtl);
@@ -1200,7 +1204,7 @@ fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, true, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, true, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     // The first paint shapes the labels; the cache holds the lines drawn.
     env.settle();
@@ -1288,7 +1292,7 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     use crate::explorer::FileOp;
     use crate::platform::dragdrop::Answer;
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu")]));
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
     let origin = env.view.read_with(&env.visual, |v, _| v.body.get().origin);
     let node = env.node("C:\\data\\movie.mp4");
@@ -1357,7 +1361,13 @@ fn the_icons_the_map_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) 
 fn the_pdu_maps_kept_to_show_again_are_the_last_four_one_per_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::default());
-    let map_of = |folder: &str| Arc::new(Shown::new(build_map(folder, "pdu", &[("f", true, 1., NO_PARENT, 0.)])));
+    let map_of = |folder: &str| {
+        Arc::new(Shown::new(build_map(
+            folder,
+            UsageEngine::Pdu,
+            &[("f", true, 1., NO_PARENT, 0.)],
+        )))
+    };
     env.usage.update(&mut env.visual, |usage, _| {
         for n in 0..6 {
             usage.remember(map_of(&format!("C:\\f{n}")));
@@ -1374,7 +1384,11 @@ fn the_pdu_maps_kept_to_show_again_are_the_last_four_one_per_folder(cx: &mut Tes
 #[gpui_kit::test]
 fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx, false, Fake::with(vec![data_map("pdu"), photos_map("pdu")]));
+    let mut env = setup(
+        cx,
+        false,
+        Fake::with(vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)]),
+    );
     env.show_map();
     let seen = Rc::new(RefCell::new(Vec::new()));
     let sink = seen.clone();

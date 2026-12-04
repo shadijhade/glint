@@ -82,6 +82,7 @@ use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
 use glint_model::num::saturating_u64;
 use glint_model::paths::{droppable, is_recycle_bin, same_path};
+use glint_model::usage::UsageEngine;
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
 use std::cell::{Cell, RefCell};
@@ -166,7 +167,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let run = usage.run(tab)?;
     let current = run.current();
     if run.running && (run.preview || current.is_none()) {
-        let text = if run.engine == "pdu" {
+        let text = if run.engine == UsageEngine::Pdu {
             t!("pdu · measuring…")
         } else {
             t!("{engine} · mapping…", engine = run.engine)
@@ -191,9 +192,9 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
         text.push_str(&t!(" · shown in {duration}", duration = format_duration(run.shown_in)));
     }
     let who = match map.engine {
-        "index" => t!("The instant search index"),
-        "pdu" => SharedString::from("pdu"),
-        _ => t!("The archive's own list of entries"),
+        UsageEngine::Index => t!("The instant search index"),
+        UsageEngine::Pdu => SharedString::from("pdu"),
+        UsageEngine::Archive(_) => t!("The archive's own list of entries"),
     };
     let tooltip = t!(
         "{who} mapped this folder in {duration}; it was on screen {shown} after the click.",

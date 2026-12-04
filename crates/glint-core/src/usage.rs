@@ -8,6 +8,7 @@ use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
 use glint_model::num::{nearest_f32, saturating_i64};
+use glint_model::usage::UsageEngine;
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
@@ -23,8 +24,7 @@ pub struct Measured {
     pub nodes: Vec<UsageNode>,
     /// Milliseconds spent: the index's answer, pdu's whole run, or reading the archive's list.
     pub elapsed: f64,
-    /// "index", "pdu", or (a folder in an archive) the archive's format ("zip", "7z"…).
-    pub engine: &'static str,
+    pub engine: UsageEngine,
     /// Smaller items were left out; they still count in their folders' sizes.
     pub limited: bool,
     /// pdu measured it because the index service runs, but is a version from before maps.
@@ -97,7 +97,7 @@ pub async fn disk_usage(
             path,
             nodes,
             elapsed,
-            engine: format.label(),
+            engine: UsageEngine::Archive(format.label()),
             limited,
             service_too_old: false,
             growth_too_old: false,
@@ -115,7 +115,7 @@ pub async fn disk_usage(
                 path,
                 nodes,
                 elapsed,
-                engine: "index",
+                engine: UsageEngine::Index,
                 limited,
                 service_too_old: false,
                 growth_too_old,
@@ -149,7 +149,7 @@ pub async fn disk_usage(
             path,
             nodes,
             elapsed,
-            engine: "pdu",
+            engine: UsageEngine::Pdu,
             limited,
             service_too_old: too_old,
             growth_too_old: false,
