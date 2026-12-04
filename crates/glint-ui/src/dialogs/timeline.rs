@@ -26,7 +26,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub use glint_core::timeline::{HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
+pub use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
 
 /// One hour: where the dialog starts (`DEFAULT_WINDOW_MS`).
 pub const DEFAULT_WINDOW_MS: i64 = 60 * 60 * 1000;
@@ -874,14 +874,14 @@ impl TimelineDialog {
     /// A live event's row.
     fn live_row(slot: usize, event: &LiveFsEvent, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mono = theme::mono_font(cx);
-        let (word, icon_name, tone) = match event.kind.as_str() {
-            "created" => (t!("created"), IconName::FilePlus, t.success),
-            "deleted" => (t!("deleted"), IconName::FileX, t.destructive),
-            _ => (t!("modified"), IconName::FilePen, t.primary),
+        let (word, icon_name, tone) = match event.kind {
+            Change::Created => (t!("created"), IconName::FilePlus, t.success),
+            Change::Deleted => (t!("deleted"), IconName::FileX, t.destructive),
+            Change::Modified => (t!("modified"), IconName::FilePen, t.primary),
         };
         let full = format_full_date(event.timestamp_ms);
         let reveal_path = event.path.clone();
-        let deleted = event.kind == "deleted";
+        let deleted = event.kind == Change::Deleted;
         row_start()
             .id(("timeline-live", slot))
             .role(Role::Group)
@@ -1302,7 +1302,7 @@ mod tests {
                 LiveFsEvent {
                     path: "C:\\Work\\src\\main.rs".into(),
                     name: "main.rs".into(),
-                    kind: "modified".into(),
+                    kind: Change::Modified,
                     timestamp_ms: 1_700_000_300_000,
                     size: Some(4096),
                     dir: false,
@@ -1310,7 +1310,7 @@ mod tests {
                 LiveFsEvent {
                     path: "C:\\Work\\old.txt".into(),
                     name: "old.txt".into(),
-                    kind: "deleted".into(),
+                    kind: Change::Deleted,
                     timestamp_ms: 1_700_000_250_000,
                     size: None,
                     dir: false,

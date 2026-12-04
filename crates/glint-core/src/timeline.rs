@@ -19,12 +19,19 @@ const MAX_LIVE_EVENTS: usize = 500;
 const MAX_SCAN_FILES: usize = 150_000;
 const MAX_TIMELINE_ITEMS: usize = 400;
 
+/// What happened to a file or folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Created,
+    Modified,
+    Deleted,
+}
+
 #[derive(Clone, Debug)]
 pub struct LiveFsEvent {
     pub path: String,
     pub name: String,
-    /** "created", "modified", or "deleted". */
-    pub kind: String,
+    pub kind: Change,
     pub timestamp_ms: i64,
     pub size: Option<u64>,
     pub dir: bool,
@@ -69,9 +76,9 @@ static FLIGHT_RECORDER: LazyLock<Mutex<VecDeque<LiveFsEvent>>> =
 pub fn record_notify_event(event: &notify::Event) {
     use notify::EventKind;
     let kind = match event.kind {
-        EventKind::Create(_) => "created",
-        EventKind::Modify(_) => "modified",
-        EventKind::Remove(_) => "deleted",
+        EventKind::Create(_) => Change::Created,
+        EventKind::Modify(_) => Change::Modified,
+        EventKind::Remove(_) => Change::Deleted,
         _ => return,
     };
     let ts = now_ms();
@@ -99,7 +106,7 @@ pub fn record_notify_event(event: &notify::Event) {
         log.push_front(LiveFsEvent {
             path: path_str,
             name,
-            kind: kind.to_string(),
+            kind,
             timestamp_ms: ts,
             size: None,
             dir: false,
@@ -281,7 +288,7 @@ fn live_events(root_lower: &str) -> Vec<LiveFsEvent> {
         .cloned()
         .collect();
     // Sized now, outside the lock: what's there now (what was deleted, nothing).
-    for ev in live_events.iter_mut().filter(|ev| ev.kind != "deleted") {
+    for ev in live_events.iter_mut().filter(|ev| ev.kind != Change::Deleted) {
         if let Some(found) = fsx::stat(Path::new(&ev.path)) {
             (ev.size, ev.dir) = ((!found.dir).then_some(found.size), found.dir);
         }
