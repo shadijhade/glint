@@ -12,7 +12,7 @@ use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing;
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
+use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
@@ -340,7 +340,7 @@ impl Backend for Fake {
             let [left_read, right_read] = sides;
             let (left_bytes, right_bytes) = (left_read?, right_read?);
             let mut c = TextCompare {
-                engine: "lines".into(),
+                engine: Some(TextEngine::Lines),
                 elapsed: 3.0,
                 ..Default::default()
             };

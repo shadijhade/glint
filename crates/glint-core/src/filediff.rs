@@ -32,6 +32,15 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Who compared two files as text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextEngine {
+    /// Difftastic, which reads the files' language.
+    Difftastic,
+    /// Glint's own comparison, line by line.
+    Lines,
+}
+
 /// Two files side by side, as text.
 #[derive(Debug, Default)]
 pub struct TextCompare {
@@ -43,8 +52,8 @@ pub struct TextCompare {
     /// line; none listed means the whole line.
     pub left_changes: HashMap<u32, Vec<[u32; 2]>>,
     pub right_changes: HashMap<u32, Vec<[u32; 2]>>,
-    /// Who compared them: "difftastic" or "lines".
-    pub engine: String,
+    /// Who compared them; None when they weren't compared as text (binary, or too big).
+    pub engine: Option<TextEngine>,
     /// The language Difftastic read them as ("Rust").
     pub language: Option<String>,
     /// Either has a NUL in its first 8 KB, as Git tells binary files: compare the bytes instead.
@@ -353,7 +362,7 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
         compare.rows.push([Some(i), Some(j)]);
         (i, j) = (i + 1, j + 1);
     }
-    compare.engine = "lines".into();
+    compare.engine = Some(TextEngine::Lines);
 }
 
 /// Difftastic's answer, read into rows and changes: its `aligned_lines` pair lines up, its `chunks`
@@ -441,7 +450,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
             }
         }
     }
-    compare.engine = "difftastic".into();
+    compare.engine = Some(TextEngine::Difftastic);
     compare.language = answer.get("language").and_then(|l| l.as_str()).map(str::to_string);
     true
 }
@@ -851,8 +860,8 @@ mod tests {
         .unwrap();
         let compare = compare_text(&a, &b, CompareOptions::default()).unwrap();
         assert_eq!(
-            (compare.engine.as_str(), compare.language.as_deref()),
-            ("difftastic", Some("Rust"))
+            (compare.engine, compare.language.as_deref()),
+            (Some(TextEngine::Difftastic), Some("Rust"))
         );
         // Only the string changed; the loop on one line is the same code.
         assert_eq!(compare.left_changes.get(&1), Some(&vec![[15, 22]]));

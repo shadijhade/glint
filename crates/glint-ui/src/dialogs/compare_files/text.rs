@@ -10,7 +10,7 @@ use crate::components::settings::tools::Tools;
 use crate::core_bridge::{self};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace};
+use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};
 use glint_model::format::{format_count, format_duration, plural};
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::{
@@ -156,7 +156,10 @@ impl TextModel {
 
     /// Difftastic is there now: compare again with it, once, unless the options rule it out.
     pub fn difftastic_installed(&mut self, cx: &mut Context<Self>) {
-        let lines = self.analysis.as_ref().is_some_and(|a| a.compare.engine == "lines");
+        let lines = self
+            .analysis
+            .as_ref()
+            .is_some_and(|a| a.compare.engine == Some(TextEngine::Lines));
         let plain = !self.options.line_mode
             && self.options.ignore_whitespace == IgnoreWhitespace::None
             && !self.options.ignore_case;
@@ -811,7 +814,7 @@ impl TextPane {
         });
         let with_difftastic = tool.as_ref().is_some_and(|(_, installed, _)| *installed);
         let install = tool
-            .filter(|(_, installed, _)| !installed && analysis.compare.engine == "lines")
+            .filter(|(_, installed, _)| !installed && analysis.compare.engine == Some(TextEngine::Lines))
             .map(|(tools, _, busy)| Self::install_difftastic(tools, busy));
 
         row_start()
@@ -860,7 +863,7 @@ impl TextPane {
                 .child(lines)
                 .into_any_element()
         } else {
-            let text = if analysis.compare.engine == "difftastic" {
+            let text = if analysis.compare.engine == Some(TextEngine::Difftastic) {
                 t!("The same code")
             } else {
                 t!("The same text")
@@ -882,7 +885,7 @@ impl TextPane {
 
     /// How the files were compared, and how long it took.
     fn engine_info(analysis: &Analysis) -> impl IntoElement {
-        let difftastic = analysis.compare.engine == "difftastic";
+        let difftastic = analysis.compare.engine == Some(TextEngine::Difftastic);
         let engine = if difftastic {
             match &analysis.compare.language {
                 Some(language) => t!("Difftastic, as {language}", language = language.clone()),
