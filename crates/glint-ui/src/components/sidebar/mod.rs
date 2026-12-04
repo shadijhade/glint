@@ -200,7 +200,12 @@ impl Sources {
                     .await
                     .map_err(|e| e.to_string())?
                     .into_iter()
-                    .filter(|d| matches!(d.kind, "fixed" | "removable"))
+                    .filter(|d| {
+                        matches!(
+                            d.kind,
+                            glint_core::fsx::DriveKind::Fixed | glint_core::fsx::DriveKind::Removable
+                        )
+                    })
                     .map(|d| d.path)
                     .collect();
                 let options = FindOptions {

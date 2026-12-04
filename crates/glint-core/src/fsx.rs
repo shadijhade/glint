@@ -1297,12 +1297,25 @@ mod win {
     }
 }
 
+/// What kind of volume a [`Drive`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveKind {
+    Fixed,
+    Removable,
+    Network,
+    Cdrom,
+    Ram,
+    Wsl,
+    Unknown,
+}
+
+/// A drive, or a WSL distribution.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drive {
-    /// Root path, e.g. "C:\".
+    /// Root path, e.g. "C:\" or "\\wsl.localhost\Ubuntu".
     pub path: String,
     pub label: String,
-    /// fixed, removable, network, cdrom, ram or unknown.
-    pub kind: &'static str,
+    pub kind: DriveKind,
     pub fs: String,
     pub total: u64,
     pub free: u64,
@@ -1375,7 +1388,7 @@ fn ask_each(
             drive.unwrap_or_else(|| Drive {
                 path: format!("{letter}:\\"),
                 label: String::new(),
-                kind: "unknown",
+                kind: DriveKind::Unknown,
                 fs: String::new(),
                 total: 0,
                 free: 0,
@@ -1404,7 +1417,7 @@ fn wsl_distros() -> Vec<Drive> {
                 distros.push(Drive {
                     path: format!(r"\\wsl.localhost\{trimmed}"),
                     label: trimmed.to_string(),
-                    kind: "wsl",
+                    kind: DriveKind::Wsl,
                     fs: "WSL".into(),
                     total: 0,
                     free: 0,
@@ -1433,12 +1446,12 @@ fn drive_info(letter: char) -> Drive {
         // No "There is no disk in the drive" dialogs for empty card readers.
         let _ = SetThreadErrorMode(SEM_FAILCRITICALERRORS, None);
         let kind = match GetDriveTypeW(PCWSTR(root.as_ptr())) {
-            2 => "removable",
-            3 => "fixed",
-            4 => "network",
-            5 => "cdrom",
-            6 => "ram",
-            _ => "unknown",
+            2 => DriveKind::Removable,
+            3 => DriveKind::Fixed,
+            4 => DriveKind::Network,
+            5 => DriveKind::Cdrom,
+            6 => DriveKind::Ram,
+            _ => DriveKind::Unknown,
         };
         let _ = GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs));
         let _ = GetDiskFreeSpaceExW(PCWSTR(root.as_ptr()), Some(&raw mut free), Some(&raw mut total), None);
@@ -1446,7 +1459,7 @@ fn drive_info(letter: char) -> Drive {
     };
     let text = |buf: &[u16]| String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
     let mut label = text(&label);
-    if kind == "network" && label.is_empty() {
+    if kind == DriveKind::Network && label.is_empty() {
         // Mapped drives are best known by their share, e.g. \\server\projects.
         let local = win::wide_str(&format!("{letter}:"));
         let mut remote = [0u16; 512];
@@ -2035,7 +2048,7 @@ mod tests {
                 Drive {
                     path: format!("{letter}:\\"),
                     label: String::new(),
-                    kind: "fixed",
+                    kind: DriveKind::Fixed,
                     fs: String::new(),
                     total: 1,
                     free: 1,
@@ -2044,7 +2057,7 @@ mod tests {
         };
         for _ in 0..3 {
             let drives = ask_each(&['C', 'Z'], &ASKED, info.clone());
-            assert_eq!(drives[1].kind, "unknown");
+            assert_eq!(drives[1].kind, DriveKind::Unknown);
         }
         assert_eq!(asks.load(SeqCst), 1, "asked once while its answer is out");
 

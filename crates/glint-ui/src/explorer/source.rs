@@ -301,10 +301,7 @@ impl Source for CoreSource {
 
     fn drives(&self) -> Fut<Result<Vec<Drive>, String>> {
         let running = core_bridge::run(glint_core::fsx::list_drives());
-        Box::pin(async move {
-            let drives = running.await?.map_err(|e| e.to_string())?;
-            Ok(drives.into_iter().map(Drive::from).collect())
-        })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn known_folders(&self) -> Fut<Vec<KnownFolder>> {
