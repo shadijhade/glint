@@ -1,7 +1,7 @@
 //! What panicked, kept in `panics.log` with Glint's data: when, in which thread, the message and where
 //! in the code, so a crash can be told about (Settings → About → Copy diagnostics adds the last one).
 //! Nothing is sent anywhere. Glint carries on after some (a damaged archive's decoder, caught), and
-//! those are kept too.
+//! those are kept too. So are the failures it carries on from (`note`): a release build has no console to print them on.
 //! Known limit: no backtrace, as release builds carry no symbols. `debug = "line-tables-only"` in the release profile
 //! and `std::backtrace::Backtrace::force_capture()` here would give one, if reports need more.
 
@@ -24,16 +24,23 @@ pub fn install(data: &Path) {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         default(info);
-        let _ = write(info);
+        let _ = append("---", info);
     }));
 }
 
-/// Appends what a panic says to the crash log.
+/// A failure Glint carries on from: printed, and kept in the crash log, since a release build has no console to print
+/// on. It goes under `+++`, a panic under `---`, so `last` still gives the last panic.
+pub fn note(what: std::fmt::Arguments) {
+    eprintln!("glint: {what}");
+    let _ = append("+++", &what);
+}
+
+/// Appends an entry to the crash log: `mark`, when, the version and the thread, then `what`.
 ///
 /// # Errors
 ///
 /// When no log was set up, or the log can't be opened or written.
-fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
+fn append(mark: &str, what: &dyn std::fmt::Display) -> std::io::Result<()> {
     let path = LOG.get().ok_or(std::io::ErrorKind::NotFound)?;
     if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG) {
         let _ = std::fs::rename(path, path.with_file_name("panics.old.log"));
@@ -43,7 +50,7 @@ fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
     let thread = std::thread::current();
     writeln!(
         file,
-        "--- {when} · Glint {} · thread {}\n{info}",
+        "{mark} {when} · Glint {} · thread {}\n{what}",
         env!("CARGO_PKG_VERSION"),
         thread.name().unwrap_or("unnamed")
     )
@@ -53,8 +60,12 @@ fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
 pub fn last() -> Option<String> {
     let text = std::fs::read_to_string(LOG.get()?).ok()?;
     let at = text.rfind("--- ")?;
+    let panic = text.cut(at..);
     Some(
-        text.cut(at..)
+        // Without the failures noted after it.
+        panic
+            .split_once("\n+++ ")
+            .map_or(panic, |(panic, _)| panic)
             .chars()
             .take(4000)
             .collect::<String>()
@@ -84,6 +95,11 @@ mod tests {
             "{log}"
         );
         assert!(last().is_some());
+        // A failure noted after it is kept too, and isn't taken for the last panic.
+        note(format_args!("couldn't {}", "do it"));
+        let log = std::fs::read_to_string(dir.join("panics.log")).unwrap();
+        assert!(log.contains("\n+++ ") && log.contains("couldn't do it"), "{log}");
+        assert!(last().is_some_and(|panic| !panic.contains("couldn't do it")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

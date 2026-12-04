@@ -76,7 +76,7 @@ fn call(pick: impl Fn(&Callbacks) -> Arc<dyn Fn() + Send + Sync>) {
     if let Some(callback) = callback
         && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback())).is_err()
     {
-        eprintln!("glint: a tray callback panicked");
+        glint_core::crash::note(format_args!("a tray callback panicked"));
     }
 }
 

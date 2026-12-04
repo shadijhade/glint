@@ -436,7 +436,7 @@ impl Workspace {
                     cx.spawn(async move |_, cx| {
                         let effect = drag.await;
                         if let Err(error) = &effect {
-                            eprintln!("glint: couldn't drag the items: {error}");
+                            glint_core::crash::note(format_args!("couldn't drag the items: {error}"));
                         }
                         cx.update(|cx| {
                             // The dragged tiles stop looking lifted; a move took them away, so the folder is read again.
@@ -1008,7 +1008,7 @@ impl Workspace {
         let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
         cx.spawn(async move |_| {
             if let Ok(Err(error)) = shown.await {
-                eprintln!("glint: couldn't show the properties: {error}");
+                glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
             }
         })
         .detach();

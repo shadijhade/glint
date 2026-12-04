@@ -135,7 +135,7 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     let (window, main_workspace) = match workspace::open_main_window(cx) {
         Ok(opened) => opened,
         Err(error) => {
-            eprintln!("glint: couldn't open the main window: {error:#}");
+            glint_core::crash::note(format_args!("couldn't open the main window: {error:#}"));
             cx.quit();
             return false;
         }
@@ -647,7 +647,9 @@ fn start_tray(cx: &mut App, in_tray: bool) {
         }),
     });
     if !ready {
-        eprintln!("glint: Windows refused the tray's window; the tray and the shortcut are off");
+        glint_core::crash::note(format_args!(
+            "Windows refused the tray's window; the tray and the shortcut are off"
+        ));
     }
     cx.spawn(async move |cx| {
         while let Ok(ask) = heard.recv().await {
@@ -688,7 +690,7 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
 
     tray::set_keep_running(keep);
     if let Err(error) = tray::set_tray(keep) {
-        eprintln!("glint: {error}");
+        glint_core::crash::note(format_args!("{error}"));
     }
     if shortcut_changed {
         // The shortcut's listener thread is started and stopped off the UI thread: it waits for it.
@@ -714,7 +716,7 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
         // Blocking (the Store's startup task waits on Windows): off the UI thread, best effort.
         cx.background_spawn(async move {
             if let Err(error) = tray::set_start_with_windows(with_windows) {
-                eprintln!("glint: couldn't change starting with Windows: {error}");
+                glint_core::crash::note(format_args!("couldn't change starting with Windows: {error}"));
             }
         })
         .detach();

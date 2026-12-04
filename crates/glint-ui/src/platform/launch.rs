@@ -433,7 +433,7 @@ pub fn begin() -> Startup {
         }
         Ok(None) => {}
         Err(error) => {
-            eprintln!("glint: {error}");
+            glint_core::crash::note(format_args!("{error}"));
             return Startup::Exit;
         }
     }

@@ -653,7 +653,9 @@ pub fn follow_process(cx: &mut App, pid: u32, quit: impl Fn(&mut App) + 'static)
             None
         }
         Err(WatchError::Other(reason)) => {
-            eprintln!("glint: can't tell when the main Glint ends ({reason}); this window stays open");
+            glint_core::crash::note(format_args!(
+                "can't tell when the main Glint ends ({reason}); this window stays open"
+            ));
             return;
         }
     };

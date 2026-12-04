@@ -445,7 +445,7 @@ fn load(cx: &App) -> (Vec<KeyBinding>, Vec<String>) {
 pub fn init(cx: &mut App) {
     let (bindings, refused) = load(cx);
     for problem in refused {
-        eprintln!("glint: skipping a key binding GPUI can't parse: {problem}");
+        glint_core::crash::note(format_args!("skipping a key binding GPUI can't parse: {problem}"));
     }
     cx.bind_keys(bindings);
 }

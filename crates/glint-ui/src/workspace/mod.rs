@@ -635,7 +635,7 @@ impl Workspace {
         let target = match dragdrop::register(hwnd) {
             Ok(target) => target,
             Err(error) => {
-                eprintln!("glint: the window won't take dropped files: {error}");
+                glint_core::crash::note(format_args!("the window won't take dropped files: {error}"));
                 return None;
             }
         };

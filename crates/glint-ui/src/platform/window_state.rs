@@ -473,7 +473,7 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
     }
     std::thread::spawn(move || {
         if let Err(error) = sync_jump_list(&pinned, &frequent) {
-            eprintln!("glint: couldn't update the Jump List: {error}");
+            glint_core::crash::note(format_args!("couldn't update the Jump List: {error}"));
         }
     });
 }

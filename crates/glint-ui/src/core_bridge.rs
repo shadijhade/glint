@@ -143,7 +143,9 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     .detach();
 
     if message_window.is_none() {
-        eprintln!("glint: couldn't create the message window; main-thread jobs from core won't run");
+        glint_core::crash::note(format_args!(
+            "couldn't create the message window; main-thread jobs from core won't run"
+        ));
     }
     cx.set_global(Core { app, events });
 }
@@ -192,7 +194,7 @@ unsafe extern "system" fn bridge_proc(window: HWND, message: u32, wparam: WPARAM
             let job = unsafe { Box::from_raw(lparam.0 as *mut Job) };
             // A panic must not unwind through this `extern "system"` frame.
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
-                eprintln!("glint: a job core posted to the UI thread panicked");
+                glint_core::crash::note(format_args!("a job core posted to the UI thread panicked"));
             }
             LRESULT(0)
         }
@@ -289,7 +291,7 @@ pub fn post_to_ui(job: impl FnOnce() + Send + 'static) {
     if !post_message(WM_JOB, WPARAM(0), LPARAM(raw as isize)) {
         // SAFETY: the post failed, so nobody else holds `raw`; reclaim it so the job isn't leaked.
         drop(unsafe { Box::from_raw(raw) });
-        eprintln!("glint: a job for the UI thread was dropped (no message window)");
+        glint_core::crash::note(format_args!("a job for the UI thread was dropped (no message window)"));
     }
 }
 

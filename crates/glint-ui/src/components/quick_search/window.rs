@@ -80,7 +80,7 @@ pub fn prepare(cx: &mut App) {
     }
     match make(cx) {
         Ok(window) => cx.set_global(window),
-        Err(error) => eprintln!("glint: couldn't make the Quick Search window: {error}"),
+        Err(error) => glint_core::crash::note(format_args!("couldn't make the Quick Search window: {error}")),
     }
 }
 

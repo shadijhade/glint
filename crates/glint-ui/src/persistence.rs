@@ -345,7 +345,7 @@ impl Saver {
             }
         });
         if let Err(e) = spawned {
-            eprintln!("glint: couldn't start the saving thread: {e}");
+            glint_core::crash::note(format_args!("couldn't start the saving thread: {e}"));
         }
         Saver { to_worker }
     }
@@ -402,7 +402,7 @@ impl Global for Persistence {}
 pub fn init(cx: &mut App) {
     match state_path() {
         Some(path) => init_at(cx, &path),
-        None => eprintln!("glint: no app data folder; settings won't be saved"),
+        None => glint_core::crash::note(format_args!("no app data folder; settings won't be saved")),
     }
 }
 
@@ -416,11 +416,11 @@ pub fn init_at(cx: &mut App, path: &Path) {
         load_from(path)
     };
     if let Some(aside) = &loaded.set_aside {
-        eprintln!(
-            "glint: {} wasn't a saved state; kept as {}",
+        glint_core::crash::note(format_args!(
+            "{} wasn't a saved state; kept as {}",
             path.display(),
             aside.display()
-        );
+        ));
     }
     let mut app = loaded.state;
     if secondary {
@@ -519,10 +519,10 @@ fn follow_main(cx: &mut App, path: &Path) -> Option<Follow> {
             let _ = changed_in.try_send(());
         }
     }) else {
-        eprintln!(
-            "glint: can't watch {}; this window won't follow the main window's settings",
+        glint_core::crash::note(format_args!(
+            "can't watch {}; this window won't follow the main window's settings",
             path.display()
-        );
+        ));
         return None;
     };
     let path = path.to_path_buf();

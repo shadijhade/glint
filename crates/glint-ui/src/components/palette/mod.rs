@@ -607,7 +607,7 @@ fn show_properties(path: String, cx: &mut App) {
     let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
     cx.spawn(async move |_| {
         if let Ok(Err(error)) = shown.await {
-            eprintln!("glint: couldn't show the properties: {error}");
+            glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
         }
     })
     .detach();
