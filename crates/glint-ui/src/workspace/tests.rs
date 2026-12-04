@@ -319,8 +319,10 @@ impl PhotoSearches {
 
     fn answer(live: &async_channel::Sender<explorer::Found>, names: &[&str]) {
         let entries = names.iter().map(|name| file("C:\\Photos", name, 10, 0)).collect();
-        live.try_send(explorer::Found::Started { engine: "index".into() })
-            .expect("open");
+        live.try_send(explorer::Found::Started {
+            engine: explorer::FindEngine::Index,
+        })
+        .expect("open");
         live.try_send(explorer::Found::Entries(entries)).expect("open");
         live.try_send(explorer::Found::Finished {
             count: names.len(),

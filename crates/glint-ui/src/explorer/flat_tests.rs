@@ -231,7 +231,10 @@ fn files_stream_in_and_a_big_tree_stops_at_the_limit(cx: &mut TestAppContext) {
     // Running with nothing yet: the list says so, and the key still ends it.
     let run = r.run_of(cx).expect("the flat view is shown at once");
     assert!(run.running && run.entries.is_empty());
-    live.try_send(Found::Started { engine: "index".into() }).expect("open");
+    live.try_send(Found::Started {
+        engine: FindEngine::Index,
+    })
+    .expect("open");
     live.try_send(Found::Entries(vec![
         file("C:\\a", "one.txt", 1, 1),
         file("C:\\b", "two.txt", 2, 2),
@@ -240,7 +243,7 @@ fn files_stream_in_and_a_big_tree_stops_at_the_limit(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a run");
     assert!(run.running, "progress: still listing");
-    assert_eq!((run.engine.as_str(), r.names(cx).len()), ("index", 2));
+    assert_eq!((run.engine, r.names(cx).len()), (Some(FindEngine::Index), 2));
     live.try_send(Found::Entries(vec![file("C:\\a\\deep", "three.txt", 3, 3)]))
         .expect("open");
     live.try_send(Found::Finished {
@@ -268,13 +271,13 @@ fn the_index_answers_where_it_has_the_drive_and_fd_where_it_does_not(cx: &mut Te
     r.go(cx, "C:\\");
     r.disk.set_search_index(Some(indexed(&["C:"])));
     r.toggle(cx);
-    assert_eq!(r.run_of(cx).map(|run| run.engine), Some("index".to_string()));
+    assert_eq!(r.run_of(cx).and_then(|run| run.engine), Some(FindEngine::Index));
     r.toggle(cx);
     // The index has other drives only: the same folder is listed by fd, with the same files.
     r.disk.set_search_index(Some(indexed(&["D:"])));
     r.toggle(cx);
     let run = r.run_of(cx).expect("a run");
-    assert_eq!(run.engine, "fd");
+    assert_eq!(run.engine, Some(FindEngine::Fd));
     assert_eq!(r.names(cx).len(), 5);
 }
 

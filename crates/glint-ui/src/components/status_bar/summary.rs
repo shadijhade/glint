@@ -5,7 +5,7 @@
 //! here touches GPUI, so the text and the numbers are tested on their own.
 
 use crate::components::file_grid::thumbnail::ThumbRun;
-use crate::explorer::{Engine, Rows, Selection, SizeRun, Tab, TabId};
+use crate::explorer::{Engine, FindEngine, Rows, Selection, SizeRun, Tab, TabId};
 use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
@@ -103,8 +103,8 @@ pub fn spectrum_sized_filtered(entries: &[FileEntry], sizes: Option<&SizeRun>, s
 /// A search run, as the bar words it (`FindRun`, the parts the bar shows).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FindInfo {
-    /// Who answers: "index", "fd", "index + fd"; empty until known.
-    pub engine: String,
+    /// Who answers; None until known.
+    pub engine: Option<FindEngine>,
     pub fuzzy: bool,
     pub running: bool,
     pub found: usize,
@@ -228,7 +228,7 @@ impl Summary {
             };
         };
         let find = tab.find.as_ref().map(|find| FindInfo {
-            engine: find.engine.clone(),
+            engine: find.engine,
             // Names a letter or two off; files found by what is in them were found as typed.
             fuzzy: find.caveats.fuzzy && find.entries.len() > find.inside.only.len(),
             running: find.running,
@@ -410,11 +410,7 @@ pub fn counts(s: &Summary) -> SharedString {
 
 /// What the bar says about a search that is running or finished.
 pub fn search_text(find: &FindInfo) -> SharedString {
-    let engine = if find.engine.is_empty() {
-        String::new()
-    } else {
-        format!("{} · ", find.engine)
-    };
+    let engine = find.engine.map_or_else(String::new, |engine| format!("{engine} · "));
     let fuzzy = if find.fuzzy {
         format!("{} · ", t!("fuzzy"))
     } else {
@@ -1002,14 +998,14 @@ mod tests {
     fn search_text_says_what_is_running_and_what_it_found() {
         let _guard = testing::lock();
         let running = FindInfo {
-            engine: "index".into(),
+            engine: Some(FindEngine::Index),
             running: true,
             found: 12,
             ..Default::default()
         };
         assert_eq!(search_text(&running), "index · searching… 12 found");
         let done = FindInfo {
-            engine: "index + fd".into(),
+            engine: Some(FindEngine::IndexAndFd),
             fuzzy: true,
             found: 15,
             elapsed: 1234.0,

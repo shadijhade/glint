@@ -31,8 +31,8 @@ pub struct Options {
 /// One thing a running search says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
-    /// Who answers: "index", "fd", or "index + fd".
-    Started { engine: String },
+    /// Who answers.
+    Started { engine: glint_core::find::Engine },
     /// The best results so far, best first. Each replaces the last.
     Results(Vec<FileEntry>),
     /// The search failed (a bad filter, fd could not start…).
@@ -84,9 +84,7 @@ pub trait Source {
 fn found_from(event: glint_core::find::FindEvent, collector: &Mutex<Collector>) -> Found {
     use glint_core::find::FindEvent;
     match event {
-        FindEvent::Started { engine } => Found::Started {
-            engine: engine.to_string(),
-        },
+        FindEvent::Started { engine } => Found::Started { engine },
         FindEvent::Found(entries) => {
             let rows: Vec<FileEntry> = entries
                 .into_iter()
@@ -227,9 +225,14 @@ mod tests {
     fn core_events_become_found_items() {
         let collector = Mutex::new(Collector::new("a"));
         assert_eq!(
-            found_from(FindEvent::Started { engine: "index + fd" }, &collector),
+            found_from(
+                FindEvent::Started {
+                    engine: glint_core::find::Engine::IndexAndFd
+                },
+                &collector
+            ),
             Found::Started {
-                engine: "index + fd".into()
+                engine: glint_core::find::Engine::IndexAndFd
             }
         );
         assert_eq!(

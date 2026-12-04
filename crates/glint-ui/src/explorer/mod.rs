@@ -158,7 +158,7 @@ mod tests;
 pub use actions_types::*;
 pub use archive_types::*;
 pub use compare::Comparison;
-pub use find_types::{FindNotice, Wider};
+pub use find_types::{FindEngine, FindNotice, Wider};
 #[cfg(test)]
 pub use find_types::{Found, SearchIndex};
 pub use freeze::FrozenInfo;

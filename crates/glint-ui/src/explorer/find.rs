@@ -32,7 +32,9 @@
 //! offers are saved by the address bar.
 
 use super::Tab;
-use super::find_types::{FLAT_QUERY, FindNotice, FindOptions, Found, InsideFiles, Matching, SearchIndex, Wider};
+use super::find_types::{
+    FLAT_QUERY, FindEngine, FindNotice, FindOptions, Found, InsideFiles, Matching, SearchIndex, Wider,
+};
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
@@ -374,7 +376,7 @@ impl Explorer {
         // The same folder searched again keeps showing the last results until the first new ones come.
         let before = t.find.as_ref().filter(|f| f.scope == scope);
         let entries = before.map_or_else(no_entries, |f| f.entries.clone());
-        let engine = t.find.as_ref().map(|f| f.engine.clone()).unwrap_or_default();
+        let engine = t.find.as_ref().and_then(|f| f.engine);
         let kept = !entries.is_empty();
         // The folder, as it was before the search: Back from the results goes there.
         let folder = (history && t.ready && t.find.is_none()).then(|| t.folder_visit());
@@ -607,8 +609,8 @@ impl Explorer {
         for event in batch {
             match event {
                 Found::Started { engine } => {
-                    if run.engine != engine {
-                        run.engine = engine;
+                    if run.engine != Some(engine) {
+                        run.engine = Some(engine);
                         changed = true;
                     }
                 }
@@ -640,7 +642,7 @@ impl Explorer {
                     run.elapsed = elapsed;
                     run.caveats.limited = limited;
                     run.caveats.fuzzy = fuzzy;
-                    slow_without_index = elapsed > 1000.0 && run.engine == "fd";
+                    slow_without_index = elapsed > 1000.0 && run.engine == Some(FindEngine::Fd);
                 }
             }
         }

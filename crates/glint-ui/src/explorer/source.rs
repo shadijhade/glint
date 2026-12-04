@@ -858,9 +858,7 @@ fn progress_channel(sink: ProgressSink) -> Channel<glint_core::archive::StagePro
 fn found_from(event: glint_core::find::FindEvent) -> Found {
     use glint_core::find::FindEvent;
     match event {
-        FindEvent::Started { engine } => Found::Started {
-            engine: engine.to_string(),
-        },
+        FindEvent::Started { engine } => Found::Started { engine },
         FindEvent::Found(entries) => Found::Entries(
             entries
                 .into_iter()
@@ -1129,8 +1127,13 @@ mod tests {
         }]));
         let Found::Entries(rows) = found else { panic!("rows") };
         assert_eq!((rows[0].path.as_str(), rows[0].ext()), ("C:\\z\\Note.MD", "md"));
-        assert!(
-            matches!(found_from(FindEvent::Started { engine: "index" }), Found::Started { engine } if engine == "index")
-        );
+        assert!(matches!(
+            found_from(FindEvent::Started {
+                engine: glint_core::find::Engine::Index
+            }),
+            Found::Started {
+                engine: glint_core::find::Engine::Index
+            }
+        ));
     }
 }

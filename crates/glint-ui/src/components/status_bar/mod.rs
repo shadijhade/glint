@@ -870,7 +870,7 @@ impl StatusBar {
                 .into_any_element()
         } else if let Some(find) = &s.find {
             // A search: its engine and what it found; instant search's button when the search used `fd`.
-            let fd_offer = offer && find.engine == "fd";
+            let fd_offer = offer && find.engine == Some(explorer::FindEngine::Fd);
             row_start()
                 .items_center()
                 .gap(space(1.))

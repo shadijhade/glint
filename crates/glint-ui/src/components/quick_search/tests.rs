@@ -75,7 +75,9 @@ impl Source for FakeSource {
             .collect();
         let count = matching.len();
         let (sender, receiver) = async_channel::unbounded();
-        let _ = sender.try_send(Found::Started { engine: "index".into() });
+        let _ = sender.try_send(Found::Started {
+            engine: glint_core::find::Engine::Index,
+        });
         let _ = sender.try_send(Found::Results(Collector::new(&query).add(matching)));
         let _ = sender.try_send(Found::Finished {
             count,

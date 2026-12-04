@@ -243,8 +243,8 @@ pub struct FindRun {
     /// A flat view (Ctrl+B): every file in the folder and its subfolders as one list, not the answer to words.
     /// It is a search with nothing to match, so it streams, sorts, groups and renames as results do.
     pub flat: bool,
-    /// Who answers ("index", "fd", "index + fd"); empty until known.
-    pub engine: String,
+    /// Who answers; None until known.
+    pub engine: Option<super::find_types::FindEngine>,
     /// Folder searched (with its subfolders); This PC searches every drive.
     pub scope: String,
     pub entries: Arc<[FileEntry]>,

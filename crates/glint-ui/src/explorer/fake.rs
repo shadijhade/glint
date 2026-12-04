@@ -3,7 +3,7 @@
 
 use super::actions_types::*;
 use super::archive_types::*;
-use super::find_types::{FindOptions, Found, SearchIndex};
+use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
@@ -1893,7 +1893,7 @@ fn walk(state: &State, call: &FindCall) -> Vec<Found> {
     }
     let count = found.len();
     let mut said = vec![Found::Started {
-        engine: if covered { "index" } else { "fd" }.to_string(),
+        engine: if covered { FindEngine::Index } else { FindEngine::Fd },
     }];
     if !found.is_empty() {
         said.push(Found::Entries(found));

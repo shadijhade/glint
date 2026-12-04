@@ -75,12 +75,36 @@ pub struct FindOptions {
     pub index: IndexOptions,
 }
 
+/// Who answers a search.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Engine {
+    /// The instant search index.
+    Index,
+    /// fd, reading the disk.
+    Fd,
+    /// The index for the folders it covers, fd for the rest.
+    IndexAndFd,
+    /// A folder in an archive: the archive's own list of entries, by its format ("zip", "7z"…).
+    Archive(&'static str),
+}
+
+/// Its name as a status line writes it: never translated.
+impl std::fmt::Display for Engine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Engine::Index => "index",
+            Engine::Fd => "fd",
+            Engine::IndexAndFd => "index + fd",
+            Engine::Archive(format) => format,
+        })
+    }
+}
+
 /// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended.
 #[derive(Clone, Debug)]
 pub enum FindEvent {
-    /// Who answers: "index", "fd", or "index + fd" when the index covers only some of the folders.
     Started {
-        engine: &'static str,
+        engine: Engine,
     },
     Found(Vec<Entry>),
     /// The paths of a batch found by a comment or a tag, with their bits ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]), sent
@@ -425,7 +449,7 @@ impl<'a> Out<'a> {
         }
     }
 
-    fn started(&mut self, engine: &'static str) {
+    fn started(&mut self, engine: Engine) {
         if !std::mem::replace(&mut self.started, true) {
             tell(self.channel, FindEvent::Started { engine });
         }
@@ -485,7 +509,11 @@ fn search_index(
                 if indexed.is_empty() {
                     return false;
                 }
-                out.started(if skipped.is_empty() { "index" } else { "index + fd" });
+                out.started(if skipped.is_empty() {
+                    Engine::Index
+                } else {
+                    Engine::IndexAndFd
+                });
                 answered = Some(Answered {
                     skipped,
                     limited: false,
@@ -765,7 +793,7 @@ impl Pass<'_> {
                 },
             ),
             Ok((engine, hit_limit)) => {
-                out.started(engine);
+                out.started(Engine::Archive(engine));
                 limited = hit_limit;
             }
             Err(e) => {
@@ -795,7 +823,7 @@ impl Pass<'_> {
             .filter(|&m| m > 0)
             .map(|m| m.saturating_sub(out.count));
         if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
-            out.started("fd");
+            out.started(Engine::Fd);
             // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
             let (fd_query, _) = fd_side(self.query);
             out.marks = marks;

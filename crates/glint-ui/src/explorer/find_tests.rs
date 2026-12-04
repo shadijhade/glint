@@ -145,8 +145,8 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running && run.error.is_empty() && !run.caveats.limited && !run.caveats.fuzzy);
     assert_eq!(
-        (run.query.as_str(), run.scope.as_str(), run.engine.as_str()),
-        ("report", "C:\\", "fd")
+        (run.query.as_str(), run.scope.as_str(), run.engine),
+        ("report", "C:\\", Some(FindEngine::Fd))
     );
     assert_eq!(run.entries.len(), 2);
     assert!(
@@ -198,16 +198,19 @@ fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     let waiting = r.start(cx, "rep");
     // Running, nothing yet: the list shows its searching state.
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(run.running && run.entries.is_empty() && run.engine.is_empty());
+    assert!(run.running && run.entries.is_empty() && run.engine.is_none());
     assert_eq!(r.names(cx), Vec::<String>::new());
 
-    live.try_send(Found::Started { engine: "index".into() }).expect("open");
+    live.try_send(Found::Started {
+        engine: FindEngine::Index,
+    })
+    .expect("open");
     live.try_send(Found::Entries(found("C:\\a", &["report.pdf", "repo.txt"])))
         .expect("open");
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a search is shown");
     assert!(run.running, "still searching");
-    assert_eq!(run.engine, "index");
+    assert_eq!(run.engine, Some(FindEngine::Index));
     assert_eq!(r.names(cx), ["repo.txt", "report.pdf"]);
 
     // The next batch adds to them.
@@ -242,7 +245,10 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
 
     let live = r.disk.live_find("repotr");
     let waiting = r.start(cx, "repotr");
-    live.try_send(Found::Started { engine: "index".into() }).expect("open");
+    live.try_send(Found::Started {
+        engine: FindEngine::Index,
+    })
+    .expect("open");
     live.try_send(Found::Entries(found("C:\\a", &["report.pdf"])))
         .expect("open");
     live.try_send(Found::Finished {
@@ -360,7 +366,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
     );
     assert_eq!(
         r.run_of(cx).expect("a search").engine,
-        "fd",
+        Some(FindEngine::Fd),
         "and the engine that answered last"
     );
     live.try_send(Found::Entries(found("C:\\a", &["report-new.pdf"])))
@@ -581,7 +587,7 @@ fn the_index_answers_when_it_has_the_drive_and_fd_walks_otherwise(cx: &mut TestA
     reports(&r.disk);
     r.go(cx, "C:\\");
     r.find(cx, "report");
-    assert_eq!(r.run_of(cx).expect("a search").engine, "fd");
+    assert_eq!(r.run_of(cx).expect("a search").engine, Some(FindEngine::Fd));
 
     r.disk.set_search_index(Some(SearchIndex {
         on: true,
@@ -589,7 +595,7 @@ fn the_index_answers_when_it_has_the_drive_and_fd_walks_otherwise(cx: &mut TestA
         ..Default::default()
     }));
     r.find(cx, "report");
-    assert_eq!(r.run_of(cx).expect("a search").engine, "index");
+    assert_eq!(r.run_of(cx).expect("a search").engine, Some(FindEngine::Index));
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"], "the same names either way");
 }
 
@@ -748,7 +754,7 @@ fn finding_as_typed_asks_the_service_first_when_it_is_not_known_and_then_searche
     let task = r.explorer.update(cx, |e, cx| e.find_as_typed("report", cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.disk.index_asked(), 1);
-    assert_eq!(r.run_of(cx).expect("it searched").engine, "index");
+    assert_eq!(r.run_of(cx).expect("it searched").engine, Some(FindEngine::Index));
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
 
     // Known now: no new question, and a drive the index doesn't have is left to Enter.
@@ -861,7 +867,7 @@ fn a_slow_search_without_the_index_offers_instant_search_once_when_it_could_be_t
     // One that took over a second does.
     let live = r.disk.live_find("slow");
     let waiting = r.start(cx, "slow");
-    live.try_send(Found::Started { engine: "fd".into() }).expect("open");
+    live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     cx.run_until_parked();
     std::thread::sleep(Duration::from_millis(1_050));
     live.try_send(finished(0)).expect("open");
@@ -879,7 +885,7 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
     r.disk.set_search_index(Some(indexed(&["D:"])));
     let live = r.disk.live_find("slow");
     let waiting = r.start(cx, "slow");
-    live.try_send(Found::Started { engine: "fd".into() }).expect("open");
+    live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     cx.run_until_parked();
     std::thread::sleep(Duration::from_millis(1_050));
     live.try_send(finished(0)).expect("open");

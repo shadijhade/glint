@@ -31,11 +31,14 @@ pub struct Matching {
     pub marks: bool,
 }
 
+/// Who answers a search: the index, fd, both, or an archive's own list of entries.
+pub use glint_core::find::Engine as FindEngine;
+
 /// One thing a running search says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
-    /// Who answers: "index", "fd", or "index + fd" when the index covers only some of the folders.
-    Started { engine: String },
+    /// Who answers.
+    Started { engine: FindEngine },
     /// A batch of results, each with its size, date and attributes. Batches add to each other.
     Entries(Vec<FileEntry>),
     /// The paths of the batch that comes next (or came) that were found by a comment or a tag, each with the bits

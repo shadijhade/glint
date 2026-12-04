@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{Found, Listed, LoadState, NavOptions, NoAccess};
+use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess};
 use crate::state;
 use crate::testing;
 use glint_model::cut::Cut;
@@ -229,7 +229,7 @@ fn the_search_bar_while_it_runs_has_a_spinner_and_stop_ends_the_search(cx: &mut 
     let _guard = testing::lock();
     let mut rig = rig(cx, "running", false);
     let (live, _task) = rig.start("rep");
-    live.try_send(Found::Started { engine: "fd".into() }).expect("open");
+    live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     settle(&mut rig.visual);
     assert!(matches!(
         rig.bar(0),
@@ -270,7 +270,7 @@ fn nothing_in_the_bar_moves_when_the_spinner_and_stop_go(cx: &mut TestAppContext
     let _guard = testing::lock();
     let mut rig = rig(cx, "no-jump", false);
     let (live, _task) = rig.start("rep");
-    live.try_send(Found::Started { engine: "fd".into() }).expect("open");
+    live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     settle(&mut rig.visual);
     let bounds = |rig: &mut Rig, id: (&'static str, usize)| {
         rig.visual.update(|window, cx| {
@@ -339,7 +339,10 @@ fn close_matches_are_said_when_nothing_matched_as_typed(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut rig = rig(cx, "fuzzy", false);
     let (live, task) = rig.start("repotr");
-    live.try_send(Found::Started { engine: "index".into() }).expect("open");
+    live.try_send(Found::Started {
+        engine: FindEngine::Index,
+    })
+    .expect("open");
     live.try_send(Found::Entries(vec![file("C:\\a", "report.pdf", 1, 1)]))
         .expect("open");
     live.try_send(Found::Finished {

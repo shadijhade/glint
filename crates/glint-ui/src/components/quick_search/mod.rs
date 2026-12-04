@@ -385,7 +385,7 @@ impl QuickSearch {
                     return;
                 }
             };
-            let mut engine = String::new();
+            let mut engine = None;
             while let Ok(first) = receiver.recv().await {
                 // Everything that arrived meanwhile is applied together: one redraw a frame at most.
                 let mut batch = vec![first];
@@ -418,11 +418,11 @@ impl QuickSearch {
     }
 
     /// One thing the search said.
-    fn apply(&mut self, found: Found, engine: &mut String) {
+    fn apply(&mut self, found: Found, engine: &mut Option<glint_core::find::Engine>) {
         match found {
             Found::Started { engine: who } => {
-                self.progress.instant = who == "index";
-                *engine = who;
+                self.progress.instant = who == glint_core::find::Engine::Index;
+                *engine = Some(who);
             }
             Found::Results(results) => self.found = results,
             Found::Error(message) => {
@@ -438,7 +438,8 @@ impl QuickSearch {
                 fuzzy,
             } => {
                 self.progress.busy = false;
-                self.status = search::status_line(engine, fuzzy, count, limited, elapsed);
+                let engine = engine.map_or_else(String::new, |engine| engine.to_string());
+                self.status = search::status_line(&engine, fuzzy, count, limited, elapsed);
             }
         }
     }

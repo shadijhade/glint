@@ -459,7 +459,10 @@ async fn ops_search(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) {
             .read(cx)
             .active_tab()
             .and_then(|t| t.find.as_ref())
-            .map(|find| format!("{} found by {} ({})", find.entries.len(), find.engine, find.error))
+            .map(|find| {
+                let engine = find.engine.map_or_else(String::new, |engine| engine.to_string());
+                format!("{} found by {engine} ({})", find.entries.len(), find.error)
+            })
             .unwrap_or_default()
     });
     check(log, &format!("search: {how}"), found, folder);
