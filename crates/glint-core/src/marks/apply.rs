@@ -163,7 +163,7 @@ fn load(data: &Path) -> Memory {
 fn save(data: &Path, memory: &Memory) {
     let _ = std::fs::create_dir_all(data);
     if let Ok(text) = serde_json::to_string(memory) {
-        let _ = crate::replace_contents(&data.join("xyplorer.json"), text.as_bytes());
+        let _ = crate::write_whole(&data.join("xyplorer.json"), text.as_bytes());
     }
 }
 

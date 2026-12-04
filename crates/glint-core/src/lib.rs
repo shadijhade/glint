@@ -93,12 +93,58 @@ pub struct AppState {
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write. The swap is tried five times.
+/// While it swaps, a reader can find no file for a moment: Glint's own files go through [`write_whole`].
 ///
 /// # Errors
 ///
 /// When the temp file can't be made, or swapped in after five tries, or `path` isn't a file; a folder that refuses a
 /// new file gets a plain write, whose error is returned.
 pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
+    use windows::core::PCWSTR;
+    through_temp(path, content, |temp| {
+        // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
+        if !path.exists() {
+            return fs::rename(temp, path);
+        }
+        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
+        let (old, new) = (fsx::wide(path), fsx::wide(temp));
+        // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
+        unsafe {
+            ReplaceFileW(
+                PCWSTR(old.as_ptr()),
+                PCWSTR(new.as_ptr()),
+                PCWSTR::null(),
+                REPLACEFILE_IGNORE_MERGE_ERRORS,
+                None,
+                None,
+            )
+        }
+        .map_err(std::io::Error::from)
+    })
+}
+
+/// Writes one of Glint's own files the same way, but the temp file takes `path`'s name (`fs::rename`): a reader finds
+/// the old file or the new one, never none, and several writers of one file all get through. What the old file had
+/// besides its bytes (attributes, permissions, creation date, streams) is gone.
+///
+/// # Errors
+///
+/// As [`replace_contents`].
+pub fn write_whole(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+    through_temp(path, content, |temp| fs::rename(temp, path))
+}
+
+/// What the two share: the temp file next to `path`, and five tries of `swap`, which is given that file.
+///
+/// # Errors
+///
+/// As [`replace_contents`].
+fn through_temp(
+    path: &std::path::Path,
+    content: &[u8],
+    swap: impl Fn(&std::path::Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     use std::io::Write;
     let name = path
         .file_name()
@@ -119,32 +165,10 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
     let written = file.write_all(content).and_then(|()| file.sync_all());
     drop(file);
     let written = written.and_then(|()| {
-        use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
-        use windows::core::PCWSTR;
-        let swap = || {
-            // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
-            if !path.exists() {
-                return fs::rename(&temp, path);
-            }
-            // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
-            let (old, new) = (fsx::wide(path), fsx::wide(&temp));
-            // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
-            unsafe {
-                ReplaceFileW(
-                    PCWSTR(old.as_ptr()),
-                    PCWSTR(new.as_ptr()),
-                    PCWSTR::null(),
-                    REPLACEFILE_IGNORE_MERGE_ERRORS,
-                    None,
-                    None,
-                )
-            }
-            .map_err(std::io::Error::from)
-        };
         // A virus scanner, an indexer or another copy of Glint writing the file holds it for a moment.
         let mut failed = 0;
         loop {
-            match swap() {
+            match swap(&temp) {
                 Err(_) if failed < 4 => {
                     failed += 1;
                     thread::sleep(Duration::from_millis(20 * failed));
@@ -911,6 +935,42 @@ mod tests {
         assert!(replace_contents(&file, b"newer").is_err());
         drop(held);
         assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = std::fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_file_written_whole_is_there_for_every_reader_while_two_write_it() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let top = std::env::temp_dir().join(format!("glint-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        std::fs::create_dir_all(&top).unwrap();
+        let file = &top.join("f.txt");
+        let (one, two) = (vec![b'1'; 4096], vec![b'2'; 8192]);
+        write_whole(file, &one).unwrap();
+        let done = AtomicBool::new(false);
+        thread::scope(|s| {
+            // As another copy of Glint reads the ledger: a file it doesn't find is one it takes for empty.
+            let watcher = s.spawn(|| {
+                let mut looks = 0;
+                while !done.load(Ordering::Relaxed) {
+                    let got = std::fs::read(file).unwrap();
+                    assert!(
+                        got == one || got == two,
+                        "the old file or the new one, never half of one"
+                    );
+                    looks += 1;
+                }
+                looks
+            });
+            let writers = [&one, &two].map(|bytes| s.spawn(move || (0..50).try_for_each(|_| write_whole(file, bytes))));
+            let wrote = writers.map(|w| w.join().unwrap());
+            done.store(true, Ordering::Relaxed);
+            assert!(watcher.join().unwrap() > 0);
+            for w in wrote {
+                w.unwrap();
+            }
+        });
         assert_eq!(std::fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = std::fs::remove_dir_all(&top);
     }
