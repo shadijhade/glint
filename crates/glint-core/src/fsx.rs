@@ -9,6 +9,7 @@ use crate::remote::smb::Refusal;
 use std::cmp::Ordering;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicU32;
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -1289,9 +1290,8 @@ pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
 }
 
 pub(crate) fn drives() -> Vec<Drive> {
-    use std::sync::mpsc;
-    use std::time::Duration;
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
+    static ASKED: AtomicU32 = AtomicU32::new(0);
 
     // SAFETY: the call takes nothing and returns a bit mask.
     let mask = unsafe { GetLogicalDrives() };
@@ -1299,13 +1299,39 @@ pub(crate) fn drives() -> Vec<Drive> {
         .filter(|i| mask & (1 << i) != 0)
         .map(|i| (b'A' + i) as char)
         .collect();
-    // Each drive is asked on its own thread: a sleeping network share or an empty card reader
-    // can take seconds to answer, and shouldn't hold up the others.
+    let mut list = ask_each(&letters, &ASKED, drive_info);
+    list.extend(wsl_distros());
+    list
+}
+
+/// Asks `info` about each drive on a thread of its own, for 800 ms in all: a sleeping network share or an empty
+/// card reader can take seconds to answer, and shouldn't hold up the others. A drive that hasn't answered by then is
+/// given without its name and size. So is one whose thread is still out from an earlier call (its bit in `asked`),
+/// at once and without being asked again: a server that doesn't answer keeps the thread for some 20 seconds, and
+/// every call in that time would leave one more waiting.
+fn ask_each(
+    letters: &[char],
+    asked: &'static AtomicU32,
+    info: impl Fn(char) -> Drive + Clone + Send + 'static,
+) -> Vec<Drive> {
+    use std::sync::atomic::Ordering::SeqCst;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
     let (tx, rx) = mpsc::channel();
     for (index, &letter) in letters.iter().enumerate() {
-        let tx = tx.clone();
+        let bit = 1 << (u32::from(letter) - u32::from('A'));
+        if asked.fetch_or(bit, SeqCst) & bit != 0 {
+            continue;
+        }
+        let (tx, info) = (tx.clone(), info.clone());
         crate::named_thread("drive-info", move || {
-            let _ = tx.send((index, drive_info(letter)));
+            // The letter can be asked again however this ended.
+            let drive = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| info(letter)));
+            asked.fetch_and(!bit, SeqCst);
+            if let Ok(drive) = drive {
+                let _ = tx.send((index, drive));
+            }
         });
     }
     drop(tx);
@@ -1314,7 +1340,7 @@ pub(crate) fn drives() -> Vec<Drive> {
     while let Ok((index, drive)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         found[index] = Some(drive);
     }
-    let mut list: Vec<Drive> = letters
+    letters
         .iter()
         .zip(found)
         .map(|(letter, drive)| {
@@ -1327,9 +1353,7 @@ pub(crate) fn drives() -> Vec<Drive> {
                 free: 0,
             })
         })
-        .collect();
-    list.extend(wsl_distros());
-    list
+        .collect()
 }
 
 /// Installed WSL Linux distributions (`\\wsl.localhost\<name>`), read directly from the registry in
@@ -1939,5 +1963,52 @@ mod tests {
         let missing = read_listing(&dir.join("missing").to_string_lossy());
         assert!(matches!(missing, Err(ref e) if e.kind == "other" && !e.message.is_empty()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_drive_whose_lookup_is_still_out_is_not_asked_again() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use std::sync::{Arc, Mutex, mpsc};
+        use std::time::Duration;
+        static ASKED: AtomicU32 = AtomicU32::new(0);
+
+        let asks = Arc::new(AtomicUsize::new(0));
+        let (let_go, held) = mpsc::channel::<()>();
+        let held = Arc::new(Mutex::new(held));
+        let info = {
+            let asks = asks.clone();
+            move |letter: char| {
+                if letter == 'Z' {
+                    asks.fetch_add(1, SeqCst);
+                    // Z doesn't answer until the test lets go.
+                    let _ = held.lock().unwrap().recv();
+                }
+                Drive {
+                    path: format!("{letter}:\\"),
+                    label: String::new(),
+                    kind: "fixed",
+                    fs: String::new(),
+                    total: 1,
+                    free: 1,
+                }
+            }
+        };
+        for _ in 0..3 {
+            let drives = ask_each(&['C', 'Z'], &ASKED, info.clone());
+            assert_eq!(drives[1].kind, "unknown");
+        }
+        assert_eq!(asks.load(SeqCst), 1, "asked once while its answer is out");
+
+        drop(let_go);
+        let waiting = Instant::now();
+        while ASKED.load(SeqCst) != 0 {
+            assert!(
+                waiting.elapsed() < Duration::from_secs(30),
+                "its thread ends once it answers"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        ask_each(&['C', 'Z'], &ASKED, info);
+        assert_eq!(asks.load(SeqCst), 2, "and again once it has answered");
     }
 }

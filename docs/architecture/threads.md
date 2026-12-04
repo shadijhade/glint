@@ -50,7 +50,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `find` | One file search. |
 | `fd-stderr`, `tool-stdout`, `tool-stderr`, `doc-reader`, `difftastic-out`, `jq-values`, `jq-text`, `jq-stdin` | Read or feed a child process's pipes, so that none fills up and stalls it. |
 | `reap` | Waits for a child that was killed, which can take a minute. |
-| `drive-info` | One per drive letter, with 800 ms for all: a sleeping share doesn't hold the others up. |
+| `drive-info` | One per drive letter, with 800 ms for all: a sleeping share doesn't hold the others up. A letter whose thread is still out isn't asked again. |
 | `smb-resolve`, `smb-probe`, `smb-learn` | A server's addresses, whether its ports answer, and its network card. The first two have a deadline. |
 | `shell-sta`, `shell-dialogs` | A shell call in its own apartment, and its dialogs brought to the front. |
 | `dialog-name` | Puts the typed name back into a file dialog after it moved. |
