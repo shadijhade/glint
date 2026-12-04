@@ -26,6 +26,24 @@ pub type ShowFn = Rc<
     dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &str, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
 >;
 
+/// Why the start of a file couldn't be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub message: String,
+    /// Its archive wants a password: none yet, or the one given doesn't open it.
+    pub password: bool,
+}
+
+/// A read that couldn't be made, or that panicked.
+impl From<String> for Unread {
+    fn from(message: String) -> Self {
+        Unread {
+            message,
+            password: false,
+        }
+    }
+}
+
 /// What the start of a file says about it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Probe {
@@ -97,7 +115,7 @@ impl Native {
 #[derive(Clone)]
 pub struct Sources {
     /// The start of a file, to tell text from bytes.
-    pub probe: Ask<Result<Probe, String>>,
+    pub probe: Ask<Result<Probe, Unread>>,
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, String>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
@@ -199,10 +217,13 @@ impl Sources {
 }
 
 /// The start of a file: whether it is text, and whether it is empty.
-fn probe_file(path: &str) -> Fut<Result<Probe, String>> {
+fn probe_file(path: &str) -> Fut<Result<Probe, Unread>> {
     let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 4096, None));
     Box::pin(async move {
-        let read = flat(running.await)?;
+        let read = running.await?.map_err(|error| Unread {
+            message: error.to_string(),
+            password: error.wants_password(),
+        })?;
         // Blanks alone are "empty" only when that was the whole file.
         let blank = read.text.trim().is_empty() && !read.truncated;
         Ok(Probe {

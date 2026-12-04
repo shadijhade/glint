@@ -114,6 +114,15 @@ impl From<io::Error> for Failure {
 }
 
 impl Failure {
+    /// Whether it failed for want of the archive's password: none yet, or the one given doesn't open it.
+    #[must_use]
+    pub fn wants_password(&self) -> bool {
+        matches!(
+            self,
+            Failure::Encrypted | Failure::EncryptedList(_) | Failure::WrongPassword(_)
+        )
+    }
+
     #[must_use]
     pub fn from_io(e: &io::Error) -> Failure {
         match e.kind() {

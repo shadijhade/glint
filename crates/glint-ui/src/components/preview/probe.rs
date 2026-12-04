@@ -7,13 +7,12 @@
 use super::hex::HexPreview;
 use super::markdown::MarkdownPreview;
 use super::shell::ShellHost;
-use super::sources::{Probe, sources};
+use super::sources::{Probe, Unread, sources};
 use super::states::{Waiting, big_icon, empty};
 use super::text::TextPreview;
 use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use glint_model::archives::needs_password;
 use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::Task;
 
@@ -91,7 +90,7 @@ impl TextProbe {
         &mut self,
         kind: As,
         claimant: u32,
-        probe: Result<Probe, String>,
+        probe: Result<Probe, Unread>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -99,9 +98,9 @@ impl TextProbe {
         let path = entry.path.clone();
         self.state = match probe {
             Err(error) => {
-                let form = (is_archived(&entry) && needs_password(&error))
-                    .then(|| cx.new(|cx| PasswordForm::new(path, window, cx)));
-                Probed::Failed(error.into(), form)
+                let form =
+                    (is_archived(&entry) && error.password).then(|| cx.new(|cx| PasswordForm::new(path, window, cx)));
+                Probed::Failed(error.message.into(), form)
             }
             Ok(Probe { binary: true, .. }) => {
                 let hex: AnyView = cx.new(|cx| HexPreview::new(path, window, cx)).into();

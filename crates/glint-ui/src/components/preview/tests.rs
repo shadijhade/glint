@@ -11,7 +11,7 @@ use super::probe::{Probed, TextProbe};
 use super::quick_look;
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
-use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources};
+use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources, Unread};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
@@ -70,7 +70,7 @@ pub(crate) fn thumbnail_answer(width: u32, height: u32, rgb: [u8; 3]) -> glint_c
 /// What the fake sources answer, and what they were asked.
 #[derive(Default)]
 pub(crate) struct Fake {
-    pub probes: RefCell<HashMap<String, Result<Probe, String>>>,
+    pub probes: RefCell<HashMap<String, Result<Probe, Unread>>>,
     pub counts: RefCell<Option<Result<Counts, String>>>,
     pub archive: RefCell<Option<Result<ArchiveFacts, String>>>,
     pub media: RefCell<Option<Media>>,
@@ -618,7 +618,7 @@ fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
     env.fake
         .probes
         .borrow_mut()
-        .insert(path, Err("Access is denied. (os error 5)".into()));
+        .insert(path, Err("Access is denied. (os error 5)".to_string().into()));
     env.select("readme.md");
     assert!(env.has("Access is denied. (os error 5)"));
 }
@@ -1487,10 +1487,13 @@ fn a_file_in_an_archive_that_asks_for_a_password_shows_the_password_box(cx: &mut
     let _guard = testing::lock();
     let mut env = setup(cx);
     let path = env.path("inside.txt");
-    env.fake
-        .probes
-        .borrow_mut()
-        .insert(path, Err("This file is password-protected.".into()));
+    env.fake.probes.borrow_mut().insert(
+        path,
+        Err(Unread {
+            message: "This file is password-protected.".into(),
+            password: true,
+        }),
+    );
     env.select("inside.txt");
     assert!(env.has("This file is password-protected."));
     assert!(env.has("Password"), "the box that asks for it");

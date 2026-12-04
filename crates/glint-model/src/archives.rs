@@ -90,14 +90,6 @@ pub fn archive_in_path(path: &str) -> bool {
     })
 }
 
-/// Whether an error from an archive asks for its password: password-protected, or the one given doesn't
-/// open it.
-#[must_use]
-pub fn needs_password(error: &str) -> bool {
-    let lower = error.to_ascii_lowercase();
-    lower.contains("password-protected") || lower.contains("password doesn't open")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,13 +111,6 @@ mod tests {
         assert!(!archive_in_path("C:\\a\\zip"));
         assert!(!archive_in_path("C:\\a\\.zip.txt"));
         assert!(archive_in_path("C:\\D\u{f6}\\photos.zip\\2024\\old.7z\\summer"));
-    }
-
-    #[test]
-    fn passwords_are_asked_for() {
-        assert!(needs_password("This archive is Password-Protected"));
-        assert!(needs_password("The password doesn't open it"));
-        assert!(!needs_password("not found"));
     }
 
     #[test]

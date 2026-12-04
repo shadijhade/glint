@@ -12,7 +12,6 @@ use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
 use crate::startup::ReadingNote;
-use glint_model::archives::needs_password;
 use glint_model::columns::FolderKind;
 use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, parent_path, same_path};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity};
@@ -177,7 +176,7 @@ pub(super) fn failure_notice(
         return None;
     }
     // One whose list of files is encrypted asks for its password.
-    if needs_password(message) {
+    if kind == ListKind::Password {
         return Some(Notice::ArchivePassword {
             path: target.to_string(),
             tab,
@@ -1367,15 +1366,15 @@ mod tests {
             failure_notice(ListKind::Cancelled, "cancelled", "C:\\a.zip", TabId(1), select.as_ref()),
             None
         );
+        let locked = "It is password-protected";
         assert!(matches!(
-            failure_notice(
-                other,
-                "It is password-protected",
-                "C:\\a.zip",
-                TabId(1),
-                select.as_ref()
-            ),
+            failure_notice(ListKind::Password, locked, "C:\\a.zip", TabId(1), select.as_ref()),
             Some(Notice::ArchivePassword { .. })
+        ));
+        // The kind decides, not the words.
+        assert!(matches!(
+            failure_notice(other, locked, "C:\\a.zip", TabId(1), select.as_ref()),
+            Some(Notice::CannotOpen { .. })
         ));
         assert!(matches!(
             failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), select.as_ref()),

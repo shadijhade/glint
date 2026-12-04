@@ -2,7 +2,6 @@
 //! dates and attributes all come with it), natural folders-first sorting, drives and previews.
 
 use crate::archive;
-use crate::cancel::Cancellable;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::remote::smb::{Refusal, Trouble};
 #[cfg(test)]
@@ -103,7 +102,17 @@ pub enum ListKind {
     Share(Trouble),
     /// Reading the archive it's in was stopped, which says nothing.
     Cancelled,
+    /// The archive wants its password (none yet, or the one given doesn't open it): the tab asks for it.
+    Password,
     Other,
+}
+
+impl Error {
+    /// Whether it failed for want of an archive's password: none yet, or the one given doesn't open it.
+    #[must_use]
+    pub fn wants_password(&self) -> bool {
+        matches!(self, Error::Archive { error, .. } | Error::InArchive(error) if error.wants_password())
+    }
 }
 
 impl ListError {
@@ -117,15 +126,15 @@ impl ListError {
         }
     }
 
-    /// For an error that can mean the reading of an archive was stopped.
-    fn of(path: &str, error: &impl Cancellable) -> ListError {
+    /// For an archive that couldn't be read.
+    fn of_archive(path: &str, failure: &archive::Failure) -> ListError {
         ListError {
-            kind: if error.is_cancelled() {
-                ListKind::Cancelled
-            } else {
-                ListKind::Other
+            kind: match failure {
+                archive::Failure::Cancelled => ListKind::Cancelled,
+                wanted if wanted.wants_password() => ListKind::Password,
+                _ => ListKind::Other,
             },
-            ..ListError::other(path, error.to_string())
+            ..ListError::other(path, failure.to_string())
         }
     }
 }
@@ -203,9 +212,9 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
     if crate::gallery::is_place(path.trim()) {
         return Ok(crate::gallery::listing(started));
     }
-    let path = normalize(path).map_err(|e| ListError::of(path, &e))?;
+    let path = normalize(path).map_err(|e| ListError::other(path, e.to_string()))?;
     if let Some(listing) = crate::archive::list(&path, started) {
-        return listing.map_err(|e| ListError::of(&path, &e));
+        return listing.map_err(|e| ListError::of_archive(&path, &e));
     }
     // A server noted before that doesn't answer now is said to be asleep at once, not after Windows' half-minute try.
     if let Some(refusal) = crate::remote::smb::asleep(&path) {
@@ -268,7 +277,7 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
             .then(|| crate::archive::list(&path, started))
             .flatten()
         {
-            Some(listing) => return listing.map_err(|e| ListError::of(&path, &e)),
+            Some(listing) => return listing.map_err(|e| ListError::of_archive(&path, &e)),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).
             None => return Err(refused_share(&path, &e).unwrap_or_else(|| ListError::other(&path, describe(&e)))),
@@ -1979,6 +1988,26 @@ mod tests {
         let missing = read_listing(&dir.join("missing").to_string_lossy());
         assert!(matches!(missing, Err(ref e) if e.kind == ListKind::Other && !e.message.is_empty()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_archive_that_couldnt_be_read_says_what_its_listing_calls_for() {
+        use archive::Failure;
+        let kind = |failure: Failure| ListError::of_archive(r"C:\a.7z", &failure).kind;
+        assert_eq!(kind(Failure::Cancelled), ListKind::Cancelled);
+        for wanted in [
+            Failure::Encrypted,
+            Failure::EncryptedList(String::new()),
+            Failure::WrongPassword(String::new()),
+        ] {
+            assert!(Error::InArchive(wanted.clone()).wants_password(), "{wanted:?}");
+            assert_eq!(kind(wanted), ListKind::Password);
+        }
+        assert_eq!(kind(Failure::NotFound), ListKind::Other);
+        // The failure's kind decides, not its words.
+        assert_eq!(kind(Failure::Io("password-protected".into())), ListKind::Other);
+        assert!(!Error::InArchive(Failure::Io("password-protected".into())).wants_password());
+        assert!(!Error::NoFolder.wants_password());
     }
 
     #[test]
