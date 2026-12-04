@@ -244,7 +244,6 @@ fn state_hint(state: IndexState, volumes: &[Volume], info: Option<&IndexInfo>) -
             Some(error) => error.into(),
             None => t!("Something else is using the service's name, so it isn't trusted."),
         },
-        IndexState::Unsupported => t!("Needs Windows and NTFS drives."),
         IndexState::Off => t!(
             "Searches whole drives by name in milliseconds, and shows every folder's size as it opens, like Everything and WizTree."
         ),
@@ -270,7 +269,7 @@ fn enable_label(state: IndexState) -> SharedString {
         IndexState::On => t!("Update"),
         IndexState::Stopped => t!("Start"),
         IndexState::NoAccess => t!("Allow me"),
-        IndexState::Untrusted | IndexState::Unsupported | IndexState::Off => t!("Turn on"),
+        IndexState::Untrusted | IndexState::Off => t!("Turn on"),
     }
 }
 
@@ -361,7 +360,7 @@ impl Render for InstantSearch {
                             .when(working, |this| {
                                 this.child(div().size_4().text_color(t.muted_foreground).child(Spinner::new()))
                             })
-                            .when((state != IndexState::On || outdated) && state != IndexState::Unsupported, |this| {
+                            .when(state != IndexState::On || outdated, |this| {
                                 this.child(
                                     widgets::primary_button("instant-on", enable_label, Some(IconName::ShieldCheck))
                                         .disabled(working)

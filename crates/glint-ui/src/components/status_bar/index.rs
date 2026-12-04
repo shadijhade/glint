@@ -17,37 +17,8 @@ const SCANNING_POLL: Duration = Duration::from_secs(1);
 /// How long to wait before asking again after an error on a drive.
 const ERROR_POLL: Duration = Duration::from_secs(5);
 
-/// Where the service stands. Anything the status bar doesn't offer a remedy for is `Other`: the bar only says whether
-/// it can be turned on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    /// Running, and answering.
-    On,
-    /// Not installed: turning it on installs it.
-    Off,
-    /// Installed but not running: turning it on starts it.
-    Stopped,
-    /// Turned on for another user of this PC.
-    NoAccess,
-    /// Something else holds the service's pipe.
-    Untrusted,
-    /// Not Windows, or no NTFS to read.
-    Unsupported,
-}
-
-impl State {
-    /// Core's word for it ("on", "off", "stopped"…); an unknown word is `Unsupported`.
-    pub fn parse(word: &str) -> State {
-        match word {
-            "on" => State::On,
-            "off" => State::Off,
-            "stopped" => State::Stopped,
-            "noAccess" => State::NoAccess,
-            "untrusted" => State::Untrusted,
-            _ => State::Unsupported,
-        }
-    }
-}
+/// Where the service stands. The bar only says whether it can be turned on.
+pub use glint_core::index::IndexState;
 
 /// One drive the index covers, as the service reports it (`VolumeStatus`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,7 +49,7 @@ impl Volume {
 /// What the service said when it was last asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Index {
-    pub state: State,
+    pub state: IndexState,
     /// The running service's version, when it runs.
     pub version: Option<String>,
     pub volumes: Vec<Volume>,
@@ -88,7 +59,7 @@ pub struct Index {
 impl Index {
     /// Whether the status bar offers to turn instant search on: it isn't running.
     pub fn can_turn_on(&self) -> bool {
-        matches!(self.state, State::Off | State::Stopped)
+        matches!(self.state, IndexState::Off | IndexState::Stopped)
     }
 
     /// The first drive being read, if one is.
@@ -99,7 +70,7 @@ impl Index {
     /// When to ask again: every second while a drive is read or none is listed yet, every five seconds after an error
     /// on one, and never otherwise. Only a running service is asked again.
     pub fn next_poll(&self) -> Option<Duration> {
-        if self.state != State::On {
+        if self.state != IndexState::On {
             None
         } else if self.volumes.is_empty() || self.volumes.iter().any(|v| v.scanning) {
             Some(SCANNING_POLL)
@@ -115,7 +86,7 @@ impl Index {
 impl From<&glint_core::index::IndexInfo> for Index {
     fn from(info: &glint_core::index::IndexInfo) -> Self {
         Index {
-            state: State::parse(info.state),
+            state: info.state,
             version: info.version.clone(),
             volumes: info
                 .volumes
@@ -325,7 +296,7 @@ mod tests {
 
     fn on(volumes: Vec<Volume>) -> Index {
         Index {
-            state: State::On,
+            state: IndexState::On,
             version: Some("0.9.5".into()),
             volumes,
             error: None,
@@ -333,22 +304,17 @@ mod tests {
     }
 
     #[test]
-    fn core_words_map_to_states_and_only_off_or_stopped_can_be_turned_on() {
-        assert_eq!(State::parse("on"), State::On);
-        assert_eq!(State::parse("off"), State::Off);
-        assert_eq!(State::parse("stopped"), State::Stopped);
-        assert_eq!(State::parse("noAccess"), State::NoAccess);
-        assert_eq!(State::parse("nonsense"), State::Unsupported);
+    fn only_off_or_stopped_can_be_turned_on() {
         let offered = |state| Index {
             state,
             version: None,
             volumes: Vec::new(),
             error: None,
         };
-        assert!(offered(State::Off).can_turn_on());
-        assert!(offered(State::Stopped).can_turn_on());
-        assert!(!offered(State::On).can_turn_on());
-        assert!(!offered(State::Untrusted).can_turn_on());
+        assert!(offered(IndexState::Off).can_turn_on());
+        assert!(offered(IndexState::Stopped).can_turn_on());
+        assert!(!offered(IndexState::On).can_turn_on());
+        assert!(!offered(IndexState::Untrusted).can_turn_on());
     }
 
     #[test]
@@ -373,7 +339,7 @@ mod tests {
         assert_eq!(on(vec![volume("error", 0, 0)]).next_poll(), Some(ERROR_POLL));
         assert_eq!(on(vec![volume("ready", 0, 0)]).next_poll(), None);
         let stopped = Index {
-            state: State::Stopped,
+            state: IndexState::Stopped,
             version: None,
             volumes: vec![volume("scanning", 1, 2)],
             error: None,

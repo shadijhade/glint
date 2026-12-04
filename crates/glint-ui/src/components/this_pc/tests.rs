@@ -627,7 +627,7 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
 
 // ---- The instant search card ------------------------------------------------------------------------------------
 
-use crate::components::status_bar::index::{Index, Source, State, Volume};
+use crate::components::status_bar::index::{Index, IndexState, Source, Volume};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -650,7 +650,7 @@ fn fake_index(status: Index, enable: Result<Index, String>) -> (Source, Arc<Mute
     (source, shared, enables)
 }
 
-fn index(state: State, volumes: Vec<Volume>) -> Index {
+fn index(state: IndexState, volumes: Vec<Volume>) -> Index {
     Index {
         state,
         version: None,
@@ -697,8 +697,8 @@ const OFFER: &str =
 fn the_card_offers_turning_on_when_the_service_is_off_and_turning_on_calls_the_service(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (source, _shared, enables) = fake_index(
-        index(State::Off, vec![]),
-        Ok(index(State::On, vec![volume("C:", false, false, 0, 0)])),
+        index(IndexState::Off, vec![]),
+        Ok(index(IndexState::On, vec![volume("C:", false, false, 0, 0)])),
     );
     let (mut visual, _view, _explorer, _disk) = setup_with_index(cx, standard_drives(), false, Some(source));
     wait_until(&mut visual, |cx| has(cx, OFFER));
@@ -717,7 +717,7 @@ fn the_card_offers_turning_on_when_the_service_is_off_and_turning_on_calls_the_s
 #[gpui_kit::test]
 fn a_stopped_service_gets_the_same_offer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _shared, _enables) = card_setup(cx, index(State::Stopped, vec![]), Err("cancelled".into()));
+    let (mut visual, _shared, _enables) = card_setup(cx, index(IndexState::Stopped, vec![]), Err("cancelled".into()));
     wait_until(&mut visual, |cx| has(cx, OFFER));
     assert!(has(&mut visual, OFFER));
     // A declined approval says nothing and keeps the offer.
@@ -728,13 +728,13 @@ fn a_stopped_service_gets_the_same_offer(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_card_says_starting_then_reading_with_progress(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (source, shared, _enables) = fake_index(index(State::On, vec![]), Ok(index(State::On, vec![])));
+    let (source, shared, _enables) = fake_index(index(IndexState::On, vec![]), Ok(index(IndexState::On, vec![])));
     let (mut visual, view, _explorer, _disk) = setup_with_index(cx, standard_drives(), false, Some(source));
     wait_until(&mut visual, |cx| has(cx, "Instant search is starting…"));
     assert!(has(&mut visual, "Instant search is starting…"));
     assert!(!has(&mut visual, "Turn on instant search"), "no button while starting");
     *shared.lock().unwrap_or_else(PoisonError::into_inner) = index(
-        State::On,
+        IndexState::On,
         vec![volume("C:", true, false, 25, 100), volume("D:", true, false, 1, 0)],
     );
     view.update(&mut visual, |view, cx| view.index.update(cx, IndexModel::refresh));
@@ -748,8 +748,8 @@ fn a_failed_drive_shows_retry_which_calls_the_service(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _shared, enables) = card_setup(
         cx,
-        index(State::On, vec![volume("D:", false, true, 0, 0)]),
-        Ok(index(State::On, vec![volume("D:", false, true, 0, 0)])),
+        index(IndexState::On, vec![volume("D:", false, true, 0, 0)]),
+        Ok(index(IndexState::On, vec![volume("D:", false, true, 0, 0)])),
     );
     wait_until(&mut visual, |cx| has(cx, "D: couldn't be indexed"));
     assert!(has(&mut visual, "D: couldn't be indexed"));
@@ -763,8 +763,8 @@ fn no_card_when_all_is_well_when_unfixable_or_when_the_service_cannot_be_reached
     let _guard = testing::lock();
     let (mut visual, _s, _e) = card_setup(
         cx,
-        index(State::On, vec![volume("C:", false, false, 0, 0)]),
-        Ok(index(State::On, vec![])),
+        index(IndexState::On, vec![volume("C:", false, false, 0, 0)]),
+        Ok(index(IndexState::On, vec![])),
     );
     settle(&mut visual);
     assert!(!has(&mut visual, "Instant search is starting…"));
@@ -775,7 +775,11 @@ fn no_card_when_all_is_well_when_unfixable_or_when_the_service_cannot_be_reached
 #[gpui_kit::test]
 fn another_accounts_service_gets_no_card(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _s, _e) = card_setup(cx, index(State::NoAccess, vec![]), Ok(index(State::On, vec![])));
+    let (mut visual, _s, _e) = card_setup(
+        cx,
+        index(IndexState::NoAccess, vec![]),
+        Ok(index(IndexState::On, vec![])),
+    );
     settle(&mut visual);
     assert!(!has(&mut visual, OFFER));
 }

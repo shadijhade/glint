@@ -740,10 +740,13 @@ impl Source for CoreSource {
         let running = core_bridge::run(glint_core::index::index_status());
         Box::pin(async move {
             let info = running.await.ok()?.ok()?;
-            let on = info.state == "on";
+            let on = info.state == glint_core::index::IndexState::On;
             Some(SearchIndex {
                 on,
-                can_turn_on: matches!(info.state, "off" | "stopped"),
+                can_turn_on: matches!(
+                    info.state,
+                    glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
+                ),
                 outdated: SearchIndex::outdated_by(on, info.version.as_deref(), info.app_version),
                 ready: info
                     .volumes

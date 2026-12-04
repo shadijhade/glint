@@ -3,7 +3,7 @@
 //! fake probe behind Aware, and a fake index behind the bar.
 
 use super::chips::{Insight, insight};
-use super::index::{Index, Source, State};
+use super::index::{Index, IndexState, Source};
 use super::sentence::{Deep, MOST, counts_deep, deep, deep_with};
 use super::summary::{Summary, counts};
 use super::{StatusBar, StatusBarEvent};
@@ -363,7 +363,7 @@ impl Render for Frame {
 
 fn a_quiet_index() -> Source {
     let answer = Index {
-        state: State::Off,
+        state: IndexState::Off,
         version: None,
         volumes: vec![],
         error: None,

@@ -74,7 +74,6 @@ impl SettingsView {
                 IndexState::Off => (t!("Off: names are searched drive by drive"), Tone::Wants, true),
                 IndexState::Stopped => (t!("Stopped"), Tone::Wants, true),
                 IndexState::NoAccess | IndexState::Untrusted => (t!("Needs your attention"), Tone::Wants, false),
-                IndexState::Unsupported => (t!("Not available on this PC"), Tone::Plain, false),
             },
         };
         let _ = t;

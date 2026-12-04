@@ -5903,10 +5903,6 @@ msgid "Something else is using the service's name, so it isn't trusted."
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/instant.rs
-msgid "Needs Windows and NTFS drives."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/instant.rs
 msgid ""
 "Searches whole drives by name in milliseconds, and shows every folder's size "
 "as it opens, like Everything and WizTree."
@@ -6231,10 +6227,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/overview.rs
 msgid "Needs your attention"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "Not available on this PC"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/overview.rs

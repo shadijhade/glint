@@ -7,11 +7,25 @@ use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client::ElevatedError;
 
+/// Where the instant search service stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IndexState {
+    /// Running, and answering.
+    On,
+    /// Not installed: turning it on installs it.
+    #[default]
+    Off,
+    /// Installed but not running: turning it on starts it.
+    Stopped,
+    /// Turned on for another user of this PC.
+    NoAccess,
+    /// Something else holds the service's pipe.
+    Untrusted,
+}
+
 #[derive(Default)]
 pub struct IndexInfo {
-    /// "on", "off" (not installed), "stopped", "noAccess" (turned on for another user) or "untrusted"
-    /// (something else holds the service's pipe).
-    pub state: &'static str,
+    pub state: IndexState,
     /// The running service's version and this app's, to offer an update when they differ.
     pub version: Option<String>,
     pub app_version: &'static str,
@@ -47,17 +61,21 @@ pub(crate) fn info() -> IndexInfo {
     };
     match status {
         Ok(status) => {
-            info.state = "on";
+            info.state = IndexState::On;
             info.version = Some(status.version);
             info.volumes = status.volumes;
         }
-        Err(Error::NoAccess) => info.state = "noAccess",
+        Err(Error::NoAccess) => info.state = IndexState::NoAccess,
         Err(Error::Untrusted(owner)) => {
-            info.state = "untrusted";
+            info.state = IndexState::Untrusted;
             info.error = Some(format!("The pipe is owned by {owner}"));
         }
         Err(e) => {
-            info.state = if client::installed() { "stopped" } else { "off" };
+            info.state = if client::installed() {
+                IndexState::Stopped
+            } else {
+                IndexState::Off
+            };
             if !matches!(e, Error::NotRunning) {
                 info.error = Some(e.to_string());
             }

@@ -32,28 +32,7 @@ pub struct Fetch {
 }
 
 /// Where instant search stands (`IndexInfo.state`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IndexState {
-    On,
-    Off,
-    Stopped,
-    NoAccess,
-    Untrusted,
-    Unsupported,
-}
-
-impl IndexState {
-    fn parse(word: &str) -> IndexState {
-        match word {
-            "on" => IndexState::On,
-            "off" => IndexState::Off,
-            "stopped" => IndexState::Stopped,
-            "noAccess" => IndexState::NoAccess,
-            "untrusted" => IndexState::Untrusted,
-            _ => IndexState::Unsupported,
-        }
-    }
-}
+pub use glint_core::index::IndexState;
 
 /// One drive of the index as the service reports it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -88,7 +67,7 @@ pub struct IndexInfo {
 impl From<glint_core::index::IndexInfo> for IndexInfo {
     fn from(info: glint_core::index::IndexInfo) -> Self {
         IndexInfo {
-            state: IndexState::parse(info.state),
+            state: info.state,
             version: info.version,
             app_version: info.app_version.to_string(),
             volumes: info

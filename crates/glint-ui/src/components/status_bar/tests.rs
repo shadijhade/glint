@@ -1,7 +1,7 @@
 //! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer. A fake disk stands
 //! behind the explorer, and a fake index behind the bar.
 
-use super::index::{Index, IndexModel, Source, State, Volume};
+use super::index::{Index, IndexModel, IndexState, Source, Volume};
 use super::summary::Thumbs;
 use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
@@ -43,7 +43,7 @@ fn fake_index(answer: Index, enable: Result<Index, String>) -> (Source, Answer, 
     (source, shared, enables)
 }
 
-fn index(state: State, volumes: Vec<Volume>) -> Index {
+fn index(state: IndexState, volumes: Vec<Volume>) -> Index {
     Index {
         state,
         version: None,
@@ -246,7 +246,7 @@ fn names_shown(setup: &Setup) -> Vec<String> {
 #[gpui_kit::test]
 fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     assert_eq!(role_of(&mut setup.visual, "Status bar"), Some(Role::Status));
     // Hidden items are left out of the count and named apart.
@@ -258,7 +258,7 @@ fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut Te
 #[gpui_kit::test]
 fn selecting_a_file_adds_its_count_and_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     with_explorer(&mut setup, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
     assert!(has(&mut setup.visual, "4 items · 1 hidden · 1 selected · 200 B"));
@@ -270,7 +270,7 @@ fn selecting_a_file_adds_its_count_and_size(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     let rows = setup
         .explorer
@@ -287,7 +287,7 @@ fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(c
 #[gpui_kit::test]
 fn the_details_name_how_the_folder_was_read_and_its_kinds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     assert!(!has(&mut setup.visual, "What's in this folder"), "closed until asked");
     click(&mut setup, "status-bar-details");
@@ -304,7 +304,7 @@ fn the_details_name_how_the_folder_was_read_and_its_kinds(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn a_kind_chip_filters_the_folder_and_choosing_it_again_shows_everything(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     click(&mut setup, "status-bar-details");
     let folders = setup
@@ -327,7 +327,7 @@ fn a_kind_chip_filters_the_folder_and_choosing_it_again_shows_everything(cx: &mu
 #[gpui_kit::test]
 fn escape_closes_the_details_and_one_press_on_the_button_closes_them_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     click(&mut setup, "status-bar-details");
     assert!(has(&mut setup.visual, "What's in this folder"));
@@ -349,7 +349,7 @@ fn escape_closes_the_details_and_one_press_on_the_button_closes_them_once(cx: &m
 #[gpui_kit::test]
 fn this_pc_counts_drives_and_offers_instant_search_when_it_is_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     assert!(has(&mut setup.visual, "2 drives"));
     assert_eq!(role_of(&mut setup.visual, "Turn on instant search"), Some(Role::Button));
@@ -364,7 +364,7 @@ fn this_pc_counts_drives_and_offers_instant_search_when_it_is_off(cx: &mut TestA
 #[gpui_kit::test]
 fn a_declined_turn_on_says_nothing_and_keeps_the_offer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Err("cancelled".into()));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Err("cancelled".into()));
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     click(&mut setup, "status-bar-turn-on");
     assert_eq!(setup.enables.load(Ordering::SeqCst), 1);
@@ -378,13 +378,13 @@ fn a_drive_being_read_shows_its_progress(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut setup = setup(
         cx,
-        index(State::On, vec![scanning(50, 100)]),
-        Ok(index(State::On, vec![])),
+        index(IndexState::On, vec![scanning(50, 100)]),
+        Ok(index(IndexState::On, vec![])),
     );
     settle(&mut setup.visual, |cx| has(cx, "Indexing C: 50%…"));
     assert_eq!(role_of(&mut setup.visual, "Indexing C: 50%…"), Some(Role::Status));
     // Once the drive is done, the next answer no longer says so and the line goes.
-    *setup.answer.lock().unwrap_or_else(PoisonError::into_inner) = index(State::On, vec![]);
+    *setup.answer.lock().unwrap_or_else(PoisonError::into_inner) = index(IndexState::On, vec![]);
     setup
         .bar
         .update(&mut setup.visual, |bar, cx| bar.index.update(cx, IndexModel::refresh));
@@ -394,7 +394,7 @@ fn a_drive_being_read_shows_its_progress(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_breakdown_segment_takes_the_keyboard_and_enter_filters_to_its_kind(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     click(&mut setup, "status-bar-details");
     let folders = setup
@@ -464,8 +464,8 @@ fn the_thumbnails_of_the_grid_show_in_the_bar_once_they_come(cx: &mut TestAppCon
     let _guard = testing::lock();
     let mut setup = setup_with(
         cx,
-        index(State::Off, vec![]),
-        Ok(index(State::On, vec![])),
+        index(IndexState::Off, vec![]),
+        Ok(index(IndexState::On, vec![])),
         Some(Rc::new(Pictures)),
     );
     go(&mut setup, "C:\\a");
@@ -513,7 +513,7 @@ fn the_thumbnails_of_the_grid_show_in_the_bar_once_they_come(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn an_arabic_name_and_the_mirrored_bar_render_without_trouble(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     testing::set_rtl(true);
     go(&mut setup, "C:\\ar");
     with_explorer(&mut setup, |e, cx| e.select_only(Some("C:\\ar\\تقرير الربع.pdf"), cx));
@@ -542,7 +542,7 @@ fn label_starting(setup: &mut Setup, start: &str) -> Option<String> {
 #[gpui_kit::test]
 fn the_details_time_the_folder_sizes_after_reading_the_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     with_explorer(&mut setup, Explorer::calc_sizes);
     click(&mut setup, "status-bar-details");
@@ -567,7 +567,7 @@ fn the_details_time_the_folder_sizes_after_reading_the_folder(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_work_line_says_what_the_folder_sizes_took_once_they_are_measured(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     assert!(
         label_starting(&mut setup, "pdu sized").is_none(),
@@ -627,7 +627,7 @@ fn select_names(setup: &mut Setup, names: &[&str]) {
 #[gpui_kit::test]
 fn x_ray_is_offered_for_one_selected_file_and_for_nothing_else(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     assert!(!has(&mut setup.visual, "X-Ray"), "nothing selected");
     select_names(&mut setup, &["notes.md"]);
@@ -644,7 +644,7 @@ fn x_ray_is_offered_for_one_selected_file_and_for_nothing_else(cx: &mut TestAppC
 #[gpui_kit::test]
 fn rename_and_zip_are_offered_for_several_selected_items_only(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     select_names(&mut setup, &["notes.md"]);
     assert!(!has(&mut setup.visual, "Rename") && !has(&mut setup.visual, "Zip"));
@@ -656,7 +656,7 @@ fn rename_and_zip_are_offered_for_several_selected_items_only(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn no_selection_button_shows_in_an_archive_or_on_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     setup.disk.archive_folder(
         "C:\\pack.zip",
         "C:\\pack.zip",
@@ -676,7 +676,7 @@ fn no_selection_button_shows_in_an_archive_or_on_this_pc(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn the_buttons_wait_for_their_widths(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     select_names(&mut setup, &["notes.md", "file2.txt"]);
     // Rename shows from the medium width (28 rem), Zip from the large (32 rem); a 30 rem window has the first.
@@ -691,7 +691,7 @@ fn the_buttons_wait_for_their_widths(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn rename_opens_the_batch_rename_for_the_selection(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     select_names(&mut setup, &["notes.md", "file2.txt"]);
     click(&mut setup, "status-bar-rename");
@@ -701,7 +701,7 @@ fn rename_opens_the_batch_rename_for_the_selection(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn x_ray_opens_the_dialog_for_the_file(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     select_names(&mut setup, &["notes.md"]);
     click(&mut setup, "status-bar-xray");
@@ -711,7 +711,7 @@ fn x_ray_opens_the_dialog_for_the_file(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn zip_compresses_the_selection(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
     select_names(&mut setup, &["notes.md", "file2.txt"]);
     click(&mut setup, "status-bar-zip");

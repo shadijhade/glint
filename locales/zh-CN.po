@@ -5913,10 +5913,6 @@ msgid "Something else is using the service's name, so it isn't trusted."
 msgstr "其他程序占用了该服务名称，因此不受信任。"
 
 #: crates/glint-ui/src/components/settings/instant.rs
-msgid "Needs Windows and NTFS drives."
-msgstr "需要 Windows 和 NTFS 驱动器。"
-
-#: crates/glint-ui/src/components/settings/instant.rs
 msgid ""
 "Searches whole drives by name in milliseconds, and shows every folder's size "
 "as it opens, like Everything and WizTree."
@@ -6246,10 +6242,6 @@ msgstr "已停止"
 #: crates/glint-ui/src/components/settings/overview.rs
 msgid "Needs your attention"
 msgstr "需要你的注意"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "Not available on this PC"
-msgstr "此电脑上不可用"
 
 #: crates/glint-ui/src/components/settings/overview.rs
 msgid "Index all drives"
@@ -10215,6 +10207,12 @@ msgstr "打开 {count} 个文件？"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "打开 {count}"
+
+#~ msgid "Needs Windows and NTFS drives."
+#~ msgstr "需要 Windows 和 NTFS 驱动器。"
+
+#~ msgid "Not available on this PC"
+#~ msgstr "此电脑上不可用"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies and backups"
