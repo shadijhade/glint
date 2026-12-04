@@ -104,11 +104,17 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
         .file_name()
         .ok_or_else(|| std::io::Error::other("not a file"))?
         .to_string_lossy();
-    let temp = path.with_file_name(format!(".{name}.{}.glint-tmp", std::process::id()));
-    let mut file = match fs::File::create_new(&temp) {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return fs::write(path, content),
-        Err(e) => return Err(e),
+    // The first name that is free: one left by a run that ended mid-write, or held by another write of this file,
+    // is passed over.
+    let mut taken = 0;
+    let (temp, mut file) = loop {
+        let temp = path.with_file_name(format!(".{name}.{}.{taken}.glint-tmp", std::process::id()));
+        match fs::File::create_new(&temp) {
+            Ok(file) => break (temp, file),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return fs::write(path, content),
+            Err(e) => return Err(e),
+        }
     };
     let written = file.write_all(content).and_then(|()| file.sync_all());
     drop(file);
@@ -837,6 +843,27 @@ mod tests {
         replace_contents(&file, b"two").unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"two");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
+        let _ = std::fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_temp_file_left_by_an_earlier_run_is_passed_over() {
+        let top = std::env::temp_dir().join(format!("glint-replace-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        std::fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        // What a run that ended mid-write leaves, when a later run gets its process id.
+        let left = top.join(format!(".f.txt.{}.0.glint-tmp", std::process::id()));
+        std::fs::write(&left, b"half").unwrap();
+        replace_contents(&file, b"one").unwrap();
+        replace_contents(&file, b"two").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        assert_eq!(
+            std::fs::read(&left).unwrap(),
+            b"half",
+            "it may be another write's: left alone"
+        );
+        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 2);
         let _ = std::fs::remove_dir_all(&top);
     }
 }
