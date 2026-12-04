@@ -30,10 +30,11 @@ use super::text::{
     TextPreview, big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting,
 };
 use crate::components::settings::tools::{Tools, needed};
+use crate::core_bridge::{self, CallError};
 use crate::dialogs::action_run::tools_model;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, core_bridge, t, theme};
+use crate::{actions, t, theme};
 use glint_core::data_lens::TablePreview;
 use glint_model::cut::Cut;
 use glint_model::file_types::{DataFormat, data_format};
@@ -75,7 +76,9 @@ pub struct JqAnswer {
 
 /// A query: the path, the file's format and the jq filter (`.` for the file as it is).
 pub type QuerySource = Arc<
-    dyn Fn(String, DataFormat, String) -> Pin<Box<dyn Future<Output = Result<JqAnswer, String>> + Send>> + Send + Sync,
+    dyn Fn(String, DataFormat, String) -> Pin<Box<dyn Future<Output = Result<JqAnswer, CallError>> + Send>>
+        + Send
+        + Sync,
 >;
 
 /// A delimited file's first rows.
@@ -136,11 +139,12 @@ pub fn core_data_source() -> DataSource {
             Box::pin(async move {
                 let answer = glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter)
                     .await
-                    .map_err(|e| e.to_string())?;
+                    .map_err(CallError::new)?;
                 // The values can be many megabytes of JSON: read off the thread that runs core's tasks.
                 glint_core::host::async_runtime::spawn_blocking(move || parse_answer(answer))
                     .await
-                    .map_err(|e| e.to_string())?
+                    .map_err(|e| CallError::Failed(e.to_string()))?
+                    .map_err(CallError::Failed)
             })
         }),
         stop: Arc::new(glint_core::jq::jq_stop),
@@ -565,6 +569,7 @@ impl DataTree {
                 (source.query)(path, format, filter).await
             })
             .await
+            .map_err(CallError::from)
             .and_then(|inner| inner);
             this.update(cx, |this, cx| {
                 if this.generation != generation {
@@ -581,13 +586,8 @@ impl DataTree {
                             elapsed: answer.elapsed,
                         };
                     }
-                    Err(reason) => {
-                        this.answer = Answer::Failed(if reason == "stopped" {
-                            t!("Stopped.").to_string()
-                        } else {
-                            reason
-                        });
-                    }
+                    Err(CallError::Cancelled) => this.answer = Answer::Failed(t!("Stopped.").to_string()),
+                    Err(CallError::Failed(reason)) => this.answer = Answer::Failed(reason),
                 }
                 this.running = false;
                 this.rebuild();
@@ -1649,7 +1649,7 @@ mod tests {
     /// A source answering queries with `values`, remembering the filters it was asked for and how often it was
     /// stopped.
     fn fake(
-        answer: Result<Vec<JsonValue>, String>,
+        answer: Result<Vec<JsonValue>, CallError>,
         table: Result<TablePreview, String>,
     ) -> (DataSource, AskedLog, Arc<AtomicUsize>) {
         let asked = Arc::new(Mutex::new(Vec::new()));
@@ -2062,7 +2062,9 @@ mod tests {
 
         // A file that can't be read: the reason, and no tree.
         let (source, _, _) = fake(
-            Err("This file can't be read as JSON: expected value at line 1 column 2".into()),
+            Err(CallError::Failed(
+                "This file can't be read as JSON: expected value at line 1 column 2".into(),
+            )),
             no_table(),
         );
         let (view, mut visual) = open_tree(cx, "C:\\data\\bad.json", DataFormat::Json, source);
@@ -2074,7 +2076,12 @@ mod tests {
         assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
         // A file too big for the tree, said the way glint-core says it.
-        let (source, _, _) = fake(Err("This file is over 64 MB, too big for the tree.".into()), no_table());
+        let (source, _, _) = fake(
+            Err(CallError::Failed(
+                "This file is over 64 MB, too big for the tree.".into(),
+            )),
+            no_table(),
+        );
         let (view, mut visual) = open_tree(cx, "C:\\data\\huge.json", DataFormat::Json, source);
         ready_tree(&view, &mut visual);
         assert!(has(&mut visual, "This file is over 64 MB, too big for the tree."));
@@ -2105,8 +2112,8 @@ mod tests {
         // Stop asks glint-core to stop the query.
         view.update(&mut visual, |v, _| v.stop());
         assert_eq!(stopped.load(Ordering::SeqCst), 1);
-        // A stopped query answers "stopped", which is shown as the word.
-        let (source, _, _) = fake(Err("stopped".into()), no_table());
+        // A stopped query says so.
+        let (source, _, _) = fake(Err(CallError::Cancelled), no_table());
         let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
         ready_tree(&view, &mut visual);
         assert!(has(&mut visual, "Stopped."));
@@ -2117,7 +2124,7 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         cx.update(testing::init);
-        let (mut source, asked, _) = fake(Err("jaq isn't installed".into()), no_table());
+        let (mut source, asked, _) = fake(Err(CallError::Failed("jaq isn't installed".into())), no_table());
         let (backend, made) = (Arc::new(Fake::new()), Arc::new(AtomicUsize::new(0)));
         let (tools, count) = (backend.clone(), made.clone());
         source.tools = Arc::new(move |cx| {

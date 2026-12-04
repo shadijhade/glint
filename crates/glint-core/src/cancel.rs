@@ -1,6 +1,8 @@
 //! Which errors mean that work was stopped, and not that it failed.
 
-use crate::{SearchError, access, actions, archive, cleanup, compare, fsx, index, media_tools, sizes, thumbs, tools};
+use crate::{
+    SearchError, access, actions, archive, cleanup, compare, fsx, index, jq, media_tools, sizes, thumbs, tools,
+};
 use shadui_index::client::ElevatedError;
 
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
@@ -77,6 +79,13 @@ impl Cancellable for fsx::Error {
 impl Cancellable for index::DisableError {
     fn is_cancelled(&self) -> bool {
         matches!(self, Self::Elevated(ElevatedError::Cancelled))
+    }
+}
+
+/// The data preview says "Stopped." for this one.
+impl Cancellable for jq::Error {
+    fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Stopped)
     }
 }
 
@@ -160,6 +169,8 @@ mod tests {
         // Windows' prompt was declined.
         check(&access::Error::Failed(shadui_index::access::Failure::Cancelled), true);
         check(&index::DisableError::Elevated(ElevatedError::Cancelled), true);
+        // Its word is "stopped".
+        assert!(jq::Error::Stopped.is_cancelled() && !jq::Error::TooSlow.is_cancelled());
     }
 
     #[test]
