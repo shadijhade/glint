@@ -654,10 +654,10 @@ impl Workspace {
             MenuEvent::PasteQueued { folder } => Self::explorer(cx, |e, cx| e.paste_queued(Some(folder), cx).detach()),
             MenuEvent::BasketAdd { paths } => Self::add_to_basket(paths, cx),
             MenuEvent::BasketMove => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Move, cx).detach());
+                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::JobKind::Move, cx).detach());
             }
             MenuEvent::BasketCopy => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::QueueKind::Copy, cx).detach());
+                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::JobKind::Copy, cx).detach());
             }
             MenuEvent::BasketRename => Self::explorer(cx, |e, cx| e.basket_batch_rename(cx).detach()),
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),

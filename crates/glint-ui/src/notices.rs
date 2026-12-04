@@ -9,7 +9,7 @@
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::explorer::{
     self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Explorer, Failing,
-    FindNotice, OpNotice, OtherPane, PinState, QueueKind, SkippedVerb, Subject, UndoId, Working,
+    FindNotice, JobKind, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -159,8 +159,8 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         OpNotice::OtherPane(why) => Notification::info(other_pane(*why)),
         OpNotice::QueueErrors { kind, count, detail } => {
             let title = match kind {
-                QueueKind::Move => t!("{what} didn't move", what = items(*count)),
-                QueueKind::Copy => t!("{what} didn't copy", what = items(*count)),
+                JobKind::Move => t!("{what} didn't move", what = items(*count)),
+                JobKind::Copy => t!("{what} didn't copy", what = items(*count)),
             };
             Notification::error(detail.clone()).title(title)
         }
@@ -195,8 +195,8 @@ fn failing(what: &Failing) -> SharedString {
         Failing::Create { dir: false } => t!("Couldn't create a file"),
         Failing::MakeNew { kind } => t!("Couldn't make a new {kind}", kind = kind.clone()),
         Failing::EmptyBin => t!("Couldn't empty the Recycle Bin"),
-        Failing::Queue(QueueKind::Move) => t!("Couldn't queue the move"),
-        Failing::Queue(QueueKind::Copy) => t!("Couldn't queue the copy"),
+        Failing::Queue(JobKind::Move) => t!("Couldn't queue the move"),
+        Failing::Queue(JobKind::Copy) => t!("Couldn't queue the copy"),
         Failing::Clipboard => t!("Couldn't use the clipboard"),
         Failing::ReadClipboard => t!("Couldn't read the clipboard"),
         Failing::Paste => t!("Couldn't paste"),

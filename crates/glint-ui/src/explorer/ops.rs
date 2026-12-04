@@ -9,7 +9,7 @@
 
 use super::model::{Explorer, Prefs};
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Failing, FileOp, MoveItem, OpNotice, OtherPane, Performed, QueueKind, UndoAction, Working,
+    ArchiveJob, BusyEvent, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::format::plural;
@@ -109,8 +109,8 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
     };
     if prefs.copy_queue {
         let queued = match &op {
-            FileOp::Copy { sources, dest } => Some((QueueKind::Copy, sources.clone(), dest.clone())),
-            FileOp::Move { sources, dest } => Some((QueueKind::Move, sources.clone(), dest.clone())),
+            FileOp::Copy { sources, dest } => Some((JobKind::Copy, sources.clone(), dest.clone())),
+            FileOp::Move { sources, dest } => Some((JobKind::Move, sources.clone(), dest.clone())),
             _ => None,
         };
         if let Some((kind, sources, dest)) = queued {

@@ -6,7 +6,7 @@
 //! is used, so an item moved or deleted in the meantime is dropped then ([`Explorer::prune_basket`]).
 
 use super::model::Explorer;
-use super::ops_types::{OpNotice, QueueKind};
+use super::ops_types::{JobKind, OpNotice};
 use super::queue::queue_in;
 use super::types::ExplorerEvent;
 use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
@@ -89,7 +89,7 @@ impl Explorer {
     /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A
     /// move empties the basket (its items are not where they were); a copy keeps it for the next folder.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn basket_to_here(&mut self, kind: QueueKind, cx: &mut Context<Self>) -> Task<()> {
+    pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_path().to_string();
         if self.paste_target(&dest, cx).is_none() {
             return Task::ready(());
@@ -103,14 +103,14 @@ impl Explorer {
             // Moving an item into the folder it is in does nothing.
             let items: Vec<String> = items
                 .into_iter()
-                .filter(|item| kind == QueueKind::Copy || !same_path(&parent_path(item), &dest))
+                .filter(|item| kind == JobKind::Copy || !same_path(&parent_path(item), &dest))
                 .collect();
             if items.is_empty() {
                 return;
             }
             let moved = items.clone();
             queue_in(&this, cx, kind, items, dest).await;
-            if kind == QueueKind::Move {
+            if kind == JobKind::Move {
                 this.update(cx, |this, cx| {
                     this.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
                     cx.notify();

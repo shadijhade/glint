@@ -13,13 +13,13 @@ use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-fn job(id: u64, state: &str) -> JobView {
+fn job(id: u64, state: JobState) -> JobView {
     JobView {
         id,
-        kind: "copy".into(),
+        kind: JobKind::Copy,
         sources: vec!["C:\\Photos\\trip.jpg".into(), "C:\\Photos\\more".into()],
         dest: "D:\\Backup".into(),
-        state: state.into(),
+        state,
         files: 10,
         files_done: 4,
         bytes: 1000,
@@ -36,7 +36,7 @@ fn job(id: u64, state: &str) -> JobView {
 #[test]
 fn time_left_and_time_taken_round() {
     let _guard = testing::lock();
-    let mut j = job(1, "copying");
+    let mut j = job(1, JobState::Copying);
     // 600 bytes at 100 B/s: 6 s. Under a second still says 1 s.
     assert_eq!(left(&j), "6 s left");
     j.bytes_done = 999;
@@ -54,11 +54,11 @@ fn time_left_and_time_taken_round() {
     assert_eq!(left(&j), "");
     let done = JobView {
         bytes_done: 1000,
-        ..job(1, "copying")
+        ..job(1, JobState::Copying)
     };
     assert_eq!(left(&done), "");
 
-    let mut j = job(1, "done");
+    let mut j = job(1, JobState::Done);
     j.finished = Some(1_000 + 400);
     assert_eq!(took(&j), "1 s");
     j.finished = Some(1_000 + 12_000);
@@ -72,35 +72,35 @@ fn time_left_and_time_taken_round() {
 #[test]
 fn how_titles_and_status_lines_read() {
     let _guard = testing::lock();
-    let mut j = job(1, "copying");
+    let mut j = job(1, JobState::Copying);
     assert_eq!(job_title(&j), "Copying 2 items to “Backup”");
     assert_eq!(job_from(&j), "C:\\Photos");
     j.sources = vec!["C:\\Photos\\trip.jpg".into()];
-    j.kind = "move".into();
+    j.kind = JobKind::Move;
     assert_eq!(job_title(&j), "Moving “trip.jpg” to “Backup”");
     j.dest = "E:\\".into();
     assert_eq!(job_title(&j), "Moving “trip.jpg” to “E:”");
 
-    let j = job(1, "copying");
+    let j = job(1, JobState::Copying);
     assert_eq!(
         status_line(&j),
         "Copying · 4 of 10 files · 400 B of 1000 B · 100 B/s · 6 s left"
     );
     // Paused or waiting: no speed part.
     assert_eq!(
-        status_line(&job(1, "paused")),
+        status_line(&job(1, JobState::Paused)),
         "Paused · 4 of 10 files · 400 B of 1000 B"
     );
     assert_eq!(
         status_line(&JobView {
             files: 0,
             bytes: 0,
-            ..job(1, "waiting")
+            ..job(1, JobState::Waiting)
         }),
         "Waiting its turn"
     );
 
-    let mut over = job(1, "done");
+    let mut over = job(1, JobState::Done);
     over.files_done = 10;
     over.bytes_done = 1000;
     over.finished = Some(1_000 + 12_000);
@@ -130,15 +130,15 @@ fn how_titles_and_status_lines_read() {
 fn each_state_has_its_words() {
     let _guard = testing::lock();
     for (state, text) in [
-        ("waiting", "Waiting its turn"),
-        ("planning", "Looking at what's to copy…"),
-        ("copying", "Copying"),
-        ("checking", "Checking the copy"),
-        ("paused", "Paused"),
-        ("asking", "Asks you"),
-        ("done", "Done"),
-        ("cancelled", "Cancelled"),
-        ("failed", "Failed"),
+        (JobState::Waiting, "Waiting its turn"),
+        (JobState::Planning, "Looking at what's to copy…"),
+        (JobState::Copying, "Copying"),
+        (JobState::Checking, "Checking the copy"),
+        (JobState::Paused, "Paused"),
+        (JobState::Asking, "Asks you"),
+        (JobState::Done, "Done"),
+        (JobState::Cancelled, "Cancelled"),
+        (JobState::Failed, "Failed"),
     ] {
         assert_eq!(state_text(state), text);
     }
@@ -146,23 +146,23 @@ fn each_state_has_its_words() {
 
 #[test]
 fn the_taskbar_follows_the_running_jobs() {
-    let paused = job(2, "paused");
+    let paused = job(2, JobState::Paused);
     assert_eq!(taskbar(&[]).0, ProgressState::None);
-    assert_eq!(taskbar(&[job(1, "done")]).0, ProgressState::None);
+    assert_eq!(taskbar(&[job(1, JobState::Done)]).0, ProgressState::None);
     assert_eq!(
-        taskbar(&[job(1, "copying"), paused.clone()]),
+        taskbar(&[job(1, JobState::Copying), paused.clone()]),
         (ProgressState::Normal, 800, 2000)
     );
     // Finished jobs' bytes don't count; all-paused is yellow.
     assert_eq!(
-        taskbar(&[job(1, "done"), paused.clone()]),
+        taskbar(&[job(1, JobState::Done), paused.clone()]),
         (ProgressState::Paused, 400, 1000)
     );
     // Nothing known of the size yet: a marquee.
     let planning = JobView {
         bytes: 0,
         bytes_done: 0,
-        ..job(3, "planning")
+        ..job(3, JobState::Planning)
     };
     assert_eq!(taskbar(&[planning]).0, ProgressState::Indeterminate);
     // Half a percent is the smallest visible step.
@@ -251,7 +251,7 @@ fn nothing_is_drawn_without_jobs_and_a_hidden_queue_is_a_pill(cx: &mut TestAppCo
     visual.run_until_parked();
     assert!(!has(&mut visual, "Copy queue"));
 
-    tell(&mut visual, &[job(1, "copying")]);
+    tell(&mut visual, &[job(1, JobState::Copying)]);
     settle(&mut visual, |cx| has(cx, "Copy queue · 40%"));
     assert_eq!(role_of(&mut visual, "Copy queue · 40%"), Some(Role::Button));
     assert!(!queue.read_with(&visual, |q, _| q.is_open()));
@@ -261,11 +261,11 @@ fn nothing_is_drawn_without_jobs_and_a_hidden_queue_is_a_pill(cx: &mut TestAppCo
         &mut visual,
         &[JobView {
             conflict: Some("D:\\a.txt".into()),
-            ..job(1, "asking")
+            ..job(1, JobState::Asking)
         }],
     );
     settle(&mut visual, |cx| has(cx, "The copy queue asks you"));
-    tell(&mut visual, &[job(1, "done")]);
+    tell(&mut visual, &[job(1, JobState::Done)]);
     settle(&mut visual, |cx| !has(cx, "The copy queue asks you"));
     assert!(!has(&mut visual, "Copy queue"));
 }
@@ -274,7 +274,7 @@ fn nothing_is_drawn_without_jobs_and_a_hidden_queue_is_a_pill(cx: &mut TestAppCo
 fn the_pill_opens_the_panel_and_hide_closes_it_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, queue, _) = open(cx, Fake::default());
-    tell(&mut visual, &[job(1, "copying")]);
+    tell(&mut visual, &[job(1, JobState::Copying)]);
     settle(&mut visual, |cx| has(cx, "Copy queue · 40%"));
     click(&mut visual, "copy-queue-pill");
     visual.run_until_parked();
@@ -300,7 +300,7 @@ fn escape_hides_the_panel_and_gives_the_keyboard_back_to_the_files(cx: &mut Test
             }
         })
     });
-    tell(&mut visual, &[job(1, "copying")]);
+    tell(&mut visual, &[job(1, JobState::Copying)]);
     settle(&mut visual, |cx| has(cx, "Copy queue · 40%"));
     click(&mut visual, "copy-queue-pill");
     visual.run_until_parked();
@@ -317,7 +317,7 @@ fn escape_hides_the_panel_and_gives_the_keyboard_back_to_the_files(cx: &mut Test
 fn the_panels_header_names_its_buttons_and_the_bar_slides_to_each_new_number(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, queue, _) = open(cx, Fake::default());
-    tell(&mut visual, &[job(1, "copying")]);
+    tell(&mut visual, &[job(1, JobState::Copying)]);
     settle(&mut visual, |cx| has(cx, "Copy queue · 40%"));
     click(&mut visual, "copy-queue-pill");
     visual.run_until_parked();
@@ -327,7 +327,7 @@ fn the_panels_header_names_its_buttons_and_the_bar_slides_to_each_new_number(cx:
     // Two numbers from core: the second starts a slide from the first to it.
     let slide = |visual: &mut VisualTestContext| queue.read_with(visual, |q, _| q.slides.get(&1).copied());
     assert_eq!(slide(&mut visual), Some((0.4, 0.4, 0)));
-    let mut more = job(1, "copying");
+    let mut more = job(1, JobState::Copying);
     more.bytes_done = 700;
     tell(&mut visual, &[more.clone()]);
     settle(&mut visual, |cx| slide(cx).is_some_and(|s| s.2 == 1));
@@ -343,7 +343,7 @@ fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut 
     let _guard = testing::lock();
     let (mut visual, queue, log) = open(cx, Fake::default());
     visual.update(|_, cx| queue.update(cx, CopyQueue::show));
-    tell(&mut visual, &[job(1, "copying")]);
+    tell(&mut visual, &[job(1, JobState::Copying)]);
     let status = "Copying · 4 of 10 files · 400 B of 1000 B · 100 B/s · 6 s left";
     settle(&mut visual, |cx| has(cx, &format!("{TITLE}. {status}")));
     assert_eq!(
@@ -363,7 +363,7 @@ fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut 
     assert_eq!(sent(&log), vec![Command::Pause(1), Command::Cancel(1)]);
 
     // Paused: Resume takes Pause's place.
-    tell(&mut visual, &[job(1, "paused")]);
+    tell(&mut visual, &[job(1, JobState::Paused)]);
     settle(&mut visual, |cx| has(cx, "Resume"));
     assert!(!has(&mut visual, "Pause"));
     click(&mut visual, ("copy-queue-resume", 1_usize));
@@ -378,7 +378,7 @@ fn a_taken_name_asks_and_the_answer_goes_to_core_with_for_the_rest(cx: &mut Test
     visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     let asking = JobView {
         conflict: Some("D:\\Backup\\notes.txt".into()),
-        ..job(4, "asking")
+        ..job(4, JobState::Asking)
     };
     tell(&mut visual, &[asking]);
     settle(&mut visual, |cx| has(cx, "“notes.txt” is there already."));
@@ -416,7 +416,7 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     let _guard = testing::lock();
     let (mut visual, queue, log) = open(cx, Fake::default());
     visual.update(|_, cx| queue.update(cx, CopyQueue::show));
-    let mut over = job(2, "done");
+    let mut over = job(2, JobState::Done);
     over.files_done = 10;
     over.bytes_done = 1000;
     over.finished = Some(13_000);
@@ -459,7 +459,7 @@ fn jobs_already_running_when_the_window_opens_are_read(cx: &mut TestAppContext) 
     let (mut visual, queue, _) = open(
         cx,
         Fake {
-            jobs: vec![job(3, "copying")],
+            jobs: vec![job(3, JobState::Copying)],
             ..Default::default()
         },
     );
@@ -481,7 +481,7 @@ fn the_arabic_ui_mirrors_and_an_arabic_file_name_is_drawn_and_named(cx: &mut Tes
             path: "C:\\صور\\ملف.txt".into(),
             error: "مرفوض".into(),
         }],
-        ..job(5, "asking")
+        ..job(5, JobState::Asking)
     };
     tell(&mut visual, &[asking]);
     // Names are exposed as they are, without the layout-only isolates.

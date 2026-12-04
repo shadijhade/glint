@@ -91,21 +91,7 @@ pub struct ClipboardFiles {
 pub use glint_core::newmenu::NewKind;
 
 /// What the copy queue is asked to do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum QueueKind {
-    Copy,
-    Move,
-}
-
-impl QueueKind {
-    /// Core's word for it.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            QueueKind::Copy => "copy",
-            QueueKind::Move => "move",
-        }
-    }
-}
+pub use glint_core::queue::JobKind;
 
 // ---- Undo ---------------------------------------------------------------------------------------------------
 
@@ -393,7 +379,7 @@ pub enum Failing {
     /// `Couldn't empty the Recycle Bin`
     EmptyBin,
     /// `Couldn't queue the {move|copy}`
-    Queue(QueueKind),
+    Queue(JobKind),
     /// `Couldn't use the clipboard`
     Clipboard,
     /// `Couldn't read the clipboard`
@@ -465,7 +451,7 @@ pub enum OpNotice {
     /// Error with `detail` as the description (up to three `{name}: {error}` lines): `{count} item(s) didn't
     /// {move|copy}` (`plural(count, "item")`).
     QueueErrors {
-        kind: QueueKind,
+        kind: JobKind,
         count: usize,
         detail: String,
     },

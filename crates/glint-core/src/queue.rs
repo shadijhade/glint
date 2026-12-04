@@ -22,8 +22,6 @@ use std::time::{Duration, Instant};
 /// Why a job couldn't be added or changed. The window shows the text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("The queue doesn't know “{0}”")]
-    UnknownKind(String),
     #[error("“{0}” isn't a folder")]
     NotAFolder(String),
     #[error("“{0}” can't go into itself")]
@@ -67,17 +65,46 @@ pub struct Made {
     pub to: String,
 }
 
+/// What a job does with its sources.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum JobKind {
+    #[default]
+    Copy,
+    Move,
+}
+
+/// Where a job is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum JobState {
+    #[default]
+    Waiting,
+    Planning,
+    Copying,
+    Checking,
+    Paused,
+    Asking,
+    Done,
+    Cancelled,
+    Failed,
+}
+
+impl JobState {
+    /// Done, cancelled or failed.
+    #[must_use]
+    pub fn finished(self) -> bool {
+        matches!(self, JobState::Done | JobState::Cancelled | JobState::Failed)
+    }
+}
+
 /// A job, as the app shows it.
 #[derive(Clone, Debug, Default)]
 pub struct JobView {
     pub id: u64,
-    /// "copy" or "move".
-    pub kind: String,
+    pub kind: JobKind,
     pub sources: Vec<String>,
     pub dest: String,
     pub verify: bool,
-    /// "waiting", "planning", "copying", "checking", "paused", "asking", "done", "cancelled" or "failed".
-    pub state: String,
+    pub state: JobState,
     pub files: u64,
     pub files_done: u64,
     pub bytes: u64,
@@ -189,7 +216,7 @@ fn tell(now: bool) {
 /// made every event of a big copy longer than the one before.
 fn told(job: &Job) -> JobView {
     let view = job.view();
-    let finished = matches!(view.state.as_str(), "done" | "cancelled" | "failed");
+    let finished = view.state.finished();
     let made = if finished && !job.made_told.swap(true, Ordering::SeqCst) {
         view.made.clone()
     } else {
@@ -197,11 +224,11 @@ fn told(job: &Job) -> JobView {
     };
     JobView {
         id: view.id,
-        kind: view.kind.clone(),
+        kind: view.kind,
         sources: view.sources.clone(),
         dest: view.dest.clone(),
         verify: view.verify,
-        state: view.state.clone(),
+        state: view.state,
         files: view.files,
         files_done: view.files_done,
         bytes: view.bytes,
@@ -236,11 +263,10 @@ fn job(id: u64) -> Result<Arc<Job>, Error> {
 ///
 /// # Errors
 ///
-/// When `kind` isn't a known one, a source or the destination can't be reached, `dest` isn't a folder, or a folder
-/// would be copied into itself.
+/// When a source or the destination can't be reached, `dest` isn't a folder, or a folder would be copied into itself.
 pub async fn queue_add(
     app: AppHandle,
-    kind: String,
+    kind: JobKind,
     sources: Vec<String>,
     dest: String,
     verify: bool,
@@ -252,12 +278,8 @@ pub async fn queue_add(
 ///
 /// # Errors
 ///
-/// When `kind` isn't a known one, a source or the destination can't be reached, `dest` isn't a folder, or a folder
-/// would be copied into itself.
-fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
-    if kind != "copy" && kind != "move" {
-        return Err(Error::UnknownKind(kind));
-    }
+/// When a source or the destination can't be reached, `dest` isn't a folder, or a folder would be copied into itself.
+fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
     crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()]))?;
     if !Path::new(&dest).is_dir() {
@@ -280,7 +302,7 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
             sources,
             dest,
             verify,
-            state: "waiting".into(),
+            state: JobState::Waiting,
             ..Default::default()
         };
         q.jobs.push(Arc::new(Job {
@@ -314,8 +336,8 @@ pub fn queue_pause(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(true, Ordering::SeqCst);
     job.set(|v| {
-        if v.state == "copying" || v.state == "waiting" {
-            v.state = "paused".into();
+        if v.state == JobState::Copying || v.state == JobState::Waiting {
+            v.state = JobState::Paused;
         }
     });
     tell(true);
@@ -331,11 +353,11 @@ pub fn queue_resume(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(false, Ordering::SeqCst);
     job.set(|v| {
-        if v.state == "paused" {
+        if v.state == JobState::Paused {
             v.state = if v.started.is_some() {
-                "copying".into()
+                JobState::Copying
             } else {
-                "waiting".into()
+                JobState::Waiting
             };
         }
     });
@@ -361,7 +383,7 @@ pub fn queue_cancel(id: u64) -> Result<(), Error> {
     };
     if waiting {
         job.set(|v| {
-            v.state = "cancelled".into();
+            v.state = JobState::Cancelled;
             v.finished = Some(now_ms());
         });
     }
@@ -396,9 +418,7 @@ pub fn queue_jobs() -> Vec<JobView> {
 
 /// Takes the finished jobs off the list.
 pub fn queue_clear() {
-    queue()
-        .jobs
-        .retain(|j| !matches!(j.view().state.as_str(), "done" | "cancelled" | "failed"));
+    queue().jobs.retain(|j| !j.view().state.finished());
     tell(true);
 }
 
@@ -424,7 +444,7 @@ fn work() {
 /// set and every job after it would wait for good.
 fn run_one(job: &Job, run: impl FnOnce(&Job)) {
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).is_err() {
-        finish(job, "failed");
+        finish(job, JobState::Failed);
     }
 }
 
@@ -499,17 +519,17 @@ fn run(job: &Job) {
     type Todo = Vec<(usize, PathBuf)>;
     let (kind, sources, dest, verify) = {
         let v = job.view();
-        (v.kind.clone(), v.sources.clone(), PathBuf::from(&v.dest), v.verify)
+        (v.kind, v.sources.clone(), PathBuf::from(&v.dest), v.verify)
     };
     if !job.hold() {
-        return finish(job, "cancelled");
+        return finish(job, JobState::Cancelled);
     }
     job.set(|v| {
-        v.state = "planning".into();
+        v.state = JobState::Planning;
         v.started = Some(now_ms());
     });
     // A move within a drive: each item renamed into place, at once.
-    let sources = if kind == "move" {
+    let sources = if kind == JobKind::Move {
         move_within_drive(job, sources, &dest)
     } else {
         sources
@@ -521,10 +541,10 @@ fn run(job: &Job) {
         v.files = steps.len() as u64;
         v.bytes = total;
         v.errors.append(&mut failures);
-        v.state = "copying".into();
+        v.state = JobState::Copying;
     });
     if !enough_room(job, &sources, &dest, total) {
-        return finish(job, "failed");
+        return finish(job, JobState::Failed);
     }
     // What each item made there: a folder that wasn't there is Undo's to take back whole; a file, or
     // what went into a folder that was there already, is taken back file by file (never what was there).
@@ -541,7 +561,7 @@ fn run(job: &Job) {
     let copied_from: Vec<Vec<(PathBuf, PathBuf)>> = vec![Vec::new(); sources.len()];
     let mut work = Work {
         job,
-        kind: &kind,
+        kind,
         verify,
         dest,
         sources,
@@ -558,22 +578,22 @@ fn run(job: &Job) {
         let _ = std::fs::create_dir_all(folder);
     }
     let Some(todo) = work.ask_names() else {
-        return finish(job, "cancelled");
+        return finish(job, JobState::Cancelled);
     };
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
     let (small, large): (Todo, Todo) = todo.into_iter().partition(|(i, _)| work.steps[*i].size < SMALL_FILE);
     if !work.copy_small(&small) || !work.copy_large(&large) {
-        return finish(job, "cancelled");
+        return finish(job, JobState::Cancelled);
     }
     work.list_made_and_remove_originals();
     // Before the job says it is done, so what shows the copies next shows their marks.
     work.copies.carry();
     let state = if job.view().errors.is_empty() || job.view().files_done > 0 {
-        "done"
+        JobState::Done
     } else {
-        "failed"
+        JobState::Failed
     };
     finish(job, state);
 }
@@ -631,7 +651,7 @@ fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
 /// A job being copied: what it copies and what has been made so far.
 struct Work<'a> {
     job: &'a Job,
-    kind: &'a str,
+    kind: JobKind,
     verify: bool,
     dest: PathBuf,
     sources: Vec<String>,
@@ -800,11 +820,11 @@ impl Work<'_> {
                     copies.add(&step.from, &to);
                     self.created[step.item].push((step.from.clone(), to.clone()));
                     let good = if verify {
-                        job.set(|v| v.state = "checking".into());
+                        job.set(|v| v.state = JobState::Checking);
                         let checked = same(&step.from, &to, job);
                         job.set(|v| {
-                            if v.state == "checking" {
-                                v.state = "copying".into();
+                            if v.state == JobState::Checking {
+                                v.state = JobState::Copying;
                             }
                         });
                         match checked {
@@ -900,7 +920,7 @@ impl Work<'_> {
             job.set(|v| v.made.extend(made));
             // A move: the originals that were copied (and checked) go, file by file, then the folders left
             // empty; what was skipped or failed stays where it was.
-            if self.kind == "move" {
+            if self.kind == JobKind::Move {
                 // The copies have their marks before an original goes; then the line an original had beside it or on
                 // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
                 // the original as it was, marks and all.
@@ -985,9 +1005,9 @@ fn size_text(bytes: u64) -> String {
     }
 }
 
-fn finish(job: &Job, state: &str) {
+fn finish(job: &Job, state: JobState) {
     job.set(|v| {
-        v.state = state.into();
+        v.state = state;
         v.current = None;
         v.conflict = None;
         v.finished = Some(now_ms());
@@ -1049,7 +1069,7 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
     }
     *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = None;
     job.set(|v| {
-        v.state = "asking".into();
+        v.state = JobState::Asking;
         v.conflict = Some(path.to_string_lossy().into_owned());
     });
     tell(true);
@@ -1061,7 +1081,7 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
         if let Some(answer) = *job.answer.lock().unwrap_or_else(PoisonError::into_inner) {
             drop(woken);
             job.set(|v| {
-                v.state = "copying".into();
+                v.state = JobState::Copying;
                 v.conflict = None;
             });
             return Some(answer);
@@ -1194,9 +1214,9 @@ unsafe extern "system" fn progress(
         p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));
         // Paused: the copy waits here, its files open, until it's resumed.
         if p.job.paused.load(Ordering::SeqCst) {
-            p.job.set(|v| v.state = "paused".into());
+            p.job.set(|v| v.state = JobState::Paused);
             if p.job.hold() {
-                p.job.set(|v| v.state = "copying".into());
+                p.job.set(|v| v.state = JobState::Copying);
             }
         }
         if p.job.stop() {
@@ -1365,11 +1385,11 @@ mod tests {
     #[test]
     fn a_job_that_panics_is_finished_as_failed_and_the_worker_goes_on() {
         let job = quiet();
-        job.set(|view| view.state = "copying".into());
+        job.set(|view| view.state = JobState::Copying);
         // Returning at all is the worker going on to its next job.
         run_one(&job, |_| panic!("on purpose"));
         let view = job.view();
-        assert_eq!(view.state, "failed");
+        assert_eq!(view.state, JobState::Failed);
         assert!(view.finished.is_some() && view.current.is_none());
     }
 
@@ -1377,17 +1397,17 @@ mod tests {
     fn what_a_job_made_is_told_once_when_it_has_finished() {
         let job = quiet();
         job.set(|view| {
-            view.state = "copying".into();
+            view.state = JobState::Copying;
             view.made = vec![Made {
                 from: "C:\\a".into(),
                 to: "D:\\a".into(),
             }];
         });
         assert!(told(&job).made.is_empty(), "not while it copies");
-        job.set(|view| view.state = "done".into());
+        job.set(|view| view.state = JobState::Done);
         assert_eq!(told(&job).made.len(), 1, "the first word that it's done");
         assert!(told(&job).made.is_empty(), "and never again");
-        assert_eq!(told(&job).state, "done");
+        assert_eq!(told(&job).state, JobState::Done);
     }
 
     #[test]
@@ -1471,7 +1491,7 @@ mod tests {
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let job = quiet();
         job.set(|v| {
-            v.kind = "copy".into();
+            v.kind = JobKind::Copy;
             v.sources = vec![text(&small), text(&big), text(&free)];
             v.dest = text(&to);
         });
@@ -1511,7 +1531,7 @@ mod tests {
         }
         let job = quiet();
         job.set(|v| {
-            v.kind = "copy".into();
+            v.kind = JobKind::Copy;
             v.sources = vec![from.to_string_lossy().into_owned()];
             v.dest = to.to_string_lossy().into_owned();
             v.verify = verify;
@@ -1558,7 +1578,7 @@ mod tests {
                 seconds * 1000.0,
                 nearest_f64(count) / seconds
             );
-            assert_eq!(view.state, "done");
+            assert_eq!(view.state, JobState::Done);
             assert_eq!(view.files, count as u64);
             assert_eq!(view.files_done, count as u64);
             assert_eq!(view.bytes_done, count as u64 * 4096);
@@ -1570,7 +1590,7 @@ mod tests {
     #[test]
     fn a_verified_queue_copy_counts_every_file_checked() {
         let (_, view) = timed_copy(300, 4, true);
-        assert_eq!(view.state, "done");
+        assert_eq!(view.state, JobState::Done);
         assert_eq!(view.verified, 300);
         assert_eq!(view.files_done, 300);
     }

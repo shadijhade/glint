@@ -451,11 +451,11 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
         );
     });
     assert!(h.go(cx, "C:\\c"));
-    h.task(cx, |e, cx| e.basket_to_here(QueueKind::Copy, cx));
+    h.task(cx, |e, cx| e.basket_to_here(JobKind::Copy, cx));
     assert_eq!(
         h.disk.queued(),
         [(
-            QueueKind::Copy,
+            JobKind::Copy,
             vec![
                 "C:\\a\\one.txt".to_string(),
                 "C:\\a\\two.txt".to_string(),
@@ -473,10 +473,10 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
 
     // Into C:, what is already there is not moved onto itself.
     assert!(h.go(cx, "C:\\b"));
-    h.task(cx, |e, cx| e.basket_to_here(QueueKind::Move, cx));
+    h.task(cx, |e, cx| e.basket_to_here(JobKind::Move, cx));
     let queued = h.disk.queued();
     assert_eq!(queued.len(), 2);
-    assert_eq!(queued[1].0, QueueKind::Move);
+    assert_eq!(queued[1].0, JobKind::Move);
     assert_eq!(
         queued[1].1,
         ["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()]
@@ -612,7 +612,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert_eq!(
         h.disk.queued(),
         [(
-            QueueKind::Copy,
+            JobKind::Copy,
             vec!["C:\\a\\one.txt".to_string()],
             "C:\\b".to_string(),
             true
@@ -624,7 +624,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
 
     h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
     h.task(cx, |e, cx| e.paste_queued(Some("C:\\c"), cx));
-    assert_eq!(h.disk.queued()[1].0, QueueKind::Move);
+    assert_eq!(h.disk.queued()[1].0, JobKind::Move);
     assert_eq!(h.disk.queued()[1].2, "C:\\c");
     assert_eq!(h.disk.clipboard(), None);
 
@@ -638,7 +638,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     h.disk.fail_queue("“C:\\a” can't go into itself");
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert!(h.said().contains(&OpNotice::Failed {
-        what: Failing::Queue(QueueKind::Copy),
+        what: Failing::Queue(JobKind::Copy),
         message: "“C:\\a” can't go into itself".into()
     }));
 }
@@ -652,7 +652,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     h.disk.set_clipboard(&["C:\\a\\one.txt"], true);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued().len(), 1);
-    assert_eq!(h.disk.queued()[0].0, QueueKind::Move);
+    assert_eq!(h.disk.queued()[0].0, JobKind::Move);
     assert_eq!(h.disk.ops(), []);
     assert!(h.disk.exists("C:\\a\\one.txt"), "the queue hasn't run");
     assert_eq!(
@@ -665,7 +665,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
         Explorer::drop_files(vec!["C:\\a\\two.txt".into()], "C:\\b", false, cx)
     });
     assert_eq!(h.disk.queued().len(), 2);
-    assert_eq!(h.disk.queued()[1].0, QueueKind::Copy);
+    assert_eq!(h.disk.queued()[1].0, JobKind::Copy);
 
     // Renames and deletes never go to the queue.
     h.task(cx, |e, cx| {
@@ -677,17 +677,17 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
 
 #[gpui_kit::test]
 fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx: &mut TestAppContext) {
-    use glint_core::queue::{Failure, JobView, Made};
+    use glint_core::queue::{Failure, JobState, JobView, Made};
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    let job = |state: &str| {
+    let job = |state: JobState| {
         vec![JobView {
             id: 7,
-            kind: "copy".into(),
+            kind: JobKind::Copy,
             sources: vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
             dest: "C:\\b".into(),
-            state: state.into(),
+            state,
             errors: vec![Failure {
                 path: "C:\\a\\two.txt".into(),
                 error: "Access is denied".into(),
@@ -699,13 +699,13 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
             ..JobView::default()
         }]
     };
-    let moving = |state: &str, made: Vec<Made>| {
+    let moving = |state: JobState, made: Vec<Made>| {
         vec![JobView {
             id: 8,
-            kind: "move".into(),
+            kind: JobKind::Move,
             sources: vec!["C:\\a\\two.txt".into()],
             dest: "C:\\b".into(),
-            state: state.into(),
+            state,
             made,
             ..JobView::default()
         }]
@@ -713,25 +713,25 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     // A job that's done when it's first told was never seen running: nothing is said about it.
     let first_told_done = JobView {
         id: 9,
-        ..job("done").remove(0)
+        ..job(JobState::Done).remove(0)
     };
     Harness::queue_says(cx, vec![first_told_done]);
     assert_eq!(h.said(), []);
     // Running: nothing yet.
-    Harness::queue_says(cx, job("copying"));
+    Harness::queue_says(cx, job(JobState::Copying));
     assert_eq!(h.said(), []);
     // It makes its copy, and finishes.
     h.disk.folder(
         "C:\\b",
         vec![file("C:\\b", "b1.txt", 1, 1), file("C:\\b", "one.txt", 100, 10)],
     );
-    Harness::queue_says(cx, job("done"));
+    Harness::queue_says(cx, job(JobState::Done));
     assert!(h.said().iter().any(|n| matches!(
         n,
         OpNotice::Copied { count: 1, dest, undo: Some(_) } if dest == "C:\\b"
     )));
     assert!(h.said().contains(&OpNotice::QueueErrors {
-        kind: QueueKind::Copy,
+        kind: JobKind::Copy,
         count: 1,
         detail: "two.txt: Access is denied".into()
     }));
@@ -744,7 +744,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
 
     // Told again (the queue repeats every job in each event): nothing new happens.
     let before = h.said().len();
-    Harness::queue_says(cx, job("done"));
+    Harness::queue_says(cx, job(JobState::Done));
     assert_eq!(h.said().len(), before);
 
     // Undo recycles the copy.
@@ -753,7 +753,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     assert_eq!(h.names(cx), ["b1.txt"]);
 
     // A finished move can be taken back.
-    Harness::queue_says(cx, moving("copying", Vec::new()));
+    Harness::queue_says(cx, moving(JobState::Copying, Vec::new()));
     h.disk.folder(
         "C:\\b",
         vec![file("C:\\b", "b1.txt", 1, 1), file("C:\\b", "two.txt", 200, 20)],
@@ -763,7 +763,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     Harness::queue_says(
         cx,
         moving(
-            "done",
+            JobState::Done,
             vec![Made {
                 from: "C:\\a\\two.txt".into(),
                 to: "C:\\b\\two.txt".into(),

@@ -7,7 +7,7 @@
 
 use super::model::{Explorer, Prefs};
 use super::ops::notify_failed;
-use super::ops_types::{Failing, MoveItem, OpNotice, QueueKind, UndoAction};
+use super::ops_types::{Failing, JobKind, MoveItem, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
 use crate::components::copy_queue::finished;
 use glint_core::queue::JobView;
@@ -19,7 +19,7 @@ use gpui_kit::{AsyncApp, Context, WeakEntity};
 pub(super) async fn queue_in(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
-    kind: QueueKind,
+    kind: JobKind,
     sources: Vec<String>,
     dest: String,
 ) {
@@ -58,7 +58,7 @@ impl Explorer {
     /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, and the folders it
     /// touched read again.
     fn job_finished(&mut self, job: &JobView, cx: &mut Context<Self>) {
-        let moving = job.kind == "move";
+        let moving = job.kind == JobKind::Move;
         let count = job.made.len();
         if count > 0 {
             let what = plural(count, "item");
@@ -97,7 +97,7 @@ impl Explorer {
                 .collect::<Vec<_>>()
                 .join("\n");
             cx.emit(ExplorerEvent::Operation(OpNotice::QueueErrors {
-                kind: if moving { QueueKind::Move } else { QueueKind::Copy },
+                kind: job.kind,
                 count: job.errors.len(),
                 detail,
             }));

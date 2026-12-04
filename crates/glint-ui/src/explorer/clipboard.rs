@@ -7,7 +7,7 @@
 
 use super::model::Explorer;
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{ArchiveJob, Failing, FileOp, OpNotice, QueueKind, UndoAction, Working};
+use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
 use super::queue::queue_in;
 use super::types::{ExplorerEvent, TabId};
 use glint_model::paths::{THIS_PC, base_name, is_folder_path, join_path, same_path};
@@ -203,7 +203,7 @@ impl Explorer {
                 .ok();
                 return;
             };
-            let kind = if files.cut { QueueKind::Move } else { QueueKind::Copy };
+            let kind = if files.cut { JobKind::Move } else { JobKind::Copy };
             queue_in(&this, cx, kind, files.paths, dest).await;
             if files.cut {
                 forget_cut(&this, cx).await;

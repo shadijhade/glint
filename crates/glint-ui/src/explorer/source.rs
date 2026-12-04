@@ -9,7 +9,7 @@ use super::actions_types::{Measured, PinState};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
-use super::ops_types::{ClipboardFiles, FileOp, ItemResult, MoveItem, NewKind, Performed, QueueKind};
+use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
@@ -81,7 +81,7 @@ pub trait Source {
     fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
-    fn queue_add(&self, kind: QueueKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>>;
+    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>>;
     /// Puts files on the clipboard the way File Explorer does.
     fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
@@ -380,10 +380,10 @@ impl Source for CoreSource {
         })
     }
 
-    fn queue_add(&self, kind: QueueKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
         let running = core_bridge::run(glint_core::queue::queue_add(
             self.app.clone(),
-            kind.as_str().to_string(),
+            kind,
             sources,
             dest,
             verify,

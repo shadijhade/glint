@@ -24,7 +24,7 @@ use crate::components::panel_header::{Header, header_row, tool_button};
 use crate::kit::prelude::*;
 use crate::platform::window_state::taskbar_progress;
 use crate::{core_bridge, t, theme};
-use glint_core::queue::JobView;
+use glint_core::queue::{JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
 use gpui_kit::{Animation, AnimationExt as _, FocusHandle, KeyDownEvent};
@@ -323,8 +323,8 @@ impl CopyQueue {
     /// Pause or resume, and cancel: for a job that has not ended.
     fn job_buttons(job: &JobView, key: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let id = job.id;
-        let paused = job.state == "paused";
-        let asking = job.state == "asking";
+        let paused = job.state == JobState::Paused;
+        let asking = job.state == JobState::Asking;
         let toggle = if paused {
             Button::new(("copy-queue-resume", key))
                 .ghost()
@@ -363,7 +363,11 @@ impl CopyQueue {
         reduce: bool,
         t: &theme::Tokens,
     ) -> impl IntoElement + use<> {
-        let fill = if job.state == "paused" { t.warning } else { t.primary };
+        let fill = if job.state == JobState::Paused {
+            t.warning
+        } else {
+            t.primary
+        };
         row_start()
             .id(("copy-queue-progress", key))
             .role(Role::ProgressIndicator)
@@ -516,7 +520,7 @@ impl CopyQueue {
         let status = SharedString::from(status_line(job));
         let from_to = t!("From {from} to {to}", from = job_from(job), to = job.dest);
 
-        let head_icon = icon(if job.kind == "move" {
+        let head_icon = icon(if job.kind == JobKind::Move {
             IconName::FolderInput
         } else {
             IconName::Copy
@@ -530,7 +534,7 @@ impl CopyQueue {
 
         let buttons = (!over).then(|| Self::job_buttons(job, key, cx));
 
-        let done_mark = (over && job.state == "done" && job.errors.is_empty()).then(|| {
+        let done_mark = (over && job.state == JobState::Done && job.errors.is_empty()).then(|| {
             icon(IconName::CircleCheck)
                 .size_4()
                 .mt(space(0.5))
@@ -561,7 +565,7 @@ impl CopyQueue {
                 .child(isolate(current))
         });
 
-        let question = (job.state == "asking")
+        let question = (job.state == JobState::Asking)
             .then(|| job.conflict.clone())
             .flatten()
             .map(|conflict| self.question(id, &conflict, &t, cx));
@@ -745,7 +749,7 @@ impl Render for CopyQueue {
         }
         let t = theme::tokens(cx).clone();
         let running: Vec<&JobView> = self.jobs.iter().filter(|j| !finished(j)).collect();
-        let asking = running.iter().any(|j| j.state == "asking");
+        let asking = running.iter().any(|j| j.state == JobState::Asking);
 
         if !self.open {
             if running.is_empty() {

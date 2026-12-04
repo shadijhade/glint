@@ -5,7 +5,7 @@
 
 use crate::platform::window_state::ProgressState;
 use crate::t;
-use glint_core::queue::JobView;
+use glint_core::queue::{JobKind, JobState, JobView};
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::num::saturating_u64;
 use glint_model::paths::{base_name, parent_path};
@@ -13,7 +13,7 @@ use gpui_kit::SharedString;
 
 /// `finished(job)`: done, cancelled or failed.
 pub fn finished(job: &JobView) -> bool {
-    matches!(job.state.as_str(), "done" | "cancelled" | "failed")
+    job.state.finished()
 }
 
 /// A count of files as the `usize` the formatters take (a count can't really pass `usize`).
@@ -22,19 +22,17 @@ pub fn count(n: u64) -> usize {
 }
 
 /// `STATES[job.state]`: the state in words.
-pub fn state_text(state: &str) -> SharedString {
+pub fn state_text(state: JobState) -> SharedString {
     match state {
-        "waiting" => t!("Waiting its turn"),
-        "planning" => t!("Looking at what's to copy…"),
-        "copying" => t!("Copying"),
-        "checking" => t!("Checking the copy"),
-        "paused" => t!("Paused"),
-        "asking" => t!("Asks you"),
-        "done" => t!("Done"),
-        "cancelled" => t!("Cancelled"),
-        "failed" => t!("Failed"),
-        // A state core adds later shows as it is rather than as nothing.
-        other => SharedString::from(other.to_string()),
+        JobState::Waiting => t!("Waiting its turn"),
+        JobState::Planning => t!("Looking at what's to copy…"),
+        JobState::Copying => t!("Copying"),
+        JobState::Checking => t!("Checking the copy"),
+        JobState::Paused => t!("Paused"),
+        JobState::Asking => t!("Asks you"),
+        JobState::Done => t!("Done"),
+        JobState::Cancelled => t!("Cancelled"),
+        JobState::Failed => t!("Failed"),
     }
 }
 
@@ -73,7 +71,7 @@ pub fn took(job: &JobView) -> String {
 
 /// The status line under a job's title: how far it is, or how it ended.
 pub fn status_line(job: &JobView) -> String {
-    let state = state_text(&job.state);
+    let state = state_text(job.state);
     if finished(job) {
         let mut line = t!(
             "{state}: {files} ({size})",
@@ -121,7 +119,7 @@ pub fn status_line(job: &JobView) -> String {
             .to_string(),
         );
     }
-    if job.speed > 0.0 && job.state == "copying" {
+    if job.speed > 0.0 && job.state == JobState::Copying {
         parts.push(t!("{speed}/s", speed = format_size(saturating_u64(job.speed))).to_string());
         // No " · " is left dangling when no time is known yet.
         let left = left(job);
@@ -139,7 +137,7 @@ pub fn job_title(job: &JobView) -> String {
         many => plural(many.len(), "item"),
     };
     let over = finished(job);
-    let verb = match (over, job.kind == "move") {
+    let verb = match (over, job.kind == JobKind::Move) {
         (true, true) => t!("Moved"),
         (true, false) => t!("Copied"),
         (false, true) => t!("Moving"),
@@ -173,7 +171,7 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
     let done: u64 = running.iter().map(|j| j.bytes_done).sum();
     let state = if running.is_empty() {
         ProgressState::None
-    } else if running.iter().all(|j| j.state == "paused") {
+    } else if running.iter().all(|j| j.state == JobState::Paused) {
         ProgressState::Paused
     } else if total > 0 {
         ProgressState::Normal

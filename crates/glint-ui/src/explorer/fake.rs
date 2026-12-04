@@ -102,7 +102,7 @@ struct State {
     link_kind: Option<glint_core::links::Kind>,
     new_kinds: Vec<NewKind>,
     ops: Vec<FileOp>,
-    queued: Vec<(QueueKind, Vec<String>, String, bool)>,
+    queued: Vec<(JobKind, Vec<String>, String, bool)>,
     queue_error: Option<String>,
     ejected: Vec<String>,
     fail: Option<String>,
@@ -508,7 +508,7 @@ impl FakeDisk {
     }
 
     /// Every job added to the copy queue: kind, sources, destination, verify.
-    pub fn queued(&self) -> Vec<(QueueKind, Vec<String>, String, bool)> {
+    pub fn queued(&self) -> Vec<(JobKind, Vec<String>, String, bool)> {
         self.state.borrow().queued.clone()
     }
 
@@ -1267,7 +1267,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn queue_add(&self, kind: QueueKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
