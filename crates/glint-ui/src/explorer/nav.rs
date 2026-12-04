@@ -9,8 +9,7 @@
 use super::model::Explorer;
 use super::tab::Rereading;
 use super::types::{
-    Engine, ExplorerEvent, FailureKind, FindRun, ListFailure, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice,
-    TabId,
+    Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
 use crate::startup::ReadingNote;
 use glint_model::archives::needs_password;
@@ -160,20 +159,20 @@ pub(super) enum Landed {
     /// The folder opened.
     Opened,
     /// It couldn't be listed: the message says why.
-    Failed(FailureKind, String),
+    Failed(ListKind, String),
     /// A newer navigation in the tab won, or the tab was closed meanwhile.
     Superseded,
 }
 
 /// What happens next to a failed navigation, decided by its kind and message (see `navigate`).
 pub(super) fn failure_notice(
-    kind: FailureKind,
+    kind: ListKind,
     message: &str,
     target: &str,
     tab: TabId,
     select: Option<&Vec<String>>,
 ) -> Option<Notice> {
-    if kind == FailureKind::Cancelled {
+    if kind == ListKind::Cancelled {
         // Stopped reading an archive: nothing to report.
         return None;
     }
@@ -308,12 +307,12 @@ struct Arrival {
 
 /// Listed from the index or not at all, the folder is one Windows keeps closed; a refresh keeps what Get access
 /// found out.
-fn closed_off(denied: Option<&ListFailure>, listing: Option<&Listed>) -> Option<NoAccess> {
+fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<NoAccess> {
     match (denied, listing) {
         (Some(d), _) => Some(NoAccess {
             remote: d.remote,
             share: match d.kind {
-                FailureKind::Share(trouble) => Some(trouble),
+                ListKind::Share(trouble) => Some(trouble),
                 _ => None,
             },
             ..Default::default()
@@ -501,7 +500,7 @@ impl Explorer {
     fn finish_navigation(
         &mut self,
         nav: &Navigation<'_>,
-        outcome: Option<Result<Listed, ListFailure>>,
+        outcome: Option<Result<Listed, ListError>>,
         cx: &mut Context<Self>,
     ) -> Landed {
         let Navigation {
@@ -516,7 +515,7 @@ impl Explorer {
             Some(Ok(listing)) => (Some(listing), None),
             // A folder Windows keeps this account out of opens all the same, and so does a share Windows won't open
             // for a reason the folder view can help with.
-            Some(Err(failure)) if matches!(failure.kind, FailureKind::Denied | FailureKind::Share(_)) => {
+            Some(Err(failure)) if matches!(failure.kind, ListKind::Denied | ListKind::Share(_)) => {
                 (None, Some(failure))
             }
             Some(Err(failure)) => return self.navigation_failed(id, seq, target, options, failure, cx),
@@ -535,7 +534,7 @@ impl Explorer {
         seq: u64,
         target: &str,
         options: &NavOptions,
-        failure: ListFailure,
+        failure: ListError,
         cx: &mut Context<Self>,
     ) -> Landed {
         if self.tabs.get(&id).is_none_or(|t| t.nav.seq != seq) {
@@ -567,7 +566,7 @@ impl Explorer {
         seq: u64,
         options: &NavOptions,
         listing: Option<Listed>,
-        denied: Option<&ListFailure>,
+        denied: Option<&ListError>,
         cx: &mut Context<Self>,
     ) -> Option<Arrival> {
         let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
@@ -1233,12 +1232,12 @@ impl Explorer {
 ///
 /// # Errors
 ///
-/// The [`ListFailure`] of reading the folder, when no listing read ahead can be used.
+/// The [`ListError`] of reading the folder, when no listing read ahead can be used.
 async fn read_folder(
     source: &dyn super::source::Source,
     target: &str,
     claim: Option<Claim>,
-) -> Result<Listed, ListFailure> {
+) -> Result<Listed, ListError> {
     if let Some(claim) = claim {
         let (stamp, listed) = match claim {
             Claim::Ready(stamp, listed) => (stamp, listed),
@@ -1363,15 +1362,9 @@ mod tests {
     #[test]
     fn failures_are_told_by_their_kind_and_message() {
         let select = None;
-        let other = FailureKind::Other;
+        let other = ListKind::Other;
         assert_eq!(
-            failure_notice(
-                FailureKind::Cancelled,
-                "cancelled",
-                "C:\\a.zip",
-                TabId(1),
-                select.as_ref()
-            ),
+            failure_notice(ListKind::Cancelled, "cancelled", "C:\\a.zip", TabId(1), select.as_ref()),
             None
         );
         assert!(matches!(

@@ -4,7 +4,7 @@
 use crate::archive;
 use crate::cancel::Cancellable;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::remote::smb::Refusal;
+use crate::remote::smb::{Refusal, Trouble};
 #[cfg(test)]
 use std::cmp::Ordering;
 use std::io::{self, Read};
@@ -82,12 +82,10 @@ pub fn ms_since(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
 }
 
-/// Why a folder couldn't be listed. "denied": Windows doesn't let this user open it (the UI says so
-/// in the tab, with Get access unless it's on another computer); "cancelled": reading the archive it's
-/// in was stopped; anything else is said in words.
-#[derive(Debug)]
+/// Why a folder couldn't be listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListError {
-    pub kind: &'static str,
+    pub kind: ListKind,
     pub message: String,
     /// The folder as asked for, made absolute.
     pub path: String,
@@ -95,11 +93,25 @@ pub struct ListError {
     pub remote: bool,
 }
 
+/// What a listing's failure calls for. Anything else is said in its message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListKind {
+    /// Windows doesn't let this account open the folder: the tab says so, with Get access unless it's on another
+    /// computer.
+    Denied,
+    /// A share's trouble the folder view helps with (signing in, waking its server: remote/smb.rs).
+    Share(Trouble),
+    /// Reading the archive it's in was stopped, which says nothing.
+    Cancelled,
+    Other,
+}
+
 impl ListError {
-    fn other(path: &str, message: String) -> ListError {
+    /// A failure that is only words.
+    pub fn other(path: &str, message: impl Into<String>) -> ListError {
         ListError {
-            kind: "other",
-            message,
+            kind: ListKind::Other,
+            message: message.into(),
             path: path.to_string(),
             remote: false,
         }
@@ -108,7 +120,11 @@ impl ListError {
     /// For an error that can mean the reading of an archive was stopped.
     fn of(path: &str, error: &impl Cancellable) -> ListError {
         ListError {
-            kind: if error.is_cancelled() { "cancelled" } else { "other" },
+            kind: if error.is_cancelled() {
+                ListKind::Cancelled
+            } else {
+                ListKind::Other
+            },
             ..ListError::other(path, error.to_string())
         }
     }
@@ -206,7 +222,7 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
         let mut entries = shares(server).map_err(|e| match refused_share(&path, &e) {
             Some(refused) => refused,
             None => ListError {
-                kind: "other",
+                kind: ListKind::Other,
                 message: format!("Glint couldn't list the shares on {server}: {e}"),
                 path: path.clone(),
                 remote: true,
@@ -239,7 +255,7 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
                 return Err(refused);
             } else {
                 return Err(ListError {
-                    kind: "denied",
+                    kind: ListKind::Denied,
                     message: describe(&e),
                     remote,
                     path,
@@ -273,10 +289,10 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
     })
 }
 
-/// A share's (or a server's) refusal as a listing's error: the trouble's word for the folder view, and why.
+/// A share's (or a server's) refusal as a listing's error: the trouble for the folder view, and why.
 fn share_error(path: &str, refusal: Refusal) -> ListError {
     ListError {
-        kind: refusal.trouble.map_or("other", |t| t.kind()),
+        kind: refusal.trouble.map_or(ListKind::Other, ListKind::Share),
         message: refusal.message,
         path: path.to_string(),
         remote: true,
@@ -1961,7 +1977,7 @@ mod tests {
         );
         // A folder that isn't there is an error that says so.
         let missing = read_listing(&dir.join("missing").to_string_lossy());
-        assert!(matches!(missing, Err(ref e) if e.kind == "other" && !e.message.is_empty()));
+        assert!(matches!(missing, Err(ref e) if e.kind == ListKind::Other && !e.message.is_empty()));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

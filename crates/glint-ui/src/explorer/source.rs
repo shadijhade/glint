@@ -10,7 +10,7 @@ use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress,
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, ItemResult, MoveItem, NewKind, Performed, QueueKind};
-use super::types::{Drive, FailureKind, KnownFolder, KnownId, ListFailure, Listed};
+use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
@@ -55,7 +55,7 @@ pub enum Effect {
 /// Everything the explorer reads from or tells to the outside world.
 pub trait Source {
     /// A folder (or archive, remote, Recycle Bin, Recent, Gallery) listed and decoded. Never called for This PC.
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListFailure>>;
+    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>>;
     /// The folder's own last-write time in ms: a prefetched listing is good while it's the same.
     fn stamp(&self, path: &str) -> Fut<Option<f64>>;
     /// The drives and WSL distributions.
@@ -280,28 +280,16 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
 }
 
 impl Source for CoreSource {
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListFailure>> {
+    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>> {
         let path = path.to_string();
         let job = async move {
             // Read and made into rows on one blocking thread: one trip there and back.
-            glint_core::fsx::list_folder(path, shape)
-                .await
-                .map_err(|e| ListFailure {
-                    kind: match e.kind {
-                        "denied" => FailureKind::Denied,
-                        "cancelled" => FailureKind::Cancelled,
-                        other => glint_core::remote::smb::Trouble::from_kind(other)
-                            .map_or(FailureKind::Other, FailureKind::Share),
-                    },
-                    message: e.message,
-                    path: e.path,
-                    remote: e.remote,
-                })
+            glint_core::fsx::list_folder(path, shape).await
         };
         let running = core_bridge::run(job);
         Box::pin(async move {
             // Two layers: the core task may panic (outer Err), the folder may not list (inner Err).
-            running.await.unwrap_or_else(|e| Err(ListFailure::other("", e)))
+            running.await.unwrap_or_else(|e| Err(ListError::other("", e)))
         })
     }
 

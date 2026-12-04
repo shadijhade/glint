@@ -185,39 +185,8 @@ pub fn tab_name(path: &str, drives: &[Drive]) -> String {
 
 // ---- Listings --------------------------------------------------------------------------------------------
 
-/// Why a folder couldn't be listed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ListFailure {
-    pub kind: FailureKind,
-    pub message: String,
-    /// The folder as asked for, made absolute.
-    pub path: String,
-    /// On another computer, which decides who may open it.
-    pub remote: bool,
-}
-
-impl ListFailure {
-    /// A failure that is only words.
-    pub fn other(path: &str, message: impl Into<String>) -> Self {
-        ListFailure {
-            kind: FailureKind::Other,
-            message: message.into(),
-            path: path.to_string(),
-            remote: false,
-        }
-    }
-}
-
-/// "denied": Windows doesn't let this account open the folder; a share's trouble the folder view helps with (signing in,
-/// waking its server: glint-core's remote/smb.rs); "cancelled": reading the archive it's in was stopped, which says
-/// nothing; anything else is said in the message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FailureKind {
-    Denied,
-    Share(glint_core::remote::smb::Trouble),
-    Cancelled,
-    Other,
-}
+/// Why a folder couldn't be listed, as glint-core says it.
+pub use glint_core::fsx::{ListError, ListKind};
 
 /// A folder's contents as the engine read them, decoded: what a tab shows (the entries are shared rather than copied,
 /// since views, rows and prefetches all hold them).

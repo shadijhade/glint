@@ -1165,7 +1165,7 @@ async fn held_and_stopped(
 }
 
 impl Source for FakeDisk {
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListFailure>> {
+    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
@@ -1178,14 +1178,14 @@ impl Source for FakeDisk {
             match state.folders.get(&key(&path)) {
                 Some(Folder {
                     trouble: Some(trouble), ..
-                }) => Err(ListFailure {
-                    kind: FailureKind::Share(*trouble),
-                    message: trouble.kind().into(),
+                }) => Err(ListError {
+                    kind: ListKind::Share(*trouble),
+                    message: format!("{trouble:?}"),
                     path: path.clone(),
                     remote: true,
                 }),
-                Some(folder) if folder.denied => Err(ListFailure {
-                    kind: FailureKind::Denied,
+                Some(folder) if folder.denied => Err(ListError {
+                    kind: ListKind::Denied,
                     message: "Access is denied".into(),
                     path: path.clone(),
                     remote: false,
@@ -1197,7 +1197,7 @@ impl Source for FakeDisk {
                     archive: folder.archive.clone(),
                     from_index: folder.from_index,
                 }),
-                None => Err(ListFailure::other(&path, "The system cannot find the path specified")),
+                None => Err(ListError::other(&path, "The system cannot find the path specified")),
             }
         })
     }

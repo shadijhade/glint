@@ -43,7 +43,7 @@ use crate::components::file_list::drop_path;
 use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
 use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
-use crate::explorer::{CoreSource, Explorer, Fut, ListFailure, Listed, NavOptions, Source, Tab, ViewMode, explorer};
+use crate::explorer::{CoreSource, Explorer, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{aware, drops, i18n, state, t, theme};
@@ -61,7 +61,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// How a folder is listed: glint-core's in the app, a fake disk's in tests.
-pub type Lister = Rc<dyn Fn(&str) -> Fut<Result<Listed, ListFailure>>>;
+pub type Lister = Rc<dyn Fn(&str) -> Fut<Result<Listed, ListError>>>;
 
 /// The parent column's width (`w-56`) and the next column's (`w-64`), in rems.
 const PARENT_WIDTH: f32 = 14.;
@@ -190,7 +190,7 @@ impl ColumnsView {
                 Rc::new(move |path: &str| source.list(path))
             }
             None => Rc::new(|path: &str| {
-                let failure = ListFailure::other(path, "Glint's engine isn't running");
+                let failure = ListError::other(path, "Glint's engine isn't running");
                 Box::pin(async move { Err(failure) })
             }),
         };

@@ -225,7 +225,7 @@ Asked for after 0.18.1: SMB in **Add a connection** without Windows' mapped driv
 Windows' own client has limits that differ from one Windows version to the next. Glint carries on where it stops,
 on any of them and without changing Windows' settings (glint-core `remote/smb.rs`):
 
-- **Why, said plainly** (`smb::Trouble`, carried to the tab as `FailureKind::Share` and `NoAccess::share`): Windows'
+- **Why, said plainly** (`smb::Trouble`, carried to the tab as `ListKind::Share` and `NoAccess::share`): Windows'
   answers for a share (logon failure, access denied, locked, disabled, expired, another account, guest blocked
   `1272`/`0xC05D0002`/`0xC05D0003`, no signing `0xC000A000`, no answer) become a folder page with what fits, instead of
   a notice. The words for guests and signing follow the Windows version (24H2 and later, or an edition that refuses

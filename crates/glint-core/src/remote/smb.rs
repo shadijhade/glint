@@ -111,43 +111,6 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    const ALL: [Trouble; 11] = [
-        Trouble::SignIn,
-        Trouble::WrongPassword,
-        Trouble::NotAllowed,
-        Trouble::Locked,
-        Trouble::Disabled,
-        Trouble::Expired,
-        Trouble::OtherAccount,
-        Trouble::GuestOnly,
-        Trouble::Unsigned,
-        Trouble::Asleep { wakeable: false },
-        Trouble::Asleep { wakeable: true },
-    ];
-
-    /// Its word in a listing's error (`ListError::kind`), which the app reads back with [`Trouble::from_kind`].
-    #[must_use]
-    pub fn kind(self) -> &'static str {
-        match self {
-            Trouble::SignIn => "share-sign-in",
-            Trouble::WrongPassword => "share-wrong-password",
-            Trouble::NotAllowed => "share-not-allowed",
-            Trouble::Locked => "share-locked",
-            Trouble::Disabled => "share-disabled",
-            Trouble::Expired => "share-expired",
-            Trouble::OtherAccount => "share-other-account",
-            Trouble::GuestOnly => "share-guest-only",
-            Trouble::Unsigned => "share-unsigned",
-            Trouble::Asleep { wakeable: false } => "share-asleep",
-            Trouble::Asleep { wakeable: true } => "share-asleep-wakeable",
-        }
-    }
-
-    #[must_use]
-    pub fn from_kind(kind: &str) -> Option<Trouble> {
-        Self::ALL.iter().copied().find(|t| t.kind() == kind)
-    }
-
     /// About the account tried: what was tried isn't tried again until it changes.
     fn about_account(self) -> bool {
         matches!(
@@ -1043,14 +1006,6 @@ mod tests {
         for neither in [0, 2, 3, 53, 67, 1222] {
             assert_eq!(trouble_of(neither), None, "{neither}");
         }
-        for trouble in Trouble::ALL {
-            assert_eq!(
-                Trouble::from_kind(trouble.kind()),
-                Some(trouble),
-                "{trouble:?} survives the trip to the app"
-            );
-        }
-        assert_eq!(Trouble::from_kind("denied"), None);
         let said = refusal(r"\\nas\photos", 1272);
         assert_eq!(said.trouble, Some(Trouble::GuestOnly));
         assert_eq!(
