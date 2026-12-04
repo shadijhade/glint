@@ -417,7 +417,7 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
 /// callback runs on the UI thread.
 fn listen(modifiers: u32, key: u32) -> Option<Listener> {
     let (tx, rx) = std::sync::mpsc::channel();
-    let thread = std::thread::spawn(move || {
+    let thread = glint_core::named_thread("glint-shortcut", move || {
         // SAFETY: RegisterHotKey/GetMessageW/UnregisterHotKey all act on this thread's own queue; the MSG is
         // a local the loop owns.
         unsafe {

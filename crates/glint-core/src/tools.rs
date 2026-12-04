@@ -1301,7 +1301,7 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
     let done = Arc::new(AtomicBool::new(false));
     {
         let (heard, done, installs, id) = (heard.clone(), done.clone(), installs.clone(), id.to_string());
-        std::thread::spawn(move || {
+        crate::named_thread("install-watch", move || {
             while !done.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_secs(2));
                 if heard.lock().unwrap_or_else(PoisonError::into_inner).elapsed() > STALLED {

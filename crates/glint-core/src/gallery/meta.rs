@@ -292,7 +292,7 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
         return;
     }
     *SNAPSHOT.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(snapshot));
-    std::thread::spawn(move || {
+    crate::named_thread("gallery-save", move || {
         loop {
             std::thread::sleep(DEBOUNCE);
             SAVE_WANTED.store(false, Ordering::SeqCst);

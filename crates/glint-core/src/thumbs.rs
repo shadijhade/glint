@@ -485,7 +485,7 @@ impl Thumbs {
     /// first thumbnails don't wait for the shell to load its thumbnail cache: about 50 ms, once.
     pub fn warm_up(&self) {
         let shared = self.0.clone();
-        std::thread::spawn(move || {
+        crate::named_thread("thumbs-warm-up", move || {
             std::thread::sleep(std::time::Duration::from_secs(1));
             start(&shared);
         });

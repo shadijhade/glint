@@ -595,7 +595,7 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
     let mut stderr = child.stderr.take().ok_or(Error::NoErrors)?;
     let pid = slot.replace(child);
 
-    let stderr_reader = thread::spawn(move || {
+    let stderr_reader = crate::named_thread("fd-stderr", move || {
         let mut text = String::new();
         let _ = stderr.read_to_string(&mut text);
         text
@@ -854,7 +854,7 @@ pub fn find_files(
     let (_, wanted_marks) = fd_side(&query);
     let run = state.finds.start(&lane);
     let finds = state.finds.clone();
-    thread::spawn(move || {
+    crate::named_thread("find", move || {
         // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
         // on its pipe, so it's asked here.
         let index_reads = service_reads(&terms, &filters);

@@ -372,7 +372,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
         .stderr(Stdio::null());
     let Ok(mut child) = command.spawn() else { return false };
     let mut stdout = child.stdout.take();
-    let reader = std::thread::spawn(move || {
+    let reader = crate::named_thread("difftastic-out", move || {
         let mut out = Vec::new();
         if let Some(stdout) = stdout.as_mut() {
             let _ = stdout.take(DIFFTASTIC_OUTPUT as u64 + 1).read_to_end(&mut out);

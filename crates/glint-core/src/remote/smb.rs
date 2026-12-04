@@ -573,7 +573,7 @@ fn resolve(server: &str) -> Vec<SocketAddr> {
     }
     let (tx, rx) = mpsc::channel();
     let name = server.to_string();
-    std::thread::spawn(move || {
+    crate::named_thread("smb-resolve", move || {
         let found: Vec<SocketAddr> = (name.as_str(), 445)
             .to_socket_addrs()
             .map(Iterator::collect)
@@ -720,7 +720,7 @@ pub fn opened(path: &str) {
     if !lock(&LEARNED).insert(server.clone()) {
         return;
     }
-    std::thread::spawn(move || learn(&server));
+    crate::named_thread("smb-learn", move || learn(&server));
 }
 
 /// Notes `server`'s IPv4 address and, when it's on this PC's network, its network card: only once Glint has seen
@@ -908,7 +908,7 @@ fn probe(targets: &[IpAddr], wait: Duration) -> bool {
     for ip in targets.iter().take(3) {
         for port in [445, 139] {
             let (tx, address) = (tx.clone(), SocketAddr::new(*ip, port));
-            std::thread::spawn(move || {
+            crate::named_thread("smb-probe", move || {
                 let _ = tx.send(TcpStream::connect_timeout(&address, wait).is_ok());
             });
         }

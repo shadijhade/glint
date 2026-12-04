@@ -189,7 +189,7 @@ pub fn listing(started: Instant) -> fsx::Listing {
     });
     entries.sort_by_key(|e| std::cmp::Reverse(e.modified));
     if !unread.is_empty() && !DATING.swap(true, Ordering::SeqCst) {
-        std::thread::spawn(move || date(&unread));
+        crate::named_thread("gallery-dates", move || date(&unread));
     }
     fsx::Listing::Items {
         location: PLACE.into(),

@@ -873,7 +873,7 @@ impl Reader {
             return Err(io::Error::other("Couldn't talk to the document reader."));
         };
         let (tx, answers) = mpsc::channel();
-        std::thread::spawn(move || {
+        crate::named_thread("doc-reader", move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                 if tx.send(line).is_err() {
                     break;

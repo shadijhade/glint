@@ -415,7 +415,7 @@ fn ui_ready() {
         register_class();
     }
     WATCHDOG.call_once(|| {
-        std::thread::spawn(move || watchdog(thread));
+        glint_core::named_thread("glint-preview-watchdog", move || watchdog(thread));
     });
 }
 

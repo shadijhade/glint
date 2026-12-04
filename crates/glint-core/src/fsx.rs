@@ -1304,7 +1304,7 @@ pub(crate) fn drives() -> Vec<Drive> {
     let (tx, rx) = mpsc::channel();
     for (index, &letter) in letters.iter().enumerate() {
         let tx = tx.clone();
-        std::thread::spawn(move || {
+        crate::named_thread("drive-info", move || {
             let _ = tx.send((index, drive_info(letter)));
         });
     }

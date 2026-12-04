@@ -438,7 +438,7 @@ fn roots_up(roots: &[String], check: impl Fn(&str) -> bool + Send + Sync + 'stat
     let mut asked = 0;
     for root in roots {
         let (tx, root, check) = (tx.clone(), root.clone(), check.clone());
-        let started = std::thread::Builder::new().spawn(move || {
+        let started = std::thread::Builder::new().name("marks-roots".into()).spawn(move || {
             let up = check(&root);
             let _ = tx.send((root, up));
         });

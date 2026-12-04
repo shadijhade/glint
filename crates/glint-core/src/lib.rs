@@ -190,6 +190,18 @@ pub(crate) fn through_temp(
     written
 }
 
+/// `std::thread::spawn` with a name: what `panics.log` and a debugger call the thread.
+///
+/// # Panics
+///
+/// When Windows can't start a thread, as `std::thread::spawn` does.
+pub fn named_thread<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> thread::JoinHandle<T> {
+    thread::Builder::new()
+        .name(name.into())
+        .spawn(work)
+        .expect("Windows starts a thread")
+}
+
 /// Started with Windows (Settings → Quick search): in the tray, the window not shown.
 pub static IN_TRAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

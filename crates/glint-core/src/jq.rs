@@ -232,7 +232,7 @@ struct Printed {
 /// run is ended then, with its job).
 fn values_of(pipe: impl Read + Send + 'static) -> mpsc::Receiver<Printed> {
     let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
+    crate::named_thread("jq-values", move || {
         let mut printed = Printed {
             values: b"[".to_vec(),
             count: 0,
@@ -263,7 +263,7 @@ fn values_of(pipe: impl Read + Send + 'static) -> mpsc::Receiver<Printed> {
 /// Reads all of a pipe on a thread, up to `cap` bytes (past that, the rest is drained unread).
 fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<String> {
     let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
+    crate::named_thread("jq-text", move || {
         let mut kept = Vec::new();
         let _ = (&mut pipe).take(cap as u64).read_to_end(&mut kept);
         let _ = std::io::copy(&mut pipe, &mut std::io::sink());
@@ -333,7 +333,7 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
     let values = values_of(child.stdout.take().expect("stdout is a pipe"));
     let message = text_of(child.stderr.take().expect("stderr is a pipe"), 16 << 10);
     let mut stdin = child.stdin.take().expect("stdin is a pipe");
-    std::thread::spawn(move || {
+    crate::named_thread("jq-stdin", move || {
         // Either way the pipe closes after, so the run sees the end of its input.
         let _ = if as_is {
             serde_json::to_vec(&Ask { path, format })

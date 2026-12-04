@@ -471,7 +471,7 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
     if crate::platform::secondary::is_secondary() {
         return;
     }
-    std::thread::spawn(move || {
+    glint_core::named_thread("glint-jump-list", move || {
         if let Err(error) = sync_jump_list(&pinned, &frequent) {
             glint_core::crash::note(format_args!("couldn't update the Jump List: {error}"));
         }

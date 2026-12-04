@@ -136,7 +136,7 @@ mod win {
             PostMessageW(Some(edit), WM_KEYUP, WPARAM(VK_RETURN.0 as usize), LPARAM(0xC000_0001))?;
             // Once the dialog has moved there, the name typed before (a Save As's) is back.
             let edit_handle = edit.0 as isize;
-            std::thread::spawn(move || {
+            crate::named_thread("dialog-name", move || {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 let edit = HWND(edit_handle as *mut _);
                 SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(kept.as_ptr() as isize)));
@@ -186,7 +186,7 @@ pub fn quick_jump(folder: &str) -> Result<bool, Error> {
 pub fn listen() {
     // SAFETY: the hot key is registered to this thread (no window), whose own queue the loop reads; `message` is a
     // local the call fills.
-    std::thread::spawn(|| unsafe {
+    crate::named_thread("dialog-hotkey", || unsafe {
         use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
         use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
         // Another app may have it: then there's no shortcut, and quick search still jumps dialogs.

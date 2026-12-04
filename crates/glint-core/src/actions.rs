@@ -475,14 +475,14 @@ pub fn run_tool(
     }
     let no_output = || ToolError::NoOutput(name.to_string());
     let mut stderr = child.stderr.take().ok_or_else(no_output)?;
-    let errors = std::thread::spawn(move || {
+    let errors = crate::named_thread("tool-stderr", move || {
         let mut bytes = Vec::new();
         let _ = stderr.read_to_end(&mut bytes);
         String::from_utf8_lossy(&bytes).into_owned()
     });
     let stdout = child.stdout.take().ok_or_else(no_output)?;
     let (lines_tx, lines_rx) = std::sync::mpsc::channel::<String>();
-    let reader = std::thread::spawn(move || {
+    let reader = crate::named_thread("tool-stdout", move || {
         for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
             if lines_tx
                 .send(String::from_utf8_lossy(&line).trim_end_matches('\r').to_string())

@@ -274,7 +274,7 @@ fn read_media(path: &str) -> Fut<Option<Media>> {
 fn reveal_in_file_explorer(path: &str) {
     let path = path.to_string();
     // Explorer is a separate process; starting it waits for nothing, but still not on the UI thread.
-    std::thread::spawn(move || {
+    glint_core::named_thread("glint-reveal", move || {
         let _ = std::process::Command::new("explorer.exe")
             .arg(format!("/select,{path}"))
             .spawn();

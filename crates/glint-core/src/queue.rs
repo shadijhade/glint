@@ -299,7 +299,7 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
         (start, id)
     };
     if start.0 {
-        std::thread::spawn(work);
+        crate::named_thread("queue", work);
     }
     tell(true);
     Ok(start.1)

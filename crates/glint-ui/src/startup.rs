@@ -317,7 +317,7 @@ fn start_background(cx: &mut App) {
     }
     cx.spawn(async move |cx| {
         cx.background_executor().timer(BACKGROUND_AFTER).await;
-        std::thread::spawn(move || {
+        glint_core::named_thread("glint-background", move || {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
             glint_core::dialogs::listen();

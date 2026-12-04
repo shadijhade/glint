@@ -173,10 +173,12 @@ fn start_housekeeping(app: &AppHandle) {
     // run from a target folder must not rewrite the registry entries of the installed copy.
     if !cfg!(debug_assertions) {
         let handle = app.clone();
-        std::thread::spawn(move || glint_core::verbs::repair(&handle));
+        glint_core::named_thread("glint-verbs", move || glint_core::verbs::repair(&handle));
     }
     // What earlier runs extracted from archives goes, except what's still on the clipboard.
-    std::thread::spawn(|| glint_core::archive::sweep(&glint_core::shell::clipboard_paths()));
+    glint_core::named_thread("glint-archive-sweep", || {
+        glint_core::archive::sweep(&glint_core::shell::clipboard_paths());
+    });
 }
 
 // ---- Main-thread jobs: the message-only window -------------------------------------------------

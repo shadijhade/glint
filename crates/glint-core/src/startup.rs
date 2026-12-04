@@ -30,7 +30,7 @@ fn hint_file() -> Option<PathBuf> {
 pub fn begin() {
     let _ = STARTED.set(Instant::now());
     let Some(file) = hint_file() else { return };
-    std::thread::spawn(move || {
+    crate::named_thread("warm-folders", move || {
         let Ok(bytes) = std::fs::read(file) else { return };
         let Ok(paths) = serde_json::from_slice::<Vec<String>>(&bytes) else {
             return;

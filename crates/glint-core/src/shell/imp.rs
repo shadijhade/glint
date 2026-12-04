@@ -83,7 +83,7 @@ fn visible_windows() -> HashSet<isize> {
 /// Waits on a Condvar first so quick operations (<100 ms) finish with zero sleep and no `EnumWindows` call.
 fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHandle<()> {
     let ours = visible_windows();
-    std::thread::spawn(move || {
+    crate::named_thread("shell-dialogs", move || {
         let (lock, wake) = &*done;
         let mut shown = ours.clone();
         let mut finished = lock.lock().unwrap_or_else(PoisonError::into_inner);
@@ -122,7 +122,7 @@ fn hwnd(owner: isize) -> HWND {
 pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
     // SAFETY: COM is initialized on this new thread and, once that has succeeded, uninitialized on it after `f`,
     // which is all else the thread does.
-    std::thread::spawn(move || unsafe {
+    crate::named_thread("shell-sta", move || unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
         let result = f();
         CoUninitialize();
