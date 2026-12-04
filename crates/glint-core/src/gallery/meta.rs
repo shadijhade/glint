@@ -204,7 +204,7 @@ fn old_geo_in(dir: &Path) -> PathBuf {
 ///
 /// When the temp file can't be written or swapped in for `file`.
 pub fn save_to(file: &Path, records: &Records) -> std::io::Result<()> {
-    crate::replace_contents(file, &encode(records))
+    crate::write_whole(file, &encode(records))
 }
 
 /// What `gallery-dates.json` held: path, size, modified, taken.

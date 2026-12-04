@@ -220,7 +220,7 @@ pub fn store(file: &Path, placement: &Placement) {
         return;
     };
     let _ = std::fs::create_dir_all(folder);
-    let _ = glint_core::replace_contents(file, &json);
+    let _ = glint_core::write_whole(file, &json);
 }
 
 /// Where the place is kept: `window.json` in the local data folder.
