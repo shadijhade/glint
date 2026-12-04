@@ -8,11 +8,18 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// What a column's cells read as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColumnKind {
+    Number,
+    Boolean,
+    Text,
+}
+
 #[derive(Clone, Debug)]
 pub struct TableColumn {
     pub name: String,
-    /** "number", "boolean", or "text". */
-    pub kind: String,
+    pub kind: ColumnKind,
 }
 
 #[derive(Clone, Debug)]
@@ -82,7 +89,7 @@ fn parse_dsv_line(line: &str, delim: char) -> Vec<String> {
     out
 }
 
-fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
+fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> ColumnKind {
     let mut seen = 0usize;
     let mut all_num = true;
     let mut all_bool = true;
@@ -101,13 +108,13 @@ fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
         }
     }
     if seen == 0 {
-        "text".into()
+        ColumnKind::Text
     } else if all_bool {
-        "boolean".into()
+        ColumnKind::Boolean
     } else if all_num {
-        "number".into()
+        ColumnKind::Number
     } else {
-        "text".into()
+        ColumnKind::Text
     }
 }
 
@@ -277,9 +284,9 @@ mod tests {
         let preview = parse_tabular_file(&csv, 65536).unwrap();
         assert_eq!(preview.format, "CSV");
         assert_eq!(preview.columns.len(), 3);
-        assert_eq!(preview.columns[0].kind, "text");
-        assert_eq!(preview.columns[1].kind, "number");
-        assert_eq!(preview.columns[2].kind, "boolean");
+        assert_eq!(preview.columns[0].kind, ColumnKind::Text);
+        assert_eq!(preview.columns[1].kind, ColumnKind::Number);
+        assert_eq!(preview.columns[2].kind, ColumnKind::Boolean);
         assert_eq!(preview.rows.len(), 2);
 
         let _ = std::fs::remove_dir_all(&dir);

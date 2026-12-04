@@ -427,17 +427,17 @@ impl Render for SheetPreview {
 mod tests {
     use super::*;
     use crate::testing;
-    use glint_core::data_lens::{TableColumn, TablePreview};
+    use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
 
-    fn columns(list: &[(&str, &str)]) -> Vec<TableColumn> {
+    fn columns(list: &[(&str, ColumnKind)]) -> Vec<TableColumn> {
         list.iter()
             .map(|(name, kind)| TableColumn {
                 name: (*name).into(),
-                kind: (*kind).into(),
+                kind: *kind,
             })
             .collect()
     }
@@ -482,14 +482,18 @@ mod tests {
                 sheet_of(
                     &names,
                     0,
-                    columns(&[("item", "text"), ("qty", "number"), ("paid", "boolean")]),
+                    columns(&[
+                        ("item", ColumnKind::Text),
+                        ("qty", ColumnKind::Number),
+                        ("paid", ColumnKind::Boolean),
+                    ]),
                     cells(&[&["pen", "10", "true"], &["book", "2", "false"], &["قلم", "300", "true"]]),
                 )
             } else {
                 sheet_of(
                     &names,
                     1,
-                    columns(&[("البند", "text"), ("الكمية", "number")]),
+                    columns(&[("البند", ColumnKind::Text), ("الكمية", ColumnKind::Number)]),
                     cells(&[&["دفتر", "5"], &["حقيبة", "9"]]),
                 )
             };

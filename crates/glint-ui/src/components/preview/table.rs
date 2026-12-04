@@ -3,7 +3,7 @@
 
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::data_lens::TablePreview;
+use glint_core::data_lens::{ColumnKind, TablePreview};
 use std::sync::Arc;
 
 /// `Number(text)`: the number a cell reads as, with `Number("")` being zero as in JavaScript.
@@ -23,7 +23,7 @@ pub(super) fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize,
         .filter(|&i| q.is_empty() || table.rows[i].iter().any(|cell| cell.to_lowercase().contains(&q)))
         .collect();
     if let Some((column, descending)) = sort {
-        let numeric = table.columns.get(column).is_some_and(|c| c.kind == "number");
+        let numeric = table.columns.get(column).is_some_and(|c| c.kind == ColumnKind::Number);
         let cell = |row: usize| table.rows[row].get(column).map_or("", String::as_str);
         rows.sort_by(|&a, &b| {
             let ordering = match (numeric, js_number(cell(a)), js_number(cell(b))) {
@@ -108,7 +108,7 @@ impl TableDelegate for Grid {
             .width(self.widths.get(ix - 1).copied().unwrap_or(px(120.)))
             .movable(false)
             .sortable()
-            .when(column.kind == "number", Column::text_right)
+            .when(column.kind == ColumnKind::Number, Column::text_right)
     }
 
     fn perform_sort(
@@ -138,10 +138,10 @@ impl TableDelegate for Grid {
                 .into_any_element();
         }
         let column = &self.table.columns[ix - 1];
-        let (glyph, tone) = match column.kind.as_str() {
-            "number" => (IconName::Hash, theme::tailwind("amber-500")),
-            "boolean" => (IconName::ToggleLeft, theme::tailwind("emerald-500")),
-            _ => (IconName::Type, theme::tailwind("sky-500")),
+        let (glyph, tone) = match column.kind {
+            ColumnKind::Number => (IconName::Hash, theme::tailwind("amber-500")),
+            ColumnKind::Boolean => (IconName::ToggleLeft, theme::tailwind("emerald-500")),
+            ColumnKind::Text => (IconName::Type, theme::tailwind("sky-500")),
         };
         let title: SharedString = column.name.clone().into();
         row_start()
@@ -182,11 +182,10 @@ impl TableDelegate for Grid {
                 .into_any_element();
         }
         let value = self.cell(row, ix - 1).to_string();
-        let kind = self.table.columns[ix - 1].kind.as_str();
-        let tone = match kind {
-            "number" => Some(theme::tailwind(if t.dark { "amber-400" } else { "amber-700" })),
-            "boolean" => Some(theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" })),
-            _ => None,
+        let tone = match self.table.columns[ix - 1].kind {
+            ColumnKind::Number => Some(theme::tailwind(if t.dark { "amber-400" } else { "amber-700" })),
+            ColumnKind::Boolean => Some(theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" })),
+            ColumnKind::Text => None,
         };
         div()
             .w_full()

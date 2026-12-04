@@ -3,7 +3,7 @@
 //! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. Searching inside documents loads
 //! a workbook whole (doctext.rs), as typed cells.
 
-use crate::data_lens::{TableColumn, TablePreview};
+use crate::data_lens::{ColumnKind, TableColumn, TablePreview};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use calamine::{
     Data, DataRef, Dimensions, ExcelDateTime, Ods, OdsError, Reader, SheetVisible, Xls, XlsError, Xlsb, XlsbError,
@@ -331,7 +331,7 @@ impl Grid {
             .enumerate()
             .map(|(c, name)| TableColumn {
                 name,
-                kind: kind_name(kind_of(rows.iter().map(|r| &r[c]))).into(),
+                kind: column_kind(kind_of(rows.iter().map(|r| &r[c]))),
             })
             .collect();
         let shown = rows.len();
@@ -349,11 +349,11 @@ impl Grid {
     }
 }
 
-pub(crate) fn kind_name(kind: Kind) -> &'static str {
+fn column_kind(kind: Kind) -> ColumnKind {
     match kind {
-        Kind::Number => "number",
-        Kind::Boolean => "boolean",
-        _ => "text",
+        Kind::Number => ColumnKind::Number,
+        Kind::Boolean => ColumnKind::Boolean,
+        _ => ColumnKind::Text,
     }
 }
 
@@ -585,9 +585,9 @@ mod tests {
             table
                 .columns
                 .iter()
-                .map(|c| (c.name.as_str(), c.kind.as_str()))
+                .map(|c| (c.name.as_str(), c.kind))
                 .collect::<Vec<_>>(),
-            [("Name", "text"), ("Size", "number")]
+            [("Name", ColumnKind::Text), ("Size", ColumnKind::Number)]
         );
         assert_eq!(table.rows, [["a.txt", "12"], ["b.png", "3.5"]]);
         assert!(!table.truncated);

@@ -1616,7 +1616,7 @@ mod tests {
     use super::*;
     use crate::components::settings::{Backend, tests::Fake};
     use crate::testing;
-    use glint_core::data_lens::TableColumn;
+    use glint_core::data_lens::{ColumnKind, TableColumn};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1692,7 +1692,7 @@ mod tests {
         Err("not a table".to_string())
     }
 
-    fn table_of(columns: &[(&str, &str)], rows: &[&[&str]]) -> TablePreview {
+    fn table_of(columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
         TablePreview {
             format: "CSV".into(),
             delimiter: ",".into(),
@@ -1700,7 +1700,7 @@ mod tests {
                 .iter()
                 .map(|(name, kind)| TableColumn {
                     name: (*name).into(),
-                    kind: (*kind).into(),
+                    kind: *kind,
                 })
                 .collect(),
             rows: rows
@@ -1910,7 +1910,7 @@ mod tests {
     #[test]
     fn rows_are_filtered_by_any_cell_and_sorted_by_value_or_by_language() {
         let table = table_of(
-            &[("name", "text"), ("size", "number")],
+            &[("name", ColumnKind::Text), ("size", ColumnKind::Number)],
             &[
                 &["b10", "100"],
                 &["a2", "9"],
@@ -2179,7 +2179,11 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let table = table_of(
-            &[("name", "text"), ("size", "number"), ("done", "boolean")],
+            &[
+                ("name", ColumnKind::Text),
+                ("size", ColumnKind::Number),
+                ("done", ColumnKind::Boolean),
+            ],
             &[
                 &["alpha", "10", "true"],
                 &["beta", "2", "false"],
@@ -2223,7 +2227,7 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let rows: Vec<Vec<String>> = (0..20_000).map(|i| vec![format!("row {i}"), i.to_string()]).collect();
-        let mut table = table_of(&[("name", "text"), ("n", "number")], &[]);
+        let mut table = table_of(&[("name", ColumnKind::Text), ("n", ColumnKind::Number)], &[]);
         table.total_rows_sampled = rows.len();
         table.rows = rows;
         table.truncated = true;
@@ -2253,7 +2257,7 @@ mod tests {
     fn the_previewer_picks_a_tree_a_table_or_neither(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(false);
-        let (source, _, _) = fake(Ok(sample()), Ok(table_of(&[("a", "text")], &[&["1"]])));
+        let (source, _, _) = fake(Ok(sample()), Ok(table_of(&[("a", ColumnKind::Text)], &[&["1"]])));
         cx.update(testing::init);
         let (mut visual, neither) = {
             let source = source.clone();
