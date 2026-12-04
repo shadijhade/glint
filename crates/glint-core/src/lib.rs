@@ -135,12 +135,13 @@ pub fn write_whole(path: &std::path::Path, content: &[u8]) -> std::io::Result<()
     through_temp(path, content, |temp| fs::rename(temp, path))
 }
 
-/// What the two share: the temp file next to `path`, and five tries of `swap`, which is given that file.
+/// What the two share, and a sidecar's write (`marks::beside`), which hides the temp file before it is renamed: the
+/// temp file next to `path`, and five tries of `swap`, which is given that file.
 ///
 /// # Errors
 ///
 /// As [`replace_contents`].
-fn through_temp(
+pub(crate) fn through_temp(
     path: &std::path::Path,
     content: &[u8],
     swap: impl Fn(&std::path::Path) -> std::io::Result<()>,

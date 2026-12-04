@@ -1,5 +1,5 @@
 //! The second home: `.glint-marks`, a hidden JSON Lines file in the item's folder, for drives without streams.
-//! Written whole through `replace_contents`; read on any drive, capped.
+//! Written whole through a temp file that takes its name; read on any drive, capped.
 
 use crate::host::async_runtime::JoinError;
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
@@ -178,8 +178,12 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
             _ => Ok(()),
         };
     }
-    crate::replace_contents(&path, text.as_bytes())?;
-    crate::actions::hide(&path);
+    // Hidden before it takes the name, and by rename: a reader finds the old sidecar or the new one, hidden, never
+    // none (it would take the folder for one without marks, and a writer would then write only its own lines).
+    crate::through_temp(&path, text.as_bytes(), |temp| {
+        crate::actions::hide(temp);
+        std::fs::rename(temp, &path)
+    })?;
     Ok(())
 }
 
@@ -362,6 +366,44 @@ mod tests {
         assert_eq!(move_in(&dir).unwrap(), 0);
         assert!(!dir.join(BESIDE_NAME).exists());
         assert_eq!(streams::read(&path(&dir, "a.txt")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_reader_finds_the_sidecar_whole_and_hidden_each_time_while_it_is_written() {
+        use std::os::windows::fs::MetadataExt;
+        use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
+        let dir = folder();
+        let items: Vec<String> = (0..60).map(|i| format!("{i}.txt")).collect();
+        for name in &items {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let mark = |name: &String| change(&dir, &[(name.clone(), marks("Red"))], 1);
+        mark(&items[0]).unwrap();
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            // As a listing, or another copy of Glint about to write: a sidecar it doesn't find is a folder without marks.
+            let lister = s.spawn(|| {
+                let mut looks = 0;
+                while !done.load(Ordering::Relaxed) {
+                    assert!((1..=items.len()).contains(&read(&dir).unwrap().lines.len()));
+                    let seen = std::fs::metadata(dir.join(BESIDE_NAME)).unwrap().file_attributes();
+                    assert_ne!(seen & FILE_ATTRIBUTE_HIDDEN.0, 0);
+                    looks += 1;
+                }
+                looks
+            });
+            let wrote = items.iter().skip(1).try_for_each(mark);
+            done.store(true, Ordering::Relaxed);
+            assert!(lister.join().unwrap() > 0);
+            wrote.unwrap();
+        });
+        assert_eq!(names(&dir).len(), items.len());
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            items.len() + 1,
+            "no temp file is left"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
