@@ -6,7 +6,7 @@
 //! progress as a bar under its row. [`needed`] draws the card that offers to install a missing tool, for the previews
 //! that run one.
 
-use super::backend::{Backend, Fetch, ToolInfo};
+use super::backend::{Backend, Fetch, Origin, ToolInfo};
 use super::widgets::{self, bad, good};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
@@ -294,10 +294,10 @@ impl Tools {
     /// install's progress as a bar under it.
     fn tool_row(&self, tool: &ToolInfo, cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
         let slot = format!("tool-{}", tool.id);
-        let where_from = match tool.origin.as_deref() {
-            Some("downloaded") => t!("Downloaded by Glint"),
-            Some("installed") => t!("Installed on this PC"),
-            Some(_) => t!("Comes with Glint"),
+        let where_from = match tool.origin {
+            Some(Origin::Downloaded) => t!("Downloaded by Glint"),
+            Some(Origin::Installed) => t!("Installed on this PC"),
+            Some(Origin::Bundled) => t!("Comes with Glint"),
             None => t!("Not installed"),
         };
         let label: SharedString = match &tool.version {

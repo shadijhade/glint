@@ -284,8 +284,8 @@ pub struct ToolStatus {
     /// What Install tries first: always "release", the tool's own pinned download (winget only when that
     /// can't be had; see [`install`]). Kept for the window's hint.
     pub source: &'static str,
-    /// Where the copy that runs came from: "bundled", "downloaded" or "installed"; None when it's missing.
-    pub origin: Option<&'static str>,
+    /// Where the copy that runs came from; None when it's missing.
+    pub origin: Option<Origin>,
     pub path: Option<String>,
     pub version: Option<String>,
     /// The version its release download gets.
@@ -305,11 +305,7 @@ const VERSION_FILE: &str = "glint-version.txt";
 fn status(tool: &'static Tool) -> ToolStatus {
     let found = proc::locate(tool.exe);
     let pinned = tool.release.version;
-    let origin = found.as_ref().map(|(_, origin)| match origin {
-        Origin::Bundled => "bundled",
-        Origin::Downloaded => "downloaded",
-        Origin::Installed => "installed",
-    });
+    let origin = found.as_ref().map(|(_, origin)| *origin);
     let downloaded = matches!(found, Some((_, Origin::Downloaded)));
     let version = found.as_ref().and_then(|(path, origin)| {
         let recorded = matches!(origin, Origin::Downloaded)

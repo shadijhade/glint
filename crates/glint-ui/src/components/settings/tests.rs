@@ -1,7 +1,7 @@
 //! Settings' tests: headless windows, a fake backend (so nothing touches the real service, registry or
 //! dialogs), what is drawn, what clicks and keys do to `state::settings`, and the Arabic interface.
 
-use super::backend::{Backend, Fut, IndexInfo, IndexState, ToolInfo, Volume};
+use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, ToolInfo, Volume};
 use super::*;
 use crate::core_bridge::CallError;
 use crate::testing;
@@ -46,7 +46,7 @@ impl Fake {
                 error: None,
             }),
             tools: Mutex::new(vec![
-                tool("rg", "ripgrep", Some("bundled")),
+                tool("rg", "ripgrep", Some(Origin::Bundled)),
                 tool("jaq", "jaq", None),
                 tool("7zip", "7-Zip", None),
             ]),
@@ -75,18 +75,18 @@ impl Fake {
     }
 }
 
-pub(super) fn tool(id: &str, name: &str, origin: Option<&str>) -> ToolInfo {
+pub(super) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
     ToolInfo {
         id: id.into(),
         name: name.into(),
         used_for: format!("{name} is used for things"),
         source: "release".into(),
-        origin: origin.map(str::to_string),
+        origin,
         path: origin.map(|_| format!("C:\\tools\\{id}.exe")),
         version: origin.map(|_| "1.0.0".into()),
         pinned: Some("1.0.0".into()),
         update: None,
-        removable: origin == Some("downloaded"),
+        removable: origin == Some(Origin::Downloaded),
     }
 }
 
@@ -139,7 +139,7 @@ impl Backend for Fake {
             total: 2,
         });
         for tool in lock(&self.tools).iter_mut().filter(|t| t.id == id) {
-            tool.origin = Some("downloaded".into());
+            tool.origin = Some(Origin::Downloaded);
             tool.removable = true;
         }
         ready(Ok(()))

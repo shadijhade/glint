@@ -11,6 +11,7 @@
 use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
+pub use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
 use std::future::Future;
 use std::pin::Pin;
@@ -99,8 +100,8 @@ pub struct ToolInfo {
     pub used_for: String,
     /// What Install tries first: "release" (winget only when the download can't be had).
     pub source: String,
-    /// "bundled", "downloaded" or "installed"; `None` when it's missing.
-    pub origin: Option<String>,
+    /// Where the copy that runs came from; `None` when it's missing.
+    pub origin: Option<Origin>,
     pub path: Option<String>,
     pub version: Option<String>,
     /// The version its release download gets.
@@ -118,7 +119,7 @@ impl ToolInfo {
             name: tool.name.to_string(),
             used_for: tool.used_for.to_string(),
             source: tool.source.to_string(),
-            origin: tool.origin.map(str::to_string),
+            origin: tool.origin,
             path: tool.path.clone(),
             version: tool.version.clone(),
             pinned: tool.pinned.map(str::to_string),
@@ -341,14 +342,14 @@ mod tests {
             name: "ripgrep",
             used_for: "Text search",
             source: "release",
-            origin: Some("bundled"),
+            origin: Some(Origin::Bundled),
             path: Some("C:\\rg.exe".into()),
             version: Some("14.1.0".into()),
             pinned: Some("14.1.0"),
             update: None,
             removable: false,
         });
-        assert_eq!((tool.id.as_str(), tool.origin.as_deref()), ("rg", Some("bundled")));
+        assert_eq!((tool.id.as_str(), tool.origin), ("rg", Some(Origin::Bundled)));
         assert_eq!(
             (tool.used_for.as_str(), tool.pinned.as_deref()),
             ("Text search", Some("14.1.0"))
