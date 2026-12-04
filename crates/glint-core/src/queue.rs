@@ -414,9 +414,17 @@ fn work() {
             q.jobs.iter().find(|j| j.view().id == id).cloned()
         };
         if let Some(job) = next {
-            run(&job);
+            run_one(&job, run);
             tell(true);
         }
+    }
+}
+
+/// Runs a job. One that panics is finished as failed: the panic must not take the worker down, or `worker` would stay
+/// set and every job after it would wait for good.
+fn run_one(job: &Job, run: impl FnOnce(&Job)) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).is_err() {
+        finish(job, "failed");
     }
 }
 
@@ -1352,6 +1360,17 @@ mod tests {
             wake: Condvar::new(),
             woken: Mutex::new(()),
         }
+    }
+
+    #[test]
+    fn a_job_that_panics_is_finished_as_failed_and_the_worker_goes_on() {
+        let job = quiet();
+        job.set(|view| view.state = "copying".into());
+        // Returning at all is the worker going on to its next job.
+        run_one(&job, |_| panic!("on purpose"));
+        let view = job.view();
+        assert_eq!(view.state, "failed");
+        assert!(view.finished.is_some() && view.current.is_none());
     }
 
     #[test]
