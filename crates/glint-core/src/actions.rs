@@ -543,13 +543,14 @@ pub fn run_tool(
     Ok(Said { stdout: out, stderr })
 }
 
-/// Hides a work folder, which only lasts as long as its action.
+/// Hides a work folder, which only lasts as long as its action, or a folder's sidecar before it takes its name.
 pub fn hide(folder: &Path) {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
-    use windows::core::HSTRING;
-    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns, and nothing else is passed by
-    // pointer.
-    let _ = unsafe { SetFileAttributesW(&HSTRING::from(folder.as_os_str()), FILE_ATTRIBUTE_HIDDEN) };
+    use windows::core::PCWSTR;
+    // With the \\?\ prefix a path past MAX_PATH needs.
+    let path = crate::fsx::wide(folder);
+    // SAFETY: the path is NUL-terminated and lives until the call returns, and nothing else is passed by pointer.
+    let _ = unsafe { SetFileAttributesW(PCWSTR(path.as_ptr()), FILE_ATTRIBUTE_HIDDEN) };
 }
 
 /// `path`'s name with another extension (`ext` without the dot), in `folder`.

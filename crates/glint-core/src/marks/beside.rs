@@ -406,4 +406,19 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn a_sidecar_past_max_path_is_hidden_like_any_other() {
+        use std::os::windows::fs::MetadataExt;
+        use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
+        let top = folder();
+        let dir = top.join("d".repeat(120)).join("e".repeat(120));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(dir.join(BESIDE_NAME).as_os_str().len() > 260);
+        std::fs::write(dir.join("a.txt"), b"x").unwrap();
+        change(&dir, &[("a.txt".into(), marks("Red"))], 1).unwrap();
+        let seen = std::fs::metadata(dir.join(BESIDE_NAME)).unwrap().file_attributes();
+        assert_ne!(seen & FILE_ATTRIBUTE_HIDDEN.0, 0);
+        let _ = std::fs::remove_dir_all(&top);
+    }
 }
