@@ -9,6 +9,80 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
+## In 0.20.0: scrollbars and the middle button (#14), quick names, the status bar and Ctrl+G (#15), Show in folder in the profile's folders (#13) (released 2026-12-05)
+
+The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.20.0) say what changed for the people who use
+Glint. Behind each:
+
+### #14: no scrollbar on the file list, and nothing to scroll with but the wheel
+
+- **The cause.** The file list and twelve other views added their bar as a bare `Scrollbar` child of a plain `div()`.
+  The bar is `position: absolute` with no insets, and in a block parent the layout puts such a child at its static
+  position, after the children in flow: below the list, clipped away. It had been so since the move to GPUI (0.10.0).
+  The views use the kit's own layer now (`.vertical_scrollbar(&handle)`, `.scrollbar(&handle, axis)`) on a
+  `.relative()` parent, as the grid and Settings did, and `kit::Scrollbar` is no longer exported, so the bare child
+  can't come back unnoticed.
+- **The vendored scrollbar** (`vendor/gpui-base-0.9.1`, noted in `docs/gpui/VENDOR.md`): the pointer moving over a
+  scrolling area shows its bar, as on Windows 11, and the bar takes left presses only, so a right or middle press on
+  its strip reaches the row under it. Windows' *Always show scrollbars* keeps the bars shown
+  (`theme::sync_scrollbars_with_windows`). The vendored crates' own tests never run, so these are tested from glint-ui
+  (`kit.rs`, `tests::scrollbars`).
+- **The middle button** (`components/autoscroll.rs`) scrolls the list, the grid and the columns. Held and moved, the
+  view goes toward the pointer, faster the farther it is from where the button went down. Clicked on anything but a
+  folder or an archive, the scrolling stays on until the next click, Esc, a turn of the wheel or another window coming
+  forward. A middle click on a folder opens it in a new tab, as before.
+
+### #15: the status bar, Ctrl+G, quick renames and quick folders
+
+- **The window moves by the status bar's empty room** (`window_control_area(Drag)`); the bar's two ends and the island
+  keep their own presses.
+- **Ctrl+G in a file dialog.** Listary reads a file manager's folder from File Explorer, or through a plugin written
+  for it, so Glint answers the key itself (glint-core's `dialogs.rs`, beside the Ctrl+Alt+G jump that was there):
+  every Glint process follows the foreground window with a WinEvent hook and holds the two keys only while a file
+  dialog is in front. Ctrl+Alt+G goes to the topmost Glint window; Ctrl+G only when that window is also above every
+  File Explorer window, and is otherwise left to whoever else wants it. A dialog comes to the front before its file
+  name box is there, so one that can't be told yet is looked at again for up to 5 s. New imports, both in Windows 10
+  1809: `SetWinEventHook` and `UnhookWinEvent` (user32). Not tried with Listary installed.
+- **Quick renames and quick folders** (Settings → Files; `quickRenames` and `quickFolders` in the settings). **Rename
+  as** in the item menu renames the selection by a saved pattern in one press, every item or none, with Undo; a name
+  that's taken opens the batch renamer with the pattern. **New** makes a folder by a saved name, numbered when it's
+  taken. In a pattern `{date}`, `{taken}` and `{now}` take a format after a colon (`{now:yyyyMMdd_HHmm}`, Windows'
+  letters). A rename Windows refuses because a program has the file open says which program, asked of the Restart
+  Manager when it fails rather than checked beforehand.
+
+### #13: Show in folder in the profile's folders
+
+The shell's windows are found by the ID list of their folder, and a folder in the user's profile (Documents,
+Downloads, Desktop) has two: one under the known folder it is in, one down from its drive. Which one an app asks with
+depends on how it parsed the path, so the stand-in of 0.19.0 was found by some apps and not by others. It waits under
+both now (`Pidl::names` in `platform/shell_window.rs`). Electron apps such as Obsidian make their shell calls one
+after another on one thread, which is why a stand-in they didn't find held up everything they asked the shell next.
+
+### Besides
+
+- **`Directory\shell\explore`** is Glint's while folders open in Glint by default (`verbs.rs`): apps that ask Windows
+  to explore a folder (many Chromium and Electron apps, for *Open folder*) get Glint. It has `ProgrammaticAccessOnly`,
+  so it is on no menu, both uninstallers take it out, and a copy that set the default before this adds it at its next
+  start. File Explorer's `open` is never taken: Glint falls back on it for what it can't show.
+- **The copy queue**, where it does every copy and move, leaves Windows' own copy what it doesn't do: a copy beside
+  its original, and a folder this account may not change.
+- **Ctrl+K in another language** makes its commands a second time in English (`glint_model::i18n::speaking`, which has
+  one thread speak another language than the window) and keeps the English of each name the language changes: typed,
+  it finds the command, a little behind the same match in the name shown, and it is drawn beside the name.
+- **A photo's, video's and song's details** come from glint-core (`media.rs`) with their English label as a key,
+  translated where it is shown. The link to the map goes by the key (`media::PLACE`); it compared the label with
+  "Place".
+- **Older bugs found on the way:** Ctrl+Shift+R and Ctrl+K's "Rename items in this folder" did nothing with fewer than
+  two items selected; a list inside a dialog taller than its window never got the wheel (`kit::keeps_wheel`), and in
+  Settings the wheel over a long list of chips moved the page with it; in Columns a pane under 30 rem left the tab's
+  own column no room.
+- **calamine 0.39:** crafted .xls, .xlsb and .ods files could make 0.38 panic or allocate without limit
+  (RUSTSEC-2026-0628).
+- **The code** is held to clippy's pedantic lints since this release, and the Windows calls are on windows-rs 0.101.
+
+Checked before the release: 3,396 tests, clippy and rustfmt clean, the Windows 10 import check on the release build,
+and the 22 end-to-end checks on a build numbered 0.20.0.
+
 ## In 0.19.0: a smaller, simpler Glint (released 2026-12-02)
 
 The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.19.0) list everything that was removed, fixed

@@ -64,20 +64,22 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.19.0** (December 2, 2026) is a smaller, simpler Glint. Many extra tools are gone, so the main features are easier to keep fast and reliable. The app itself is about a quarter smaller.
+**0.20.0** (coming soon) is about everyday moves: scrolling, renaming, making folders, and getting from another app to the folder you're working in.
 
--   **Before you update:** if you use Back up, live portals or cloud storage in Glint, please [read this first](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
--   **Folder names in any language.** Some folders with names in Chinese and other languages showed an error. They open now ([#12](https://github.com/shadijhade/glint/issues/12)).
--   **Show in folder.** If folders open in Glint on your PC, using this in another app now selects the file too ([#13](https://github.com/shadijhade/glint/issues/13)).
--   **Cancel really stops.** Some tar.zst and 7z jobs kept running forever after you cancelled them.
--   **Safer RAR files.** They open in a separate, locked-down process, so a harmful one can't crash Glint or change your files.
--   **What's gone:** the built-in terminal, Git features, file converters, Find duplicates, backups, cloud connections and more. [See the full list](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
+-   **Scrollbars are back,** and the middle button scrolls: hold it and move the mouse, as in a web browser ([#14](https://github.com/shadijhade/glint/issues/14)).
+-   **Quick renames and quick folders.** Save the names you use often in Settings. **Rename as** then renames what you selected in one press, and **New** makes the folder ([#15](https://github.com/shadijhade/glint/issues/15)).
+-   **Ctrl+G in file dialogs.** Any app's Open or Save dialog goes to the folder you have open in Glint.
+-   **Move the window from the status bar.** Drag its empty part.
+-   **Show in folder** selects the file in Documents, Downloads and Desktop too ([#13](https://github.com/shadijhade/glint/issues/13)), and more apps open folders in Glint.
+-   **In Chinese, German and Arabic,** `Ctrl+K` finds commands by their English names too, and a photo's, video's or song's details are translated.
+
+**0.19** made Glint smaller and simpler: many extra tools are gone, so the main features are easier to keep fast and reliable. [What went, and what to use instead](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
 
 **0.18** added **Chinese** (translated by Helius), **German** and **Arabic**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
-Release notes: [0.19.0](https://github.com/shadijhade/glint/releases/tag/v0.19.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.20.0](https://github.com/shadijhade/glint/releases/tag/v0.20.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -305,7 +307,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Windows' own file engine** for every copy, move, delete and rename, and `Ctrl+Z` takes them back.
 -   **Windows' own menu** on `Shift`+right-click, Properties and Open with, and OneDrive's sync marks.
 -   **Mica and your accent color**, the Recycle Bin as a place, and the taskbar button's jump list.
--   **Open in Glint** from File Explorer, `Win+E` and folders that open in Glint by default (installer copy), and `Ctrl+Alt+G` to take any file dialog to Glint's folder.
+-   **Open in Glint** from File Explorer, `Win+E` and folders that open in Glint by default (installer copy), and `Ctrl+G` or `Ctrl+Alt+G` to take any file dialog to Glint's folder.
 -   **A touchpad that taps back**, on haptic Precision Touchpads: light taps for zoom steps, the end of a list and a matching checksum.
 -   **Settings that find themselves.** An Overview of how Glint is set up, and a search box for any setting.
 
@@ -367,6 +369,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` · `Ctrl+1`…`Ctrl+9` | Next / previous tab · go to a tab (`Ctrl+9`: the last one) |
 | `Ctrl+Shift+T` | Reopen the last closed tab |
 | Middle-click a folder / `Ctrl+Enter` | Open it in a new tab |
+| Middle button, held and moved | Scroll the list, the grid or the columns, as in a web browser |
 | `Ctrl+N` | A new window on the folder shown |
 | `Ctrl+Shift+D` | Dual pane on or off |
 | `Ctrl+Shift+M` | Compare the two panes |
@@ -431,7 +434,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Key | Action |
 | :--- | :--- |
 | `Ctrl+Alt+F` | Quick search over every drive (**Settings → Quick search** picks another shortcut, or none) |
-| `Ctrl+Alt+G` | In an Open or Save dialog: go to the folder shown in Glint |
+| `Ctrl+G` / `Ctrl+Alt+G` | In an Open or Save dialog: go to the folder shown in Glint (`Ctrl+G` while no File Explorer window is in front of Glint's) |
 
 </details>
 

@@ -17,7 +17,7 @@
 
 > 这是一份简要的中文介绍，完整的说明、基准测试和全部快捷键见 [英文 README](README.md)。从 0.18 起，Glint 的界面跟随 Windows 的显示语言显示中文（由 Helius 翻译），中文文件名、中文搜索和中文输入法也都可以正常使用。
 >
-> **0.19** 更小、更简单，去掉了许多附加工具。更新前请先看[发行说明](https://github.com/shadijhade/glint/releases/tag/v0.19.0)（英文）。
+> **0.20** 滚动条回来了，按住鼠标中键移动即可滚动；常用的名称可以一键重命名、一键新建文件夹；在任何程序的“打开”或“保存”对话框里按 `Ctrl+G`，就跳到 Glint 当前打开的文件夹。详见[发行说明](https://github.com/shadijhade/glint/releases/tag/v0.20.0)（英文）。
 
 ## 为什么用 Glint
 
