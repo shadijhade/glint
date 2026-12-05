@@ -102,13 +102,7 @@ impl TableViewer {
     fn filter_changed(&mut self, cx: &mut Context<Self>) {
         let query = self.filter.read(cx).value().to_string();
         if let TableLoad::Ready { grid, .. } = &self.load {
-            grid.update(cx, |grid, cx| {
-                let delegate = grid.delegate_mut();
-                delegate.query.clone_from(&query);
-                delegate.order = shown_rows(&delegate.table, &query, delegate.sort);
-                grid.refresh(cx);
-                cx.notify();
-            });
+            filter_rows(grid, &query, cx);
         }
         cx.notify();
     }
@@ -124,21 +118,7 @@ impl TableViewer {
         let TableLoad::Ready { grid, .. } = &self.load else {
             return false;
         };
-        grid.update(cx, |grid, cx| {
-            let rows = grid.delegate().order.len();
-            let visible = grid.visible_range().rows().clone();
-            let page = visible.len().max(2) - 1;
-            let target = if down {
-                (visible.end.saturating_sub(1) + page).min(rows.saturating_sub(1))
-            } else {
-                visible.start.saturating_sub(page)
-            };
-            if rows == 0 || visible.contains(&target) && visible.len() >= rows {
-                return false;
-            }
-            grid.scroll_to_row(target, cx);
-            true
-        })
+        page_rows(grid, down, cx)
     }
 
     /// Switches between the grid and the file's text (`mode`).

@@ -1,5 +1,6 @@
 use super::table_viewer::TableLoad;
 use super::*;
+use crate::components::preview::table::shown_rows;
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing;
 use glint_core::data_lens::{ColumnKind, TableColumn};

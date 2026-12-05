@@ -86,6 +86,36 @@ impl Grid {
     }
 }
 
+/// The filter box changed: the grid shows the rows with `query` in a cell, in the sort it had.
+pub(super) fn filter_rows(grid: &Entity<TableState<Grid>>, query: &str, cx: &mut App) {
+    grid.update(cx, |grid, cx| {
+        let delegate = grid.delegate_mut();
+        query.clone_into(&mut delegate.query);
+        delegate.order = shown_rows(&delegate.table, query, delegate.sort);
+        grid.refresh(cx);
+        cx.notify();
+    });
+}
+
+/// Scrolls the grid's rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
+pub(super) fn page_rows(grid: &Entity<TableState<Grid>>, down: bool, cx: &mut App) -> bool {
+    grid.update(cx, |grid, cx| {
+        let rows = grid.delegate().order.len();
+        let visible = grid.visible_range().rows().clone();
+        let page = visible.len().max(2) - 1;
+        let target = if down {
+            (visible.end.saturating_sub(1) + page).min(rows.saturating_sub(1))
+        } else {
+            visible.start.saturating_sub(page)
+        };
+        if rows == 0 || visible.contains(&target) && visible.len() >= rows {
+            return false;
+        }
+        grid.scroll_to_row(target, cx);
+        true
+    })
+}
+
 impl TableDelegate for Grid {
     fn columns_count(&self, _: &App) -> usize {
         self.table.columns.len() + 1

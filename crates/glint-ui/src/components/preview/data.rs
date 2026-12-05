@@ -27,7 +27,7 @@
 mod table_viewer;
 
 use super::hex::{CopySource, core_hex_source};
-use super::table::{Grid, shown_rows};
+use super::table::{Grid, filter_rows, page_rows};
 use super::text::{
     TextPreview, big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting,
 };
