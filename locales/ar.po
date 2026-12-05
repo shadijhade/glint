@@ -405,7 +405,7 @@ msgstr "المجلدات"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -4409,7 +4409,7 @@ msgid "Glint can't read this file from the archive."
 msgstr "لا يستطيع Glint قراءة هذا الملف من الأرشيف."
 
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 msgid "This file is password-protected."
 msgstr "هذا الملف محمي بكلمة مرور."
 
@@ -4805,19 +4805,146 @@ msgstr "حدّد عنصرًا لمعاينته قبل استعادته"
 msgid "Select one to look at it"
 msgstr "حدّد عنصرًا واحدًا لمعاينته"
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page"
-msgstr "الصفحة"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Pages of {name}"
+msgstr "صفحات {name}"
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find in this PDF"
-msgstr "البحث في ملف PDF هذا"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "الصفحة {n}"
 
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
 msgstr "كلمة المرور"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "That password didn't open it."
+msgstr "لم تفتحه كلمة المرور هذه."
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Reading the text…"
+msgstr "جارٍ قراءة النص…"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Type the words to look for"
+msgstr "اكتب الكلمات المراد البحث عنها"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Not found"
+msgstr "لم يُعثر على شيء"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On 1 page"
+msgstr "في صفحة واحدة"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
+msgstr "في {n} من الصفحات"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous match"
+msgstr "التطابق السابق"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next match"
+msgstr "التطابق التالي"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find bar"
+msgstr "شريط البحث"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Find in this PDF"
+msgstr "البحث في ملف PDF هذا"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The previous page (Page Up scrolls a screen)"
+msgstr "الصفحة السابقة (يمرّر Page Up شاشة واحدة)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The next page (Page Down scrolls a screen)"
+msgstr "الصفحة التالية (يمرّر Page Down شاشة واحدة)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n} of {count}"
+msgstr "الصفحة {n} من {count}"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom out"
+msgstr "تصغير العرض"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom out (-)"
+msgstr "تصغير العرض (-)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom in"
+msgstr "تكبير العرض"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom in (+)"
+msgstr "تكبير العرض (+)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit width"
+msgstr "ملاءمة العرض"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit the page to the width of the pane (0)"
+msgstr "ملاءمة الصفحة لعرض الجزء (0)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find"
+msgstr "بحث"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Find words: which pages have them (a page is a picture, so they aren't "
+"marked on it)"
+msgstr ""
+"البحث عن كلمات: الصفحات التي تحتويها (الصفحة صورة، لذا لا تُميَّز الكلمات "
+"عليها)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/picture.rs
+msgid "Copy text"
+msgstr "نسخ النص"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Copy the text of this page (a page is a picture, so it can't be selected on "
+"it)"
+msgstr "نسخ نص هذه الصفحة (الصفحة صورة، لذا لا يمكن تحديد النص عليها)"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "PDF tools"
+msgstr "أدوات PDF"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Go to page"
+msgstr "الانتقال إلى صفحة"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom: {percent}"
+msgstr "التكبير: {percent}"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Page"
+msgstr "الصفحة"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/components/preview/picture.rs
@@ -4856,131 +4983,6 @@ msgstr "لا نص في هذه الصفحة: قد تكون صفحة ممسوحة 
 #: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Copied the text of page {n}"
 msgstr "تم نسخ نص الصفحة {n}"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Pages of {name}"
-msgstr "صفحات {name}"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n}"
-msgstr "الصفحة {n}"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "That password didn't open it."
-msgstr "لم تفتحه كلمة المرور هذه."
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Reading the text…"
-msgstr "جارٍ قراءة النص…"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Type the words to look for"
-msgstr "اكتب الكلمات المراد البحث عنها"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Not found"
-msgstr "لم يُعثر على شيء"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On 1 page"
-msgstr "في صفحة واحدة"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On {n} pages"
-msgstr "في {n} من الصفحات"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous match"
-msgstr "التطابق السابق"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next match"
-msgstr "التطابق التالي"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find bar"
-msgstr "شريط البحث"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous page"
-msgstr "الصفحة السابقة"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The previous page (Page Up scrolls a screen)"
-msgstr "الصفحة السابقة (يمرّر Page Up شاشة واحدة)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next page"
-msgstr "الصفحة التالية"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The next page (Page Down scrolls a screen)"
-msgstr "الصفحة التالية (يمرّر Page Down شاشة واحدة)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n} of {count}"
-msgstr "الصفحة {n} من {count}"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom out"
-msgstr "تصغير العرض"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom out (-)"
-msgstr "تصغير العرض (-)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom in"
-msgstr "تكبير العرض"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom in (+)"
-msgstr "تكبير العرض (+)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit width"
-msgstr "ملاءمة العرض"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit the page to the width of the pane (0)"
-msgstr "ملاءمة الصفحة لعرض الجزء (0)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find"
-msgstr "بحث"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Find words: which pages have them (a page is a picture, so they aren't "
-"marked on it)"
-msgstr ""
-"البحث عن كلمات: الصفحات التي تحتويها (الصفحة صورة، لذا لا تُميَّز الكلمات "
-"عليها)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-msgid "Copy text"
-msgstr "نسخ النص"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Copy the text of this page (a page is a picture, so it can't be selected on "
-"it)"
-msgstr "نسخ نص هذه الصفحة (الصفحة صورة، لذا لا يمكن تحديد النص عليها)"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "PDF tools"
-msgstr "أدوات PDF"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Go to page"
-msgstr "الانتقال إلى صفحة"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom: {percent}"
-msgstr "التكبير: {percent}"
 
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Checks"

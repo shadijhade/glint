@@ -405,7 +405,7 @@ msgstr "文件夹"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -4240,7 +4240,7 @@ msgid "Glint can't read this file from the archive."
 msgstr "Glint 无法从压缩包读取此文件。"
 
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 msgid "This file is password-protected."
 msgstr "此文件受密码保护。"
 
@@ -4632,19 +4632,144 @@ msgstr "恢复前选择一个项目查看"
 msgid "Select one to look at it"
 msgstr "选择一个查看"
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page"
-msgstr "页"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Pages of {name}"
+msgstr "{name} 的页面"
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find in this PDF"
-msgstr "在此 PDF 中查找"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "第 {n} 页"
 
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
 msgstr "密码"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "That password didn't open it."
+msgstr "该密码无法打开它。"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Reading the text…"
+msgstr "正在读取文本…"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Type the words to look for"
+msgstr "输入要查找的文字"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Not found"
+msgstr "未找到"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On 1 page"
+msgstr "在 1 页上"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
+msgstr "在 {n} 页上"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous match"
+msgstr "上一处匹配"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next match"
+msgstr "下一处匹配"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find bar"
+msgstr "查找栏"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Find in this PDF"
+msgstr "在此 PDF 中查找"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous page"
+msgstr "上一页"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The previous page (Page Up scrolls a screen)"
+msgstr "上一页（Page Up 滚动一屏）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next page"
+msgstr "下一页"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The next page (Page Down scrolls a screen)"
+msgstr "下一页（Page Down 滚动一屏）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n} of {count}"
+msgstr "第 {n} 页，共 {count} 页"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom out"
+msgstr "缩小"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom out (-)"
+msgstr "缩小（-）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom in"
+msgstr "放大"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom in (+)"
+msgstr "放大（+）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit width"
+msgstr "适应宽度"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit the page to the width of the pane (0)"
+msgstr "使页面适应窗格宽度（0）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find"
+msgstr "查找"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Find words: which pages have them (a page is a picture, so they aren't "
+"marked on it)"
+msgstr "查找文字：哪些页面有它们（页面是图片，因此不会在页面上标出）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/picture.rs
+msgid "Copy text"
+msgstr "复制文本"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Copy the text of this page (a page is a picture, so it can't be selected on "
+"it)"
+msgstr "复制此页的文本（页面是图片，因此无法在页面上选中）"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "PDF tools"
+msgstr "PDF 工具"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Go to page"
+msgstr "转到页面"
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom: {percent}"
+msgstr "缩放：{percent}"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Page"
+msgstr "页"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/components/preview/picture.rs
@@ -4683,129 +4808,6 @@ msgstr "此页无文本：可能是扫描件，仅是一张图片"
 #: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Copied the text of page {n}"
 msgstr "已复制第 {n} 页的文本"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Pages of {name}"
-msgstr "{name} 的页面"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n}"
-msgstr "第 {n} 页"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "That password didn't open it."
-msgstr "该密码无法打开它。"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Reading the text…"
-msgstr "正在读取文本…"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Type the words to look for"
-msgstr "输入要查找的文字"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Not found"
-msgstr "未找到"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On 1 page"
-msgstr "在 1 页上"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On {n} pages"
-msgstr "在 {n} 页上"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous match"
-msgstr "上一处匹配"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next match"
-msgstr "下一处匹配"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find bar"
-msgstr "查找栏"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous page"
-msgstr "上一页"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The previous page (Page Up scrolls a screen)"
-msgstr "上一页（Page Up 滚动一屏）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next page"
-msgstr "下一页"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The next page (Page Down scrolls a screen)"
-msgstr "下一页（Page Down 滚动一屏）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n} of {count}"
-msgstr "第 {n} 页，共 {count} 页"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom out"
-msgstr "缩小"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom out (-)"
-msgstr "缩小（-）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom in"
-msgstr "放大"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom in (+)"
-msgstr "放大（+）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit width"
-msgstr "适应宽度"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit the page to the width of the pane (0)"
-msgstr "使页面适应窗格宽度（0）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find"
-msgstr "查找"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Find words: which pages have them (a page is a picture, so they aren't "
-"marked on it)"
-msgstr "查找文字：哪些页面有它们（页面是图片，因此不会在页面上标出）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-msgid "Copy text"
-msgstr "复制文本"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Copy the text of this page (a page is a picture, so it can't be selected on "
-"it)"
-msgstr "复制此页的文本（页面是图片，因此无法在页面上选中）"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "PDF tools"
-msgstr "PDF 工具"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Go to page"
-msgstr "转到页面"
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom: {percent}"
-msgstr "缩放：{percent}"
 
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Checks"

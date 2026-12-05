@@ -404,7 +404,7 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -4232,7 +4232,7 @@ msgid "Glint can't read this file from the archive."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 msgid "This file is password-protected."
 msgstr ""
 
@@ -4624,18 +4624,143 @@ msgstr ""
 msgid "Select one to look at it"
 msgstr ""
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Pages of {name}"
 msgstr ""
 
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find in this PDF"
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
 msgstr ""
 
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "That password didn't open it."
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Reading the text…"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Type the words to look for"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Not found"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On 1 page"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous match"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next match"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find bar"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Find in this PDF"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Previous page"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The previous page (Page Up scrolls a screen)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Next page"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "The next page (Page Down scrolls a screen)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Page {n} of {count}"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom out"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom out (-)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Zoom in"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom in (+)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit width"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Fit the page to the width of the pane (0)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Find"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Find words: which pages have them (a page is a picture, so they aren't "
+"marked on it)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+#: crates/glint-ui/src/components/preview/picture.rs
+msgid "Copy text"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid ""
+"Copy the text of this page (a page is a picture, so it can't be selected on "
+"it)"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "PDF tools"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Go to page"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf/draw.rs
+msgid "Zoom: {percent}"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Page"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/pdf.rs
@@ -4674,129 +4799,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Copied the text of page {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Pages of {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "That password didn't open it."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Reading the text…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Type the words to look for"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Not found"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On 1 page"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "On {n} pages"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous match"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next match"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find bar"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Previous page"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The previous page (Page Up scrolls a screen)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Next page"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "The next page (Page Down scrolls a screen)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Page {n} of {count}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom out"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom out (-)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
-msgid "Zoom in"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom in (+)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit width"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Fit the page to the width of the pane (0)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Find"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Find words: which pages have them (a page is a picture, so they aren't "
-"marked on it)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-msgid "Copy text"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid ""
-"Copy the text of this page (a page is a picture, so it can't be selected on "
-"it)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "PDF tools"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Go to page"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom: {percent}"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/picture.rs
