@@ -1373,12 +1373,47 @@ fn a_photos_details_and_place_show_under_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     *env.fake.media.borrow_mut() = Some(Media {
-        rows: vec![("Camera".into(), "Canon EOS".into()), ("Place".into(), "London".into())],
+        rows: vec![("Camera", "Canon EOS".into()), ("Place", "London".into())],
         place: Some([51.5, -0.12]),
     });
     env.select("photo.bmp");
     env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
     assert!(env.has("Place: London"));
+}
+
+#[gpui_kit::test]
+fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking, translate};
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    *env.fake.media.borrow_mut() = Some(Media {
+        rows: vec![
+            ("Camera", "Canon EOS".into()),
+            (glint_core::media::PLACE, "London".into()),
+        ],
+        place: Some([51.5, -0.12]),
+    });
+    env.select("photo.bmp");
+    env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
+    for language in [Language::ZhHans, Language::De, Language::Ar] {
+        speaking(language, || {
+            env.visual.update(|window, _| window.refresh());
+            let camera = format!("{}: Canon EOS", translate(language, "Camera"));
+            assert!(env.has(&camera), "{language:?}: {camera}");
+            let place = format!("{}: London", translate(language, "Place"));
+            let role = env.visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.try_find_by_label(&place).and_then(|element| element.role())
+            });
+            assert_eq!(role, Some(Role::Link), "{language:?}: {place}");
+            env.click(("preview-place", 1usize));
+            assert_eq!(
+                env.visual.opened_url(),
+                Some(super::details::map_link([51.5, -0.12])),
+                "{language:?}"
+            );
+        });
+    }
 }
 
 #[gpui_kit::test]
@@ -1569,7 +1604,7 @@ fn the_old_preview_stays_until_the_next_one_has_its_details(cx: &mut TestAppCont
     env.select("notes.txt");
     assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
     *env.fake.media.borrow_mut() = Some(Media {
-        rows: vec![("Camera".into(), "Canon EOS".into())],
+        rows: vec![("Camera", "Canon EOS".into())],
         place: None,
     });
     let (release, gate) = async_channel::bounded(1);

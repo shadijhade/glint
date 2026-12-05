@@ -6,6 +6,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
+use glint_model::english;
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
@@ -28,11 +29,16 @@ const SONGS: &[&str] = &[
 /// A cover bigger than this isn't sent to the preview.
 const MAX_COVER: usize = 1 << 20;
 
+/// The row that says where a photo or video was taken: the preview makes it a link to the map.
+// For translators: where a photo or video was taken, under its preview (a link to the map).
+pub const PLACE: &str = english!("Place");
+
 /// What's worth knowing about a photo, video or song.
 #[derive(Default, Debug, Clone, PartialEq)]
 pub struct MediaDetails {
-    /// Label and value, in the order the preview shows them.
-    pub rows: Vec<[String; 2]>,
+    /// Label and value, in the order the preview shows them. The label is the English, which the window
+    /// translates where it shows it, and tells the rows apart in any language ([`PLACE`]).
+    pub rows: Vec<(&'static str, String)>,
     /// When it was taken (or recorded), as milliseconds since 1970: the local time it says.
     pub taken: Option<f64>,
     pub camera: Option<String>,
@@ -310,7 +316,7 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
         MediaKind::Track => video_details(&mut parser, source, &mut out)?,
     }
     if let Some([lat, lon]) = out.place {
-        out.rows.push(["Place".into(), format!("{lat:.5}, {lon:.5}")]);
+        out.rows.push((PLACE, format!("{lat:.5}, {lon:.5}")));
     }
     Some(out)
 }
@@ -327,15 +333,15 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         .into_iter()
         .find_map(|t| get(t).and_then(date_of))
     {
-        out.rows.push(["Taken".into(), shown]);
+        out.rows.push((english!("Taken"), shown));
         out.taken = ms;
     }
     out.camera = camera_name(text(get(ExifTag::Make)), text(get(ExifTag::Model)));
     if let Some(camera) = &out.camera {
-        out.rows.push(["Camera".into(), camera.clone()]);
+        out.rows.push((english!("Camera"), camera.clone()));
     }
     if let Some(lens) = text(get(ExifTag::LensModel)) {
-        out.rows.push(["Lens".into(), lens]);
+        out.rows.push((english!("Lens"), lens));
     }
     let rational = |tag| {
         get(tag)
@@ -366,7 +372,8 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         });
     }
     if !settings.is_empty() {
-        out.rows.push(["Exposure".into(), settings.join(" · ")]);
+        // For translators: a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
+        out.rows.push((english!("Exposure"), settings.join(" · ")));
     }
     if let Some(g) = exif.gps_info()
         && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
@@ -410,7 +417,8 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     if let Some((shown, ms)) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
         // An unset date reads as 1904 (QuickTime's zero).
         if !shown.starts_with("1904") && !shown.starts_with("1970") {
-            out.rows.push(["Recorded".into(), shown]);
+            // For translators: when a video was recorded, under its preview.
+            out.rows.push((english!("Recorded"), shown));
             out.taken = ms;
         }
     }
@@ -420,7 +428,8 @@ fn video_details<R: std::io::Read + std::io::Seek>(
         .filter(|ms| *ms > 0)
     {
         out.duration = Some(nearest_f64(ms) / 1000.0);
-        out.rows.push(["Length".into(), duration(nearest_f64(ms) / 1000.0)]);
+        // For translators: how long a video or song plays, under its preview: "3:07".
+        out.rows.push((english!("Length"), duration(nearest_f64(ms) / 1000.0)));
     }
     let pixels = |tag| {
         track
@@ -431,14 +440,14 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     };
     if let (Some(w), Some(h)) = (pixels(TrackInfoTag::Width), pixels(TrackInfoTag::Height)) {
         (out.width, out.height) = (Some(w), Some(h));
-        out.rows.push(["Dimensions".into(), format!("{w} × {h}")]);
+        out.rows.push((english!("Dimensions"), format!("{w} × {h}")));
     }
     out.camera = camera_name(
         text(track.get(TrackInfoTag::Make)),
         text(track.get(TrackInfoTag::Model)),
     );
     if let Some(camera) = &out.camera {
-        out.rows.push(["Camera".into(), camera.clone()]);
+        out.rows.push((english!("Camera"), camera.clone()));
     }
     if let Some(g) = track.gps_info()
         && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
@@ -469,26 +478,26 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
         out.artist = clean(tag.artist());
         out.album = clean(tag.album());
         out.track = tag.track();
-        for (label, value) in [("Title", &out.title), ("Artist", &out.artist)] {
+        for (label, value) in [(english!("Title"), &out.title), (english!("Artist"), &out.artist)] {
             if let Some(value) = value {
-                out.rows.push([label.into(), value.clone()]);
+                out.rows.push((label, value.clone()));
             }
         }
         if let Some(album) = &out.album {
             let year = tag.date().map(|d| format!(" ({})", d.year)).unwrap_or_default();
-            out.rows.push(["Album".into(), format!("{album}{year}")]);
+            out.rows.push((english!("Album"), format!("{album}{year}")));
         }
         if let Some(n) = out.track {
-            out.rows.push([
-                "Track".into(),
+            out.rows.push((
+                english!("Track"),
                 match tag.track_total() {
                     Some(total) => format!("{n} of {total}"),
                     None => n.to_string(),
                 },
-            ]);
+            ));
         }
         if let Some(genre) = clean(tag.genre()) {
-            out.rows.push(["Genre".into(), genre]);
+            out.rows.push((english!("Genre"), genre));
         }
         if cover
             && let Some(picture) = tag.pictures().iter().find(|p| p.data().len() <= MAX_COVER)
@@ -503,7 +512,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
     if props.duration().as_secs_f64() > 0.0 {
         out.duration = Some(props.duration().as_secs_f64());
         out.rows
-            .push(["Length".into(), duration(props.duration().as_secs_f64())]);
+            .push((english!("Length"), duration(props.duration().as_secs_f64())));
     }
     let quality: Vec<String> = [
         props.audio_bitrate().filter(|b| *b > 0).map(|b| format!("{b} kbps")),
@@ -522,7 +531,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
     .flatten()
     .collect();
     if !quality.is_empty() {
-        out.rows.push(["Quality".into(), quality.join(" · ")]);
+        out.rows.push((english!("Quality"), quality.join(" · ")));
     }
     Some(out)
 }

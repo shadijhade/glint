@@ -739,7 +739,7 @@ impl EntryView {
             .text_size(theme::size::XS)
             .child(measure)
             .children(list.into_iter().enumerate().map(|(i, row_)| {
-                let is_place = row_.label.as_ref() == "Place" && place.is_some();
+                let is_place = row_.is_place() && place.is_some();
                 let label = row_.label.clone();
                 let value = row_.value.clone();
                 let shown = if is_place {

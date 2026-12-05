@@ -9,6 +9,66 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: scripts/i18n.mjs\n"
 
+#. where a photo or video was taken, under its preview (a link to the map).
+#: crates/glint-core/src/media.rs
+msgid "Place"
+msgstr "地点"
+
+#: crates/glint-core/src/media.rs
+msgid "Taken"
+msgstr "拍摄"
+
+#: crates/glint-core/src/media.rs
+msgid "Camera"
+msgstr "相机"
+
+#: crates/glint-core/src/media.rs
+msgid "Lens"
+msgstr "镜头"
+
+#. a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
+#: crates/glint-core/src/media.rs
+msgid "Exposure"
+msgstr "曝光"
+
+#. when a video was recorded, under its preview.
+#: crates/glint-core/src/media.rs
+msgid "Recorded"
+msgstr "录制时间"
+
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "时长"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "尺寸"
+
+#: crates/glint-core/src/media.rs
+msgid "Title"
+msgstr "标题"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Artist"
+msgstr "艺术家"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Album"
+msgstr "专辑"
+
+#: crates/glint-core/src/media.rs
+msgid "Track"
+msgstr "音轨"
+
+#: crates/glint-core/src/media.rs
+msgid "Genre"
+msgstr "流派"
+
+#: crates/glint-core/src/media.rs
+msgid "Quality"
+msgstr "质量"
+
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -37,20 +97,8 @@ msgid "Size"
 msgstr "大小"
 
 #: crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "尺寸"
-
-#: crates/glint-model/src/columns.rs
 msgid "Duration"
 msgstr "时长"
-
-#: crates/glint-model/src/columns.rs
-msgid "Artist"
-msgstr "艺术家"
-
-#: crates/glint-model/src/columns.rs
-msgid "Album"
-msgstr "专辑"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
@@ -12329,9 +12377,6 @@ msgstr "打开 {count}"
 #~ msgid "Organization"
 #~ msgstr "组织"
 
-#~ msgid "Title"
-#~ msgstr "职位"
-
 #~ msgid "Website"
 #~ msgstr "网站"
 
@@ -13173,9 +13218,6 @@ msgstr "打开 {count}"
 #~ msgid "Convert {n} pictures"
 #~ msgstr "转换 {n} 张图片"
 
-#~ msgid "Quality"
-#~ msgstr "质量"
-
 #~ msgid "picture"
 #~ msgstr "图片"
 
@@ -13823,9 +13865,6 @@ msgstr "打开 {count}"
 #~ msgid "The same date and time for each"
 #~ msgstr "每个相同的日期和时间"
 
-#~ msgid "Taken"
-#~ msgstr "拍摄"
-
 #~ msgid "Not a date and time"
 #~ msgstr "不是日期和时间"
 
@@ -14140,17 +14179,11 @@ msgstr "打开 {count}"
 #~ msgid "Album artist"
 #~ msgstr "专辑艺术家"
 
-#~ msgid "Track"
-#~ msgstr "音轨"
-
 #~ msgid "Tracks in all"
 #~ msgstr "总音轨数"
 
 #~ msgid "Year"
 #~ msgstr "年份"
-
-#~ msgid "Genre"
-#~ msgstr "流派"
 
 #~ msgid "Choose a cover"
 #~ msgstr "选择封面"

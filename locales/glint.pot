@@ -8,6 +8,66 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#. where a photo or video was taken, under its preview (a link to the map).
+#: crates/glint-core/src/media.rs
+msgid "Place"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Taken"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Camera"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Lens"
+msgstr ""
+
+#. a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
+#: crates/glint-core/src/media.rs
+msgid "Exposure"
+msgstr ""
+
+#. when a video was recorded, under its preview.
+#: crates/glint-core/src/media.rs
+msgid "Recorded"
+msgstr ""
+
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr ""
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Title"
+msgstr ""
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Artist"
+msgstr ""
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Album"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Track"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Genre"
+msgstr ""
+
+#: crates/glint-core/src/media.rs
+msgid "Quality"
+msgstr ""
+
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -36,19 +96,7 @@ msgid "Size"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr ""
-
-#: crates/glint-model/src/columns.rs
 msgid "Duration"
-msgstr ""
-
-#: crates/glint-model/src/columns.rs
-msgid "Artist"
-msgstr ""
-
-#: crates/glint-model/src/columns.rs
-msgid "Album"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs

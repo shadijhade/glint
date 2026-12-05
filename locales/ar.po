@@ -9,6 +9,66 @@ msgstr ""
 "Language: ar\n"
 "X-Generator: scripts/i18n.mjs\n"
 
+#. where a photo or video was taken, under its preview (a link to the map).
+#: crates/glint-core/src/media.rs
+msgid "Place"
+msgstr "المكان"
+
+#: crates/glint-core/src/media.rs
+msgid "Taken"
+msgstr "وقت الالتقاط"
+
+#: crates/glint-core/src/media.rs
+msgid "Camera"
+msgstr "الكاميرا"
+
+#: crates/glint-core/src/media.rs
+msgid "Lens"
+msgstr "العدسة"
+
+#. a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
+#: crates/glint-core/src/media.rs
+msgid "Exposure"
+msgstr "التعريض"
+
+#. when a video was recorded, under its preview.
+#: crates/glint-core/src/media.rs
+msgid "Recorded"
+msgstr "وقت التسجيل"
+
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "المدة"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "الأبعاد"
+
+#: crates/glint-core/src/media.rs
+msgid "Title"
+msgstr "العنوان"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Artist"
+msgstr "الفنان"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Album"
+msgstr "الألبوم"
+
+#: crates/glint-core/src/media.rs
+msgid "Track"
+msgstr "المقطوعة"
+
+#: crates/glint-core/src/media.rs
+msgid "Genre"
+msgstr "النوع الموسيقي"
+
+#: crates/glint-core/src/media.rs
+msgid "Quality"
+msgstr "الجودة"
+
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -37,20 +97,8 @@ msgid "Size"
 msgstr "الحجم"
 
 #: crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "الأبعاد"
-
-#: crates/glint-model/src/columns.rs
 msgid "Duration"
 msgstr "المدة"
-
-#: crates/glint-model/src/columns.rs
-msgid "Artist"
-msgstr "الفنان"
-
-#: crates/glint-model/src/columns.rs
-msgid "Album"
-msgstr "الألبوم"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
@@ -13012,9 +13060,6 @@ msgstr "فتح {count}"
 #~ msgid "Organization"
 #~ msgstr "المؤسسة"
 
-#~ msgid "Title"
-#~ msgstr "العنوان"
-
 #~ msgid "Website"
 #~ msgstr "موقع الويب"
 
@@ -13898,9 +13943,6 @@ msgstr "فتح {count}"
 #~ msgid "Convert {n} pictures"
 #~ msgstr "تحويل الصور ({n})"
 
-#~ msgid "Quality"
-#~ msgstr "الجودة"
-
 #~ msgid "picture"
 #~ msgstr "صورة"
 
@@ -14584,9 +14626,6 @@ msgstr "فتح {count}"
 #~ msgid "The same date and time for each"
 #~ msgstr "التاريخ والوقت نفسهما للكل"
 
-#~ msgid "Taken"
-#~ msgstr "وقت الالتقاط"
-
 #~ msgid "Not a date and time"
 #~ msgstr "ليس تاريخًا ووقتًا صالحين"
 
@@ -14924,17 +14963,11 @@ msgstr "فتح {count}"
 #~ msgid "Album artist"
 #~ msgstr "فنان الألبوم"
 
-#~ msgid "Track"
-#~ msgstr "المقطوعة"
-
 #~ msgid "Tracks in all"
 #~ msgstr "إجمالي المقطوعات"
 
 #~ msgid "Year"
 #~ msgstr "السنة"
-
-#~ msgid "Genre"
-#~ msgstr "النوع الموسيقي"
 
 #~ msgid "Choose a cover"
 #~ msgstr "اختيار غلاف"

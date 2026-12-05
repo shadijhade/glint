@@ -9,6 +9,66 @@ msgstr ""
 "Language: de\n"
 "X-Generator: scripts/i18n.mjs\n"
 
+#. where a photo or video was taken, under its preview (a link to the map).
+#: crates/glint-core/src/media.rs
+msgid "Place"
+msgstr "Ort"
+
+#: crates/glint-core/src/media.rs
+msgid "Taken"
+msgstr "Aufgenommen"
+
+#: crates/glint-core/src/media.rs
+msgid "Camera"
+msgstr "Kamera"
+
+#: crates/glint-core/src/media.rs
+msgid "Lens"
+msgstr "Objektiv"
+
+#. a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
+#: crates/glint-core/src/media.rs
+msgid "Exposure"
+msgstr "Belichtung"
+
+#. when a video was recorded, under its preview.
+#: crates/glint-core/src/media.rs
+msgid "Recorded"
+msgstr "Aufgezeichnet"
+
+#. how long a video or song plays, under its preview: "3:07".
+#: crates/glint-core/src/media.rs
+msgid "Length"
+msgstr "Länge"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Dimensions"
+msgstr "Abmessungen"
+
+#: crates/glint-core/src/media.rs
+msgid "Title"
+msgstr "Titel"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Artist"
+msgstr "Interpret"
+
+#: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
+msgid "Album"
+msgstr "Album"
+
+#: crates/glint-core/src/media.rs
+msgid "Track"
+msgstr "Titelnummer"
+
+#: crates/glint-core/src/media.rs
+msgid "Genre"
+msgstr "Genre"
+
+#: crates/glint-core/src/media.rs
+msgid "Quality"
+msgstr "Qualität"
+
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -37,20 +97,8 @@ msgid "Size"
 msgstr "Größe"
 
 #: crates/glint-model/src/columns.rs
-msgid "Dimensions"
-msgstr "Abmessungen"
-
-#: crates/glint-model/src/columns.rs
 msgid "Duration"
 msgstr "Dauer"
-
-#: crates/glint-model/src/columns.rs
-msgid "Artist"
-msgstr "Interpret"
-
-#: crates/glint-model/src/columns.rs
-msgid "Album"
-msgstr "Album"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
@@ -12949,9 +12997,6 @@ msgstr "{count} öffnen"
 #~ msgid "Organization"
 #~ msgstr "Organisation"
 
-#~ msgid "Title"
-#~ msgstr "Titel"
-
 #~ msgid "Website"
 #~ msgstr "Website"
 
@@ -13847,9 +13892,6 @@ msgstr "{count} öffnen"
 #~ msgid "Convert {n} pictures"
 #~ msgstr "{n} Bilder konvertieren"
 
-#~ msgid "Quality"
-#~ msgstr "Qualität"
-
 #~ msgid "picture"
 #~ msgstr "Bild"
 
@@ -14539,9 +14581,6 @@ msgstr "{count} öffnen"
 #~ msgid "The same date and time for each"
 #~ msgstr "Für jede Datei dasselbe Datum und dieselbe Uhrzeit"
 
-#~ msgid "Taken"
-#~ msgstr "Aufgenommen"
-
 #~ msgid "Not a date and time"
 #~ msgstr "Kein Datum mit Uhrzeit"
 
@@ -14885,17 +14924,11 @@ msgstr "{count} öffnen"
 #~ msgid "Album artist"
 #~ msgstr "Albuminterpret"
 
-#~ msgid "Track"
-#~ msgstr "Titelnummer"
-
 #~ msgid "Tracks in all"
 #~ msgstr "Titel insgesamt"
 
 #~ msgid "Year"
 #~ msgstr "Jahr"
-
-#~ msgid "Genre"
-#~ msgstr "Genre"
 
 #~ msgid "Choose a cover"
 #~ msgstr "Cover auswählen"

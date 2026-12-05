@@ -73,10 +73,11 @@ pub struct ArchiveFacts {
     pub unpacked: Option<u64>,
 }
 
-/// A photo's, video's or song's details (`MediaDetails`): label and value, in the order shown.
+/// A photo's, video's or song's details (`MediaDetails`): label and value, in the order shown, the label in
+/// English ("Camera", [`glint_core::media::PLACE`]), translated where it's shown.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Media {
-    pub rows: Vec<(String, String)>,
+    pub rows: Vec<(&'static str, String)>,
     /// Latitude and longitude, where it was taken.
     pub place: Option<[f64; 2]>,
 }
@@ -285,7 +286,7 @@ fn read_media(path: &str) -> Fut<Option<Media>> {
     Box::pin(async move {
         let details = flat(running.await).ok().flatten()?;
         Some(Media {
-            rows: details.rows.into_iter().map(|[label, value]| (label, value)).collect(),
+            rows: details.rows,
             place: details.place,
         })
     })

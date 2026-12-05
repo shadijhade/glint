@@ -1,7 +1,8 @@
 //! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
 
 use super::sources::Media;
-use crate::t;
+use crate::{i18n, t};
+use glint_model::english;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::type_label;
 use glint_model::format::{format_count, format_full_date, format_size};
@@ -20,11 +21,30 @@ pub fn has_details(entry: &FileEntry) -> bool {
             .any(|list| list.split(' ').any(|ext| ext == entry.ext()))
 }
 
-/// One row: its label, and its value.
+/// One row: what it is, its label, and its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
+    /// What the row is in any language: its label's English ("Type", "Camera", glint-core's
+    /// [`PLACE`](glint_core::media::PLACE)).
+    pub key: &'static str,
+    /// The label as shown: the key in the interface's language.
     pub label: SharedString,
     pub value: String,
+}
+
+impl Row {
+    fn new(key: &'static str, value: String) -> Self {
+        Row {
+            key,
+            label: i18n::translate(key),
+            value,
+        }
+    }
+
+    /// Where a photo or video was taken: a link to the map.
+    pub fn is_place(&self) -> bool {
+        self.key == glint_core::media::PLACE
+    }
 }
 
 /// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
@@ -36,40 +56,31 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
             media
                 .rows
                 .iter()
-                .map(|(label, value)| Row {
-                    label: label.clone().into(),
-                    value: value.clone(),
-                })
+                .map(|&(key, ref value)| Row::new(key, value.clone()))
                 .collect()
         })
         .unwrap_or_default();
-    rows.push(Row {
-        label: t!("Type"),
-        value: type_label(entry),
-    });
+    rows.push(Row::new(english!("Type"), type_label(entry)));
     if !entry.dir || recycled {
-        rows.push(Row {
-            label: t!("Size"),
-            value: t!(
-                "{size} ({count} bytes)",
-                size = format_size(entry.size),
-                count = format_count(usize::try_from(entry.size).unwrap_or(usize::MAX))
-            )
-            .to_string(),
-        });
+        let size = t!(
+            "{size} ({count} bytes)",
+            size = format_size(entry.size),
+            count = format_count(usize::try_from(entry.size).unwrap_or(usize::MAX))
+        );
+        rows.push(Row::new(english!("Size"), size.to_string()));
     }
-    rows.push(Row {
-        label: if recycled { t!("Deleted") } else { t!("Modified") },
-        value: format_full_date(entry.modified),
-    });
-    rows.push(Row {
-        label: if recycled { t!("Deleted from") } else { t!("Location") },
-        value: if recycled {
-            entry.origin.clone().unwrap_or_default()
-        } else {
-            parent_path(&entry.path)
-        },
-    });
+    let (when, from) = if recycled {
+        (english!("Deleted"), english!("Deleted from"))
+    } else {
+        (english!("Modified"), english!("Location"))
+    };
+    rows.push(Row::new(when, format_full_date(entry.modified)));
+    let place = if recycled {
+        entry.origin.clone().unwrap_or_default()
+    } else {
+        parent_path(&entry.path)
+    };
+    rows.push(Row::new(from, place));
     rows
 }
 
@@ -113,7 +124,7 @@ mod tests {
     #[test]
     fn what_a_photo_says_comes_first() {
         let media = Media {
-            rows: vec![("Camera".into(), "Canon EOS".into()), ("Taken".into(), "Today".into())],
+            rows: vec![("Camera", "Canon EOS".into()), ("Taken", "Today".into())],
             place: Some([51.5, -0.12]),
         };
         let rows = rows(&file("C:\\x", "a.jpg", 10, 0), Some(&media));
@@ -123,5 +134,68 @@ mod tests {
         assert!(has_details(&file("C:\\x", "a.JPG".to_lowercase().as_str(), 1, 0)));
         assert!(!has_details(&file("C:\\x", "a.txt", 1, 0)));
         assert!(map_link([51.5, -0.12]).starts_with("https://www.openstreetmap.org/?mlat=51.5&mlon=-0.12#map=16/"));
+    }
+
+    #[test]
+    fn the_labels_are_in_the_interfaces_language_and_the_keys_stay_english() {
+        use glint_model::i18n::{Language, speaking, translate};
+        let media = Media {
+            rows: vec![
+                ("Taken", "2024-05-01 10:00:00".into()),
+                ("Camera", "Canon EOS".into()),
+                (glint_core::media::PLACE, "51.50000, -0.12000".into()),
+            ],
+            place: Some([51.5, -0.12]),
+        };
+        let photo = file("C:\\x", "a.jpg", 10, 0);
+        let english = rows(&photo, Some(&media));
+        assert!(english.iter().all(|row| row.label == row.key));
+        for language in [Language::ZhHans, Language::De, Language::Ar] {
+            let rows = speaking(language, || rows(&photo, Some(&media)));
+            let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
+            assert_eq!(
+                keys,
+                ["Taken", "Camera", "Place", "Type", "Size", "Modified", "Location"]
+            );
+            for row in &rows {
+                let label = translate(language, row.key);
+                assert_ne!(label, row.key, "{language:?} has no translation of {:?}", row.key);
+                assert_eq!(row.label, label);
+            }
+            let places: Vec<_> = rows.iter().filter(|row| row.is_place()).map(|row| row.key).collect();
+            assert_eq!(places, ["Place"], "{language:?}: the place is found by its key");
+        }
+    }
+
+    #[test]
+    fn every_label_glint_core_gives_a_photo_video_or_song_is_translated() {
+        use glint_model::i18n::{Language, translate};
+        // As crates/glint-core/src/media.rs writes them.
+        let labels = [
+            "Taken",
+            "Camera",
+            "Lens",
+            "Exposure",
+            "Recorded",
+            "Length",
+            "Dimensions",
+            glint_core::media::PLACE,
+            "Title",
+            "Artist",
+            "Album",
+            "Track",
+            "Genre",
+            "Quality",
+        ];
+        for language in [Language::ZhHans, Language::De, Language::Ar] {
+            for label in labels {
+                // German writes these two as English does.
+                let same = language == Language::De && matches!(label, "Album" | "Genre");
+                assert!(
+                    same || translate(language, label) != label,
+                    "{language:?} has no translation of {label:?}"
+                );
+            }
+        }
     }
 }
