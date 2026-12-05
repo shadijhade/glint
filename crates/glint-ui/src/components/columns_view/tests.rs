@@ -455,6 +455,44 @@ fn check_layout(cx: &mut TestAppContext, rtl: bool) {
     testing::set_rtl(false);
 }
 
+/// With the preview pane wide, or the window small, the pane is narrower than the two side columns' own widths:
+/// they kept them, and the tab's own column between them was squeezed to nothing.
+#[gpui_kit::test]
+fn in_a_narrow_pane_the_three_columns_give_way_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let widths = |rig: &mut Rig, wide: f32| {
+        rig.visual.simulate_resize(size(px(wide), px(600.)));
+        rig.frame();
+        rig.visual.update(|window, _| {
+            ["columns-parent", "columns-center", "columns-next"].map(|column| {
+                let bounds = window.find(column).bounds();
+                (f32::from(bounds.size.width), f32::from(bounds.right()))
+            })
+        })
+    };
+    let rem = rig.visual.update(|window, _| f32::from(window.rem_size()));
+    let (narrow, all) = (26. * rem, PARENT_WIDTH + CENTER_WIDTH + NEXT_WIDTH);
+    let [(parent, _), (center, _), (next, ends)] = widths(&mut rig, narrow);
+    for (width, asks) in [(parent, PARENT_WIDTH), (center, CENTER_WIDTH), (next, NEXT_WIDTH)] {
+        assert!(
+            (width - narrow * asks / all).abs() < 1.5,
+            "its share of the pane: {width} of {narrow}"
+        );
+    }
+    assert!(ends <= narrow + 1., "and nothing runs out of the pane: {ends}");
+
+    // With room for the three, the side columns have their own widths and the tab's column the rest.
+    let wide = 70. * rem;
+    let [(parent, _), (center, _), (next, ends)] = widths(&mut rig, wide);
+    assert!((parent - PARENT_WIDTH * rem).abs() < 1.5 && (next - NEXT_WIDTH * rem).abs() < 1.5);
+    assert!(
+        (center - (wide - (PARENT_WIDTH + NEXT_WIDTH) * rem)).abs() < 1.5,
+        "{center}"
+    );
+    assert!((ends - wide).abs() < 1.5);
+}
+
 #[gpui_kit::test]
 fn the_columns_sit_around_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();

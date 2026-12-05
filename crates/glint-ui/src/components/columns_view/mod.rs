@@ -68,6 +68,10 @@ pub type Lister = Rc<dyn Fn(&str) -> Fut<Result<Listed, ListError>>>;
 /// The parent column's width (`w-56`) and the next column's (`w-64`), in rems.
 const PARENT_WIDTH: f32 = 14.;
 const NEXT_WIDTH: f32 = 16.;
+/// What the tab's own column asks for between them, in rems. It takes all the room the pane has beyond the three
+/// widths; in a pane narrower than them the three give way together, each by its share, so that none is squeezed
+/// away (the two at the sides kept their widths, and the tab's own column was left with nothing).
+const CENTER_WIDTH: f32 = 18.;
 
 /// The inspector's thumbnail square, in CSS pixels.
 const THUMB: f32 = 96.;
@@ -928,8 +932,9 @@ impl ColumnsView {
             .into_any_element()
     }
 
-    /// A column's frame: its width, and a border on its end edge (`faces_end`, the parent's `border-e`) or its start
-    /// edge (the next column's `border-s`).
+    /// A column's frame: its width, which gives way in a pane too narrow for the three columns ([`CENTER_WIDTH`]), and
+    /// a border on its end edge (`faces_end`, the parent's `border-e`) or its start edge (the next column's
+    /// `border-s`).
     fn frame(id: &'static str, label: SharedString, width: f32, faces_end: bool, cx: &App) -> Stateful<Div> {
         let t = theme::tokens(cx);
         let mut frame = col()
@@ -938,7 +943,10 @@ impl ColumnsView {
             .aria_label(label)
             .h_full()
             .w(rems(width))
-            .flex_none()
+            .min_w_0()
+            .flex_grow_0()
+            .flex_shrink(1.)
+            .overflow_hidden()
             .border_color(t.border);
         // `border-e` / `border-s`: the right edge in English for the end, the left in Arabic.
         frame = if faces_end == i18n::is_rtl() {
@@ -1145,7 +1153,16 @@ impl Render for ColumnsView {
         self.ask_for_thumbnail(window, cx);
         let parent = self.parent_column(cx);
         let next = self.next_column(window, cx);
-        let center = div().h_full().min_w_0().flex_1().children(self.center.clone());
+        let center = div()
+            .id("columns-center")
+            .h_full()
+            .min_w_0()
+            .flex_grow_1()
+            .flex_shrink(1.)
+            .flex_basis(rems(CENTER_WIDTH))
+            .overflow_hidden()
+            .children(self.center.clone())
+            .test_support();
         // Window-level listeners for a press that may become a drag out; they do nothing unless one is under way.
         let (view, tracking) = (cx.entity().downgrade(), self.tracking.clone());
         let taps = gpui_kit::canvas(
