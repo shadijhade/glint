@@ -94,6 +94,7 @@ pub use view::{MenuView, MenuViewEvent};
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
+use crate::notices::report;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::Probed;
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
@@ -1012,32 +1013,32 @@ impl MenuHost {
             Task::WindowsMenu { paths } => self.show_windows_menu(paths, at, window, cx),
             Task::OpenTerminal(path) => {
                 let work = glint_core::shell::open_terminal(path.into());
-                Self::report(t!("Couldn't open a terminal"), work, window, cx);
+                report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => match main_window(cx) {
                 Some(main) => {
                     let work = glint_core::shell::open_with(main, path.into());
-                    Self::report(t!("Couldn't open the app picker"), work, window, cx);
+                    report(t!("Couldn't open the app picker"), work, window, cx);
                 }
                 None => Self::unanswered(t!("Couldn't open the app picker"), window, cx),
             },
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
                     let work = glint_core::shell::run_as_admin(main, path.into());
-                    Self::report(t!("Couldn't run it as administrator"), work, window, cx);
+                    report(t!("Couldn't run it as administrator"), work, window, cx);
                 }
                 None => Self::unanswered(t!("Couldn't run it as administrator"), window, cx),
             },
             Task::ShowProperties(path) => match main_window(cx) {
                 Some(main) => {
                     let work = glint_core::shell::show_properties(main, path);
-                    Self::report(t!("Couldn't show the properties"), work, window, cx);
+                    report(t!("Couldn't show the properties"), work, window, cx);
                 }
                 None => Self::unanswered(t!("Couldn't show the properties"), window, cx),
             },
             Task::OpenIn { opener, name, path } => {
                 let work = glint_core::openers::open_in(opener, path.into());
-                Self::report(t!("Couldn't open it in {name}", name = name), work, window, cx);
+                report(t!("Couldn't open it in {name}", name = name), work, window, cx);
             }
             Task::SortBy(key) => Self::sort_by(explorer, key, cx),
             Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
@@ -1089,26 +1090,6 @@ impl MenuHost {
                 e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
             }
         });
-    }
-
-    /// Runs a core call without waiting, and tells the person `what` failed if it did.
-    fn report<E: ToString + Send + 'static>(
-        what: SharedString,
-        work: impl std::future::Future<Output = Result<(), E>> + Send + 'static,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.spawn_in(window, async move |_, cx| {
-            let result = core_bridge::run(work)
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
-            if let Err(reason) = result {
-                let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(what), cx);
-                });
-            }
-        })
-        .detach();
     }
 
     /// Windows' window isn't there to be the owner of a shell dialog.

@@ -755,6 +755,27 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
     window.push_notification(note, cx);
 }
 
+/// Runs a core call without waiting, and tells the person `what` failed if it did.
+pub fn report<E: ToString + Send + 'static>(
+    what: SharedString,
+    work: impl Future<Output = Result<(), E>> + Send + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window
+        .spawn(cx, async move |cx| {
+            let result = crate::core_bridge::run(work)
+                .await
+                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            if let Err(reason) = result {
+                let _ = cx.update(|window, cx| {
+                    window.push_notification(Notification::error(reason).title(what), cx);
+                });
+            }
+        })
+        .detach();
+}
+
 /// The service's update after the app's: when it is tried, what it says, and the offer when it can't go quietly.
 #[cfg(test)]
 mod service_tests {

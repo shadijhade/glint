@@ -73,7 +73,6 @@ use crate::components::disk_usage;
 use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, visible_items};
 use crate::components::preview;
 use crate::components::viz;
-use crate::core_bridge;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
@@ -467,14 +466,7 @@ impl CommandBar {
     /// A terminal window in the folder shown ("Open in Terminal"), telling the person if it can't.
     fn open_terminal(&self, folder: String, window: &mut Window, cx: &mut Context<Self>) {
         let opening = (self.sources.terminal)(folder);
-        cx.spawn_in(window, async move |_, cx| {
-            if let Err(reason) = core_bridge::run(opening).await.and_then(|opened| opened) {
-                let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a terminal")), cx);
-                });
-            }
-        })
-        .detach();
+        crate::notices::report(t!("Couldn't open a terminal"), opening, window, cx);
     }
 
     // ---- Menus -------------------------------------------------------------------------------------------------

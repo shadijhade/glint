@@ -34,6 +34,7 @@ use crate::components::command_bar::Facts;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::notices::report;
 use crate::{core_bridge, persistence, state, t, theme};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
 use std::future::Future;
@@ -517,7 +518,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder]) })
                 .detach();
         }
-        Run::Properties(path) => show_properties(path, cx),
+        Run::Properties(path) => crate::workspace::Workspace::show_properties(path, cx),
         Run::AddRemote => window.defer(cx, crate::dialogs::remote::open_add),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {
             use crate::components::sidebar::workspaces as ws;
@@ -533,27 +534,6 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             crate::components::preview::text::convert_to_utf8(paths, None, window, cx).detach();
         }),
     }
-}
-
-/// Runs a core call without waiting, and tells the person `what` failed if it did.
-fn report<E: ToString + Send + 'static>(
-    what: SharedString,
-    work: impl Future<Output = Result<(), E>> + Send + 'static,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    window
-        .spawn(cx, async move |cx| {
-            let result = core_bridge::run(work)
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
-            if let Err(reason) = result {
-                let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(what), cx);
-                });
-            }
-        })
-        .detach();
 }
 
 /// A [`commands::Change`].
@@ -593,24 +573,6 @@ fn apply(change: commands::Change, cx: &mut App) {
             explorer(cx).update(cx, |e, cx| e.move_tab_to_other_pane(tab, cx));
         }
     }
-}
-
-/// Windows' own Properties dialog for `path`, which runs beside the window (`properties`).
-fn show_properties(path: String, cx: &mut App) {
-    use glint_core::host::Manager as _;
-    let Some(main) = cx
-        .try_global::<core_bridge::Core>()
-        .and_then(|core| core.app.window(crate::workspace::MAIN))
-    else {
-        return;
-    };
-    let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
-    cx.spawn(async move |_| {
-        if let Ok(Err(error)) = shown.await {
-            glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
-        }
-    })
-    .detach();
 }
 
 // ---- What is on offer ---------------------------------------------------------------------------------

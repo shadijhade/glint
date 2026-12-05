@@ -1001,8 +1001,11 @@ impl Workspace {
     }
 
     /// "Properties" on an item: Windows' own dialog, which runs beside the window.
-    pub(super) fn show_properties(path: String, cx: &mut App) {
-        let Some(main) = cx.global::<core_bridge::Core>().app.window(MAIN) else {
+    pub(crate) fn show_properties(path: String, cx: &mut App) {
+        let Some(main) = cx
+            .try_global::<core_bridge::Core>()
+            .and_then(|core| core.app.window(MAIN))
+        else {
             return;
         };
         let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
