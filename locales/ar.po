@@ -1616,7 +1616,7 @@ msgstr "إيقاف حساب أحجام المجلدات"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Open in Terminal"
 msgstr "فتح في الطرفية"
 
@@ -1626,19 +1626,19 @@ msgstr "فحص"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr "X-Ray للملف"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Recent changes in this folder"
 msgstr "التغييرات الأخيرة في هذا المجلد"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Moved and deleted: where did a file go?"
 msgstr "ما نُقل وحُذف: أين ذهب ملف؟"
 
@@ -1655,7 +1655,7 @@ msgid "Share"
 msgstr "مشاركة"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Share the selection…"
 msgstr "مشاركة المحدد…"
 
@@ -2892,7 +2892,7 @@ msgstr "لا شيء في هذا المجلد يطابق «{filter}»."
 
 #: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Open in File Explorer"
 msgstr "فتح في مستكشف الملفات"
 
@@ -3250,7 +3250,7 @@ msgstr "البحث هنا"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 msgid "Show the archive in File Explorer"
 msgstr "إظهار الأرشيف في مستكشف الملفات"
@@ -3636,7 +3636,7 @@ msgid "Show more options"
 msgstr "إظهار مزيد من الخيارات"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Import marks…"
 msgstr "استيراد العلامات…"
 
@@ -3669,7 +3669,7 @@ msgid "Open in"
 msgstr "فتح في"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "No label"
 msgstr "بلا تصنيف"
 
@@ -3686,17 +3686,17 @@ msgid "Comment…"
 msgstr "التعليق…"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Copy marks"
 msgstr "نسخ العلامات"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Paste marks"
 msgstr "لصق العلامات"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "مسح العلامات"
 
@@ -3790,6 +3790,66 @@ msgstr "إجراءات سريعة"
 #: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "لا شيء في هذه القائمة يطابق"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Compress the selection to a zip file"
+msgstr "ضغط المحدد إلى ملف zip"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Extract “{name}” here"
+msgstr "استخراج «{name}» هنا"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid ""
+"Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
+"encodings)"
+msgstr ""
+"تحويل الملفات النصية المحددة إلى UTF-8 (من الترميزات العربية القديمة "
+"والسيريلية وغيرها)"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Label: {name}"
+msgstr "التصنيف: {name}"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Edit tags…"
+msgstr "تعديل الوسوم…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Edit comment…"
+msgstr "تعديل التعليق…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "From XYplorer's tag.dat or a Glint marks file"
+msgstr "من ملف tag.dat الخاص بـ XYplorer أو ملف علامات Glint"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Export marks…"
+msgstr "تصدير العلامات…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Labels, tags and comments into one file, for XYplorer too"
+msgstr "التصنيفات والوسوم والتعليقات في ملف واحد، يصلح لـ XYplorer أيضًا"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Copy the selection to the other pane"
+msgstr "نسخ المحدد إلى الجزء الآخر"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Move the selection to the other pane"
+msgstr "نقل المحدد إلى الجزء الآخر"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Open this folder in {name}"
+msgstr "فتح هذا المجلد في {name}"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Compare “{left}” and “{right}”"
+msgstr "مقارنة «{left}» و«{right}»"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Clean up this folder: build output and package caches"
+msgstr "تنظيف هذا المجلد: مخرجات البناء وذاكرة التخزين المؤقت للحزم"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/sidebar/draw.rs
@@ -4066,66 +4126,6 @@ msgstr "إعادة تسمية مساحة العمل: {name}"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Delete workspace: {name}"
 msgstr "حذف مساحة العمل: {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Compress the selection to a zip file"
-msgstr "ضغط المحدد إلى ملف zip"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Extract “{name}” here"
-msgstr "استخراج «{name}» هنا"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
-"encodings)"
-msgstr ""
-"تحويل الملفات النصية المحددة إلى UTF-8 (من الترميزات العربية القديمة "
-"والسيريلية وغيرها)"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Label: {name}"
-msgstr "التصنيف: {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit tags…"
-msgstr "تعديل الوسوم…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit comment…"
-msgstr "تعديل التعليق…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "From XYplorer's tag.dat or a Glint marks file"
-msgstr "من ملف tag.dat الخاص بـ XYplorer أو ملف علامات Glint"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Export marks…"
-msgstr "تصدير العلامات…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Labels, tags and comments into one file, for XYplorer too"
-msgstr "التصنيفات والوسوم والتعليقات في ملف واحد، يصلح لـ XYplorer أيضًا"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy the selection to the other pane"
-msgstr "نسخ المحدد إلى الجزء الآخر"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Move the selection to the other pane"
-msgstr "نقل المحدد إلى الجزء الآخر"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open this folder in {name}"
-msgstr "فتح هذا المجلد في {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Compare “{left}” and “{right}”"
-msgstr "مقارنة «{left}» و«{right}»"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Clean up this folder: build output and package caches"
-msgstr "تنظيف هذا المجلد: مخرجات البناء وذاكرة التخزين المؤقت للحزم"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"

@@ -1,0 +1,348 @@
+//! The commands that do things to files, and the tools: what the palette offers for the selection and the folder shown.
+
+use super::*;
+
+/// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
+/// archive.
+pub fn converts_to_utf8(entries: &[FileEntry]) -> bool {
+    !entries.is_empty()
+        && entries.iter().all(|e| {
+            !e.dir && !is_archived(e) && glint_model::file_types::kind_of(e).preview == Some(PreviewKind::Text)
+        })
+}
+
+fn paths_of(entries: &[FileEntry]) -> Vec<String> {
+    entries.iter().map(|e| e.path.clone()).collect()
+}
+
+/// "Share", and what the selection can be turned into: compressed, extracted, converted,
+/// encrypted, cleaned, merged, subtitled…
+pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    use IconName as I;
+    let entries = inputs.chosen_entries.as_slice();
+    let all = paths_of(entries);
+    let on_disk_only = !inputs.listing.in_archive && !place.closed_items && !place.bin;
+    let mut out: Vec<Command> = Vec::new();
+    let mut add = |condition: bool, command: Command| {
+        if condition {
+            out.push(command);
+        }
+    };
+    // Windows' Share takes files, not folders.
+    add(
+        on_disk_only && !entries.is_empty() && entries.iter().all(|e| !e.dir),
+        menu(
+            "share",
+            t!("Share the selection…"),
+            I::Share2,
+            MenuEvent::Share { paths: all.clone() },
+        ),
+    );
+    add(
+        on_disk_only && !entries.is_empty(),
+        menu(
+            "compress",
+            t!("Compress the selection to a zip file"),
+            I::FileArchive,
+            MenuEvent::Compress {
+                paths: all.clone(),
+                format: CompressFormat::Zip,
+            },
+        ),
+    );
+    if let [one] = entries {
+        add(
+            is_archive_file(one) && !inputs.listing.in_archive && !place.closed_items,
+            menu(
+                "extract",
+                t!("Extract “{name}” here", name = one.name),
+                I::ArchiveRestore,
+                MenuEvent::ExtractHere { path: one.path.clone() },
+            ),
+        );
+    }
+    add(
+        converts_to_utf8(entries),
+        Command::new(
+            "to-utf8",
+            t!("Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other encodings)"),
+            I::FileCheck,
+            Kind::Action,
+            Run::ToUtf8(all.clone()),
+        ),
+    );
+    out
+}
+
+/// The marks of the selection: a label, tags, a comment, copied, pasted or cleared. They are
+/// the menus' own events, which the workspace hands to `marking`.
+pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
+    use IconName as I;
+    if !inputs.selection.chosen || inputs.listing.in_archive || place.bin {
+        return Vec::new();
+    }
+    let paths = inputs.selected.clone();
+    let with_key = |mut command: Command, key: Option<SharedString>| {
+        command.shortcut = key;
+        command
+    };
+    let mut out: Vec<Command> = Vec::new();
+    for (index, name) in labels.iter().enumerate() {
+        let key = actions::BINDINGS
+            .iter()
+            .find(|b| {
+                (b.action)()
+                    .as_any()
+                    .downcast_ref::<actions::LabelSelection>()
+                    .is_some_and(|l| l.index == index)
+            })
+            .map(|b| SharedString::from(describe_keys(b.keys)));
+        out.push(with_key(
+            menu(
+                &format!("label-{index}"),
+                t!("Label: {name}", name = name),
+                I::Bookmark,
+                MenuEvent::SetLabel {
+                    paths: paths.clone(),
+                    label: Some(name.clone()),
+                },
+            ),
+            key,
+        ));
+    }
+    let key_of = |maker: ActionMaker| shortcut_of(maker);
+    out.push(with_key(
+        menu(
+            "label-none",
+            t!("No label"),
+            I::X,
+            MenuEvent::SetLabel {
+                paths: paths.clone(),
+                label: None,
+            },
+        ),
+        key_of(|| Box::new(actions::ClearLabel)),
+    ));
+    out.push(with_key(
+        menu(
+            "edit-tags",
+            t!("Edit tags…"),
+            I::Tag,
+            MenuEvent::EditTags { paths: paths.clone() },
+        ),
+        key_of(|| Box::new(actions::EditTags)),
+    ));
+    out.push(with_key(
+        menu(
+            "edit-comment",
+            t!("Edit comment…"),
+            I::PenLine,
+            MenuEvent::EditComment { paths: paths.clone() },
+        ),
+        key_of(|| Box::new(actions::EditComment)),
+    ));
+    // The item the keyboard is on, else the first selected.
+    if let Some(path) = inputs.focus_path.clone().or_else(|| paths.first().cloned()) {
+        out.push(menu(
+            "copy-marks",
+            t!("Copy marks"),
+            I::Copy,
+            MenuEvent::CopyMarks { path },
+        ));
+    }
+    out.push(menu(
+        "paste-marks",
+        t!("Paste marks"),
+        I::ClipboardPaste,
+        MenuEvent::PasteMarks { paths: paths.clone() },
+    ));
+    out.push(menu(
+        "clear-marks",
+        t!("Clear marks"),
+        I::BrushCleaning,
+        MenuEvent::ClearMarks { paths },
+    ));
+    out
+}
+
+/// Import marks… and Export marks…. Import is always offered, with the file when exactly one
+/// marks file on disk is selected (named like one: nothing is read); Export is for a folder on this PC, the selected one
+/// else the one the tab shows.
+pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    use IconName as I;
+    let on_disk = !inputs.listing.in_archive && !place.bin && !place.closed_items;
+    let source = match inputs.chosen_entries.as_slice() {
+        [only] if on_disk && !only.dir && !is_archived(only) && is_marks_file(&only.name) => Some(only.path.clone()),
+        _ => None,
+    };
+    let mut import = menu(
+        "import-marks",
+        t!("Import marks…"),
+        I::FileUp,
+        MenuEvent::ImportMarks { source },
+    );
+    import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
+    let mut out = vec![import];
+    if place.in_folder && !inputs.listing.in_archive && !place.bin && !inputs.listing.finding {
+        let folder = match inputs.chosen_entries.as_slice() {
+            [only] if only.dir && !is_archived(only) => only.path.clone(),
+            _ => inputs.path.clone(),
+        };
+        let mut export = menu(
+            "export-marks",
+            t!("Export marks…"),
+            I::FileDown,
+            MenuEvent::ExportMarks { folder },
+        );
+        export.detail = Some(t!("Labels, tags and comments into one file, for XYplorer too"));
+        out.push(export);
+    }
+    out
+}
+
+/// Copy or move the selection into the folder of the other pane.
+pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    let mut out = Vec::new();
+    if place.other.is_none() || !inputs.selection.chosen {
+        return out;
+    }
+    if !place.bin {
+        out.push(menu(
+            "copy-other",
+            t!("Copy the selection to the other pane"),
+            IconName::CopyPlus,
+            MenuEvent::CopyToOtherPane {
+                paths: inputs.selected.clone(),
+                moving: false,
+            },
+        ));
+    }
+    if !inputs.listing.in_archive && !place.shut() && !place.bin {
+        out.push(menu(
+            "move-other",
+            t!("Move the selection to the other pane"),
+            IconName::FolderOutput,
+            MenuEvent::CopyToOtherPane {
+                paths: inputs.selected.clone(),
+                moving: true,
+            },
+        ));
+    }
+    out
+}
+
+/// Terminal, editors, File Explorer.
+pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    use IconName as I;
+    let path = inputs.path.as_str();
+    let mut out: Vec<Command> = Vec::new();
+    if place.writable() && !place.shut() {
+        out.push(Command::new(
+            "terminal",
+            t!("Open in Terminal"),
+            I::SquareTerminal,
+            Kind::Action,
+            Run::Terminal(path.to_string()),
+        ));
+    }
+    if place.writable() && !place.shut() {
+        for opener in &inputs.openers {
+            out.push(Command::new(
+                format!("open-in-{}", opener.id),
+                t!("Open this folder in {name}", name = opener.name),
+                if opener.terminal { I::SquareTerminal } else { I::Code },
+                Kind::Action,
+                Run::OpenIn {
+                    opener: opener.id.to_string(),
+                    name: opener.name.to_string(),
+                    path: path.to_string(),
+                },
+            ));
+        }
+    }
+    if let Some(archive) = &inputs.archive_outer {
+        out.push(menu(
+            "explorer-archive",
+            t!("Show the archive in File Explorer"),
+            I::FileArchive,
+            MenuEvent::RevealArchive {
+                archive: archive.clone(),
+            },
+        ));
+    }
+    if place.writable() {
+        out.push(Command::new(
+            "explorer",
+            t!("Open in File Explorer"),
+            I::FolderSearch,
+            Kind::Action,
+            Run::FileExplorer(path.to_string()),
+        ));
+    }
+    out
+}
+
+/// X-Ray, comparing, the folder's history and cleaning up.
+pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    use IconName as I;
+    let folder = inputs.path.clone();
+    let on_disk_only = !inputs.listing.in_archive;
+    let here = place.writable() && !place.shut();
+    let mut out: Vec<Command> = Vec::new();
+    let mut add = |condition: bool, command: Command| {
+        if condition {
+            out.push(command);
+        }
+    };
+    let xray = inputs.focus_path.clone().or_else(|| inputs.selected.first().cloned());
+    add(
+        on_disk_only && !place.closed_items && xray.is_some(),
+        menu(
+            "file-xray",
+            t!("File X-Ray"),
+            I::FingerprintPattern,
+            MenuEvent::XRay {
+                path: xray.unwrap_or_default(),
+            },
+        ),
+    );
+    if let Some(((_, left), (_, right))) = &inputs.pair {
+        add(
+            true,
+            Command::action(
+                "compare-files",
+                t!("Compare “{left}” and “{right}”", left = left, right = right),
+                I::GitCompareArrows,
+                || Box::new(actions::CompareFiles),
+            ),
+        );
+    }
+    add(
+        here,
+        menu(
+            "timeline",
+            t!("Recent changes in this folder"),
+            I::FileClock,
+            MenuEvent::Timeline { folder: folder.clone() },
+        ),
+    );
+    add(
+        true,
+        Command::action(
+            "history",
+            t!("Moved and deleted: where did a file go?"),
+            I::ClockArrowLeft,
+            || Box::new(actions::ShowHistory { query: String::new() }),
+        ),
+    );
+    add(
+        here,
+        menu(
+            "cleanup",
+            t!("Clean up this folder: build output and package caches"),
+            I::BrushCleaning,
+            MenuEvent::Cleanup { folder: folder.clone() },
+        ),
+    );
+    out
+}

@@ -1572,7 +1572,7 @@ msgstr "停止计算文件夹大小"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Open in Terminal"
 msgstr "在终端中打开"
 
@@ -1582,19 +1582,19 @@ msgstr "检查"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr "文件 X-Ray"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Recent changes in this folder"
 msgstr "此文件夹的最近更改"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Moved and deleted: where did a file go?"
 msgstr "已移动和已删除：文件去了哪里？"
 
@@ -1611,7 +1611,7 @@ msgid "Share"
 msgstr "分享"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Share the selection…"
 msgstr "分享选中项…"
 
@@ -2803,7 +2803,7 @@ msgstr "此文件夹中没有匹配“{filter}”的内容。"
 
 #: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Open in File Explorer"
 msgstr "在文件资源管理器中打开"
 
@@ -3137,7 +3137,7 @@ msgstr "在此搜索"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 msgid "Show the archive in File Explorer"
 msgstr "在文件资源管理器中显示压缩包"
@@ -3500,7 +3500,7 @@ msgid "Show more options"
 msgstr "显示更多选项"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Import marks…"
 msgstr "导入标记…"
 
@@ -3533,7 +3533,7 @@ msgid "Open in"
 msgstr "在…中打开"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "No label"
 msgstr "无颜色标签"
 
@@ -3550,17 +3550,17 @@ msgid "Comment…"
 msgstr "注释…"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Copy marks"
 msgstr "复制标记"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Paste marks"
 msgstr "粘贴标记"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "清除标记"
 
@@ -3654,6 +3654,64 @@ msgstr "快捷操作"
 #: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "此菜单中无匹配项"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Compress the selection to a zip file"
+msgstr "将选中项压缩为 zip 文件"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Extract “{name}” here"
+msgstr "在此解压“{name}”"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid ""
+"Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
+"encodings)"
+msgstr "将选中的文本文件转换为 UTF-8（旧阿拉伯语、西里尔语等编码）"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Label: {name}"
+msgstr "颜色标签：{name}"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Edit tags…"
+msgstr "编辑标签…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Edit comment…"
+msgstr "编辑注释…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "From XYplorer's tag.dat or a Glint marks file"
+msgstr "来自 XYplorer 的 tag.dat 或 Glint 标记文件"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Export marks…"
+msgstr "导出标记…"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Labels, tags and comments into one file, for XYplorer too"
+msgstr "将颜色标签、标签和注释汇入一个文件，也适用于 XYplorer"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Copy the selection to the other pane"
+msgstr "将选中项复制到另一窗格"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Move the selection to the other pane"
+msgstr "将选中项移动到另一窗格"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Open this folder in {name}"
+msgstr "在 {name} 中打开此文件夹"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Compare “{left}” and “{right}”"
+msgstr "比较“{left}”和“{right}”"
+
+#: crates/glint-ui/src/components/palette/commands/files.rs
+msgid "Clean up this folder: build output and package caches"
+msgstr "清理此文件夹：构建输出和包缓存"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/sidebar/draw.rs
@@ -3927,64 +3985,6 @@ msgstr "重命名工作区：{name}"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Delete workspace: {name}"
 msgstr "删除工作区：{name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Compress the selection to a zip file"
-msgstr "将选中项压缩为 zip 文件"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Extract “{name}” here"
-msgstr "在此解压“{name}”"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
-"encodings)"
-msgstr "将选中的文本文件转换为 UTF-8（旧阿拉伯语、西里尔语等编码）"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Label: {name}"
-msgstr "颜色标签：{name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit tags…"
-msgstr "编辑标签…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit comment…"
-msgstr "编辑注释…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "From XYplorer's tag.dat or a Glint marks file"
-msgstr "来自 XYplorer 的 tag.dat 或 Glint 标记文件"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Export marks…"
-msgstr "导出标记…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Labels, tags and comments into one file, for XYplorer too"
-msgstr "将颜色标签、标签和注释汇入一个文件，也适用于 XYplorer"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy the selection to the other pane"
-msgstr "将选中项复制到另一窗格"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Move the selection to the other pane"
-msgstr "将选中项移动到另一窗格"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open this folder in {name}"
-msgstr "在 {name} 中打开此文件夹"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Compare “{left}” and “{right}”"
-msgstr "比较“{left}”和“{right}”"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Clean up this folder: build output and package caches"
-msgstr "清理此文件夹：构建输出和包缓存"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
