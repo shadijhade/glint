@@ -113,7 +113,8 @@ The status bar shows it for every folder in an archive: *zip · 54,001 items rea
 -   `read.rs`:
     -   the formats (`Format`: what a name claims, what the first bytes say, the code the UI knows each by);
     -   every format behind one interface (`Source`);
-    -   the 7z header check, names and dates.
+    -   names and dates.
+-   `read/sevenz.rs`: 7z: the header check, what each block holds, and a block's entries read in order.
 -   `stream.rs`: tars and single compressed files (`StreamSource`); the first read of a whole stream, with its progress, Stop and bomb check (`Scan`); entries read in one pass.
 -   `tar.rs`: the tar header walker, with its limits.
 -   `cab.rs`: cabinets: the header, folders and files, the block checksum, and a folder's stream decompressed block by block (`FolderReader`).
