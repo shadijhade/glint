@@ -1,0 +1,471 @@
+use super::*;
+use glint_model::num::usize_from_u64;
+
+fn names(list: &[&str]) -> Vec<String> {
+    let mut entries: Vec<Entry> = list
+        .iter()
+        .map(|n| Entry {
+            name: n.trim_end_matches('/').into(),
+            path: None,
+            dir: n.ends_with('/'),
+            size: 0,
+            modified: 0,
+            attrs: 0,
+        })
+        .collect();
+    sort_entries(&mut entries);
+    entries.into_iter().map(|e| e.name).collect()
+}
+
+#[test]
+fn names_from_units_are_the_lossy_ones() {
+    let samples = [
+        "",
+        "a",
+        "Report_2026.PDF",
+        ".gitignore",
+        "a b (2).txt",
+        "é",
+        "日本語.txt",
+        "\u{1F600} x",
+        "mixed é ascii",
+    ];
+    for sample in samples {
+        let units: Vec<u16> = sample.encode_utf16().collect();
+        assert_eq!(name_of(&units), String::from_utf16_lossy(&units), "{sample:?}");
+    }
+    // An unpaired surrogate (Windows allows one in a name) turns into the replacement character either way.
+    let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
+    assert_eq!(name_of(&lone), "a\u{FFFD}b");
+}
+
+/// What reading a name costs, as it was and as it is, over 100,000 ASCII names. Prints the numbers.
+#[test]
+fn names_from_units_cost_little() {
+    let names: Vec<Vec<u16>> = (0..100_000)
+        .map(|i| format!("IMG_{i:06}_holiday.JPG").encode_utf16().collect())
+        .collect();
+    let time = |convert: &dyn Fn(&[u16]) -> String| {
+        let mut best = f64::MAX;
+        for _ in 0..9 {
+            let started = Instant::now();
+            let total: usize = names.iter().map(|units| convert(units).len()).sum();
+            std::hint::black_box(total);
+            best = best.min(ms_since(started));
+        }
+        best
+    };
+    let lossy = time(&|units| String::from_utf16_lossy(units));
+    let fast = time(&|units| name_of(units));
+    println!("100,000 names: String::from_utf16_lossy {lossy:.2} ms, name_of {fast:.2} ms");
+}
+
+/// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
+#[test]
+#[ignore = "times real folders, which FOLDERS names"]
+fn read_dir_speed_on_real_folders() {
+    let mut folders: Vec<String> = std::env::var("FOLDERS")
+        .unwrap_or_default()
+        .split(';')
+        .filter(|f| !f.is_empty())
+        .map(String::from)
+        .collect();
+    let made = std::env::temp_dir().join(format!("glint-100k-{}", std::process::id()));
+    if std::env::var("MAKE").is_ok() {
+        std::fs::create_dir_all(&made).unwrap();
+        let started = Instant::now();
+        for i in 0..100_000 {
+            std::fs::File::create(made.join(format!("IMG_{i:06}_holiday.JPG"))).unwrap();
+        }
+        println!("made 100,000 files in {:.1} s", started.elapsed().as_secs_f64());
+        folders.push(made.to_string_lossy().into_owned());
+    }
+    for folder in &folders {
+        let mut best = f64::MAX;
+        let mut count = 0;
+        for run in 0..9 {
+            let started = Instant::now();
+            count = read_dir(Path::new(folder)).unwrap().len();
+            let took = ms_since(started);
+            if run == 0 {
+                println!("{folder}: first read {took:.1} ms");
+            }
+            best = best.min(took);
+        }
+        println!("{folder} ({count} items): best of 9 {best:.1} ms");
+    }
+    if made.exists() {
+        let _ = std::fs::remove_dir_all(&made);
+    }
+}
+
+#[test]
+fn a_folder_on_disk_is_counted_and_anything_else_is_left_to_its_listing() {
+    let dir = std::env::temp_dir().join(format!("glint-count-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    std::fs::write(dir.join("a.txt"), "12345").unwrap();
+    std::fs::write(dir.join("b.bin"), vec![0u8; 100]).unwrap();
+    let counted = crate::host::async_runtime::block_on(count_dir(dir.to_string_lossy().into_owned())).unwrap();
+    assert_eq!(
+        counted,
+        Some(DirCounts {
+            folders: 2,
+            files: 2,
+            bytes: 105
+        })
+    );
+    let missing = dir.join("nope").to_string_lossy().into_owned();
+    assert_eq!(crate::host::async_runtime::block_on(count_dir(missing)).unwrap(), None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn sorts_folders_first_in_natural_order() {
+    assert_eq!(
+        names(&["file10.txt", "File2.txt", "b/", "file1.txt", "A/", "file02.txt", "zeta"]),
+        ["A", "b", "file1.txt", "File2.txt", "file02.txt", "file10.txt", "zeta"]
+    );
+}
+
+/// The sort as it was: whole entries moved, each with its own key.
+fn sort_by_whole_keys(entries: &mut Vec<Entry>) {
+    let key = |name: &str| {
+        if name.is_ascii() {
+            natural_key(name)
+        } else {
+            natural_key(&name.to_lowercase())
+        }
+    };
+    let mut keyed: Vec<(Vec<u8>, Entry)> = entries.drain(..).map(|e| (key(&e.name), e)).collect();
+    keyed.sort_unstable_by(|(ka, a), (kb, b)| {
+        b.dir
+            .cmp(&a.dir)
+            .then_with(|| ka.cmp(kb))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    entries.extend(keyed.into_iter().map(|(_, e)| e));
+}
+
+fn entry(name: String, dir: bool) -> Entry {
+    Entry {
+        name,
+        path: None,
+        dir,
+        size: 0,
+        modified: 0,
+        attrs: 0,
+    }
+}
+
+/// Small and big (several threads) lists of names that differ only late, by digits, case or
+/// accents, sort exactly as before.
+#[test]
+fn sorts_as_the_whole_key_sort_did() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let parts = [
+        "amd64_microsoft-windows-",
+        "file",
+        "File",
+        "IMG_",
+        "é",
+        "z",
+        "0",
+        "007",
+        "10",
+        "9",
+        ".",
+        " ",
+        "-",
+        "a",
+        "ß",
+        "日本",
+    ];
+    for count in [0, 1, 7, 500, 25_000] {
+        let names: Vec<Entry> = (0..count)
+            .map(|_| {
+                let name: String = (0..=(next() % 6))
+                    .map(|_| parts[usize_from_u64(next() % parts.len() as u64)])
+                    .collect();
+                entry(name, next() % 5 == 0)
+            })
+            .collect();
+        let (mut new, mut old) = (names.clone(), names);
+        sort_entries(&mut new);
+        sort_by_whole_keys(&mut old);
+        let names = |list: &[Entry]| list.iter().map(|e| (e.dir, e.name.clone())).collect::<Vec<_>>();
+        assert_eq!(names(&new), names(&old), "{count} names");
+    }
+}
+
+/// The sort's time on real folders (FOLDERS=a;b), as it was and as it is.
+#[test]
+#[ignore = "times real folders, which FOLDERS names"]
+fn sort_speed_on_real_folders() {
+    for folder in std::env::var("FOLDERS").expect("FOLDERS").split(';') {
+        let entries = read_dir(Path::new(folder)).unwrap();
+        let time = |sort: &dyn Fn(&mut Vec<Entry>)| {
+            let mut best = f64::MAX;
+            for _ in 0..7 {
+                let mut copy = entries.clone();
+                let started = Instant::now();
+                sort(&mut copy);
+                best = best.min(ms_since(started));
+            }
+            best
+        };
+        let keys = time(&|list: &mut Vec<Entry>| {
+            let mut buffer = Vec::new();
+            for e in list.iter() {
+                natural_key_into(&e.name, &mut buffer);
+            }
+            std::hint::black_box(&buffer);
+        });
+        let moves = time(&|list: &mut Vec<Entry>| {
+            let mut slots: Vec<Option<Entry>> = list.drain(..).map(Some).collect();
+            list.extend(slots.iter_mut().rev().filter_map(Option::take));
+        });
+        println!(
+            "{folder} ({} items): as it was {:.2} ms, now {:.2} ms (keys {keys:.2} ms, moving entries {moves:.2} ms)",
+            entries.len(),
+            time(&sort_by_whole_keys),
+            time(&sort_entries)
+        );
+    }
+}
+
+#[test]
+fn compares_digit_runs_as_numbers() {
+    assert_eq!(natural_cmp("img9", "img10"), Ordering::Less);
+    assert_eq!(natural_cmp("v1.10", "v1.9"), Ordering::Greater);
+    assert_eq!(natural_cmp("a", "a1"), Ordering::Less);
+    assert_eq!(
+        natural_cmp("99999999999999999999999", "100000000000000000000000"),
+        Ordering::Less
+    );
+    assert_eq!(natural_cmp("é", "z"), Ordering::Greater);
+}
+
+#[test]
+fn sort_keys_order_like_natural_cmp() {
+    let samples = [
+        "", "a", "a1", "a01", "a1b", "a12", "a2", "a/", "a:", "a 1", "a-1", "a.1", "a_1", "file9", "file10", "file010",
+        "v1.9", "v1.10", "0", "00", "000x", "9", "10", "1a", "x99y", "x100y", "é", "z", "~", "ab", "a1.txt", "a1-copy",
+    ];
+    for a in samples {
+        for b in samples {
+            assert_eq!(natural_key(a).cmp(&natural_key(b)), natural_cmp(a, b), "{a:?} vs {b:?}");
+        }
+    }
+}
+
+#[test]
+fn expands_variables() {
+    // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
+    // test on another thread may read it meanwhile.
+    unsafe { std::env::set_var("SHADUI_TEST_VAR", "X") };
+    assert_eq!(expand_vars("%SHADUI_TEST_VAR%\\a"), "X\\a");
+    assert_eq!(expand_vars("%NOPE_NOT_SET%\\a%"), "%NOPE_NOT_SET%\\a%");
+    assert_eq!(expand_vars("100% done"), "100% done");
+}
+
+#[test]
+fn normalizes_paths() {
+    assert_eq!(normalize("c:").unwrap(), "C:\\");
+    assert_eq!(normalize(" \"C:/Windows/\" ").unwrap(), "C:\\Windows");
+    assert_eq!(normalize("C:\\Windows\\System32\\..").unwrap(), "C:\\Windows");
+    assert_eq!(normalize("C:\\").unwrap(), "C:\\");
+    assert!(matches!(normalize("  "), Err(Error::NoFolder)));
+    let shadow = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\";
+    assert_eq!(normalize(shadow).unwrap(), shadow);
+    assert_eq!(normalize(shadow.trim_end_matches('\\')).unwrap(), shadow);
+    assert_eq!(
+        normalize(&format!("{shadow}Users\\")).unwrap(),
+        format!("{shadow}Users")
+    );
+}
+
+#[test]
+fn knows_a_server_from_its_shares() {
+    assert_eq!(server_of(r"\\nas"), Some("nas"));
+    assert_eq!(server_of(r"\\nas\"), Some("nas"));
+    for not in [
+        r"\\nas\media",
+        r"\\nas\media\films",
+        r"\\?\C:\Windows",
+        r"\\.\pipe",
+        r"\\",
+        r"C:\",
+    ] {
+        assert_eq!(server_of(not), None, "{not}");
+    }
+    // This PC's own shares (where its Server service runs): folders, the administrative ones hidden.
+    if let Ok(shares) = shares("localhost") {
+        assert!(
+            shares
+                .iter()
+                .all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.ends_with('$')),
+            "{:?}",
+            shares.iter().map(|s| &s.name).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn decodes_text_previews() {
+    assert_eq!(decode_text(b"\xEF\xBB\xBFhi", false).text, "hi");
+    assert_eq!(decode_text(b"\xFF\xFEh\0i\0", false).text, "hi");
+    assert!(decode_text(b"MZ\0\0\x03", false).binary);
+}
+
+#[test]
+fn lists_subfolders_for_the_tree() {
+    let dir = std::env::temp_dir().join(format!("glint-tree-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("b").join("inner")).unwrap();
+    std::fs::create_dir_all(dir.join("a")).unwrap();
+    std::fs::create_dir_all(dir.join("10")).unwrap();
+    std::fs::create_dir_all(dir.join("9")).unwrap();
+    std::fs::write(dir.join("file.txt"), "x").unwrap();
+    std::fs::write(dir.join("a").join("only a file.txt"), "x").unwrap();
+    let listed =
+        crate::host::async_runtime::block_on(list_subfolders(dir.to_string_lossy().into_owned(), false)).unwrap();
+    let names: Vec<(&str, Option<bool>)> = listed.iter().map(|s| (s.name.as_str(), s.children)).collect();
+    assert_eq!(
+        names,
+        [
+            ("9", Some(false)),
+            ("10", Some(false)),
+            ("a", Some(false)),
+            ("b", Some(true))
+        ]
+    );
+    assert_eq!(has_subfolder(&dir.join("missing"), false), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn lists_and_stats_a_folder() {
+    let dir = std::env::temp_dir().join(format!("shadui-fsx-test-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("a.txt"), b"hello").unwrap();
+    let mut entries = read_dir(&dir).unwrap();
+    sort_entries(&mut entries);
+    assert_eq!(
+        entries
+            .iter()
+            .map(|e| (e.name.as_str(), e.dir, e.size))
+            .collect::<Vec<_>>(),
+        [("sub", true, 0), ("a.txt", false, 5)]
+    );
+    assert!(entries[1].modified > 1_600_000_000_000);
+    let file = entry_for_path(&dir.join("a.txt"), false);
+    assert_eq!((file.name.as_str(), file.size, file.dir), ("a.txt", 5, false));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_is_handed_over_as_it_was_read() {
+    let dir = std::env::temp_dir().join(format!("glint-listing-test-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("b.txt"), b"hello").unwrap();
+    std::fs::write(dir.join("a10.txt"), b"x").unwrap();
+    std::fs::write(dir.join("a2.txt"), b"xy").unwrap();
+    let path = dir.to_str().unwrap().to_string();
+    let Ok(Listing::Folder {
+        path: listed,
+        entries,
+        from_index,
+        archive,
+        ..
+    }) = read_listing(&path)
+    else {
+        panic!("a folder on disk comes as its entries");
+    };
+    assert_eq!(listed, normalize(&path).unwrap());
+    assert!(!from_index && archive.is_none());
+    // Sorted as the list shows them: folders first, then natural order.
+    assert_eq!(
+        entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        ["sub", "a2.txt", "a10.txt", "b.txt"]
+    );
+    // A folder that isn't there is an error that says so.
+    let missing = read_listing(&dir.join("missing").to_string_lossy());
+    assert!(matches!(missing, Err(ref e) if e.kind == ListKind::Other && !e.message.is_empty()));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_archive_that_couldnt_be_read_says_what_its_listing_calls_for() {
+    use archive::Failure;
+    let kind = |failure: Failure| ListError::of_archive(r"C:\a.7z", &failure).kind;
+    assert_eq!(kind(Failure::Cancelled), ListKind::Cancelled);
+    for wanted in [
+        Failure::Encrypted,
+        Failure::EncryptedList(String::new()),
+        Failure::WrongPassword(String::new()),
+    ] {
+        assert!(Error::InArchive(wanted.clone()).wants_password(), "{wanted:?}");
+        assert_eq!(kind(wanted), ListKind::Password);
+    }
+    assert_eq!(kind(Failure::NoSevenZip), ListKind::NoSevenZip);
+    assert_eq!(kind(Failure::NotFound), ListKind::Other);
+    // The failure's kind decides, not its words.
+    assert_eq!(kind(Failure::Io("password-protected".into())), ListKind::Other);
+    assert!(!Error::InArchive(Failure::Io("password-protected".into())).wants_password());
+    assert!(!Error::NoFolder.wants_password());
+}
+
+#[test]
+fn a_drive_whose_lookup_is_still_out_is_not_asked_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use std::sync::{Arc, Mutex, mpsc};
+    use std::time::Duration;
+    static ASKED: AtomicU32 = AtomicU32::new(0);
+
+    let asks = Arc::new(AtomicUsize::new(0));
+    let (let_go, held) = mpsc::channel::<()>();
+    let held = Arc::new(Mutex::new(held));
+    let info = {
+        let asks = asks.clone();
+        move |letter: char| {
+            if letter == 'Z' {
+                asks.fetch_add(1, SeqCst);
+                // Z doesn't answer until the test lets go.
+                let _ = held.lock().unwrap().recv();
+            }
+            Drive {
+                path: format!("{letter}:\\"),
+                label: String::new(),
+                kind: DriveKind::Fixed,
+                fs: String::new(),
+                total: 1,
+                free: 1,
+            }
+        }
+    };
+    for _ in 0..3 {
+        let drives = ask_each(&['C', 'Z'], &ASKED, info.clone());
+        assert_eq!(drives[1].kind, DriveKind::Unknown);
+    }
+    assert_eq!(asks.load(SeqCst), 1, "asked once while its answer is out");
+
+    drop(let_go);
+    let waiting = Instant::now();
+    while ASKED.load(SeqCst) != 0 {
+        assert!(
+            waiting.elapsed() < Duration::from_secs(30),
+            "its thread ends once it answers"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    ask_each(&['C', 'Z'], &ASKED, info);
+    assert_eq!(asks.load(SeqCst), 2, "and again once it has answered");
+}

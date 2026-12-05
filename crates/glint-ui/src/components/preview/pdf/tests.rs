@@ -1,0 +1,1054 @@
+use super::*;
+use crate::explorer::fake::file;
+use crate::testing;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
+use std::fmt::Write as _;
+use std::sync::{Mutex, PoisonError};
+
+// ---- Fakes ------------------------------------------------------------------------------------------
+
+/// A fake renderer: pages of the sizes given, a password if one is set, and a log of what was drawn.
+#[derive(Clone)]
+struct Fake {
+    pages: Vec<PageSize>,
+    password: Option<&'static str>,
+    refuse: Option<OpenError>,
+    broken: Vec<usize>,
+    /// How long opening takes, to see that the view doesn't wait for it.
+    slow: Duration,
+    drawn: Arc<Mutex<Vec<(usize, u32, u32)>>>,
+    opened: Arc<Mutex<Vec<Option<String>>>>,
+}
+
+struct FakeDocument {
+    fake: Fake,
+}
+
+impl Fake {
+    fn letter(pages: usize) -> Self {
+        Fake {
+            pages: vec![LETTER; pages],
+            password: None,
+            refuse: None,
+            broken: Vec::new(),
+            slow: Duration::ZERO,
+            drawn: Arc::default(),
+            opened: Arc::default(),
+        }
+    }
+
+    fn drawn(&self) -> Vec<(usize, u32, u32)> {
+        self.drawn.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn tried(&self) -> Vec<Option<String>> {
+        self.opened.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+}
+
+impl PdfEngine for Fake {
+    fn open(&self, _: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
+        self.opened
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(password.map(str::to_string));
+        std::thread::sleep(self.slow);
+        if let Some(error) = &self.refuse {
+            return Err(error.clone());
+        }
+        match (self.password, password) {
+            (Some(want), Some(given)) if want == given => {}
+            (Some(_), given) => return Err(OpenError::Password { wrong: given.is_some() }),
+            (None, _) => {}
+        }
+        Ok(Box::new(FakeDocument { fake: self.clone() }))
+    }
+}
+
+impl Document for FakeDocument {
+    fn page_count(&self) -> usize {
+        self.fake.pages.len()
+    }
+
+    fn page_size(&mut self, page: usize) -> Option<PageSize> {
+        self.fake.pages.get(page).copied()
+    }
+
+    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, String> {
+        self.fake
+            .drawn
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((page, width, height));
+        if self.fake.broken.contains(&page) {
+            return Err("the page is broken".into());
+        }
+        Ok(Bitmap {
+            width,
+            height,
+            bgra: vec![255; (width * height * 4) as usize],
+        })
+    }
+}
+
+struct FakeText(Result<Vec<String>, String>);
+
+impl PdfText for FakeText {
+    fn pages(&self, _: &str) -> Result<Vec<String>, String> {
+        self.0.clone()
+    }
+}
+
+fn texts(pages: &[&str]) -> FakeText {
+    FakeText(Ok(pages.iter().map(ToString::to_string).collect()))
+}
+
+fn open_named(
+    cx: &mut TestAppContext,
+    name: &str,
+    size: u64,
+    fake: Fake,
+    text: FakeText,
+) -> (Entity<PdfView>, VisualTestContext) {
+    cx.update(testing::init);
+    let entry = file("C:\\docs", name, size, 1);
+    let (visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| PdfView::with_engine(entry, Arc::new(fake), Arc::new(text), None, window, cx))
+    });
+    (view, visual)
+}
+
+fn open(cx: &mut TestAppContext, fake: Fake) -> (Entity<PdfView>, VisualTestContext) {
+    open_named(cx, "report.pdf", 1000, fake, texts(&[]))
+}
+
+/// Frames and parked work until `done`.
+fn until(visual: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    for _ in 0..600 {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        visual.run_until_parked();
+        if done(visual) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("never happened: {what}");
+}
+
+fn frames(visual: &mut VisualTestContext) {
+    for _ in 0..4 {
+        visual.update(TestWindowExt::render_frame);
+        visual.run_until_parked();
+    }
+}
+
+/// Open, with the first page drawn.
+fn ready(view: &Entity<PdfView>, visual: &mut VisualTestContext) {
+    until(visual, "the first page is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&1))
+    });
+    frames(visual);
+}
+
+fn has(visual: &mut VisualTestContext, label: &str) -> bool {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).is_some()
+    })
+}
+
+fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
+    visual.update(|window, _| window.find_by_label(label).role())
+}
+
+fn x_of(visual: &mut VisualTestContext, label: &str) -> f32 {
+    visual.update(|window, _| f32::from(window.find_by_label(label).bounds().origin.x))
+}
+
+fn click(visual: &mut VisualTestContext, id: &'static str) {
+    visual.update(|window, cx| window.click(id, cx));
+    frames(visual);
+}
+
+fn focus(view: &Entity<PdfView>, visual: &mut VisualTestContext) {
+    visual.update(|window, cx| {
+        let handle = view.read(cx).focus.clone();
+        window.focus(&handle, cx);
+    });
+}
+
+fn press(visual: &mut VisualTestContext, key: &str) {
+    visual.update(|window, cx| window.press(key, cx));
+    frames(visual);
+}
+
+fn viewport(view: &Entity<PdfView>, visual: &VisualTestContext) -> (f32, f32) {
+    view.read_with(visual, |v, _| v.scroll.viewport())
+}
+
+fn sheet(width: f32, height: f32) -> PageSize {
+    PageSize { width, height }
+}
+
+// ---- The arithmetic ---------------------------------------------------------------------------------
+
+#[test]
+fn pages_are_stacked_with_a_margin_and_a_gap_and_found_by_the_box() {
+    let mut layout = Layout::new(10, sheet(100., 200.));
+    layout.rebuild(1.);
+    assert_eq!(layout.top(0), PAD);
+    assert_eq!(layout.top(1), PAD + 200. + GAP);
+    assert_eq!(layout.height(), PAD + 10. * 200. + 9. * GAP + PAD);
+    assert_eq!(layout.extent(3), (100., 200.));
+    // The pages that meet the span.
+    assert_eq!(layout.visible(0., 100.), 0..1);
+    assert_eq!(layout.visible(0., PAD + 200. + GAP + 1.), 0..2);
+    assert_eq!(layout.visible(PAD + 199., PAD + 200.), 0..1, "the last pixel of page 1");
+    assert!(
+        layout.visible(PAD + 201., PAD + 202.).is_empty(),
+        "the gap holds no page"
+    );
+    assert_eq!(layout.visible(-500., -1.), 0..0);
+    assert_eq!(layout.visible(layout.height(), layout.height() + 100.), 10..10);
+    assert_eq!(layout.visible(0., layout.height()), 0..10);
+    // The page at a place: the half gaps belong to the page before and after.
+    assert_eq!(layout.page_at(-10.), 0);
+    assert_eq!(layout.page_at(PAD + 205.), 0);
+    assert_eq!(layout.page_at(PAD + 200. + GAP), 1);
+    assert_eq!(layout.page_at(1e9), 9);
+    // The zoom scales the pages, not the margin or the gap.
+    layout.rebuild(2.);
+    assert_eq!(layout.extent(0), (200., 400.));
+    assert_eq!(layout.top(1), PAD + 400. + GAP);
+    assert_eq!(layout.zoom(), 2.);
+    assert!(Layout::new(0, sheet(1., 1.)).is_empty());
+    assert_eq!(Layout::new(0, sheet(1., 1.)).page_at(5.), 0);
+}
+
+#[test]
+fn sizes_arriving_later_move_the_pages_only_when_they_differ_from_the_estimate() {
+    let mut layout = Layout::new(4, sheet(100., 200.));
+    layout.rebuild(1.);
+    let before = layout.height();
+    assert!(
+        !layout.set_sizes(1, &[sheet(100., 200.), sheet(100., 200.)]),
+        "the estimate again"
+    );
+    assert_eq!(layout.height(), before);
+    // A landscape page in the middle is wider and shorter.
+    assert!(layout.set_sizes(2, &[sheet(300., 100.)]));
+    assert_eq!(layout.size_of(2), sheet(300., 100.));
+    assert_eq!(layout.height(), before - 100.);
+    assert_eq!(
+        layout.width(0.),
+        300. + 2. * PAD,
+        "the column is as wide as its widest page"
+    );
+    assert_eq!(layout.width(1000.), 1000.);
+    // Sizes past the last page are ignored.
+    assert!(!layout.set_sizes(9, &[sheet(5., 5.)]));
+}
+
+#[test]
+fn fit_width_fills_the_box_and_the_steps_walk_the_ladder() {
+    let layout = Layout::new(3, sheet(800., 1000.));
+    assert!(
+        (layout.fit_zoom(832.) - 1.).abs() < 1e-6,
+        "a box 32 wider than the page"
+    );
+    assert!((layout.fit_zoom(432.) - 0.5).abs() < 1e-6);
+    assert_eq!(
+        layout.fit_zoom(100_000.),
+        MAX_FIT,
+        "a small page isn't blown up past 400%"
+    );
+    assert_eq!(layout.fit_zoom(10.), 1., "no box yet");
+    assert_eq!(zoom_in(1.), 1.1);
+    assert_eq!(zoom_in(1.186), 1.25, "from fit, to the next step up");
+    assert_eq!(zoom_in(5.), 5.);
+    assert_eq!(zoom_out(1.), 0.9);
+    assert_eq!(zoom_out(1.186), 1.1);
+    assert_eq!(zoom_out(0.1), 0.1);
+    assert_eq!(zoom_out(0.07), 0.07, "never up when zooming out");
+    assert!(ZOOM_STEPS.windows(2).all(|w| w[0] < w[1]));
+}
+
+#[test]
+fn a_page_is_drawn_at_its_size_on_screen_times_the_scale_and_kept_under_the_cap() {
+    assert_eq!(device_size(816., 1056., 1.), (816, 1056));
+    assert_eq!(device_size(816., 1056., 1.25), (1020, 1320));
+    assert_eq!(device_size(0., 0., 1.), (1, 1));
+    let (w, h) = device_size(4080., 5280., 1.5);
+    assert!(u64::from(w) * u64::from(h) <= MAX_PAGE_PIXELS, "{w} x {h}");
+    // The shape is kept.
+    assert!((glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 4080. / 5280.).abs() < 0.001);
+}
+
+#[test]
+fn a_zoom_keeps_the_place_at_the_top_of_the_box() {
+    let mut layout = Layout::new(20, sheet(600., 800.));
+    layout.rebuild(1.);
+    let y = layout.top(7) + 200.;
+    let anchor = layout.anchor(y);
+    assert_eq!(anchor.page, 7);
+    assert!((anchor.fraction - 0.25).abs() < 1e-6);
+    layout.rebuild(2.);
+    assert!((layout.place(anchor) - (layout.top(7) + 400.)).abs() < 1e-3);
+}
+
+#[test]
+fn text_comes_back_a_string_a_page() {
+    let lines = vec![
+        ("p. 1".to_string(), "first".to_string()),
+        ("p. 1".to_string(), "second".to_string()),
+        ("p. 3".to_string(), "تقرير".to_string()),
+        ("line 4".to_string(), "not a page".to_string()),
+    ];
+    assert_eq!(pages_of(&lines), ["first\nsecond", "", "تقرير"]);
+    assert_eq!(pages_of(&[]), Vec::<String>::new());
+}
+
+#[test]
+fn the_icons_the_toolbar_draws_are_embedded() {
+    use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
+    for name in [
+        IconName::ChevronUp,
+        IconName::ChevronDown,
+        IconName::ZoomIn,
+        IconName::ZoomOut,
+        IconName::MoveHorizontal,
+        IconName::Copy,
+        IconName::Search,
+        IconName::FileLock,
+        IconName::KeyRound,
+        IconName::LoaderCircle,
+    ] {
+        let path = name.path();
+        assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+    }
+}
+
+// ---- The view ---------------------------------------------------------------------------------------
+
+#[gpui_kit::test]
+fn pages_are_drawn_near_the_box_only_and_the_ui_does_not_wait(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fake = Fake::letter(500);
+    // Opening takes a while on the worker: the UI thread doesn't wait for it, it shows the wait.
+    fake.slow = Duration::from_millis(300);
+    let (view, mut visual) = open(cx, fake.clone());
+    assert_eq!(view.read_with(&visual, |v, _| v.state().clone()), State::Opening);
+    assert!(view.read_with(&visual, |v, _| v.drawn_pages().is_empty()));
+    ready(&view, &mut visual);
+    assert_eq!(view.read_with(&visual, |v, _| v.state().clone()), State::Ready);
+    assert_eq!(view.read_with(&visual, |v, _| v.page_count()), Some(500));
+    // Fit to width is where it starts.
+    let (vw, _) = viewport(&view, &visual);
+    let zoom = view.read_with(&visual, |v, _| v.zoom());
+    assert!(view.read_with(&visual, |v, _| v.is_fit()));
+    assert!(
+        (zoom - (vw - 2. * PAD) / 816.).abs() < 1e-3,
+        "{zoom} in a box {vw} wide"
+    );
+    assert!(has(&mut visual, "Pages of report.pdf"));
+    assert!(has(&mut visual, "Page 1"));
+    assert!(has(&mut visual, "Page 1 of 500"));
+    assert!(!has(&mut visual, "Page 40"), "a page far away isn't there");
+    let asked: Vec<usize> = fake.drawn().iter().map(|d| d.0).collect();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|&p| p < 4),
+        "only the first pages were drawn: {asked:?}"
+    );
+    let on_screen = visual.update(|window, _| window.find_all_by_role(Role::Image).len());
+    assert!(on_screen <= 4, "{on_screen} pages in the tree");
+}
+
+#[gpui_kit::test]
+fn scrolling_far_draws_there_and_lets_go_of_the_pages_left_behind(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(500));
+    ready(&view, &mut visual);
+    view.update(&mut visual, |v, cx| assert!(v.go_to_page(300, cx)));
+    until(&mut visual, "page 300 is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&300))
+    });
+    frames(&mut visual);
+    let held = view.read_with(&visual, |v, _| v.drawn_pages());
+    assert!(held.iter().all(|p| (290..=310).contains(p)), "pages kept: {held:?}");
+    assert!(has(&mut visual, "Page 300"));
+    assert!(!has(&mut visual, "Page 1"));
+    // And back: the first page is drawn again, the far ones are let go.
+    view.update(&mut visual, |v, cx| assert!(v.go_to_page(1, cx)));
+    until(&mut visual, "page 1 is drawn again", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&1))
+    });
+    frames(&mut visual);
+    assert!(view.read_with(&visual, |v, _| v.drawn_pages().iter().all(|&p| p < 10)));
+    // No such page.
+    view.update(&mut visual, |v, cx| {
+        assert!(!v.go_to_page(0, cx) && !v.go_to_page(501, cx));
+    });
+}
+
+#[gpui_kit::test]
+fn a_page_let_go_of_leaves_the_gpu_atlas_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(200));
+    ready(&view, &mut visual);
+    let first = view.read_with(&visual, |v, _| v.drawn.get(&0).map(|d| d.image.clone()));
+    let first = first.expect("page 1 is drawn");
+    assert!(
+        visual.update(|window, _| window.has_image_atlas_entry(&first)),
+        "a page on screen is in the atlas"
+    );
+    view.update(&mut visual, |v, cx| {
+        v.go_to_page(150, cx);
+    });
+    until(&mut visual, "page 150 is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&150))
+    });
+    frames(&mut visual);
+    assert!(!view.read_with(&visual, |v, _| v.drawn_pages().contains(&1)));
+    assert!(
+        !visual.update(|window, _| window.has_image_atlas_entry(&first)),
+        "a page let go of is dropped from the atlas"
+    );
+}
+
+#[gpui_kit::test]
+fn the_drawn_pages_stay_within_the_budget_and_never_lose_one_on_screen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(30));
+    ready(&view, &mut visual);
+    // Zoom out until many pages are near, then squeeze the budget: only what is on screen stays.
+    for _ in 0..8 {
+        click(&mut visual, "pdf-zoom-out");
+    }
+    until(&mut visual, "several pages are drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().len() >= 3)
+    });
+    frames(&mut visual);
+    assert!(view.read_with(&visual, |v, _| v.drawn_bytes()) <= CACHE_BUDGET);
+    view.update(&mut visual, |v, cx| {
+        // Each page now weighs half the budget, so the budget holds only two.
+        for drawn in v.drawn.values_mut() {
+            drawn.bytes = CACHE_BUDGET / 2 + 1;
+        }
+        cx.notify();
+    });
+    frames(&mut visual);
+    let held = view.read_with(&visual, |v, _| v.drawn_pages());
+    let top = view.read_with(&visual, |v, _| v.scrolled());
+    let (_, vh) = viewport(&view, &visual);
+    let visible: Vec<usize> = view.read_with(&visual, |v, _| {
+        let range = v.layout.as_ref().map(|l| l.visible(top, top + vh)).unwrap_or(0..0);
+        range.map(|p| p + 1).collect()
+    });
+    assert!(
+        visible.iter().all(|p| held.contains(p)),
+        "pages on screen {visible:?} are all kept; kept {held:?}"
+    );
+    assert!(
+        held.len() <= visible.len().max(1),
+        "{held:?} against {visible:?}: the rest were let go"
+    );
+}
+
+#[gpui_kit::test]
+fn zoom_buttons_and_keys_redraw_the_pages_at_the_new_size_and_keep_the_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let fake = Fake::letter(40);
+    let (view, mut visual) = open(cx, fake.clone());
+    ready(&view, &mut visual);
+    view.update(&mut visual, |v, cx| {
+        v.go_to_page(10, cx);
+    });
+    frames(&mut visual);
+    let page_before = view.read_with(&visual, |v, _| v.current_page());
+    assert_eq!(page_before, Some(10));
+    // Zoom in from fit (about 119%) goes to the next step up.
+    click(&mut visual, "pdf-zoom-in");
+    assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.25);
+    assert!(!view.read_with(&visual, |v, _| v.is_fit()));
+    assert!(has(&mut visual, "Zoom: 125%"));
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.current_page()),
+        page_before,
+        "the same page is in the middle"
+    );
+    // At the window's scale: 816 x 1056 at 125%.
+    let scale = visual.update(|window, _| window.scale_factor());
+    let (w, h) = device_size(816. * 1.25, 1056. * 1.25, scale);
+    until(&mut visual, "the pages are drawn at 125%", |_| {
+        fake.drawn().contains(&(9, w, h))
+    });
+    // The keys, once the pages have the keyboard.
+    focus(&view, &mut visual);
+    press(&mut visual, "-");
+    assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.1);
+    press(&mut visual, "=");
+    assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.25);
+    press(&mut visual, "0");
+    assert!(view.read_with(&visual, |v, _| v.is_fit()));
+    click(&mut visual, "pdf-zoom-in");
+    click(&mut visual, "pdf-fit");
+    assert!(view.read_with(&visual, |v, _| v.is_fit()), "the Fit width button");
+    // Zoom out as far as it goes.
+    for _ in 0..30 {
+        click(&mut visual, "pdf-zoom-out");
+    }
+    assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 0.1);
+    assert!(has(&mut visual, "Zoom: 10%"));
+}
+
+#[gpui_kit::test]
+fn the_wheel_scrolls_and_the_page_box_and_buttons_go_to_pages(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(40));
+    ready(&view, &mut visual);
+    assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 0.);
+    visual.update(|window, cx| window.scroll("pdf-pages", ScrollDelta::Pixels(point(px(0.), px(-300.))), cx));
+    assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 300.);
+    visual.update(|window, cx| window.scroll("pdf-pages", ScrollDelta::Pixels(point(px(0.), px(100.))), cx));
+    assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 200.);
+    visual.update(|window, cx| window.scroll("pdf-pages", ScrollDelta::Pixels(point(px(0.), px(5000.))), cx));
+    assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 0., "not past the top");
+    // Page Down scrolls 0.85 of the box.
+    let (_, vh) = viewport(&view, &visual);
+    assert!(view.update(&mut visual, |v, cx| v.page(true, cx)));
+    assert!((view.read_with(&visual, |v, _| v.scrolled()) - vh * 0.85).abs() < 0.01);
+    assert!(view.update(&mut visual, |v, cx| v.page(false, cx)));
+    assert!(
+        !view.update(&mut visual, |v, cx| v.page(false, cx)),
+        "already at the top"
+    );
+    // The next and previous page buttons.
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(1));
+    click(&mut visual, "pdf-next");
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(2));
+    click(&mut visual, "pdf-previous");
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(1));
+    // The page box takes a number, 1 to the last page.
+    visual.update(|window, cx| {
+        let go_to = view.read(cx).go_to.clone();
+        go_to.update(cx, |input, cx| input.set_value("25", window, cx));
+        view.update(cx, |v, cx| v.go_from_box(window, cx));
+    });
+    frames(&mut visual);
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(25));
+    assert_eq!(
+        view.read_with(&visual, |v, cx| v.go_to.read(cx).value().to_string()),
+        ""
+    );
+    visual.update(|window, cx| {
+        let go_to = view.read(cx).go_to.clone();
+        go_to.update(cx, |input, cx| input.set_value("41", window, cx));
+        view.update(cx, |v, cx| v.go_from_box(window, cx));
+    });
+    frames(&mut visual);
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.current_page()),
+        Some(25),
+        "there is no page 41"
+    );
+    // Home and End, with the keyboard.
+    focus(&view, &mut visual);
+    press(&mut visual, "home");
+    assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 0.);
+    press(&mut visual, "end");
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(40));
+    press(&mut visual, "pageup");
+    assert!(view.read_with(&visual, |v, _| v.scrolled()) > 0.);
+}
+
+#[gpui_kit::test]
+fn a_password_protected_pdf_says_so_asks_for_the_password_and_opens_with_the_right_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fake = Fake::letter(3);
+    fake.password = Some("secret");
+    let (view, mut visual) = open(cx, fake.clone());
+    until(&mut visual, "the password is asked for", |cx| {
+        view.read_with(cx, |v, _| matches!(v.state(), State::Password { .. }))
+    });
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.state().clone()),
+        State::Password { wrong: false }
+    );
+    assert!(has(&mut visual, "This file is password-protected."));
+    assert!(has(&mut visual, "Password"));
+    assert!(!has(&mut visual, "That password didn't open it."));
+    let type_password = |visual: &mut VisualTestContext, text: &'static str| {
+        visual.update(|window, cx| {
+            let input = view.read(cx).password.clone();
+            input.update(cx, |input, cx| input.set_value(text, window, cx));
+        });
+        frames(visual);
+    };
+    // A wrong one is said so, and the form stays.
+    type_password(&mut visual, "nope");
+    click(&mut visual, "pdf-password-open");
+    until(&mut visual, "the wrong password is refused", |cx| {
+        view.read_with(cx, |v, _| v.state() == &State::Password { wrong: true })
+    });
+    assert!(has(&mut visual, "That password didn't open it."));
+    assert_eq!(role_of(&mut visual, "That password didn't open it."), Some(Role::Alert));
+    // The right one opens it.
+    type_password(&mut visual, "secret");
+    click(&mut visual, "pdf-password-open");
+    until(&mut visual, "the PDF opens", |cx| {
+        view.read_with(cx, |v, _| v.state() == &State::Ready)
+    });
+    ready(&view, &mut visual);
+    assert!(has(&mut visual, "Page 1"));
+    assert_eq!(
+        fake.tried(),
+        [None, Some("nope".to_string()), Some("secret".to_string())]
+    );
+    // The password isn't left in the box.
+    assert_eq!(
+        view.read_with(&visual, |v, cx| v.password.read(cx).value().to_string()),
+        ""
+    );
+}
+
+#[gpui_kit::test]
+fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let refused = |error: OpenError| Fake {
+        refuse: Some(error),
+        ..Fake::letter(1)
+    };
+    for (error, sentence) in [
+        (OpenError::NotPdf, "This file isn't a PDF inside, so it isn't shown."),
+        (OpenError::Damaged, "This PDF is damaged, so it can't be shown."),
+        (
+            OpenError::Unreadable("access denied".into()),
+            "Couldn't read the PDF: access denied",
+        ),
+    ] {
+        let (view, mut visual) = open(cx, refused(error));
+        until(&mut visual, "it fails", |cx| {
+            view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
+        });
+        assert!(has(&mut visual, sentence), "{sentence}");
+        assert_eq!(role_of(&mut visual, sentence), Some(Role::Status));
+    }
+    // No pages at all.
+    let (view, mut visual) = open(cx, Fake::letter(0));
+    until(&mut visual, "it fails", |cx| {
+        view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
+    });
+    assert!(has(&mut visual, "This PDF has no pages."));
+    // Too big isn't even opened.
+    let big = Fake::letter(3);
+    let (view, mut visual) = open_named(cx, "huge.pdf", MAX_BYTES + 1, big.clone(), texts(&[]));
+    assert!(matches!(
+        view.read_with(&visual, |v, _| v.state().clone()),
+        State::Failed(_)
+    ));
+    assert!(has(&mut visual, "Too big to preview here: open it to read it."));
+    assert_eq!(big.tried(), Vec::new());
+}
+
+#[gpui_kit::test]
+fn a_page_that_will_not_draw_is_left_blank_and_not_asked_for_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fake = Fake::letter(5);
+    fake.broken = vec![0];
+    let (view, mut visual) = open(cx, fake.clone());
+    until(&mut visual, "page 2 is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&2))
+    });
+    frames(&mut visual);
+    std::thread::sleep(Duration::from_millis(50));
+    frames(&mut visual);
+    let tries = fake.drawn().iter().filter(|d| d.0 == 0).count();
+    assert_eq!(tries, 1, "the broken page was tried once");
+    assert!(has(&mut visual, "Page 1"), "its place is still there");
+    assert!(!view.read_with(&visual, |v, _| v.drawn_pages().contains(&1)));
+}
+
+#[gpui_kit::test]
+fn different_sized_pages_are_laid_out_as_their_sizes_arrive(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fake = Fake::letter(6);
+    // Page 3 is a wide sheet, 5 a small card.
+    fake.pages[2] = sheet(1200., 600.);
+    fake.pages[4] = sheet(400., 300.);
+    let (view, mut visual) = open(cx, fake);
+    until(&mut visual, "every size is read", |cx| {
+        view.read_with(cx, |v, _| {
+            v.layout
+                .as_ref()
+                .is_some_and(|l| l.size_of(2) == sheet(1200., 600.) && l.size_of(4) == sheet(400., 300.))
+        })
+    });
+    frames(&mut visual);
+    // Fit follows the widest page.
+    let (vw, _) = viewport(&view, &visual);
+    let zoom = view.read_with(&visual, |v, _| v.zoom());
+    assert!((zoom - (vw - 2. * PAD) / 1200.).abs() < 1e-3, "{zoom}");
+    // The column is as tall as the sheets are.
+    let height = view.read_with(&visual, |v, _| v.layout.as_ref().map(Layout::height));
+    let expected = PAD * 2. + GAP * 5. + zoom * (1056. * 4. + 600. + 300.);
+    assert!(
+        (height.unwrap_or(0.) - expected).abs() < 0.5,
+        "{height:?} against {expected}"
+    );
+}
+
+#[gpui_kit::test]
+fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma", "تقرير ربع سنوي"];
+    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(4), texts(&pages));
+    ready(&view, &mut visual);
+    // Copy text copies the page in the middle of the box.
+    click(&mut visual, "pdf-copy-text");
+    until(&mut visual, "the text is copied", |cx| {
+        cx.read_from_clipboard().and_then(|item| item.text()).as_deref() == Some("Quarterly report alpha")
+    });
+    // The "Copied" notice sits at the bottom end, over the toolbar, until it fades: a person waits it out.
+    visual.update(WindowExt::clear_notifications);
+    visual.run_until_parked();
+    // Find: which pages have the words, case ignored; Next goes round.
+    click(&mut visual, "pdf-find-toggle");
+    assert!(has(&mut visual, "Find in this PDF"));
+    // Typed, as a person would: the box has the focus, its text is replaced.
+    let search = |visual: &mut VisualTestContext, text: &'static str| {
+        visual.update(|window, cx| {
+            let input = view.read(cx).find.clone();
+            input.update(cx, |input, cx| input.focus(window, cx));
+        });
+        press(visual, "ctrl-a");
+        visual.update(|window, cx| window.input(text, cx));
+        frames(visual);
+    };
+    until(&mut visual, "the text is read", |cx| {
+        view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
+    });
+    search(&mut visual, "alpha");
+    assert_eq!(view.read_with(&visual, |v, _| v.found_on()), [1, 3]);
+    assert!(has(&mut visual, "On 2 pages"));
+    click(&mut visual, "pdf-find-next");
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(3));
+    click(&mut visual, "pdf-find-next");
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.current_page()),
+        Some(1),
+        "round to the first"
+    );
+    click(&mut visual, "pdf-find-next");
+    click(&mut visual, "pdf-find-previous");
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(1));
+    search(&mut visual, "zzz");
+    assert!(has(&mut visual, "Not found"));
+    // Arabic words are found as Arabic.
+    search(&mut visual, "ربع");
+    assert_eq!(view.read_with(&visual, |v, _| v.found_on()), [4]);
+    // A page without text can't be copied.
+    view.update(&mut visual, |v, cx| {
+        v.go_to_page(2, cx);
+    });
+    frames(&mut visual);
+    visual.write_to_clipboard(ClipboardItem::new_string("before".into()));
+    click(&mut visual, "pdf-copy-text");
+    visual.run_until_parked();
+    assert_eq!(
+        visual.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+        Some("before"),
+        "a scanned page copies nothing"
+    );
+}
+
+#[gpui_kit::test]
+fn text_that_cannot_be_read_is_said(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open_named(
+        cx,
+        "report.pdf",
+        1000,
+        Fake::letter(2),
+        FakeText(Err("the reader died".into())),
+    );
+    ready(&view, &mut visual);
+    click(&mut visual, "pdf-find-toggle");
+    until(&mut visual, "the reading fails", |cx| {
+        view.read_with(cx, |v, _| matches!(v.texts, Texts::Failed(_)))
+    });
+    assert!(has(&mut visual, "the reader died"));
+}
+
+#[gpui_kit::test]
+fn the_tools_are_named_and_mirror_in_arabic_with_an_arabic_file_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (view, mut visual) = open_named(cx, "تقرير الربع.pdf", 1000, Fake::letter(3), texts(&[]));
+    ready(&view, &mut visual);
+    // (Opening a test window starts in English; the direction is turned after, and the view drawn again.)
+    testing::set_rtl(true);
+    view.update(&mut visual, |_, cx| cx.notify());
+    frames(&mut visual);
+    assert!(has(&mut visual, "Pages of تقرير الربع.pdf"));
+    // In Arabic a name is the catalog's where it has one ("PDF tools" does), else the English.
+    for name in [
+        t!("Previous page"),
+        t!("Next page"),
+        t!("Go to page"),
+        t!("Zoom out"),
+        t!("Zoom in"),
+        t!("Fit width"),
+        t!("Find"),
+        t!("Copy text"),
+        t!("PDF tools"),
+        t!("Page {n} of {count}", n = 1, count = 3),
+    ] {
+        assert!(has(&mut visual, &name), "{name}");
+    }
+    assert_eq!(role_of(&mut visual, "Zoom in"), Some(Role::Button));
+    assert_eq!(role_of(&mut visual, "Page 1"), Some(Role::Image));
+    assert_eq!(role_of(&mut visual, "Pages of تقرير الربع.pdf"), Some(Role::List));
+    assert_eq!(role_of(&mut visual, &t!("PDF tools")), Some(Role::Toolbar));
+    // Right to left: the previous page button is at the start, which is the right.
+    let (previous, next) = (x_of(&mut visual, "Previous page"), x_of(&mut visual, "Next page"));
+    assert!(previous > next, "previous at {previous}, next at {next}");
+    // A page is a page whatever the direction: the first one is still centred.
+    let (vw, _) = viewport(&view, &visual);
+    let page = visual.update(|w, _| w.find_by_label("Page 1").bounds());
+    let middle = f32::from(page.origin.x) + f32::from(page.size.width) / 2.;
+    assert!((middle - vw / 2.).abs() < 2., "{middle} against {}", vw / 2.);
+    testing::set_rtl(false);
+    view.update(&mut visual, |_, cx| cx.notify());
+    frames(&mut visual);
+    assert!(x_of(&mut visual, "Previous page") < x_of(&mut visual, "Next page"));
+}
+
+#[gpui_kit::test]
+fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(2));
+    ready(&view, &mut visual);
+    click(&mut visual, "pdf-find-toggle");
+    let names = visual.update(|window, _| {
+        let mut names: Vec<String> = [Role::Button, Role::Image, Role::Status, Role::Group, Role::List]
+            .into_iter()
+            .flat_map(|role| window.find_all_by_role(role))
+            .filter_map(|e| e.label().map(str::to_string))
+            .collect();
+        names.sort();
+        names
+    });
+    let mut deduped = names.clone();
+    deduped.dedup();
+    assert_eq!(names, deduped, "a name twice");
+}
+
+// ---- Windows' own renderer ----------------------------------------------------------------------------
+
+/// A PDF written here: `pages` pages, each `width` by `height` points with a blue rectangle in it.
+fn written_pdf(pages: usize, width: u32, height: u32) -> Vec<u8> {
+    let content = "0 0 1 rg 20 20 160 60 re f";
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!(
+            "<< /Type /Pages /Kids [{}] /Count {pages} >>",
+            (0..pages)
+                .map(|i| format!("{} 0 R", 3 + 2 * i))
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+    ];
+    for i in 0..pages {
+        objects.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Contents {} 0 R >>",
+            4 + 2 * i
+        ));
+        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
+    }
+    with_cross_references(&objects, "")
+}
+
+/// A PDF whose page has no content, locked to open with the password "secret" (40-bit RC4, revision 2; the
+/// owner password is "owner"). The O and U entries were worked out once, by the standard security handler's
+/// algorithms 3 and 4, with a script; nothing else in the file needs encrypting.
+fn locked_pdf() -> Vec<u8> {
+    let o = "92fe0f4454ad4c9644693f33c07cb54f587dce1e2682fe9ecea6107a1ef630dd";
+    let u = "49ecc2152a5aa9a4640923d0daf38ac2ceab69380b5caf562e5b9c72ee266a25";
+    let id = "0123456789abcdef0123456789abcdef";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>".to_string(),
+        format!("<< /Filter /Standard /V 1 /R 2 /O <{o}> /U <{u}> /P -4 >>"),
+    ];
+    with_cross_references(&objects, &format!("/Encrypt 4 0 R /ID [<{id}><{id}>]"))
+}
+
+/// The objects as a file, its cross-references worked out as it is written.
+fn with_cross_references(objects: &[String], trailer: &str) -> Vec<u8> {
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut offsets = Vec::new();
+    for (i, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        let _ = writeln!(pdf, "{} 0 obj\n{object}\nendobj", i + 1);
+    }
+    let xref = pdf.len();
+    let _ = writeln!(pdf, "xref\n0 {}\n0000000000 65535 f ", objects.len() + 1);
+    for offset in offsets {
+        let _ = writeln!(pdf, "{offset:010} 00000 n ");
+    }
+    let _ = writeln!(
+        pdf,
+        "trailer\n<< /Size {} /Root 1 0 R {trailer} >>\nstartxref\n{xref}\n%%EOF",
+        objects.len() + 1
+    );
+    pdf.into_bytes()
+}
+
+fn scratch_folder() -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("glint-pdf-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a temp folder");
+    dir
+}
+
+/// Page one drawn: a blue rectangle on white, read back from the pixels.
+#[test]
+#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
+fn windows_draws_page_one_of_a_pdf_written_here() {
+    let dir = scratch_folder();
+    let path = dir.join("two.pdf");
+    std::fs::write(&path, written_pdf(2, 200, 100)).expect("a temp file");
+    let path = path.to_string_lossy().to_string();
+    // Windows' PDF objects are used on a thread of their own, as the view does.
+    let drawn = std::thread::spawn(move || {
+        let mut document = WindowsPdf.open(&path, None).map_err(|e| format!("{e:?}"))?;
+        let sizes = (
+            document.page_count(),
+            document.page_size(0),
+            document.page_size(1),
+            document.page_size(2),
+        );
+        let page = document.render(0, 200, 100)?;
+        Ok::<_, String>((sizes, page))
+    })
+    .join();
+    let _ = std::fs::remove_dir_all(&dir);
+    let ((count, first, second, third), page) = drawn.expect("the thread ran").expect("it drew");
+    assert_eq!(count, 2);
+    // 200 x 100 points are 266.67 x 133.33 device-independent pixels.
+    let first = first.expect("page 1 has a size");
+    assert!(
+        (first.width - 266.67).abs() < 0.1 && (first.height - 133.33).abs() < 0.1,
+        "{first:?}"
+    );
+    assert_eq!(second, Some(first));
+    assert_eq!(third, None, "no third page");
+    assert_eq!((page.width, page.height), (200, 100));
+    assert_eq!(page.bgra.len(), 200 * 100 * 4);
+    let pixel = |x: usize, y: usize| {
+        let i = (y * 200 + x) * 4;
+        [page.bgra[i], page.bgra[i + 1], page.bgra[i + 2], page.bgra[i + 3]]
+    };
+    // The PDF fills (20, 20) to (180, 80) of 200 x 100 points in blue; the page is white.
+    assert_eq!(pixel(100, 50), [255, 0, 0, 255], "blue in the middle (B, G, R, A)");
+    assert_eq!(pixel(2, 2), [255, 255, 255, 255], "white at the corner");
+    assert_eq!(pixel(100, 5), [255, 255, 255, 255], "white above the rectangle");
+}
+
+/// The whole way: a PDF on disk, Windows' renderer on its worker thread, the page as a picture in the view.
+#[gpui_kit::test]
+#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
+fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let dir = scratch_folder();
+    let path = dir.join("تقرير.pdf");
+    std::fs::write(&path, written_pdf(3, 200, 100)).expect("a temp file");
+    cx.update(testing::init);
+    let mut entry = file(&dir.to_string_lossy(), "تقرير.pdf", 1000, 1);
+    entry.path = path.to_string_lossy().to_string();
+    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| PdfView::with_engine(entry, Arc::new(WindowsPdf), Arc::new(texts(&[])), None, window, cx))
+    });
+    ready(&view, &mut visual);
+    assert_eq!(view.read_with(&visual, |v, _| v.page_count()), Some(3));
+    assert!(has(&mut visual, "Pages of تقرير.pdf"));
+    // The page is the picture Windows drew: blue in the middle of the rectangle, white at the corner.
+    let (w, h, centre, corner) = view.read_with(&visual, |v, _| {
+        let drawn = v.drawn.get(&0).expect("page 1 is drawn");
+        let bytes = drawn.image.as_bytes(0).expect("pixels");
+        let (w, h) = drawn.want;
+        let at = |x: u32, y: u32| {
+            let i = ((y * w + x) * 4) as usize;
+            [bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]
+        };
+        (w, h, at(w / 2, h / 2), at(2, 2))
+    });
+    assert_eq!(centre, [255, 0, 0, 255], "blue in the middle of a {w} x {h} page");
+    assert_eq!(corner, [255, 255, 255, 255]);
+    assert!(
+        (glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 2.).abs() < 0.01,
+        "the page is twice as wide as it is tall"
+    );
+    drop(view);
+    drop(visual);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
+fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is_no_pdf() {
+    let dir = scratch_folder();
+    let locked = dir.join("locked.pdf");
+    std::fs::write(&locked, locked_pdf()).expect("a temp file");
+    let damaged = dir.join("damaged.pdf");
+    let mut bytes = written_pdf(1, 200, 100);
+    bytes.truncate(bytes.len() / 2);
+    std::fs::write(&damaged, bytes).expect("a temp file");
+    let not_pdf = dir.join("page.pdf");
+    std::fs::write(&not_pdf, "<html><script>alert(1)</script></html>").expect("a temp file");
+    let text = |p: &std::path::Path| p.to_string_lossy().to_string();
+    let (locked, damaged, not_pdf, missing) = (
+        text(&locked),
+        text(&damaged),
+        text(&not_pdf),
+        text(&dir.join("missing.pdf")),
+    );
+    let answers = std::thread::spawn(move || {
+        let kind = |result: Result<Box<dyn Document>, OpenError>| result.err();
+        let none = kind(WindowsPdf.open(&locked, None));
+        let wrong = kind(WindowsPdf.open(&locked, Some("nope")));
+        let right = WindowsPdf
+            .open(&locked, Some("secret"))
+            .map(|d| d.page_count())
+            .map_err(|e| format!("{e:?}"));
+        let damaged = kind(WindowsPdf.open(&damaged, None));
+        let not_pdf = kind(WindowsPdf.open(&not_pdf, None));
+        let missing = kind(WindowsPdf.open(&missing, None));
+        (none, wrong, right, damaged, not_pdf, missing)
+    })
+    .join();
+    let _ = std::fs::remove_dir_all(&dir);
+    let (none, wrong, right, damaged, not_pdf, missing) = answers.expect("the thread ran");
+    assert_eq!(none, Some(OpenError::Password { wrong: false }));
+    assert_eq!(wrong, Some(OpenError::Password { wrong: true }));
+    assert_eq!(right, Ok(1), "the right password opens it");
+    assert_eq!(damaged, Some(OpenError::Damaged));
+    assert_eq!(not_pdf, Some(OpenError::NotPdf));
+    assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");
+}
