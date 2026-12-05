@@ -394,7 +394,7 @@ msgid "Huge (over 1 GB)"
 msgstr "ضخم (أكثر من 1 GB)"
 
 #: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
+#: crates/glint-ui/src/components/address_bar/field.rs
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
@@ -743,6 +743,74 @@ msgstr "التغيير التالي"
 msgid "Find text in both"
 msgstr "البحث عن نص في كليهما"
 
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "The left pane: F6 for the right one"
+msgstr "الجزء الأول: F6 للجزء الثاني"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "The right pane: F6 for the left one"
+msgstr "الجزء الثاني: F6 للجزء الأول"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Address"
+msgstr "العنوان"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Path suggestions"
+msgstr "اقتراحات المسار"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Tab to complete · Enter to open"
+msgstr "Tab للإكمال · Enter للفتح"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Drives and places"
+msgstr "محركات الأقراص والأماكن"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/mod.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/preview/pane.rs
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/sidebar/rows.rs
+#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/this_pc/mod.rs
+#: crates/glint-ui/src/explorer/types.rs
+msgid "This PC"
+msgstr "هذا الكمبيوتر"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Folders above"
+msgstr "المجلدات الأعلى"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Subfolders of {name}"
+msgstr "المجلدات الفرعية في {name}"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Type a path (Ctrl+L)"
+msgstr "كتابة مسار (Ctrl+L)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Copy folder path"
+msgstr "نسخ مسار المجلد"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Copy folder path (Ctrl+Shift+C)"
+msgstr "نسخ مسار المجلد (Ctrl+Shift+C)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "An archive, opened like a folder (read-only)"
+msgstr "أرشيف مفتوح كمجلد (للقراءة فقط)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "What you deleted, to restore or delete for good"
+msgstr "ما حذفته، لاستعادته أو حذفه نهائيًا"
+
 #: crates/glint-ui/src/components/address_bar/find.rs
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Search {folder}"
@@ -847,21 +915,6 @@ msgid "Filter folders…"
 msgstr "تصفية المجلدات…"
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Subfolders of {name}"
-msgstr "المجلدات الفرعية في {name}"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Drives and places"
-msgstr "محركات الأقراص والأماكن"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Folders above"
-msgstr "المجلدات الأعلى"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
 msgid "Places to go back to"
 msgstr "أماكن للرجوع إليها"
 
@@ -880,17 +933,6 @@ msgstr "لا مجلدات فرعية"
 #: crates/glint-ui/src/components/address_bar/flyout.rs
 msgid "No matching folders"
 msgstr "لا مجلدات مطابقة"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/sidebar/rows.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-#: crates/glint-ui/src/explorer/types.rs
-msgid "This PC"
-msgstr "هذا الكمبيوتر"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Back (Alt+Left)"
@@ -939,47 +981,6 @@ msgstr "تحديث (F5)"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Address bar"
 msgstr "شريط العناوين"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "The left pane: F6 for the right one"
-msgstr "الجزء الأول: F6 للجزء الثاني"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "The right pane: F6 for the left one"
-msgstr "الجزء الثاني: F6 للجزء الأول"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Address"
-msgstr "العنوان"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Path suggestions"
-msgstr "اقتراحات المسار"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Tab to complete · Enter to open"
-msgstr "Tab للإكمال · Enter للفتح"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Type a path (Ctrl+L)"
-msgstr "كتابة مسار (Ctrl+L)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Copy folder path"
-msgstr "نسخ مسار المجلد"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Copy folder path (Ctrl+Shift+C)"
-msgstr "نسخ مسار المجلد (Ctrl+Shift+C)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "An archive, opened like a folder (read-only)"
-msgstr "أرشيف مفتوح كمجلد (للقراءة فقط)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "What you deleted, to restore or delete for good"
-msgstr "ما حذفته، لاستعادته أو حذفه نهائيًا"
 
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"

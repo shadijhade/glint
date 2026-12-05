@@ -394,7 +394,7 @@ msgid "Huge (over 1 GB)"
 msgstr "Riesig (über 1 GB)"
 
 #: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
+#: crates/glint-ui/src/components/address_bar/field.rs
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
@@ -748,6 +748,74 @@ msgstr "Die nächste Änderung"
 msgid "Find text in both"
 msgstr "Text in beiden suchen"
 
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "The left pane: F6 for the right one"
+msgstr "Der linke Bereich: F6 für den rechten"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "The right pane: F6 for the left one"
+msgstr "Der rechte Bereich: F6 für den linken"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Address"
+msgstr "Adresse"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Path suggestions"
+msgstr "Pfadvorschläge"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Tab to complete · Enter to open"
+msgstr "Tab zum Vervollständigen · Enter zum Öffnen"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Drives and places"
+msgstr "Laufwerke und Orte"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/mod.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/components/preview/pane.rs
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/sidebar/rows.rs
+#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/this_pc/mod.rs
+#: crates/glint-ui/src/explorer/types.rs
+msgid "This PC"
+msgstr "Dieser PC"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Folders above"
+msgstr "Übergeordnete Ordner"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+#: crates/glint-ui/src/components/address_bar/flyout.rs
+msgid "Subfolders of {name}"
+msgstr "Unterordner von {name}"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Type a path (Ctrl+L)"
+msgstr "Pfad eingeben (Ctrl+L)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Copy folder path"
+msgstr "Ordnerpfad kopieren"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "Copy folder path (Ctrl+Shift+C)"
+msgstr "Ordnerpfad kopieren (Ctrl+Shift+C)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "An archive, opened like a folder (read-only)"
+msgstr "Ein Archiv, wie ein Ordner geöffnet (schreibgeschützt)"
+
+#: crates/glint-ui/src/components/address_bar/field.rs
+msgid "What you deleted, to restore or delete for good"
+msgstr "Was Sie gelöscht haben, zum Wiederherstellen oder endgültigen Löschen"
+
 #: crates/glint-ui/src/components/address_bar/find.rs
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Search {folder}"
@@ -858,21 +926,6 @@ msgid "Filter folders…"
 msgstr "Ordner filtern…"
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Subfolders of {name}"
-msgstr "Unterordner von {name}"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Drives and places"
-msgstr "Laufwerke und Orte"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Folders above"
-msgstr "Übergeordnete Ordner"
-
-#: crates/glint-ui/src/components/address_bar/flyout.rs
 msgid "Places to go back to"
 msgstr "Orte zum Zurückgehen"
 
@@ -891,17 +944,6 @@ msgstr "Keine Unterordner"
 #: crates/glint-ui/src/components/address_bar/flyout.rs
 msgid "No matching folders"
 msgstr "Keine passenden Ordner"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/sidebar/rows.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-#: crates/glint-ui/src/explorer/types.rs
-msgid "This PC"
-msgstr "Dieser PC"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Back (Alt+Left)"
@@ -950,47 +992,6 @@ msgstr "Aktualisieren (F5)"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "Address bar"
 msgstr "Adressleiste"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "The left pane: F6 for the right one"
-msgstr "Der linke Bereich: F6 für den rechten"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "The right pane: F6 for the left one"
-msgstr "Der rechte Bereich: F6 für den linken"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Address"
-msgstr "Adresse"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Path suggestions"
-msgstr "Pfadvorschläge"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Tab to complete · Enter to open"
-msgstr "Tab zum Vervollständigen · Enter zum Öffnen"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Type a path (Ctrl+L)"
-msgstr "Pfad eingeben (Ctrl+L)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Copy folder path"
-msgstr "Ordnerpfad kopieren"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "Copy folder path (Ctrl+Shift+C)"
-msgstr "Ordnerpfad kopieren (Ctrl+Shift+C)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "An archive, opened like a folder (read-only)"
-msgstr "Ein Archiv, wie ein Ordner geöffnet (schreibgeschützt)"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "What you deleted, to restore or delete for good"
-msgstr "Was Sie gelöscht haben, zum Wiederherstellen oder endgültigen Löschen"
 
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"
