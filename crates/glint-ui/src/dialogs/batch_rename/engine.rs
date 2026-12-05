@@ -1,6 +1,7 @@
 //! The rules, the items and the pure working out of the new names.
 
 use crate::kit::prelude::*;
+use crate::platform::local_time::local_system_time;
 use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::calendar::civil_from_days;
@@ -316,34 +317,16 @@ pub fn transform_case(text: &str, mode: CaseMode) -> String {
     }
 }
 
-/// The local calendar date of a moment, from Windows' own time zone rules (what JS's `getFullYear()`,
-/// `getMonth()` and `getDate()` read). `None` when Windows can't convert it.
-fn local_date(ms: i64) -> Option<(i64, u32, u32)> {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    // FILETIME counts 100 ns from 1601.
-    let ticks = u64::try_from(ms.checked_add(11_644_473_600_000)?)
-        .ok()?
-        .checked_mul(10_000)?;
-    let file_time = FILETIME {
-        dwLowDateTime: u32::try_from(ticks & 0xFFFF_FFFF).ok()?,
-        dwHighDateTime: u32::try_from(ticks >> 32).ok()?,
-    };
-    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-    // SAFETY: every pointer is to a live local; the calls only read the first and write the second.
-    unsafe {
-        FileTimeToSystemTime(&raw const file_time, &raw mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
-    }
-    Some((i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)))
-}
-
-/// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01.
+/// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01. A moment Windows can't convert is read in
+/// UTC.
 pub fn iso_date(ms: i64) -> String {
     if ms == 0 {
         return "1970-01-01".to_string();
     }
-    let (year, month, day) = local_date(ms).unwrap_or_else(|| civil_from_days(ms.div_euclid(86_400_000)));
+    let (year, month, day) = local_system_time(ms).map_or_else(
+        || civil_from_days(ms.div_euclid(86_400_000)),
+        |local| (i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)),
+    );
     format!("{year}-{month:02}-{day:02}")
 }
 

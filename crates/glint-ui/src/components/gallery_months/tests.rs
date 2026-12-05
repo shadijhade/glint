@@ -81,7 +81,7 @@ fn the_utc_fallback_reads_the_calendar() {
 #[test]
 fn local_months_agree_with_the_calendar_for_midmonth_noons() {
     for (y, m) in [(2026, 3), (2025, 12), (2024, 2), (1998, 7)] {
-        let (year, month) = local_month(ms(y, m, 15)).expect("a date");
+        let (year, month) = local_month(ms(y, m, 15));
         assert_eq!((year, month), (y, u32::try_from(m - 1).unwrap_or(0)));
     }
 }

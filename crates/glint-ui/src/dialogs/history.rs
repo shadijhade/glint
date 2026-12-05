@@ -26,6 +26,7 @@
 use crate::core_bridge::{self, Core};
 use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
+use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
 use glint_core::host::{AppHandle, Manager};
 use glint_core::index::HistoryError;
@@ -476,28 +477,6 @@ fn day_heading(ms: i64, now: i64) -> SharedString {
 }
 
 // ---- Local time ------------------------------------------------------------------------------------------
-
-/// Unix milliseconds as a local calendar time, from Windows' own time zone rules. `None` when Windows can't
-/// convert it.
-fn local_system_time(ms: i64) -> Option<windows::Win32::Foundation::SYSTEMTIME> {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    // FILETIME counts 100 ns from 1601.
-    let ticks = u64::try_from(ms.checked_add(11_644_473_600_000)?)
-        .ok()?
-        .checked_mul(10_000)?;
-    let file_time = FILETIME {
-        dwLowDateTime: u32::try_from(ticks & 0xFFFF_FFFF).ok()?,
-        dwHighDateTime: u32::try_from(ticks >> 32).ok()?,
-    };
-    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-    // SAFETY: every pointer is to a live local; the calls only read the first and write the second.
-    unsafe {
-        FileTimeToSystemTime(&raw const file_time, &raw mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
-    }
-    Some(local)
-}
 
 /// Which local day `ms` falls on, counted from 1970-01-01. A time Windows can't convert counts by UTC.
 fn local_day(ms: i64) -> i64 {

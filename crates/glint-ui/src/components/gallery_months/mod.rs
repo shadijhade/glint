@@ -28,6 +28,7 @@ mod tests;
 
 use crate::explorer::{ExplorerEvent, Rows, explorer};
 use crate::kit::prelude::*;
+use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
 use glint_model::format::format_count;
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
@@ -61,9 +62,7 @@ pub fn months_of(rows: &Rows) -> Vec<Month> {
         if entry.dir || entry.modified == 0 {
             continue;
         }
-        let Some((year, month)) = local_month(entry.modified) else {
-            continue;
-        };
+        let (year, month) = local_month(entry.modified);
         match months.last_mut() {
             Some(last) if last.year == year && last.index == month => last.count += 1,
             _ => months.push(Month {
@@ -79,30 +78,11 @@ pub fn months_of(rows: &Rows) -> Vec<Month> {
 
 /// The local year and month (0 to 11) of a time in Unix milliseconds, from Windows' own time zone rules (what JS's
 /// `getFullYear()` and `getMonth()` read). A time Windows can't convert falls back to UTC.
-pub fn local_month(ms: i64) -> Option<(i64, u32)> {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    // FILETIME counts 100 ns from 1601.
-    let local = u64::try_from(ms.checked_add(11_644_473_600_000)?)
-        .ok()
-        .and_then(|ms| ms.checked_mul(10_000))
-        .and_then(|ticks| {
-            let file_time = FILETIME {
-                dwLowDateTime: u32::try_from(ticks & 0xFFFF_FFFF).ok()?,
-                dwHighDateTime: u32::try_from(ticks >> 32).ok()?,
-            };
-            let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-            // SAFETY: every pointer is to a live local; the calls only read the first and write the second.
-            unsafe {
-                FileTimeToSystemTime(&raw const file_time, &raw mut utc).ok()?;
-                SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
-            }
-            Some((i64::from(local.wYear), u32::from(local.wMonth).saturating_sub(1)))
-        });
-    local.or_else(|| {
-        let (year, month) = utc_month(ms);
-        Some((year, month))
-    })
+pub fn local_month(ms: i64) -> (i64, u32) {
+    local_system_time(ms).map_or_else(
+        || utc_month(ms),
+        |local| (i64::from(local.wYear), u32::from(local.wMonth).saturating_sub(1)),
+    )
 }
 
 /// The UTC year and month (0 to 11) of a time.
@@ -263,7 +243,7 @@ impl GalleryMonths {
         if entry.modified == 0 {
             return None;
         }
-        let (year, month) = local_month(entry.modified)?;
+        let (year, month) = local_month(entry.modified);
         self.months.iter().position(|m| m.year == year && m.index == month)
     }
 
