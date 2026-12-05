@@ -162,6 +162,48 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
 }
 
 #[test]
+fn in_another_language_a_command_is_found_by_its_english_name_too() {
+    use glint_model::i18n::{Language, speaking, translate};
+    const DUAL: &str = "Dual pane: two folders side by side";
+    let _guard = testing::lock();
+    // In English a command has one name.
+    let english = commands::all(&inputs());
+    assert!(english.iter().all(|c| c.english.is_none()));
+    for language in [Language::ZhHans, Language::De, Language::Ar] {
+        let all = speaking(language, || commands::all(&inputs()));
+        // The same commands in the same order, each name the language changes with its English.
+        assert_eq!(ids(&all), ids(&english), "{language:?}");
+        for (command, in_english) in all.iter().zip(&english) {
+            let changed = command.label != in_english.label;
+            assert_eq!(
+                command.english.as_ref(),
+                changed.then_some(&in_english.label),
+                "{}",
+                command.id
+            );
+        }
+        let dual = all.iter().find(|c| c.id == "dual").expect("the dual pane command");
+        assert_eq!(dual.label, translate(language, DUAL));
+        assert_eq!(dual.english.as_deref(), Some(DUAL));
+        // Typed in English, it comes first and once; its English shows why.
+        let found = commands::rank(&all, "dual");
+        assert_eq!(found[0].id, "dual", "{language:?}: {:?}", ids(&found));
+        assert_eq!(ids(&found).iter().filter(|id| **id == "dual").count(), 1);
+        assert_eq!(commands::found_by_english(&found[0], "dual"), dual.english.as_ref());
+        // Its name on screen finds it as before, and needs no English beside it.
+        assert_eq!(commands::rank(&all, &dual.label)[0].id, "dual");
+        assert_eq!(commands::found_by_english(dual, &dual.label), None);
+        assert_eq!(commands::found_by_english(dual, ""), None);
+        // Other names as in English: a command, a known folder.
+        assert_eq!(commands::rank(&all, "settings")[0].id, "settings", "{language:?}");
+        assert_eq!(
+            commands::rank(&all, "downloads")[0].id,
+            "folder:c:\\users\\me\\downloads"
+        );
+    }
+}
+
+#[test]
 fn what_is_offered_follows_the_tab() {
     let _guard = testing::lock();
     let one_tab = commands::actions(&inputs());
@@ -702,6 +744,41 @@ fn arabic_names_are_listed_found_highlighted_and_opened_in_the_mirrored_layout(c
     assert!(w.has(&new_tab));
     w.press("escape");
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn in_chinese_a_commands_english_name_finds_it_shows_beside_it_and_runs_it(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    speaking(Language::ZhHans, || {
+        let mut w = world(cx, "english-names");
+        w.open();
+        w.type_text("settings");
+        let first = w.palette().read_with(&w.cx, |p, _| p.results[0].clone());
+        assert_eq!(first.id, "settings");
+        assert_eq!(first.label, crate::i18n::translate("Settings"));
+        assert_ne!(first.label, "Settings", "the name on screen is the catalog's");
+        // Its English name is drawn after it, and read out with it.
+        w.cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("palette-english", 0_usize)).is_some());
+            let row = window.find_by_label(&first.label);
+            assert_eq!(row.description(), Some("Settings"));
+        });
+        w.press("enter");
+        assert!(!w.is_open(), "choosing closes the palette");
+        w.cx.run_until_parked();
+        assert_eq!(*w.got.borrow(), vec!["settings"]);
+        // A name typed in Chinese finds it with nothing beside it.
+        w.open();
+        w.type_text(&first.label);
+        assert_eq!(w.results()[0], first.label.to_string());
+        w.cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("palette-english", 0_usize)).is_none());
+        });
+        w.press("escape");
+    });
 }
 
 mod files_and_tools;

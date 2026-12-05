@@ -11,7 +11,8 @@
 //! `qps-ploc`) overrides it, for translators and tests, and so does a catalog file
 //! (`GLINT_LANGUAGE=D:\work\zh-CN.po`, [`use_catalog_file`]): a translator sees their latest work in Glint as
 //! installed, without building it. The window sets the language once at start ([`set_current`]), before its
-//! first frame. Arabic is written right to left ([`is_rtl`]), and the window mirrors itself for it.
+//! first frame. A thread can speak another for a while ([`speaking`]): Ctrl+K reads its commands' English names
+//! that way. Arabic is written right to left ([`is_rtl`]), and the window mirrors itself for it.
 //!
 //! **Counts.** [`crate::format::plural`] reads a count's two texts, "{n} file" and "{n} files". A language with
 //! more forms ([`count_form`]: Arabic's zero, two, few and many) gives each as an entry of the "other" text with
@@ -24,6 +25,7 @@
 use crate::cut::Cut;
 use crate::po::ParseError;
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
@@ -111,9 +113,32 @@ pub fn language_of(os_languages: &[&str]) -> Language {
 /// The language in use: English until the window sets it ([`set_current`]).
 static CURRENT: AtomicU8 = AtomicU8::new(Language::En as u8);
 
-/// The language the interface speaks now. Cheap: one atomic load, so `t!` asks it every time.
+thread_local! {
+    /// The language this thread speaks instead of [`CURRENT`] while [`speaking`] runs.
+    static SPEAKING: Cell<Option<Language>> = const { Cell::new(None) };
+}
+
+/// The language the interface speaks now: this thread's while [`speaking`] runs, else the window's. Cheap (a
+/// thread-local read and one atomic load), so `t!` asks it every time.
 pub fn current() -> Language {
-    from_byte(CURRENT.load(Ordering::Relaxed))
+    SPEAKING
+        .with(Cell::get)
+        .unwrap_or_else(|| from_byte(CURRENT.load(Ordering::Relaxed)))
+}
+
+/// Runs `f` with this thread speaking `language`, whatever the window speaks: every text `f` asks for is in it,
+/// while other threads go on in the window's language. Ctrl+K reads its commands' English names this way, and
+/// tests draw views in other languages without changing the one the other tests read.
+pub fn speaking<R>(language: Language, f: impl FnOnce() -> R) -> R {
+    /// Puts back what the thread spoke before, even when `f` panics.
+    struct Restore(Option<Language>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SPEAKING.with(|speaking| speaking.set(self.0));
+        }
+    }
+    let _restore = Restore(SPEAKING.with(|speaking| speaking.replace(Some(language))));
+    f()
 }
 
 /// The language `CURRENT` keeps as `language as u8`.
@@ -551,6 +576,25 @@ mod tests {
     #[test]
     fn the_language_in_use_starts_english() {
         // Other tests in this crate read it, so this one only reads.
+        assert_eq!(current(), Language::En);
+    }
+
+    #[test]
+    fn a_thread_speaks_another_language_while_asked_to() {
+        let (inside, nested, other) = speaking(Language::ZhHans, || {
+            let nested = speaking(Language::De, current);
+            let other = std::thread::spawn(current).join().expect("the other thread ends");
+            (current(), nested, other)
+        });
+        assert_eq!(inside, Language::ZhHans);
+        assert_eq!(nested, Language::De, "the inner language, then the outer one again");
+        assert_eq!(other, Language::En, "other threads keep the window's language");
+        assert_eq!(current(), Language::En);
+        // What's asked for inside is in that language.
+        let chinese = speaking(Language::ZhHans, || t(current(), "Open", &[]).into_owned());
+        assert_eq!(chinese, translate(Language::ZhHans, "Open"));
+        // A panic inside puts the language back too.
+        let _ = std::panic::catch_unwind(|| speaking(Language::Ar, || panic!("in Arabic")));
         assert_eq!(current(), Language::En);
     }
 }

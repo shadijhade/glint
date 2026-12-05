@@ -228,96 +228,116 @@ impl Palette {
                 .text_color(t.muted_foreground)
                 .child(crate::i18n::translate(text))
                 .into_any_element(),
-            Row::Item(item) => {
-                let Some(command) = self.results.get(*item) else {
-                    return div().h(ROW).into_any_element();
-                };
-                let active = *item == self.active;
-                let item = *item;
-                // A match in the label is highlighted; a folder's path, where the letters must be close together.
-                let typed = self.query.clone();
-                let tone = command.tone.and_then(theme::tailwind).unwrap_or(t.muted_foreground);
-                let highlight = |text: &SharedString, tight: bool| {
-                    let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
-                        Vec::new()
-                    } else {
-                        commands::highlight_ranges(text, &typed, tight)
-                            .into_iter()
-                            .map(|range| {
-                                (
-                                    range,
-                                    HighlightStyle {
-                                        color: Some(t.primary),
-                                        font_weight: Some(FontWeight::SEMIBOLD),
-                                        ..Default::default()
-                                    },
-                                )
-                            })
-                            .collect()
-                    };
-                    StyledText::new(isolated(text)).with_highlights(shift(ranges, text, &isolated(text)))
-                };
-                let mut line = row_start()
-                    .id(("palette-item", item))
-                    .role(Role::ListBoxOption)
-                    .aria_label(command.label.clone())
-                    .aria_selected(active)
-                    .test_support()
-                    .h(ROW)
-                    .w_full()
-                    .px(space(2.))
-                    .gap(space(2.))
-                    .rounded(theme::size::RADIUS)
-                    .text_size(theme::size::SM)
-                    .cursor_pointer()
-                    .when(active, |this| this.bg(t.accent))
-                    .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                        if this.active != item {
-                            this.active = item;
-                            cx.notify();
-                        }
-                    }))
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose(item, window, cx)))
-                    .child(icon(command.icon).size_4().flex_none().text_color(tone))
-                    // A long label is cut short too (not scrolled sideways), once its detail is gone.
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_none()
-                            .max_w_full()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(highlight(&command.label, false)),
-                    );
-                if let Some(detail) = &command.detail {
-                    line = line.child(
-                        div()
-                            .min_w_0()
-                            .flex_shrink(1.)
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(highlight(detail, true)),
-                    );
-                }
-                if let Some(detail) = &command.detail {
-                    line = line.aria_description(detail.clone());
-                }
-                line.child(div().flex_1())
-                    .children(command.shortcut.clone().map(|shortcut| {
-                        div()
-                            .flex_none()
-                            .ps(4.)
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(shortcut)
-                    }))
-                    .into_any_element()
-            }
+            Row::Item(item) => self.item(*item, t, cx),
         }
+    }
+
+    /// A result's line: its icon and name, the English name that found it or a folder's path, and its keys.
+    fn item(&self, item: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(command) = self.results.get(item) else {
+            return div().h(ROW).into_any_element();
+        };
+        let active = item == self.active;
+        // A match in the label is highlighted; a folder's path, where the letters must be close together.
+        let typed = self.query.clone();
+        let tone = command.tone.and_then(theme::tailwind).unwrap_or(t.muted_foreground);
+        let highlight = |text: &SharedString, tight: bool| {
+            let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
+                Vec::new()
+            } else {
+                commands::highlight_ranges(text, &typed, tight)
+                    .into_iter()
+                    .map(|range| {
+                        (
+                            range,
+                            HighlightStyle {
+                                color: Some(t.primary),
+                                font_weight: Some(FontWeight::SEMIBOLD),
+                                ..Default::default()
+                            },
+                        )
+                    })
+                    .collect()
+            };
+            StyledText::new(isolated(text)).with_highlights(shift(ranges, text, &isolated(text)))
+        };
+        let mut line = row_start()
+            .id(("palette-item", item))
+            .role(Role::ListBoxOption)
+            .aria_label(command.label.clone())
+            .aria_selected(active)
+            .test_support()
+            .h(ROW)
+            .w_full()
+            .px(space(2.))
+            .gap(space(2.))
+            .rounded(theme::size::RADIUS)
+            .text_size(theme::size::SM)
+            .cursor_pointer()
+            .when(active, |this| this.bg(t.accent))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                if this.active != item {
+                    this.active = item;
+                    cx.notify();
+                }
+            }))
+            .on_click(cx.listener(move |this, _, window, cx| this.choose(item, window, cx)))
+            .child(icon(command.icon).size_4().flex_none().text_color(tone))
+            // A long label is cut short too (not scrolled sideways), once its detail is gone.
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_none()
+                    .max_w_full()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(highlight(&command.label, false)),
+            );
+        // Found by its English name ("dual" for 双窗格): that name, dimmed after the label, says why.
+        let english = commands::found_by_english(command, &typed);
+        if let Some(english) = english {
+            let english = dimmed(highlight(english, false), t);
+            line = line.child(english.id(("palette-english", item)).test_support());
+        }
+        if let Some(detail) = &command.detail {
+            line = line.child(dimmed(highlight(detail, true), t));
+        }
+        if let Some(description) = described(english, command.detail.as_ref()) {
+            line = line.aria_description(description);
+        }
+        line.child(div().flex_1())
+            .children(command.shortcut.clone().map(|shortcut| {
+                div()
+                    .flex_none()
+                    .ps(4.)
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(shortcut)
+            }))
+            .into_any_element()
+    }
+}
+
+/// A line's second text, dimmed after the name and the first to be cut short: the English name that found a
+/// command, a folder's path.
+fn dimmed(text: StyledText, t: &theme::Tokens) -> Div {
+    div()
+        .min_w_0()
+        .flex_shrink(1.)
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_size(theme::size::XS)
+        .text_color(t.muted_foreground)
+        .child(text)
+}
+
+/// What a screen reader says after a line's name: the English name that found it, a folder's path, or both.
+fn described(english: Option<&SharedString>, detail: Option<&SharedString>) -> Option<SharedString> {
+    match (english, detail) {
+        (Some(english), Some(detail)) => Some(format!("{english} · {detail}").into()),
+        (english, detail) => english.or(detail).cloned(),
     }
 }
 

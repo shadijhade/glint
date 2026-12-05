@@ -87,6 +87,9 @@ first drafts: corrections from people who speak them are welcome.
   because its checks find controls by their English names.
 - Arabic mirrors the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where they
   must. The view tests check them mirrored (`testing::set_rtl`).
+- `glint_model::i18n::speaking(Language::ZhHans, || …)` runs code in another language on that thread only. Ctrl+K
+  makes its commands again in English that way, so their English names find them in any language, and tests
+  check a view in another language without changing the one the other tests read.
 
 ## How it works
 

@@ -17,6 +17,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed};
 use glint_model::file_types::PreviewKind;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
+use glint_model::i18n::Language;
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin,
 };
@@ -132,6 +133,9 @@ pub struct Command {
     pub id: String,
     /// The name; the part of it that matches what was typed is highlighted.
     pub label: SharedString,
+    /// The name in English when the interface speaks another language and it differs ("Dual pane: two folders
+    /// side by side" for 双窗格：两个文件夹并排): typed, it finds the command too ([`all_with`] fills it in).
+    pub english: Option<SharedString>,
     /// Shown dimmed after the label: a folder's path.
     pub detail: Option<SharedString>,
     /// Shown at the end: the keys, or "Enter copies".
@@ -155,6 +159,7 @@ impl Command {
         Command {
             id: id.into(),
             label: label.into(),
+            english: None,
             detail: None,
             shortcut: None,
             icon,
@@ -1253,10 +1258,25 @@ pub fn all(inputs: &Inputs) -> Vec<Command> {
 }
 
 /// Everything the palette offers: the folders, then the commands. `labels` has the labels' names (see
-/// [`actions_with`]).
+/// [`actions_with`]). In another language than English, each name the language changes keeps its English too
+/// ([`Command::english`]): people type the names the README, tutorials and English Glint use.
 pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
-    let mut commands = folders(inputs);
-    commands.extend(actions_with(inputs, labels));
+    let listed = || {
+        let mut commands = folders(inputs);
+        commands.extend(actions_with(inputs, labels));
+        commands
+    };
+    let mut commands = listed();
+    if i18n::language() == Language::En {
+        return commands;
+    }
+    // The same list made again in English: the same inputs make the same commands in the same order.
+    let english = glint_model::i18n::speaking(Language::En, listed);
+    for (command, english) in commands.iter_mut().zip(english) {
+        if command.id == english.id && command.label != english.label {
+            command.english = Some(english.label);
+        }
+    }
     commands
 }
 
@@ -1285,7 +1305,8 @@ pub fn looks_like_path(text: &str) -> bool {
 ///
 /// Nothing typed: the folders used most, then every command. Otherwise a match in the label counts more than
 /// one only in a folder's path, where the letters typed must be close together (in a long path they'd turn up
-/// anywhere).
+/// anywhere). A match in the English name counts as one in the label, a little less ([`name_score`]): each
+/// command is listed once, for the better of its two names.
 pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     let q = trim(query);
     if q.is_empty() {
@@ -1303,10 +1324,10 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     let mut scored: Vec<(f64, &Command)> = commands
         .iter()
         .filter_map(|c| {
-            let by_label = fuzzy_score(q, &c.label, false);
+            let by_name = name_score(c, q).map(|(score, _)| score);
             let by_detail = c.detail.as_ref().and_then(|d| fuzzy_score(q, d, true));
-            let score = match (by_label, by_detail) {
-                (Some(label), _) => label + 2.,
+            let score = match (by_name, by_detail) {
+                (Some(name), _) => name + 2.,
                 (None, Some(detail)) => detail - 1.,
                 (None, None) => return None,
             };
@@ -1315,6 +1336,39 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
     scored.into_iter().take(MOST_MATCHES).map(|(_, c)| c.clone()).collect()
+}
+
+/// How much less a match in a command's English name counts than the same match in the name shown: a tie goes to
+/// the name on screen.
+const ENGLISH_BEHIND: f64 = 1.0;
+
+/// How well `q` matches a command's name: as shown, or in English ([`Command::english`]), whichever is better;
+/// and whether that was the English. `None` when neither matches.
+fn name_score(command: &Command, q: &str) -> Option<(f64, bool)> {
+    let shown = fuzzy_score(q, &command.label, false);
+    let english = command
+        .english
+        .as_ref()
+        .and_then(|english| fuzzy_score(q, english, false))
+        .map(|score| score - ENGLISH_BEHIND);
+    match (shown, english) {
+        (Some(shown), Some(english)) if english > shown => Some((english, true)),
+        (Some(shown), _) => Some((shown, false)),
+        (None, english) => english.map(|english| (english, true)),
+    }
+}
+
+/// The command's English name when `query` found it by that rather than by the name shown ("dual" finds
+/// 双窗格：两个文件夹并排 by "Dual pane: two folders side by side"). The list shows it after the label: why the
+/// command is there.
+pub fn found_by_english<'a>(command: &'a Command, query: &str) -> Option<&'a SharedString> {
+    let q = trim(query);
+    if q.is_empty() {
+        return None;
+    }
+    name_score(command, q)
+        .filter(|(_, english)| *english)
+        .and(command.english.as_ref())
 }
 
 /// The "Go to <text>" row for typed text that looks like a path.

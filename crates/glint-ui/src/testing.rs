@@ -1,7 +1,8 @@
 //! Helpers for the headless window tests (compiled for tests only).
 //!
 //! Language and reading direction are process-wide (see `i18n`), and the test runner runs tests on several
-//! threads, so every test that renders a view or flips the direction holds [`lock`] for its whole body.
+//! threads, so every test that renders a view or flips the direction holds [`lock`] for its whole body. A test
+//! that needs another language speaks it on its own thread only (`glint_model::i18n::speaking`).
 
 use crate::{actions, core_bridge, i18n, state, theme};
 use glint_model::store::Backdrop;
