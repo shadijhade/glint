@@ -1121,7 +1121,7 @@ msgstr "批量重命名"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr "比较"
@@ -1205,7 +1205,7 @@ msgstr "空格全屏显示；Alt+P 打开预览窗格。"
 #: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Restore"
 msgstr "恢复"
@@ -1480,7 +1480,7 @@ msgstr "命令面板（{0}）"
 #: crates/glint-ui/src/components/disk_usage/words.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 msgid "Folder"
 msgstr "文件夹"
 
@@ -4455,7 +4455,7 @@ msgid "{size} ({count} bytes)"
 msgstr "{size}（{count} 字节）"
 
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
 msgstr "已删除"
@@ -7355,6 +7355,94 @@ msgstr "剩余 {free}"
 msgid "Desktop"
 msgstr "桌面"
 
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Time Machine"
+msgstr "时光机"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot"
+msgstr "更早的快照"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot (Left arrow)"
+msgstr "更早的快照（左箭头）"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot"
+msgstr "更新的快照"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot (Right arrow)"
+msgstr "更新的快照（右箭头）"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Scanning snapshots…"
+msgstr "正在扫描快照…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Still looking for more…"
+msgstr "仍在查找更多…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
+msgid "All"
+msgstr "全部"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Time Machine position"
+msgstr "时光机位置"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Timeline"
+msgstr "时间轴"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
+msgstr "删除 {deleted} · 修改 {modified} · 未变 {unchanged}"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Changes only"
+msgstr "仅更改"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Reading snapshot…"
+msgstr "正在读取快照…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "还没有早期版本"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid ""
+"Turn on File History or set up backups to browse how this folder looked."
+msgstr "开启文件历史记录或设置备份，以浏览此文件夹过去的样子。"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No matching items in this snapshot"
+msgstr "此快照中没有匹配的项目"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Switch filters or pick another point on the timeline above."
+msgstr "切换筛选器或选择上方时间轴上的其他时间点。"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look {name}"
+msgstr "快速预览 {name}"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look (Space)"
+msgstr "快速预览（空格）"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Compare {name} with today"
+msgstr "将 {name} 与今天比较"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Restore {name}"
+msgstr "恢复 {name}"
+
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't restore"
@@ -7375,93 +7463,6 @@ msgstr "日志"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Deleted since"
 msgstr "删除时间"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine"
-msgstr "时光机"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot"
-msgstr "更早的快照"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot (Left arrow)"
-msgstr "更早的快照（左箭头）"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot"
-msgstr "更新的快照"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot (Right arrow)"
-msgstr "更新的快照（右箭头）"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots…"
-msgstr "正在扫描快照…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Still looking for more…"
-msgstr "仍在查找更多…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-#: crates/glint-ui/src/dialogs/compare_files/text.rs
-msgid "All"
-msgstr "全部"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine position"
-msgstr "时光机位置"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Timeline"
-msgstr "时间轴"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
-msgstr "删除 {deleted} · 修改 {modified} · 未变 {unchanged}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Changes only"
-msgstr "仅更改"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Reading snapshot…"
-msgstr "正在读取快照…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No past versions yet"
-msgstr "还没有早期版本"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
-msgstr "开启文件历史记录或设置备份，以浏览此文件夹过去的样子。"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No matching items in this snapshot"
-msgstr "此快照中没有匹配的项目"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Switch filters or pick another point on the timeline above."
-msgstr "切换筛选器或选择上方时间轴上的其他时间点。"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look {name}"
-msgstr "快速预览 {name}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look (Space)"
-msgstr "快速预览（空格）"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Compare {name} with today"
-msgstr "将 {name} 与今天比较"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Restore {name}"
-msgstr "恢复 {name}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "1 minute ago"

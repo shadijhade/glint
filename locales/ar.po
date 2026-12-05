@@ -1150,7 +1150,7 @@ msgstr "إعادة تسمية جماعية"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr "مقارنة"
@@ -1234,7 +1234,7 @@ msgstr "يعرضه Space بالحجم الكامل؛ وAlt+P في جزء الم�
 #: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Restore"
 msgstr "استعادة"
@@ -1524,7 +1524,7 @@ msgstr "لوحة الأوامر ({0})"
 #: crates/glint-ui/src/components/disk_usage/words.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 msgid "Folder"
 msgstr "مجلد"
 
@@ -4628,7 +4628,7 @@ msgid "{size} ({count} bytes)"
 msgstr "{size} ({count} بايت)"
 
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
 msgstr "محذوف"
@@ -7676,6 +7676,95 @@ msgstr "{free} متاحة"
 msgid "Desktop"
 msgstr "سطح المكتب"
 
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Time Machine"
+msgstr "آلة الزمن"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot"
+msgstr "لقطة أقدم"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot (Left arrow)"
+msgstr "لقطة أقدم (السهم الأيمن)"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot"
+msgstr "لقطة أحدث"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot (Right arrow)"
+msgstr "لقطة أحدث (السهم الأيسر)"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Scanning snapshots…"
+msgstr "جارٍ فحص اللقطات…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Still looking for more…"
+msgstr "جارٍ البحث عن المزيد…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
+msgid "All"
+msgstr "الكل"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Time Machine position"
+msgstr "موضع آلة الزمن"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Timeline"
+msgstr "المخطط الزمني"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
+msgstr "المحذوفة: {deleted} · المعدّلة: {modified} · دون تغيير: {unchanged}"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Changes only"
+msgstr "التغييرات فقط"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Reading snapshot…"
+msgstr "جارٍ قراءة اللقطة…"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "لا توجد إصدارات سابقة بعد"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid ""
+"Turn on File History or set up backups to browse how this folder looked."
+msgstr ""
+"شغّل «محفوظات الملفات»، أو أعدّ نسخًا احتياطية لتصفح ما كان عليه هذا المجلد."
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No matching items in this snapshot"
+msgstr "لا توجد عناصر مطابقة في هذه اللقطة"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Switch filters or pick another point on the timeline above."
+msgstr "غيّر عوامل التصفية أو اختر نقطة أخرى على المخطط الزمني أعلاه."
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look {name}"
+msgstr "نظرة سريعة على {name}"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look (Space)"
+msgstr "نظرة سريعة (Space)"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Compare {name} with today"
+msgstr "مقارنة {name} بنسخة اليوم"
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Restore {name}"
+msgstr "استعادة {name}"
+
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't restore"
@@ -7696,94 +7785,6 @@ msgstr "سجل التغييرات"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Deleted since"
 msgstr "المحذوفة منذ ذلك الحين"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine"
-msgstr "آلة الزمن"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot"
-msgstr "لقطة أقدم"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot (Left arrow)"
-msgstr "لقطة أقدم (السهم الأيمن)"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot"
-msgstr "لقطة أحدث"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot (Right arrow)"
-msgstr "لقطة أحدث (السهم الأيسر)"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots…"
-msgstr "جارٍ فحص اللقطات…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Still looking for more…"
-msgstr "جارٍ البحث عن المزيد…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-#: crates/glint-ui/src/dialogs/compare_files/text.rs
-msgid "All"
-msgstr "الكل"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine position"
-msgstr "موضع آلة الزمن"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Timeline"
-msgstr "المخطط الزمني"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
-msgstr "المحذوفة: {deleted} · المعدّلة: {modified} · دون تغيير: {unchanged}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Changes only"
-msgstr "التغييرات فقط"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Reading snapshot…"
-msgstr "جارٍ قراءة اللقطة…"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No past versions yet"
-msgstr "لا توجد إصدارات سابقة بعد"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
-msgstr ""
-"شغّل «محفوظات الملفات»، أو أعدّ نسخًا احتياطية لتصفح ما كان عليه هذا المجلد."
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No matching items in this snapshot"
-msgstr "لا توجد عناصر مطابقة في هذه اللقطة"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Switch filters or pick another point on the timeline above."
-msgstr "غيّر عوامل التصفية أو اختر نقطة أخرى على المخطط الزمني أعلاه."
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look {name}"
-msgstr "نظرة سريعة على {name}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look (Space)"
-msgstr "نظرة سريعة (Space)"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Compare {name} with today"
-msgstr "مقارنة {name} بنسخة اليوم"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Restore {name}"
-msgstr "استعادة {name}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "1 minute ago"

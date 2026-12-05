@@ -1120,7 +1120,7 @@ msgstr ""
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr ""
@@ -1204,7 +1204,7 @@ msgstr ""
 #: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Restore"
 msgstr ""
@@ -1479,7 +1479,7 @@ msgstr ""
 #: crates/glint-ui/src/components/disk_usage/words.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 msgid "Folder"
 msgstr ""
 
@@ -4447,7 +4447,7 @@ msgid "{size} ({count} bytes)"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/components/time_machine/draw.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
 msgstr ""
@@ -7332,6 +7332,94 @@ msgstr ""
 msgid "Desktop"
 msgstr ""
 
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Time Machine"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Older snapshot (Left arrow)"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Newer snapshot (Right arrow)"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Scanning snapshots…"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Still looking for more…"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
+msgid "All"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Time Machine position"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Timeline"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Changes only"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Reading snapshot…"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid ""
+"Turn on File History or set up backups to browse how this folder looked."
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "No matching items in this snapshot"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Switch filters or pick another point on the timeline above."
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look {name}"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Quick Look (Space)"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Compare {name} with today"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/draw.rs
+msgid "Restore {name}"
+msgstr ""
+
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't restore"
@@ -7351,93 +7439,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Deleted since"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Older snapshot (Left arrow)"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Newer snapshot (Right arrow)"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots…"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Still looking for more…"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-#: crates/glint-ui/src/dialogs/compare_files/text.rs
-msgid "All"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Time Machine position"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Timeline"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Changes only"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Reading snapshot…"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No past versions yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "No matching items in this snapshot"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Switch filters or pick another point on the timeline above."
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Quick Look (Space)"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Compare {name} with today"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Restore {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
