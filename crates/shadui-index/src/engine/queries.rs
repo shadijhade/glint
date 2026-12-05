@@ -284,7 +284,7 @@ impl Engine {
             let drive = format!("{letter}:\\");
             Ok((
                 ids.par_chunks(BATCH)
-                    .map(|ids| encode_hits(&tree, ids, &drive, true))
+                    .map(|ids| encode_hits(&tree, ids.iter().map(|&id| (id, 0)), &drive, true))
                     .collect(),
                 ids.len(),
             ))
@@ -613,7 +613,7 @@ impl SearchRun<'_> {
                 let taken = if self.request.answer.count_only { &[][..] } else { taken };
                 let frames: Vec<Vec<u8>> = taken
                     .chunks(BATCH)
-                    .map(|c| encode_hits_by(&tree, c, &drive, true))
+                    .map(|c| encode_hits(&tree, c.iter().copied(), &drive, true))
                     .collect();
                 (frames, found.len())
             };
@@ -824,47 +824,20 @@ fn collect_hits_until(
     let drive = format!("{letter}:\\");
     let frames = found[..found.len().min(max)]
         .par_chunks(BATCH)
-        .map(|ids| encode_hits(tree, ids, &drive, with_head))
+        .map(|ids| encode_hits(tree, ids.iter().map(|&id| (id, 0)), &drive, with_head))
         .collect();
     (frames, found.len())
 }
 
-fn encode_hits(tree: &Tree, ids: &[u32], drive: &str, with_head: bool) -> Vec<u8> {
-    let mut dirs: HashMap<u32, String, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> = HashMap::default();
-    let mut path_buf = String::with_capacity(256);
-    let mut out = Vec::with_capacity(ids.len() * 96 + if with_head { 5 } else { 0 });
-    if with_head {
-        out.extend_from_slice(&[0u8; 5]);
-    }
-    for &id in ids {
-        if !tree.write_path_into(id, drive, &mut dirs, &mut path_buf) {
-            continue;
-        }
-        let Some(rec) = tree.rec(tree.link(id).rec) else {
-            continue;
-        };
-        proto::encode_hit_raw(
-            &mut out,
-            &path_buf,
-            rec.dir(),
-            rec.attrs(),
-            rec.size(),
-            unix_ms(rec.modified),
-            0,
-        );
-    }
-    out
-}
-
 /// The hits of `ids`, each with how it was found (0: by its name).
-fn encode_hits_by(tree: &Tree, ids: &[(u32, u8)], drive: &str, with_head: bool) -> Vec<u8> {
+fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive: &str, with_head: bool) -> Vec<u8> {
     let mut dirs: HashMap<u32, String, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> = HashMap::default();
     let mut path_buf = String::with_capacity(256);
     let mut out = Vec::with_capacity(ids.len() * 96 + if with_head { 5 } else { 0 });
     if with_head {
         out.extend_from_slice(&[0u8; 5]);
     }
-    for &(id, by) in ids {
+    for (id, by) in ids {
         if !tree.write_path_into(id, drive, &mut dirs, &mut path_buf) {
             continue;
         }

@@ -1334,54 +1334,24 @@ fn taken(value: &str) -> Option<Taken> {
 /// The query without its `Prop` filters, for the index and fd, which can't read them.
 #[must_use]
 pub fn without_props(query: &str) -> String {
-    terms(query)
-        .into_iter()
-        .filter(|t| {
-            !t.split_once(':')
-                .is_some_and(|(key, _)| PROPS.contains(&key.to_ascii_lowercase().as_str()))
-        })
-        .map(|t| {
-            if t.contains(char::is_whitespace) {
-                format!("\"{t}\"")
-            } else {
-                t
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// The query without its `tag:` terms, for what can't read tags (fd).
-#[must_use]
-pub fn without_tags(query: &str) -> String {
-    terms(query)
-        .into_iter()
-        .filter(|t| {
-            !t.split_once(':')
-                .is_some_and(|(key, _)| matches!(key.to_ascii_lowercase().as_str(), "tag" | "tags"))
-        })
-        .map(|t| {
-            if t.contains(char::is_whitespace) {
-                format!("\"{t}\"")
-            } else {
-                t
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    without(query, |key| PROPS.contains(&key.to_ascii_lowercase().as_str()))
 }
 
 /// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for what can't
 /// read marks (fd).
 #[must_use]
 pub fn without_marks(query: &str) -> String {
+    without(query, |key| {
+        MARK_KEYS.contains(&key.strip_prefix('!').unwrap_or(key).to_ascii_lowercase().as_str())
+    })
+}
+
+/// The query without the `key:value` terms whose key `dropped` says yes to. A term with a space in it gets its
+/// quotes back.
+fn without(query: &str, dropped: impl Fn(&str) -> bool) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| {
-            !t.split_once(':').is_some_and(|(key, _)| {
-                MARK_KEYS.contains(&key.strip_prefix('!').unwrap_or(key).to_ascii_lowercase().as_str())
-            })
-        })
+        .filter(|t| !t.split_once(':').is_some_and(|(key, _)| dropped(key)))
         .map(|t| {
             if t.contains(char::is_whitespace) {
                 format!("\"{t}\"")
