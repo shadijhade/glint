@@ -37,7 +37,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `glint-preview-watchdog` | When the preview host is first used | Cancels a call into a preview handler that hangs. |
 | `glint-shortcut` | When a global shortcut is set | The shortcut's hot key. |
 | `glint-haptics` | At the first cue | Plays haptic cues. |
-| `dialog-hotkey` | After start-up's background sweep | Ctrl+Alt+G: the file dialog in front goes to the folder Glint shows. |
+| `dialog-hotkey` | Once the first folder is shown, in every window's process | Ctrl+Alt+G and Ctrl+G: hears which window comes to the front (a WinEvent hook) and holds the keys while a file dialog is, when the window used last is this process's; a press puts the dialog in the folder it shows. |
 | `thumbs-N` | A second after opening | 2 threads that look thumbnails up, and 2 to 8 that make them. |
 | `marks-ledger` | At the ledger's first use | Once a second, reads the ledger again if another process wrote it. |
 | `queue` | With a copy or a move | One job at a time. It ends when none waits, and the next job starts it again. |
@@ -53,6 +53,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `drive-info` | One per drive letter, with 800 ms for all: a sleeping share doesn't hold the others up. A letter whose thread is still out isn't asked again. |
 | `smb-resolve`, `smb-probe`, `smb-learn` | A server's addresses, whether its ports answer, and its network card. The first two have a deadline. |
 | `shell-sta`, `shell-dialogs` | A shell call in its own apartment, and its dialogs brought to the front. |
+| `dialog-jump` | Puts a file dialog in a folder, off `dialog-hotkey` (a hung dialog mustn't keep the keys held). |
 | `dialog-name` | Puts the typed name back into a file dialog after it moved. |
 | `gallery-dates`, `gallery-save` | Reads the dates of the gallery's pictures; saves its cache a moment after the last change. |
 | `install-watch` | Cancels a tool's install that stalls. |

@@ -147,8 +147,8 @@ fn closed(tab: explorer::TabId, can_get_access: bool) -> Notice {
 }
 
 #[test]
-fn a_secondary_window_brings_up_none_of_the_main_windows_services() {
-    assert_eq!(services(true), &[]);
+fn a_secondary_window_brings_up_only_the_file_dialog_jump_for_its_own_folder() {
+    assert_eq!(services(true), &[Service::DialogJump]);
     assert_eq!(services(false), Service::ALL, "the main window has every one");
 }
 

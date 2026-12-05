@@ -264,7 +264,7 @@ impl Explorer {
         }));
     }
 
-    /// The folder shown goes to Rust, for Ctrl+Alt+G in a file dialog (`report_folder`).
+    /// The folder shown goes to Rust, for Ctrl+Alt+G or Ctrl+G in a file dialog (`report_folder`).
     pub(super) fn report_folder(&mut self) {
         let path = self.current_path();
         if !path.is_empty() && path != self.reported_folder && is_folder_path(path) && !in_archive_path(path) {

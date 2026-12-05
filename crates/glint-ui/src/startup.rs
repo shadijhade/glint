@@ -8,8 +8,9 @@
 //!
 //! **A secondary window** (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
 //! only what [`services`] says: no tray, shortcut, Jump List, taskbar buttons, later launches, hidden
-//! Quick Search window, self-test or service update; the window is placed where its command line says instead of
-//! where the main window was, and it closes when the main process ends. What it keeps is nothing: see
+//! Quick Search window, self-test or service update, only the file dialog jump to its own folder; the window is
+//! placed where its command line says instead of where the main window was, and it closes when the main process
+//! ends. What it keeps is nothing: see
 //! `platform::secondary` and `persistence`.
 //!
 //! **Win32 calls on the main window go through [`core_bridge::post_to_ui`].** `ShowWindow`, `SetWindowPlacement`
@@ -261,6 +262,10 @@ fn start_after_first_folder(
             if services.contains(&Service::Background) {
                 start_background(cx);
             }
+            // The file dialog jump's keys follow which window is in front, from a thread of their own.
+            if services.contains(&Service::DialogJump) {
+                glint_core::dialogs::listen();
+            }
         });
     })
     .detach();
@@ -283,8 +288,10 @@ enum Service {
     Selftest,
     /// The instant search service following the app's update.
     SearchServiceUpdate,
-    /// The engine's background work: cleaning up after removed features and old tools, and Ctrl+Alt+G.
+    /// The engine's background work: cleaning up after removed features and old tools.
     Background,
+    /// The file dialog jump's keys (Ctrl+Alt+G, Ctrl+G), to this window's folder: a secondary window's too.
+    DialogJump,
 }
 
 impl Service {
@@ -298,19 +305,23 @@ impl Service {
         Self::Selftest,
         Self::SearchServiceUpdate,
         Self::Background,
+        Self::DialogJump,
     ];
 }
 
-/// What [`start`] brings up. The main window has all of it; a secondary window none (the main process keeps
-/// the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
-/// the main window's too).
+/// What [`start`] brings up. The main window has all of it; a secondary window only the file dialog jump, for its
+/// own folder (the main process keeps the tray and the shortcut, the Jump List, the later launches and the service;
+/// the self-test is the main window's too).
 fn services(secondary: bool) -> &'static [Service] {
-    if secondary { &[] } else { Service::ALL }
+    if secondary {
+        &[Service::DialogJump]
+    } else {
+        Service::ALL
+    }
 }
 
-/// What runs once per process, on a thread of its own, a moment after the first folder is shown. What removed
-/// features left behind is deleted first (`retired::sweep`). Then Ctrl+Alt+G is set up, which takes the file dialog
-/// in front to the folder shown.
+/// What runs once per process, on a thread of its own, a moment after the first folder is shown: what removed
+/// features and old tools left behind is deleted (`retired::sweep`, `tools::sweep`).
 fn start_background(cx: &mut App) {
     if !cx.has_global::<core_bridge::Core>() {
         return;
@@ -320,7 +331,6 @@ fn start_background(cx: &mut App) {
         glint_core::named_thread("glint-background", move || {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
-            glint_core::dialogs::listen();
         });
     })
     .detach();

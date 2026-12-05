@@ -43,7 +43,7 @@ pub enum Access {
 /// Things the model does that nobody waits for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
-    /// The folder shown, for Ctrl+Alt+G in a file dialog (`report_folder`, dialogs.rs).
+    /// The folder shown, for the file dialog jump: Ctrl+Alt+G or Ctrl+G in a file dialog (`report_folder`, dialogs.rs).
     ReportFolder(String),
     /// The folders shown now, for the next start to read ahead (`startup_hint`, startup.rs).
     StartupHint(Vec<String>),
