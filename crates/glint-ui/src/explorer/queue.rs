@@ -16,6 +16,29 @@ use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 
 /// Adds a copy or move to the queue and says the panel should show.
+///
+/// # Errors
+///
+/// The queue's word on why it won't take the job (a folder this account may not change, a folder into itself…).
+pub(super) async fn queue_take(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    kind: JobKind,
+    sources: Vec<String>,
+    dest: String,
+) -> Result<(), String> {
+    let Ok((source, verify)) = this.update(cx, |this, cx| {
+        (this.source.clone(), Prefs::one(cx, |s| s.file_ops.verify_copies))
+    }) else {
+        return Ok(());
+    };
+    source.queue_add(kind, sources, dest, verify).await?;
+    this.update(cx, |_, cx| cx.emit(ExplorerEvent::QueueOpened)).ok();
+    Ok(())
+}
+
+/// A copy or move asked of the queue by name (Paste with the copy queue, the basket): added as [`queue_take`] adds
+/// it, and a queue that won't take it is said.
 pub(super) async fn queue_in(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -23,16 +46,8 @@ pub(super) async fn queue_in(
     sources: Vec<String>,
     dest: String,
 ) {
-    let Ok((source, verify)) = this.update(cx, |this, cx| {
-        (this.source.clone(), Prefs::one(cx, |s| s.file_ops.verify_copies))
-    }) else {
-        return;
-    };
-    match source.queue_add(kind, sources, dest, verify).await {
-        Ok(_) => {
-            this.update(cx, |_, cx| cx.emit(ExplorerEvent::QueueOpened)).ok();
-        }
-        Err(message) => notify_failed(this, cx, Failing::Queue(kind), message),
+    if let Err(message) = queue_take(this, cx, kind, sources, dest).await {
+        notify_failed(this, cx, Failing::Queue(kind), message);
     }
 }
 

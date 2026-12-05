@@ -96,27 +96,37 @@ pub(super) async fn run_op_busy(
     result
 }
 
-/// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done); anything
-/// else goes through Windows' file engine, then Undo is offered for what it did. Resolves `false` when the person
-/// cancelled in one of Windows' dialogs (what was done by then can still be undone).
+/// The copy or move of `op` that the copy queue does: one into another folder. With an item already in `dest` it is
+/// Windows' own: a copy there gets Windows' "… - Copy" name (the queue would ask about every name, each taken by
+/// the item itself), and a move there has nothing to do.
+fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<String>, String)> {
+    let (kind, sources, dest) = match op {
+        FileOp::Copy { sources, dest } => (JobKind::Copy, sources, dest),
+        FileOp::Move { sources, dest } => (JobKind::Move, sources, dest),
+        _ => return None,
+    };
+    let in_place = sources.iter().any(|source| same_path(&parent_path(source), dest));
+    (!in_place).then(|| (kind, sources.clone(), dest.clone()))
+}
+
+/// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done), if the
+/// queue does it ([`for_queue`]) and takes it; anything else goes through Windows' file engine, then Undo is offered
+/// for what it did. So what the queue won't take is done as if Settings didn't send copies to it, with Windows' own
+/// dialogs: a folder that needs an administrator's rights gets Windows' prompt for them. Resolves `false` when the
+/// person cancelled in one of Windows' dialogs (what was done by then can still be undone).
 ///
 /// # Errors
 ///
-/// The message of the failure from Windows' file engine, or from the copy queue.
+/// The message of the failure from Windows' file engine.
 pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, String> {
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
         return Ok(false);
     };
-    if prefs.copy_queue {
-        let queued = match &op {
-            FileOp::Copy { sources, dest } => Some((JobKind::Copy, sources.clone(), dest.clone())),
-            FileOp::Move { sources, dest } => Some((JobKind::Move, sources.clone(), dest.clone())),
-            _ => None,
-        };
-        if let Some((kind, sources, dest)) = queued {
-            super::queue::queue_in(this, cx, kind, sources, dest).await;
-            return Ok(true);
-        }
+    if prefs.copy_queue
+        && let Some((kind, sources, dest)) = for_queue(&op)
+        && super::queue::queue_take(this, cx, kind, sources, dest).await.is_ok()
+    {
+        return Ok(true);
     }
     let performed = source.file_op(op.clone()).await?;
     let completed = performed.completed;

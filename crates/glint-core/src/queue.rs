@@ -26,6 +26,9 @@ pub enum Error {
     NotAFolder(String),
     #[error("“{0}” can't go into itself")]
     IntoItself(String),
+    /// Windows' own copy asks for an administrator's rights there; the queue has no way to.
+    #[error("This account may not change “{0}” (Windows' own copy asks for the rights it needs)")]
+    Protected(String),
     #[error("That job isn't in the queue any more")]
     NoJob,
     #[error(transparent)]
@@ -278,7 +281,8 @@ pub async fn queue_add(
 ///
 /// # Errors
 ///
-/// When a source or the destination can't be reached, `dest` isn't a folder, or a folder would be copied into itself.
+/// When a source or the destination can't be reached, `dest` isn't a folder, a folder would be copied into itself, or
+/// this account may not change `dest` or what a move takes away.
 fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
     crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()]))?;
@@ -290,6 +294,9 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
         if inside {
             return Err(Error::IntoItself(source.clone()));
         }
+    }
+    if let Some(kept) = protected(kind, &sources, &dest) {
+        return Err(Error::Protected(kept));
     }
     let start = {
         let mut q = queue();
@@ -325,6 +332,51 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
     }
     tell(true);
     Ok(start.1)
+}
+
+/// How many of a move's folders are asked whether their items may be taken away: a long list from many folders (a
+/// search's results) isn't opened one by one before the job is even added.
+const FOLDERS_ASKED: usize = 16;
+
+/// What this account may not change, which a job would fail on file by file: `dest`, where it can't make files and
+/// folders, or for a move an item it can't take away. File Explorer asks for an administrator's rights there, so
+/// such a copy is Windows' own to do.
+fn protected(kind: JobKind, sources: &[String], dest: &str) -> Option<String> {
+    use windows::Win32::Storage::FileSystem::{
+        DELETE, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    if refused(Path::new(dest), (FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY).0, 0) {
+        return Some(dest.to_string());
+    }
+    if kind != JobKind::Move {
+        return None;
+    }
+    // One item stands for its folder's: they mostly share what the folder allows. A link is asked about itself, as
+    // it's the link that moves.
+    let mut folders = std::collections::HashSet::new();
+    sources
+        .iter()
+        .filter(|&source| folders.insert(Path::new(source).parent()))
+        .take(FOLDERS_ASKED)
+        .find(|source| refused(Path::new(source), DELETE.0, FILE_FLAG_OPEN_REPARSE_POINT.0))
+        .cloned()
+}
+
+/// Whether Windows refuses this account `access` to `path`, asked by opening it for that alone (nothing is read or
+/// changed). Anything else in the way (it's gone, a program holds it) isn't a refusal: the job says those file by
+/// file.
+fn refused(path: &Path, access: u32, flags: u32) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    std::fs::OpenOptions::new()
+        .access_mode(access)
+        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
+        // A folder opens only with backup semantics.
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | flags)
+        .open(path)
+        .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied)
 }
 
 /// Pauses the job `id`.

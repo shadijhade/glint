@@ -676,6 +676,42 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
+
+    // A copy pasted into the folder it's in: Windows makes the "… - Copy".
+    assert!(h.go(cx, "C:\\a"));
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert!(matches!(&h.disk.ops()[..], [FileOp::Copy { dest, .. }] if dest == "C:\\a"));
+    // A cut pasted where it is, with one from elsewhere: nothing for the queue to ask about.
+    h.disk.set_clipboard(&["C:\\b\\b1.txt", "C:\\A\\two.txt"], true);
+    h.task(cx, |e, cx| e.paste(Some("C:\\a\\"), cx));
+    assert!(matches!(&h.disk.ops()[..], [_, FileOp::Move { .. }]));
+    assert_eq!(h.disk.queued(), []);
+    assert!(!h.events().contains(&ExplorerEvent::QueueOpened));
+
+    // What the queue won't take (a folder that needs an administrator's rights) is Windows' to do, with its own
+    // prompt: no failure is said, and the queue's panel doesn't open.
+    assert!(h.go(cx, "C:\\c"));
+    let before = h.disk.ops().len();
+    h.disk.fail_queue("This account may not change “C:\\c”");
+    h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.disk.queued(), []);
+    assert!(matches!(&h.disk.ops()[before..], [FileOp::Move { dest, .. }] if dest == "C:\\c"));
+    assert!(h.disk.exists("C:\\c\\two.txt"), "moved by Windows' own");
+    assert!(!h.said().iter().any(|said| matches!(said, OpNotice::Failed { .. })));
+    assert!(!h.events().contains(&ExplorerEvent::QueueOpened));
+    // The next one goes to the queue again.
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.disk.queued().len(), 1);
+}
+
+#[gpui_kit::test]
 fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx: &mut TestAppContext) {
     use glint_core::queue::{Failure, JobState, JobView, Made};
     let _guard = testing::lock();

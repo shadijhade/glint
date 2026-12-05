@@ -42,6 +42,68 @@ fn what_a_job_made_is_told_once_when_it_has_finished() {
     assert_eq!(told(&job).state, JobState::Done);
 }
 
+/// Changes who may do what with `path`, for the test below and to tidy up after it.
+fn icacls(path: &Path, args: &[&str]) {
+    let run = std::process::Command::new("icacls")
+        .arg(path)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+}
+
+#[test]
+fn what_this_account_may_not_change_isnt_the_queues() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-protected-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (open, shut, kept) = (dir.join("open"), dir.join("shut"), dir.join("kept"));
+    for folder in [&open, &shut, &kept] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::write(open.join("a.txt"), "a").unwrap();
+    std::fs::write(kept.join("b.txt"), "b").unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let (free, held, gone) = (
+        text(&open.join("a.txt")),
+        text(&kept.join("b.txt")),
+        text(&open.join("gone.txt")),
+    );
+    // Everyone (S-1-1-0) is refused making files and folders in one folder, and taking the file out of another
+    // (deleting it, and deleting from its folder: either would allow it).
+    let everyone = "*S-1-1-0";
+    icacls(&shut, &["/deny", &format!("{everyone}:(WD,AD)")]);
+    icacls(&kept, &["/deny", &format!("{everyone}:(DC)")]);
+    icacls(&kept.join("b.txt"), &["/deny", &format!("{everyone}:(DE)")]);
+    let found = [
+        protected(JobKind::Copy, std::slice::from_ref(&free), &text(&kept)),
+        protected(JobKind::Copy, std::slice::from_ref(&free), &text(&shut)),
+        protected(JobKind::Move, std::slice::from_ref(&free), &text(&kept)),
+        // A copy takes nothing away.
+        protected(JobKind::Copy, std::slice::from_ref(&held), &text(&open)),
+        protected(JobKind::Move, std::slice::from_ref(&held), &text(&open)),
+        protected(JobKind::Move, &[free.clone(), held.clone()], &text(&dir)),
+        // One that's gone isn't refused: the job says so itself.
+        protected(JobKind::Move, std::slice::from_ref(&gone), &text(&kept)),
+    ];
+    // Allowed again before anything is checked, so a failure leaves nothing that can't be deleted.
+    icacls(&kept.join("b.txt"), &["/remove:d", everyone]);
+    icacls(&kept, &["/remove:d", everyone]);
+    icacls(&shut, &["/remove:d", everyone]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(
+        found,
+        [
+            None,
+            Some(text(&shut)),
+            None,
+            None,
+            Some(held.clone()),
+            Some(held),
+            None
+        ]
+    );
+}
+
 #[test]
 fn plans_copies_and_checks_them() {
     let dir = std::env::temp_dir().join(format!("glint-queue-{}", std::process::id()));
