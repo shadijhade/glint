@@ -1486,6 +1486,38 @@ fn a_marquee_held_beyond_the_bottom_scrolls_the_list_and_covers_what_comes_into_
     });
 }
 
+/// Issue #14: the list's scrollbar lies over the list (as a plain child of the area it was laid out below the rows,
+/// never seen), and shows while the pointer moves over the rows.
+#[gpui_kit::test]
+fn the_scrollbar_shows_while_the_pointer_moves_over_the_list(cx: &mut TestAppContext) {
+    use gpui_kit::base::ScrollbarMode;
+    use gpui_kit::component::Theme;
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    // As with Windows' "Always show scrollbars" off (`theme::sync_scrollbars_with_windows`).
+    ui.visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Scrolling, cx));
+    ui.frame();
+    let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
+    let area = ui.area();
+    let track = point(area.right() - px(5.), area.bottom() - px(30.));
+    // Hidden, the bar takes no press: the row under it does.
+    ui.down(track);
+    ui.up(track);
+    assert!(top(&ui) < 0.5, "{}", top(&ui));
+    assert_eq!(ui.selected().len(), 1, "{:?}", ui.selected());
+    // The pointer moves over the rows, away from the bar: it shows, and a press on its track scrolls the list.
+    ui.visual
+        .update(|window, cx| window.pointer_move(area.center(), None, cx));
+    ui.frame();
+    let selected = ui.selected();
+    ui.down(track);
+    ui.up(track);
+    assert!(top(&ui) > 100., "{}", top(&ui));
+    // The press was the bar's alone: the row now under it isn't picked.
+    assert_eq!(ui.selected(), selected);
+}
+
 #[gpui_kit::test]
 fn cut_items_are_dimmed_until_pasted(cx: &mut TestAppContext) {
     let _guard = testing::lock();

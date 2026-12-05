@@ -27,6 +27,8 @@
 //! GPUI adds for Glint: hover styles that fade, and a wheel that glides. Windows' own "Animation effects" switch
 //! turns all of it off ([`motion::sync_with_windows`]).
 //!
+//! **Scrollbars** follow Windows' "Always show scrollbars" switch ([`sync_scrollbars_with_windows`]).
+//!
 //! **The accent.** With the setting "Windows' accent color", `primary` and `ring` follow the color chosen in Windows
 //! ([`read_windows_accent`] reads it with `UISettings`). Windows 11 fills with the darker first shade in light mode and
 //! the lighter second one in dark mode, with text chosen for contrast (`glint_model::color::text_on`).
@@ -782,6 +784,7 @@ pub fn times_applied(cx: &App) -> usize {
 /// changes to it and to light/dark. Needs `gpui_kit::init` and `state::init` to have run.
 pub fn init(cx: &mut App) {
     motion::init(cx);
+    sync_scrollbars_with_windows(cx);
     if cx.has_global::<Families>() {
         cx.remove_global::<Families>();
     }
@@ -810,10 +813,31 @@ fn set_windows_accent(cx: &mut App, accent: WindowsAccent) {
 
 /// Windows changed between light and dark: follows it when the theme setting is "System".
 pub fn on_appearance_changed(cx: &mut App) {
-    // Windows tells of its "Animation effects" switch the same way.
+    // Windows tells of its "Animation effects" and "Always show scrollbars" switches the same way.
     motion::sync_with_windows(cx);
+    sync_scrollbars_with_windows(cx);
     if crate::state::settings(cx).theme == ThemeSetting::System {
         apply(cx);
+    }
+}
+
+/// Follows Windows' "Always show scrollbars" switch (Settings → Accessibility → Visual effects): on, scrollbars always
+/// show; off, they show while a list scrolls or the pointer moves over it and fade once it rests, as Windows 11's own
+/// do (the vendored scrollbar's `ScrollbarMode::Scrolling`). Run at start, when Windows' appearance changes and when
+/// the window comes back to the front, so someone who flips the switch in Settings comes back to a Glint that
+/// follows. Tests keep the kit's default.
+pub fn sync_scrollbars_with_windows(cx: &mut App) {
+    use gpui_kit::base::ScrollbarMode;
+    if cfg!(test) {
+        return;
+    }
+    let mode = if cx.should_auto_hide_scrollbars() {
+        ScrollbarMode::Scrolling
+    } else {
+        ScrollbarMode::Always
+    };
+    if Theme::global(cx).scrollbar_mode != mode {
+        Theme::set_scrollbar_mode(mode, cx);
     }
 }
 

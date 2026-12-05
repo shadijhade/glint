@@ -395,7 +395,7 @@ impl Render for GalleryMonths {
             .text_start()
             .border_color(t.border)
             .child(list)
-            .child(Scrollbar::vertical(&self.scroll).viewport_from_layout());
+            .vertical_scrollbar(&self.scroll);
         // `border-s`: the left edge in English, the right in Arabic.
         if crate::i18n::is_rtl() {
             frame.border_r_1()

@@ -388,7 +388,7 @@ impl TabStrip {
             })
             .child(list)
             .when(glint_model::num::nearest_f32(count) > MOST_SHOWN, |wrap| {
-                wrap.child(Scrollbar::vertical(&scroll).viewport_from_layout())
+                wrap.vertical_scrollbar(&scroll)
             })
     }
 

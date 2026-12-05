@@ -46,7 +46,8 @@ fn clamp_thumb_radius(radius: Pixels, bounds: Bounds<Pixels>) -> Pixels {
 /// Scrollbar show mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Hash, Default, JsonSchema)]
 pub enum ScrollbarMode {
-    /// Show scrollbar when scrolling, will fade out after idle.
+    /// Show the scrollbar while the area scrolls or the pointer moves over it, as Windows 11's own scrollbars
+    /// do; it fades out after idle.
     #[default]
     Scrolling,
     /// Show scrollbar on hover.
@@ -62,6 +63,11 @@ impl ScrollbarMode {
 
     fn is_always(&self) -> bool {
         matches!(self, Self::Always)
+    }
+
+    /// Glint: whether the pointer moving over the area shows the scrollbar.
+    fn shows_while_pointer_moves(&self) -> bool {
+        matches!(self, Self::Scrolling)
     }
 }
 
@@ -1596,6 +1602,7 @@ impl Element for Scrollbar {
         let mode = self.mode.unwrap_or(theme.scrollbar.mode());
         let view_id = window.current_view();
         let hitbox_bounds = prepaint.hitbox.bounds;
+        let area = prepaint.hitbox.clone();
         let is_hover_to_show = mode.is_hover();
 
         window.with_content_mask(
@@ -1737,7 +1744,12 @@ impl Element for Scrollbar {
                             let scroll_handle = self.scroll_handle.clone();
 
                             move |event: &MouseDownEvent, phase, window, cx| {
-                                if phase.bubble() && bar_hitbox.is_hovered(window) {
+                                // Glint: the left button only. A right or a middle press on the bar is still
+                                // what lies under it's (a row's menu, the middle button's scrolling).
+                                if phase.bubble()
+                                    && event.button == gpui::MouseButton::Left
+                                    && bar_hitbox.is_hovered(window)
+                                {
                                     cx.stop_propagation();
 
                                     if thumb_bounds.contains(&event.position) {
@@ -1775,12 +1787,24 @@ impl Element for Scrollbar {
 
                     window.on_mouse_event({
                         let bar_hitbox = state.bar_hitbox.clone();
+                        let area = area.clone();
                         let scroll_handle = self.scroll_handle.clone();
                         let state = scrollbar_state.clone();
                         let max_fps_duration = Duration::from_secs_f64(1. / self.max_fps as f64);
 
-                        move |event: &MouseMoveEvent, _, window, cx| {
+                        move |event: &MouseMoveEvent, phase, window, cx| {
                             let mut notify = false;
+                            // Glint: an auto-hiding scrollbar shows while the pointer moves over its area, as
+                            // Windows 11's own do, and fades once the pointer rests (the idle hold). An element
+                            // over the area (a menu, a dialog) keeps it hidden.
+                            if phase.bubble() && mode.shows_while_pointer_moves() && area.is_hovered(window) {
+                                state.set(
+                                    state
+                                        .get()
+                                        .with_last_scroll(scroll_handle.offset(), Some(Instant::now())),
+                                );
+                                notify |= !is_visible;
+                            }
                             // When is hover to show mode or it was visible,
                             // we need to update the hovered state and increase the last_scroll_time.
                             let need_hover_to_update = is_hover_to_show || is_visible;

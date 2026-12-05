@@ -1215,7 +1215,7 @@ impl Render for DataTree {
                 .py(space(1.))
                 .child(measure)
                 .child(list)
-                .child(Scrollbar::vertical(&self.scroll).viewport_from_layout())
+                .vertical_scrollbar(&self.scroll)
                 .into_any_element()
         };
         let card = self.jaq_card(cx);

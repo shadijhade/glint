@@ -62,7 +62,7 @@ impl Render for PdfView {
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .child(measuring)
             .children(pages)
-            .child(Scrollbar::new(&self.scroll).viewport_from_layout());
+            .scrollbar(&self.scroll, gpui_kit::base::ScrollbarAxis::Both);
 
         let find = self.finding.then(|| self.find_row(&t, cx));
         root.children(find).child(area).child(self.toolbar(&t, cx))

@@ -899,7 +899,7 @@ impl ColumnsView {
             .flex_1()
             .p(space(1.))
             .child(list)
-            .child(Scrollbar::vertical(&scroll).viewport_from_layout())
+            .vertical_scrollbar(&scroll)
             .into_any_element()
     }
 

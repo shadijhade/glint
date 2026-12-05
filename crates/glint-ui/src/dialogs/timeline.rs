@@ -1061,7 +1061,7 @@ impl TimelineDialog {
                                 .size_full()
                                 .child(uniform),
                         )
-                        .child(Scrollbar::vertical(&self.entry_scroll).viewport_from_layout()),
+                        .vertical_scrollbar(&self.entry_scroll),
                 )
                 .into_any_element()
         };
@@ -1137,7 +1137,7 @@ impl TimelineDialog {
                         .size_full()
                         .child(uniform),
                 )
-                .child(Scrollbar::vertical(&self.live_scroll).viewport_from_layout())
+                .vertical_scrollbar(&self.live_scroll)
                 .into_any_element()
         };
         col().gap(space(3.)).child(intro).child(list).into_any_element()

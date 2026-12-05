@@ -1014,9 +1014,10 @@ impl CleanupDialog {
             .test_support()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key_down))
+            .relative()
             .size_full()
             .child(list)
-            .child(Scrollbar::vertical(&self.scroll).viewport_from_layout())
+            .vertical_scrollbar(&self.scroll)
             .into_any_element()
     }
 

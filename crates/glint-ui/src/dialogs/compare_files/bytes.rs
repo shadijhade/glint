@@ -584,7 +584,7 @@ impl Render for BytesPane {
                     .font_family(mono)
                     .text_size(theme::size::XS)
                     .child(list)
-                    .child(Scrollbar::vertical(&self.scroll).viewport_from_layout()),
+                    .vertical_scrollbar(&self.scroll),
             )
             .into_any_element()
     }

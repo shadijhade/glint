@@ -31,8 +31,8 @@ use gpui_kit::component::{h_flex, v_flex};
 pub mod prelude {
     pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
-        IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Scrollbar, Selectable, Sizable,
-        Spinner, Switch, TableDelegate, TableState, TitleBar, WindowExt,
+        IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,
+        Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{
@@ -239,8 +239,6 @@ pub fn kind_icon(icon: glint_model::file_types::Icon) -> IconName {
         K::SquareTerminal => IconName::SquareTerminal,
     }
 }
-/// A scrollable element's scrollbar (`.overflow_y_scrollbar()` and friends) and the base Scrollbar.
-pub use gpui_kit::base::Scrollbar;
 /// The action Enter makes in a dialog (`on_action(cx.listener(|this, _: &Confirm, ..| ..))`).
 pub use gpui_kit::base::actions::Confirm;
 /// A row in a list (`SelectState::set_selected_index(Some(IndexPath::new(row)), ..)`).
@@ -256,6 +254,9 @@ pub use gpui_kit::component::kbd::Kbd;
 #[cfg(test)]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::notification::Notification;
+/// A scrolling element's scrollbar: `.overflow_y_scrollbar()` makes an element scroll with one, and
+/// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never the base `Scrollbar`
+/// as a plain child: a `div()` lays that out after its other children, below the list, where nobody sees it (#14).
 pub use gpui_kit::component::scroll::ScrollableElement;
 /// A drop-down list (`Select` over a `SelectState<Vec<SharedString>>` entity; it emits `SelectEvent::Confirm`).
 pub use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -749,5 +750,186 @@ mod tests {
         crate::testing::set_rtl(true);
         assert!(matches!(back_icon(), IconName::ArrowRight) && matches!(forward_icon(), IconName::ArrowLeft));
         crate::testing::set_rtl(false);
+    }
+
+    /// Scrollbars over what they scroll (issue #14). Showing while the pointer moves is the vendored scrollbar's
+    /// (`docs/gpui/VENDOR.md`), whose own tests no build of Glint runs: these hold it.
+    mod scrollbars {
+        use crate::kit::prelude::*;
+        use crate::testing;
+        use gpui_kit::base::ScrollbarMode;
+        use gpui_kit::component::Theme;
+        use gpui_kit::test::{TestEventExt as _, TestWindowExt};
+        use gpui_kit::{MouseButton, TestAppContext, VisualTestContext};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        /// A page far taller than its window with its scrollbar, as the lists have theirs, and maybe an element over a
+        /// part of it (as a menu or a dialog would be).
+        struct Long {
+            scroll: ScrollHandle,
+            cover: Option<Bounds<Pixels>>,
+            /// The presses that reached the page.
+            heard: Rc<RefCell<Vec<MouseButton>>>,
+        }
+
+        impl Render for Long {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let cover = self.cover.map(|cover| {
+                    div()
+                        .absolute()
+                        .left(cover.left())
+                        .top(cover.top())
+                        .w(cover.size.width)
+                        .h(cover.size.height)
+                        .occlude()
+                });
+                div()
+                    .id("long")
+                    .relative()
+                    .size_full()
+                    .child(
+                        div()
+                            .id("long-page")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .on_any_mouse_down({
+                                let heard = self.heard.clone();
+                                move |event, _, _| heard.borrow_mut().push(event.button)
+                            })
+                            .child(div().h(px(5000.))),
+                    )
+                    .vertical_scrollbar(&self.scroll)
+                    .children(cover)
+                    .test_support()
+            }
+        }
+
+        struct Page {
+            visual: VisualTestContext,
+            scroll: ScrollHandle,
+            heard: Rc<RefCell<Vec<MouseButton>>>,
+        }
+
+        fn open(cx: &mut TestAppContext, mode: ScrollbarMode, cover: Option<Bounds<Pixels>>) -> Page {
+            cx.update(testing::init);
+            let scroll = ScrollHandle::new();
+            let heard = Rc::new(RefCell::new(Vec::new()));
+            let long = Long {
+                scroll: scroll.clone(),
+                cover,
+                heard: heard.clone(),
+            };
+            let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| long));
+            visual.update(|_, cx| Theme::set_scrollbar_mode(mode, cx));
+            let mut page = Page { visual, scroll, heard };
+            page.frame();
+            page
+        }
+
+        impl Page {
+            fn frame(&mut self) {
+                self.visual.run_until_parked();
+                self.visual.update(TestWindowExt::render_frame);
+            }
+
+            fn area(&mut self) -> Bounds<Pixels> {
+                self.visual.update(|window, _| window.find("long").bounds())
+            }
+
+            /// A point on the bar's track, far below the thumb of a page at its top.
+            fn track(&mut self) -> Point<Pixels> {
+                let area = self.area();
+                point(area.right() - px(5.), area.bottom() - px(30.))
+            }
+
+            fn move_to(&mut self, at: Point<Pixels>) {
+                self.visual.update(|window, cx| window.pointer_move(at, None, cx));
+                self.frame();
+            }
+
+            fn press(&mut self, at: Point<Pixels>) {
+                self.press_with(MouseButton::Left, at);
+            }
+
+            fn press_with(&mut self, button: MouseButton, at: Point<Pixels>) {
+                self.visual.update(|window, cx| window.pointer_down(at, button, cx));
+                self.frame();
+                self.visual.update(|window, cx| window.pointer_up(at, button, cx));
+                self.frame();
+            }
+
+            /// How far down the page is scrolled.
+            fn top(&self) -> Pixels {
+                -self.scroll.offset().y
+            }
+
+            /// The presses that reached the page since the last look.
+            fn heard(&self) -> Vec<MouseButton> {
+                self.heard.take()
+            }
+        }
+
+        #[gpui_kit::test]
+        fn a_scrollbar_lies_over_its_area_and_takes_a_press_at_the_areas_edge(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut page = open(cx, ScrollbarMode::Always, None);
+            let track = page.track();
+            page.press(track);
+            assert!(page.top() > px(1000.), "{:?}", page.top());
+            // The press was the bar's alone.
+            assert_eq!(page.heard(), vec![]);
+        }
+
+        #[gpui_kit::test]
+        fn a_scrollbar_leaves_the_right_and_the_middle_button_to_what_is_under_it(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut page = open(cx, ScrollbarMode::Always, None);
+            let track = page.track();
+            for button in [MouseButton::Right, MouseButton::Middle] {
+                page.press_with(button, track);
+                assert_eq!(page.top(), px(0.), "{button:?}");
+                assert_eq!(page.heard(), vec![button], "{button:?}");
+            }
+        }
+
+        #[gpui_kit::test]
+        fn a_scrollbar_that_hides_shows_while_the_pointer_moves_over_its_area(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut page = open(cx, ScrollbarMode::Scrolling, None);
+            let (track, middle) = (page.track(), page.area().center());
+            // Hidden, the bar takes no press.
+            page.press(track);
+            assert_eq!(page.top(), px(0.));
+            // The pointer moves over the page, away from the bar: it shows, and its track takes a press.
+            page.move_to(middle);
+            page.press(track);
+            assert!(page.top() > px(1000.), "{:?}", page.top());
+        }
+
+        #[gpui_kit::test]
+        fn the_pointer_moving_over_an_element_above_the_area_leaves_the_scrollbar_hidden(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let cover = Bounds::new(point(px(100.), px(100.)), size(px(300.), px(200.)));
+            let mut page = open(cx, ScrollbarMode::Scrolling, Some(cover));
+            let track = page.track();
+            page.move_to(cover.center());
+            page.press(track);
+            assert_eq!(page.top(), px(0.));
+        }
+
+        #[gpui_kit::test]
+        fn a_scrollbar_shown_on_hover_waits_for_the_pointer_on_its_track(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut page = open(cx, ScrollbarMode::Hover, None);
+            let (track, middle) = (page.track(), page.area().center());
+            page.move_to(middle);
+            page.press(track);
+            assert_eq!(page.top(), px(0.));
+            page.move_to(track);
+            page.press(track);
+            assert!(page.top() > px(1000.), "{:?}", page.top());
+        }
     }
 }

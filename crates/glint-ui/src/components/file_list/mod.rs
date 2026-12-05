@@ -1276,7 +1276,7 @@ impl FileList {
                     .child(list)
                     .test_support(),
             )
-            .child(base::Scrollbar::vertical(&self.scroll).viewport_from_layout())
+            .vertical_scrollbar(&self.scroll)
             // The bar says the next folder is being read while this one stays on screen; with nothing to show
             // yet the state says it.
             .when(view.listing.loading && view.listing.shown, |this| {

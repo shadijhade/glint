@@ -259,11 +259,12 @@ impl Workspace {
         subscriptions.push(cx.observe_in(&usage, window, |this, _, window, cx| this.follow_panes(window, cx)));
         let tm = time_machine::shared(cx);
         subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
-        // Back in front: Windows' "Animation effects" switch is read again (someone who turns it off in Settings
-        // comes back to a Glint that has stopped moving).
+        // Back in front: Windows' "Animation effects" and "Always show scrollbars" switches are read again (someone
+        // who turns animations off in Settings comes back to a Glint that has stopped moving).
         subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
             if window.is_window_active() {
                 theme::motion::sync_with_windows(cx);
+                theme::sync_scrollbars_with_windows(cx);
             }
             // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
             crate::updater::window_active(window, cx);

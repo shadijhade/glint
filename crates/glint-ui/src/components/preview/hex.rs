@@ -818,7 +818,7 @@ impl Render for HexPreview {
                     .py(space(1.))
                     .child(measure)
                     .child(list)
-                    .child(Scrollbar::vertical(&self.scroll).viewport_from_layout()),
+                    .vertical_scrollbar(&self.scroll),
             )
             .child(footer)
     }

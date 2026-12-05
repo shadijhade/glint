@@ -1185,7 +1185,7 @@ impl Render for BatchRenameDialog {
                                     .size_full()
                                     .child(preview),
                             )
-                            .child(Scrollbar::vertical(&self.scroll).viewport_from_layout()),
+                            .vertical_scrollbar(&self.scroll),
                     ),
             )
             .child(footer)

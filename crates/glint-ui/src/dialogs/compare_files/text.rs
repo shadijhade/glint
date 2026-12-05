@@ -1310,7 +1310,7 @@ impl Render for TextPane {
                     .font_family(frame.mono.clone())
                     .text_size(theme::size::XS)
                     .child(list)
-                    .child(Scrollbar::vertical(&self.scroll).viewport_from_layout());
+                    .vertical_scrollbar(&self.scroll);
                 col()
                     .size_full()
                     .min_h_0()
