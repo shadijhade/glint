@@ -996,7 +996,8 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
         writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::action(
             "batch-rename",
-            if inputs.selection.chosen {
+            // What `Explorer::batch_rename` opens with: the selection when it is several items, else the folder's.
+            if inputs.selected.len() > 1 {
                 t!("Rename the selected items")
             } else {
                 t!("Rename items in this folder")

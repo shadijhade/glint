@@ -293,6 +293,21 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
     assert!(matches!(&undo.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::Undo)));
 }
 
+/// The batch rename's row says what `Explorer::batch_rename` opens with: one selected item is renamed with F2, so
+/// the row is the folder's then too.
+#[test]
+fn batch_rename_names_the_selection_only_when_it_is_several_items() {
+    let label = |names: &[&str]| {
+        find(&actions(&with_selected(names)), "batch-rename")
+            .unwrap()
+            .label
+            .clone()
+    };
+    assert_eq!(label(&[]).as_ref(), "Rename items in this folder");
+    assert_eq!(label(&["a.txt"]).as_ref(), "Rename items in this folder");
+    assert_eq!(label(&["a.txt", "b.txt"]).as_ref(), "Rename the selected items");
+}
+
 #[test]
 fn connections_are_always_there_and_share_follows_the_selection() {
     let commands = actions(&Inputs::default());

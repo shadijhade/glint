@@ -102,6 +102,21 @@ impl Explorer {
         }
     }
 
+    /// Ctrl+Shift+R, and the palette's batch rename: the batch rename opens with the items selected when several are,
+    /// and with every item of the folder otherwise ([`Self::batch_rename_folder`]), as the item menu's "Rename items
+    /// in this folder…" does. A search's results aren't a folder: there F2's rule holds ([`Self::begin_rename`]).
+    pub fn batch_rename(&mut self, cx: &mut Context<Self>) {
+        let folder = self.active_tab().is_some_and(|tab| {
+            let mut chosen = tab.selection.iter().filter(|path| tab.rows.position_of(path).is_some());
+            tab.find.is_none() && chosen.nth(1).is_none()
+        });
+        if folder {
+            self.batch_rename_folder(cx);
+        } else {
+            self.begin_rename(None, cx);
+        }
+    }
+
     /// Escape in the rename box: closes it, renaming nothing. The active tab's.
     #[cfg(test)]
     pub fn cancel_rename(&mut self, cx: &mut Context<Self>) {

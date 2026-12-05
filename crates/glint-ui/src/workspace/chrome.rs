@@ -1010,16 +1010,7 @@ impl Workspace {
             .on_action(
                 cx.listener(|_, _: &actions::Rename, _, cx| Self::explorer(cx, |e, cx| e.begin_rename(None, cx))),
             )
-            .on_action(cx.listener(|_, _: &actions::BatchRename, window, cx| {
-                // Several items: the batch rename dialog; one: its rename box (begin_rename asks for the dialog itself
-                // when several are selected and archives or the Recycle Bin say no).
-                let paths = Self::selection(cx);
-                if paths.len() > 1 {
-                    dialogs::batch_rename::open(window, cx, &paths);
-                } else {
-                    Self::explorer(cx, |e, cx| e.begin_rename(None, cx));
-                }
-            }))
+            .on_action(cx.listener(|_, _: &actions::BatchRename, _, cx| Self::explorer(cx, Explorer::batch_rename)))
             .on_action(cx.listener(|_, _: &actions::Undo, _, cx| Self::explorer(cx, |e, cx| e.undo(None, cx).detach())))
             .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
                 Self::explorer(cx, |e, cx| e.new_item(true, cx).detach());
