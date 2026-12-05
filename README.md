@@ -64,7 +64,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.20.0** (coming soon) is about everyday moves: scrolling, renaming, making folders, and getting from another app to the folder you're working in.
+**0.20.0** (December 5, 2026) is about everyday moves: scrolling, renaming, making folders, and getting from another app to the folder you're working in.
 
 -   **Scrollbars are back,** and the middle button scrolls: hold it and move the mouse, as in a web browser ([#14](https://github.com/shadijhade/glint/issues/14)).
 -   **Quick renames and quick folders.** Save the names you use often in Settings. **Rename as** then renames what you selected in one press, and **New** makes the folder ([#15](https://github.com/shadijhade/glint/issues/15)).
