@@ -4422,7 +4422,7 @@ msgid "Tree"
 msgstr "Baum"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/components/preview/data.rs
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
 msgid "Table"
 msgstr "Tabelle"
 
@@ -4464,6 +4464,53 @@ msgstr "Hex"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its bytes, in hexadecimal"
 msgstr "Seine Bytes, hexadezimal"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Filter rows…"
+msgstr "Zeilen filtern…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {shown} of {total}{plus} rows"
+msgstr "{cols} Spalten · {shown} von {total}{plus} Zeilen"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {total}{plus} rows"
+msgstr "{cols} Spalten · {total}{plus} Zeilen"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Raw"
+msgstr "Roh"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to structured table grid"
+msgstr "Zur strukturierten Tabellenansicht wechseln"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to raw text view"
+msgstr "Zur Rohtextansicht wechseln"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr "Tabelle wird gelesen…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/hex.rs
+#: crates/glint-ui/src/components/preview/markdown.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/components/preview/text.rs
+msgid "This file is empty."
+msgstr "Diese Datei ist leer."
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Showing the first {count} rows sampled from the file header."
+msgstr ""
+"Es werden die ersten {count} Zeilen gezeigt, aus dem Dateikopf als "
+"Stichprobe entnommen."
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid ""
@@ -4560,53 +4607,6 @@ msgstr "{count} weitere… ({next} anzeigen)"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Values"
 msgstr "Werte"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr "Zeilen filtern…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {shown} of {total}{plus} rows"
-msgstr "{cols} Spalten · {shown} von {total}{plus} Zeilen"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {total}{plus} rows"
-msgstr "{cols} Spalten · {total}{plus} Zeilen"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Raw"
-msgstr "Roh"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to structured table grid"
-msgstr "Zur strukturierten Tabellenansicht wechseln"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to raw text view"
-msgstr "Zur Rohtextansicht wechseln"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr "Tabelle wird gelesen…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr "Diese Datei ist leer."
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Showing the first {count} rows sampled from the file header."
-msgstr ""
-"Es werden die ersten {count} Zeilen gezeigt, aus dem Dateikopf als "
-"Stichprobe entnommen."
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "This isn't a data file Glint shows as a tree or a table"

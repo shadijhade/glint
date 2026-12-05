@@ -1,3 +1,4 @@
+use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing;

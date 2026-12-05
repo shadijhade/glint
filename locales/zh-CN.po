@@ -4265,7 +4265,7 @@ msgid "Tree"
 msgstr "树"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/components/preview/data.rs
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
 msgid "Table"
 msgstr "表格"
 
@@ -4305,6 +4305,51 @@ msgstr "十六进制"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its bytes, in hexadecimal"
 msgstr "其字节，以十六进制"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Filter rows…"
+msgstr "筛选行…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {shown} of {total}{plus} rows"
+msgstr "{cols} 列 · {total}{plus} 行中的 {shown} 行"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {total}{plus} rows"
+msgstr "{cols} 列 · {total}{plus} 行"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Raw"
+msgstr "原始"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to structured table grid"
+msgstr "切换到结构化表格网格"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to raw text view"
+msgstr "切换到原始文本视图"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr "正在读取表格…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/hex.rs
+#: crates/glint-ui/src/components/preview/markdown.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/components/preview/text.rs
+msgid "This file is empty."
+msgstr "此文件为空。"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Showing the first {count} rows sampled from the file header."
+msgstr "显示从文件头采样的前 {count} 行。"
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid ""
@@ -4399,51 +4444,6 @@ msgstr "还有 {count} 个…（显示 {next}）"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Values"
 msgstr "值"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr "筛选行…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {shown} of {total}{plus} rows"
-msgstr "{cols} 列 · {total}{plus} 行中的 {shown} 行"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {total}{plus} rows"
-msgstr "{cols} 列 · {total}{plus} 行"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Raw"
-msgstr "原始"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to structured table grid"
-msgstr "切换到结构化表格网格"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to raw text view"
-msgstr "切换到原始文本视图"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr "正在读取表格…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr "此文件为空。"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Showing the first {count} rows sampled from the file header."
-msgstr "显示从文件头采样的前 {count} 行。"
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "This isn't a data file Glint shows as a tree or a table"

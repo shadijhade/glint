@@ -4257,7 +4257,7 @@ msgid "Tree"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/components/preview/data.rs
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
 msgid "Table"
 msgstr ""
 
@@ -4296,6 +4296,51 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its bytes, in hexadecimal"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Filter rows…"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {shown} of {total}{plus} rows"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {total}{plus} rows"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Raw"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to structured table grid"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to raw text view"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/hex.rs
+#: crates/glint-ui/src/components/preview/markdown.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/components/preview/text.rs
+msgid "This file is empty."
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Showing the first {count} rows sampled from the file header."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs
@@ -4390,51 +4435,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Values"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {shown} of {total}{plus} rows"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {total}{plus} rows"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Raw"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to structured table grid"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to raw text view"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Showing the first {count} rows sampled from the file header."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs

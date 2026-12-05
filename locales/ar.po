@@ -4434,7 +4434,7 @@ msgid "Tree"
 msgstr "شجرة"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/components/preview/data.rs
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
 msgid "Table"
 msgstr "جدول"
 
@@ -4476,6 +4476,51 @@ msgstr "ست عشري"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its bytes, in hexadecimal"
 msgstr "بايتاته، بالنظام الست عشري"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Filter rows…"
+msgstr "تصفية الصفوف…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {shown} of {total}{plus} rows"
+msgstr "الأعمدة: {cols} · الصفوف: {shown} من {total}{plus}"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "{cols} cols · {total}{plus} rows"
+msgstr "الأعمدة: {cols} · الصفوف: {total}{plus}"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Raw"
+msgstr "خام"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to structured table grid"
+msgstr "التبديل إلى جدول منظم"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Switch to raw text view"
+msgstr "التبديل إلى عرض النص الخام"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr "جارٍ قراءة الجدول…"
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+#: crates/glint-ui/src/components/preview/hex.rs
+#: crates/glint-ui/src/components/preview/markdown.rs
+#: crates/glint-ui/src/components/preview/sheet.rs
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/components/preview/text.rs
+msgid "This file is empty."
+msgstr "هذا الملف فارغ."
+
+#: crates/glint-ui/src/components/preview/data/table_viewer.rs
+msgid "Showing the first {count} rows sampled from the file header."
+msgstr "يُعرض أول الصفوف ({count}) كعينة من بداية الملف."
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid ""
@@ -4572,51 +4617,6 @@ msgstr "المزيد: {count}… (إظهار {next})"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Values"
 msgstr "القيم"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr "تصفية الصفوف…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {shown} of {total}{plus} rows"
-msgstr "الأعمدة: {cols} · الصفوف: {shown} من {total}{plus}"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "{cols} cols · {total}{plus} rows"
-msgstr "الأعمدة: {cols} · الصفوف: {total}{plus}"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Raw"
-msgstr "خام"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to structured table grid"
-msgstr "التبديل إلى جدول منظم"
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Switch to raw text view"
-msgstr "التبديل إلى عرض النص الخام"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr "جارٍ قراءة الجدول…"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr "هذا الملف فارغ."
-
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Showing the first {count} rows sampled from the file header."
-msgstr "يُعرض أول الصفوف ({count}) كعينة من بداية الملف."
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "This isn't a data file Glint shows as a tree or a table"
