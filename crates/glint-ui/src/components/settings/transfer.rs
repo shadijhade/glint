@@ -75,13 +75,7 @@ pub fn parse_iso_ms(text: &str) -> Option<i64> {
     );
     // `get`: a damaged file's fraction can hold a character that the third byte ends inside.
     let millis: i64 = format!("{fraction:0<3}").get(..3)?.parse().ok()?;
-    // Howard Hinnant's days-from-civil.
-    let civil_year = if month <= 2 { year - 1 } else { year };
-    let era = civil_year.div_euclid(400);
-    let yoe = civil_year.rem_euclid(400);
-    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
+    let days = glint_model::calendar::days_from_civil(year, month, day);
     Some(((days * 24 + hours) * 60 + minutes) * 60_000 + seconds * 1000 + millis)
 }
 

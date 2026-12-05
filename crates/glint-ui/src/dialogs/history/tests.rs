@@ -199,10 +199,6 @@ fn local_days_headings_and_times_read_as_windows_writes_them() {
     use windows::Win32::Foundation::SYSTEMTIME;
     let _guard = testing::lock();
     testing::set_rtl(false);
-    // Civil days: the epoch, a leap day, and a date before 1970.
-    assert_eq!(days_from_civil(1970, 1, 1), 0);
-    assert_eq!(days_from_civil(2024, 3, 1) - days_from_civil(2024, 2, 28), 2);
-    assert_eq!(days_from_civil(1969, 12, 31), -1);
     // Local midday today, yesterday and last week: judged by local days, whatever this PC's zone.
     let today = local_noon(now_ms());
     assert_eq!(day_heading(today, today), "Today");

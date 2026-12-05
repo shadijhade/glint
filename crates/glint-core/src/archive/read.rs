@@ -10,6 +10,7 @@ use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
+use glint_model::calendar::days_from_civil;
 use glint_model::num::usize_from_u64;
 use sevenz::open_7z;
 use sevenz_rust2::Archive as SevenZ;
@@ -730,16 +731,6 @@ impl LocalTime {
     }
 }
 
-/// Days from 1970-01-01 to a date (Howard Hinnant's algorithm).
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
 /// How far ahead of UTC this PC's clock is at that local time, in milliseconds.
 fn local_offset_ms(t: &zip::DateTime) -> i64 {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
@@ -920,13 +911,6 @@ mod tests {
         assert_eq!(precise_time(&ut), Some(1_704_078_592_000));
         assert_eq!(precise_time(&[0x55, 0x54, 9, 0]), None);
         assert_eq!(precise_time(&[]), None);
-    }
-
-    #[test]
-    fn counts_days_like_a_calendar() {
-        assert_eq!(days_from_civil(1970, 1, 1), 0);
-        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
-        assert_eq!(days_from_civil(2024, 1, 1), 19_723);
     }
 
     #[test]

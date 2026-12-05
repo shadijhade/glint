@@ -29,6 +29,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::host::{AppHandle, Manager};
 use glint_core::index::HistoryError;
+use glint_model::calendar::days_from_civil;
 use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
 use glint_model::paths::{base_name, parent_path};
 use std::fmt::Write as _;
@@ -496,17 +497,6 @@ fn local_system_time(ms: i64) -> Option<windows::Win32::Foundation::SYSTEMTIME> 
         SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
     }
     Some(local)
-}
-
-/// The number of days from 1970-01-01 to a civil date (Howard Hinnant's days-from-civil).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 /// Which local day `ms` falls on, counted from 1970-01-01. A time Windows can't convert counts by UTC.

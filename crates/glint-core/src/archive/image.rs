@@ -48,17 +48,7 @@ fn parse_time(text: &str) -> i64 {
     else {
         return 0;
     };
-    // Days from the civil date (Howard Hinnant's algorithm), counting a year from March.
-    let (shifted_year, shifted_month) = if month <= 2 {
-        (year - 1, month + 9)
-    } else {
-        (year, month - 3)
-    };
-    let era = shifted_year.div_euclid(400);
-    let year_of_era = shifted_year - era * 400;
-    let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146_097 + day_of_era - 719_468;
+    let days = glint_model::calendar::days_from_civil(year, month, day);
     ((days * 86_400) + hour * 3600 + minute * 60 + second) * 1000
 }
 

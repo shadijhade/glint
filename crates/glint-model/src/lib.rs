@@ -13,6 +13,7 @@ pub mod collate;
 pub mod archives;
 /// What Glint knows about what a menu or the dock is for, and what it would do next.
 pub mod aware;
+pub mod calendar;
 /// A character-level difference between two file names (what a rename deletes and inserts).
 pub mod chardiff;
 pub mod color;

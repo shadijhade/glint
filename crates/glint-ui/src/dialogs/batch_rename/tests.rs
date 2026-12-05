@@ -2,8 +2,8 @@
 
 use super::dialog::{BatchRenameDialog, edit_runs, open, open_with, whole_number};
 use super::engine::{
-    CaseMode, Conflict, Item, MarkText, Media, Rules, Simulation, TOKENS, civil_from_days, iso_date, mark_text,
-    pad_start, simulate, split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
+    CaseMode, Conflict, Item, MarkText, Media, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start, simulate,
+    split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
 };
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -99,10 +99,6 @@ fn target_names_are_checked_as_windows_does() {
 #[test]
 fn dates_are_iso_in_local_time_and_zero_is_the_epoch() {
     assert_eq!(iso_date(0), "1970-01-01");
-    assert_eq!(civil_from_days(0), (1970, 1, 1));
-    assert_eq!(civil_from_days(19_797), (2024, 3, 15));
-    assert_eq!(civil_from_days(-1), (1969, 12, 31));
-    assert_eq!(civil_from_days(11_016), (2000, 2, 29));
     // Local time is within a day of UTC's.
     let noon = 19_797 * 86_400_000 + 43_200_000;
     let shown = iso_date(noon);

@@ -18,15 +18,7 @@ const EMPTY: &str = "C:\\Empty";
 /// Noon UTC on a day: the same calendar day in every time zone within twelve hours of UTC, so the local month
 /// is the month asked for wherever the tests run (the days used are the 10th to the 20th).
 fn ms(year: i64, month: i64, day: i64) -> i64 {
-    // days from civil (Howard Hinnant)
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    days * 86_400_000 + 12 * 3_600_000
+    glint_model::calendar::days_from_civil(year, month, day) * 86_400_000 + 12 * 3_600_000
 }
 
 fn rows_of(entries: Vec<FileEntry>) -> Rows {
