@@ -1176,6 +1176,7 @@ impl Render for BatchRenameDialog {
                         div()
                             .relative()
                             .h(list_height)
+                            .child(keeps_wheel(&self.scroll))
                             .child(
                                 div()
                                     .id("batch-rename-preview")

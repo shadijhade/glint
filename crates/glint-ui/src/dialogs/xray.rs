@@ -525,7 +525,7 @@ impl Render for XRayDialog {
                     .test_support()
                     .min_h(rems(14.))
                     .max_h(rems(34.))
-                    .overflow_y_scroll()
+                    .overflow_y_scrollbar()
                     .child(body),
             )
             .child(Self::footer(report.as_ref(), &t))

@@ -1117,9 +1117,11 @@ impl Render for HistoryDialog {
                 // height of its own here).
                 col()
                     .id("history-body")
+                    .relative()
                     .h(space(96.))
                     .justify_center()
                     .p(space(1.))
+                    .child(keeps_wheel(&self.list))
                     .child(body),
             )
             .child(

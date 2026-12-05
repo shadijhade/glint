@@ -1052,6 +1052,7 @@ impl TimelineDialog {
                     div()
                         .relative()
                         .h(space(LIST_HEIGHT))
+                        .child(keeps_wheel(&self.entry_scroll))
                         .child(
                             div()
                                 .id("timeline-list")
@@ -1128,6 +1129,7 @@ impl TimelineDialog {
                 .border_color(t.border)
                 .bg(t.card)
                 .overflow_hidden()
+                .child(keeps_wheel(&self.live_scroll))
                 .child(
                     div()
                         .id("timeline-live-list")

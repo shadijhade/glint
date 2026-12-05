@@ -260,7 +260,11 @@ impl Global for ScrollOwner {}
 /// Take the current wheel event from the scroll areas around `hitbox`.
 /// Call it in the capture phase, from a listener registered before the
 /// children paint, whenever the area would scroll for the event.
-pub(crate) fn claim_scroll(hitbox: HitboxId, cx: &mut App) {
+///
+/// Glint: public, so that a plain scrolling element inside one of these
+/// areas (a `uniform_list` in a dialog) can keep the wheel as the lists and
+/// the text boxes here do (glint-ui's `kit::keeps_wheel`).
+pub fn claim_scroll(hitbox: HitboxId, cx: &mut App) {
     cx.default_global::<ScrollOwner>().0 = Some(hitbox);
 }
 

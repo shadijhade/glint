@@ -733,7 +733,7 @@ impl Render for VersionsDialog {
                     .id("versions-scroll")
                     .min_h(rems(12.))
                     .max_h(rems(28.))
-                    .overflow_y_scroll()
+                    .overflow_y_scrollbar()
                     .child(col().children(status).children(list)),
             )
             .children(near.then(|| {

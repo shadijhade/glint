@@ -1309,6 +1309,7 @@ impl Render for TextPane {
                     .h_full()
                     .font_family(frame.mono.clone())
                     .text_size(theme::size::XS)
+                    .child(keeps_wheel(&self.scroll))
                     .child(list)
                     .vertical_scrollbar(&self.scroll);
                 col()

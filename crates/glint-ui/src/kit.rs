@@ -37,8 +37,8 @@ pub mod prelude {
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{
         Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon, forward_icon, free_of,
-        icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start, space, tooltip,
-        tooltip_under,
+        icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start, space,
+        tooltip, tooltip_under,
     };
     pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
@@ -258,6 +258,50 @@ pub use gpui_kit::component::notification::Notification;
 /// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never the base `Scrollbar`
 /// as a plain child: a `div()` lays that out after its other children, below the list, where nobody sees it (#14).
 pub use gpui_kit::component::scroll::ScrollableElement;
+
+/// Keeps the mouse wheel for a list that one of the kit's scroll areas holds: a dialog's body, which scrolls when the
+/// window is too short for the dialog. Such an area takes the wheel before anything in it hears of it, whenever it
+/// has somewhere to scroll to, so a list in a dialog taller than its window never scrolled by the wheel: the dialog
+/// did.
+///
+/// Give it `handle`, which the list scrolls by, and make it the first child of the (relative) element the list
+/// fills, so that it is painted before the list. While the list can still move the way the wheel turns, the areas
+/// around are told the list has the wheel (the kit's own `claim_scroll`, as its lists and text boxes do), the list
+/// scrolls by its own listener, and nothing behind it scrolls as well. At the list's end the wheel goes on to the
+/// area around it, as in a web page.
+pub fn keeps_wheel<H: gpui_kit::base::ScrollbarHandle + Clone>(handle: &H) -> impl IntoElement + use<H> {
+    use gpui_kit::{DispatchPhase, HitboxBehavior, ScrollEvent, canvas, px};
+    let handle = handle.clone();
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, window, _| {
+            let (list, kept) = (hitbox.id, std::rc::Rc::new(std::cell::Cell::new(false)));
+            window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                if !list.should_handle_scroll(window) {
+                    return;
+                }
+                if phase == DispatchPhase::Capture {
+                    // The offset runs from 0 at the top down to minus what is out of sight.
+                    let turn = event.delta.pixel_delta(window.line_height());
+                    let hidden = (handle.content_size().height - handle.viewport_bounds().size.height).max(px(0.));
+                    let at = handle.offset().y;
+                    let moves = turn.y.abs() >= turn.x.abs()
+                        && ((turn.y > px(0.) && at < px(0.)) || (turn.y < px(0.) && at > -hidden));
+                    kept.set(moves);
+                    if moves {
+                        gpui_kit::base::claim_scroll(list, cx);
+                    }
+                } else if kept.get() {
+                    // The list's own listener, registered after this one, has scrolled it by now: the scrolling
+                    // elements behind hear nothing, or they would scroll too.
+                    cx.stop_propagation();
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
 /// A drop-down list (`Select` over a `SelectState<Vec<SharedString>>` entity; it emits `SelectEvent::Confirm`).
 pub use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 pub use gpui_kit::component::spinner::Spinner;
@@ -754,6 +798,147 @@ mod tests {
 
     /// Scrollbars over what they scroll (issue #14). Showing while the pointer moves is the vendored scrollbar's
     /// (`docs/gpui/VENDOR.md`), whose own tests no build of Glint runs: these hold it.
+    /// A list inside one of the kit's scroll areas, as a dialog's list is when the window is too short for the
+    /// dialog: the area took every turn of the wheel and the list never scrolled.
+    mod wheel {
+        use crate::kit::keeps_wheel;
+        use crate::kit::prelude::*;
+        use crate::testing;
+        use gpui_kit::test::TestWindowExt;
+        use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
+        use std::ops::Range;
+
+        /// A dialog's body, 2500 px of it in a window far shorter, with a list of 100 rows 200 px down it.
+        struct Body {
+            list: UniformListScrollHandle,
+            keeps: bool,
+        }
+
+        impl Render for Body {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let rows = uniform_list(
+                    "rows",
+                    100,
+                    cx.processor(|_, range: Range<usize>, _, _| {
+                        range
+                            .map(|row| div().h(px(20.)).child(row.to_string()))
+                            .collect::<Vec<_>>()
+                    }),
+                )
+                .track_scroll(&self.list)
+                .size_full();
+                let list = div()
+                    .id("list")
+                    .relative()
+                    .flex_none()
+                    .h(px(300.))
+                    .when(self.keeps, |list| list.child(keeps_wheel(&self.list)))
+                    .child(rows)
+                    .vertical_scrollbar(&self.list)
+                    .test_support();
+                div().size_full().child(
+                    div()
+                        .id("body")
+                        .size_full()
+                        .overflow_y_scrollbar()
+                        .child(div().flex_none().h(px(200.)))
+                        .child(list)
+                        .child(div().flex_none().h(px(2000.))),
+                )
+            }
+        }
+
+        struct Shown {
+            visual: VisualTestContext,
+            list: UniformListScrollHandle,
+        }
+
+        fn open(cx: &mut TestAppContext, keeps: bool) -> Shown {
+            cx.update(testing::init);
+            let list = UniformListScrollHandle::new();
+            let body = Body {
+                list: list.clone(),
+                keeps,
+            };
+            let (visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| body));
+            let mut shown = Shown { visual, list };
+            shown.frames();
+            shown
+        }
+
+        impl Shown {
+            /// Enough frames for a turn of the wheel to glide to its place.
+            fn frames(&mut self) {
+                for _ in 0..40 {
+                    self.visual.run_until_parked();
+                    self.visual.update(TestWindowExt::render_frame);
+                    self.visual
+                        .executor()
+                        .advance_clock(std::time::Duration::from_millis(16));
+                }
+            }
+
+            /// How far down the body the list's top is on screen: less once the body has scrolled.
+            fn list_top(&mut self) -> Pixels {
+                self.visual.update(|window, _| window.find("list").bounds().top())
+            }
+
+            /// How far down the list is scrolled.
+            fn scrolled(&self) -> Pixels {
+                -self.list.0.borrow().base_handle.offset().y
+            }
+
+            /// The wheel turned over the list: three lines is a notch, towards you below zero.
+            fn turn(&mut self, lines: f32) {
+                let at = self.visual.update(|window, _| window.find("list").bounds().center());
+                self.visual.update(|window, cx| {
+                    window.dispatch_event(
+                        ScrollEvent {
+                            position: at,
+                            delta: ScrollDelta::Lines(point(0., lines)),
+                            ..Default::default()
+                        }
+                        .to_platform_input(),
+                        cx,
+                    );
+                });
+                self.frames();
+            }
+        }
+
+        #[gpui_kit::test]
+        fn a_list_in_a_scrolling_dialog_keeps_the_wheel_while_it_can_move(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut shown = open(cx, true);
+            let top = shown.list_top();
+            shown.turn(-3.);
+            assert!(shown.scrolled() > px(0.), "the list scrolls");
+            assert_eq!(shown.list_top(), top, "and the dialog around it stays");
+
+            // Back up, the list again. At its end, the wheel turned further down is the dialog's.
+            shown.turn(3.);
+            assert_eq!(shown.scrolled(), px(0.));
+            assert_eq!(shown.list_top(), top);
+            let end = px(100. * 20. - 300.);
+            shown.list.0.borrow().base_handle.set_offset(point(px(0.), -end));
+            shown.frames();
+            shown.turn(-3.);
+            assert_eq!(shown.scrolled(), end);
+            assert!(shown.list_top() < top, "the dialog scrolls on from the list's end");
+        }
+
+        /// What `keeps_wheel` is for: without it the dialog takes the wheel and the list stays where it is.
+        #[gpui_kit::test]
+        fn without_it_the_dialog_takes_the_wheel_from_the_list(cx: &mut TestAppContext) {
+            let _guard = testing::lock();
+            let mut shown = open(cx, false);
+            let top = shown.list_top();
+            shown.turn(-3.);
+            assert_eq!(shown.scrolled(), px(0.));
+            assert!(shown.list_top() < top);
+        }
+    }
+
     mod scrollbars {
         use crate::kit::prelude::*;
         use crate::testing;

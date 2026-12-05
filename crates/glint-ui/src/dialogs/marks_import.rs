@@ -1126,6 +1126,7 @@ impl Render for WhatHappened {
                 div()
                     .relative()
                     .h(rems(ROW_HEIGHT * glint_model::num::nearest_f32(total.clamp(3, 12))))
+                    .child(keeps_wheel(&self.scroll))
                     .child(
                         div()
                             .id("marks-happened-list")

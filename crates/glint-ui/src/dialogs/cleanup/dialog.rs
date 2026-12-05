@@ -1016,6 +1016,7 @@ impl CleanupDialog {
             .on_key_down(cx.listener(Self::on_key_down))
             .relative()
             .size_full()
+            .child(keeps_wheel(&self.scroll))
             .child(list)
             .vertical_scrollbar(&self.scroll)
             .into_any_element()

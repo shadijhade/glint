@@ -749,7 +749,7 @@ impl Render for RemoteDialog {
                 div()
                     .id("remote-body")
                     .max_h(rems(34.))
-                    .overflow_y_scroll()
+                    .overflow_y_scrollbar()
                     .px(space(4.))
                     .pt(space(1.))
                     .pb(space(4.))
