@@ -1,0 +1,621 @@
+use super::*;
+const HOUR: i64 = 3_600_000;
+
+const DEFAULT_EXCLUSIONS: &str = concat!(
+    r#"["node_modules",".git","dist","build","bin","obj",".vs",".idea","#,
+    r#""__pycache__",".cache","vendor","packages",".nuget","coverage","#,
+    r#""*.exe","*.dll","*.so","*.dylib","*.pdb","*.lib","*.a","*.o","#,
+    r#""*.png","*.jpg","*.jpeg","*.gif","*.ico","*.svg","*.webp","*.bmp","#,
+    r#""*.zip","*.rar","*.7z","*.tar","*.gz","#,
+    r#""*.pdf","*.woff","*.woff2","*.ttf","*.eot","#,
+    r#""package-lock.json","yarn.lock","pnpm-lock.yaml"]"#
+);
+
+/// The initial state as it is saved, written out by hand.
+fn expected_default_json() -> String {
+    let settings = format!(
+        concat!(
+            r#"{{"theme":"system","backdrop":"mica","accent":"glint","fontSize":"medium","#,
+            r#""showLineNumbers":true,"defaultSearchPath":"","maxResults":10000,"autoOpenPreview":true,"#,
+            r#""confirmBeforeReplace":true,"editorPath":"","exclusions":{},"saveSearchHistory":true,"#,
+            r#""maxHistoryItems":1000,"startFolder":"home","restoreTabs":true,"showHidden":false,"#,
+            r#""foldersFirst":true,"groupBy":"none","showPreviewPane":true,"folderTree":true,"#,
+            r#""treeFollows":false,"perFolderViews":true,"listColumns":["modified","type","size"],"#,
+            r#""galleryFolders":[],"copyQueue":false,"verifyCopies":true,"listThumbnails":true,"#,
+            r#""tileSize":"medium","confirmDelete":false,"sort":{{"key":"name","desc":false}},"#,
+            r#""findRespectIgnore":false,"findMaxResults":50000,"findExclusions":["node_modules",".git"],"#,
+            r#""quickShortcut":"Ctrl+Alt+F","keepInTray":false,"startWithWindows":false,"#,
+            r#""compareSubfolders":false,"compareContents":false,"columns":{{}},"previewWidth":null,"#,
+            r#""dualSplit":null,"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
+            r#""autoUpdate":true,"haptics":true,"#,
+            r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
+            r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,
+            r#"{{"name":"Blue","color":3900150}},{{"name":"Purple","color":11032055}},"#,
+            r#"{{"name":"Gray","color":10265519}}],"followXyplorer":false,"sidebarTiles":true,"sidebarFolded":[]}}"#
+        ),
+        DEFAULT_EXCLUSIONS
+    );
+    format!(
+        concat!(
+            r#"{{"state":{{"query":"","path":"","history":[],"#,
+            r#""options":{{"caseSensitive":false,"wholeWord":false,"regex":false,"#,
+            r#""documents":false,"ocr":false}},"settings":{},"mode":"files","pinned":[],"#,
+            r#""savedSearches":[],"remotes":[],"lastFolder":null,"session":null,"visits":{{}},"#,
+            r#""folderViews":{{}}}},"version":0}}"#
+        ),
+        settings
+    )
+}
+
+#[test]
+fn default_state_serializes_to_what_the_old_app_saved() {
+    let json = persisted_json(&AppState::default()).unwrap();
+    assert_eq!(json, expected_default_json());
+}
+
+#[test]
+fn default_settings_values() {
+    let s = Settings::default();
+    assert_eq!(s.theme, Theme::System);
+    assert_eq!(s.max_results, Some(10000));
+    assert_eq!(s.max_history_items, 1000);
+    assert_eq!(s.exclusions.len(), 14 + 8 + 8 + 5 + 5 + 3);
+    assert_eq!(s.quick_shortcut.as_deref(), Some("Ctrl+Alt+F"));
+    assert_eq!(
+        s.sort,
+        Sort {
+            key: SortKey::Name,
+            desc: false
+        }
+    );
+    assert_eq!(s.tile_size, TileSize::Medium);
+    assert_eq!(s.find_max_results, Some(50000));
+    assert_eq!(s.growth_days, 7);
+}
+
+#[test]
+fn notices_and_recent_tags_are_saved_and_loaded() {
+    let mut state = AppState::default();
+    assert!(state.first_notice("offer-instant-search", "1"));
+    assert!(state.first_notice("service-update-notice", "0.9.5"));
+    state.recent_tags = vec!["Work".into(), "Blue".into()];
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""recentTags":["Work","Blue"]"#), "{json}");
+    assert!(
+        json.contains(r#""notices":{"offer-instant-search":"1","service-update-notice":"0.9.5"}"#),
+        "{json}"
+    );
+    let mut back = load_persisted(&json);
+    assert_eq!(back, state);
+    // Once ever, and once per value.
+    assert!(!back.first_notice("offer-instant-search", "1"));
+    assert!(!back.first_notice("service-update-notice", "0.9.5"));
+    assert!(back.first_notice("service-update-notice", "0.9.6"));
+    assert!(!back.first_notice("service-update-notice", "0.9.6"));
+    // A wrong-typed value costs only that field.
+    let odd = load_persisted(r#"{"state":{"recentTags":5,"notices":{"a":"b"}},"version":0}"#);
+    assert_eq!(odd.recent_tags, Vec::<String>::new());
+    assert_eq!(odd.notices.get("a").map(String::as_str), Some("b"));
+}
+
+#[test]
+fn saved_default_state_loads_back_equal() {
+    let json = persisted_json(&AppState::default()).unwrap();
+    assert_eq!(load_persisted(&json), AppState::default());
+}
+
+#[test]
+fn persisted_json_missing_fields_gets_defaults() {
+    // An older file: few settings, no savedSearches, remotes, folderViews or newer options.
+    let text = r#"{"state":{"query":"abc","history":[{"query":"q","path":"C:\\","timestamp":5}],
+            "options":{"regex":true},"settings":{"theme":"dark","showHidden":true,"maxResults":null},
+            "pinned":["C:\\a"]},"version":0}"#;
+    let s = load_persisted(text);
+    assert_eq!(s.query, "abc");
+    assert_eq!(
+        s.history,
+        vec![HistoryItem {
+            query: "q".into(),
+            path: "C:\\".into(),
+            timestamp: 5
+        }]
+    );
+    assert!(s.options.matching.regex && !s.options.documents);
+    assert_eq!(s.settings.theme, Theme::Dark);
+    assert!(s.settings.show_hidden);
+    assert_eq!(s.settings.max_results, None);
+    assert_eq!(s.settings.max_history_items, 1000);
+    assert_eq!(s.settings.exclusions, Settings::default().exclusions);
+    assert_eq!(s.settings.quick_shortcut.as_deref(), Some("Ctrl+Alt+F"));
+    assert_eq!(s.pinned, vec!["C:\\a".to_string()]);
+    assert!(s.saved_searches.is_empty() && s.visits.is_empty());
+    assert_eq!(s.mode, Mode::Files);
+}
+
+#[test]
+fn persisted_json_with_a_state_of_nothing_or_another_version_is_the_defaults() {
+    assert_eq!(load_persisted(r#"{"version":0}"#), AppState::default());
+    assert_eq!(
+        load_persisted(r#"{"state":{"query":"x"},"version":1}"#),
+        AppState::default()
+    );
+    assert_eq!(load_persisted(r#"{"state":{"query":"x"}}"#), AppState::default());
+    assert_eq!(load_persisted("not json"), AppState::default());
+    assert_eq!(load_persisted(""), AppState::default());
+    assert!(parse_persisted(r#"{"state":{"query":"x"},"version":0}"#).is_some_and(|s| s.query == "x"));
+    for text in [
+        r#"{"version":0}"#,
+        r#"{"state":{"query":"x"},"version":1}"#,
+        r#"{"state":{"query":"x"}}"#,
+        r#"{"state":null,"version":0}"#,
+        "not json",
+        "",
+    ] {
+        assert!(parse_persisted(text).is_none(), "{text}");
+    }
+}
+
+#[test]
+fn optional_fields_round_trip_and_stay_out_when_unset() {
+    let mut state = AppState::default();
+    state.settings.columns.size = Some(120.5);
+    state.settings.start_folder = StartFolder::ThisPc;
+    state.session = Some(Session {
+        dual: true,
+        active_pane: 1,
+        panes: vec![SessionPane {
+            paths: vec!["C:\\".into()],
+            active: 0,
+            views: None,
+        }],
+    });
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""columns":{"size":120.5}"#) && json.contains(r#""startFolder":"thispc""#));
+    assert!(json.contains(r#""session":{"dual":true,"activePane":1,"panes":[{"paths":["C:\\"],"active":0}]}"#));
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn history_moves_repeats_up_and_keeps_at_least_ten() {
+    let mut s = AppState::default();
+    s.add_to_history("a", "C:\\", 1);
+    s.add_to_history("b", "C:\\", 2);
+    s.add_to_history("a", "C:\\", 3);
+    let order: Vec<_> = s.history.iter().map(|h| (h.query.as_str(), h.timestamp)).collect();
+    assert_eq!(order, vec![("a", 3), ("b", 2)]);
+    s.remove_from_history("b", "C:\\");
+    assert_eq!(s.history.len(), 1);
+    s.settings.max_history_items = 0;
+    for i in 0..30 {
+        s.add_to_history(&format!("q{i}"), "", i);
+    }
+    assert_eq!(s.history.len(), 10);
+    assert_eq!(s.history[0].query, "q29");
+    s.settings.text_search.save_search_history = false;
+    s.add_to_history("never", "", 99);
+    assert_eq!(s.history.len(), 10);
+    assert_eq!(s.history[0].query, "q29");
+}
+
+#[test]
+fn search_options_switch_on_and_off() {
+    let mut s = AppState::default();
+    s.set_option(SearchOptionKey::Documents, true);
+    assert!(s.options.documents);
+    s.set_option(SearchOptionKey::Documents, false);
+    assert!(!s.options.documents);
+    s.set_option(SearchOptionKey::Regex, true);
+    assert!(s.options.matching.regex);
+}
+
+#[test]
+fn a_windows_shares_connection_is_saved_as_older_versions_read_it() {
+    let share = RemoteConnection {
+        id: "nshare".into(),
+        name: "nShare".into(),
+        endpoint: "\\\\192.168.1.6\\share".into(),
+        user: "ali".into(),
+    };
+    let text = serde_json::to_string(&share).expect("json");
+    assert!(text.contains(r#""kind":"smb""#), "{text}");
+    let back: RemoteConnection = serde_json::from_str(&text).expect("read back");
+    assert_eq!(back, share);
+}
+
+#[test]
+fn a_pinned_share_takes_a_name_of_its_own_which_is_kept_and_goes_with_its_pin() {
+    let share = "\\\\192.168.1.6\\share";
+    let mut s = AppState::default();
+    // Only a pinned place has a name in the sidebar.
+    assert!(!s.name_pin(share, "nShare"));
+    assert!(s.pin_names.is_empty());
+    s.toggle_pin(share);
+    s.toggle_pin("D:\\Work");
+    assert!(s.name_pin(share, "  my   NAS\tshare "));
+    assert_eq!(s.pin_name(share), Some("my NAS share"));
+    assert!(s.name_pin(share, "nShare"));
+    assert_eq!(s.pin_name(share), Some("nShare"));
+    assert_eq!(s.pin_name("D:\\Work"), None);
+    // A long name is cut; nothing at all gives the share back its own.
+    assert!(s.name_pin("D:\\Work", &"x".repeat(LONGEST_PIN_NAME + 9)));
+    assert_eq!(
+        s.pin_name("D:\\Work").map(|n| n.chars().count()),
+        Some(LONGEST_PIN_NAME)
+    );
+    assert!(s.name_pin("D:\\Work", "   "));
+    assert_eq!(s.pin_name("D:\\Work"), None);
+
+    // Kept between runs, as "pinNames"; a state without any is written as before.
+    let text = persisted_json(&s).expect("json");
+    assert!(
+        text.contains(r#""pinNames":{"\\\\192.168.1.6\\share":"nShare"}"#),
+        "{text}"
+    );
+    assert!(!persisted_json(&AppState::default()).expect("json").contains("pinNames"));
+    let back = load_persisted(&text);
+    assert_eq!(back.pin_name(share), Some("nShare"));
+    assert_eq!(back.pinned, s.pinned);
+
+    // A name for a place no longer pinned (a file another version saved), or an empty one, is dropped.
+    let stale = r#"{"state":{"pinned":["D:\\Work"],
+            "pinNames":{"D:\\Work":"  ","\\\\gone\\share":"Gone","D:\\Other":"x"}},"version":0}"#;
+    assert!(load_persisted(stale).pin_names.is_empty());
+
+    // Unpinning forgets the name: pinned again, the share goes by its own.
+    s.toggle_pin(share);
+    assert_eq!(s.pin_name(share), None);
+    s.toggle_pin(share);
+    assert_eq!(s.pin_name(share), None);
+}
+
+#[test]
+fn pins_saved_searches_and_remotes_toggle_and_replace() {
+    let mut s = AppState::default();
+    s.toggle_pin("C:\\a");
+    s.toggle_pin("C:\\b");
+    s.toggle_pin("C:\\a");
+    assert_eq!(s.pinned, vec!["C:\\b".to_string()]);
+    let search = SavedSearch {
+        query: "x".into(),
+        folder: "C:\\Docs".into(),
+    };
+    s.toggle_saved_search(search);
+    s.toggle_saved_search(SavedSearch {
+        query: "x".into(),
+        folder: "c:\\docs".into(),
+    });
+    assert_eq!(s.saved_searches, []);
+    s.toggle_saved_search(SavedSearch {
+        query: "x".into(),
+        folder: "C:\\Docs".into(),
+    });
+    s.toggle_saved_search(SavedSearch {
+        query: "y".into(),
+        folder: "C:\\Docs".into(),
+    });
+    assert_eq!(s.saved_searches.len(), 2);
+    s.save_remote(RemoteConnection {
+        id: "a".into(),
+        name: "one".into(),
+        ..Default::default()
+    });
+    s.save_remote(RemoteConnection {
+        id: "b".into(),
+        ..Default::default()
+    });
+    s.save_remote(RemoteConnection {
+        id: "a".into(),
+        name: "renamed".into(),
+        ..Default::default()
+    });
+    assert_eq!(s.remotes.len(), 2);
+    assert_eq!(s.remotes[0].name, "renamed");
+    s.remove_remote("a");
+    assert_eq!(s.remotes.len(), 1);
+}
+
+#[test]
+fn folder_views_merge_by_lower_case_path_and_forget_the_oldest() {
+    let mut s = AppState::default();
+    let grid = FolderViewPatch {
+        view: Some(ViewMode::Grid),
+        ..Default::default()
+    };
+    s.set_folder_view("C:\\Photos", Some(grid), 10);
+    let sort = Sort {
+        key: SortKey::Size,
+        desc: true,
+    };
+    s.set_folder_view(
+        "c:\\PHOTOS",
+        Some(FolderViewPatch {
+            sort: Some(sort),
+            ..Default::default()
+        }),
+        20,
+    );
+    assert_eq!(s.folder_views.len(), 1);
+    let v = s.folder_views.get("c:\\photos").unwrap();
+    assert_eq!((v.view, v.sort, v.at), (Some(ViewMode::Grid), Some(sort), 20));
+    s.set_folder_view("C:\\photos", None, 30);
+    assert!(s.folder_views.is_empty());
+    for i in 0..(MAX_FOLDER_VIEWS + 3) {
+        s.set_folder_view(
+            &format!("C:\\f{i}"),
+            Some(FolderViewPatch::default()),
+            i64::try_from(i).unwrap_or(i64::MAX),
+        );
+    }
+    assert_eq!(s.folder_views.len(), MAX_FOLDER_VIEWS);
+    assert!(!s.folder_views.contains_key("c:\\f0") && !s.folder_views.contains_key("c:\\f2"));
+    assert!(s.folder_views.contains_key("c:\\f3"));
+}
+
+#[test]
+fn visits_count_and_forget_the_least_used() {
+    let mut s = AppState::default();
+    s.record_visit("C:\\a", 1000);
+    s.record_visit("C:\\a", 2000);
+    assert_eq!(s.visits.get("C:\\a"), Some(&Visit { count: 2, last: 2000 }));
+    for i in 0..(MAX_VISITS + 2) {
+        s.record_visit(&format!("C:\\d{i}"), 3000);
+    }
+    assert_eq!(s.visits.len(), MAX_VISITS);
+    // The twice-visited folder outranks the once-visited ones; ties go to the earliest added.
+    assert!(s.visits.contains_key("C:\\a"));
+    assert!(!s.visits.contains_key("C:\\d0") && !s.visits.contains_key("C:\\d2"));
+    assert!(s.visits.contains_key("C:\\d3"));
+}
+
+#[test]
+fn frecency_weights_by_age() {
+    let v = Visit { count: 2, last: 0 };
+    assert_eq!(frecency(&v, 0), 8.0);
+    assert_eq!(frecency(&v, HOUR), 4.0);
+    assert_eq!(frecency(&v, 24 * HOUR), 1.0);
+    assert_eq!(frecency(&v, 7 * 24 * HOUR), 0.5);
+}
+
+#[test]
+fn unknown_enum_values_and_wrong_types_cost_only_their_field() {
+    let text = r#"{"state":{"query":"keep","pinned":["C:/a"],
+            "settings":{"tileSize":"gigantic","theme":"dark","language":"fr","groupBy":"git","maxHistoryItems":"many",
+                "listColumns":["modified","bogus"],"showHidden":true,"sort":{"key":"name","desc":true}},
+            "mode":"video",
+            "visits":{"C:/a":{"count":3},"C:/b":{"last":9},"C:/c":{"count":2,"last":7}}},"version":0}"#;
+    let s = load_persisted(text);
+    let d = Settings::default();
+    assert_eq!(s.query, "keep");
+    assert_eq!(s.pinned, vec!["C:/a".to_string()]);
+    assert_eq!(s.settings.tile_size, TileSize::Medium);
+    // Group by Git, until 0.18.
+    assert_eq!(s.settings.group_by, GroupBy::None);
+    assert_eq!(s.settings.max_history_items, d.max_history_items);
+    assert_eq!(s.settings.list_columns, d.list_columns);
+    assert_eq!(s.settings.theme, Theme::Dark);
+    assert!(s.settings.show_hidden);
+    assert!(s.settings.sort.desc);
+    assert_eq!(s.mode, Mode::Files);
+    // A visit missing 'last' (or 'count') loads, and the entries around it are untouched.
+    assert_eq!(s.visits.get("C:/a"), Some(&Visit { count: 3, last: 0 }));
+    assert_eq!(s.visits.get("C:/b"), Some(&Visit { count: 0, last: 9 }));
+    assert_eq!(s.visits.get("C:/c"), Some(&Visit { count: 2, last: 7 }));
+    assert_eq!(s.visits.keys().collect::<Vec<_>>(), vec!["C:/a", "C:/b", "C:/c"]);
+}
+
+#[test]
+fn wrong_shaped_parts_load_as_defaults() {
+    let text = r#"{"state":{"settings":"oops","options":[1],"history":[{"query":"q","timestamp":"x"}],
+            "session":{"dual":true,"panes":[{"paths":["C:\\"],"views":["list","tiles"]}]},
+            "remotes":[{"id":"r","kind":"smb","user":22}]},"version":0}"#;
+    let s = load_persisted(text);
+    assert_eq!(s.settings, Settings::default());
+    assert_eq!(s.options, SearchOptions::default());
+    assert_eq!(s.history.len(), 1);
+    assert_eq!((s.history[0].query.as_str(), s.history[0].timestamp), ("q", 0));
+    let session = s.session.unwrap();
+    assert!(session.dual);
+    assert_eq!(session.panes[0].paths, vec!["C:\\".to_string()]);
+    assert_eq!(session.panes[0].views, None);
+    assert_eq!((s.remotes[0].id.as_str(), s.remotes[0].user.as_str()), ("r", ""));
+}
+
+#[test]
+fn a_state_saved_with_what_0_12_removed_loads() {
+    // 0.11 saved the documents search's By meaning, and remotes of paired PCs.
+    let text = r#"{"state":{"options":{"documents":true,"ocr":true,"meaning":true,"regex":true},
+            "settings":{"theme":"dark"},"pinned":["C:\\Work"],
+            "remotes":[{"id":"laptop","name":"Laptop","kind":"device","host":"abc123"}]},"version":0}"#;
+    let s = load_persisted(text);
+    assert!(s.options.documents && s.options.ocr && s.options.matching.regex);
+    assert_eq!(s.settings.theme, Theme::Dark);
+    assert_eq!(s.pinned, vec!["C:\\Work".to_string()]);
+    assert_eq!(s.remotes, []);
+}
+
+#[test]
+fn connections_of_kinds_glint_no_longer_has_go() {
+    let text = r#"{"state":{"remotes":[
+            {"id":"laptop","name":"Laptop","kind":"device","host":"abc123"},
+            {"id":"box","name":"Box","kind":"sftp","host":"nas.local"},
+            {"id":"bucket","kind":"s3","bucket":"photos"},
+            {"id":"dav","kind":"webdav","endpoint":"https://nas/dav/"},
+            {"id":"drive","kind":"rclone","rclone":"gdrive"},
+            {"id":"nas","name":"NAS","kind":"smb","endpoint":"\\\\nas\\photos","viaRclone":true}]},"version":0}"#;
+    let s = load_persisted(text);
+    // A share once opened through rclone is a share like any.
+    assert_eq!(
+        s.remotes,
+        [RemoteConnection {
+            id: "nas".into(),
+            name: "NAS".into(),
+            endpoint: "\\\\nas\\photos".into(),
+            user: String::new(),
+        }]
+    );
+}
+
+#[test]
+fn ordered_map_keeps_first_added_order_through_json() {
+    let text = r#"{"z":{"count":1,"last":1},"a":{"count":2,"last":2}}"#;
+    let m: OrderedMap<Visit> = serde_json::from_str(text).unwrap();
+    assert_eq!(m.keys().collect::<Vec<_>>(), vec!["z", "a"]);
+    assert_eq!(serde_json::to_string(&m).unwrap(), text);
+}
+
+// ---- Named workspaces --------------------------------------------------------------------------------
+
+fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
+    Workspace {
+        session: Session {
+            dual: paths.len() > 1,
+            active_pane: 0,
+            panes: paths
+                .iter()
+                .map(|p| SessionPane {
+                    paths: vec![(*p).to_string()],
+                    active: 0,
+                    views: Some(vec![ViewMode::Grid]),
+                })
+                .collect(),
+        },
+        dual_split,
+        scrolls: vec![vec![Some(TabScroll {
+            key: "dir:C:\\a".into(),
+            top: 120.5,
+        })]],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_workspace_is_saved_under_a_name_and_the_same_name_replaces_it_in_place() {
+    let mut s = AppState::default();
+    let work = s.save_workspace("  Work  ", layout(&["C:\\a"], None)).unwrap();
+    let photos = s
+        .save_workspace("تقارير الصور", layout(&["C:\\p", "C:\\q"], Some(0.3)))
+        .unwrap();
+    assert_ne!(work, photos);
+    assert_eq!(
+        s.workspaces.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(),
+        ["Work", "تقارير الصور"]
+    );
+    // Saved again, in any case: the layout is replaced where it was, with the id it had.
+    let again = s.save_workspace("WORK", layout(&["C:\\b"], Some(0.6))).unwrap();
+    assert_eq!(again, work);
+    assert_eq!(s.workspaces.len(), 2);
+    let w = s.workspace(&work).unwrap();
+    assert_eq!((w.name.as_str(), w.dual_split), ("WORK", Some(0.6)));
+    assert_eq!(w.session.panes[0].paths, ["C:\\b"]);
+    // Nothing to keep: no name, or no tab.
+    assert!(s.save_workspace("   ", layout(&["C:\\a"], None)).is_none());
+    assert!(s.save_workspace("Empty", Workspace::default()).is_none());
+    assert_eq!(s.workspaces.len(), 2);
+}
+
+#[test]
+fn ids_are_not_reused_after_a_delete_and_there_is_a_most() {
+    let mut s = AppState::default();
+    let a = s.save_workspace("a", layout(&["C:\\a"], None)).unwrap();
+    let b = s.save_workspace("b", layout(&["C:\\a"], None)).unwrap();
+    assert!(s.delete_workspace(&a));
+    assert!(!s.delete_workspace(&a));
+    let c = s.save_workspace("c", layout(&["C:\\a"], None)).unwrap();
+    assert!(c != a && c != b, "{a} {b} {c}");
+    for n in s.workspaces.len()..MOST_WORKSPACES {
+        assert!(s.save_workspace(&format!("w{n}"), layout(&["C:\\a"], None)).is_some());
+    }
+    assert!(s.save_workspace("one too many", layout(&["C:\\a"], None)).is_none());
+    // An existing one can still be saved over when the list is full.
+    assert!(s.save_workspace("b", layout(&["C:\\z"], None)).is_some());
+}
+
+#[test]
+fn a_workspace_is_renamed_unless_the_name_is_empty_or_taken() {
+    let mut s = AppState::default();
+    let work = s.save_workspace("Work", layout(&["C:\\a"], None)).unwrap();
+    let home = s.save_workspace("Home", layout(&["C:\\h"], None)).unwrap();
+    assert!(s.rename_workspace(&work, "  Office   work "));
+    assert_eq!(s.workspace(&work).unwrap().name, "Office work");
+    assert!(
+        !s.rename_workspace(&work, "home"),
+        "another workspace has it, in any case"
+    );
+    assert!(!s.rename_workspace(&work, "  "));
+    assert!(!s.rename_workspace("ws-99", "Anything"));
+    // Its own name in another case is a rename, not a clash.
+    assert!(s.rename_workspace(&home, "HOME"));
+    assert_eq!(s.workspace(&home).unwrap().name, "HOME");
+    let long = "x".repeat(200);
+    assert!(s.rename_workspace(&home, &long));
+    assert_eq!(s.workspace(&home).unwrap().name.chars().count(), LONGEST_WORKSPACE_NAME);
+}
+
+#[test]
+fn workspaces_survive_a_save_and_a_load_with_their_split_views_and_scrolls() {
+    let mut s = AppState::default();
+    let id = s
+        .save_workspace("Photos", layout(&["C:\\p", "C:\\q"], Some(0.35)))
+        .unwrap();
+    let loaded = load_persisted(&persisted_json(&s).unwrap());
+    assert_eq!(loaded.workspaces, s.workspaces);
+    let w = loaded.workspace(&id).unwrap();
+    assert!(w.session.dual);
+    assert_eq!(w.session.panes[1].views, Some(vec![ViewMode::Grid]));
+    assert_eq!(w.dual_split, Some(0.35));
+    assert_eq!(
+        w.scrolls[0][0],
+        Some(TabScroll {
+            key: "dir:C:\\a".into(),
+            top: 120.5
+        })
+    );
+    // The JSON names are camelCase, like the rest of the file.
+    assert!(persisted_json(&s).unwrap().contains(r#""dualSplit":0.35"#));
+}
+
+#[test]
+fn a_state_saved_before_workspaces_loads_and_saves_without_them() {
+    let text = r#"{"state":{"pinned":["C:\\Work"],"session":{"dual":false,"panes":[{"paths":["C:\\"],"active":0}]}},"version":0}"#;
+    let s = load_persisted(text);
+    assert_eq!(s.workspaces, []);
+    assert_eq!(s.pinned, ["C:\\Work"]);
+    assert!(s.session.is_some());
+    // Nothing is written for none, so an older Glint reading the file sees what it always saw.
+    assert!(!persisted_json(&s).unwrap().contains("workspaces"));
+}
+
+#[test]
+fn a_damaged_workspace_costs_only_itself() {
+    let text = r#"{"state":{"pinned":["C:\\Work"],"workspaces":[
+            {"id":"ws-1","name":"Good","session":{"dual":false,"activePane":0,"panes":[{"paths":["C:\\a"],"active":0,"views":["grid"]}]}},
+            {"id":"ws-2","name":"Odd","session":{"dual":"yes","panes":7},"dualSplit":"wide","scrolls":"none"},
+            "not an object",
+            {"name":"No id"}]},"version":0}"#;
+    let s = load_persisted(text);
+    assert_eq!(s.pinned, ["C:\\Work"]);
+    let kept: Vec<_> = s.workspaces.iter().map(|w| w.name.as_str()).collect();
+    assert!(kept.contains(&"Good") && kept.contains(&"Odd"), "{kept:?}");
+    assert!(s.workspaces.iter().all(|w| !w.id.is_empty() && !w.name.is_empty()));
+    assert_eq!(s.workspace("ws-1").unwrap().session.panes[0].paths, ["C:\\a"]);
+    // A field it can't read keeps its default.
+    let odd = s.workspace("ws-2").unwrap();
+    assert_eq!(
+        (odd.dual_split, odd.scrolls.len(), odd.session.panes.len()),
+        (None, 0, 0)
+    );
+    // And a workspace in the list that isn't a real one is not offered a second time as a new id.
+    let mut s = s;
+    let next = s.save_workspace("New", layout(&["C:\\n"], None)).unwrap();
+    assert_eq!(next, "ws-3");
+}
+
+#[test]
+fn workspace_names_are_single_spaced_and_not_too_long() {
+    assert_eq!(clean_workspace_name("  a \t b\n c  "), "a b c");
+    assert_eq!(clean_workspace_name(""), "");
+    assert_eq!(
+        clean_workspace_name(&"é".repeat(100)).chars().count(),
+        LONGEST_WORKSPACE_NAME
+    );
+}

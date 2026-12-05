@@ -1,0 +1,465 @@
+use super::*;
+use crate::testing;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::{TestAppContext, VisualTestContext};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::time::Duration;
+
+fn entry(folder: &str, name: &str, size: u64, modified: i64) -> TimelineEntry {
+    TimelineEntry {
+        path: format!("{folder}\\{name}"),
+        name: name.into(),
+        folder: folder.into(),
+        size,
+        modified,
+    }
+}
+
+fn report() -> TimelineReport {
+    TimelineReport {
+        root: "C:\\Work".into(),
+        window_ms: HOUR,
+        entries: vec![
+            entry("C:\\Work\\src", "main.rs", 4096, 1_700_000_300_000),
+            entry("C:\\Work", "notes.txt", 100, 1_700_000_200_000),
+            entry("C:\\Work\\src", "lib.rs", 2048, 1_700_000_100_000),
+        ],
+        hot_folders: vec![
+            HotSubfolder {
+                path: "C:\\Work\\src".into(),
+                name: "src".into(),
+                bytes_changed: 6144,
+                files_changed: 2,
+            },
+            HotSubfolder {
+                path: "C:\\Work\\docs".into(),
+                name: "docs".into(),
+                bytes_changed: 1024,
+                files_changed: 1,
+            },
+        ],
+        live_events: vec![
+            LiveFsEvent {
+                path: "C:\\Work\\src\\main.rs".into(),
+                name: "main.rs".into(),
+                kind: Change::Modified,
+                timestamp_ms: 1_700_000_300_000,
+                size: Some(4096),
+                dir: false,
+            },
+            LiveFsEvent {
+                path: "C:\\Work\\old.txt".into(),
+                name: "old.txt".into(),
+                kind: Change::Deleted,
+                timestamp_ms: 1_700_000_250_000,
+                size: None,
+                dir: false,
+            },
+        ],
+        total_bytes_changed: 6244,
+        total_files_changed: 3,
+        files_scanned: 250,
+        stopped_early: false,
+        elapsed_ms: 12.34,
+    }
+}
+
+/// The status line while a scan of `C:\Work` is under way.
+const SCANNING: &str = "Scanning modification timestamps across Work…";
+
+#[derive(Default)]
+struct Log {
+    scans: AtomicUsize,
+    stops: AtomicUsize,
+    last_window: AtomicI64,
+    revealed: Mutex<Vec<String>>,
+    opened: Mutex<Vec<String>>,
+    shown: Mutex<Vec<String>>,
+}
+
+fn fake(answer: Result<TimelineReport, String>) -> (Source, Arc<Log>) {
+    let log = Arc::new(Log::default());
+    let (a, b) = (log.clone(), log.clone());
+    let source = Source {
+        scan: Arc::new(move |_, window_ms| {
+            a.scans.fetch_add(1, Ordering::SeqCst);
+            a.last_window.store(window_ms, Ordering::SeqCst);
+            let answer = answer.clone();
+            Box::pin(async move { answer })
+        }),
+        stop: Arc::new(move || {
+            b.stops.fetch_add(1, Ordering::SeqCst);
+        }),
+    };
+    (source, log)
+}
+
+/// [`fake`] whose scans answer only when the test lets them: one message on the returned sender lets one scan
+/// answer. A scan that "is under way" is then a state the test holds for as long as it likes, rather than one
+/// that an answer from core's threads may end before the test has looked.
+fn gated(answer: Result<TimelineReport, String>) -> (Source, Arc<Log>, async_channel::Sender<()>) {
+    let (source, log) = fake(Ok(report()));
+    let (release, released) = async_channel::unbounded::<()>();
+    let ungated = source.scan.clone();
+    let source = Source {
+        scan: Arc::new(move |root, window_ms| {
+            let (scan, released, answer) = (ungated(root, window_ms), released.clone(), answer.clone());
+            Box::pin(async move {
+                let _ = released.recv().await;
+                let _ = scan.await;
+                answer
+            })
+        }),
+        ..source
+    };
+    (source, log, release)
+}
+
+fn effects(log: &Arc<Log>) -> Effects {
+    let (a, b, c) = (log.clone(), log.clone(), log.clone());
+    Effects {
+        reveal: Rc::new(move |path, _| a.revealed.lock().unwrap().push(path.to_string())),
+        navigate: Rc::new(move |path, _| b.opened.lock().unwrap().push(path.to_string())),
+        show_in_file_explorer: Rc::new(move |path, _| c.shown.lock().unwrap().push(path.to_string())),
+    }
+}
+
+fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).and_then(|element| element.role())
+    })
+}
+
+fn has(cx: &mut VisualTestContext, label: &str) -> bool {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).is_some()
+    })
+}
+
+/// Waits for `done`, which depends on work that runs on core's own threads (a scan answers from there), so it
+/// is the thing waited for and not a count of tries: how long a busy PC takes to get to those threads is not
+/// known. A condition that never comes still ends the test, after a minute.
+fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    let giving_up = std::time::Instant::now() + Duration::from_secs(60);
+    while std::time::Instant::now() < giving_up {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    panic!("never happened: {what}");
+}
+
+struct Host;
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full()
+    }
+}
+
+fn window(cx: &mut TestAppContext) -> VisualTestContext {
+    cx.update(testing::init);
+    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
+}
+
+fn open_dialog(visual: &mut VisualTestContext, root: &str, source: Source, effects: Effects) {
+    let root = root.to_string();
+    visual.update(|window, cx| open_with(window, cx, root, source, effects));
+}
+
+fn click(visual: &mut VisualTestContext, id: impl Into<ElementId> + Clone) {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    });
+    visual.run_until_parked();
+}
+
+#[test]
+fn the_six_time_windows() {
+    let _guard = testing::lock();
+    let all = windows();
+    let shorts: Vec<_> = all.iter().map(|w| w.0).collect();
+    assert_eq!(shorts, ["15m", "1h", "6h", "24h", "7d", "30d"]);
+    assert_eq!(all[1].2, DEFAULT_WINDOW_MS);
+    assert_eq!(all[5].2, 30 * 24 * 60 * 60 * 1000);
+    assert_eq!(all[2].1, "Last 6 hours");
+}
+
+#[test]
+fn filters_match_names_and_paths_and_the_chosen_subfolder() {
+    let r = report();
+    assert_eq!(filter_entries(&r.entries, "", None), [0, 1, 2]);
+    assert_eq!(filter_entries(&r.entries, "  LIB ", None), [2]);
+    // The path counts too: "work\src" is in two paths.
+    assert_eq!(filter_entries(&r.entries, "work\\src", None), [0, 2]);
+    assert_eq!(filter_entries(&r.entries, "", Some("c:\\work\\SRC")), [0, 2]);
+    assert_eq!(
+        filter_entries(&r.entries, "notes", Some("C:\\Work\\src")),
+        Vec::<usize>::new()
+    );
+    assert_eq!(filter_live(&r.live_events, "OLD"), [1]);
+    assert_eq!(filter_live(&r.live_events, ""), [0, 1]);
+}
+
+#[test]
+fn folders_are_shown_from_the_root_and_bars_have_a_minimum() {
+    assert_eq!(relative_folder("C:\\Work", "C:\\Work\\src\\deep"), "src\\deep");
+    assert_eq!(relative_folder("C:\\Work", "C:\\Work"), ".");
+    assert_eq!(relative_folder("C:\\Work", "D:\\Elsewhere"), "D:\\Elsewhere");
+    assert_eq!(bar_percent(6144, 6144), 100.0);
+    assert_eq!(bar_percent(1024, 6144), 17.0);
+    assert_eq!(bar_percent(1, 6144), 4.0);
+    assert_eq!(bar_percent(5, 0), 100.0);
+}
+
+#[gpui_kit::test]
+fn scans_the_last_hour_in_the_background_then_lists_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log) = fake(Ok(report()));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    // Straight after opening: a status line, not a blank dialog.
+    assert_eq!(
+        role_of(&mut visual, "Scanning modification timestamps across Work…"),
+        Some(Role::Status)
+    );
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    assert_eq!(log.scans.load(Ordering::SeqCst), 1);
+    assert_eq!(log.last_window.load(Ordering::SeqCst), DEFAULT_WINDOW_MS);
+
+    assert_eq!(role_of(&mut visual, "Recent changes in “Work”"), Some(Role::Group));
+    assert_eq!(
+        role_of(&mut visual, "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms"),
+        Some(Role::Group)
+    );
+    assert_eq!(role_of(&mut visual, "Changed files (3)"), Some(Role::Tab));
+    assert_eq!(role_of(&mut visual, "Live (2)"), Some(Role::Tab));
+    assert_eq!(role_of(&mut visual, "Last hour"), Some(Role::RadioButton));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find_by_label("Last hour").checked(), Some(true));
+        assert_eq!(window.find_by_label("Last 15 minutes").checked(), Some(false));
+    });
+    assert_eq!(role_of(&mut visual, "Only changes in src"), Some(Role::Button));
+    // Rows are named with their size, folder and date; the root's own files show ".".
+    let main = "main.rs, 4.0 KB, src, ";
+    let found = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(Role::Group)
+            .iter()
+            .any(|g| g.label().is_some_and(|l| l.starts_with(main)))
+    });
+    assert!(found, "the main.rs row has a name");
+    assert!(visual.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(Role::Group)
+            .iter()
+            .any(|g| g.label().is_some_and(|l| l.starts_with("notes.txt, 100 B, ., ")))
+    }));
+}
+
+#[gpui_kit::test]
+fn another_time_window_scans_again_and_forgets_the_subfolder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log, release) = gated(Ok(report()));
+    open_dialog(&mut visual, r"C:\Work", source, effects(&log));
+    // The first scan under way, and then answered.
+    assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
+    release.try_send(()).unwrap();
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+
+    // Choosing a busy folder filters to it and shows the chip that clears it.
+    click(&mut visual, ("timeline-hot", 0_usize));
+    assert!(has(&mut visual, "2 files"));
+    assert_eq!(
+        role_of(&mut visual, "Clear subfolder filter: In: src"),
+        Some(Role::Button)
+    );
+    // A week: scan again, the filter goes. The scan is held, so it is seen under way.
+    click(&mut visual, ("timeline-window", 4_usize));
+    assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
+    assert_eq!(log.scans.load(Ordering::SeqCst), 2);
+    assert_eq!(log.last_window.load(Ordering::SeqCst), 7 * 24 * 60 * 60 * 1000);
+    release.try_send(()).unwrap();
+    settle(&mut visual, "the second scan's answer", |cx| !has(cx, SCANNING));
+    assert!(has(&mut visual, "3 files"));
+    assert!(!has(&mut visual, "Clear subfolder filter: In: src"));
+    // Refresh asks again over the same window.
+    click(&mut visual, "timeline-refresh");
+    assert_eq!(log.scans.load(Ordering::SeqCst), 3);
+    assert_eq!(log.last_window.load(Ordering::SeqCst), 7 * 24 * 60 * 60 * 1000);
+    release.try_send(()).unwrap();
+    settle(&mut visual, "the third scan's answer", |cx| !has(cx, SCANNING));
+    assert!(has(&mut visual, "3 files"));
+}
+
+#[gpui_kit::test]
+fn typing_filters_the_files_and_the_footer_counts_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log) = fake(Ok(report()));
+    let view = visual.update(|window, cx| {
+        let view = make(window, cx, r"C:\Work".into(), source, effects(&log));
+        super::super::show(window, cx, title_for(r"C:\Work"), px(860.), view.clone());
+        view
+    });
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    let input = view.read_with(&visual, |dialog, _| dialog.query.clone());
+    visual.update(|window, cx| {
+        input.update(cx, |input, cx| input.focus(window, cx));
+        window.input("LIB", cx);
+    });
+    visual.run_until_parked();
+    assert!(has(&mut visual, "1 file"), "only lib.rs holds LIB");
+    assert_eq!(view.read_with(&visual, |dialog, _| dialog.entries.clone()), [2]);
+    // The live tab filters by the same box, and the footer counts changes.
+    click(&mut visual, "timeline-tab-live");
+    assert!(has(&mut visual, "0 changes"));
+    assert_eq!(view.read_with(&visual, |dialog, _| dialog.tab()), Tab::Live);
+}
+
+#[gpui_kit::test]
+fn live_tab_lists_what_was_seen_and_deleted_files_cannot_be_opened(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log) = fake(Ok(report()));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    click(&mut visual, "timeline-tab-live");
+    assert!(has(&mut visual, "2 changes"));
+    assert_eq!(
+        role_of(&mut visual, "modified: main.rs, C:\\Work\\src\\main.rs"),
+        Some(Role::Group)
+    );
+    assert_eq!(
+        role_of(&mut visual, "deleted: old.txt, C:\\Work\\old.txt"),
+        Some(Role::Group)
+    );
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find(("timeline-live-reveal", 0_usize)).is_some());
+        assert!(
+            window.try_find(("timeline-live-reveal", 1_usize)).is_none(),
+            "a deleted file has nowhere to open"
+        );
+    });
+    click(&mut visual, ("timeline-live-reveal", 0_usize));
+    assert_eq!(
+        *log.revealed.lock().unwrap(),
+        vec!["C:\\Work\\src\\main.rs".to_string()]
+    );
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the dialog closes first"));
+}
+
+#[gpui_kit::test]
+fn row_buttons_reveal_in_glint_or_in_file_explorer_and_hot_folders_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log) = fake(Ok(report()));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    // Windows' own Explorer: the dialog stays.
+    click(&mut visual, ("timeline-entry-explorer", 1_usize));
+    assert_eq!(*log.shown.lock().unwrap(), vec!["C:\\Work\\notes.txt".to_string()]);
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+    // A folder in Glint: the dialog closes first.
+    click(&mut visual, ("timeline-hot-open", 1_usize));
+    assert_eq!(*log.opened.lock().unwrap(), vec!["C:\\Work\\docs".to_string()]);
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn errors_are_said_in_words(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log) = fake(Err("Folder does not exist".into()));
+    open_dialog(&mut visual, "C:\\Gone", source, effects(&log));
+    settle(&mut visual, "the error", |cx| has(cx, "Couldn't scan folder timeline"));
+    assert_eq!(role_of(&mut visual, "Couldn't scan folder timeline"), Some(Role::Alert));
+    assert_eq!(role_of(&mut visual, "Folder does not exist"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
+fn an_empty_window_suggests_a_wider_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let mut empty = report();
+    empty.entries.clear();
+    empty.hot_folders.clear();
+    empty.total_files_changed = 0;
+    empty.total_bytes_changed = 0;
+    let (source, log) = fake(Ok(empty));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    settle(&mut visual, "the empty line", |cx| {
+        has(cx, "No files modified in this time window")
+    });
+    assert_eq!(
+        role_of(&mut visual, "No files modified in this time window"),
+        Some(Role::Status)
+    );
+    assert!(has(&mut visual, "0 files"));
+}
+
+#[gpui_kit::test]
+fn escape_closes_it_and_closing_stops_a_scan_still_running(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let log = Arc::new(Log::default());
+    let b = log.clone();
+    let source = Source {
+        scan: Arc::new(|_, _| Box::pin(std::future::pending())),
+        stop: Arc::new(move || {
+            b.stops.fetch_add(1, Ordering::SeqCst);
+        }),
+    };
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        assert!(window.has_active_dialog(cx));
+        assert!(
+            window.focused(cx).is_some(),
+            "nothing has focus after the dialog opened"
+        );
+        window.render_frame(cx);
+        window.press("escape", cx);
+    });
+    visual.run_until_parked();
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape must close the dialog"));
+    assert_eq!(
+        log.stops.load(Ordering::SeqCst),
+        1,
+        "a scan under way is stopped when the dialog goes"
+    );
+}
+
+#[gpui_kit::test]
+fn arabic_names_and_the_mirrored_layout_render_without_trouble(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    testing::set_rtl(true);
+    let mut arabic = report();
+    arabic.entries = vec![entry("C:\\ملفات\\مشروع", "تقرير.docx", 1024, 1_700_000_000_000)];
+    arabic.total_files_changed = 1;
+    let (source, log) = fake(Ok(arabic));
+    open_dialog(&mut visual, "C:\\ملفات", source, effects(&log));
+    settle(&mut visual, "the list", |cx| has(cx, "1 file"));
+    assert_eq!(role_of(&mut visual, "Recent changes in “ملفات”"), Some(Role::Group));
+    let found = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(Role::Group)
+            .iter()
+            .any(|g| g.label().is_some_and(|l| l.starts_with("تقرير.docx, 1.0 KB, مشروع, ")))
+    });
+    assert!(found, "the Arabic row is named as the file is, without isolates");
+    testing::set_rtl(false);
+}

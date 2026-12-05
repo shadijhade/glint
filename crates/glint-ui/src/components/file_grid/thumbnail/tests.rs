@@ -1,0 +1,539 @@
+use super::*;
+use crate::explorer::fake::file;
+use crate::testing;
+use std::cell::RefCell;
+
+/// The answer core sends: a picture of `width` x `height` pixels of one colour.
+pub(crate) fn answer(width: u32, height: u32, bgra: [u8; 4], lasting: bool, from: Origin) -> Thumbnail {
+    let pixels = glint_core::thumbs::Pixels {
+        width,
+        height,
+        bgra: bgra
+            .iter()
+            .copied()
+            .cycle()
+            .take((width * height * 4) as usize)
+            .collect(),
+    };
+    Thumbnail {
+        pixels: Some(Arc::new(pixels)),
+        lasting,
+        from,
+        ms: 1.5,
+    }
+}
+
+/// An answer saying the file has no thumbnail.
+pub(crate) fn none(lasting: bool) -> Thumbnail {
+    Thumbnail {
+        pixels: None,
+        lasting,
+        from: Origin::Cache,
+        ms: 0.0,
+    }
+}
+
+/// A cancel as the source saw it: the lane, the paths (None for all), the request number.
+pub(crate) type Cancel = (String, Option<Vec<String>>, u32);
+
+/// A source answering from a table, counting asks and cancels, and holding answers back on request.
+#[derive(Default)]
+pub(crate) struct Fake {
+    pub answers: RefCell<HashMap<String, Thumbnail>>,
+    pub asked: RefCell<Vec<Ask>>,
+    pub cancelled: RefCell<Vec<Cancel>>,
+    pub held_back: RefCell<HashSet<String>>,
+    /// Every ask comes back cancelled.
+    pub cancels_all: std::cell::Cell<bool>,
+    /// Prefetches are never served (a service without the prefetch lane: the grid as it was).
+    pub ignores_ahead: std::cell::Cell<bool>,
+    /// The lanes whose prefetches were dropped.
+    pub cancelled_ahead: RefCell<Vec<String>>,
+}
+
+impl ThumbSource for Rc<Fake> {
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
+        self.asked.borrow_mut().push(ask.clone());
+        let answer = self.answers.borrow().get(&ask.path).cloned();
+        let held = self.held_back.borrow().contains(&ask.path) || (ask.ahead && self.ignores_ahead.get());
+        let cancelled = self.cancels_all.get();
+        Box::pin(async move {
+            if cancelled {
+                return Err(CallError::Cancelled);
+            }
+            if held {
+                // Never answers (until the test is over).
+                std::future::pending::<()>().await;
+            }
+            Ok(answer.unwrap_or_else(|| none(true)))
+        })
+    }
+
+    fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
+        self.cancelled.borrow_mut().push((lane.to_string(), paths, up_to));
+    }
+
+    fn cancel_ahead(&self, lane: &str) {
+        self.cancelled_ahead.borrow_mut().push(lane.to_string());
+    }
+}
+
+fn want(path: &str) -> Want {
+    Want {
+        path: path.into(),
+        modified: 1,
+        bytes: 2,
+        cached_only: false,
+        step: 96,
+        css_box: 96.0,
+        vector: false,
+    }
+}
+
+fn settle(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) {
+    for _ in 0..400 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the thumbnail never arrived");
+}
+
+struct Host;
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full()
+    }
+}
+
+fn service(cx: &mut TestAppContext, fake: &Rc<Fake>) -> (VisualTestContext, Entity<Thumbnails>) {
+    cx.update(testing::init);
+    let (visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
+    let source: Rc<dyn ThumbSource> = Rc::new(fake.clone());
+    let service = cx.update(|cx| init_with(cx, source));
+    (visual, service)
+}
+
+#[test]
+fn the_pixels_become_the_picture_gpui_draws_as_they_are() {
+    let thumb = answer(3, 2, [10, 20, 30, 255], true, Origin::Made);
+    let image = picture(thumb.pixels.as_deref().unwrap()).expect("a picture");
+    assert_eq!(pixels_of(&image), (3, 2));
+    let pixels = image.as_bytes(0).expect("one frame");
+    // BGRA in, BGRA out: a 3 x 2 picture is 6 pixels of the same colour, opaque.
+    assert_eq!(pixels.len(), 3 * 2 * 4);
+    for pixel in pixels.as_chunks::<4>().0 {
+        assert_eq!(*pixel, [10, 20, 30, 255]);
+    }
+    // Straight alpha stays straight.
+    let half = answer(1, 1, [10, 20, 30, 128], true, Origin::Cache);
+    let image = picture(half.pixels.as_deref().unwrap()).expect("a picture");
+    assert_eq!(image.as_bytes(0), Some(&[10u8, 20, 30, 128][..]));
+    // Pixels that don't fill the size they say make no picture.
+    let short = glint_core::thumbs::Pixels {
+        width: 2,
+        height: 2,
+        bgra: vec![0; 4],
+    };
+    assert!(picture(&short).is_none());
+    assert_eq!(
+        Header::of(&thumb),
+        Header {
+            lasting: true,
+            from: Origin::Made,
+            ms: 1.5
+        }
+    );
+}
+
+#[test]
+fn a_picture_fits_its_square_without_being_blown_up() {
+    // Smaller than the square: kept at its own size. Bigger: shrunk to fit, shape kept.
+    assert_eq!(fit(40.0, 20.0, 96.0, 96.0, false), (40.0, 20.0));
+    assert_eq!(fit(192.0, 96.0, 96.0, 96.0, false), (96.0, 48.0));
+    // A stand-in that filled its square fills the new one, bigger or smaller.
+    assert_eq!(fit(96.0, 48.0, 96.0, 128.0, true), (128.0, 64.0));
+    assert_eq!(fit(96.0, 48.0, 96.0, 64.0, true), (64.0, 32.0));
+    // A stand-in that didn't fill its square (a small picture) is kept at its size.
+    assert_eq!(fit(30.0, 20.0, 96.0, 128.0, true), (30.0, 20.0));
+    assert_eq!(fit(0.0, 0.0, 96.0, 96.0, false), (0.0, 0.0));
+}
+
+#[test]
+fn only_files_windows_can_make_thumbnails_of_are_asked_for() {
+    assert!(Want::for_entry(&file("C:\\x", "a.jpg", 5, 1), 96.0, 1.0).is_some());
+    let folder = crate::explorer::fake::folder("C:\\x", "dir");
+    assert!(Want::for_entry(&folder, 96.0, 1.0).is_none());
+    let asked = Want::for_entry(&file("C:\\x", "a.jpg", 5, 7), 96.0, 1.25).expect("a file");
+    assert_eq!((asked.step, asked.modified, asked.bytes), (120, 7, 5));
+}
+
+#[test]
+fn the_lru_evicts_the_oldest_that_is_not_kept() {
+    let mut lru = Lru::new();
+    for n in 0..4 {
+        lru.insert(n, n * 10);
+    }
+    lru.touch(&0);
+    // 1 is the oldest now; keep it, and 2 goes.
+    assert_eq!(lru.pop_oldest(|k, _| *k == 1), Some((2, 20)));
+    assert_eq!(lru.pop_oldest(|_, _| false), Some((1, 10)));
+    assert_eq!(lru.len(), 2);
+    assert_eq!(lru.pop_oldest(|_, _| true), None, "everything left is kept");
+    assert_eq!(lru.insert(0, 1), Some(0));
+    assert_eq!(lru.get(&0), Some(&1));
+}
+
+#[gpui_kit::test]
+fn asked_once_answered_decoded_and_drawn_instead_of_the_icon(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.answers.borrow_mut().insert(
+        "C:\\x\\a.jpg".into(),
+        answer(48, 32, [9, 9, 9, 255], true, Origin::Cache),
+    );
+    let (mut visual, service) = service(cx, &fake);
+    let entry = file("C:\\x", "a.jpg", 2, 1);
+    let viewer = service.entity_id();
+
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    // The icon stays until the picture is in.
+    assert!(matches!(
+        service.read_with(&visual, |t, _| t.look(&entry, 96.0, 1.0)),
+        Look::Icon
+    ));
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
+    match service.read_with(&visual, |t, _| t.look(&entry, 96.0, 1.0)) {
+        Look::Picture(drawn) => assert_eq!((drawn.width, drawn.height), (48.0, 32.0)),
+        _ => panic!("the picture should be drawn"),
+    }
+    // Showing the same set again asks nothing more.
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    assert_eq!(fake.asked.borrow().len(), 1);
+    assert_eq!(fake.asked.borrow()[0].lane, "tab1");
+    assert_eq!(fake.asked.borrow()[0].size, 96);
+}
+
+#[gpui_kit::test]
+fn what_scrolled_away_is_cancelled_and_what_another_view_shows_is_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    for name in ["a", "b", "c"] {
+        fake.held_back.borrow_mut().insert(format!("C:\\x\\{name}.jpg"));
+    }
+    let (mut visual, service) = service(cx, &fake);
+    let (one, two) = (EntityId::from(1u64), EntityId::from(2u64));
+    service.update(&mut visual, |t, cx| {
+        t.show(one, "tab1", vec![want("C:\\x\\a.jpg"), want("C:\\x\\b.jpg")], cx);
+        t.show(two, "tab2", vec![want("C:\\x\\b.jpg")], cx);
+    });
+    assert_eq!(fake.asked.borrow().len(), 2, "b is asked once for both views");
+    // The first view scrolls on: a is let go of (cancelled), b is still shown by the second view, c is new.
+    service.update(&mut visual, |t, cx| t.show(one, "tab1", vec![want("C:\\x\\c.jpg")], cx));
+    let cancelled = fake.cancelled.borrow().clone();
+    assert_eq!(cancelled.len(), 1);
+    assert_eq!(cancelled[0].0, "tab1");
+    assert_eq!(cancelled[0].1, Some(vec!["c:\\x\\a.jpg".to_string()]));
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.pending_count()),
+        2,
+        "b and c are out"
+    );
+    // The last view letting go cancels the rest.
+    service.update(&mut visual, |t, cx| {
+        t.release(one, cx);
+        t.release(two, cx);
+    });
+    assert_eq!(service.read_with(&visual, |t, _| t.pending_count()), 0);
+    assert!(fake.cancelled.borrow().len() >= 3);
+}
+
+#[gpui_kit::test]
+fn a_source_that_keeps_cancelling_is_asked_a_few_times_not_for_ever(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.cancels_all.set(true);
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(13u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    // The first ask and MAX_RETRIES more.
+    assert_eq!(fake.asked.borrow().len(), 1 + usize::from(MAX_RETRIES));
+}
+
+#[gpui_kit::test]
+fn a_tabs_folder_changing_cancels_all_it_waits_for_and_asks_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.held_back.borrow_mut().insert("C:\\x\\a.jpg".into());
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(7u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    service.update(&mut visual, |t, cx| t.forget_lane("tab1", cx));
+    assert_eq!(
+        fake.cancelled.borrow().last().map(|c| (c.0.clone(), c.1.clone())),
+        Some(("tab1".into(), None))
+    );
+    assert_eq!(service.read_with(&visual, |t, _| t.pending_count()), 0);
+    // The same set shown again is asked for again: the view started over.
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    assert_eq!(fake.asked.borrow().len(), 2);
+}
+
+#[gpui_kit::test]
+fn a_prefetch_is_asked_in_its_own_lane_and_is_not_part_of_the_burst(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.held_back.borrow_mut().insert("C:\\x\\a.jpg".into());
+    let (mut visual, service) = service(cx, &fake);
+    service.update(&mut visual, |t, cx| {
+        t.time("tab1", "C:\\x:grid", cx);
+        t.prefetch("tab1", vec![want("C:\\x\\a.jpg"), want("C:\\x\\b.jpg")], cx);
+    });
+    let asked = fake.asked.borrow().clone();
+    assert_eq!(asked.len(), 2);
+    assert!(asked.iter().all(|ask| ask.ahead && ask.lane == "tab1"), "{asked:?}");
+    let pending = service.read_with(&visual, |t, _| t.run("tab1").map(|run| run.pending));
+    assert_eq!(pending, Some(0), "the status bar doesn't wait for what nobody sees yet");
+    // Asked for again: asked already, so nothing goes out twice.
+    service.update(&mut visual, |t, cx| {
+        t.prefetch("tab1", vec![want("C:\\x\\a.jpg"), want("C:\\x\\b.jpg")], cx);
+    });
+    assert_eq!(fake.asked.borrow().len(), 2);
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
+}
+
+#[gpui_kit::test]
+fn showing_what_was_prefetched_asks_for_real_and_a_picture_comes_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.held_back.borrow_mut().insert("C:\\x\\a.jpg".into());
+    fake.answers
+        .borrow_mut()
+        .insert("C:\\x\\a.jpg".into(), answer(8, 8, [1, 2, 3, 255], true, Origin::Cache));
+    let (mut visual, service) = service(cx, &fake);
+    service.update(&mut visual, |t, cx| t.prefetch("tab1", vec![want("C:\\x\\a.jpg")], cx));
+    service.update(&mut visual, |t, cx| t.time("tab1", "scope", cx));
+    let viewer = EntityId::from(7u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    let asked = fake.asked.borrow().clone();
+    assert_eq!(
+        (asked.len(), asked[0].ahead, asked[1].ahead),
+        (2, true, false),
+        "{asked:?}"
+    );
+    assert!(asked[1].seq > asked[0].seq);
+    // The burst counts the real ask.
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.run("tab1").map(|run| run.pending)),
+        Some(1)
+    );
+}
+
+#[gpui_kit::test]
+fn cancelling_prefetches_leaves_the_real_asks_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    for name in ["a", "b"] {
+        fake.held_back.borrow_mut().insert(format!("C:\\x\\{name}.jpg"));
+    }
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(7u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+        t.prefetch("tab1", vec![want("C:\\x\\b.jpg")], cx);
+    });
+    assert_eq!(service.read_with(&visual, |t, _| t.pending_count()), 2);
+    service.update(&mut visual, |t, _| t.cancel_prefetches("tab1"));
+    assert_eq!(*fake.cancelled_ahead.borrow(), ["tab1"]);
+    assert_eq!(service.read_with(&visual, |t, _| t.pending_count()), 1);
+    // Nothing to drop: the source isn't bothered.
+    service.update(&mut visual, |t, _| t.cancel_prefetches("tab1"));
+    assert_eq!(fake.cancelled_ahead.borrow().len(), 1);
+    // And a cancelled prefetch can be asked again.
+    service.update(&mut visual, |t, cx| t.prefetch("tab1", vec![want("C:\\x\\b.jpg")], cx));
+    assert_eq!(fake.asked.borrow().len(), 3);
+}
+
+#[gpui_kit::test]
+fn a_file_without_a_thumbnail_keeps_its_icon_and_is_only_asked_again_when_it_comes_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    // "None yet" (not lasting) for a, "none for good" for b.
+    fake.answers.borrow_mut().insert("C:\\x\\a.txt".into(), none(false));
+    fake.answers.borrow_mut().insert("C:\\x\\b.txt".into(), none(true));
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(3u64);
+    let both = || vec![want("C:\\x\\a.txt"), want("C:\\x\\b.txt")];
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", both(), cx));
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.held_count()),
+        1,
+        "only the lasting none is remembered"
+    );
+    // Still shown: nothing is asked again however often the view redraws.
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", both(), cx));
+    assert_eq!(fake.asked.borrow().len(), 2);
+    // Scrolled away and back: a (none yet) is asked again, b (none for good) is not.
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", vec![], cx));
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", both(), cx));
+    assert_eq!(fake.asked.borrow().len(), 3);
+    assert_eq!(fake.asked.borrow()[2].path, "C:\\x\\a.txt");
+}
+
+#[gpui_kit::test]
+fn another_sizes_picture_stands_in_while_a_zoom_comes_and_is_dropped_when_far_smaller(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.answers.borrow_mut().insert(
+        "C:\\x\\a.jpg".into(),
+        answer(96, 64, [1, 2, 3, 255], true, Origin::Cache),
+    );
+    let (mut visual, service) = service(cx, &fake);
+    let entry = file("C:\\x", "a.jpg", 2, 1);
+    let viewer = EntityId::from(5u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
+    // The tile grows to 128: this size isn't in, the 96 one stands in, filling the new square.
+    match service.read_with(&visual, |t, _| t.look(&entry, 128.0, 1.0)) {
+        Look::StandIn(drawn) => assert_eq!((drawn.width, drawn.height), (128.0, 128.0 * 64.0 / 96.0)),
+        _ => panic!("the 96 px picture should stand in"),
+    }
+    // A square more than four times the size gets the icon instead.
+    assert!(matches!(
+        service.read_with(&visual, |t, _| t.look(&entry, 400.0, 1.0)),
+        Look::Icon
+    ));
+}
+
+#[gpui_kit::test]
+fn pictures_over_the_budget_go_oldest_first_and_the_ones_shown_stay(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    for name in ["a", "b", "c"] {
+        fake.answers.borrow_mut().insert(
+            format!("C:\\x\\{name}.jpg"),
+            answer(16, 16, [1, 2, 3, 255], true, Origin::Cache),
+        );
+    }
+    let (mut visual, service) = service(cx, &fake);
+    // Room for two 16 x 16 pictures (1,024 bytes each).
+    service.update(&mut visual, |t, _| t.set_budget(2 * 1024));
+    let viewer = EntityId::from(9u64);
+    for name in ["a", "b", "c"] {
+        let path = format!("C:\\x\\{name}.jpg");
+        service.update(&mut visual, |t, cx| t.show(viewer, "tab1", vec![want(&path)], cx));
+        settle(&mut visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    }
+    // c is shown: a (the oldest) went, and b is still there.
+    let entry = |name: &str| file("C:\\x", name, 2, 1);
+    assert!(matches!(
+        service.read_with(&visual, |t, _| t.look(&entry("c.jpg"), 96.0, 1.0)),
+        Look::Picture(_)
+    ));
+    assert!(service.read_with(&visual, |t, _| t.held_bytes() <= 2 * 1024));
+    assert_eq!(service.read_with(&visual, |t, _| t.held_count()), 2);
+    // What went is handed over to be freed from the GPU's atlas.
+    let evicted = service.update(&mut visual, |t, _| t.take_evicted());
+    assert_eq!(evicted.len(), 1);
+}
+
+#[gpui_kit::test]
+fn a_burst_is_timed_from_its_first_ask_to_its_last_answer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    fake.answers
+        .borrow_mut()
+        .insert("C:\\x\\a.jpg".into(), answer(8, 8, [1, 2, 3, 255], true, Origin::Made));
+    let (mut visual, service) = service(cx, &fake);
+    service.update(&mut visual, |t, cx| t.time("tab1", "dir:C:\\x:grid", cx));
+    let viewer = EntityId::from(11u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\a.jpg")], cx);
+    });
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.run("tab1").map(|r| r.pending)),
+        Some(1)
+    );
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    let run = service
+        .read_with(&visual, |t, _| t.run("tab1").cloned())
+        .expect("a run");
+    assert_eq!((run.found, run.made, run.pending), (1, 1, 0));
+    assert!((run.made_ms - 1.5).abs() < 1e-6 && run.elapsed_ms >= 0.0);
+    // The same scope again keeps the burst; another starts a new one.
+    service.update(&mut visual, |t, cx| t.time("tab1", "dir:C:\\x:grid", cx));
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.run("tab1").map(|r| r.found)),
+        Some(1)
+    );
+    service.update(&mut visual, |t, cx| t.time("tab1", "dir:C:\\y:grid", cx));
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.run("tab1").map(|r| r.found)),
+        Some(0)
+    );
+}
+
+/// A key built from a mixed-case, non-ASCII path in a reused buffer finds the key `Want::key` made, with
+/// nothing allocated for the lookup: the buffer keeps its place in memory from one lookup to the next.
+#[test]
+fn a_tile_is_found_by_a_borrowed_key_without_allocating() {
+    let path = r"C:\Users\Ünï\Photos\IMG_0001.JPG";
+    let mut want = want(path);
+    want.modified = 7;
+    want.bytes = 9;
+    let mut held: Lru<Key, u32> = Lru::new();
+    held.insert(want.key(), 42);
+
+    let mut buffer = String::new();
+    let lookup = |path: &str, step: u32, buffer: &mut String| {
+        lower_into(path, buffer);
+        let key = KeyRef {
+            path: buffer,
+            step,
+            modified: 7,
+            bytes: 9,
+            cloud: false,
+        };
+        held.get_by::<dyn KeyParts>(&key).copied()
+    };
+    assert_eq!(lookup(path, want.step, &mut buffer), Some(42));
+    // Another case of the same path is the same file; another size is not.
+    assert_eq!(lookup(&path.to_uppercase(), want.step, &mut buffer), Some(42));
+    assert_eq!(lookup(path, want.step + 1, &mut buffer), None);
+    // The buffer grew for the first path and was only rewritten since.
+    let (at, capacity) = (buffer.as_ptr(), buffer.capacity());
+    for _ in 0..100 {
+        assert_eq!(lookup(path, want.step, &mut buffer), Some(42));
+    }
+    assert_eq!((buffer.as_ptr(), buffer.capacity()), (at, capacity));
+}
+
+/// `Thumbnails::look` ignores the case of a path as the keys do, and the stand-in for a path is found by its
+/// lowercase path too.
+#[test]
+fn the_lowering_a_key_and_a_lookup_share_keeps_greek_and_ascii_alike() {
+    for path in [r"C:\A\B.PNG", r"C:\ΟΔΟΣ\Σ.png", r"C:\İstanbul\ß.JPG"] {
+        let mut buffer = String::new();
+        lower_into(path, &mut buffer);
+        assert_eq!(want(path).key().path, buffer, "{path}");
+    }
+}
