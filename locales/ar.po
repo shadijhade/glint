@@ -2047,7 +2047,6 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 
 #: crates/glint-ui/src/components/copy_queue/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/components/settings/widgets.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
