@@ -75,8 +75,7 @@ use crate::components::file_list::lego;
 use crate::components::row_facts::{self, RowFacts};
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection, TabId};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
-use crate::{drops, i18n, state, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_model::columns::DESCENDING;
 use glint_model::entries::{FileEntry, Sort, SortKey, is_archive_file, is_archived, is_recycled};
 use glint_model::grid::{
@@ -84,7 +83,7 @@ use glint_model::grid::{
     tile_layout, top_of, zoom_tiles,
 };
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
+use glint_model::paths::{is_gallery, is_recent};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -236,24 +235,6 @@ enum DropOver {
     Pane,
 }
 
-struct GridLegoHover {
-    path: String,
-    name: String,
-    recipe: glint_model::file_lego::LegoRecipe,
-    started: Instant,
-    ready: bool,
-    /// Keys the badge's ring for this dwell.
-    turn: u64,
-    _timer: Task<()>,
-}
-
-impl GridLegoHover {
-    /// What the pill says now.
-    fn words(&self) -> SharedString {
-        lego::pill_text(&self.recipe)
-    }
-}
-
 /// The tiles of one pane's active tab.
 ///
 /// **Actions it handles** (in its `FileList` key context): `OpenItem`, `OpenInNewTab`, `SelectAll`,
@@ -314,7 +295,7 @@ pub struct FileGrid {
     /// What a drop at the pointer would go into, while files are dragged over the grid.
     drop_over: Option<DropOver>,
     /// File-on-file dwell state while dragging over a non-folder tile.
-    lego_hover: Option<GridLegoHover>,
+    lego_hover: Option<lego::Hover>,
     /// The Ctrl+wheel and pinch zoom's count: a notch is one step; finer wheels add up to it.
     wheel: crate::stage::Notches,
     /// What the folders read ahead hold: their tiles say it.
@@ -872,10 +853,6 @@ impl FileGrid {
             }))
     }
 }
-
-/// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
-/// closed, nor one in the Recycle Bin. The list's own.
-use crate::components::file_list::drop_path as drop_folder;
 
 /// A listener that tiles call with their index and the event.
 fn handler<E: 'static>(

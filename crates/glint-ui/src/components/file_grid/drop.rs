@@ -1,6 +1,23 @@
 //! Files dragged over the grid and dropped on it: the tile or folder under them, and what the drop does.
 
-use super::*;
+use super::{DropOver, FileGrid, FileGridEvent};
+use crate::components::file_list::{drop_path, lego};
+use crate::explorer::Explorer;
+use crate::kit::prelude::*;
+use crate::platform::dragdrop::{Answer, DropEffect, Under};
+use crate::{drops, i18n};
+use glint_model::num::{nearest_f32, saturating_usize};
+use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
+
+impl lego::Host for FileGrid {
+    fn hover(&mut self) -> &mut Option<lego::Hover> {
+        &mut self.lego_hover
+    }
+
+    fn armed(&mut self, path: String, recipe: glint_model::file_lego::LegoRecipe) {
+        self.drop_over = Some(DropOver::Lego { path, recipe });
+    }
+}
 
 impl FileGrid {
     /// The tile under a window position, if the pointer is over one (not between them, not in the gutter).
@@ -37,7 +54,7 @@ impl FileGrid {
         let over = self
             .tile_at(at, tab.rows.len())
             .and_then(|i| tab.rows.get(i))
-            .and_then(drop_folder);
+            .and_then(drop_path);
         let (dest, over) = match over {
             Some(path) => (path.to_string(), DropOver::Tile(path.to_string())),
             // Nothing can be dropped into an archive (it is read-only), into a folder Windows keeps closed, or
@@ -64,109 +81,6 @@ impl FileGrid {
         drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
-    /// The file tile under the pointer that a File Lego recipe for `dragged` may be armed on: once the pointer has
-    /// dwelt on it long enough, the recipe is ready, and this is it with the tile's path and name.
-    fn lego_under(
-        &mut self,
-        position: Point<Pixels>,
-        dragged: &[String],
-        cx: &mut Context<Self>,
-    ) -> Option<(String, String, glint_model::file_lego::LegoRecipe)> {
-        let hovered_file = {
-            let explorer = self.explorer.read(cx);
-            explorer.pane_tab(self.pane).and_then(|tab| {
-                self.tile_at(position, tab.rows.len())
-                    .and_then(|i| tab.rows.get(i))
-                    .filter(|e| !e.dir)
-                    .cloned()
-            })
-        };
-        let recipe = hovered_file
-            .as_ref()
-            .and_then(|entry| glint_model::file_lego::classify_drop(dragged, &entry.path, false));
-        let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
-            self.lego_hover = None;
-            return None;
-        };
-        let now = cx.background_executor().now();
-        let same = self
-            .lego_hover
-            .as_ref()
-            .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
-        if !same {
-            self.start_lego_hover(&entry, recipe, now, cx);
-            return None;
-        }
-        let mut active_lego = None;
-        let mut armed_now = false;
-        if let Some(hover) = self.lego_hover.as_mut() {
-            hover.recipe = recipe;
-            if !hover.ready && now.saturating_duration_since(hover.started) >= lego::DWELL {
-                hover.ready = true;
-                armed_now = true;
-            }
-            if hover.ready {
-                active_lego = Some((hover.path.clone(), hover.name.clone(), hover.recipe.clone()));
-            }
-        }
-        if armed_now {
-            lego::snap(cx);
-        }
-        active_lego
-    }
-
-    /// The pointer has come onto a file tile that takes `recipe`: the ring starts filling, and the recipe arms when
-    /// the pointer has dwelt.
-    fn start_lego_hover(
-        &mut self,
-        entry: &FileEntry,
-        recipe: glint_model::file_lego::LegoRecipe,
-        now: Instant,
-        cx: &mut Context<Self>,
-    ) {
-        let timer_path = entry.path.clone();
-        let timer = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(lego::DWELL).await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(hover) = this.lego_hover.as_mut() else {
-                    return;
-                };
-                if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
-                    return;
-                }
-                hover.ready = true;
-                let words = hover.words().to_string();
-                drops::answer(
-                    cx,
-                    Answer::Accept(Under {
-                        name: hover.name.clone(),
-                        copy: words.clone(),
-                        moves: words,
-                        always_move: false,
-                    }),
-                );
-                this.drop_over = Some(DropOver::Lego {
-                    path: hover.path.clone(),
-                    recipe: hover.recipe.clone(),
-                });
-                // The ring is full as the recipe arms: the cue is felt now.
-                lego::snap(cx);
-                cx.notify();
-            });
-        });
-        self.lego_hover = Some(GridLegoHover {
-            path: entry.path.clone(),
-            name: entry.name.clone(),
-            recipe,
-            started: now,
-            ready: false,
-            turn: lego::next_turn(),
-            _timer: timer,
-        });
-        // The ring starts filling now.
-        cx.notify();
-    }
-
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
     /// do, and light the place it would go.
     pub(super) fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
@@ -184,19 +98,19 @@ impl FileGrid {
             .unwrap_or_default();
 
         // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it.
-        let active_lego = self.lego_under(event.event.position, &dragged, cx);
+        let hovered_file = {
+            let explorer = self.explorer.read(cx);
+            explorer.pane_tab(self.pane).and_then(|tab| {
+                self.tile_at(event.event.position, tab.rows.len())
+                    .and_then(|i| tab.rows.get(i))
+                    .filter(|e| !e.dir)
+                    .cloned()
+            })
+        };
+        let active_lego = lego::under(self, hovered_file, &dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
-            let words = lego::pill_text(&recipe).to_string();
-            drops::answer(
-                cx,
-                Answer::Accept(Under {
-                    name,
-                    copy: words.clone(),
-                    moves: words,
-                    always_move: false,
-                }),
-            );
+            lego::accept(name, &recipe, cx);
             let over = Some(DropOver::Lego { path, recipe });
             if self.drop_over != over {
                 self.drop_over = over;

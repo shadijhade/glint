@@ -545,7 +545,7 @@ pub struct FileList {
     /// Where a drop of the files being dragged over the list would land.
     drop_at: Option<DropAt>,
     /// File-on-file dwell state while dragging over a non-folder row.
-    lego_hover: Option<incoming::LegoHover>,
+    lego_hover: Option<lego::Hover>,
     /// Tests only: an item shown as being renamed, as the explorer's rename part will make `Tab::renaming` say.
     #[cfg(test)]
     pretend_renaming: Option<String>,

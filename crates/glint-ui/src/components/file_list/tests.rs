@@ -2593,7 +2593,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
     assert_eq!(ui.over(&answers, &dragged, row0, DropEffect::Copy), Answer::Refuse);
     assert_eq!(ui.frame_of().drop_pill, None);
 
-    // Advance the simulated clock past LEGO_DWELL so the hover timer fires.
+    // Advance the simulated clock past the dwell so the hover timer fires.
     ui.visual.background_executor.advance_clock(Duration::from_millis(260));
     ui.frame();
 

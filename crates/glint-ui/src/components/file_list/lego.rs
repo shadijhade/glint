@@ -1,30 +1,36 @@
 //! File Lego's drop badge, for the list and the grid: a ring that fills while the pointer rests on a file another
 //! can be combined with, and the pill that says what the drop will do once it is ready.
 //!
-//! The ring is the dwell made visible (`incoming::LEGO_DWELL`, 250 ms): it fills at the dwell's own pace, so it is
+//! The ring is the dwell made visible ([`DWELL`], 250 ms): it fills at the dwell's own pace, so it is
 //! full when the recipe arms, and the cue ([`snap`]) is felt at that moment. It is the same size as the badge that
 //! follows it and both sit over the row's end (an overlay, never in the row's flow), so nothing is pushed aside as
 //! the badge goes from ring to pill. With the system's animations off the ring isn't drawn and the pill is there
 //! when the recipe arms, which is the same state the ring would have landed on.
+//!
+//! The dwell itself is [`under`], which the list and the grid ([`Host`]) both call as files are dragged over them.
 
-use super::incoming::LEGO_DWELL;
+use crate::drops;
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::{Answer, Under};
 use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
 use crate::{state, t, theme};
-use glint_model::file_lego::LegoRecipe;
+use glint_model::entries::FileEntry;
+use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
 use gpui_kit::AnimationExt as _;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 /// The ring's width: the badge's round part is this wide and high.
 const SIZE: f32 = 5.;
 /// How wide the ring's line is.
 const STROKE: f32 = 2.;
 
-/// How long the pointer rests on a file before the recipe arms (the ring's time to fill).
-pub(crate) const DWELL: std::time::Duration = LEGO_DWELL;
+/// How long the pointer rests on a file before the recipe arms (the ring's time to fill), so that a quick drag
+/// across a dense list still drops into the folder.
+const DWELL: Duration = Duration::from_millis(250);
 
 static TURNS: AtomicU64 = AtomicU64::new(1);
 
@@ -56,6 +62,118 @@ pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
         Some(name) => t!("{verb} → {name}", verb = recipe.verb, name = isolate(name)),
         None => SharedString::from(recipe.summary.clone()),
     }
+}
+
+/// The pointer resting on a file that what is dragged can be combined with.
+pub(crate) struct Hover {
+    pub path: String,
+    name: String,
+    recipe: LegoRecipe,
+    started: Instant,
+    pub ready: bool,
+    /// Keys the badge's ring for this dwell.
+    pub turn: u64,
+    _timer: gpui_kit::Task<()>,
+}
+
+/// A list or a grid of files, as the dwell needs it.
+pub(crate) trait Host: 'static {
+    /// Where the view keeps the dwell.
+    fn hover(&mut self) -> &mut Option<Hover>;
+    /// The recipe became ready while the pointer rested: a drop now runs it on the file at `path`.
+    fn armed(&mut self, path: String, recipe: LegoRecipe);
+}
+
+/// Tells Windows that a drop here runs `recipe` on the file called `name`: the pill's words go on the dragged
+/// picture.
+pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
+    let words = pill_text(recipe).to_string();
+    drops::answer(
+        cx,
+        Answer::Accept(Under {
+            name,
+            copy: words.clone(),
+            moves: words,
+            always_move: false,
+        }),
+    );
+}
+
+/// The file under the pointer (`hovered_file`) that a File Lego recipe for `dragged` may be armed on: once the
+/// pointer has dwelt on it long enough, the recipe is ready, and this is it with the file's path and name.
+pub(crate) fn under<V: Host>(
+    view: &mut V,
+    hovered_file: Option<FileEntry>,
+    dragged: &[String],
+    cx: &mut Context<V>,
+) -> Option<(String, String, LegoRecipe)> {
+    let recipe = hovered_file
+        .as_ref()
+        .and_then(|entry| classify_drop(dragged, &entry.path, false));
+    let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
+        *view.hover() = None;
+        return None;
+    };
+    let now = cx.background_executor().now();
+    let same = view
+        .hover()
+        .as_ref()
+        .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
+    if !same {
+        start(view, &entry, recipe, now, cx);
+        return None;
+    }
+    let mut active_lego = None;
+    let mut armed_now = false;
+    if let Some(hover) = view.hover().as_mut() {
+        hover.recipe = recipe;
+        if !hover.ready && now.saturating_duration_since(hover.started) >= DWELL {
+            hover.ready = true;
+            armed_now = true;
+        }
+        if hover.ready {
+            active_lego = Some((hover.path.clone(), hover.name.clone(), hover.recipe.clone()));
+        }
+    }
+    if armed_now {
+        snap(cx);
+    }
+    active_lego
+}
+
+/// The pointer has come onto a file that takes `recipe`: the ring starts filling, and the recipe arms when the
+/// pointer has dwelt.
+fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoRecipe, now: Instant, cx: &mut Context<V>) {
+    let timer_path = entry.path.clone();
+    let timer = cx.spawn(async move |this, cx| {
+        cx.background_executor().timer(DWELL).await;
+        let _ = this.update(cx, |this, cx| {
+            let Some(hover) = this.hover().as_mut() else {
+                return;
+            };
+            if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
+                return;
+            }
+            hover.ready = true;
+            let (path, name, recipe) = (hover.path.clone(), hover.name.clone(), hover.recipe.clone());
+            accept(name, &recipe, cx);
+            this.armed(path, recipe);
+            // The ring is full as the recipe arms: the cue is felt now.
+            snap(cx);
+            cx.notify();
+        });
+    });
+    *view.hover() = Some(Hover {
+        path: entry.path.clone(),
+        name: entry.name.clone(),
+        recipe,
+        started: now,
+        ready: false,
+        turn: next_turn(),
+        _timer: timer,
+    });
+    // The ring starts filling now.
+    cx.notify();
 }
 
 /// The ring on a round layer: faint all the way round, and `fraction` (0 to 1) of it lit from the top.
@@ -108,7 +226,7 @@ fn round(id: (&'static str, usize), dwell: Option<u64>, t: &Tokens, cx: &App) ->
         Some(turn) if !cx.reduce_motion() => layer
             .with_animation(
                 (id.0, usize_from_u64(turn)),
-                gpui_kit::Animation::new(LEGO_DWELL),
+                gpui_kit::Animation::new(DWELL),
                 move |layer, delta| layer.child(ring(delta, track, lit)),
             )
             .into_any_element(),

@@ -16,16 +16,10 @@ use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::drops;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
-use glint_model::entries::FileEntry;
+use crate::platform::dragdrop::{Answer, DropEffect};
 use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::num::saturating_usize;
 use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin};
-use std::time::{Duration, Instant};
-
-/// How long the pointer must pause over a file row before File Lego offers to combine them,
-/// so quick drags across a dense file list still drop into the folder normally.
-pub(super) const LEGO_DWELL: Duration = Duration::from_millis(250);
 
 /// Where on the list a drop would land.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,22 +32,13 @@ pub(super) enum DropAt {
     Folder,
 }
 
-/// Active File Lego hover dwell state for a non-folder row.
-pub(super) struct LegoHover {
-    pub path: String,
-    pub name: String,
-    pub recipe: LegoRecipe,
-    pub started: Instant,
-    pub ready: bool,
-    /// Keys the badge's ring for this dwell.
-    pub turn: u64,
-    pub _timer: gpui_kit::Task<()>,
-}
+impl lego::Host for FileList {
+    fn hover(&mut self) -> &mut Option<lego::Hover> {
+        &mut self.lego_hover
+    }
 
-impl LegoHover {
-    /// What the pill says now.
-    pub fn words(&self) -> SharedString {
-        lego::pill_text(&self.recipe)
+    fn armed(&mut self, path: String, recipe: LegoRecipe) {
+        self.drop_at = Some(DropAt::Lego { path, recipe });
     }
 }
 
@@ -129,94 +114,6 @@ impl FileList {
         self.explorer.read(cx).tab_name(path)
     }
 
-    /// The file row under the pointer that a File Lego recipe for `dragged` may be armed on: once the pointer has
-    /// dwelt on it long enough, the recipe is ready, and this is it with the row's path and name.
-    fn lego_under(
-        &mut self,
-        hovered_file: Option<FileEntry>,
-        dragged: &[String],
-        cx: &mut Context<Self>,
-    ) -> Option<(String, String, LegoRecipe)> {
-        let recipe = hovered_file
-            .as_ref()
-            .and_then(|entry| classify_drop(dragged, &entry.path, false));
-        let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
-            self.lego_hover = None;
-            return None;
-        };
-        let now = cx.background_executor().now();
-        let same = self
-            .lego_hover
-            .as_ref()
-            .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
-        if !same {
-            self.start_lego_hover(&entry, recipe, now, cx);
-            return None;
-        }
-        let mut active_lego = None;
-        let mut armed_now = false;
-        if let Some(hover) = self.lego_hover.as_mut() {
-            hover.recipe = recipe;
-            if !hover.ready && now.saturating_duration_since(hover.started) >= LEGO_DWELL {
-                hover.ready = true;
-                armed_now = true;
-            }
-            if hover.ready {
-                active_lego = Some((hover.path.clone(), hover.name.clone(), hover.recipe.clone()));
-            }
-        }
-        if armed_now {
-            lego::snap(cx);
-        }
-        active_lego
-    }
-
-    /// The pointer has come onto a file row that takes `recipe`: the ring starts filling, and the recipe arms when
-    /// the pointer has dwelt.
-    fn start_lego_hover(&mut self, entry: &FileEntry, recipe: LegoRecipe, now: Instant, cx: &mut Context<Self>) {
-        let timer_path = entry.path.clone();
-        let timer = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(LEGO_DWELL).await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(hover) = this.lego_hover.as_mut() else {
-                    return;
-                };
-                if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
-                    return;
-                }
-                hover.ready = true;
-                let words = hover.words().to_string();
-                drops::answer(
-                    cx,
-                    Answer::Accept(Under {
-                        name: hover.name.clone(),
-                        copy: words.clone(),
-                        moves: words,
-                        always_move: false,
-                    }),
-                );
-                this.drop_at = Some(DropAt::Lego {
-                    path: hover.path.clone(),
-                    recipe: hover.recipe.clone(),
-                });
-                // The ring is full as the recipe arms: the cue is felt now.
-                lego::snap(cx);
-                cx.notify();
-            });
-        });
-        self.lego_hover = Some(LegoHover {
-            path: entry.path.clone(),
-            name: entry.name.clone(),
-            recipe,
-            started: now,
-            ready: false,
-            turn: lego::next_turn(),
-            _timer: timer,
-        });
-        // The ring starts filling now.
-        cx.notify();
-    }
-
     /// Files are dragged over the list (every pointer move, for every list: only the one under the pointer
     /// answers). Tells Windows what a drop here would do and remembers where, to light it.
     pub(super) fn answer_drag(
@@ -236,19 +133,10 @@ impl FileList {
         let dragged = drops::paths(event.drag(cx));
         let hovered_file = self.entry_at(event.event.position, window, cx).filter(|e| !e.dir);
 
-        let active_lego = self.lego_under(hovered_file, &dragged, cx);
+        let active_lego = lego::under(self, hovered_file, &dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
-            let words = lego::pill_text(&recipe).to_string();
-            drops::answer(
-                cx,
-                Answer::Accept(Under {
-                    name,
-                    copy: words.clone(),
-                    moves: words,
-                    always_move: false,
-                }),
-            );
+            lego::accept(name, &recipe, cx);
             let place = Some(DropAt::Lego { path, recipe });
             if self.drop_at != place {
                 self.drop_at = place;
