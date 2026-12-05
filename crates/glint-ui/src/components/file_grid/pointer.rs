@@ -1,4 +1,5 @@
-//! What the pointer does on the grid: a press on a tile and what it turns into, the rectangle that selects, and zooming.
+//! What the pointer does on the grid: a press on a tile and what it turns into, the rectangle that selects, and
+//! zooming.
 
 use super::*;
 

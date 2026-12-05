@@ -54,7 +54,7 @@ msgstr "专辑"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 #: crates/glint-ui/src/components/preview/marks.rs
 msgid "Label"
 msgstr "颜色标签"
@@ -3635,19 +3635,19 @@ msgstr "复制到"
 msgid "Move or copy to"
 msgstr "移动或复制到"
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Filter: {query}"
 msgstr "筛选：{query}"
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Esc"
 msgstr "Esc"
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Quick actions"
 msgstr "快捷操作"
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr "此菜单中无匹配项"
 

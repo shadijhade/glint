@@ -53,7 +53,7 @@ msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 #: crates/glint-ui/src/components/preview/marks.rs
 msgid "Label"
 msgstr ""
@@ -3627,19 +3627,19 @@ msgstr ""
 msgid "Move or copy to"
 msgstr ""
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Filter: {query}"
 msgstr ""
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Esc"
 msgstr ""
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Quick actions"
 msgstr ""
 
-#: crates/glint-ui/src/components/menus/view.rs
+#: crates/glint-ui/src/components/menus/view/draw.rs
 msgid "Nothing in this menu matches"
 msgstr ""
 
