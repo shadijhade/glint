@@ -568,6 +568,7 @@
             "ILFindLastID",
             "ILFree",
             "ILGetSize",
+            "ILIsEqual",
             "IsUserAnAdmin",
             "SHAddToRecentDocs",
             "SHChangeNotify",
