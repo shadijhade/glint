@@ -412,6 +412,62 @@ fn open_at_a_section_after_a_pages_first_scrolls_to_it(cx: &mut TestAppContext) 
     assert_ne!(offset.y, px(0.), "the last section is shown, not the page's top");
 }
 
+/// The page and a list of chips taller than its room both scroll, one inside the other: a turn of the wheel over the
+/// chips moved the two at once.
+#[gpui_kit::test]
+fn the_wheel_over_a_long_list_of_chips_scrolls_the_chips_and_leaves_the_page(cx: &mut TestAppContext) {
+    use gpui_kit::InputEvent as _;
+
+    let _guard = testing::lock();
+    let fake = std::sync::Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, Some("settings-quick-names"));
+    visual.update(|_, cx| {
+        state::update(cx, |s| {
+            s.quick_renames = (0..150).map(|n| format!("{{name}} take {n:03}")).collect();
+        });
+    });
+    // Enough frames for a turn of the wheel to glide to its place.
+    let frames = |visual: &mut VisualTestContext| {
+        for _ in 0..40 {
+            visual.run_until_parked();
+            frame(visual);
+            visual.executor().advance_clock(Duration::from_millis(16));
+        }
+    };
+    frames(&mut visual);
+    go_to(&mut visual, "quick-names");
+    let chips = view.read_with(&visual, |v, _| v.quick_renames.clone());
+    let turn = |visual: &mut VisualTestContext, lines: f32| {
+        let at = visual.update(|window, _| window.find("settings-chips-quick-renames").bounds().center());
+        let event = ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Lines(point(0., lines)),
+            ..Default::default()
+        };
+        visual.update(|window, cx| window.dispatch_event(event.to_platform_input(), cx));
+        frames(visual);
+    };
+    let page_at = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.scroll_offset());
+    let chips_at = |visual: &VisualTestContext| chips.read_with(visual, |chips, _| chips.chips_scrolled());
+
+    let page = page_at(&visual);
+    assert_ne!(page.y, px(0.), "the page is scrolled, so it could go back up");
+    turn(&mut visual, -3.);
+    let down = chips_at(&visual);
+    assert!(down > px(0.), "the chips scroll");
+    assert_eq!(page_at(&visual), page, "and the page behind stays");
+    turn(&mut visual, 1.);
+    assert!(chips_at(&visual) < down, "back up, the chips again");
+    assert_eq!(page_at(&visual), page);
+
+    // At their top the chips have nowhere to go: the wheel is the page's, as over the rest of it.
+    turn(&mut visual, 3.);
+    assert_eq!(chips_at(&visual), px(0.));
+    assert_eq!(page_at(&visual), page);
+    turn(&mut visual, 3.);
+    assert!(page_at(&visual).y > page.y, "the page scrolls back up");
+}
+
 #[gpui_kit::test]
 fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppContext) {
     let _guard = testing::lock();

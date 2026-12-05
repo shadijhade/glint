@@ -259,10 +259,11 @@ pub use gpui_kit::component::notification::Notification;
 /// as a plain child: a `div()` lays that out after its other children, below the list, where nobody sees it (#14).
 pub use gpui_kit::component::scroll::ScrollableElement;
 
-/// Keeps the mouse wheel for a list that one of the kit's scroll areas holds: a dialog's body, which scrolls when the
-/// window is too short for the dialog. Such an area takes the wheel before anything in it hears of it, whenever it
-/// has somewhere to scroll to, so a list in a dialog taller than its window never scrolled by the wheel: the dialog
-/// did.
+/// Keeps the mouse wheel for a list inside another scrolling area. One of the kit's (a dialog's body, which scrolls
+/// when the window is too short for the dialog) takes the wheel before anything in it hears of it, whenever it has
+/// somewhere to scroll to, so a list in a dialog taller than its window never scrolled by the wheel: the dialog did.
+/// A plain one (Settings' page, around its lists of chips) hears the same turn after the list, and the two moved at
+/// once.
 ///
 /// Give it `handle`, which the list scrolls by, and make it the first child of the (relative) element the list
 /// fills, so that it is painted before the list. While the list can still move the way the wheel turns, the areas

@@ -101,6 +101,8 @@ pub fn with_pattern(list: &[String], pattern: &str) -> Option<Vec<String>> {
 pub struct PatternEditor {
     which: Which,
     input: Entity<InputState>,
+    /// What the chips scroll by, once they are taller than their room.
+    chips: ScrollHandle,
     _on_input: Subscription,
 }
 
@@ -116,6 +118,7 @@ impl PatternEditor {
         Self {
             which,
             input,
+            chips: ScrollHandle::new(),
             _on_input: on_input,
         }
     }
@@ -129,6 +132,12 @@ impl PatternEditor {
     #[cfg(test)]
     pub fn input(&self) -> &Entity<InputState> {
         &self.input
+    }
+
+    /// How far down the chips are scrolled.
+    #[cfg(test)]
+    pub fn chips_scrolled(&self) -> Pixels {
+        -self.chips.offset().y
     }
 
     /// Adds what's typed, if it's new, and empties the box (`add`).
@@ -151,6 +160,42 @@ impl Render for PatternEditor {
         let list = which.list(state::settings(cx)).clone();
         let can_add = !self.typed(cx).trim().is_empty();
         let mono = theme::mono_font(cx);
+        let chips = row_start()
+            .id(widgets::id(&["settings-chips", slot]))
+            .role(Role::List)
+            .aria_label(which.list_label())
+            .test_support()
+            .flex_wrap()
+            .gap(space(1.5))
+            .max_h(space(44.))
+            .overflow_y_scroll()
+            .track_scroll(&self.chips)
+            .when(list.is_empty(), |this| {
+                this.child(
+                    div()
+                        .id(widgets::id(&["settings-nothing", slot]))
+                        .role(Role::Status)
+                        .aria_label(which.empty())
+                        .test_support()
+                        .text_color(t.muted_foreground)
+                        .child(which.empty()),
+                )
+            })
+            .children(list.into_iter().enumerate().map(|(i, pattern)| {
+                let remove_label = which.remove_label(&pattern);
+                let removed = pattern.clone();
+                chip(
+                    &format!("{slot}-{i}"),
+                    pattern.into(),
+                    remove_label,
+                    mono.clone(),
+                    move |_, cx| {
+                        let removed = removed.clone();
+                        state::update(cx, |settings| which.list_mut(settings).retain(|p| *p != removed));
+                    },
+                    &t,
+                )
+            }));
         col()
             .gap(space(3.))
             .text_size(theme::size::SM)
@@ -169,42 +214,8 @@ impl Render for PatternEditor {
                             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
                     ),
             )
-            .child(
-                row_start()
-                    .id(widgets::id(&["settings-chips", slot]))
-                    .role(Role::List)
-                    .aria_label(which.list_label())
-                    .test_support()
-                    .flex_wrap()
-                    .gap(space(1.5))
-                    .max_h(space(44.))
-                    .overflow_y_scroll()
-                    .when(list.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .id(widgets::id(&["settings-nothing", slot]))
-                                .role(Role::Status)
-                                .aria_label(which.empty())
-                                .test_support()
-                                .text_color(t.muted_foreground)
-                                .child(which.empty()),
-                        )
-                    })
-                    .children(list.into_iter().enumerate().map(|(i, pattern)| {
-                        let remove_label = which.remove_label(&pattern);
-                        let removed = pattern.clone();
-                        chip(
-                            &format!("{slot}-{i}"),
-                            pattern.into(),
-                            remove_label,
-                            mono.clone(),
-                            move |_, cx| {
-                                let removed = removed.clone();
-                                state::update(cx, |settings| which.list_mut(settings).retain(|p| *p != removed));
-                            },
-                            &t,
-                        )
-                    })),
-            )
+            // The page behind the chips scrolls too, and a scrolling area leaves the wheel to those around it: a turn
+            // over chips taller than their room moved the page as well.
+            .child(div().relative().child(keeps_wheel(&self.chips)).child(chips))
     }
 }
