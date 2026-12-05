@@ -151,6 +151,12 @@ Var OldDesktopShortcut
       ${EndIf}
     ${EndIf}
   ${EndIf}
+  ; "explore", which apps name to have a folder shown, taken while folders open in this copy by default.
+  ReadRegStr $R0 HKCU "Software\Classes\Directory\shell\explore\command" ""
+  StrCpy $R0 $R0 $R2
+  ${If} $R0 == $R1
+    DeleteRegKey HKCU "Software\Classes\Directory\shell\explore"
+  ${EndIf}
   !insertmacro GLINT_REMOVE_VERB "Directory\shell"
   !insertmacro GLINT_REMOVE_VERB "Directory\Background\shell"
   !insertmacro GLINT_REMOVE_VERB "Drive\shell"

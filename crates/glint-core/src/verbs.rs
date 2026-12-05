@@ -122,6 +122,13 @@ mod imp {
     ];
     /// Kept in the folder verb while folders open here: the default it replaced, to put back.
     const PREVIOUS: &str = "PreviousDefault";
+    /// The verb an app names to have a folder shown in a file manager, as Chromium and Electron apps do for their
+    /// "Open folder". Windows keeps its own off every menu ([`HIDDEN`]), and so is this one, so taking it while
+    /// folders open here changes nothing File Explorer shows. "open" is never taken: it stays File Explorer's
+    /// own, on every folder's menu, and is where the app hands what it can't open (`hand_to_explorer`).
+    const EXPLORE: &str = "explore";
+    /// The value that keeps a verb off the menu: only an app naming the verb runs it.
+    const HIDDEN: &str = "ProgrammaticAccessOnly";
     const CLASSES: &str = r"Software\Classes";
     /// Windows 10/11's Win+E launcher CLSID (`OpenNewWindow` shell delegate).
     const WIN_E_CLSID: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
@@ -226,24 +233,26 @@ mod imp {
             Ok(())
         }
 
-        /// Makes the folder entry the default, keeping what was the default (if anything) to put back.
+        /// Makes the folder entry the default, keeping what was the default (if anything) to put back, and takes
+        /// "explore" with it.
         ///
         /// # Errors
         ///
         /// When a registry value can't be read or written.
         fn take_default(&self) -> io::Result<()> {
-            if self.is_default() {
-                return Ok(());
+            if !self.is_default() {
+                let verb = self.key(FOLDERS);
+                match reg::get(&self.folders(), "") {
+                    Some(previous) => reg::set(&verb, PREVIOUS, &previous)?,
+                    None => reg::delete_value(&verb, PREVIOUS)?,
+                }
+                reg::set_string(&self.folders(), "", &self.name)?;
             }
-            let verb = self.key(FOLDERS);
-            match reg::get(&self.folders(), "") {
-                Some(previous) => reg::set(&verb, PREVIOUS, &previous)?,
-                None => reg::delete_value(&verb, PREVIOUS)?,
-            }
-            reg::set_string(&self.folders(), "", &self.name)
+            self.take_explore()
         }
 
-        /// Puts back the default from before, unless something else has changed it since.
+        /// Puts back the default from before, unless something else has changed it since, and gives "explore"
+        /// back.
         ///
         /// # Errors
         ///
@@ -256,7 +265,69 @@ mod imp {
                     None => reg::delete_value(&self.folders(), "")?,
                 }
             }
-            reg::delete_value(&verb, PREVIOUS)
+            reg::delete_value(&verb, PREVIOUS)?;
+            self.give_back_explore()
+        }
+
+        fn explore_key(&self) -> String {
+            format!(r"{}\{EXPLORE}", self.folders())
+        }
+
+        /// The exe "explore" runs when it's this app's: another app's isn't Glint's to change or remove.
+        fn explore_exe(&self) -> Option<String> {
+            self.own_exe(&format!(r"{}\command", self.explore_key()))
+        }
+
+        /// Makes "explore" on a folder run this copy, unless another app has taken it. It stays off the folder's
+        /// menu, as Windows' own does.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be written.
+        fn take_explore(&self) -> io::Result<()> {
+            let key = self.explore_key();
+            if reg::exists(&key) && self.explore_exe().is_none() {
+                return Ok(());
+            }
+            // The command first: an entry is never there without it.
+            reg::set_string(&format!(r"{key}\command"), "", &self.command())?;
+            reg::set_string(&key, HIDDEN, "")
+        }
+
+        /// Removes "explore" where it runs a Glint, which gives it back to File Explorer.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be deleted.
+        fn give_back_explore(&self) -> io::Result<()> {
+            if self.explore_exe().is_some() {
+                reg::delete_tree(&self.explore_key())?;
+            }
+            Ok(())
+        }
+
+        /// Keeps "explore" in step with the default: taken where folders open here (a copy from before it was
+        /// taken has the default without it), given back where they don't (something else took the default
+        /// since). Only an installed copy takes it. Whether anything changed.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be written or deleted.
+        fn settle_explore(&self, installed: bool) -> io::Result<bool> {
+            let ours = self.explore_exe().is_some();
+            let (_, by_default) = self.status();
+            if by_default && installed && !ours {
+                self.take_explore()?;
+                return Ok(self.explore_exe().is_some());
+            }
+            if !by_default && ours {
+                self.give_back_explore()?;
+                for parent in PARENTS {
+                    reg::delete_if_empty(&format!(r"{}\{parent}", self.classes))?;
+                }
+                return Ok(true);
+            }
+            Ok(false)
         }
 
         /// The exes the entries run, as their commands name them.
@@ -265,6 +336,7 @@ mod imp {
                 .iter()
                 .filter_map(|place| reg::get_string(&format!(r"{}\command", self.key(place)), ""))
                 .filter_map(|command| Some(command.strip_prefix('"')?.split('"').next()?.to_string()))
+                .chain(self.explore_exe())
                 .chain(self.win_e_exe())
                 .collect()
         }
@@ -273,10 +345,15 @@ mod imp {
             format!(r"{}\{WIN_E_CLSID}\shell\opennewwindow\command", self.classes)
         }
 
-        /// The exe Win+E runs when it's this app's (by its name, so a copy since moved counts too):
-        /// another app's (Files…) isn't Glint's to change or remove.
+        /// The exe Win+E runs when it's this app's: another app's (Files…) isn't Glint's to change or remove.
         fn win_e_exe(&self) -> Option<String> {
-            let command = reg::get_string(&self.win_e_command_key(), "")?;
+            self.own_exe(&self.win_e_command_key())
+        }
+
+        /// The exe the command at `key` runs, when it is this app's by its name (so a copy since moved counts
+        /// too).
+        fn own_exe(&self, key: &str) -> Option<String> {
+            let command = reg::get_string(key, "")?;
             let exe = command.strip_prefix('"')?.split('"').next()?.to_string();
             let name = self.exe.file_name()?.to_string_lossy().into_owned();
             Path::new(&exe)
@@ -362,13 +439,16 @@ mod imp {
 
     pub fn repair(app: &AppHandle) {
         let Some(verbs) = Verbs::for_app(app) else { return };
+        let installed = installed_exe().is_some();
         if verbs.exes().iter().all(|exe| Path::new(exe).exists()) {
+            if verbs.settle_explore(installed).unwrap_or(false) {
+                notify();
+            }
             return;
         }
         let (menu, by_default) = verbs.status();
         // Win+E running a Glint that's gone runs this one, or goes.
         let win_e = verbs.win_e_exe().is_some();
-        let installed = installed_exe().is_some();
         let _ = verbs.set(menu && installed, by_default && installed);
         if win_e {
             let _ = verbs.set_win_e(installed && menu);
@@ -791,6 +871,80 @@ mod imp {
         }
 
         #[test]
+        fn explore_goes_with_opening_folders_by_default() {
+            let scratch = Scratch::new("explore");
+            let verbs = scratch.verbs();
+            let command = format!(r"{}\command", verbs.explore_key());
+            let ours = r#""C:\Apps\Glint Test\Glint.exe" "%V""#;
+            let before = reg::dump(&scratch.0);
+
+            // The menu alone leaves it File Explorer's.
+            verbs.set(true, false).unwrap();
+            assert!(!reg::exists(&verbs.explore_key()));
+            // Folders opening here takes it, and "open" stays as it is.
+            verbs.set(true, true).unwrap();
+            assert_eq!(reg::get_string(&command, "").as_deref(), Some(ours));
+            // Off the menu, as Windows' own is.
+            assert_eq!(reg::get_string(&verbs.explore_key(), HIDDEN).as_deref(), Some(""));
+            assert!(!reg::exists(&format!(r"{}\open", verbs.folders())));
+            assert_eq!(verbs.exes(), [r"C:\Apps\Glint Test\Glint.exe"; 4]);
+            verbs.set(true, false).unwrap();
+            assert!(!reg::exists(&verbs.explore_key()));
+            verbs.set(false, false).unwrap();
+            assert_eq!(reg::dump(&scratch.0), before);
+
+            // Another app's stays, on and off.
+            let other = r#""C:\Other\Files.exe" "%1""#;
+            reg::set_string(&command, "", other).unwrap();
+            let before = reg::dump(&scratch.0);
+            verbs.set(true, true).unwrap();
+            assert_eq!(verbs.status(), (true, true));
+            assert_eq!(reg::get_string(&command, "").as_deref(), Some(other));
+            verbs.set(false, false).unwrap();
+            assert_eq!(reg::dump(&scratch.0), before);
+            reg::delete_tree(&verbs.explore_key()).unwrap();
+
+            // A copy moved since: it runs this one once folders are set to open here again.
+            verbs.set(true, true).unwrap();
+            reg::set_string(&command, "", r#""D:\Old\Glint.exe" "%V""#).unwrap();
+            verbs.set(true, true).unwrap();
+            assert_eq!(reg::get_string(&command, "").as_deref(), Some(ours));
+            verbs.set(false, false).unwrap();
+        }
+
+        #[test]
+        fn explore_is_kept_in_step_with_the_default() {
+            let scratch = Scratch::new("explore_settle");
+            let verbs = scratch.verbs();
+            let before = reg::dump(&scratch.0);
+            // Nothing on: nothing to do.
+            assert!(!verbs.settle_explore(true).unwrap());
+            assert_eq!(reg::dump(&scratch.0), before);
+
+            // A copy from before "explore" was taken: the default without it.
+            verbs.set(true, true).unwrap();
+            let on = reg::dump(&scratch.0);
+            reg::delete_tree(&verbs.explore_key()).unwrap();
+            // A copy that isn't installed adds nothing.
+            assert!(!verbs.settle_explore(false).unwrap());
+            assert!(!reg::exists(&verbs.explore_key()));
+            assert!(verbs.settle_explore(true).unwrap());
+            assert_eq!(reg::dump(&scratch.0), on);
+            assert!(!verbs.settle_explore(true).unwrap(), "in step already");
+
+            // Something else took the default since: "explore" goes back to File Explorer.
+            reg::set_string(&verbs.folders(), "", "ThirdApp").unwrap();
+            assert!(verbs.settle_explore(false).unwrap());
+            assert!(!reg::exists(&verbs.explore_key()));
+            assert!(reg::exists(&verbs.key(FOLDERS)), "the menu entry stays");
+            verbs.set(false, false).unwrap();
+            reg::delete_value(&verbs.folders(), "").unwrap();
+            reg::delete_if_empty(&verbs.folders()).unwrap();
+            reg::delete_if_empty(&format!(r"{}\Directory", verbs.classes)).unwrap();
+            assert_eq!(reg::dump(&scratch.0), before);
+        }
+
+        #[test]
         fn status_reads_any_entry() {
             let scratch = Scratch::new("status");
             let verbs = scratch.verbs();
@@ -972,6 +1126,108 @@ mod imp {
             assert_eq!(verbs.status(), (false, false));
             assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
             assert!(!reg::exists(&verbs.key(FOLDERS)));
+        }
+
+        /// makensis, where scripts/gpui-installer.mjs looks for it.
+        fn makensis() -> Option<PathBuf> {
+            let under = |var: &str, rest: &str| std::env::var_os(var).map(|dir| PathBuf::from(dir).join(rest));
+            let path = std::env::var_os("PATH").unwrap_or_default();
+            std::env::var_os("MAKENSIS")
+                .map(PathBuf::from)
+                .into_iter()
+                .chain(std::env::split_paths(&path).map(|dir| dir.join("makensis.exe")))
+                .chain(under("LOCALAPPDATA", r"tauri\NSIS\makensis.exe"))
+                .chain(under("ProgramFiles(x86)", r"NSIS\makensis.exe"))
+                .chain(under("ProgramFiles", r"NSIS\makensis.exe"))
+                .find(|path| path.is_file())
+        }
+
+        /// The setup's uninstaller (installer/hooks.nsh): its macro for these keys, built by makensis into a program
+        /// that runs nothing else. Where makensis isn't installed, this tests nothing.
+        #[test]
+        fn setup_uninstall_takes_out_what_turning_them_on_added() {
+            use std::os::windows::process::CommandExt;
+
+            let Some(makensis) = makensis() else {
+                eprintln!("makensis wasn't found: the setup's uninstaller isn't tested");
+                return;
+            };
+            let hooks =
+                std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\glint\installer\hooks.nsh")).unwrap();
+            // The two macros, one after the other in the file: from the first one's head to the second one's end.
+            let (first, second) = ("!macro GLINT_REMOVE_VERB PLACE", "!macro GLINT_REMOVE_EXPLORER_VERBS");
+            let (_, rest) = hooks.split_once(first).unwrap();
+            let (first_body, rest) = rest.split_once(second).unwrap();
+            let (second_body, _) = rest.split_once("!macroend").unwrap();
+            let scratch = Scratch::new("setup");
+            let verbs = Verbs {
+                exe: PathBuf::from(r"C:\Users\Someone\AppData\Local\Glint Test\Glint.exe"),
+                ..verbs_with_neighbours(&scratch)
+            };
+            let macros = format!("{first}{first_body}{second}{second_body}!macroend")
+                .replace(r#""Software\Classes\"#, &format!(r#""{}\"#, verbs.classes));
+            let dir = TempDir(std::env::temp_dir().join(format!("GlintTests-{}-setup", std::process::id())));
+            std::fs::create_dir_all(&dir.0).unwrap();
+            let (script, program) = (dir.0.join("uninstall.nsi"), dir.0.join("uninstall.exe"));
+            std::fs::write(
+                &script,
+                format!(
+                    "Unicode true\n!include LogicLib.nsh\n!define PRODUCTNAME \"{}\"\n!define MAINBINARYNAME \"Glint\"\n\
+                     Name \"Test\"\nOutFile \"{}\"\nRequestExecutionLevel user\nSilentInstall silent\n{macros}\n\
+                     Section\n  !insertmacro GLINT_REMOVE_EXPLORER_VERBS\nSectionEnd\n",
+                    verbs.name,
+                    program.display()
+                ),
+            )
+            .unwrap();
+            let built = std::process::Command::new(makensis)
+                .arg("/V2")
+                .arg(&script)
+                .output()
+                .unwrap();
+            assert!(built.status.success(), "{built:?}");
+            // /D= takes the rest of the command line as it is, so the folder isn't quoted.
+            let uninstall = || {
+                let run = std::process::Command::new(&program)
+                    .raw_arg(r"/S /D=C:\Users\Someone\AppData\Local\Glint Test")
+                    .status()
+                    .unwrap();
+                assert!(run.success(), "{run:?}");
+            };
+
+            // With another default, which goes back as it was. (Software\Classes\CLSID is Windows' own.)
+            let folders = verbs.folders();
+            reg::set_string(&folders, "", "OtherApp").unwrap();
+            reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
+            reg::create(&format!(r"{}\CLSID", verbs.classes)).unwrap();
+            let before = reg::dump(&scratch.0);
+            verbs.set(true, true).unwrap();
+            verbs.set_win_e(true).unwrap();
+            assert_ne!(reg::dump(&scratch.0), before);
+            uninstall();
+            assert_eq!(reg::dump(&scratch.0), before);
+
+            // Entries that run another copy stay.
+            let scoop = Verbs {
+                exe: PathBuf::from(r"C:\Users\Someone\scoop\apps\glint\current\Glint.exe"),
+                ..scratch.verbs()
+            };
+            scoop.set(true, true).unwrap();
+            scoop.set_win_e(true).unwrap();
+            let on = reg::dump(&scratch.0);
+            uninstall();
+            assert_eq!(reg::dump(&scratch.0), on);
+            scoop.set_win_e(false).unwrap();
+            scoop.set(false, false).unwrap();
+
+            // Something else took the default since: it stays.
+            verbs.set(true, true).unwrap();
+            reg::set_string(&folders, "", "ThirdApp").unwrap();
+            uninstall();
+            assert_eq!(verbs.status(), (false, false));
+            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
+            assert!(!reg::exists(&verbs.key(FOLDERS)));
+            assert!(!reg::exists(&verbs.explore_key()));
         }
     }
 }

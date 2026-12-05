@@ -147,6 +147,13 @@ if ($cmd -eq 'uninstall') {
         $command.Close()
         if ($ours) { $classes.DeleteSubKeyTree($winE); $changed = $true }
     }
+    # 'explore', which apps name to have a folder shown, taken while folders open in Glint by default.
+    $command = $classes.OpenSubKey('Directory\shell\explore\command')
+    if ($command) {
+        $ours = "$($command.GetValue(''))".StartsWith($exe, 'OrdinalIgnoreCase')
+        $command.Close()
+        if ($ours) { $classes.DeleteSubKeyTree('Directory\shell\explore'); $changed = $true }
+    }
     if ($changed) {
         foreach ($parent in 'Directory\Background\shell', 'Directory\Background', 'Directory\shell', 'Directory', 'Drive\shell', 'Drive') {
             $key = $classes.OpenSubKey($parent)
