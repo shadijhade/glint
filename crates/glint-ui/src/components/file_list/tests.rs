@@ -2,8 +2,8 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
-use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match};
+use crate::explorer::{NavOptions, OpenHow, ViewMode};
 use crate::testing;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
