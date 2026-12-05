@@ -78,6 +78,7 @@ impl FileList {
         self.thumbs_shown.set(0);
         self.press = None;
         self.marquee = None;
+        self.autoscroll = None;
         self.tracking.set(false);
     }
 }

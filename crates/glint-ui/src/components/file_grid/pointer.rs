@@ -23,12 +23,10 @@ impl FileGrid {
         };
         let additive = event.modifiers.control || event.modifiers.platform;
         match event.button {
-            // Middle-click: the folder (or archive) in a new tab.
+            // The middle button scrolls; its click opens the folder (or archive) in a new tab.
             MouseButton::Middle => {
-                if (entry.dir || is_archive_file(&entry)) && !is_recycled(&entry) {
-                    self.explorer
-                        .update(cx, |explorer, cx| explorer.open_in_new_tab(&entry.path, cx));
-                }
+                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
+                self.middle_down(opens, event.position, window, cx);
             }
             // Right-click keeps a selection the item is in, else selects it alone.
             MouseButton::Right => {
@@ -131,6 +129,9 @@ impl FileGrid {
         self.dragging = None;
         window.focus(&self.focus, cx);
         self.activate_pane(cx);
+        if event.button == MouseButton::Middle {
+            self.middle_down(None, event.position, window, cx);
+        }
         if event.button != MouseButton::Left {
             return;
         }

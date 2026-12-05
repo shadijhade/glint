@@ -31,8 +31,9 @@
 //! # What the pointer does
 //!
 //! `pointer.rs`: a press that moves 6 px is a drag out of the window (`drag_out`); a press on the empty part is
-//! a marquee that selects the rows it crosses. `incoming.rs`: files dropped onto the list. `thumbs.rs`: pictures
-//! in the icon cell.
+//! a marquee that selects the rows it crosses; the middle button scrolls, as in a web browser, and its click opens
+//! a folder in a new tab (`crate::components::autoscroll`). `incoming.rs`: files dropped onto the list.
+//! `thumbs.rs`: pictures in the icon cell.
 
 /// What the empty places ask of the PC.
 pub(crate) mod asks;
@@ -60,6 +61,7 @@ pub use rename::{
 };
 
 use crate::actions;
+use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::explorer::{
@@ -538,6 +540,8 @@ pub struct FileList {
     tracking: Rc<Cell<bool>>,
     /// A rectangle being dragged over the empty part.
     marquee: Option<Marquee>,
+    /// The middle button's scrolling, while it is on.
+    autoscroll: Option<Autoscroll>,
     /// The items being dragged out of the window now.
     dragging: Arc<HashSet<String>>,
     /// What the folders read ahead hold: their rows say it.
@@ -597,6 +601,7 @@ impl FileList {
             morph: None,
             tracking: Rc::new(Cell::new(false)),
             marquee: None,
+            autoscroll: None,
             dragging: Arc::new(HashSet::new()),
             peeks: Peeks::default(),
             drop_at: None,
@@ -855,6 +860,7 @@ impl FileList {
         self.shown.scrolled_to = None;
         self.dirty = true;
         self.marquee = None;
+        self.autoscroll = None;
         // The folder changed under this tab: what its thumbnails waited for is dropped, and the burst is
         // timed from here.
         self.thumbs_shown.set(0);
@@ -1318,6 +1324,16 @@ impl FileList {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| this.background_down(event, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| this.background_down(event, window, cx)),
+            )
+            // The middle button's scrolling: its mark, and the window's pointer while it lasts.
+            .children(
+                self.autoscroll
+                    .as_ref()
+                    .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
             )
             .test_support()
     }

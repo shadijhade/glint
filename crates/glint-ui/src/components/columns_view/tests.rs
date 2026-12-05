@@ -618,6 +618,41 @@ fn a_middle_click_opens_a_folder_in_a_new_tab_and_a_file_in_none(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn the_middle_buttons_scrolling_ends_when_the_columns_change_or_the_pane_shows_another_view(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.frame();
+    let scrolling = |rig: &Rig| rig.view.read_with(&rig.visual, |view, _| view.autoscroll.is_some());
+    // Clicked on a file: the pointer steers from now on.
+    let click = |rig: &mut Rig| {
+        let file = rig.index_of(Which::Parent, "ملاحظات.txt");
+        rig.visual.update(|window, cx| {
+            window.click_with_options(
+                row_id(Which::Parent, file),
+                ClickOptions::new().with_button(MouseButton::Middle),
+                cx,
+            );
+        });
+        settle(&mut rig.visual);
+    };
+    click(&mut rig);
+    assert!(scrolling(&rig));
+    // Another folder opens in the tab, as the keyboard can make it while the pointer steers.
+    rig.navigate(REPORTS);
+    assert!(!scrolling(&rig), "it was for the columns before");
+    rig.navigate(PROJECTS);
+    rig.frame();
+    click(&mut rig);
+    assert!(scrolling(&rig));
+    // The pane goes to the list: the columns rest, and take no Esc for a mark nobody sees.
+    let explorer = rig.explorer.clone();
+    rig.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(crate::explorer::ViewMode::List, None, cx)));
+    settle(&mut rig.visual);
+    assert!(!scrolling(&rig));
+}
+
+#[gpui_kit::test]
 fn a_press_that_moves_six_pixels_drags_the_item_out_and_one_that_does_not_does_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = setup(cx, false);

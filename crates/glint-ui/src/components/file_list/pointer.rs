@@ -1,11 +1,13 @@
 //! What the pointer does on the list besides clicking: a press on an item that turns into dragging the selection out of
-//! the window, and a press on the empty part that turns into a rectangle selecting the rows it crosses.
+//! the window, a press on the empty part that turns into a rectangle selecting the rows it crosses, and the middle
+//! button's scrolling (`crate::components::autoscroll`).
 //!
 //! The web listened on `window` for both. Here a canvas under the list registers window-level mouse listeners
 //! while a press or a marquee is under way ([`FileList::tracking`] says so), so the drag follows the pointer
 //! wherever it goes in the window, and the button going up anywhere ends it.
 
 use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
+use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::explorer::Rows;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -242,6 +244,21 @@ impl FileList {
         self.stop_tracking_if_idle();
     }
 
+    // ---- The middle button -------------------------------------------------------------------------------
+
+    /// The middle button went down at `at`, on a row of `opens` (the folder or archive its click opens in a new tab)
+    /// or of nothing to open, or on the empty part: the list scrolls with it.
+    pub(super) fn middle_down(
+        &mut self,
+        opens: Option<String>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        autoscroll::press(self, at, opens, handle, window, cx);
+    }
+
     // ---- Dragging the selection out ---------------------------------------------------------------------
 
     /// The selection is dragged out of the window, into File Explorer, the desktop, a mail (or the other pane).
@@ -454,5 +471,11 @@ pub(super) mod layout_rows {
                 .map_or(row, |&line| usize::try_from(line).unwrap_or(0)),
             None => row,
         }
+    }
+}
+
+impl Autoscrolls for FileList {
+    fn autoscroll(&mut self) -> &mut Option<Autoscroll> {
+        &mut self.autoscroll
     }
 }

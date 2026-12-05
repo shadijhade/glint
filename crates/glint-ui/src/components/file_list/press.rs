@@ -122,10 +122,8 @@ impl FileList {
         let additive = event.modifiers.control || event.modifiers.platform;
         match event.button {
             MouseButton::Middle => {
-                if (entry.dir || is_archive_file(&entry)) && !is_recycled(&entry) {
-                    self.explorer
-                        .update(cx, |explorer, cx| explorer.open_in_new_tab(&entry.path, cx));
-                }
+                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
+                self.middle_down(opens, event.position, window, cx);
             }
             MouseButton::Right => {
                 if !selection.contains(&entry.path) {
@@ -191,7 +189,8 @@ impl FileList {
                     shift: false,
                 });
             }
-            _ => {}
+            MouseButton::Middle => self.middle_down(None, event.position, window, cx),
+            MouseButton::Navigate(_) => {}
         }
     }
 

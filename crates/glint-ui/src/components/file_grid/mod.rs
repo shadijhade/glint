@@ -33,6 +33,8 @@
 //! - **Marquee:** a press on the empty part draws a rectangle that selects the tiles it covers
 //!   (`glint_model::grid::marquee_hits`, applied with `Explorer::set_selection`), added to the selection with Ctrl, and
 //!   scrolls while the pointer is held near the top or bottom of the body.
+//! - **Middle button:** it scrolls, as in a web browser, and its click opens a folder or an archive in a new tab
+//!   (`crate::components::autoscroll`).
 //! - **Files dropped in** (from File Explorer, the desktop, the other pane): GPUI's own file drops, answered through
 //!   [`crate::drops`]. A folder tile takes them into it (not one in an archive, one Windows keeps closed or one in the
 //!   Recycle Bin); anywhere else they go into the folder shown, unless that is This PC, search results, an archive or a
@@ -70,6 +72,7 @@ pub mod thumbnail;
 mod tests;
 
 use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, SelectAll, ShowItemMenu};
+use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::Eased;
 use crate::components::file_list::lego;
 use crate::components::row_facts::{self, RowFacts};
@@ -290,6 +293,8 @@ pub struct FileGrid {
     marquee: Option<Marquee>,
     /// Scrolls the body while a marquee is held at its edge; dropped with the marquee.
     marquee_scroll: Option<Task<()>>,
+    /// The middle button's scrolling, while it is on.
+    autoscroll: Option<Autoscroll>,
     /// The items being dragged out of the window, dimmed until it is over.
     dragging: Option<Arc<HashSet<String>>>,
     /// What a drop at the pointer would go into, while files are dragged over the grid.
@@ -393,6 +398,7 @@ impl FileGrid {
             asked,
             marquee: None,
             marquee_scroll: None,
+            autoscroll: None,
             dragging: None,
             drop_over: None,
             lego_hover: None,
@@ -497,6 +503,7 @@ impl FileGrid {
         self.shown.set(0);
         self.drawn = None;
         self.stop_pointer();
+        self.autoscroll = None;
         self.dragging = None;
         self.drop_over = None;
         self.lego_hover = None;
@@ -1128,6 +1135,7 @@ impl FileGrid {
         let place_key = (pane.tab_id, pane.grid_key());
         if self.placed_for.as_ref() != Some(&place_key) {
             self.placed_for = Some(place_key);
+            self.autoscroll = None;
             self.type_ahead.reset();
             self.scrolled_to = None;
             self.shown.set(0);
@@ -1366,6 +1374,7 @@ impl FileGrid {
                     .size_full()
                     .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))
                     .on_mouse_down(MouseButton::Right, cx.listener(FileGrid::background_down))
+                    .on_mouse_down(MouseButton::Middle, cx.listener(FileGrid::background_down))
                     .on_mouse_up(
                         MouseButton::Right,
                         cx.listener(|_, event: &MouseUpEvent, _, cx| {
@@ -1383,10 +1392,23 @@ impl FileGrid {
             }))
             .children(self.marquee_rect(tokens))
             .child(self.taps(m.width, m.body_height, cx))
+            // The middle button's scrolling: its mark, and the window's pointer while it lasts.
+            .children(
+                self.autoscroll
+                    .as_ref()
+                    .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
+            )
     }
 }
 
 impl FileGrid {
+    /// The middle button went down at `at`, on a tile of `opens` (the folder or archive its click opens in a new
+    /// tab) or of nothing to open, or on the empty part: the body scrolls with it.
+    fn middle_down(&mut self, opens: Option<String>, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        autoscroll::press(self, at, opens, handle, window, cx);
+    }
+
     /// The marquee being dragged, as a rectangle over the body (clipped to it): from where it started in the
     /// content, so it stays with the tiles as the body scrolls, to the pointer.
     fn marquee_rect(&self, tokens: &theme::Tokens) -> Option<impl IntoElement> {
@@ -1469,5 +1491,11 @@ impl FileGrid {
         )
         .absolute()
         .inset_0()
+    }
+}
+
+impl Autoscrolls for FileGrid {
+    fn autoscroll(&mut self) -> &mut Option<Autoscroll> {
+        &mut self.autoscroll
     }
 }

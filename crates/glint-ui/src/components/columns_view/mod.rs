@@ -16,8 +16,9 @@
 //!   two folders itself through glint-core (a second [`CoreSource`], made from the `Core` global), and opens
 //!   things through the explorer in the pane's tab. It emits no events.
 //! - **Pointer**: a right-click on a row opens the item menu for it (`MenuHost::open_entries_menu`, which takes
-//!   items the tab's rows don't hold), and on the empty part of a column the menu of its folder; a middle-click on
-//!   a folder or an archive opens it in a new tab, as in the list; a press that moves 6 px drags the item out of
+//!   items the tab's rows don't hold), and on the empty part of a column the menu of its folder; the middle button
+//!   scrolls a column and its click opens a folder or an archive in a new tab, as in the list
+//!   (`crate::components::autoscroll`); a press that moves 6 px drags the item out of
 //!   the window, and files dropped on a column go into its folder, or into the folder row under the pointer
 //!   (copied, or moved with Shift), as in the list. Resting the pointer on a row finds out what isn't known
 //!   about its item, so its menu opens knowing it.
@@ -37,6 +38,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::file_list::calm;
 use crate::components::file_list::drop_path;
@@ -169,6 +171,8 @@ pub struct ColumnsView {
     press: Option<Press>,
     /// Whether a press is under way: the window-level listeners painted each frame do nothing otherwise.
     tracking: Rc<Cell<bool>>,
+    /// The middle button's scrolling of a column, while it is on.
+    autoscroll: Option<Autoscroll>,
     /// Where files dragged over the columns would land (lit while they are over it).
     drop_over: Option<DropOver>,
     /// The pointer resting on a row finds out what isn't known about its item.
@@ -221,6 +225,7 @@ impl ColumnsView {
             show_hidden: state::settings(cx).show_hidden,
             press: None,
             tracking: Rc::new(Cell::new(false)),
+            autoscroll: None,
             drop_over: None,
             resting: None,
             thumbs: thumbnail::thumbnails(cx),
@@ -281,6 +286,7 @@ impl ColumnsView {
             && self.next.path.is_none()
             && self.focused.is_none()
             && self.press.is_none()
+            && self.autoscroll.is_none()
         {
             return;
         }
@@ -288,6 +294,7 @@ impl ColumnsView {
         self.focused = None;
         self.leave_inspector(cx);
         self.press = None;
+        self.autoscroll = None;
         self.tracking.set(false);
         self.drop_over = None;
         self.resting = None;
@@ -326,6 +333,8 @@ impl ColumnsView {
 
         if self.tab_path != path {
             self.tab_path.clone_from(&path);
+            // The columns are other folders now: the middle button's scrolling was for the ones before.
+            self.autoscroll = None;
             changed = true;
         }
         if self.show_hidden != show_hidden {
@@ -522,16 +531,24 @@ impl ColumnsView {
         host.update(cx, |menus, cx| menus.open_folder_menu(&folder, at, window, cx));
     }
 
-    /// The middle button on a row: a folder or an archive opens in a new tab, as in the list.
-    fn row_in_new_tab(&mut self, which: Which, index: usize, cx: &mut Context<Self>) {
+    /// The middle button went down on a side column, on row `index` or its empty part: the column scrolls with it,
+    /// and a click on a folder or an archive opens it in a new tab, as in the list.
+    fn middle_down(
+        &mut self,
+        which: Which,
+        index: Option<usize>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
-        let Some(entry) = self.side(which).entry(index) else {
-            return;
-        };
-        if (entry.dir || is_archive_file(entry)) && !is_recycled(entry) {
-            let path = entry.path.clone();
-            explorer(cx).update(cx, |explorer, cx| explorer.open_in_new_tab(&path, cx));
-        }
+        let side = self.side(which);
+        let opens = index
+            .and_then(|index| side.entry(index))
+            .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
+            .map(|entry| entry.path.clone());
+        let handle = side.scroll.0.borrow().base_handle.clone();
+        autoscroll::press(self, at, opens, handle, window, cx);
     }
 
     /// The left button went down on a row: it may be the start of a drag out of the window.
@@ -817,7 +834,9 @@ impl ColumnsView {
                         )
                         .on_mouse_down(
                             MouseButton::Middle,
-                            cx.listener(move |this, _: &MouseDownEvent, _, cx| this.row_in_new_tab(which, index, cx)),
+                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                                this.middle_down(which, Some(index), event.position, window, cx);
+                            }),
                         )
                         .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                             this.rest_on_row(which, index, *hovered, cx);
@@ -890,6 +909,12 @@ impl ColumnsView {
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     this.column_menu(which, event.position, window, cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.middle_down(which, None, event.position, window, cx);
                 }),
             )
             .border_1()
@@ -1153,5 +1178,17 @@ impl Render for ColumnsView {
             .children(parent)
             .child(center)
             .child(next)
+            // The middle button's scrolling of a column: its mark, and the window's pointer while it lasts.
+            .children(
+                self.autoscroll
+                    .as_ref()
+                    .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
+            )
+    }
+}
+
+impl Autoscrolls for ColumnsView {
+    fn autoscroll(&mut self) -> &mut Option<Autoscroll> {
+        &mut self.autoscroll
     }
 }

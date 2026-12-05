@@ -1486,6 +1486,101 @@ fn a_marquee_held_beyond_the_bottom_scrolls_the_list_and_covers_what_comes_into_
     });
 }
 
+#[gpui_kit::test]
+fn the_middle_button_scrolls_the_list_held_or_clicked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
+    let ticks = |ui: &mut Ui| {
+        for _ in 0..10 {
+            ui.visual.executor().advance_clock(Duration::from_millis(16));
+            ui.visual.run_until_parked();
+        }
+        ui.frame();
+    };
+    let row = ui.row_at(1);
+    let (at, below) = (row.center(), row.center() + point(px(0.), px(150.)));
+    // Held and moved down, the list scrolls toward the pointer; let go, it stops.
+    ui.visual.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Middle, cx);
+        window.pointer_move(below, Some(MouseButton::Middle), cx);
+    });
+    ticks(&mut ui);
+    let held = top(&ui);
+    assert!(held > 100., "{held}");
+    ui.visual
+        .update(|window, cx| window.pointer_up(below, MouseButton::Middle, cx));
+    ticks(&mut ui);
+    assert!((top(&ui) - held).abs() < 0.5, "{held} -> {}", top(&ui));
+    // Clicked on a file, it scrolls with the pointer alone until the next click, which selects nothing.
+    ui.visual.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Middle, cx);
+        window.pointer_up(at, MouseButton::Middle, cx);
+        window.pointer_move(below, None, cx);
+    });
+    ticks(&mut ui);
+    let free = top(&ui);
+    assert!(free > held + 100., "{held} -> {free}");
+    ui.down(at);
+    ui.up(at);
+    ticks(&mut ui);
+    assert!((top(&ui) - free).abs() < 0.5, "{free} -> {}", top(&ui));
+    assert!(ui.selected().is_empty(), "{:?}", ui.selected());
+}
+
+/// A move names one held button, the left one before the middle one. Read as the middle one's release, it left the
+/// list scrolling after the button was let go.
+#[gpui_kit::test]
+fn the_middle_buttons_scrolling_ends_at_its_release_with_another_button_held_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let scrolling = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.autoscroll.is_some());
+    let row = ui.row_at(1);
+    let (at, below) = (row.center(), row.center() + point(px(0.), px(150.)));
+    ui.visual.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Middle, cx);
+        window.pointer_move(below, Some(MouseButton::Left), cx);
+    });
+    ui.frame();
+    assert!(scrolling(&ui));
+    ui.visual
+        .update(|window, cx| window.pointer_up(below, MouseButton::Middle, cx));
+    ui.frame();
+    assert!(!scrolling(&ui));
+}
+
+#[gpui_kit::test]
+fn the_middle_buttons_scrolling_ends_when_the_folder_changes_or_the_list_is_put_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let scrolling = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.autoscroll.is_some());
+    let at = ui.row_at(1).center();
+    // Clicked on a file: the pointer steers from now on.
+    let click = |ui: &mut Ui| {
+        ui.visual.update(|window, cx| {
+            window.pointer_down(at, MouseButton::Middle, cx);
+            window.pointer_up(at, MouseButton::Middle, cx);
+        });
+        ui.frame();
+    };
+    click(&mut ui);
+    assert!(scrolling(&ui));
+    // Another folder opens in the tab, as the keyboard can make it while the pointer steers.
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.navigate("C:\\big\\sub", NavOptions::default(), cx);
+    });
+    ui.frame();
+    assert!(!scrolling(&ui), "it was for the folder before");
+    ui.explorer
+        .update(&mut ui.visual, |e, cx| e.navigate("C:\\big", NavOptions::default(), cx));
+    ui.frame();
+    click(&mut ui);
+    assert!(scrolling(&ui));
+    // The tab goes to the grid: the list is kept, and takes no Esc for a mark nobody sees.
+    ui.list.update(&mut ui.visual, FileList::pause);
+    assert!(!scrolling(&ui));
+}
+
 /// Issue #14: the list's scrollbar lies over the list (as a plain child of the area it was laid out below the rows,
 /// never seen), and shows while the pointer moves over the rows.
 #[gpui_kit::test]

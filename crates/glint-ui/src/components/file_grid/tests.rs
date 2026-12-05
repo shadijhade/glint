@@ -356,6 +356,7 @@ fn a_double_click_and_enter_open_a_folder_and_middle_click_opens_it_in_a_tab(cx:
         window.render_frame(cx);
         let tile = window.find(("file-grid-tile", 0_usize)).bounds();
         window.pointer_down(tile.center(), MouseButton::Middle, cx);
+        window.pointer_up(tile.center(), MouseButton::Middle, cx);
     });
     env.visual.run_until_parked();
     let tabs_after = env.explorer.read_with(&env.visual, |e, _| e.panes()[0].tabs.len());
@@ -833,6 +834,69 @@ fn a_marquee_held_at_the_bottom_scrolls_and_selects_what_comes_into_view(cx: &mu
     env.visual.executor().advance_clock(Duration::from_millis(200));
     env.visual.run_until_parked();
     assert_eq!(top(&env), stopped);
+}
+
+#[gpui_kit::test]
+fn the_middle_button_held_on_a_folder_scrolls_the_grid_and_opens_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(600), plain());
+    env.frame();
+    let top = |env: &Env| env.grid.read_with(&env.visual, |grid, _| grid.scroll_top());
+    let tabs = |env: &Env| env.explorer.read_with(&env.visual, |e, _| e.panes()[0].tabs.len());
+    let tabs_before = tabs(&env);
+    let (on_docs, below) = env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let tile = window.find(("file-grid-tile", 0_usize)).bounds();
+        (tile.center(), tile.center() + point(px(0.), px(150.)))
+    });
+    env.visual.update(|window, cx| {
+        window.pointer_down(on_docs, MouseButton::Middle, cx);
+        window.pointer_move(below, Some(MouseButton::Middle), cx);
+    });
+    for _ in 0..10 {
+        env.visual.executor().advance_clock(Duration::from_millis(16));
+        env.visual.run_until_parked();
+    }
+    env.frame();
+    let scrolled = top(&env);
+    assert!(scrolled > 100., "{scrolled}");
+    // Let go after moving: it stops, and the folder it went down on stays where it is.
+    env.visual
+        .update(|window, cx| window.pointer_up(below, MouseButton::Middle, cx));
+    env.visual.executor().advance_clock(Duration::from_millis(200));
+    env.visual.run_until_parked();
+    assert!((top(&env) - scrolled).abs() < 0.5, "{scrolled} -> {}", top(&env));
+    assert_eq!(tabs(&env), tabs_before);
+}
+
+#[gpui_kit::test]
+fn the_middle_buttons_scrolling_ends_when_the_folder_changes_or_the_grid_is_put_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(600), plain());
+    env.frame();
+    let scrolling = |env: &Env| env.grid.read_with(&env.visual, |grid, _| grid.autoscroll.is_some());
+    // Clicked on a file (a.jpg): the pointer steers from now on.
+    let click = |env: &mut Env| {
+        let (on_file, _) = spots(env, 1);
+        env.visual.update(|window, cx| {
+            window.pointer_down(on_file, MouseButton::Middle, cx);
+            window.pointer_up(on_file, MouseButton::Middle, cx);
+        });
+        env.frame();
+    };
+    click(&mut env);
+    assert!(scrolling(&env));
+    // Another folder opens in the tab, as the keyboard can make it while the pointer steers.
+    env.go("C:\\x\\docs");
+    env.frame();
+    assert!(!scrolling(&env), "it was for the folder before");
+    env.go("C:\\x");
+    env.frame();
+    click(&mut env);
+    assert!(scrolling(&env));
+    // The tab goes to the list: the grid is kept, and takes no Esc for a mark nobody sees.
+    env.grid.update(&mut env.visual, FileGrid::pause);
+    assert!(!scrolling(&env));
 }
 
 #[gpui_kit::test]

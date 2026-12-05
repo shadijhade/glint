@@ -4,6 +4,8 @@
 
 /// Breadcrumbs, editing and completion.
 pub mod address_bar;
+/// Scrolling with the middle button, as a web browser does: the list, the grid and the columns share it.
+pub mod autoscroll;
 /// The basket's drawer: what it holds, and what to do with it.
 pub mod basket_drawer;
 /// Columns: the folders down to the one open, side by side.
