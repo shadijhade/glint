@@ -643,15 +643,23 @@ impl Render for StatusBar {
         let left = Self::left(s, &deep, (size_roll, inside_roll), wide, &t, cx);
         let right = self.right(s, insight, wide, thumbs.as_ref(), &t, cx);
         // An end never runs under the island: it is cut at its own room. The start's words are at the bar's
-        // start edge, the end's against its end edge, whatever is between them.
+        // start edge, the end's against its end edge, whatever is between them. Each end takes the pointer over what
+        // it shows (it occludes the dock, whose empty room moves the window).
         let left = div()
             .flex_none()
             .min_w_0()
             .overflow_hidden()
+            .occlude()
             .when(side > 0., |left| left.max_w(px(side)))
             .child(left);
         let right = right.map(|right| {
-            let held = div().min_w_0().overflow_hidden().flex().justify_end().child(right);
+            let held = div()
+                .min_w_0()
+                .overflow_hidden()
+                .occlude()
+                .flex()
+                .justify_end()
+                .child(right);
             let held = if side > 0. {
                 held.flex_none().max_w(px(side))
             } else {

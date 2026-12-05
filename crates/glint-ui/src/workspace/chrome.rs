@@ -668,6 +668,10 @@ impl Workspace {
     /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
     /// over its middle. Each end is told the room it has beside the island (as last drawn), so it says what
     /// fits there and nothing of it runs under the island.
+    ///
+    /// The dock's empty room is the window's caption, as the bar's is (#15): it moves the window, snaps it and a
+    /// double-click maximizes it. What the status bar says and the island take the pointer themselves (they occlude
+    /// the dock), so pressing them never moves the window.
     fn dock(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let rem = f32::from(theme::rem_size(cx));
         let (dock_width, island) = self.command_bar.read(cx).widths(rem);
@@ -680,6 +684,7 @@ impl Workspace {
         div()
             .id("dock")
             .test_support()
+            .window_control_area(WindowControlArea::Drag)
             .relative()
             .flex_none()
             .w_full()
