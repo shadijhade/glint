@@ -20,7 +20,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use gpui_kit::{
-    Bounds, ClipboardItem, Image, ImageFormat, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size,
+    Bounds, ClipboardItem, EntityId, Image, ImageFormat, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size,
     StyledImage as _, Task, anchored, canvas, deferred, fill, img, point, size,
 };
 use std::cell::{Cell, RefCell};
@@ -661,27 +661,26 @@ pub fn fit(natural: (f32, f32), area: (f32, f32)) -> (f32, f32) {
     (w * scale, h * scale)
 }
 
+/// A canvas over the space a picture has that keeps `area` at that space's size, and asks the view `id` for a frame
+/// when the size changes.
+pub fn measuring(area: Rc<Cell<Size<Pixels>>>, id: EntityId) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            if area.get() != bounds.size {
+                area.set(bounds.size);
+                // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
+                window.on_next_frame(move |_, cx| cx.notify(id));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full()
+}
+
 // ---- Drawing --------------------------------------------------------------------------------------------
 
 impl PictureView {
-    /// The canvas over the picture's area that measures it, and asks for a frame when its size changes.
-    fn measuring(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let area_cell = self.area.clone();
-        let id = cx.entity_id();
-        canvas(
-            move |bounds, window, _| {
-                if area_cell.get() != bounds.size {
-                    area_cell.set(bounds.size);
-                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
-                    window.on_next_frame(move |_, cx| cx.notify(id));
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full()
-    }
-
     /// The picture at its zoom and pan, over its backdrop, in a frame that takes the mouse.
     fn frame(&self, ready: &Ready, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = self.area.get();
@@ -797,7 +796,7 @@ impl Render for PictureView {
             Load::Failed(note) => return big_icon(&self.entry, Some(note.clone()), None, cx).into_any_element(),
             Load::Ready(ready) => ready.clone(),
         };
-        let measuring = self.measuring(cx);
+        let measuring = measuring(self.area.clone(), cx.entity_id());
         let frame = self.frame(&ready, &t, cx);
 
         let loupe = self

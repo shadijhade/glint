@@ -50,7 +50,7 @@ pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 pub use scrub::Scrub;
 pub use sources::{PlayerSources, player_sources};
 
-use super::picture::{release_retired, retire};
+use super::picture::{measuring, release_retired, retire};
 use super::states::{Waiting, centered};
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::keep::Keep;
@@ -761,20 +761,7 @@ impl PlayerView {
     /// The video: black behind the frame, the frame fitted in the space there is and never enlarged.
     fn video_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let scale = window.scale_factor();
-        let area_cell = self.area.clone();
-        let id = cx.entity_id();
-        let measuring = canvas(
-            move |bounds, window, _| {
-                if area_cell.get() != bounds.size {
-                    area_cell.set(bounds.size);
-                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it counts.
-                    window.on_next_frame(move |_, cx| cx.notify(id));
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
+        let measuring = measuring(self.area.clone(), cx.entity_id());
         let picture = self.frame.clone().map(|frame| {
             // One image pixel to one device pixel: the engine made it the size it is drawn at.
             let (w, h) = (

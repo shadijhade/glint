@@ -8,7 +8,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::base_name;
-use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, canvas, img, point};
+use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -534,24 +534,6 @@ impl PicturesPane {
             )
     }
 
-    /// What measures the space, so the swipe knows how wide the whole picture is.
-    fn measure(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let area_cell = self.area.clone();
-        let id = cx.entity().entity_id();
-        canvas(
-            move |bounds, window, _| {
-                if area_cell.get() != bounds.size {
-                    area_cell.set(bounds.size);
-                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw.
-                    window.on_next_frame(move |_, cx| cx.notify(id));
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full()
-    }
-
     /// The pictures in the current mode.
     fn stage(&self, t: &theme::Tokens) -> AnyElement {
         let ready = |n: usize| match &self.pictures[n] {
@@ -651,7 +633,8 @@ impl Render for PicturesPane {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let toolbar = self.toolbar(&t, cx);
-        let measure = self.measure(cx);
+        // Measures the space, so the swipe knows how wide the whole picture is.
+        let measure = picture::measuring(self.area.clone(), cx.entity_id());
         let stage = self.stage(&t);
 
         col().id("compare-pictures").size_full().min_h_0().child(toolbar).child(
