@@ -406,7 +406,7 @@ msgstr "المجلدات"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf/draw.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
 msgid "Open"
@@ -634,7 +634,7 @@ msgstr "تحديث"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 msgid "New tab"
 msgstr "علامة تبويب جديدة"
 
@@ -7521,6 +7521,48 @@ msgstr "{name}: {count} (انقر للتصفية)"
 msgid "Click to filter to {name}"
 msgstr "انقر لعرض {name} فقط"
 
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr "إغلاق {name}"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close tab ({0})"
+msgstr "إغلاق علامة التبويب ({0})"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "علامات التبويب"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane tabs"
+msgstr "علامات تبويب الجزء الأول"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane tabs"
+msgstr "علامات تبويب الجزء الثاني"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "New tab ({0})"
+msgstr "علامة تبويب جديدة ({0})"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Pane menu"
+msgstr "قائمة الجزء"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "This pane: swap, show a folder in the other pane, even out, close"
+msgstr "هذا الجزء: تبديل، وعرض مجلد في الجزء الآخر، ومساواة العرض، وإغلاق"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane"
+msgstr "الجزء الأول"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane"
+msgstr "الجزء الثاني"
+
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Local Disk"
@@ -7576,48 +7618,6 @@ msgstr "علامة التبويب"
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "الجزء"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close {name}"
-msgstr "إغلاق {name}"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close tab ({0})"
-msgstr "إغلاق علامة التبويب ({0})"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Tabs"
-msgstr "علامات التبويب"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane tabs"
-msgstr "علامات تبويب الجزء الأول"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane tabs"
-msgstr "علامات تبويب الجزء الثاني"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "New tab ({0})"
-msgstr "علامة تبويب جديدة ({0})"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Pane menu"
-msgstr "قائمة الجزء"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "This pane: swap, show a folder in the other pane, even out, close"
-msgstr "هذا الجزء: تبديل، وعرض مجلد في الجزء الآخر، ومساواة العرض، وإغلاق"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane"
-msgstr "الجزء الأول"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane"
-msgstr "الجزء الثاني"
 
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close other tabs"

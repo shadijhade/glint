@@ -405,7 +405,7 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf/draw.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
 msgid "Open"
@@ -627,7 +627,7 @@ msgstr ""
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 msgid "New tab"
 msgstr ""
 
@@ -7179,6 +7179,48 @@ msgstr ""
 msgid "Click to filter to {name}"
 msgstr ""
 
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close tab ({0})"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane tabs"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane tabs"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "New tab ({0})"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Pane menu"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "This pane: swap, show a folder in the other pane, even out, close"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane"
+msgstr ""
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane"
+msgstr ""
+
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Local Disk"
@@ -7233,48 +7275,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Pane"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close {name}"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close tab ({0})"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Tabs"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane tabs"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane tabs"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "New tab ({0})"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Pane menu"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "This pane: swap, show a folder in the other pane, even out, close"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane"
-msgstr ""
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane"
 msgstr ""
 
 #: crates/glint-ui/src/components/tab_strip/mod.rs

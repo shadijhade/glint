@@ -406,7 +406,7 @@ msgstr "Ordner"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf/draw.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
 msgid "Open"
@@ -639,7 +639,7 @@ msgstr "Aktualisieren"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
+#: crates/glint-ui/src/components/tab_strip/draw.rs
 msgid "New tab"
 msgstr "Neue Registerkarte"
 
@@ -7493,6 +7493,50 @@ msgstr "{name}: {count} (zum Filtern klicken)"
 msgid "Click to filter to {name}"
 msgstr "Klicken, um nach {name} zu filtern"
 
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr "{name} schließen"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Close tab ({0})"
+msgstr "Registerkarte schließen ({0})"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Tabs"
+msgstr "Registerkarten"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane tabs"
+msgstr "Registerkarten des linken Bereichs"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane tabs"
+msgstr "Registerkarten des rechten Bereichs"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "New tab ({0})"
+msgstr "Neue Registerkarte ({0})"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Pane menu"
+msgstr "Bereichsmenü"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "This pane: swap, show a folder in the other pane, even out, close"
+msgstr ""
+"Dieser Bereich: tauschen, Ordner im anderen Bereich zeigen, angleichen, "
+"schließen"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Left pane"
+msgstr "Linker Bereich"
+
+#: crates/glint-ui/src/components/tab_strip/draw.rs
+msgid "Right pane"
+msgstr "Rechter Bereich"
+
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Local Disk"
@@ -7548,50 +7592,6 @@ msgstr "Registerkarte"
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Pane"
 msgstr "Bereich"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close {name}"
-msgstr "{name} schließen"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Close tab ({0})"
-msgstr "Registerkarte schließen ({0})"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Tabs"
-msgstr "Registerkarten"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane tabs"
-msgstr "Registerkarten des linken Bereichs"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane tabs"
-msgstr "Registerkarten des rechten Bereichs"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "New tab ({0})"
-msgstr "Neue Registerkarte ({0})"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Pane menu"
-msgstr "Bereichsmenü"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "This pane: swap, show a folder in the other pane, even out, close"
-msgstr ""
-"Dieser Bereich: tauschen, Ordner im anderen Bereich zeigen, angleichen, "
-"schließen"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Left pane"
-msgstr "Linker Bereich"
-
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Right pane"
-msgstr "Rechter Bereich"
 
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close other tabs"
