@@ -240,7 +240,7 @@ fn reset_asks_first_and_only_a_yes_restores_the_defaults(cx: &mut TestAppContext
     click(&mut visual, "settings-button-about-reset");
     let asked = visual.update(|window, cx| {
         window.render_frame(cx);
-        let question = window.find("settings-confirm");
+        let question = window.find("confirm");
         (
             question.role(),
             question.label().map(str::to_string),
@@ -254,10 +254,10 @@ fn reset_asks_first_and_only_a_yes_restores_the_defaults(cx: &mut TestAppContext
         Some("Reset all settings to their defaults? Your search history is kept.")
     );
     // Cancel changes nothing.
-    click(&mut visual, "settings-confirm-cancel");
+    click(&mut visual, "confirm-cancel");
     assert_eq!(settings(&mut visual).theme, Theme::Dark);
     click(&mut visual, "settings-button-about-reset");
-    click(&mut visual, "settings-confirm-ok");
+    click(&mut visual, "confirm-ok");
     let s = settings(&mut visual);
     assert_eq!((s.theme, s.show_hidden), (Theme::System, false));
     // The dialog under it is still Settings.

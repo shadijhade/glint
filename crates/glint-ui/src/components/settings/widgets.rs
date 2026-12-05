@@ -5,7 +5,7 @@
 //! screen reader says "Show hidden items, on. Files and folders Windows marks as hidden".
 
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::theme;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -336,59 +336,6 @@ pub fn toggler<V: 'static>(
     move |on, window, cx| {
         this.update(cx, |this, cx| change(this, on, window, cx)).ok();
     }
-}
-
-/// Asks a question in a dialog above Settings and runs `on_ok` only if the person says yes. Escape
-/// and Cancel close it and do nothing.
-pub fn confirm(
-    window: &mut Window,
-    cx: &mut App,
-    title: SharedString,
-    message: SharedString,
-    ok_label: SharedString,
-    on_ok: impl Fn(&mut Window, &mut App) + 'static,
-) {
-    let on_ok = Rc::new(on_ok);
-    window.open_dialog(cx, move |dialog, _window, _cx| {
-        let on_ok = on_ok.clone();
-        let on_enter = on_ok.clone();
-        dialog
-            .title(title.clone())
-            .w(px(440.))
-            // Enter is the main button: it closes the dialog, then runs.
-            .on_ok(move |_, window, cx| {
-                window.close_dialog(cx);
-                on_enter(window, cx);
-                false
-            })
-            .child(
-                div()
-                    .id("settings-confirm")
-                    .role(Role::Group)
-                    .aria_label(title.clone())
-                    .aria_description(message.clone())
-                    .test_support()
-                    .text_start()
-                    .child(message.clone()),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new("settings-confirm-cancel")
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("settings-confirm-ok")
-                            .primary()
-                            .label(ok_label.clone())
-                            .on_click(move |_, window, cx| {
-                                window.close_dialog(cx);
-                                on_ok(window, cx);
-                            }),
-                    ),
-            )
-    });
 }
 
 /// What a row is called: its element name, its label and the hint under it.

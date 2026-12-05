@@ -409,12 +409,13 @@ impl About {
             vec![
                 widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
                     .on_click(|_, window, cx| {
-                        widgets::confirm(
+                        crate::dialogs::confirm(
                             window,
                             cx,
                             t!("Reset settings"),
                             t!("Reset all settings to their defaults? Your search history is kept."),
                             t!("Reset"),
+                            false,
                             |_, cx| state::update(cx, |settings| *settings = Settings::default()),
                         );
                     })
