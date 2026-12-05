@@ -1315,7 +1315,7 @@ fn an_arabic_name_is_in_the_compare_tooltip_and_the_menu_opens_toward_the_start(
     rig.click("new-menu");
     let (at, button) = rig.bar.read_with(&rig.cx, |bar, _| {
         (
-            bar.menu.as_ref().map(|m| m.at),
+            bar.menu.as_ref().map(|(_, open)| open.at()),
             bar.anchors.borrow().get("new").copied(),
         )
     });

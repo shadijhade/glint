@@ -5,21 +5,7 @@ use super::*;
 impl CommandBar {
     /// The open menu, outside the island: it must not be cut at its edge.
     pub(super) fn menu_popup(&self) -> Option<impl IntoElement + use<>> {
-        self.menu.as_ref().map(|open| {
-            let anchor = if i18n::is_rtl() {
-                Anchor::BottomRight
-            } else {
-                Anchor::BottomLeft
-            };
-            deferred(
-                anchored()
-                    .position(open.at)
-                    .anchor(anchor)
-                    .snap_to_window_with_margin(px(4.))
-                    .child(open.view.clone()),
-            )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
-        })
+        self.menu.as_ref().map(|(_, open)| open.layer(true))
     }
 
     /// The basket's drawer, when open: it opens upward from its pill, at the pill's start edge.

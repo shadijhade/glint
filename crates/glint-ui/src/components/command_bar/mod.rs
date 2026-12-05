@@ -70,7 +70,7 @@ pub use menus::{Pick, keyed, keyed_with, keys_of};
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
-use crate::components::menus::{MenuEvent, MenuView, MenuViewEvent, Node, Run, Task as MenuTask, visible_items};
+use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, visible_items};
 use crate::components::preview;
 use crate::components::viz;
 use crate::core_bridge;
@@ -171,17 +171,6 @@ struct Measured {
     signature: Cell<u64>,
 }
 
-/// A menu on screen.
-struct OpenMenu {
-    view: Entity<MenuView>,
-    at: Point<Pixels>,
-    /// Which button opened it.
-    by: &'static str,
-    /// What had the keyboard before it.
-    focus: Option<FocusHandle>,
-    _subscription: Subscription,
-}
-
 /// The command bar for the active tab.
 pub struct CommandBar {
     explorer: Entity<Explorer>,
@@ -205,7 +194,8 @@ pub struct CommandBar {
     anchors: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// Folder sizes are being measured (the window says so).
     sizing: bool,
-    menu: Option<OpenMenu>,
+    /// The menu on screen, and which button opened it.
+    menu: Option<(&'static str, OpenMenu)>,
     /// What is on the clipboard, as the Aware entity last said.
     clip: Clip,
     /// Counts the times files arrived on the clipboard, so Paste's ring turns once for each.
@@ -305,8 +295,8 @@ impl CommandBar {
 
     /// The menu on screen, for tests and screen-reader checks.
     #[cfg(test)]
-    pub fn menu_view(&self) -> Option<&Entity<MenuView>> {
-        self.menu.as_ref().map(|open| &open.view)
+    pub fn menu_view(&self) -> Option<&Entity<crate::components::menus::MenuView>> {
+        self.menu.as_ref().map(|(_, open)| open.view())
     }
 
     /// The room, in rems, the island leaves free at each side of its place once that is wide enough: the window
@@ -510,7 +500,7 @@ impl CommandBar {
         if nodes.is_empty() {
             return;
         }
-        self.close_menu(false, window, cx);
+        self.close_menu(cx);
         let anchor = self.anchors.borrow().get(by).copied();
         let rtl = i18n::is_rtl();
         // Over the button, at its start edge (the island is at the foot of the window): the menu opens upward
@@ -519,64 +509,33 @@ impl CommandBar {
             Some(bounds) => point(if rtl { bounds.right() } else { bounds.left() }, bounds.top() - px(6.)),
             None => point(px(8.), window.viewport_size().height - px(56.)),
         };
-        let focus = window.focused(cx);
-        let view = cx.new(|cx| MenuView::new(nodes, label, cx));
-        view.update(cx, |view, cx| view.focus(window, cx));
-        let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_menu_view(event.clone(), window, cx);
-        });
-        self.menu = Some(OpenMenu {
-            view,
-            at,
-            by,
-            focus,
-            _subscription: subscription,
-        });
-        // A native preview draws above GPUI: it steps aside while the menu covers it.
-        preview::cover(cx);
+        let open = OpenMenu::open(nodes, label, at, window, cx, Self::on_menu_view);
+        self.menu = Some((by, open));
         cx.notify();
     }
 
-    /// Closes the menu without choosing anything; `give_back` returns the keyboard to what had it.
-    fn close_menu(&mut self, give_back: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = self.menu.take() {
-            preview::uncover(cx);
-            if let (true, Some(focus)) = (give_back, open.focus) {
-                focus.focus(window, cx);
-            }
+    /// Closes the menu without choosing anything.
+    fn close_menu(&mut self, cx: &mut Context<Self>) {
+        if let Some((_, open)) = self.menu.take() {
+            open.close(cx);
             cx.notify();
         }
     }
 
     fn on_menu_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = self.menu.take() else { return };
-        preview::uncover(cx);
+        let Some((by, open)) = self.menu.take() else { return };
+        open.ended(&event, window, cx);
         cx.notify();
         match event {
-            MenuViewEvent::Chose(run) => {
-                if let Some(focus) = &open.focus {
-                    focus.focus(window, cx);
-                }
-                self.run_chosen(run, window, cx);
-            }
+            MenuViewEvent::Chose(run) => self.run_chosen(run, window, cx),
             MenuViewEvent::Dismissed => {
                 // A press on the button that opened it closed the menu: that button's click is the same press.
                 let on_its_button = self
                     .anchors
                     .borrow()
-                    .get(open.by)
+                    .get(by)
                     .is_some_and(|bounds| bounds.contains(&window.mouse_position()));
-                self.dismissed = on_its_button.then(|| (open.by, Instant::now()));
-                // Escape gives the keyboard back; a press outside lets the thing pressed have it, unless that took
-                // nothing.
-                if let Some(focus) = open.focus.clone() {
-                    let menu = open.view.read(cx).focus_handle(cx);
-                    window.defer(cx, move |window, cx| {
-                        if window.focused(cx).is_none_or(|now| now == menu) {
-                            focus.focus(window, cx);
-                        }
-                    });
-                }
+                self.dismissed = on_its_button.then(|| (by, Instant::now()));
             }
         }
     }
@@ -625,7 +584,7 @@ impl CommandBar {
             );
             return;
         }
-        self.close_menu(false, window, cx);
+        self.close_menu(cx);
         self.drawer_focus = window.focused(cx);
         self.drawer.update(cx, |drawer, cx| drawer.open(window, cx));
         // A native preview draws above GPUI: it steps aside while the drawer covers it.

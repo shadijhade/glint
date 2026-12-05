@@ -4,7 +4,7 @@
 //! - [`cross_pair`]: the two files selected across the panes.
 //! - [`bar_of`] -> [`Bar`]: which bar a pane shows, and what is in it (plain data, tested without a window).
 //! - [`CompareBar`]: the view, one per pane.
-//! - The options menu (under the sliders button) is drawn by the shared [`MenuView`].
+//! - The options menu (under the sliders button) is drawn by the shared `MenuView`.
 //! - Select differences and Sync are [`Explorer::select_differences`], [`Explorer::sync_pane`] and
 //!   [`Explorer::sync_into`].
 //! - The deeper comparison is the explorer's compare part (`explorer/compare.rs`).
@@ -37,9 +37,8 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, on_disk};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, Task, on_disk};
 use crate::components::pane_bars::end_group;
-use crate::components::preview;
 use crate::explorer::{Comparison, Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::state::UiState;
@@ -47,7 +46,6 @@ use crate::theme::Tone;
 use crate::{i18n, state, t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::{is_folder_path, same_path};
-use gpui_kit::{Anchor, anchored, deferred};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -321,15 +319,6 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
 
 // ---- The view ------------------------------------------------------------------------------------------------------
 
-/// The options menu on screen.
-struct OpenMenu {
-    view: Entity<MenuView>,
-    at: Point<Pixels>,
-    /// What had the keyboard before it.
-    focus: Option<FocusHandle>,
-    _subscription: Subscription,
-}
-
 /// The bar over one pane. Draws nothing unless the pane needs one ([`bar_of`]).
 pub struct CompareBar {
     pane: usize,
@@ -490,8 +479,8 @@ impl CompareBar {
 
     /// The options menu's view, while it is open (tests drive it).
     #[cfg(test)]
-    pub fn menu_view(&self) -> Option<&Entity<MenuView>> {
-        self.menu.as_ref().map(|open| &open.view)
+    pub fn menu_view(&self) -> Option<&Entity<crate::components::menus::MenuView>> {
+        self.menu.as_ref().map(OpenMenu::view)
     }
 
     fn compare_files(pair: &Pair, window: &mut Window, cx: &mut Context<Self>) {
@@ -520,7 +509,7 @@ impl CompareBar {
         if self.dismissed.take().is_some_and(|at| at.elapsed() < SAME_PRESS) {
             return;
         }
-        self.close_menu(false, window, cx);
+        self.close_menu(cx);
         let diff_only = self.explorer.read(cx).dual_view.diff_only;
         let nodes = options_menu(&Options::read(diff_only, cx));
         let rtl = i18n::is_rtl();
@@ -532,43 +521,25 @@ impl CompareBar {
             ),
             None => point(px(8.), px(48.)),
         };
-        let focus = window.focused(cx);
-        let view = cx.new(|cx| MenuView::new(nodes, t!("Compare options"), cx));
-        view.update(cx, |view, cx| view.focus(window, cx));
-        let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_menu_view(event.clone(), window, cx);
-        });
-        self.menu = Some(OpenMenu {
-            view,
-            at,
-            focus,
-            _subscription: subscription,
-        });
-        // A native preview draws above GPUI: it steps aside while the menu covers it.
-        preview::cover(cx);
+        let label = t!("Compare options");
+        self.menu = Some(OpenMenu::open(nodes, label, at, window, cx, Self::on_menu_view));
         cx.notify();
     }
 
-    /// Closes the menu without choosing anything; `give_back` returns the keyboard to what had it.
-    fn close_menu(&mut self, give_back: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Closes the menu without choosing anything.
+    fn close_menu(&mut self, cx: &mut Context<Self>) {
         if let Some(open) = self.menu.take() {
-            preview::uncover(cx);
-            if let (true, Some(focus)) = (give_back, open.focus) {
-                focus.focus(window, cx);
-            }
+            open.close(cx);
             cx.notify();
         }
     }
 
     fn on_menu_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.menu.take() else { return };
-        preview::uncover(cx);
+        open.ended(&event, window, cx);
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
-                if let Some(focus) = &open.focus {
-                    focus.focus(window, cx);
-                }
                 if let Some(pick) = Pick::of(&run) {
                     self.pick(pick, cx);
                 }
@@ -580,16 +551,6 @@ impl CompareBar {
                     .get()
                     .is_some_and(|bounds| bounds.contains(&window.mouse_position()));
                 self.dismissed = on_its_button.then(Instant::now);
-                // Escape gives the keyboard back; a press outside lets the thing pressed have it, unless that took
-                // nothing.
-                if let Some(focus) = open.focus.clone() {
-                    let menu = open.view.read(cx).focus_handle(cx);
-                    window.defer(cx, move |window, cx| {
-                        if window.focused(cx).is_none_or(|now| now == menu) {
-                            focus.focus(window, cx);
-                        }
-                    });
-                }
             }
         }
     }
@@ -893,33 +854,17 @@ impl CompareBar {
             .child(stop);
 
         // The menu is outside the row's flow: it must not push the bar or be cut at its edge.
-        let menu = self.menu.as_ref().map(|open| {
-            let anchor = if i18n::is_rtl() {
-                Anchor::TopRight
-            } else {
-                Anchor::TopLeft
-            };
-            deferred(
-                anchored()
-                    .position(open.at)
-                    .anchor(anchor)
-                    .snap_to_window_with_margin(px(4.))
-                    .child(open.view.clone()),
-            )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
-        });
+        let menu = self.menu.as_ref().map(|open| open.layer(false));
         bar.child(end).children(menu).into_any_element()
     }
 }
 
 impl Render for CompareBar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.bar(cx) {
             Bar::Hidden => {
                 // The bar went away (compare panes stopped, a search began) with its menu open.
-                if self.menu.is_some() {
-                    self.close_menu(false, window, cx);
-                }
+                self.close_menu(cx);
                 div().into_any_element()
             }
             Bar::Pair(pair) => self.pair_bar(&pair, cx),

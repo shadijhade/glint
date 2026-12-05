@@ -5,6 +5,7 @@
 //! - [`Node`], [`Entry`] in [`spec`]: a menu's items, as data.
 //! - [`visible_items`]: what a menu shows once the hidden items are gone.
 //! - [`MenuView`] ([`view`]), shown by [`MenuHost`]: the popover and its keys.
+//! - [`OpenMenu`] ([`open`]): a `MenuView` that a bar or the list's header shows itself.
 //! - [`item_menu`] ([`item`]): the menu of items, and of items in the Recycle Bin.
 //! - [`folder_menu`] ([`folder`]): a folder's menu.
 //! - `folder::new_items`, [`open_in_menu`]: the New and Open in submenus.
@@ -59,6 +60,7 @@ pub mod head;
 mod item;
 /// What kind of item each command is offered for (also the Ctrl+K palette's conditions).
 pub(crate) mod kinds;
+mod open;
 /// "Move or copy to": choosing a folder.
 pub mod send_to;
 mod spec;
@@ -85,6 +87,7 @@ pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, folder_menu};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
+pub use open::OpenMenu;
 pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
@@ -96,6 +99,7 @@ use glint_model::aware::Probed;
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
+use open::give_back;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
@@ -942,25 +946,9 @@ impl MenuHost {
         Self::rest_aware(cx);
         cx.emit(MenuEvent::Closed);
         cx.notify();
-        match event {
-            MenuViewEvent::Chose(run) => {
-                if let Some(focus) = &open.focus {
-                    focus.focus(window, cx);
-                }
-                self.run(run, open.pane, open.at, window, cx);
-            }
-            MenuViewEvent::Dismissed => {
-                // Escape gives the keyboard back; a press outside lets the thing pressed have it, unless that
-                // took nothing.
-                if let Some(focus) = open.focus.clone() {
-                    let menu = open.view.read(cx).focus_handle(cx);
-                    window.defer(cx, move |window, cx| {
-                        if window.focused(cx).is_none_or(|now| now == menu) {
-                            focus.focus(window, cx);
-                        }
-                    });
-                }
-            }
+        give_back(&open.view, open.focus.as_ref(), &event, window, cx);
+        if let MenuViewEvent::Chose(run) = event {
+            self.run(run, open.pane, open.at, window, cx);
         }
     }
 

@@ -2,8 +2,7 @@
 //! right-click.
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
-use crate::components::preview;
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, Task, visible_items};
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -13,7 +12,6 @@ use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
 use glint_model::store::Column;
-use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant};
 
 /// A press on the header that closed its menu is the same press as the click that would open it again.
@@ -292,49 +290,29 @@ impl FileList {
             return;
         }
         let Some(view) = self.read_tab(cx) else { return };
-        self.close_header_menu(false, window, cx);
+        self.close_header_menu(cx);
         let data = Self::header_menu_data(&view);
         let (nodes, picks) = data.nodes();
         let nodes = visible_items(nodes);
-        let focus = window.focused(cx);
-        let menu = cx.new(|cx| MenuView::new(nodes, t!("Columns"), cx));
-        menu.update(cx, |menu, cx| menu.focus(window, cx));
-        let subscription = cx.subscribe_in(&menu, window, |this, _, event: &MenuViewEvent, window, cx| {
-            this.on_header_menu(event.clone(), window, cx);
-        });
-        self.header_menu = Some(HeaderOpen {
-            view: menu,
-            at,
-            focus,
-            data,
-            picks,
-            _subscription: subscription,
-        });
-        // A native preview draws above GPUI: it steps aside while the menu covers it.
-        preview::cover(cx);
+        let menu = OpenMenu::open(nodes, t!("Columns"), at, window, cx, Self::on_header_menu);
+        self.header_menu = Some(HeaderOpen { menu, data, picks });
         cx.notify();
     }
 
-    /// Closes the header's menu without choosing anything; `give_back` returns the keyboard to what had it.
-    pub(super) fn close_header_menu(&mut self, give_back: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Closes the header's menu without choosing anything.
+    pub(super) fn close_header_menu(&mut self, cx: &mut Context<Self>) {
         if let Some(open) = self.header_menu.take() {
-            preview::uncover(cx);
-            if let (true, Some(focus)) = (give_back, open.focus) {
-                focus.focus(window, cx);
-            }
+            open.menu.close(cx);
             cx.notify();
         }
     }
 
     fn on_header_menu(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.header_menu.take() else { return };
-        preview::uncover(cx);
+        open.menu.ended(&event, window, cx);
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
-                if let Some(focus) = &open.focus {
-                    focus.focus(window, cx);
-                }
                 if let Some(pick) = HeaderPick::of(&run).and_then(|n| open.picks.get(n).copied()) {
                     self.header_pick(pick, &open.data, cx);
                 }
@@ -348,16 +326,6 @@ impl FileList {
                     at.x >= area.left() && at.x <= area.right() && at.y < area.top() && at.y >= area.top() - height;
                 if on_header {
                     self.header_dismissed = Some(Instant::now());
-                }
-                // Escape gives the keyboard back; a press outside lets the thing pressed have it, unless that took
-                // nothing.
-                if let Some(focus) = open.focus.clone() {
-                    let menu = open.view.read(cx).focus_handle(cx);
-                    window.defer(cx, move |window, cx| {
-                        if window.focused(cx).is_none_or(|now| now == menu) {
-                            focus.focus(window, cx);
-                        }
-                    });
                 }
             }
         }
@@ -395,42 +363,22 @@ impl FileList {
     /// The header's menu, drawn in a layer over the window at the pointer, outside the list's flow.
     pub(super) fn header_menu_layer(&self) -> Option<AnyElement> {
         let open = self.header_menu.as_ref()?;
-        // In the Arabic interface its end edge meets the point, so it opens toward the start.
-        let anchor = if i18n::is_rtl() {
-            Anchor::TopRight
-        } else {
-            Anchor::TopLeft
-        };
-        Some(
-            deferred(
-                anchored()
-                    .position(open.at)
-                    .anchor(anchor)
-                    .snap_to_window_with_margin(px(4.))
-                    .child(open.view.clone()),
-            )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
-            .into_any_element(),
-        )
+        Some(open.menu.layer(false).into_any_element())
     }
 
     /// The header's menu, for tests.
     #[cfg(test)]
-    pub(super) fn header_menu_view(&self) -> Option<&Entity<MenuView>> {
-        self.header_menu.as_ref().map(|open| &open.view)
+    pub(super) fn header_menu_view(&self) -> Option<&Entity<crate::components::menus::MenuView>> {
+        self.header_menu.as_ref().map(|open| open.menu.view())
     }
 }
 
 /// The header's menu on screen.
 pub(super) struct HeaderOpen {
-    view: Entity<MenuView>,
-    at: Point<Pixels>,
-    /// What had the keyboard before it.
-    focus: Option<FocusHandle>,
+    menu: OpenMenu,
     data: HeaderMenu,
     /// What each row chosen does, by the number its [`Run`] carries.
     picks: Vec<HeaderPick>,
-    _subscription: Subscription,
 }
 
 /// What a row of the header's menu does.
