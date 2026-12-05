@@ -506,7 +506,7 @@ msgid "Copy the path"
 msgstr "复制路径"
 
 #: crates/glint-ui/src/actions.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "New folder"
@@ -1041,7 +1041,7 @@ msgstr "取出“{name}”"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/copy_queue/job.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
@@ -1062,7 +1062,7 @@ msgstr "{n} 个项目"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/command_bar/groups.rs
 #: crates/glint-ui/src/components/copy_queue/job.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 #: crates/glint-ui/src/components/menus/head.rs
@@ -1202,6 +1202,280 @@ msgstr "{name}，详情"
 msgid "Space shows it full size; Alt+P the preview pane."
 msgstr "空格全屏显示；Alt+P 打开预览窗格。"
 
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/preview/frame.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/dialogs/versions.rs
+msgid "Restore"
+msgstr "恢复"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Restore: the selection back into the folder each was deleted from"
+msgstr "恢复：将选中项放回各自被删除的文件夹"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Delete for good ({0})"
+msgstr "彻底删除（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Empty the Recycle Bin"
+msgstr "清空回收站"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Empty the Recycle Bin: everything in it, on every drive, deleted for good "
+"(Windows asks first)"
+msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（Windows 会先询问）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "New folder ({0})"
+msgstr "新建文件夹（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"New: a folder, a text document, or a kind of file your apps make (a Word "
+"document, a zip…)"
+msgstr "新建：文件夹、文本文档，或你的应用创建的文件类型（Word 文档、zip…）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Extract all"
+msgstr "全部解压"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Extract all: everything into a folder next to the archive"
+msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Tools"
+msgstr "工具"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Tools: File X-Ray, recent changes"
+msgstr "工具：文件 X-Ray、最近更改"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/mod.rs
+msgid "Cut, copy, paste, rename, delete"
+msgstr "剪切、复制、粘贴、重命名、删除"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Cut ({0})"
+msgstr "剪切（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Copy ({0}): extracted, to paste anywhere"
+msgstr "复制（{0}）：已解出，可粘贴到任意位置"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Copy ({0})"
+msgstr "复制（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Copy to the other pane"
+msgstr "复制到另一窗格"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/tab_strip/mod.rs
+msgid "Move to the other pane"
+msgstr "移动到另一窗格"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Rename {n} items ({0})"
+msgstr "重命名 {n} 个项目（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Rename ({0}) · {1} renames many"
+msgstr "重命名（{0}）· {1} 重命名多个"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Delete ({0}) · {1} deletes permanently"
+msgstr "删除（{0}）· {1} 彻底删除"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/compare_bar/mod.rs
+msgid "Compare “{a}” and “{b}” ({0})"
+msgstr "比较“{a}”和“{b}”（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Basket {n} · {size}"
+msgstr "收集篮 {n} · {size}"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Basket {n}"
+msgstr "收集篮 {n}"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Basket: {n} gathered from any folder: open its drawer ({0}), or right-click "
+"for its menu"
+msgstr "收集篮：已从任意文件夹收集 {n} 项：打开其抽屉（{0}），或右键打开其菜单"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Paste ({0})"
+msgstr "粘贴（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/pane_head/mod.rs
+#: crates/glint-ui/src/components/preview/pane.rs
+#: crates/glint-ui/src/components/status_bar/summary.rs
+msgid "No access"
+msgstr "无访问权限"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Windows keeps this folder closed to your account: nothing in it can be "
+"opened or changed here. Get access from the folder itself, or its "
+"right-click menu."
+msgstr "Windows 对你的账户关闭了此文件夹：此处无法打开或更改其中任何内容。请从文件夹本身或其右键菜单获取访问权限。"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Read-only archive"
+msgstr "只读压缩包"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or "
+"drag items to get them out; to change what's in the archive, copy it out "
+"first."
+msgstr "Glint 以只读方式打开压缩包。复制（Ctrl+C）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
+msgstr "磁贴大小：{size}（网格中 Ctrl+滚轮、Ctrl+= 和 Ctrl+-）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "List ({0})"
+msgstr "列表（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Grid, with thumbnails ({0})"
+msgstr "带缩略图的网格（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Columns: the folder above, this one, and what's in the focused one ({0})"
+msgstr "分栏：上级文件夹、此文件夹，以及焦点文件夹中的内容（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+msgid "View"
+msgstr "查看"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/disk_usage/view.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Disk usage"
+msgstr "磁盘占用"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Back to the file list"
+msgstr "返回文件列表"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Disk usage: a map of what fills this folder, from the instant search index "
+"when it has it, otherwise measured with pdu"
+msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜索索引有数据时取自索引，否则用 pdu 测量"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/disk_usage/view.rs
+#: crates/glint-ui/src/components/file_list/cells.rs
+#: crates/glint-ui/src/components/pane_bars/mod.rs
+#: crates/glint-ui/src/components/preview/data.rs
+#: crates/glint-ui/src/components/settings/tools.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/marks_export.rs
+#: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/startup.rs
+msgid "Stop"
+msgstr "停止"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+msgid "Folder sizes"
+msgstr "文件夹大小"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Stop calculating"
+msgstr "停止计算"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Size every folder here: from the instant search index when it has them, "
+"otherwise measured with pdu"
+msgstr "测量此处每个文件夹的大小：即时搜索索引有数据时取自索引，否则用 pdu 测量"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Show hidden items ({0})"
+msgstr "显示隐藏项目（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"Flat view: every file in this folder and its subfolders as one list ({0})"
+msgstr "平铺视图：此文件夹及其子文件夹中的每个文件合并为一个列表（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Preview pane ({0})"
+msgstr "预览窗格（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Dual pane: two folders side by side ({0})"
+msgstr "双窗格：两个文件夹并排（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Compare panes: highlight differences between both panes ({0})"
+msgstr "比较窗格：高亮两个窗格之间的差异（{0}）"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid ""
+"View: list or grid, hidden items, preview pane, dual pane, compare panes"
+msgstr "查看：列表或网格、隐藏项目、预览窗格、双窗格、比较窗格"
+
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "View: hidden items, preview pane, dual pane, compare panes"
+msgstr "查看：隐藏项目、预览窗格、双窗格、比较窗格"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-ui/src/components/command_bar/groups.rs
+msgid "Command palette ({0})"
+msgstr "命令面板（{0}）"
+
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/disk_usage/words.rs
 #: crates/glint-ui/src/components/file_list/header.rs
@@ -1265,19 +1539,6 @@ msgid "Compare “{a}” and “{b}”"
 msgstr "比较“{a}”和“{b}”"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Copy to the other pane"
-msgstr "复制到另一窗格"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Move to the other pane"
-msgstr "移动到另一窗格"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Rename {n} items"
 msgstr "重命名 {n} 个项目"
 
@@ -1305,27 +1566,8 @@ msgid "Command palette"
 msgstr "命令面板"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Back to the file list"
-msgstr "返回文件列表"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Disk usage"
-msgstr "磁盘占用"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Stop calculating folder sizes"
 msgstr "停止计算文件夹大小"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "Folder sizes"
-msgstr "文件夹大小"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -1404,251 +1646,12 @@ msgid "Tile size in the grid"
 msgstr "网格中的磁贴大小"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Tools"
-msgstr "工具"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Ctrl+Shift+B puts the selection in it, from any folder."
 msgstr "Ctrl+Shift+B 可从任意文件夹将选中项放入其中。"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "The basket is empty"
 msgstr "收集篮为空"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "View"
-msgstr "查看"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Cut, copy, paste, rename, delete"
-msgstr "剪切、复制、粘贴、重命名、删除"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Restore"
-msgstr "恢复"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Restore: the selection back into the folder each was deleted from"
-msgstr "恢复：将选中项放回各自被删除的文件夹"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Delete for good ({0})"
-msgstr "彻底删除（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace/commands.rs
-msgid "Empty the Recycle Bin"
-msgstr "清空回收站"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Empty the Recycle Bin: everything in it, on every drive, deleted for good "
-"(Windows asks first)"
-msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（Windows 会先询问）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "New folder ({0})"
-msgstr "新建文件夹（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"New: a folder, a text document, or a kind of file your apps make (a Word "
-"document, a zip…)"
-msgstr "新建：文件夹、文本文档，或你的应用创建的文件类型（Word 文档、zip…）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Extract all"
-msgstr "全部解压"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Extract all: everything into a folder next to the archive"
-msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Tools: File X-Ray, recent changes"
-msgstr "工具：文件 X-Ray、最近更改"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Cut ({0})"
-msgstr "剪切（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Copy ({0}): extracted, to paste anywhere"
-msgstr "复制（{0}）：已解出，可粘贴到任意位置"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Copy ({0})"
-msgstr "复制（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Rename {n} items ({0})"
-msgstr "重命名 {n} 个项目（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Rename ({0}) · {1} renames many"
-msgstr "重命名（{0}）· {1} 重命名多个"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Delete ({0}) · {1} deletes permanently"
-msgstr "删除（{0}）· {1} 彻底删除"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/compare_bar/mod.rs
-msgid "Compare “{a}” and “{b}” ({0})"
-msgstr "比较“{a}”和“{b}”（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Basket {n} · {size}"
-msgstr "收集篮 {n} · {size}"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Basket {n}"
-msgstr "收集篮 {n}"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Basket: {n} gathered from any folder: open its drawer ({0}), or right-click "
-"for its menu"
-msgstr "收集篮：已从任意文件夹收集 {n} 项：打开其抽屉（{0}），或右键打开其菜单"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Paste ({0})"
-msgstr "粘贴（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/pane_head/mod.rs
-#: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/status_bar/summary.rs
-msgid "No access"
-msgstr "无访问权限"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Windows keeps this folder closed to your account: nothing in it can be "
-"opened or changed here. Get access from the folder itself, or its "
-"right-click menu."
-msgstr "Windows 对你的账户关闭了此文件夹：此处无法打开或更改其中任何内容。请从文件夹本身或其右键菜单获取访问权限。"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Read-only archive"
-msgstr "只读压缩包"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or "
-"drag items to get them out; to change what's in the archive, copy it out "
-"first."
-msgstr "Glint 以只读方式打开压缩包。复制（Ctrl+C）、复制到另一窗格或拖动项目将其取出；要更改压缩包中的内容，请先将其复制出来。"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Tile size: {size} (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"
-msgstr "磁贴大小：{size}（网格中 Ctrl+滚轮、Ctrl+= 和 Ctrl+-）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "List ({0})"
-msgstr "列表（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Grid, with thumbnails ({0})"
-msgstr "带缩略图的网格（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Columns: the folder above, this one, and what's in the focused one ({0})"
-msgstr "分栏：上级文件夹、此文件夹，以及焦点文件夹中的内容（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Disk usage: a map of what fills this folder, from the instant search index "
-"when it has it, otherwise measured with pdu"
-msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜索索引有数据时取自索引，否则用 pdu 测量"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/components/pane_bars/mod.rs
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/startup.rs
-msgid "Stop"
-msgstr "停止"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Stop calculating"
-msgstr "停止计算"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Size every folder here: from the instant search index when it has them, "
-"otherwise measured with pdu"
-msgstr "测量此处每个文件夹的大小：即时搜索索引有数据时取自索引，否则用 pdu 测量"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Show hidden items ({0})"
-msgstr "显示隐藏项目（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Flat view: every file in this folder and its subfolders as one list ({0})"
-msgstr "平铺视图：此文件夹及其子文件夹中的每个文件合并为一个列表（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Preview pane ({0})"
-msgstr "预览窗格（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Dual pane: two folders side by side ({0})"
-msgstr "双窗格：两个文件夹并排（{0}）"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Compare panes: highlight differences between both panes ({0})"
-msgstr "比较窗格：高亮两个窗格之间的差异（{0}）"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"View: list or grid, hidden items, preview pane, dual pane, compare panes"
-msgstr "查看：列表或网格、隐藏项目、预览窗格、双窗格、比较窗格"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "View: hidden items, preview pane, dual pane, compare panes"
-msgstr "查看：隐藏项目、预览窗格、双窗格、比较窗格"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Command palette ({0})"
-msgstr "命令面板（{0}）"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/palette/mod.rs
