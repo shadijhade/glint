@@ -1,0 +1,881 @@
+//! The bar's pieces: its two sides, the chips, the folder's work button, and the lines they say.
+
+use super::*;
+
+impl StatusBar {
+    /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at
+    /// most `sentence::MOST` entries, in memory.
+    pub(super) fn deep(&self, cx: &App) -> sentence::Deep {
+        let Some(aware) = crate::aware::try_shared(cx) else {
+            return sentence::Deep::default();
+        };
+        let aware = aware.read(cx);
+        sentence::deep_with(&self.selected, &|entry| aware.probed(entry).cloned(), aware.copied())
+    }
+
+    /// What the dock's end has to say about the folder shown, if anything.
+    pub(super) fn insight(&self, cx: &App) -> Option<Insight> {
+        let aware = crate::aware::try_shared(cx)?.read(cx);
+        let folder = self.folder.as_str();
+        chips::insight(
+            folder,
+            aware.changing(folder),
+            aware.pulse(folder),
+            self.explorer.read(cx).drives(),
+        )
+    }
+
+    /// Copy paths, for several selected items.
+    fn copy_paths_button(t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        Button::new("status-bar-copy-paths")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(t.foreground.opacity(0.06))
+                    .foreground(t.foreground.opacity(0.85))
+                    .hover(t.accent)
+                    .active(t.accent),
+            )
+            .compact()
+            .tooltip(t!("Copy selected paths (Ctrl+Shift+C)"))
+            .accessibility_label(t!("Copy paths"))
+            .on_click(cx.listener(|this, _, window, cx| this.copy_paths(window, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .text_size(theme::size::XXS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon(IconName::ClipboardCopy).size_3())
+                    .child(t!("Copy paths")),
+            )
+    }
+
+    /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
+    /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
+    /// size and the files inside roll from, once they are known.
+    pub(super) fn left(
+        s: &Summary,
+        deep: &sentence::Deep,
+        rolls: Rolls,
+        wide: Wide,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        // Beside the island, with little room, the words start at the selection.
+        let brief = wide.docked && !wide.reaches(Room::Large) && s.selected > 0;
+        let text: SharedString = if s.this_pc {
+            drives(s.drives)
+        } else if brief {
+            sentence::words(&sentence::pieces_in(s, deep, true))
+        } else {
+            sentence::counts_deep(s, deep)
+        };
+        // Numbers still growing, or just changed, are drawn rolling: a row of pieces. Else it is one text.
+        let moved = |roll: Option<(u64, u64)>| roll.is_some_and(|(from, to)| from != to);
+        let rolling = !s.this_pc && deep.bytes.is_some() && (!deep.done || moved(rolls.0) || moved(rolls.1));
+        let words: AnyElement = if rolling {
+            Self::rolling_words(s, deep, rolls, brief, cx)
+        } else if brief {
+            // Little room: what is selected on one line, what is known of it under it.
+            let pieces = sentence::pieces_in(s, deep, true);
+            let head = sentence::words(pieces.get(..1).unwrap_or(&[]));
+            let rest = sentence::words(pieces.get(1..).unwrap_or(&[]));
+            two_lines(
+                div().truncate().child(head).into_any_element(),
+                (!rest.is_empty()).then(|| div().truncate().child(rest).into_any_element()),
+            )
+        } else {
+            div().truncate().child(text.clone()).into_any_element()
+        };
+        // An archive's items, a remote's, a closed folder's and the Recycle Bin's aren't files to look into or
+        // rename here.
+        let writable = s.rights.writable && !s.this_pc;
+        let xray = (writable && s.selected == 1 && s.selected_files == 1 && wide.reaches(Room::Medium)).then(|| {
+            Self::tinted(
+                "status-bar-xray",
+                IconName::FingerprintPattern,
+                t!("X-Ray"),
+                t!("File X-Ray"),
+                true,
+                t,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.xray(window, cx)))
+        });
+        let rename = (writable && s.selected > 1 && wide.reaches(Room::Medium) && !wide.docked).then(|| {
+            Self::tinted(
+                "status-bar-rename",
+                IconName::PenLine,
+                t!("Rename"),
+                t!("Rename the selected items (F2)"),
+                true,
+                t,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.rename(window, cx)))
+        });
+        let zip = (writable && s.selected > 1 && wide.reaches(Room::Large) && !wide.docked).then(|| {
+            Self::tinted(
+                "status-bar-zip",
+                IconName::FileArchive,
+                t!("Zip"),
+                t!("Compress the selected items to a .zip archive"),
+                false,
+                t,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.zip(window, cx)))
+        });
+        let copy = (!s.this_pc && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.docked)
+            .then(|| Self::copy_paths_button(t, cx));
+        row_start()
+            .flex_none()
+            .items_center()
+            .gap(space(1.5))
+            .whitespace_nowrap()
+            .child(
+                div()
+                    .id("status-counts")
+                    .role(Role::Status)
+                    .aria_label(text.clone())
+                    .test_support()
+                    // Words longer than the room beside the island end in an ellipsis.
+                    .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())
+                    // No room for a word: none is drawn (a screen reader is still told).
+                    .children(wide.words.then_some(words)),
+            )
+            .children(xray)
+            .children(rename)
+            .children(zip)
+            .children(copy)
+    }
+
+    /// The work on the right: instant search's state and progress, and how the folder was read and shown. Gone in a
+    /// very narrow window (This PC's drives and index stay).
+    pub(super) fn right(
+        &self,
+        s: &Summary,
+        insight: Option<Insight>,
+        wide: Wide,
+        thumbs: Option<&Thumbs>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        // Beside the island the end folds as the island does, words first, down to a picture; alone, the bar
+        // drops its end in a very narrow window.
+        let fits = if wide.docked {
+            wide.words
+        } else {
+            wide.reaches(Room::TwoXs)
+        };
+        if !s.this_pc && !fits {
+            return None;
+        }
+        let index = self.index_info.as_ref();
+        let offer = index.is_some_and(Index::can_turn_on);
+        let scanning = index.and_then(Index::scanning);
+
+        let content: AnyElement = if s.this_pc {
+            // This PC says what instant search is doing, or offers to turn it on.
+            row_start()
+                .items_center()
+                .gap(space(1.))
+                .children(offer.then(|| self.turn_on_button(t, cx)))
+                .children(scanning.filter(|_| !offer).map(|v| indexing_line(v, t)))
+                .into_any_element()
+        } else if let Some(find) = &s.find {
+            // A search: its engine and what it found; instant search's button when the search used `fd`.
+            let fd_offer = offer && find.engine == Some(explorer::FindEngine::Fd);
+            row_start()
+                .items_center()
+                .gap(space(1.))
+                .children(
+                    wide.reaches(Room::Medium)
+                        .then(|| scanning.map(|v| indexing_line(v, t)))
+                        .flatten(),
+                )
+                .children(find.running.then(|| spinner(t)))
+                .child(div().child(summary::search_text(find)))
+                .children(thumbs.and_then(|th| thumbs_piece(th, wide, t)))
+                .children((fd_offer && wide.reaches(Room::Large)).then(|| self.turn_on_button(t, cx)))
+                .into_any_element()
+        } else if let Some(line) = self.usage_line(cx) {
+            // The tab shows its disk usage map: how it was mapped, instead of how the folder was read.
+            line.element(cx)
+        } else if s.has_listing {
+            // The folder's work, with its details one click away (the popover).
+            let work = Work::of(s);
+            self.work_button(&work, wide, scanning, thumbs, t, cx)
+        } else {
+            row_start()
+                .items_center()
+                .gap(space(1.))
+                .children(
+                    wide.reaches(Room::Medium)
+                        .then(|| scanning.map(|v| indexing_line(v, t)))
+                        .flatten(),
+                )
+                .into_any_element()
+        };
+
+        // What is happening to the folder, before the work line, where there is room for it.
+        let room = if !wide.docked || wide.reaches(Room::Medium) {
+            ChipRoom::Whole
+        } else if wide.reaches(Room::TwoXs) {
+            ChipRoom::Short
+        } else {
+            ChipRoom::Picture
+        };
+        let chip = insight
+            .filter(|_| !s.this_pc && s.find.is_none())
+            .map(|insight| self.insight_chip(&insight, room, t, cx));
+        // The list is not sorting itself while the folder changes; the chip says so and ends it.
+        let frozen = s
+            .tab
+            .and_then(|tab| self.explorer.read(cx).frozen_info(tab))
+            .filter(|_| !s.this_pc && s.find.is_none())
+            .map(|info| self.frozen_chip(info, room, t, cx));
+        Some(
+            row_start()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .justify_end()
+                .items_center()
+                .gap(space(1.5))
+                .whitespace_nowrap()
+                // With little room the chip stands in for how the folder was read: what is happening now
+                // matters more than how long the listing took.
+                .children(((chip.is_none() && frozen.is_none()) || wide.reaches(Room::Large)).then_some(content))
+                .children(frozen)
+                .children(chip)
+                .into_any_element(),
+        )
+    }
+
+    /// The selection's words as pieces, the size and the files inside rolling to their new numbers.
+    fn rolling_words(s: &Summary, deep: &sentence::Deep, rolls: Rolls, brief: bool, cx: &App) -> AnyElement {
+        let mut row = row_start().items_center().gap(space(1.));
+        // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
+        let mut head: Option<AnyElement> = None;
+        for (i, piece) in sentence::pieces_in(s, deep, brief).into_iter().enumerate() {
+            if brief
+                && i == 0
+                && let sentence::Piece::Text(text) = piece
+            {
+                head = Some(div().child(text).into_any_element());
+                continue;
+            }
+            if i > usize::from(head.is_some()) {
+                row = row.child(div().child("·"));
+            }
+            row = row.child(match piece {
+                sentence::Piece::Text(text) => div().child(text).into_any_element(),
+                sentence::Piece::Size(bytes) => {
+                    match rolls.0.filter(|(_, to)| *to == bytes && deep.bytes == Some(bytes)) {
+                        Some((from, to)) => viz::roll("status-size", from, to, |value| format_size(value).into(), cx),
+                        None => div().child(format_size(bytes)).into_any_element(),
+                    }
+                }
+                sentence::Piece::Inside(files) => match rolls.1.filter(|(_, to)| *to == files) {
+                    Some((from, to)) => viz::roll("status-inside", from, to, sentence::inside_words, cx),
+                    None => div().child(sentence::inside_words(files)).into_any_element(),
+                },
+            });
+        }
+        match head {
+            Some(head) => two_lines(head, Some(row.into_any_element())),
+            None => row.into_any_element(),
+        }
+    }
+
+    /// The pill at the dock's end that says what is happening to the folder, or that its drive is nearly full.
+    /// Pressing it (or Enter or Space on it) tells the window. Beside the island with little room it says it in
+    /// fewer words and its line is shorter, and with less still it is its picture alone; what a screen reader
+    /// calls it is the same.
+    fn insight_chip(&self, insight: &Insight, room: ChipRoom, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let tight = room != ChipRoom::Whole;
+        let short = match insight {
+            Insight::Changing(_) => t!("Changing"),
+            Insight::NearlyFull(drive) => t!("{drive} nearly full", drive = drive),
+        };
+        let (words, tip, color, fill, hover, mark) = match insight {
+            Insight::Changing(pulse) => (
+                t!("Changing now"),
+                t!("Files in this folder are changing. Press to see what."),
+                t.foreground,
+                t.accent,
+                t.pressed,
+                viz::spark(pulse, t.primary)
+                    .flex_none()
+                    .when(tight, |spark| spark.w(px(28.)))
+                    .into_any_element(),
+            ),
+            Insight::NearlyFull(drive) => (
+                t!("{drive} is nearly full", drive = drive),
+                t!("See what takes the space"),
+                t.warning,
+                t.warning.opacity(0.13),
+                t.warning.opacity(0.22),
+                icon(IconName::HardDrive).size_3().flex_none().into_any_element(),
+            ),
+        };
+        let pressed = insight.clone();
+        let keyed = insight.clone();
+        // "Changing now" opens the list of what is being written; the other chip tells the window.
+        let changing = matches!(insight, Insight::Changing(_));
+        div()
+            .id("status-insight")
+            .role(Role::Button)
+            .aria_label(words.clone())
+            .test_support()
+            .track_focus(&self.insight_focus)
+            .focus(|style| style.bg(t.ring))
+            .flex_none()
+            .h(px(22.))
+            .px(if room == ChipRoom::Picture {
+                space(1.5)
+            } else {
+                space(2.5)
+            })
+            .rounded_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(space(1.5))
+            .text_size(theme::size::XXS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(color)
+            .bg(fill)
+            .hover(move |style| style.bg(hover))
+            .cursor_pointer()
+            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if changing {
+                    this.toggle_activity(Some(event.position()), window, cx);
+                } else {
+                    cx.emit(StatusBarEvent::Insight(pressed.clone()));
+                }
+            }))
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    if changing {
+                        this.toggle_activity(None, window, cx);
+                    } else {
+                        cx.emit(StatusBarEvent::Insight(keyed.clone()));
+                    }
+                    cx.stop_propagation();
+                }
+            }))
+            .child(mark)
+            .children(match room {
+                ChipRoom::Whole => Some(words),
+                ChipRoom::Short => Some(short),
+                ChipRoom::Picture => None,
+            })
+            .into_any_element()
+    }
+
+    /// The pill that says the folder's list is frozen ("Order frozen · 3 new"). Pressing it (or Enter or Space)
+    /// lets the list sort again, once.
+    fn frozen_chip(
+        &self,
+        info: crate::explorer::FrozenInfo,
+        room: ChipRoom,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let words = if info.arrived > 0 {
+            t!("Order frozen · {count} new", count = info.arrived)
+        } else {
+            t!("Order frozen")
+        };
+        let short = if info.arrived > 0 {
+            t!("Frozen · {count} new", count = info.arrived)
+        } else {
+            t!("Frozen")
+        };
+        let tip = t!("The list keeps its order while the folder changes. Press to sort it again.");
+        div()
+            .id("status-frozen")
+            .role(Role::Button)
+            .aria_label(words.clone())
+            .aria_description(tip.clone())
+            .test_support()
+            .track_focus(&self.frozen_focus)
+            .focus(|style| style.bg(t.ring))
+            .flex_none()
+            .h(px(22.))
+            .px(if room == ChipRoom::Picture {
+                space(1.5)
+            } else {
+                space(2.5)
+            })
+            .rounded_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(space(1.5))
+            .text_size(theme::size::XXS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(t.primary)
+            .bg(tint(t.primary, 0.12))
+            .hover(|style| style.bg(tint(t.primary, 0.22)))
+            .cursor_pointer()
+            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .on_click(cx.listener(|this, _, _, cx| this.unfreeze(cx)))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    this.unfreeze(cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .child(icon(IconName::Lock).size_3().flex_none())
+            .children(match room {
+                ChipRoom::Whole => Some(words),
+                ChipRoom::Short => Some(short),
+                ChipRoom::Picture => None,
+            })
+            .into_any_element()
+    }
+
+    /// The "Order frozen" chip was pressed: the active tab's list sorts again.
+    fn unfreeze(&mut self, cx: &mut Context<Self>) {
+        self.explorer
+            .update(cx, |explorer, cx| explorer.set_frozen(None, false, cx));
+        cx.notify();
+    }
+
+    /// How the active tab's disk usage map was made ("index · mapped 12 GB in 3.2 ms"), while the tab shows it.
+    fn usage_line(&self, cx: &App) -> Option<crate::components::disk_usage::StatusLine> {
+        let tab = self.explorer.read(cx).active_tab_id();
+        if !crate::components::disk_usage::shows(cx, tab) {
+            return None;
+        }
+        crate::components::disk_usage::status(cx, tab)
+    }
+
+    /// The button that opens the folder's details, holding the index's progress and the work line.
+    fn work_button(
+        &self,
+        work: &Work,
+        wide: Wide,
+        scanning: Option<&Volume>,
+        thumbs: Option<&Thumbs>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (title, pieces): (Option<SharedString>, AnyElement) = match work {
+            Work::Archive { lead, shown, title } => (
+                Some(title.clone()),
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .child(icon(IconName::FileArchive).size_3().text_color(t.warning).flex_none())
+                    .children(
+                        wide.reaches(Room::Large)
+                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                    )
+                    .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
+                    .into_any_element(),
+            ),
+            Work::Index { lead, shown, title } => (
+                Some(title.clone()),
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .child(icon(IconName::FolderLock).size_3().text_color(t.warning).flex_none())
+                    .children(
+                        wide.reaches(Room::Large)
+                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                    )
+                    .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
+                    .into_any_element(),
+            ),
+            Work::Disk {
+                lead,
+                shown,
+                sized,
+                title,
+            } => {
+                // From the xl width on: how the folder sizes were measured.
+                let sized = sized
+                    .as_ref()
+                    .filter(|_| wide.reaches(Room::ExtraLarge))
+                    .map(Self::sized_piece);
+                (
+                    Some(title.clone()),
+                    row_start()
+                        .items_center()
+                        .gap(space(1.))
+                        .child(icon(IconName::Zap).size_3().flex_none())
+                        // "عُرض خلال 77 ms" as its own right-to-left line, or its time lands first.
+                        .children(
+                            wide.reaches(Room::Large)
+                                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+                        )
+                        .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
+                        .children(sized)
+                        .into_any_element(),
+                )
+            }
+            // Nothing to say about the folder yet: the button still opens the popover, with its breakdown.
+            Work::Nothing | Work::Search { .. } => (None, div().into_any_element()),
+        };
+        // How the folder was read fades in after each navigation and then rests.
+        let pieces = if cx.reduce_motion() {
+            pieces
+        } else {
+            div()
+                .child(pieces)
+                .with_animation(
+                    ("status-work", glint_model::num::usize_from_u64(self.arrived)),
+                    Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
+                    Styled::opacity,
+                )
+                .into_any_element()
+        };
+        let trigger = Button::new("status-bar-details")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(t.accent.opacity(0.))
+                    .foreground(t.muted_foreground)
+                    .hover(t.accent)
+                    .active(t.accent),
+            )
+            .compact()
+            // The popover is the one named "What's in this folder"; the button that opens it says what it is.
+            .accessibility_label(t!("Folder details"))
+            .on_click(
+                cx.listener(|this, event: &ClickEvent, window, cx| this.toggle_details(event.position(), window, cx)),
+            )
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .min_w_0()
+                    .overflow_hidden()
+                    // The bar's own letters, not the kit's button's: both ends of the dock read as one line.
+                    .text_size(theme::size::XS)
+                    .children(
+                        wide.reaches(Room::Medium)
+                            .then(|| scanning.map(|v| indexing_line(v, t)))
+                            .flatten(),
+                    )
+                    .child(pieces)
+                    .children(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+            );
+        let trigger = match title {
+            Some(title) => trigger.tooltip(title),
+            None => trigger,
+        };
+        trigger.into_any_element()
+    }
+
+    /// "· index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
+    fn sized_piece(sized: &SharedString) -> AnyElement {
+        div()
+            .id("status-sized")
+            .role(Role::Status)
+            .aria_label(sized.clone())
+            .test_support()
+            .child(format!("· {sized}"))
+            .into_any_element()
+    }
+
+    /// Instant search's button: turns it on.
+    fn turn_on_button(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let label = if self.enabling {
+            t!("Turning on instant search…")
+        } else {
+            t!("Turn on instant search")
+        };
+        Button::new("status-bar-turn-on")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(tint(t.primary, 0.1))
+                    .foreground(t.primary)
+                    .hover(tint(t.primary, 0.2))
+                    .active(tint(t.primary, 0.2)),
+            )
+            .compact()
+            .disabled(self.enabling)
+            .tooltip(t!(
+                "Find files on every drive in milliseconds (Windows asks for administrator approval)"
+            ))
+            .accessibility_label(label.clone())
+            .on_click(cx.listener(|this, _, window, cx| this.turn_on(window, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.))
+                    .text_size(theme::size::XXS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon(IconName::Zap).size_3())
+                    .child(label),
+            )
+            .into_any_element()
+    }
+
+    /// The folder's make-up as one bar of its kinds, each a click that filters to it.
+    fn spectrum_bar(&self, s: &Summary, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let total: usize = s.spectrum.iter().map(|c| c.count).sum::<usize>().max(1);
+
+        // Built now, not lazily: the segments and the chips both need `cx`.
+        let segments: Vec<AnyElement> = s
+            .spectrum
+            .iter()
+            .enumerate()
+            .map(|(i, category)| {
+                let color = theme::hsl(
+                    glint_model::num::nearest_f32(category.group.hue),
+                    glint_model::num::nearest_f32(category.group.sat),
+                    52.,
+                );
+                let clickable = !category.query.is_empty();
+                let query = category.query.clone();
+                let fraction =
+                    (glint_model::num::nearest_f32(category.count) / glint_model::num::nearest_f32(total)).max(0.04);
+                let title = segment_title(category);
+                let segment = div()
+                    .id(("status-segment", i))
+                    .h_full()
+                    .flex_none()
+                    .w(gpui_kit::relative(fraction))
+                    .bg(color)
+                    .tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx));
+                if clickable {
+                    // Enter and Space act as the click, so the segment is a tab stop with its own focus.
+                    let key_query = query.clone();
+                    let mut segment = segment
+                        .cursor_pointer()
+                        .hover(|style| style.opacity(0.8))
+                        .role(Role::Button)
+                        .aria_label(segment_title(category))
+                        .test_support()
+                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(&query, cx)))
+                        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                            if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                                this.toggle_category(&key_query, cx);
+                                cx.stop_propagation();
+                            }
+                        }));
+                    if let Some(focus) = self.segment_focus.get(i) {
+                        segment = segment.track_focus(focus).focus(|style| style.bg(t.ring));
+                    }
+                    segment.into_any_element()
+                } else {
+                    segment.into_any_element()
+                }
+            })
+            .collect();
+        row_start()
+            .h(space(2.))
+            .w_full()
+            .gap(space(0.5))
+            .rounded_full()
+            .overflow_hidden()
+            .bg(t.muted)
+            .children(segments)
+    }
+
+    /// The button that takes the kind filter off.
+    fn show_everything_button(t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        Button::new("status-show-everything")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(tint(t.primary, 0.12))
+                    .foreground(t.primary)
+                    .hover(tint(t.primary, 0.2))
+                    .active(tint(t.primary, 0.2)),
+            )
+            .compact()
+            .w_full()
+            .accessibility_label(t!("Show everything again"))
+            .on_click(cx.listener(|this, _, _, cx| this.show_everything(cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .justify_center()
+                    .gap(space(1.5))
+                    .text_size(theme::size::XXS)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon(IconName::ListFilter).size_3())
+                    .child(t!("Show everything again")),
+            )
+    }
+
+    /// "What's in this folder": the breakdown by kind, filter chips, and how long showing the folder took. It opens
+    /// above the bar, at the end edge.
+    pub(super) fn details(
+        &self,
+        s: &Summary,
+        thumbs: Option<&Thumbs>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let bar = self.spectrum_bar(s, t, cx);
+
+        let chips: Vec<AnyElement> = s
+            .spectrum
+            .iter()
+            .take(CHIPS)
+            .enumerate()
+            .map(|(i, category)| Self::chip(i, category, &s.filter, t, cx))
+            .collect();
+
+        let show_all = (!s.filter.is_empty()).then(|| Self::show_everything_button(t, cx));
+
+        // Folder read, on screen and folder sizes, then the thumbnails.
+        let timing = timing_block(s, thumbs, t);
+
+        let header = row_start()
+            .justify_between()
+            .items_center()
+            .gap(space(2.))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.popover_foreground)
+                    .child(t!("What's in this folder")),
+            )
+            .child(
+                div()
+                    .text_size(theme::size::XXS)
+                    .text_color(t.muted_foreground)
+                    .child(items(s.listing_entries)),
+            );
+
+        let panel = col()
+            .id("status-details")
+            .role(Role::Group)
+            .aria_label(t!("What's in this folder"))
+            .test_support()
+            .track_focus(&self.details_focus)
+            .absolute()
+            .bottom_full()
+            .mb(space(2.))
+            .w(space(80.))
+            .p(space(3.))
+            .gap(space(2.))
+            .text_size(theme::size::XS)
+            .rounded(theme::size::RADIUS_LG)
+            .border_1()
+            .border_color(t.border)
+            .bg(t.popover)
+            .text_color(t.popover_foreground)
+            .shadow_lg()
+            .occlude()
+            .when(i18n::is_rtl(), Styled::left_0)
+            .when(!i18n::is_rtl(), Styled::right_0)
+            .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                this.dismissed_at = Some(event.position);
+                this.details_open = false;
+                cx.notify();
+            }))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    this.details_open = false;
+                    cx.notify();
+                }
+            }))
+            .child(header)
+            .when(!s.spectrum.is_empty(), |this| {
+                this.child(bar)
+                    .child(row_start().flex_wrap().gap(space(1.)).children(chips))
+            })
+            .children(show_all)
+            .children(timing);
+        panel.into_any_element()
+    }
+
+    /// A kind's chip in the popover: its color, name and count; clicking it filters the folder to that kind.
+    fn chip(i: usize, category: &Category, filter: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let active = chip_active(category, filter);
+        let color = theme::hsl(
+            glint_model::num::nearest_f32(category.group.hue),
+            glint_model::num::nearest_f32(category.group.sat),
+            52.,
+        );
+        let title = chip_title(category);
+        let query = category.query.clone();
+        Button::new(("status-chip", i))
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(if active {
+                        tint(t.primary, 0.15)
+                    } else {
+                        t.accent.opacity(0.)
+                    })
+                    .foreground(if active { t.primary } else { t.muted_foreground })
+                    .hover(t.accent)
+                    .active(t.accent),
+            )
+            .compact()
+            .disabled(category.query.is_empty())
+            .tooltip(title.clone())
+            .accessibility_label(title)
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(&query, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.5))
+                    .text_size(theme::size::XXS)
+                    .child(div().size_2().flex_none().rounded_full().bg(color))
+                    .child(t!(category.group.name))
+                    .child(
+                        div()
+                            .opacity(0.75)
+                            .child(glint_model::format::format_count(category.count)),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// A spinner drawn in the primary color, for work that is running.
+fn spinner(t: &theme::Tokens) -> AnyElement {
+    Spinner::new().color(t.primary).into_any_element()
+}
+
+/// The thumbnails' line in the folder's work button: "· 12 thumbnails in 3.2 ms", with its title on hover, or
+/// "· 5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
+fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement> {
+    if !wide.reaches(Room::Large) {
+        return None;
+    }
+    let line = thumbs_line(th);
+    let row = row_start()
+        .id("status-thumbnails")
+        .role(Role::Status)
+        .aria_label(line.clone())
+        .test_support()
+        .items_center()
+        .gap(space(1.))
+        .flex_none()
+        .child(div().child("·"));
+    let row = if th.pending {
+        row.child(spinner(t)).child(div().child(line))
+    } else {
+        let title = thumbs_title(th);
+        row.tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx))
+            .child(div().child(line))
+    };
+    Some(row.into_any_element())
+}
+
+/// "Indexing C: 45%…" with a spinner, while the service reads a drive.
+fn indexing_line(volume: &Volume, t: &theme::Tokens) -> AnyElement {
+    let text = indexing_text(volume);
+    row_start()
+        .id("status-indexing")
+        .role(Role::Status)
+        .aria_label(text.clone())
+        .test_support()
+        .items_center()
+        .gap(space(1.))
+        .flex_none()
+        .child(spinner(t))
+        .child(div().child(text))
+        .into_any_element()
+}

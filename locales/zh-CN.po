@@ -1129,7 +1129,7 @@ msgstr "比较"
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Zip"
 msgstr "压缩"
 
@@ -1548,7 +1548,7 @@ msgstr "重命名 {n} 个项目"
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Rename"
 msgstr "重命名"
 
@@ -1584,7 +1584,7 @@ msgstr "检查"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr "文件 X-Ray"
 
@@ -2204,7 +2204,7 @@ msgid "What grew comes from instant search's daily marks."
 msgstr "增长内容来自即时搜索的每日记录。"
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Turn on instant search"
@@ -3333,7 +3333,7 @@ msgid "Rename {n} items…"
 msgstr "重命名 {n} 个项目…"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Copy paths"
 msgstr "复制路径"
 
@@ -6889,7 +6889,7 @@ msgid "{count} files being written"
 msgstr "正在写入 {count} 个文件"
 
 #: crates/glint-ui/src/components/status_bar/activity.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Changing now"
 msgstr "正在更改"
 
@@ -6935,82 +6935,82 @@ msgstr "正在索引 {volume}…"
 msgid "Status bar"
 msgstr "状态栏"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "复制选中的路径（Ctrl+Shift+C）"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "X-Ray"
 msgstr "X-Ray"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Rename the selected items (F2)"
 msgstr "重命名选中的项目（F2）"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Compress the selected items to a .zip archive"
 msgstr "将选中项压缩为 .zip 压缩包"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "正在更改"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"
 msgstr "{drive} 即将写满"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Files in this folder are changing. Press to see what."
 msgstr "此文件夹中的文件正在变化。按下查看详情。"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"
 msgstr "{drive} 即将写满"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "See what takes the space"
 msgstr "查看占用空间的内容"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Order frozen · {count} new"
 msgstr "顺序已冻结 · {count} 个新增"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Order frozen"
 msgstr "顺序已冻结"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Frozen · {count} new"
 msgstr "已冻结 · {count} 个新增"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Frozen"
 msgstr "已冻结"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid ""
 "The list keeps its order while the folder changes. Press to sort it again."
 msgstr "文件夹变化时列表保持顺序。按下重新排序。"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Folder details"
 msgstr "文件夹详情"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Turning on instant search…"
 msgstr "正在开启即时搜索…"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid ""
 "Find files on every drive in milliseconds (Windows asks for administrator "
 "approval)"
 msgstr "在毫秒级查找每个驱动器上的文件（Windows 会请求管理员批准）"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "再次显示全部"
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "What's in this folder"
 msgstr "此文件夹中的内容"
 

@@ -1128,7 +1128,7 @@ msgstr ""
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Zip"
 msgstr ""
 
@@ -1547,7 +1547,7 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Rename"
 msgstr ""
 
@@ -1583,7 +1583,7 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr ""
 
@@ -2203,7 +2203,7 @@ msgid "What grew comes from instant search's daily marks."
 msgstr ""
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Turn on instant search"
@@ -3325,7 +3325,7 @@ msgid "Rename {n} items…"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Copy paths"
 msgstr ""
 
@@ -6872,7 +6872,7 @@ msgid "{count} files being written"
 msgstr ""
 
 #: crates/glint-ui/src/components/status_bar/activity.rs
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Changing now"
 msgstr ""
 
@@ -6918,82 +6918,82 @@ msgstr ""
 msgid "Status bar"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "X-Ray"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Rename the selected items (F2)"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Compress the selected items to a .zip archive"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Files in this folder are changing. Press to see what."
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "See what takes the space"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Order frozen · {count} new"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Order frozen"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Frozen · {count} new"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Frozen"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid ""
 "The list keeps its order while the folder changes. Press to sort it again."
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Folder details"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Turning on instant search…"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid ""
 "Find files on every drive in milliseconds (Windows asks for administrator "
 "approval)"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr ""
 
-#: crates/glint-ui/src/components/status_bar/mod.rs
+#: crates/glint-ui/src/components/status_bar/pieces.rs
 msgid "What's in this folder"
 msgstr ""
 
