@@ -7,18 +7,13 @@ use crate::platform::window_state::ProgressState;
 use crate::t;
 use glint_core::queue::{JobKind, JobState, JobView};
 use glint_model::format::{format_count, format_size, plural};
-use glint_model::num::saturating_u64;
+use glint_model::num::{saturating_u64, usize_from_u64};
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::SharedString;
 
 /// `finished(job)`: done, cancelled or failed.
 pub fn finished(job: &JobView) -> bool {
     job.state.finished()
-}
-
-/// A count of files as the `usize` the formatters take (a count can't really pass `usize`).
-pub fn count(n: u64) -> usize {
-    usize::try_from(n).unwrap_or(usize::MAX)
 }
 
 /// `STATES[job.state]`: the state in words.
@@ -76,7 +71,7 @@ pub fn status_line(job: &JobView) -> String {
         let mut line = t!(
             "{state}: {files} ({size})",
             state = state,
-            files = plural(count(job.files_done), "file"),
+            files = plural(usize_from_u64(job.files_done), "file"),
             size = format_size(job.bytes_done)
         )
         .to_string();
@@ -92,7 +87,7 @@ pub fn status_line(job: &JobView) -> String {
             let checked = if verified == files_done - errors || verified == files_done {
                 t!("each one checked")
             } else {
-                t!("{n} checked", n = format_count(count(job.verified)))
+                t!("{n} checked", n = format_count(usize_from_u64(job.verified)))
             };
             line = format!("{line} · {checked}");
         }
@@ -103,8 +98,8 @@ pub fn status_line(job: &JobView) -> String {
         parts.push(
             t!(
                 "{done} of {total}",
-                done = format_count(count(job.files_done)),
-                total = plural(count(job.files), "file")
+                done = format_count(usize_from_u64(job.files_done)),
+                total = plural(usize_from_u64(job.files), "file")
             )
             .to_string(),
         );

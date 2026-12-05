@@ -11,6 +11,7 @@ use glint_model::aware::{Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
+use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 
 /// What the head needs that isn't in the entries or the answers.
@@ -87,20 +88,15 @@ fn changed(entry: &FileEntry, extras: &Extras) -> Option<SharedString> {
 fn files_word(n: u64) -> SharedString {
     match n {
         1 => t!("1 file"),
-        n => t!("{n} files", n = format_count(clamp(n))),
+        n => t!("{n} files", n = format_count(usize_from_u64(n))),
     }
 }
 
 fn folders_word(n: u64) -> SharedString {
     match n {
         1 => t!("1 folder"),
-        n => t!("{n} folders", n = format_count(clamp(n))),
+        n => t!("{n} folders", n = format_count(usize_from_u64(n))),
     }
-}
-
-/// A count as the formatter takes it (a 64-bit count never overflows a 64-bit `usize`; 32-bit builds clamp).
-fn clamp(n: u64) -> usize {
-    usize::try_from(n).unwrap_or(usize::MAX)
 }
 
 fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
@@ -150,13 +146,13 @@ fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {
         if let Some(text) = probed.text.filter(|text| !text.binary) {
             parts.push(match text.lines {
                 1 => t!("1 line").to_string(),
-                n => t!("{n} lines", n = format_count(clamp(n))).to_string(),
+                n => t!("{n} lines", n = format_count(usize_from_u64(n))).to_string(),
             });
         }
         if let Some(pages) = probed.pages {
             parts.push(match pages {
                 1 => t!("1 page").to_string(),
-                n => t!("{n} pages", n = format_count(clamp(u64::from(n)))).to_string(),
+                n => t!("{n} pages", n = format_count(usize_from_u64(u64::from(n)))).to_string(),
             });
         }
     }

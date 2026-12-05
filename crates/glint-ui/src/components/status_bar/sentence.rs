@@ -11,6 +11,7 @@ use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_count, format_size};
+use glint_model::num::usize_from_u64;
 
 /// What is known about the selection beyond its count and its files' bytes.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -171,7 +172,7 @@ fn lines_words(lines: u64) -> SharedString {
     if lines == 1 {
         t!("1 line")
     } else {
-        t!("{n} lines", n = format_count(to_count(lines)))
+        t!("{n} lines", n = format_count(usize_from_u64(lines)))
     }
 }
 
@@ -180,7 +181,7 @@ fn pages_words(pages: u64) -> SharedString {
     if pages == 1 {
         t!("1 page")
     } else {
-        t!("{n} pages", n = format_count(to_count(pages)))
+        t!("{n} pages", n = format_count(usize_from_u64(pages)))
     }
 }
 
@@ -189,12 +190,8 @@ pub fn inside_words(files: u64) -> SharedString {
     if files == 1 {
         t!("1 file inside")
     } else {
-        t!("{n} files inside", n = format_count(to_count(files)))
+        t!("{n} files inside", n = format_count(usize_from_u64(files)))
     }
-}
-
-fn to_count(n: u64) -> usize {
-    usize::try_from(n).unwrap_or(usize::MAX)
 }
 
 /// One piece of the dock's start words. The numbers that can still grow are apart, so the bar can roll them.

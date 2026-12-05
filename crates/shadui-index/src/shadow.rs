@@ -53,6 +53,7 @@ pub use imp::{ListError, list, probe};
 mod imp {
     use super::{DEVICES, Snapshot, sorted};
     use crate::num;
+    use crate::proto::unix_ms;
     use crate::win::{self, wide};
     use std::os::windows::fs::MetadataExt;
     use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
@@ -75,14 +76,6 @@ mod imp {
     const STATUS_MORE_ENTRIES: NTSTATUS = NTSTATUS(0x105);
     const DIRECTORY_QUERY: u32 = 1;
     const OBJ_CASE_INSENSITIVE: OBJECT_ATTRIBUTE_FLAGS = OBJECT_ATTRIBUTE_FLAGS(0x40);
-
-    fn unix_ms(filetime: i64) -> i64 {
-        if filetime <= 0 {
-            0
-        } else {
-            (filetime - 116_444_736_000_000_000) / 10_000
-        }
-    }
 
     /// Why VSS doesn't list the shadow copies.
     #[derive(Debug, thiserror::Error)]
