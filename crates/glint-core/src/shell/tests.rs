@@ -107,8 +107,8 @@ fn draws_drag_preview_card_with_badge() {
     let icon = vec![255u8; 16 * 16 * 4];
     let mut single = vec![0u8; side * side * 4];
     let mut multi = vec![0u8; side * side * 4];
-    imp::draw_drag_card(&mut single, side, &icon, 16, 16, 1);
-    imp::draw_drag_card(&mut multi, side, &icon, 16, 16, 12);
+    imp::drag::draw_drag_card(&mut single, side, &icon, 16, 16, 1);
+    imp::drag::draw_drag_card(&mut multi, side, &icon, 16, 16, 12);
     // Center of the card is opaque/translucent; multi-item card also draws the stacked card and badge.
     assert!(single[(44 * side + 44) * 4 + 3] > 200);
     assert_ne!(single, multi);
