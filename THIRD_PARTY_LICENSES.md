@@ -551,7 +551,7 @@ The Apache License 2.0 is reproduced in full under [pdu](#pdu) above.
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [calamine](https://github.com/tafia/calamine) | 0.38.0 | Excel and OpenDocument workbooks as tables | MIT |
+| [calamine](https://github.com/tafia/calamine) | 0.39.0 | Excel and OpenDocument workbooks as tables | MIT |
 | [nom-exif](https://github.com/mindeng/nom-exif) | 3.8.0 | Photos' EXIF and videos' details | MIT |
 | [lofty](https://github.com/Serial-ATA/lofty-rs) | 0.25.5 | Songs' tags and covers | MIT or Apache-2.0 |
 | [imagesize](https://github.com/Roughsketch/imagesize) | 0.15.0 | Pictures' sizes in pixels, for width: and height: | MIT |
