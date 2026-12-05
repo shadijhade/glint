@@ -3612,6 +3612,18 @@ msgstr ""
 msgid "Couldn't open it in {name}"
 msgstr ""
 
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick renames…"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick folders…"
+msgstr ""
+
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Choose a folder…"
 msgstr ""
@@ -5503,6 +5515,42 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick renames"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"Rename as, in the item menu, renames the selected items by one of these in "
+"one press: {name} and {ext} are an item's name and extension, {n} a number "
+"and {date} its date"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick folders"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"New makes a folder named by one of these in one press: {parent} is the "
+"folder it is made in"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"{now} is the time now and {taken} when a photo was taken. A date takes a "
+"format after a colon, as in {example}: yyyy is the year, MM the month, dd "
+"the day, HH the hour, mm the minute and ss the second."
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "Quick renames and folders"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Reopen my tabs"
 msgstr ""
 
@@ -6336,7 +6384,11 @@ msgid "Add a pattern"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pattern.rs
-msgid "Add"
+msgid "Add a quick rename"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add a quick folder"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pattern.rs
@@ -6352,7 +6404,24 @@ msgid "Nothing is excluded."
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: the item menu has no Rename as."
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: New has no quick folders."
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Remove {name}"
+msgstr ""
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/shortcut.rs
@@ -6440,10 +6509,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Remove"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Remove {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
@@ -7489,6 +7554,7 @@ msgid "Journal activity, {changes}"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't rename the items"
 msgstr ""
 
@@ -7705,7 +7771,11 @@ msgid "001, 002…"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
-msgid "YYYY-MM-DD"
+msgid "Date modified, YYYY-MM-DD; with a format of your own: {example}"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Today, YYYY-MM-DD; the time now with a format of your own: {example}"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
@@ -7774,6 +7844,10 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
 msgid "rename of {what}"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
+msgid "The names are like that already"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/check_sums.rs

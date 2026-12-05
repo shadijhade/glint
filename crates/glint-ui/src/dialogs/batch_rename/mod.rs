@@ -9,6 +9,7 @@
 //! - [`BatchRenameDialog`], opened with [`open`].
 //! - [`renamed`]: a notification with an Undo button (Ctrl+Z too).
 //! - [`LastBatch`], a global the dialog's header button ("Undo last batch") reads.
+//! - [`quick`]: a saved pattern applied in one press ("Rename as"), and the names of New's saved folders.
 //!
 //! **The preview is computed here, not by core.** [`simulate`] works out every new name, and core is asked only to
 //! apply the pairs; core's `batch_rename` re-checks them (a name Windows refuses, two items landing on one name,
@@ -27,13 +28,13 @@
 mod dialog;
 mod engine;
 mod model;
+pub mod quick;
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 pub use dialog::open_with;
 pub use dialog::{BatchRenameDialog, open};
-#[cfg(test)]
 pub use engine::Item;
 #[cfg(test)]
 pub use model::Source;

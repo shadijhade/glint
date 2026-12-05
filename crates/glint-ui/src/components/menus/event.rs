@@ -5,6 +5,8 @@
 //! (Copy, Cut, Paste, Delete, Rename, Undo, Properties, Copy path) is a dispatched action instead, and navigation is
 //! done by the menus themselves.
 
+use crate::dialogs::batch_rename::Item;
+
 /// How `Compress to` packs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompressFormat {
@@ -126,6 +128,18 @@ pub enum MenuEvent {
     NewOfKind { ext: String },
     /// "Rename items in this folder…": batch rename with every row of the folder.
     BatchRenameFolder,
+    /// "Rename as" a saved pattern: the items renamed in one press, `{now}` standing for when the menu opened. The
+    /// items are the menu's own, as its rows were named by them: the folder on screen may not list them (a side
+    /// column's, the disk usage map's).
+    RenameAs {
+        items: Vec<Item>,
+        pattern: String,
+        now: i64,
+    },
+    /// One of New's quick folders: a folder of this name made in the open folder.
+    NewFolderNamed { name: String },
+    /// "Edit quick renames…" and "Edit quick folders…": Settings, at the quick names.
+    EditQuickNames,
     /// "Compress to" a format.
     Compress { paths: Vec<String>, format: CompressFormat },
     /// "Compress to > With a password…".

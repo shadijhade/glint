@@ -706,7 +706,7 @@ fn the_new_menu_lists_a_folder_a_text_document_and_the_kinds_windows_makes() {
             by_app: false,
         },
     ];
-    let nodes = menus::new_menu(&kinds);
+    let nodes = menus::new_menu(&kinds, Vec::new());
     assert_eq!(
         labels(&nodes),
         [
@@ -722,7 +722,13 @@ fn the_new_menu_lists_a_folder_a_text_document_and_the_kinds_windows_makes() {
         entry(&nodes, "Microsoft Word Document").run,
         Run::Ask(MenuEvent::NewOfKind { ext: ".docx".into() })
     );
-    assert_eq!(labels(&menus::new_menu(&[])), ["Folder", "Text document"]);
+    assert_eq!(labels(&menus::new_menu(&[], Vec::new())), ["Folder", "Text document"]);
+    // The quick folders come right after Folder.
+    let quick = crate::components::menus::quick::folder_rows(&["Backup".to_string()], "C:\\x", 0);
+    assert_eq!(
+        labels(&menus::new_menu(&[], quick)),
+        ["Folder", "Backup", "Edit quick folders…", "-", "Text document"]
+    );
 }
 
 fn folder_facts() -> Facts {
@@ -1838,7 +1844,7 @@ fn no_menu_of_the_dock_has_a_greyed_row_where_nothing_is_selected() {
         assert!(!greyed(&menus::view_menu(&f, fold)), "view at {fold}");
     }
     assert!(!greyed(&menus::edits_menu(&f)));
-    assert!(!greyed(&menus::new_menu(&[])));
+    assert!(!greyed(&menus::new_menu(&[], Vec::new())));
     // The tile sizes at either end offer only the step that exists.
     let smallest = labels(&menus::sizes_menu(TileSize::Small));
     assert!(smallest.contains(&"Larger tiles".to_string()) && !smallest.contains(&"Smaller tiles".to_string()));

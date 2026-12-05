@@ -3620,6 +3620,18 @@ msgstr "无法显示属性"
 msgid "Couldn't open it in {name}"
 msgstr "无法在 {name} 中打开它"
 
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick renames…"
+msgstr "编辑快速重命名…"
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr "重命名为"
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick folders…"
+msgstr "编辑快速文件夹…"
+
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Choose a folder…"
 msgstr "选择文件夹…"
@@ -5511,6 +5523,45 @@ msgstr "外观"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick renames"
+msgstr "快速重命名"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"Rename as, in the item menu, renames the selected items by one of these in "
+"one press: {name} and {ext} are an item's name and extension, {n} a number "
+"and {date} its date"
+msgstr ""
+"项目菜单中的“重命名为”一键按其中一个模式重命名选中的项目：{name} 和 {ext} 是项目的名称和扩展名，{n} 是编号，{date} 是其日期"
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick folders"
+msgstr "快速文件夹"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"New makes a folder named by one of these in one press: {parent} is the "
+"folder it is made in"
+msgstr "“新建”一键创建以其中一个名称命名的文件夹：{parent} 是在其中创建它的文件夹"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"{now} is the time now and {taken} when a photo was taken. A date takes a "
+"format after a colon, as in {example}: yyyy is the year, MM the month, dd "
+"the day, HH the hour, mm the minute and ss the second."
+msgstr ""
+"{now} 是当前时间，{taken} 是照片的拍摄时间。日期可在冒号后加格式，如 {example}：yyyy 为年，MM 为月，dd 为日，HH "
+"为小时，mm 为分钟，ss 为秒。"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "Quick renames and folders"
+msgstr "快速重命名和文件夹"
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Reopen my tabs"
 msgstr "重新打开我的标签页"
 
@@ -6350,8 +6401,12 @@ msgid "Add a pattern"
 msgstr "添加模式"
 
 #: crates/glint-ui/src/components/settings/pattern.rs
-msgid "Add"
-msgstr "添加"
+msgid "Add a quick rename"
+msgstr "添加快速重命名"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add a quick folder"
+msgstr "添加快速文件夹"
 
 #: crates/glint-ui/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
@@ -6366,8 +6421,25 @@ msgid "Nothing is excluded."
 msgstr "无任何排除。"
 
 #: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: the item menu has no Rename as."
+msgstr "无：项目菜单中没有“重命名为”。"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: New has no quick folders."
+msgstr "无：“新建”中没有快速文件夹。"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"
 msgstr "停止排除 {name}"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Remove {name}"
+msgstr "移除 {name}"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add"
+msgstr "添加"
 
 #: crates/glint-ui/src/components/settings/shortcut.rs
 #: crates/glint-ui/src/platform/tray.rs
@@ -6455,10 +6527,6 @@ msgstr "更新到 {version}"
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "移除"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Remove {name}"
-msgstr "移除 {name}"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Looking for them…"
@@ -7512,6 +7580,7 @@ msgid "Journal activity, {changes}"
 msgstr "日志活动，{changes}"
 
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't rename the items"
 msgstr "无法重命名项目"
 
@@ -7728,8 +7797,12 @@ msgid "001, 002…"
 msgstr "001, 002…"
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
-msgid "YYYY-MM-DD"
-msgstr "YYYY-MM-DD"
+msgid "Date modified, YYYY-MM-DD; with a format of your own: {example}"
+msgstr "修改日期，YYYY-MM-DD；使用自定义格式：{example}"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Today, YYYY-MM-DD; the time now with a format of your own: {example}"
+msgstr "今天，YYYY-MM-DD；以自定义格式表示的当前时间：{example}"
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
 msgid "Folder name"
@@ -7798,6 +7871,10 @@ msgstr "用时 {ms} 毫秒重命名了 {what}"
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
 msgid "rename of {what}"
 msgstr "{what} 的重命名"
+
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
+msgid "The names are like that already"
+msgstr "名称已经是这样了"
 
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
@@ -10215,6 +10292,9 @@ msgstr "打开 {count} 个文件？"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "打开 {count}"
+
+#~ msgid "YYYY-MM-DD"
+#~ msgstr "YYYY-MM-DD"
 
 #~ msgid "Needs Windows and NTFS drives."
 #~ msgstr "需要 Windows 和 NTFS 驱动器。"

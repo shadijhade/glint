@@ -1,5 +1,5 @@
-//! An add-a-pattern box with removable chips, for the folders and patterns searches skip. It edits one of the two lists
-//! in the settings and keeps only the text being typed.
+//! An add-a-pattern box with removable chips, for the folders and patterns searches skip and for the quick renames and
+//! folders. It edits one of those lists in the settings and keeps only the text being typed.
 
 use super::widgets::{self, chip};
 use crate::kit::prelude::*;
@@ -13,6 +13,10 @@ pub enum Which {
     FindExclusions,
     /// Glob patterns text searches skip (`exclusions`).
     TextExclusions,
+    /// The patterns of the item menu's "Rename as" (`quickRenames`).
+    QuickRenames,
+    /// The names New's quick folders get (`quickFolders`).
+    QuickFolders,
 }
 
 impl Which {
@@ -20,6 +24,8 @@ impl Which {
         match self {
             Which::FindExclusions => &settings.find_exclusions,
             Which::TextExclusions => &settings.exclusions,
+            Which::QuickRenames => &settings.quick_renames,
+            Which::QuickFolders => &settings.quick_folders,
         }
     }
 
@@ -27,6 +33,8 @@ impl Which {
         match self {
             Which::FindExclusions => &mut settings.find_exclusions,
             Which::TextExclusions => &mut settings.exclusions,
+            Which::QuickRenames => &mut settings.quick_renames,
+            Which::QuickFolders => &mut settings.quick_folders,
         }
     }
 
@@ -34,6 +42,45 @@ impl Which {
         match self {
             Which::FindExclusions => "find-exclusions",
             Which::TextExclusions => "exclusions",
+            Which::QuickRenames => "quick-renames",
+            Which::QuickFolders => "quick-folders",
+        }
+    }
+
+    /// What the text box is called.
+    fn add_label(self) -> SharedString {
+        match self {
+            Which::FindExclusions => t!("Add a folder or pattern"),
+            Which::TextExclusions => t!("Add a pattern"),
+            Which::QuickRenames => t!("Add a quick rename"),
+            Which::QuickFolders => t!("Add a quick folder"),
+        }
+    }
+
+    /// What the list of chips is called.
+    fn list_label(self) -> SharedString {
+        match self {
+            Which::FindExclusions => t!("Skipped by name searches"),
+            Which::TextExclusions => t!("Skipped by text searches"),
+            Which::QuickRenames => t!("Quick renames"),
+            Which::QuickFolders => t!("Quick folders"),
+        }
+    }
+
+    /// What the list says when it's empty.
+    fn empty(self) -> SharedString {
+        match self {
+            Which::FindExclusions | Which::TextExclusions => t!("Nothing is excluded."),
+            Which::QuickRenames => t!("None: the item menu has no Rename as."),
+            Which::QuickFolders => t!("None: New has no quick folders."),
+        }
+    }
+
+    /// What the cross on `name`'s chip is called.
+    fn remove_label(self, name: &str) -> SharedString {
+        match self {
+            Which::FindExclusions | Which::TextExclusions => t!("Stop excluding {name}", name = name),
+            Which::QuickRenames | Which::QuickFolders => t!("Remove {name}", name = name),
         }
     }
 }
@@ -114,10 +161,7 @@ impl Render for PatternEditor {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.input).aria_label(match which {
-                                Which::FindExclusions => t!("Add a folder or pattern"),
-                                Which::TextExclusions => t!("Add a pattern"),
-                            })),
+                            .child(Input::new(&self.input).aria_label(which.add_label())),
                     )
                     .child(
                         widgets::button(&format!("{slot}-add"), t!("Add"), Some(IconName::Plus))
@@ -129,10 +173,7 @@ impl Render for PatternEditor {
                 row_start()
                     .id(widgets::id(&["settings-chips", slot]))
                     .role(Role::List)
-                    .aria_label(match which {
-                        Which::FindExclusions => t!("Skipped by name searches"),
-                        Which::TextExclusions => t!("Skipped by text searches"),
-                    })
+                    .aria_label(which.list_label())
                     .test_support()
                     .flex_wrap()
                     .gap(space(1.5))
@@ -143,14 +184,14 @@ impl Render for PatternEditor {
                             div()
                                 .id(widgets::id(&["settings-nothing", slot]))
                                 .role(Role::Status)
-                                .aria_label(t!("Nothing is excluded."))
+                                .aria_label(which.empty())
                                 .test_support()
                                 .text_color(t.muted_foreground)
-                                .child(t!("Nothing is excluded.")),
+                                .child(which.empty()),
                         )
                     })
                     .children(list.into_iter().enumerate().map(|(i, pattern)| {
-                        let remove_label = t!("Stop excluding {name}", name = pattern);
+                        let remove_label = which.remove_label(&pattern);
                         let removed = pattern.clone();
                         chip(
                             &format!("{slot}-{i}"),

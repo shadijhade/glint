@@ -215,6 +215,7 @@ impl SettingsView {
             "files" => self.files(&s, t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),
+            "quick-names" => self.quick_names(t),
             "instant-search" => widgets::section(
                 "instant-search",
                 t!("Instant search"),
@@ -310,6 +311,49 @@ impl SettingsView {
             ),
         ];
         widgets::section("appearance", t!("Appearance"), None, rows, t)
+    }
+
+    /// The patterns of the item menu's "Rename as" and the names of New's quick folders, each used in one press.
+    fn quick_names(&self, t: &theme::Tokens) -> AnyElement {
+        // The tokens are values: `t!` would read their braces as blanks to fill.
+        let list = |label: SharedString, hint: SharedString, editor: AnyElement| {
+            col()
+                .child(setting_row(label, Some(hint), Vec::new(), t))
+                .child(div().px(space(4.)).pb(space(3.)).child(editor))
+                .into_any_element()
+        };
+        let rows = vec![
+            list(
+                t!("Quick renames"),
+                t!(
+                    "Rename as, in the item menu, renames the selected items by one of these in one press: {name} and {ext} are an item's name and extension, {n} a number and {date} its date",
+                    name = "{name}",
+                    ext = "{ext}",
+                    n = "{n}",
+                    date = "{date}"
+                ),
+                self.quick_renames.clone().into_any_element(),
+            ),
+            list(
+                t!("Quick folders"),
+                t!(
+                    "New makes a folder named by one of these in one press: {parent} is the folder it is made in",
+                    parent = "{parent}"
+                ),
+                self.quick_folders.clone().into_any_element(),
+            ),
+            widgets::note(
+                t!(
+                    "{now} is the time now and {taken} when a photo was taken. A date takes a format after a colon, as in {example}: yyyy is the year, MM the month, dd the day, HH the hour, mm the minute and ss the second.",
+                    now = "{now}",
+                    taken = "{taken}",
+                    example = "{now:yyyyMMdd_HHmm}"
+                ),
+                t,
+            )
+            .into_any_element(),
+        ];
+        widgets::section("quick-names", t!("Quick renames and folders"), None, rows, t)
     }
 
     fn files(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {

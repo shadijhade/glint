@@ -156,17 +156,24 @@ impl Pick {
 
 // ---- New --------------------------------------------------------------------------------------------------
 
-/// What New makes in the open folder: a folder, a text document, and the kinds of file Windows' New menu has (Word,
-/// Excel, a zip…). Each kind shows its own icon, as in the folder's New menu.
-pub fn new_menu(kinds: &[NewKind]) -> Vec<Node> {
-    let mut items = vec![
-        Node::Item(Entry::command(t!("Folder"), IconName::FolderPlus, Command::NewFolder)),
-        Node::Item(Entry::ask(
-            t!("Text document"),
-            IconName::FileText,
-            MenuEvent::NewTextDocument,
-        )),
-    ];
+/// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a
+/// text document, and the kinds of file Windows' New menu has (Word, Excel, a zip…). Each kind shows its own icon, as
+/// in the folder's New menu.
+pub fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
+    let mut items = vec![Node::Item(Entry::command(
+        t!("Folder"),
+        IconName::FolderPlus,
+        Command::NewFolder,
+    ))];
+    if !quick.is_empty() {
+        items.extend(quick);
+        items.push(Node::Separator);
+    }
+    items.push(Node::Item(Entry::ask(
+        t!("Text document"),
+        IconName::FileText,
+        MenuEvent::NewTextDocument,
+    )));
     if !kinds.is_empty() {
         items.push(Node::Separator);
     }
@@ -598,7 +605,7 @@ mod tests {
             })),
             by_app: false,
         }];
-        let nodes = new_menu(&kinds);
+        let nodes = new_menu(&kinds, Vec::new());
         let word = nodes.iter().find_map(|node| match node {
             Node::Item(entry) if entry.label.as_ref() == "Microsoft Word Document" => Some(entry),
             _ => None,

@@ -323,6 +323,18 @@ fn a_checksum_files_menu_can_check_the_files_it_lists_and_choosing_that_asks_for
     );
 }
 
+/// The moment a menu's "Rename as" rows were named at.
+fn named_at(nodes: &[Node]) -> Option<i64> {
+    nodes.iter().find_map(|node| match node {
+        Node::Item(Entry {
+            run: Run::Ask(MenuEvent::RenameAs { now, .. }),
+            ..
+        }) => Some(*now),
+        Node::Menu { items, .. } => named_at(items),
+        _ => None,
+    })
+}
+
 #[gpui_kit::test]
 fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: &mut TestAppContext) {
     let _guard = english();
@@ -341,12 +353,14 @@ fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: 
         "{:?}",
         labels(&nodes)
     );
-    // What follows the head is the menu as `item_menu` makes it.
+    // What follows the head is the menu as `item_menu` makes it, its quick renames named at the same moment.
+    let now = named_at(&nodes).expect("the default quick renames");
     let plain = {
         let menus = rig.ui.menus.clone();
         let entry = file("C:\\x", "pack.zip", 5000, 0);
         rig.ui.visual.update(|_, cx| {
-            let ctx = menus.read(cx).item_ctx(0, cx);
+            let mut ctx = menus.read(cx).item_ctx(0, cx);
+            ctx.data.now = now;
             item_menu(&[entry], &ctx)
         })
     };

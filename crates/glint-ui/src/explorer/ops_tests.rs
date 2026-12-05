@@ -1356,6 +1356,30 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.disk.bin_names(), ["New Text Document.txt"]);
 }
 
+/// One of New's quick folders (#15): it has its name already.
+#[gpui_kit::test]
+fn a_folder_made_by_a_name_is_selected_as_it_is_and_numbered_when_the_name_is_taken(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\c"));
+    h.task(cx, |e, cx| e.new_folder_named("2026-12-05", cx));
+    assert_eq!(h.disk.names("C:\\c"), ["2026-12-05"]);
+    assert_eq!(h.selected(cx), ["2026-12-05"]);
+    assert_eq!(h.renaming(cx), None, "no name to ask for");
+    assert_eq!(
+        h.next_undo(cx).map(|(_, l)| l).as_deref(),
+        Some("new folder “2026-12-05”")
+    );
+    // The same name again, later that day.
+    h.task(cx, |e, cx| e.new_folder_named("2026-12-05", cx));
+    assert_eq!(h.disk.names("C:\\c"), ["2026-12-05", "2026-12-05 (2)"]);
+    assert_eq!(h.selected(cx), ["2026-12-05 (2)"]);
+    assert_eq!(h.renaming(cx), None);
+    // Undo recycles the newest.
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.disk.names("C:\\c"), ["2026-12-05"]);
+}
+
 #[gpui_kit::test]
 fn a_new_item_ends_a_search_shown_in_the_tab_and_a_failure_is_told(cx: &mut TestAppContext) {
     let _guard = testing::lock();

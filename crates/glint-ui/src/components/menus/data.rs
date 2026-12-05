@@ -32,6 +32,12 @@ pub struct MenuData {
     /// What Undo would take back, in a few words ("copy"), or None when there is nothing to undo.
     /// The host fills it from the explorer each time a folder menu opens.
     pub undo: Option<String>,
+    /// The patterns of "Rename as" and the names of New's quick folders, from Settings (`quick_renames`,
+    /// `quick_folders`): the host fills them each time a menu opens.
+    pub quick_renames: Vec<String>,
+    pub quick_folders: Vec<String>,
+    /// When the menu opened, Unix milliseconds: what `{now}` in their rows stands for, so a row does what it says.
+    pub now: i64,
 }
 
 impl MenuData {
@@ -52,6 +58,15 @@ impl MenuData {
         self.labels = crate::state::try_settings(cx)
             .map(|s| s.labels.clone())
             .unwrap_or_default();
+    }
+
+    /// Takes the quick renames and quick folders of Settings, and the time now for their rows.
+    pub fn read_quick(&mut self, cx: &App) {
+        if let Some(settings) = crate::state::try_settings(cx) {
+            self.quick_renames.clone_from(&settings.quick_renames);
+            self.quick_folders.clone_from(&settings.quick_folders);
+        }
+        self.now = glint_model::format::now_ms();
     }
 }
 

@@ -9,6 +9,7 @@
 use super::data::MenuData;
 use super::event::{CloudPin, CompressFormat, MenuEvent};
 use super::kinds::{can_rotate, can_wallpaper, is_picture_file, on_a_drive, on_disk};
+use super::quick;
 use super::send_to;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::is_disk_image;
@@ -709,6 +710,7 @@ impl Facts<'_> {
     fn compress_and_compare_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             c,
+            targets,
             one,
             n,
             fixed,
@@ -777,6 +779,8 @@ impl Facts<'_> {
                     .hinted("F2")
                     .node(),
             ));
+            // Beside it, as renaming many is what the menu is for; one item's is under More.
+            m.push(quick::rename_as_menu(targets, &c.data));
         }
     }
 
@@ -924,6 +928,7 @@ impl Facts<'_> {
     fn more_tool_rows(&self, more: &mut Vec<Option<Node>>) {
         let Facts {
             c,
+            targets,
             one,
             ref paths,
             fixed,
@@ -946,6 +951,9 @@ impl Facts<'_> {
                 .hinted("Ctrl+Shift+R")
                 .node(),
             ));
+        }
+        if one.is_some() && !fixed {
+            more.push(quick::rename_as_menu(targets, &c.data));
         }
         if let Some(e) = folder_one.filter(|_| !fixed) {
             more.push(Some(

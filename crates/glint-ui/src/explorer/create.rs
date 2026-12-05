@@ -100,12 +100,24 @@ impl Explorer {
     /// Creates "New folder" (or a new text file) in the open folder and starts renaming it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_item(&mut self, dir: bool, cx: &mut Context<Self>) -> Task<()> {
+        let name = if dir { "New folder" } else { "New Text Document.txt" };
+        self.make_item(name, dir, true, cx)
+    }
+
+    /// Creates a folder named `name` in the open folder (numbered when the name is taken) and selects it: one of New's
+    /// quick folders, which is named already, so no rename box opens.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn new_folder_named(&mut self, name: &str, cx: &mut Context<Self>) -> Task<()> {
+        self.make_item(name, true, false, cx)
+    }
+
+    /// Creates `name`, a folder or an empty file, in the open folder, numbered like File Explorer when the name is
+    /// taken; reads the folder again with it selected and, with `rename`, starts renaming it. Undo recycles it.
+    fn make_item(&mut self, name: &str, dir: bool, rename: bool, cx: &mut Context<Self>) -> Task<()> {
         let Some((tab, path)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let creating = self
-            .source
-            .create_entry(&path, if dir { "New folder" } else { "New Text Document.txt" }, dir);
+        let creating = self.source.create_entry(&path, name, dir);
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
                 Ok(created) => created,
@@ -124,7 +136,9 @@ impl Explorer {
                 .ok();
             if let Some(navigation) = navigation {
                 navigation.await;
-                this.update(cx, |this, cx| this.rename_focused(tab, cx)).ok();
+                if rename {
+                    this.update(cx, |this, cx| this.rename_focused(tab, cx)).ok();
+                }
             }
         })
     }

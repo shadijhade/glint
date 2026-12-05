@@ -46,7 +46,7 @@ fn names(sim: &Simulation) -> Vec<&str> {
 }
 
 fn run(items: &[Item], rules: &Rules) -> Simulation {
-    simulate(items, &HashSet::new(), rules, None, None)
+    simulate(items, &HashSet::new(), rules, None, None, 0)
 }
 
 // ---- The pure parts ----
@@ -184,7 +184,7 @@ fn media_tokens_use_the_details_and_fall_back_to_the_date() {
     );
     media.insert(items[1].path.clone(), None);
     let r = rules("{track} {artist} - {title} [{album}] {camera}");
-    let sim = simulate(&items, &HashSet::new(), &r, Some(&media), None);
+    let sim = simulate(&items, &HashSet::new(), &r, Some(&media), None, 0);
     assert_eq!(
         names(&sim),
         [
@@ -194,7 +194,7 @@ fn media_tokens_use_the_details_and_fall_back_to_the_date() {
         ]
     );
     // Unknown details are empty text; `{taken}` is the item's own date.
-    let sim = simulate(&items, &HashSet::new(), &rules("{taken}"), Some(&media), None);
+    let sim = simulate(&items, &HashSet::new(), &rules("{taken}"), Some(&media), None, 0);
     assert_eq!(sim.rows[1].new_name, "1970-01-01.mp3");
     assert!(
         sim.rows[0].new_name.starts_with("2024-03-1"),
@@ -225,10 +225,10 @@ fn marked(entries: &[(&Item, &str, &[&str])]) -> MarkText {
 fn label_and_tags_fill_a_pattern_and_are_empty_where_the_item_has_none() {
     let items = [item("C:\\w", "report.pdf"), item("C:\\w", "plain.pdf")];
     let map = marked(&[(&items[0], "Green", &["work", "q3"])]);
-    let sim = simulate(&items, &HashSet::new(), &rules("{label} {name}"), None, Some(&map));
+    let sim = simulate(&items, &HashSet::new(), &rules("{label} {name}"), None, Some(&map), 0);
     // With none, the space beside the token goes with it: "plain.pdf", never " plain.pdf" or "plain .pdf".
     assert_eq!(names(&sim), ["Green report.pdf", "plain.pdf"]);
-    let sim = simulate(&items, &HashSet::new(), &rules("{name} {tags}"), None, Some(&map));
+    let sim = simulate(&items, &HashSet::new(), &rules("{name} {tags}"), None, Some(&map), 0);
     assert_eq!(names(&sim), ["report work q3.pdf", "plain.pdf"]);
     let sim = simulate(
         &items,
@@ -236,6 +236,7 @@ fn label_and_tags_fill_a_pattern_and_are_empty_where_the_item_has_none() {
         &rules("{label} {tags} {name}"),
         None,
         Some(&map),
+        0,
     );
     assert_eq!(names(&sim), ["Green work q3 report.pdf", "plain.pdf"]);
     // Without a map (not read yet) both are empty.
@@ -247,7 +248,7 @@ fn label_and_tags_fill_a_pattern_and_are_empty_where_the_item_has_none() {
 fn a_color_tag_reads_as_the_label_and_a_renamed_label_by_its_new_name() {
     let items = [item("C:\\w", "a.pdf")];
     let map = marked(&[(&items[0], "", &["Red", "work"])]);
-    let sim = simulate(&items, &HashSet::new(), &rules("{label}|{tags}"), None, Some(&map));
+    let sim = simulate(&items, &HashSet::new(), &rules("{label}|{tags}"), None, Some(&map), 0);
     assert_eq!(names(&sim), ["Red|work.pdf"]);
     let mut labels = glint_model::marks::default_labels();
     labels[0].name = "Important".into();
@@ -267,7 +268,7 @@ fn a_color_tag_reads_as_the_label_and_a_renamed_label_by_its_new_name() {
 fn a_tag_with_a_slash_or_colon_is_refused_and_stays_in_the_items_folder() {
     let items = [item("C:\\w", "a.pdf"), item("C:\\w", "b.pdf")];
     let map = marked(&[(&items[0], "", &["a/b"]), (&items[1], "", &["c:d"])]);
-    let sim = simulate(&items, &HashSet::new(), &rules("{name} {tags}"), None, Some(&map));
+    let sim = simulate(&items, &HashSet::new(), &rules("{name} {tags}"), None, Some(&map), 0);
     for row in &sim.rows {
         assert_eq!(row.conflict, Some(Conflict::InvalidCharacters));
         assert!(row.to.starts_with("C:\\w\\"), "{}", row.to);
@@ -285,6 +286,7 @@ fn arabic_label_and_tags_fill_the_pattern() {
         &rules("{label} {name} {tags}"),
         None,
         Some(&map),
+        0,
     );
     assert_eq!(names(&sim), ["مهم تقرير عمل تقرير.pdf"]);
 }
@@ -300,7 +302,7 @@ fn measure_simulating_a_thousand_items_with_label() {
         .collect();
     let r = rules("{label} {name}");
     let start = std::time::Instant::now();
-    let sim = simulate(&items, &HashSet::new(), &r, None, Some(&map));
+    let sim = simulate(&items, &HashSet::new(), &r, None, Some(&map), 0);
     println!("simulate, 1000 items with {{label}}: {:?}", start.elapsed());
     assert_eq!(sim.rows.len(), 1000);
 }
@@ -399,9 +401,9 @@ fn collisions_in_the_batch_and_on_disk_are_flagged() {
     assert_eq!(run(&items, &r).conflict_count, 3);
     // On disk: only when the name changes (an item that keeps its name isn't "already there").
     let existing: HashSet<String> = ["new.txt".to_string(), "a.txt".to_string()].into();
-    let sim = simulate(&items[..1], &existing, &rules("new"), None, None);
+    let sim = simulate(&items[..1], &existing, &rules("new"), None, None, 0);
     assert_eq!(sim.rows[0].conflict, Some(Conflict::Exists));
-    let sim = simulate(&items[..1], &existing, &rules("{name}"), None, None);
+    let sim = simulate(&items[..1], &existing, &rules("{name}"), None, None, 0);
     assert_eq!(sim.rows[0].conflict, None);
     assert_eq!(sim.changed_count, 0);
     // A swap inside the batch is no collision: core's two phases handle it.
@@ -1234,7 +1236,7 @@ fn the_token_chips_list_label_and_tags_each_a_button_with_its_help(cx: &mut Test
     let _guard = testing::lock();
     let mut visual = window(cx);
     let _view = open_items(&mut visual, &Fake::default(), photos(), &[]);
-    assert_eq!(TOKENS.len(), 15);
+    assert_eq!(TOKENS.len(), 16);
     assert_eq!(role_of(&mut visual, "{label}: The item's label"), Some(Role::Button));
     assert_eq!(
         role_of(&mut visual, "{tags}: The item's tags, with a space between"),
@@ -1309,6 +1311,16 @@ fn open_reads_the_items_and_the_other_names_from_the_folder_on_screen(cx: &mut T
     assert!(items[1].dir && !items[0].dir);
     assert_eq!(items[0].name, "one.txt");
     assert_eq!(existing, HashSet::from(["two.txt".to_string()]));
+
+    // Another folder's items (a side column's, the disk usage map's) are known by their paths alone, and this
+    // folder's names say nothing of theirs.
+    let elsewhere = vec!["C:\\b\\one.txt".to_string(), "C:\\b\\sub".to_string()];
+    let (others, taken) = visual.update(|_, cx| gather(&elsewhere, cx));
+    assert_eq!(
+        others,
+        [Item::from_path("C:\\b\\one.txt"), Item::from_path("C:\\b\\sub")]
+    );
+    assert!(taken.is_empty(), "{taken:?}");
 
     visual.update(|window, cx| open(window, cx, &paths));
     visual.run_until_parked();
@@ -1509,3 +1521,5 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     });
     assert_eq!(shown.cut(runs[0].0.clone()), "new_");
 }
+
+mod quick;

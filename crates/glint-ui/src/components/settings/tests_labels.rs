@@ -124,7 +124,7 @@ fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppC
     let (mut visual, view, _) = open_files(cx, None);
     assert_eq!(
         visual.update(|_, cx| view.read(cx).sections().to_vec()),
-        ["files", "labels", "marks"]
+        ["files", "labels", "marks", "quick-names"]
     );
     for (i, label) in default_labels().iter().enumerate() {
         let row = visual.update(|window, cx| {

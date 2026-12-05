@@ -398,6 +398,10 @@ pub struct Settings {
     pub labels: Vec<Label>,
     /// The sidebar's sections that are folded to their title, by that title as the code names it ("Tags").
     pub sidebar_folded: Vec<String>,
+    /// The item menu's "Rename as": patterns of the batch renamer, applied in one press (`{now:yyyyMMdd}_{name}`).
+    pub quick_renames: Vec<String>,
+    /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
+    pub quick_folders: Vec<String>,
     /// What the text search shows and asks.
     pub text_search: TextSearchSettings,
     /// Previews of files.
@@ -587,6 +591,12 @@ impl Default for Settings {
             growth_days: 7,
             labels: default_labels(),
             sidebar_folded: Vec::new(),
+            quick_renames: strings(&[
+                "{now:yyyyMMdd}_{name}",
+                "{now:yyyyMMdd_HHmm}_{name}",
+                "{name}_{now:yyyyMMdd}",
+            ]),
+            quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             text_search: TextSearchSettings {
                 show_line_numbers: true,
                 confirm_before_replace: true,
@@ -633,7 +643,7 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 50)?;
+        let mut out = serializer.serialize_struct("Settings", 52)?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -684,6 +694,8 @@ impl Serialize for Settings {
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
         out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
+        out.serialize_field("quickRenames", &self.quick_renames)?;
+        out.serialize_field("quickFolders", &self.quick_folders)?;
         out.end()
     }
 }
@@ -913,6 +925,8 @@ lenient_deserialize!(Settings {
     "followXyplorer" => app.follow_xyplorer,
     "sidebarTiles" => sidebar.sidebar_tiles,
     "sidebarFolded" => sidebar_folded,
+    "quickRenames" => quick_renames,
+    "quickFolders" => quick_folders,
 });
 impl<'de> Deserialize<'de> for RemoteConnection {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

@@ -61,6 +61,7 @@ mod item;
 /// What kind of item each command is offered for (also the Ctrl+K palette's conditions).
 pub(crate) mod kinds;
 mod open;
+pub mod quick;
 /// "Move or copy to": choosing a folder.
 pub mod send_to;
 mod spec;
@@ -76,6 +77,8 @@ mod tests_head;
 mod tests_host;
 #[cfg(test)]
 mod tests_keys;
+#[cfg(test)]
+mod tests_quick;
 #[cfg(test)]
 mod tests_send_to;
 #[cfg(test)]
@@ -825,6 +828,7 @@ impl MenuHost {
         let settings = state::settings(cx);
         ctx.editor_path.clone_from(&settings.editor_path);
         ctx.editor_name = editor_name(&settings.editor_path);
+        ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
             ctx.pinned.clone_from(&app.pinned);
         }
@@ -884,6 +888,7 @@ impl MenuHost {
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. }));
         // What Undo would take back, said in the menu's Undo.
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
+        ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
             ctx.pinned.clone_from(&app.pinned);
             // The top of a Windows share's connection (its own path) can be edited and removed.

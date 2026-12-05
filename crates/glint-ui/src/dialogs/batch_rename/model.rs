@@ -11,7 +11,8 @@ use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
-use glint_model::format::{fixed, plural};
+use glint_model::format::{fixed, now_ms, plural};
+use glint_model::marks::Marks;
 use glint_model::paths::{base_name, join_path, parent_path};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
@@ -206,6 +207,8 @@ pub struct BatchRename {
     details: Details,
     marks: MarksRead,
     simulation: Arc<Simulation>,
+    /// What `{now}` stands for: when the model was made, so the names Rename makes are the ones the preview showed.
+    now: i64,
     pub(super) source: Source,
     running: bool,
     details_task: Keep<Task<()>>,
@@ -218,7 +221,8 @@ impl BatchRename {
         let items: Arc<[Item]> = items.into();
         let existing = Arc::new(existing);
         let rules = Rules::default();
-        let simulation = Arc::new(simulate(&items, &existing, &rules, None, None));
+        let now = now_ms();
+        let simulation = Arc::new(simulate(&items, &existing, &rules, None, None, now));
         Self {
             items,
             existing,
@@ -230,11 +234,21 @@ impl BatchRename {
             details: Details::Idle,
             marks: MarksRead::Idle,
             simulation,
+            now,
             source,
             running: false,
             details_task: Keep::default(),
             marks_task: Keep::default(),
         }
+    }
+
+    /// The model with `{now}` standing for `now` (Unix milliseconds) instead of when it was made: the moment a menu
+    /// showed the names at, or a test's.
+    #[must_use]
+    pub fn at(mut self, now: i64) -> Self {
+        self.now = now;
+        self.resimulate();
+        self
     }
 
     /// The items being renamed.
@@ -345,6 +359,7 @@ impl BatchRename {
             &self.rules,
             media.as_deref(),
             marks.as_deref(),
+            self.now,
         ));
     }
 
@@ -467,15 +482,7 @@ impl BatchRename {
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
         let reading = (self.source.details)(paths.clone());
         self.details_task.hold(cx.spawn(async move |this, cx| {
-            let found = core_bridge::run(reading)
-                .await
-                .and_then(|inner| inner)
-                .unwrap_or_default();
-            let map: HashMap<String, Option<Media>> = paths
-                .into_iter()
-                .enumerate()
-                .map(|(i, path)| (path, found.get(i).cloned().flatten()))
-                .collect();
+            let map = media_map(reading, paths).await;
             let _ = this.update(cx, |this, cx| {
                 this.details = Details::Ready(Arc::new(map));
                 this.resimulate();
@@ -490,23 +497,11 @@ impl BatchRename {
     fn read_marks(&mut self, cx: &mut Context<Self>) {
         self.marks = MarksRead::Reading;
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
-        let reading = crate::dialogs::tags::hub(cx)
-            .read(cx)
-            .backend()
-            .read_marks(paths.clone());
+        let reading = marks_of(paths.clone(), cx);
         self.marks_task.hold(cx.spawn(async move |this, cx| {
-            let found = core_bridge::run(reading)
-                .await
-                .and_then(|inner| inner)
-                .unwrap_or_default();
+            let found = reading.await;
             let _ = this.update(cx, |this, cx| {
-                let labels = crate::state::try_settings(cx)
-                    .map_or_else(glint_model::marks::default_labels, |s| s.labels.clone());
-                let map: MarkText = paths
-                    .into_iter()
-                    .zip(found)
-                    .map(|(path, marks)| (path, mark_text(&labels, &marks)))
-                    .collect();
+                let map = mark_map(paths, found, cx);
                 this.marks = MarksRead::Ready(Arc::new(map));
                 this.resimulate();
                 cx.notify();
@@ -530,10 +525,51 @@ impl BatchRename {
     }
 }
 
+/// The details `reading` brings for `paths` (in their order), by path: `None` for a file that says nothing. A failed
+/// read leaves the map empty, so names fall back to the items' dates and empty text.
+pub(super) async fn media_map(
+    reading: Fut<Result<Vec<Option<Media>>, String>>,
+    paths: Vec<String>,
+) -> HashMap<String, Option<Media>> {
+    let found = core_bridge::run(reading)
+        .await
+        .and_then(|inner| inner)
+        .unwrap_or_default();
+    paths
+        .into_iter()
+        .enumerate()
+        .map(|(i, path)| (path, found.get(i).cloned().flatten()))
+        .collect()
+}
+
+/// Reads the marks of `paths` through the tags hub's backend on core's runtime, in their order: none for a failed read,
+/// so `{label}` and `{tags}` are empty text.
+pub(super) fn marks_of(paths: Vec<String>, cx: &mut App) -> impl Future<Output = Vec<Marks>> + use<> {
+    let reading = crate::dialogs::tags::hub(cx).read(cx).backend().read_marks(paths);
+    async move {
+        core_bridge::run(reading)
+            .await
+            .and_then(|inner| inner)
+            .unwrap_or_default()
+    }
+}
+
+/// What `{label}` and `{tags}` stand for in each of `paths`, by path, from the marks [`marks_of`] found and the labels
+/// of Settings as they are now.
+pub(super) fn mark_map(paths: Vec<String>, found: Vec<Marks>, cx: &App) -> MarkText {
+    let labels = crate::state::try_settings(cx).map_or_else(glint_model::marks::default_labels, |s| s.labels.clone());
+    paths
+        .into_iter()
+        .zip(found)
+        .map(|(path, marks)| (path, mark_text(&labels, &marks)))
+        .collect()
+}
+
 /// The items and the folder's other names for `paths`, from the folder on screen: the entries of the
 /// tab if it lists them (or the search's results), else items known by their path alone. The other names
 /// are those of the listing outside the selection; a search's results have none (the items may be in
-/// different folders, and core still refuses a name that is taken).
+/// different folders, and core still refuses a name that is taken), and neither have items the folder
+/// lists none of: they are another folder's (a side column's, the disk usage map's).
 ///
 /// One pass over the listing, matching its lower-cased names against the selection's first, so a folder of
 /// 100,000 entries costs no more than reading it (the entries are shared, not copied).
@@ -579,6 +615,9 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
         if !pick(entry) && !searching {
             existing.insert(entry.lower.clone());
         }
+    }
+    if items.iter().all(Option::is_none) {
+        existing.clear();
     }
     let items = items
         .into_iter()

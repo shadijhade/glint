@@ -70,7 +70,7 @@ pub use menus::{Pick, keyed, keyed_with, keys_of};
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
-use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, visible_items};
+use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
 use crate::components::preview;
 use crate::components::viz;
 use crate::explorer::{self, Explorer};
@@ -79,7 +79,7 @@ use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::{self, Tokens};
 use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
-use glint_model::format::plural;
+use glint_model::format::{now_ms, plural};
 use glint_model::grid::{TileSize, zoom_tiles};
 use glint_model::num::saturating_u32;
 use glint_model::store::ViewMode;
@@ -547,7 +547,14 @@ impl CommandBar {
 
     fn show_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let kinds = self.explorer.update(cx, Explorer::new_kinds);
-        self.open_menu("new", menus::new_menu(&kinds), t!("New"), window, cx);
+        let folder = self
+            .explorer
+            .read(cx)
+            .active_tab()
+            .map(|tab| tab.path.clone())
+            .unwrap_or_default();
+        let quick = quick::folder_rows(&state::settings(cx).quick_folders, &folder, now_ms());
+        self.open_menu("new", menus::new_menu(&kinds, quick), t!("New"), window, cx);
     }
 
     fn show_sizes(&mut self, window: &mut Window, cx: &mut Context<Self>) {

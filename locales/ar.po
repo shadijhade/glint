@@ -3756,6 +3756,18 @@ msgstr "تعذّر إظهار الخصائص"
 msgid "Couldn't open it in {name}"
 msgstr "تعذّر فتحه في {name}"
 
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick renames…"
+msgstr "تعديل إعادة التسمية السريعة…"
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Rename as"
+msgstr "إعادة تسمية إلى"
+
+#: crates/glint-ui/src/components/menus/quick.rs
+msgid "Edit quick folders…"
+msgstr "تعديل المجلدات السريعة…"
+
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Choose a folder…"
 msgstr "اختيار مجلد…"
@@ -5699,6 +5711,50 @@ msgstr "المظهر"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick renames"
+msgstr "إعادة التسمية السريعة"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"Rename as, in the item menu, renames the selected items by one of these in "
+"one press: {name} and {ext} are an item's name and extension, {n} a number "
+"and {date} its date"
+msgstr ""
+"«إعادة تسمية إلى» في قائمة العنصر تعيد تسمية العناصر المحددة بأحد هذه "
+"الأنماط بضغطة واحدة: {name} و{ext} هما اسم العنصر وامتداده، و{n} رقم، "
+"و{date} تاريخه"
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Quick folders"
+msgstr "المجلدات السريعة"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"New makes a folder named by one of these in one press: {parent} is the "
+"folder it is made in"
+msgstr ""
+"«جديد» ينشئ بضغطة واحدة مجلدًا باسم من هذه الأسماء: {parent} هو المجلد الذي "
+"يُنشأ فيه"
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid ""
+"{now} is the time now and {taken} when a photo was taken. A date takes a "
+"format after a colon, as in {example}: yyyy is the year, MM the month, dd "
+"the day, HH the hour, mm the minute and ss the second."
+msgstr ""
+"{now} هو الوقت الحالي، و{taken} وقت التقاط الصورة. يأخذ التاريخ تنسيقًا بعد "
+"نقطتين، كما في {example}: yyyy هي السنة، وMM الشهر، وdd اليوم، وHH الساعة، "
+"وmm الدقيقة، وss الثانية."
+
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "Quick renames and folders"
+msgstr "إعادة التسمية والمجلدات السريعة"
+
+#: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Reopen my tabs"
 msgstr "إعادة فتح علامات التبويب"
 
@@ -6605,8 +6661,12 @@ msgid "Add a pattern"
 msgstr "إضافة نمط"
 
 #: crates/glint-ui/src/components/settings/pattern.rs
-msgid "Add"
-msgstr "إضافة"
+msgid "Add a quick rename"
+msgstr "إضافة إعادة تسمية سريعة"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add a quick folder"
+msgstr "إضافة مجلد سريع"
 
 #: crates/glint-ui/src/components/settings/pattern.rs
 msgid "Skipped by name searches"
@@ -6621,8 +6681,25 @@ msgid "Nothing is excluded."
 msgstr "لا شيء مستبعد."
 
 #: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: the item menu has no Rename as."
+msgstr "لا شيء: ليس في قائمة العنصر «إعادة تسمية إلى»."
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "None: New has no quick folders."
+msgstr "لا شيء: ليس في «جديد» مجلدات سريعة."
+
+#: crates/glint-ui/src/components/settings/pattern.rs
 msgid "Stop excluding {name}"
 msgstr "إيقاف استبعاد {name}"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Remove {name}"
+msgstr "إزالة {name}"
+
+#: crates/glint-ui/src/components/settings/pattern.rs
+msgid "Add"
+msgstr "إضافة"
 
 #: crates/glint-ui/src/components/settings/shortcut.rs
 #: crates/glint-ui/src/platform/tray.rs
@@ -6714,10 +6791,6 @@ msgstr "التحديث إلى {version}"
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "إزالة"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Remove {name}"
-msgstr "إزالة {name}"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Looking for them…"
@@ -7834,6 +7907,7 @@ msgid "Journal activity, {changes}"
 msgstr "نشاط سجل التغييرات، {changes}"
 
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't rename the items"
 msgstr "تعذّرت إعادة تسمية العناصر"
 
@@ -8073,8 +8147,12 @@ msgid "001, 002…"
 msgstr "001، 002…"
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
-msgid "YYYY-MM-DD"
-msgstr "YYYY-MM-DD"
+msgid "Date modified, YYYY-MM-DD; with a format of your own: {example}"
+msgstr "تاريخ التعديل، YYYY-MM-DD؛ وبتنسيق من اختيارك: {example}"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Today, YYYY-MM-DD; the time now with a format of your own: {example}"
+msgstr "اليوم، YYYY-MM-DD؛ والوقت الحالي بتنسيق من اختيارك: {example}"
 
 #: crates/glint-ui/src/dialogs/batch_rename/engine.rs
 msgid "Folder name"
@@ -8143,6 +8221,10 @@ msgstr "تمت إعادة التسمية: {what} خلال {ms} ms"
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
 msgid "rename of {what}"
 msgstr "إعادة التسمية ({what})"
+
+#: crates/glint-ui/src/dialogs/batch_rename/quick.rs
+msgid "The names are like that already"
+msgstr "الأسماء هكذا بالفعل"
 
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
@@ -10793,6 +10875,9 @@ msgstr "هل تريد فتح الملفات ({count})؟"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "فتح {count}"
+
+#~ msgid "YYYY-MM-DD"
+#~ msgstr "YYYY-MM-DD"
 
 #~ msgid "Needs Windows and NTFS drives."
 #~ msgstr "يتطلب Windows ومحركات أقراص NTFS."

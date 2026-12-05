@@ -31,7 +31,9 @@ fn expected_default_json() -> String {
             r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
             r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,
             r#"{{"name":"Blue","color":3900150}},{{"name":"Purple","color":11032055}},"#,
-            r#"{{"name":"Gray","color":10265519}}],"followXyplorer":false,"sidebarTiles":true,"sidebarFolded":[]}}"#
+            r#"{{"name":"Gray","color":10265519}}],"followXyplorer":false,"sidebarTiles":true,"sidebarFolded":[],"#,
+            r#""quickRenames":["{{now:yyyyMMdd}}_{{name}}","{{now:yyyyMMdd_HHmm}}_{{name}}","{{name}}_{{now:yyyyMMdd}}"],"#,
+            r#""quickFolders":["{{now:yyyy-MM-dd}}","{{now:yyyyMMdd_HHmm}}"]}}"#
         ),
         DEFAULT_EXCLUSIONS
     );

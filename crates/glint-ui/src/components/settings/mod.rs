@@ -123,6 +123,8 @@ pub struct SettingsView {
     // The parts that talk to the PC.
     pub(crate) find_exclusions: Entity<pattern::PatternEditor>,
     pub(crate) exclusions: Entity<pattern::PatternEditor>,
+    pub(crate) quick_renames: Entity<pattern::PatternEditor>,
+    pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
@@ -154,6 +156,20 @@ impl SettingsView {
             )
         });
         (find_exclusions, exclusions)
+    }
+
+    /// The editors of the quick renames' patterns and the quick folders' names.
+    fn quick_editors(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<pattern::PatternEditor>, Entity<pattern::PatternEditor>) {
+        // Not `t!`: it would read the braces as blanks to fill.
+        let renames = cx.new(|cx| {
+            pattern::PatternEditor::new(pattern::Which::QuickRenames, "{now:yyyyMMdd}_{name}".into(), window, cx)
+        });
+        let folders = cx
+            .new(|cx| pattern::PatternEditor::new(pattern::Which::QuickFolders, "{now:yyyy-MM-dd}".into(), window, cx));
+        (renames, folders)
     }
 
     /// The settings' parts that are views of their own: instant search, the tools, File Explorer's rows and About.
@@ -209,6 +225,7 @@ impl SettingsView {
         let search = input(window, cx, "", t!("Search settings"));
 
         let (find_exclusions, exclusions) = Self::pattern_editors(window, cx);
+        let (quick_renames, quick_folders) = Self::quick_editors(window, cx);
         let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
 
         let mut subscriptions = vec![
@@ -271,6 +288,8 @@ impl SettingsView {
             shortcut_error: None,
             find_exclusions,
             exclusions,
+            quick_renames,
+            quick_folders,
             instant,
             tools,
             integration,

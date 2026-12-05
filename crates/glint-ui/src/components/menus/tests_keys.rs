@@ -127,6 +127,9 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::NewTextDocument => "do:new-text-document",
         MenuEvent::NewOfKind { ext } => return Some(format!("do:new:{}", ext.to_lowercase())),
         MenuEvent::BatchRenameFolder => "do:batch-rename-folder",
+        MenuEvent::RenameAs { pattern, .. } => return Some(format!("do:rename-as:{pattern}")),
+        MenuEvent::NewFolderNamed { name } => return Some(format!("do:new-folder:{name}")),
+        MenuEvent::EditQuickNames => "do:edit-quick-names",
         MenuEvent::Compress { format, .. } => match format {
             CompressFormat::Zip => "do:compress:zip",
             CompressFormat::SevenZ => "do:compress:7z",

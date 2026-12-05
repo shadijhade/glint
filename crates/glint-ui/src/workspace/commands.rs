@@ -14,6 +14,7 @@ use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
+use crate::dialogs::batch_rename::quick;
 use crate::explorer;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
@@ -671,6 +672,9 @@ impl Workspace {
             }),
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
+            MenuEvent::NewFolderNamed { name } => Self::explorer(cx, |e, cx| e.new_folder_named(name, cx).detach()),
+            MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.clone(), pattern, *now),
+            MenuEvent::EditQuickNames => Self::open_settings_at(Some("quick-names"), window, cx),
             MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
             MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
             MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),

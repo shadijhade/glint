@@ -139,10 +139,11 @@ impl From<glint_core::media::MediaDetails> for Media {
     }
 }
 
-/// The tokens a pattern can hold, in the order the dialog offers them (`TOKENS`).
-pub const TOKENS: [&str; 15] = [
-    "{name}", "{ext}", "{n}", "{nn}", "{nnn}", "{date}", "{parent}", "{label}", "{tags}", "{taken}", "{camera}",
-    "{artist}", "{album}", "{title}", "{track}",
+/// The tokens a pattern can hold, in the order the dialog offers them (`TOKENS`). `{date}`, `{now}` and `{taken}`
+/// also take a format after a colon: `{now:yyyyMMdd_HHmm}` ([`format_moment`]).
+pub const TOKENS: [&str; 16] = [
+    "{name}", "{ext}", "{n}", "{nn}", "{nnn}", "{date}", "{now}", "{parent}", "{label}", "{tags}", "{taken}",
+    "{camera}", "{artist}", "{album}", "{title}", "{track}",
 ];
 
 /// The tokens that are read from the items' marks (their label and tags): asking for them reads the marks once.
@@ -168,7 +169,8 @@ const DETAIL_TOKENS: [&str; 6] = ["{taken}", "{camera}", "{artist}", "{album}", 
 
 /// Whether a pattern asks for something read from inside the files (`DETAILS.test(pattern)`).
 pub fn wants_details(pattern: &str) -> bool {
-    DETAIL_TOKENS.iter().any(|token| pattern.contains(token))
+    // `{taken}` also comes with a format: `{taken:yyyyMMdd}`.
+    pattern.contains("{taken:") || DETAIL_TOKENS.iter().any(|token| pattern.contains(token))
 }
 
 /// What a token stands for, as its tooltip says.
@@ -179,7 +181,15 @@ pub(super) fn token_help(token: &str) -> SharedString {
         "{n}" => t!("1, 2, 3…"),
         "{nn}" => t!("01, 02, 03…"),
         "{nnn}" => t!("001, 002…"),
-        "{date}" => t!("YYYY-MM-DD"),
+        // The example as a value: `t!` would read its braces as a blank to fill.
+        "{date}" => t!(
+            "Date modified, YYYY-MM-DD; with a format of your own: {example}",
+            example = "{date:yyyyMMdd_HHmm}"
+        ),
+        "{now}" => t!(
+            "Today, YYYY-MM-DD; the time now with a format of your own: {example}",
+            example = "{now:yyyyMMdd_HHmm}"
+        ),
         "{parent}" => t!("Folder name"),
         "{label}" => t!("The item's label"),
         "{tags}" => t!("The item's tags, with a space between"),
@@ -317,17 +327,135 @@ pub fn transform_case(text: &str, mode: CaseMode) -> String {
     }
 }
 
+/// A moment as a calendar and a clock show it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moment {
+    pub year: i64,
+    /// 1-12.
+    pub month: u32,
+    /// 1-31.
+    pub day: u32,
+    /// 0-23.
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+}
+
+impl Moment {
+    /// `ms` (Unix milliseconds) in local time, by Windows' own time zone rules. 0 ("unknown") is the epoch itself,
+    /// and a moment Windows can't convert is in UTC.
+    pub fn local(ms: i64) -> Moment {
+        if ms == 0 {
+            return Moment::utc(0);
+        }
+        local_system_time(ms).map_or_else(
+            || Moment::utc(ms),
+            |local| Moment {
+                year: i64::from(local.wYear),
+                month: u32::from(local.wMonth),
+                day: u32::from(local.wDay),
+                hour: u32::from(local.wHour),
+                minute: u32::from(local.wMinute),
+                second: u32::from(local.wSecond),
+            },
+        )
+    }
+
+    /// `ms` (Unix milliseconds) in UTC.
+    pub fn utc(ms: i64) -> Moment {
+        let (year, month, day) = civil_from_days(ms.div_euclid(86_400_000));
+        // Below a day's 86,400 seconds, so every part fits.
+        let seconds = u32::try_from(ms.rem_euclid(86_400_000) / 1000).unwrap_or(0);
+        Moment {
+            year,
+            month,
+            day,
+            hour: seconds / 3600,
+            minute: seconds / 60 % 60,
+            second: seconds % 60,
+        }
+    }
+}
+
 /// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01. A moment Windows can't convert is read in
 /// UTC.
 pub fn iso_date(ms: i64) -> String {
-    if ms == 0 {
-        return "1970-01-01".to_string();
+    let at = Moment::local(ms);
+    format!("{}-{:02}-{:02}", at.year, at.month, at.day)
+}
+
+/// `format` with its date and time letters filled in from `at`, as Windows' own date formats write them: `yyyy` the
+/// year (`yy` its last two digits), `MM` the month, `dd` the day, `HH` the hour of 24, `mm` the minute and `ss` the
+/// second, each in two digits; a single `M`, `d`, `H`, `m` or `s` leaves out the leading zero. Anything else stays as
+/// it is: `yyyy年MM月dd日` is `2026年12月05日`.
+pub fn format_moment(at: Moment, format: &str) -> String {
+    let mut out = String::with_capacity(format.len() + 4);
+    let mut chars = format.chars().peekable();
+    while let Some(c) = chars.next() {
+        let mut run = 1usize;
+        while chars.next_if_eq(&c).is_some() {
+            run += 1;
+        }
+        let number = |value: u32| {
+            if run == 1 {
+                value.to_string()
+            } else {
+                format!("{value:02}")
+            }
+        };
+        let part = match c {
+            'y' if run == 2 => format!("{:02}", at.year.rem_euclid(100)),
+            'y' => format!("{:04}", at.year),
+            'M' => number(at.month),
+            'd' => number(at.day),
+            'H' => number(at.hour),
+            'm' => number(at.minute),
+            's' => number(at.second),
+            _ => std::iter::repeat_n(c, run).collect(),
+        };
+        out.push_str(&part);
     }
-    let (year, month, day) = local_system_time(ms).map_or_else(
-        || civil_from_days(ms.div_euclid(86_400_000)),
-        |local| (i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)),
-    );
-    format!("{year}-{month:02}-{day:02}")
+    out
+}
+
+/// What an item's dates stand for, Unix milliseconds: `{date}` its last change, `{taken}` when a photo or video was
+/// taken (else its last change) and `{now}` the moment the names are worked out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moments {
+    pub date: i64,
+    pub taken: i64,
+    pub now: i64,
+}
+
+/// `text` with each `{date}`, `{taken}` and `{now}` in it as a local date (`YYYY-MM-DD`), or in a format of its own
+/// after a colon (`{date:yyyyMMdd_HHmm}`, see [`format_moment`]). Any other brace is left as it is.
+pub fn put_moments(text: &str, moments: Moments) -> String {
+    let words = [("date", moments.date), ("taken", moments.taken), ("now", moments.now)];
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        if let Some((value, tail)) = words.iter().find_map(|&(word, ms)| moment_token(after, word, ms)) {
+            out.push_str(&value);
+            rest = tail;
+        } else {
+            out.push('{');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The token `word` at the start of `after` (what follows a `{`) as the moment `ms`, and what comes after the token;
+/// `None` when it doesn't start there.
+fn moment_token<'a>(after: &'a str, word: &str, ms: i64) -> Option<(String, &'a str)> {
+    let tail = after.strip_prefix(word)?;
+    if let Some(tail) = tail.strip_prefix('}') {
+        return Some((iso_date(ms), tail));
+    }
+    let (format, tail) = tail.strip_prefix(':')?.split_once('}')?;
+    Some((format_moment(Moment::local(ms), format), tail))
 }
 
 /// A float of milliseconds as whole ones, or `None` for what no date can be made of.
@@ -441,13 +569,15 @@ fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String
 /// Works out every item's new name, and what is wrong with it (`simulation`).
 ///
 /// `existing` holds the lower-cased names already in the folder that aren't among the items. `media` holds
-/// the items' details by path, once read (`None` while they are being read or not wanted).
+/// the items' details by path, once read (`None` while they are being read or not wanted). `now` (Unix milliseconds)
+/// is what `{now}` stands for.
 pub fn simulate(
     items: &[Item],
     existing: &HashSet<String>,
     rules: &Rules,
     media: Option<&HashMap<String, Option<Media>>>,
     marks: Option<&MarkText>,
+    now: i64,
 ) -> Simulation {
     let parts: Vec<(&str, &str)> = items.iter().map(|i| split_stem_ext(&i.name, i.dir)).collect();
     let stems: Vec<&str> = parts.iter().map(|(stem, _)| *stem).collect();
@@ -464,7 +594,6 @@ pub fn simulate(
         let seq = i128::from(rules.start) + i128::try_from(idx).unwrap_or(0) * i128::from(rules.step);
         let folder = parent_path(&item.path);
         let parent = base_name(&folder).to_string();
-        let date = iso_date(item.modified);
         let details = media.and_then(|m| m.get(&item.path)).and_then(Option::as_ref);
         let (label, tags) = marks
             .and_then(|m| m.get(&item.path))
@@ -472,25 +601,28 @@ pub fn simulate(
 
         // The tokens one after the other: a token that a stem or an earlier token brought in is replaced too, so a stem
         // with "{n}" in it gets numbered.
-        let taken = details
-            .and_then(|d| d.taken)
-            .filter(|&ms| ms != 0.0)
-            .and_then(whole_ms)
-            .map_or_else(|| date.clone(), iso_date);
+        let moments = Moments {
+            date: item.modified,
+            taken: details
+                .and_then(|d| d.taken)
+                .filter(|&ms| ms != 0.0)
+                .and_then(whole_ms)
+                .unwrap_or(item.modified),
+            now,
+        };
         let track = details
             .and_then(|d| d.track)
             .filter(|&n| n != 0)
             .map_or_else(String::new, |n| pad_start(i128::from(n), 2));
-        let mut built = rules
+        let numbered = rules
             .pattern
             .replace("{name}", stem)
             .replace("{ext}", ext)
             .replace("{nnn}", &pad_start(seq, 3))
             .replace("{nn}", &pad_start(seq, 2))
-            .replace("{n}", &seq.to_string())
-            .replace("{date}", &date)
+            .replace("{n}", &seq.to_string());
+        let mut built = put_moments(&numbered, moments)
             .replace("{parent}", &parent)
-            .replace("{taken}", &taken)
             .replace("{camera}", &safe(details.and_then(|d| d.camera.as_deref())))
             .replace("{artist}", &safe(details.and_then(|d| d.artist.as_deref())))
             .replace("{album}", &safe(details.and_then(|d| d.album.as_deref())))

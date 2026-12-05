@@ -146,7 +146,7 @@ impl Page {
         match self {
             Page::Overview => &["overview"],
             Page::Appearance => &["appearance"],
-            Page::Files => &["files", "labels", "marks"],
+            Page::Files => &["files", "labels", "marks", "quick-names"],
             Page::History => &["history"],
             Page::Instant => &["instant-search"],
             Page::Find => &["find-files-by-name"],
@@ -302,6 +302,16 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Take back the last import"),
         "undo import xyplorer marks",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Quick renames"),
+        "rename as batch rename pattern date time one click",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Quick folders"),
+        "new folder date time name one click",
     ),
     // History
     entry(

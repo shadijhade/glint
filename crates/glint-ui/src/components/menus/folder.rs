@@ -9,6 +9,7 @@ use super::data::MenuData;
 use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note};
 use super::kinds::on_a_drive;
+use super::quick;
 use super::spec::{Command, Entry, Node, Task, is_this_pc, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
@@ -345,7 +346,7 @@ impl Facts<'_> {
             label: t!("New"),
             icon: Some(IconName::FilePlus),
             disabled: find || archive.is_some() || shut,
-            items: new_items(&c.data),
+            items: new_items(folder, &c.data),
         });
         vec![
             Some(Node::Strip(strip)),
@@ -696,15 +697,19 @@ fn open_in_new_tab_entry(folder: &str) -> Entry {
     )
 }
 
-/// What New makes in the open folder: a text document, and the kinds of file Windows' New menu has (Word, Excel, a
-/// zip…). Each kind shows its own icon (File Explorer's picture of it, from the kind's PNG), or a plain new-file icon
-/// when it has none.
-fn new_items(data: &MenuData) -> Vec<Node> {
-    let mut items = vec![Node::Item(Entry::ask(
+/// What New makes in `folder`, the open one: the quick folders, a text document, and the kinds of file Windows' New
+/// menu has (Word, Excel, a zip…). Each kind shows its own icon (File Explorer's picture of it, from the kind's PNG),
+/// or a plain new-file icon when it has none.
+fn new_items(folder: &str, data: &MenuData) -> Vec<Node> {
+    let mut items = quick::folder_rows(&data.quick_folders, folder, data.now);
+    if !items.is_empty() {
+        items.push(Node::Separator);
+    }
+    items.push(Node::Item(Entry::ask(
         t!("Text document"),
         IconName::FileText,
         MenuEvent::NewTextDocument,
-    ))];
+    )));
     if !data.new_kinds.is_empty() {
         items.push(Node::Separator);
     }
@@ -749,7 +754,7 @@ mod tests {
             ],
             ..MenuData::default()
         };
-        let nodes = new_items(&data);
+        let nodes = new_items("C:\\x", &data);
         let entries: Vec<&Entry> = nodes
             .iter()
             .filter_map(|node| match node {

@@ -1214,9 +1214,36 @@ pub fn open_with(
     if items.is_empty() {
         return None;
     }
-    let title = t!("Rename {what}", what = plural(items.len(), "item"));
     let model = cx.new(|_| BatchRename::new(items, existing, source));
+    Some(show_model(window, cx, model))
+}
+
+/// [`open_with`] with `pattern` in the Pattern box and `{now}` standing for `now` (Unix milliseconds): where a quick
+/// rename goes on when a name needs the person's eye (one that's taken, or that two items would share).
+pub fn open_with_pattern(
+    window: &mut Window,
+    cx: &mut App,
+    items: Vec<Item>,
+    existing: HashSet<String>,
+    source: Source,
+    pattern: String,
+    now: i64,
+) -> Option<Entity<BatchRenameDialog>> {
+    if items.is_empty() {
+        return None;
+    }
+    let model = cx.new(|cx| {
+        let mut model = BatchRename::new(items, existing, source).at(now);
+        model.update_rules(|rules| rules.pattern = pattern, cx);
+        model
+    });
+    Some(show_model(window, cx, model))
+}
+
+/// Shows the dialog over `model`, titled by how many items it renames.
+fn show_model(window: &mut Window, cx: &mut App, model: Entity<BatchRename>) -> Entity<BatchRenameDialog> {
+    let title = t!("Rename {what}", what = plural(model.read(cx).items().len(), "item"));
     let view = cx.new(|cx| BatchRenameDialog::new(model, window, cx));
     crate::dialogs::show(window, cx, title, px(896.), view.clone());
-    Some(view)
+    view
 }

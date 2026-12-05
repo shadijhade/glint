@@ -57,6 +57,14 @@ pub enum Error {
     /// An item couldn't be renamed to its temporary name.
     #[error("Couldn't stage “{path}”: {error}{left}")]
     Stage { path: String, error: io::Error, left: Left },
+    /// An item that a program has open (or a file in it), which Windows won't rename meanwhile: the programs, as
+    /// Windows names them.
+    #[error("“{}” is open in {}: close it there and try again{left}", file_name(path), apps.join(", "))]
+    InUse {
+        path: String,
+        apps: Vec<String>,
+        left: Left,
+    },
     #[error("Couldn't rename to “{}”: {error}{left}", path.display())]
     Rename {
         path: PathBuf,
@@ -97,6 +105,27 @@ impl fmt::Display for Left {
             more => write!(f, ", and {more} more"),
         }
     }
+}
+
+/// The last part of `path`, as an error names an item.
+fn file_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned())
+}
+
+/// Whether Windows refused to move an item because a program has it open: a sharing or lock violation, or access
+/// denied, which is what a folder with an open file in it gives.
+fn held_open(error: &io::Error) -> bool {
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, WIN32_ERROR};
+    let code = error
+        .raw_os_error()
+        .and_then(|code| u32::try_from(code).ok())
+        .map(WIN32_ERROR);
+    matches!(
+        code,
+        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+    )
 }
 
 /// Renames the files of `ops` together, on a thread of the engine's.
@@ -285,10 +314,19 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
 
         if let Err(error) = move_no_replace(&from_path, &temp_path) {
             // Roll back all Phase 1 moves completed so far.
-            return Err(Error::Stage {
-                path: pair.from.clone(),
-                error,
-                left: put_back(&staged, 0),
+            let left = put_back(&staged, 0);
+            // A program holds it open: Windows is asked which, as File Explorer's "File In Use" says. A program that
+            // opened it so that it can still be renamed is never named, because Windows let the rename through.
+            let apps = if held_open(&error) {
+                crate::aware::file::locked_by(&from_path).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let path = pair.from.clone();
+            return Err(if apps.is_empty() {
+                Error::Stage { path, error, left }
+            } else {
+                Error::InUse { path, apps, left }
             });
         }
         staged.push((from_path, temp_path, to_path));
@@ -326,6 +364,53 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn an_item_a_program_holds_open_says_which_program() {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+        let dir = std::env::temp_dir().join(format!("glint_batch_rename_in_use_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("held")).unwrap();
+        fs::write(dir.join("held").join("locked.txt"), b"x").unwrap();
+        // The full Win32 path, as the Restart Manager wants it (a runner's TEMP can be an 8.3 name).
+        let canonical = fs::canonicalize(&dir).unwrap();
+        let dir = PathBuf::from(canonical.to_string_lossy().trim_start_matches(r"\\?\"));
+        let folder = dir.join("held");
+        let file = folder.join("locked.txt");
+        // The locks tests' helper keeps the file open, sharing nothing, until its stdin closes.
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--ignored", "locks::imp::tests::holds_a_file_open"])
+            .env("GLINT_TEST_HOLD_OPEN", &file)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let opened = BufReader::new(child.stdout.take().unwrap())
+            .lines()
+            .any(|line| line.is_ok_and(|line| line.contains("the file is open")));
+
+        let result = execute_batch_rename(vec![RenamePair {
+            from: file.to_string_lossy().into_owned(),
+            to: folder.join("renamed.txt").to_string_lossy().into_owned(),
+        }]);
+        // The folder the open file is in can't be renamed either, and is said the same way.
+        let of_folder = execute_batch_rename(vec![RenamePair {
+            from: folder.to_string_lossy().into_owned(),
+            to: dir.join("moved").to_string_lossy().into_owned(),
+        }]);
+        let _ = child.wait();
+        assert!(opened, "the helper didn't open locked.txt");
+        for (result, name) in [(result, "locked.txt"), (of_folder, "held")] {
+            let err = result.unwrap_err();
+            assert!(matches!(&err, Error::InUse { apps, .. } if !apps.is_empty()), "{err}");
+            assert!(err.to_string().starts_with(&format!("“{name}” is open in ")), "{err}");
+            assert!(err.to_string().ends_with(": close it there and try again"), "{err}");
+        }
+        assert!(file.exists() && !folder.join("renamed.txt").exists() && !dir.join("moved").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn keeps_items_in_their_folder() {
