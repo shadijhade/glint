@@ -3400,7 +3400,8 @@ pub(crate) mod tests {
         Windows
             .spawn_hidden(&scoop::powershell(), &args, &dir)
             .expect("it starts");
-        for _ in 0..200 {
+        // A minute: on a busy machine PowerShell can take more than ten seconds to start.
+        for _ in 0..1200 {
             if marker.exists() {
                 break;
             }
