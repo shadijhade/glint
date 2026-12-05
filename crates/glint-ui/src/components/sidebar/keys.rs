@@ -1,0 +1,199 @@
+//! The sidebar's keyboard: the arrows between rows and along a line, Home and End, and opening and closing the
+//! tree's folders.
+
+use super::Sidebar;
+use super::rows::Row;
+use crate::kit::prelude::*;
+use glint_model::paths::same_path;
+
+impl Sidebar {
+    /// The sidebar's keys for its places and the tree's folders: Up and Down move between rows, the key toward the end
+    /// of the line opens a folder (or goes into it) and the key toward the start closes it (or goes up to its parent).
+    /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
+    /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and
+    /// Delete takes a saved search out.
+    pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let m = event.keystroke.modifiers;
+        if m.control || m.alt || m.platform || m.function {
+            return;
+        }
+        let rtl = crate::i18n::is_rtl();
+        let handled = match event.keystroke.key.as_str() {
+            "down" => self.step(1, cx),
+            "up" => self.step(-1, cx),
+            "home" => self.jump(false, cx),
+            "end" => self.jump(true, cx),
+            // Along a line of tiles, dots or chips; else into and out of the tree.
+            "right" if !rtl => self.along(1, cx) || self.expand(cx),
+            "left" if !rtl => self.along(-1, cx) || self.collapse(cx),
+            "left" => self.along(1, cx) || self.expand(cx),
+            "right" => self.along(-1, cx) || self.collapse(cx),
+            "enter" | "space" => match self.cursor {
+                Some(ix) => {
+                    self.activate(ix, window, cx);
+                    true
+                }
+                None => false,
+            },
+            "menu" => self.keyboard_menu(window, cx),
+            "f10" if m.shift => self.keyboard_menu(window, cx),
+            "delete" => match self.cursor {
+                Some(ix) if matches!(self.rows.get(ix), Some(Row::Search(_))) => {
+                    self.remove_search(ix, cx);
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        };
+        if handled {
+            cx.stop_propagation();
+        }
+    }
+
+    /// The rows the keyboard can land on, line by line (lines with none left out).
+    fn stops(&self) -> Vec<Vec<usize>> {
+        self.lines
+            .iter()
+            .map(|line| {
+                let mut cells = line.rows();
+                cells.retain(|&ix| self.rows.get(ix).is_some_and(Row::focusable));
+                cells
+            })
+            .filter(|cells| !cells.is_empty())
+            .collect()
+    }
+
+    /// Where the keyboard is among [`Sidebar::stops`]: the line, and the place in it.
+    fn stop_at(&self, stops: &[Vec<usize>]) -> Option<(usize, usize)> {
+        let cursor = self.cursor?;
+        stops
+            .iter()
+            .enumerate()
+            .find_map(|(line, cells)| cells.iter().position(|&ix| ix == cursor).map(|cell| (line, cell)))
+    }
+
+    /// Moves the keyboard `delta` lines away: to the tile in the same half of a line of tiles, else to the line's
+    /// first row. Where every row has a line to itself that is the next row, as it always was.
+    fn step(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
+        let stops = self.stops();
+        let Some(last) = stops.len().checked_sub(1) else {
+            return false;
+        };
+        let tile = |ix: usize| matches!(self.rows.get(ix), Some(Row::Place(p)) if p.tile);
+        let to = match self.stop_at(&stops) {
+            None if delta > 0 => stops[0][0],
+            None => stops[last][0],
+            Some((line, cell)) => {
+                let next = line.saturating_add_signed(delta).min(last);
+                let cells = &stops[next];
+                if next == line {
+                    stops[line][cell]
+                } else if tile(stops[line][cell]) && tile(cells[0]) {
+                    cells[cell.min(cells.len() - 1)]
+                } else {
+                    cells[0]
+                }
+            }
+        };
+        self.set_cursor(Some(to), cx);
+        true
+    }
+
+    /// Moves the keyboard along its line (`delta` 1 is toward the end), where the line has another row that way
+    /// to land on. False where it has none: Left and Right then mean what they mean on a line of one (Left on the
+    /// tags' title folds them).
+    fn along(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
+        let stops = self.stops();
+        let Some((line, cell)) = self.stop_at(&stops) else {
+            return false;
+        };
+        let cells = &stops[line];
+        let to = cell.saturating_add_signed(delta).min(cells.len() - 1);
+        if to == cell {
+            return false;
+        }
+        self.set_cursor(Some(cells[to]), cx);
+        true
+    }
+
+    /// Moves the keyboard to the first or last focusable row.
+    fn jump(&mut self, last: bool, cx: &mut Context<Self>) -> bool {
+        let mut stops = (0..self.rows.len()).filter(|&i| self.rows[i].focusable());
+        let to = if last { stops.next_back() } else { stops.next() };
+        self.set_cursor(to, cx);
+        to.is_some()
+    }
+
+    pub(super) fn set_cursor(&mut self, to: Option<usize>, cx: &mut Context<Self>) {
+        self.cursor = to;
+        if let Some(ix) = to {
+            self.list.scroll_to_reveal_item(self.line_of(ix));
+        }
+        cx.notify();
+    }
+
+    /// Opens the folder the keyboard is on, or goes into it when it is open (Right in English).
+    fn expand(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(ix) = self.cursor else {
+            return false;
+        };
+        let Some(row) = self.rows.get(ix) else {
+            return false;
+        };
+        // A folded section's title: its section opens.
+        if let Row::Heading { title, folded, .. } = row {
+            let (title, folded) = (*title, *folded);
+            if folded == Some(true) {
+                Self::toggle_fold(title, cx);
+            }
+            return folded.is_some();
+        }
+        let Some(path) = row.tree_path().map(str::to_string) else {
+            return false;
+        };
+        if row.is_leaf() {
+            return false;
+        }
+        if !row.is_open() {
+            self.toggle_folder(&path, Some(true), cx);
+        } else if matches!(self.rows.get(ix + 1), Some(Row::Folder(f)) if same_path(&f.parent, &path)) {
+            self.set_cursor(Some(ix + 1), cx);
+        }
+        true
+    }
+
+    /// Closes the folder the keyboard is on, or goes up to the folder it is in (Left in English).
+    fn collapse(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(ix) = self.cursor else {
+            return false;
+        };
+        let Some(row) = self.rows.get(ix) else {
+            return false;
+        };
+        // An open section's title: its section folds.
+        if let Row::Heading { title, folded, .. } = row {
+            let (title, folded) = (*title, *folded);
+            if folded == Some(false) {
+                Self::toggle_fold(title, cx);
+            }
+            return folded.is_some();
+        }
+        let Some(path) = row.tree_path().map(str::to_string) else {
+            return false;
+        };
+        if row.is_open() {
+            self.toggle_folder(&path, Some(false), cx);
+        } else if let Row::Folder(f) = row {
+            let parent = f.parent.clone();
+            let up = self
+                .rows
+                .iter()
+                .position(|r| r.tree_path().is_some_and(|p| same_path(p, &parent)));
+            if up.is_some() {
+                self.set_cursor(up, cx);
+            }
+        }
+        true
+    }
+}

@@ -1064,7 +1064,8 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/components/file_list/cells.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
@@ -1085,7 +1086,8 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
@@ -1300,8 +1302,8 @@ msgstr "{n} Elemente umbenennen"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Rename"
@@ -2026,8 +2028,8 @@ msgstr "Anhalten: eine halb kopierte Datei wartet, wo sie ist"
 #: crates/glint-ui/src/components/copy_queue/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
 #: crates/glint-ui/src/components/settings/widgets.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/comment.rs
@@ -2640,7 +2642,7 @@ msgstr "Ein Name darf keines dieser Zeichen enthalten: \\ / : * ? \" < > |"
 
 #: crates/glint-ui/src/components/file_grid/rename.rs
 #: crates/glint-ui/src/components/file_list/rename.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New name"
 msgstr "Neuer Name"
@@ -3775,7 +3777,7 @@ msgid "Nothing in this menu matches"
 msgstr "Nichts in diesem Menü passt"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
 msgid "every drive"
 msgstr "allen Laufwerken"
 
@@ -4031,7 +4033,7 @@ msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Add a remote connection"
 msgstr "Remoteverbindung hinzufügen"
@@ -6855,6 +6857,87 @@ msgstr "Glint {app}, {date}"
 msgid "There's nothing in it to take."
 msgstr "Es gibt darin nichts zu übernehmen."
 
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Schnellzugriff als Liste anzeigen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Schnellzugriff als Kacheln anzeigen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show {section}"
+msgstr "{section} ausklappen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Fold {section}"
+msgstr "{section} einklappen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "{size} free"
+msgstr "{size} frei"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Eject {name}"
+msgstr "{name} auswerfen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/this_pc/mod.rs
+msgid "Safely eject {name}"
+msgstr "{name} sicher auswerfen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Can't look inside"
+msgstr "Einblick nicht möglich"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "All drives"
+msgstr "Alle Laufwerke"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Search for “{query}” in {place}"
+msgstr "Nach „{query}“ in {place} suchen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Found now, by instant search"
+msgstr "Jetzt per Sofortsuche gefunden"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Remove the saved search “{query}”"
+msgstr "Gespeicherte Suche „{query}“ entfernen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Remove from the sidebar"
+msgstr "Aus der Seitenleiste entfernen"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Label {name}, {n}"
+msgstr "Label {name}, {n}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Label {name}"
+msgstr "Label {name}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "What's labeled “{label}”"
+msgstr "Dateien mit dem Label „{label}“"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "What's tagged “{tag}”"
+msgstr "Dateien mit dem Tag „{tag}“"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid ""
+"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
+"more), an S3 bucket, a WebDAV server or an SFTP server"
+msgstr ""
+"Remoteverbindung hinzufügen: eine Cloud (Google Drive, OneDrive, Dropbox und "
+"60 weitere), einen S3-Bucket, einen WebDAV-Server oder einen SFTP-Server"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Add a connection"
+msgstr "Verbindung hinzufügen"
+
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Safely ejected {name}"
@@ -6880,111 +6963,6 @@ msgstr "Tag"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 msgid "Nothing has the tag “{tag}” where Glint can search"
 msgstr "Nirgends, wo Glint suchen kann, hat etwas das Tag „{tag}“"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show Quick access as a list"
-msgstr "Schnellzugriff als Liste anzeigen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show Quick access as tiles"
-msgstr "Schnellzugriff als Kacheln anzeigen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show {section}"
-msgstr "{section} ausklappen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Fold {section}"
-msgstr "{section} einklappen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "{size} free"
-msgstr "{size} frei"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Eject {name}"
-msgstr "{name} auswerfen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Safely eject {name}"
-msgstr "{name} sicher auswerfen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Can't look inside"
-msgstr "Einblick nicht möglich"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "All drives"
-msgstr "Alle Laufwerke"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Search for “{query}” in {place}"
-msgstr "Nach „{query}“ in {place} suchen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Found now, by instant search"
-msgstr "Jetzt per Sofortsuche gefunden"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Remove the saved search “{query}”"
-msgstr "Gespeicherte Suche „{query}“ entfernen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Remove from the sidebar"
-msgstr "Aus der Seitenleiste entfernen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Label {name}, {n}"
-msgstr "Label {name}, {n}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Label {name}"
-msgstr "Label {name}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "What's labeled “{label}”"
-msgstr "Dateien mit dem Label „{label}“"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "What's tagged “{tag}”"
-msgstr "Dateien mit dem Tag „{tag}“"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid ""
-"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
-"more), an S3 bucket, a WebDAV server or an SFTP server"
-msgstr ""
-"Remoteverbindung hinzufügen: eine Cloud (Google Drive, OneDrive, Dropbox und "
-"60 weitere), einen S3-Bucket, einen WebDAV-Server oder einen SFTP-Server"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Add a connection"
-msgstr "Verbindung hinzufügen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Give the tag another name"
-msgstr "Dem Tag einen anderen Namen geben"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Rename the tag “{tag}”"
-msgstr "Tag „{tag}“ umbenennen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Finding what has “{tag}”…"
-msgstr "Dateien mit „{tag}“ werden gesucht…"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take off “{tag}”"
-msgstr "„{tag}“ entfernen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take “{tag}” off {n}?"
-msgstr "„{tag}“ von {n} entfernen?"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take off"
-msgstr "Entfernen"
 
 #: crates/glint-ui/src/components/sidebar/mod.rs
 msgid "Places"
@@ -7013,6 +6991,30 @@ msgstr "Angeheftet"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "Suchen"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Give the tag another name"
+msgstr "Dem Tag einen anderen Namen geben"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Rename the tag “{tag}”"
+msgstr "Tag „{tag}“ umbenennen"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Finding what has “{tag}”…"
+msgstr "Dateien mit „{tag}“ werden gesucht…"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take off “{tag}”"
+msgstr "„{tag}“ entfernen"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take “{tag}” off {n}?"
+msgstr "„{tag}“ von {n} entfernen?"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take off"
+msgstr "Entfernen"
 
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 msgid "Saved workspace {name}"

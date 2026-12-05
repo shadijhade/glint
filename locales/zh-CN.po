@@ -1045,7 +1045,8 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/components/file_list/cells.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
@@ -1066,7 +1067,8 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/batch_rename/model.rs
@@ -1281,8 +1283,8 @@ msgstr "重命名 {n} 个项目"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Rename"
@@ -1974,8 +1976,8 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/copy_queue/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
 #: crates/glint-ui/src/components/settings/widgets.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/comment.rs
@@ -2558,7 +2560,7 @@ msgstr "名称不能包含以下任何字符：\\ / : * ? \" < > |"
 
 #: crates/glint-ui/src/components/file_grid/rename.rs
 #: crates/glint-ui/src/components/file_list/rename.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New name"
 msgstr "新名称"
@@ -3650,7 +3652,7 @@ msgid "Nothing in this menu matches"
 msgstr "此菜单中无匹配项"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
 msgid "every drive"
 msgstr "每个驱动器"
 
@@ -3896,7 +3898,7 @@ msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/components/sidebar/draw.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Add a remote connection"
 msgstr "添加远程连接"
@@ -6585,6 +6587,86 @@ msgstr "Glint {app}，{date}"
 msgid "There's nothing in it to take."
 msgstr "其中无可提取的内容。"
 
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "将快速访问显示为列表"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "将快速访问显示为磁贴"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Show {section}"
+msgstr "显示 {section}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Fold {section}"
+msgstr "折叠 {section}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "{size} free"
+msgstr "剩余 {size}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Eject {name}"
+msgstr "弹出 {name}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+#: crates/glint-ui/src/components/this_pc/mod.rs
+msgid "Safely eject {name}"
+msgstr "安全弹出 {name}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Can't look inside"
+msgstr "无法查看内部"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "All drives"
+msgstr "所有驱动器"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Search for “{query}” in {place}"
+msgstr "在 {place} 中搜索“{query}”"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Found now, by instant search"
+msgstr "即时搜索刚刚找到"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Remove the saved search “{query}”"
+msgstr "移除保存的搜索“{query}”"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Remove from the sidebar"
+msgstr "从侧边栏移除"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Label {name}, {n}"
+msgstr "颜色标签 {name}，{n}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Label {name}"
+msgstr "颜色标签 {name}"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "What's labeled “{label}”"
+msgstr "标记为“{label}”的内容"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "What's tagged “{tag}”"
+msgstr "标记为“{tag}”的内容"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid ""
+"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
+"more), an S3 bucket, a WebDAV server or an SFTP server"
+msgstr ""
+"添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 服务器或 SFTP 服务器"
+
+#: crates/glint-ui/src/components/sidebar/draw.rs
+msgid "Add a connection"
+msgstr "添加连接"
+
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Safely ejected {name}"
@@ -6610,110 +6692,6 @@ msgstr "标签"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 msgid "Nothing has the tag “{tag}” where Glint can search"
 msgstr "在 Glint 可搜索范围内没有带标签“{tag}”的内容"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show Quick access as a list"
-msgstr "将快速访问显示为列表"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show Quick access as tiles"
-msgstr "将快速访问显示为磁贴"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Show {section}"
-msgstr "显示 {section}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Fold {section}"
-msgstr "折叠 {section}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "{size} free"
-msgstr "剩余 {size}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Eject {name}"
-msgstr "弹出 {name}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Safely eject {name}"
-msgstr "安全弹出 {name}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Can't look inside"
-msgstr "无法查看内部"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "All drives"
-msgstr "所有驱动器"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Search for “{query}” in {place}"
-msgstr "在 {place} 中搜索“{query}”"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Found now, by instant search"
-msgstr "即时搜索刚刚找到"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Remove the saved search “{query}”"
-msgstr "移除保存的搜索“{query}”"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Remove from the sidebar"
-msgstr "从侧边栏移除"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Label {name}, {n}"
-msgstr "颜色标签 {name}，{n}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Label {name}"
-msgstr "颜色标签 {name}"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "What's labeled “{label}”"
-msgstr "标记为“{label}”的内容"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "What's tagged “{tag}”"
-msgstr "标记为“{tag}”的内容"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid ""
-"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
-"more), an S3 bucket, a WebDAV server or an SFTP server"
-msgstr ""
-"添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 服务器或 SFTP 服务器"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Add a connection"
-msgstr "添加连接"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Give the tag another name"
-msgstr "给标签另起名字"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Rename the tag “{tag}”"
-msgstr "重命名标签“{tag}”"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Finding what has “{tag}”…"
-msgstr "正在查找带“{tag}”的内容…"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take off “{tag}”"
-msgstr "移除“{tag}”"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take “{tag}” off {n}?"
-msgstr "从 {n} 项移除“{tag}”？"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
-msgid "Take off"
-msgstr "移除"
 
 #: crates/glint-ui/src/components/sidebar/mod.rs
 msgid "Places"
@@ -6742,6 +6720,30 @@ msgstr "固定"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "搜索"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Give the tag another name"
+msgstr "给标签另起名字"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Rename the tag “{tag}”"
+msgstr "重命名标签“{tag}”"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Finding what has “{tag}”…"
+msgstr "正在查找带“{tag}”的内容…"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take off “{tag}”"
+msgstr "移除“{tag}”"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take “{tag}” off {n}?"
+msgstr "从 {n} 项移除“{tag}”？"
+
+#: crates/glint-ui/src/components/sidebar/tag_dialogs.rs
+msgid "Take off"
+msgstr "移除"
 
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 msgid "Saved workspace {name}"
