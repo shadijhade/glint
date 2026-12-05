@@ -1,0 +1,360 @@
+use super::*;
+
+#[test]
+fn an_update_is_offered_only_for_a_known_older_version() {
+    assert!(older("0.16.3", "0.16.4"));
+    assert!(older("0.9.10", "0.10.0"), "by number, not by text");
+    assert!(!older("0.10.0", "0.9.10"));
+    assert!(!older("0.19.1", "0.19.1"));
+    assert!(!older("3.14", "3.13"), "a newer copy isn't offered the older pin");
+    assert!(older("b5000", "b5454"), "build numbers");
+    assert!(!older("b5454", "b5454"));
+    assert!(older("13.6", "13.61"), "minor numbers are numbers too");
+}
+
+#[test]
+fn asks_each_program_for_its_version_the_way_it_answers() {
+    // 7-Zip says its version only when run with nothing.
+    assert_eq!(version_args("7z"), Vec::<&str>::new());
+    assert_eq!(version_args("7Z"), Vec::<&str>::new());
+    assert_eq!(version_args("difft"), &["--version"]);
+    assert_eq!(
+        version_in("restic 0.19.1 compiled with go1.26.4 on windows/amd64").as_deref(),
+        Some("0.19.1")
+    );
+    assert_eq!(
+        version_in("version: 0.16.4\n commit: 0f5ac76d").as_deref(),
+        Some("0.16.4")
+    );
+    assert_eq!(version_in("13.61").as_deref(), Some("13.61"));
+    assert_eq!(
+        version_in("\n7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06").as_deref(),
+        Some("26.06")
+    );
+}
+
+#[test]
+fn a_downloaded_copy_says_its_version_from_the_file_glint_wrote() {
+    let dir = std::env::temp_dir().join(format!("glint-tools-version-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("jaq.exe");
+    fs::write(&program, b"not a program").unwrap();
+    assert_eq!(recorded_version(&program), None);
+    fs::write(dir.join(VERSION_FILE), "2.0.0\r\n").unwrap();
+    assert_eq!(recorded_version(&program).as_deref(), Some("2.0.0"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_running_tool_is_updated_and_its_old_copy_swept_later() {
+    let dir = std::env::temp_dir().join(format!("glint-tools-running-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let into = dir.join("pinger");
+    fs::create_dir_all(&into).unwrap();
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    fs::copy(Path::new(&system).join(r"System32\PING.EXE"), into.join("pinger.exe")).unwrap();
+    fs::write(into.join("old.txt"), "old").unwrap();
+    // The old copy runs while the new one goes in, as FFmpeg making a copy would.
+    let mut running = Command::new(into.join("pinger.exe"))
+        .args(["-n", "6", "127.0.0.1"])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let fresh = dir.join("pinger.new");
+    fs::create_dir_all(&fresh).unwrap();
+    fs::write(fresh.join("pinger.exe"), b"the new program").unwrap();
+    fs::write(fresh.join(VERSION_FILE), "2.0").unwrap();
+    replace(&into, &fresh).unwrap();
+    assert_eq!(fs::read(into.join("pinger.exe")).unwrap(), b"the new program");
+    assert!(
+        !into.join("old.txt").exists(),
+        "the old copy's other files went aside too"
+    );
+    assert!(!fresh.exists());
+    assert!(running.try_wait().unwrap().is_none(), "the old copy kept running");
+    running.kill().unwrap();
+    let _ = running.wait();
+    // What couldn't be deleted while it ran goes at the next start.
+    sweep_in(&dir, Duration::ZERO);
+    assert!(!aside_of(&into).exists());
+    assert!(into.join("pinger.exe").exists(), "the new copy stays");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reads_versions_from_what_tools_say() {
+    assert_eq!(
+        version_in("ripgrep 15.2.0 (rev 4519153e5e)\n\nfeatures:+pcre2").as_deref(),
+        Some("15.2.0")
+    );
+    assert_eq!(version_in("fd 10.5.0").as_deref(), Some("10.5.0"));
+    assert_eq!(
+        version_in("Difftastic 0.71.0 (built with rustc 1.91.0)").as_deref(),
+        Some("0.71.0")
+    );
+    assert_eq!(version_in("yr v1.22.0").as_deref(), Some("1.22.0"));
+    assert_eq!(
+        version_in("tokei 12.1.2 compiled with serialization support: json").as_deref(),
+        Some("12.1.2")
+    );
+    assert_eq!(
+        version_in("ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers")
+            .as_deref(),
+        Some("9.0.2")
+    );
+    assert_eq!(
+        version_in("uv 0.13.6 (a1b2c3d4e 2026-10-27)").as_deref(),
+        Some("0.13.6")
+    );
+    assert_eq!(version_in("usage: tool [options]"), None);
+}
+
+#[test]
+fn reads_bytes_from_winget_progress_bars() {
+    assert_eq!(
+        bytes_of("██████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  2.00 MB / 4.00 MB"),
+        Some((2 << 20, 4 << 20))
+    );
+    assert_eq!(bytes_of("████████  512 KB / 1.00 MB"), Some((512 << 10, 1 << 20)));
+    assert_eq!(bytes_of("Successfully verified installer hash"), None);
+}
+
+/// Every tool installs on a PC without winget too: from a release on GitHub, pinned by its SHA-256,
+/// whose program (and what it needs beside it) Glint knows how to take out.
+#[test]
+fn every_tool_installs_without_winget() {
+    for tool in TOOLS {
+        let release = &tool.release;
+        let github = release.url.starts_with("https://github.com/") && release.url.contains("/releases/download/");
+        assert!(github, "{}'s release is on GitHub", tool.id);
+        assert!(
+            release.url.contains(release.version),
+            "{}'s address is its version's",
+            tool.id
+        );
+        assert!(
+            release.sha256.len() == 64 && release.sha256.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{}'s SHA-256",
+            tool.id
+        );
+        let exe = has_extension(release.url, "exe");
+        // An .exe that names a member is a 7z self-extractor (7-Zip's installer), unpacked by Glint.
+        let self_extractor = exe && !release.member.is_empty();
+        let program = exe && !self_extractor;
+        assert!(
+            exe || has_extension(release.url, "zip") || release.url.ends_with(".tar.gz"),
+            "{}'s download is a program, a zip or a tarball",
+            tool.id
+        );
+        assert_eq!(
+            release.member.is_empty(),
+            program,
+            "{}: an archive names its program, a program needs no name",
+            tool.id
+        );
+        assert!(
+            release.member.is_empty() || has_extension(release.member, "exe"),
+            "{}'s member is a program",
+            tool.id
+        );
+        assert!(
+            release
+                .with
+                .iter()
+                .all(|m| !program && (has_extension(m, "exe") || has_extension(m, "dll") || m.ends_with('/'))),
+            "{}'s other files (programs, the DLLs it loads, a folder it needs) come from its archive",
+            tool.id
+        );
+    }
+}
+
+/// The installer's Extra tools page (crates/glint/installer/tools.nsh) lists every tool that doesn't come with
+/// Glint, with its program and package folder as here, plus instant search.
+#[test]
+fn the_installer_offers_every_tool() {
+    let rows: Vec<Vec<&str>> = include_str!("../../../glint/installer/tools.nsh")
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("!insertmacro ${ROW} "))
+        .map(|row| {
+            // index id "Name" group kind exe package \
+            let (start, rest) = row.split_once(" \"").expect("a name in quotes");
+            let (_, rest) = rest.split_once("\" ").expect("a name in quotes");
+            start
+                .split(' ')
+                .chain(rest.split(' ').filter(|word| *word != "\\"))
+                .collect()
+        })
+        .collect();
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row[0], i.to_string(), "{}'s index", row[1]);
+    }
+    let mut offered: Vec<(&str, &str, &str, &str)> = rows.iter().map(|row| (row[1], row[3], row[4], row[5])).collect();
+    let mut expected = vec![("instant-search", "service", "\"\"", "\"\"")];
+    expected.extend(
+        TOOLS
+            .iter()
+            .filter(|tool| !tool.bundled)
+            .map(|tool| (tool.id, "tool", tool.exe, tool.package)),
+    );
+    offered.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(
+        offered, expected,
+        "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS"
+    );
+}
+
+#[test]
+fn every_tool_has_its_own_name_and_program() {
+    for (i, tool) in TOOLS.iter().enumerate() {
+        assert!(
+            TOOLS[i + 1..]
+                .iter()
+                .all(|other| other.id != tool.id && other.exe != tool.exe),
+            "{} is listed twice",
+            tool.id
+        );
+        assert_eq!(
+            tool.package,
+            tool.package.to_ascii_lowercase(),
+            "{}'s package folder is matched in lowercase",
+            tool.id
+        );
+    }
+}
+
+#[test]
+fn says_why_an_install_failed() {
+    let winget = Error::Winget("No package found matching input criteria.".into());
+    let failed = Error::AllFailed(vec![Error::WrongChecksum("FFmpeg"), winget]);
+    assert_eq!(
+        failed.to_string(),
+        "The download didn't match FFmpeg's published checksum, so it was thrown away; \
+             then winget: No package found matching input criteria."
+    );
+    // The installer's own words for two of them.
+    assert_eq!(reason(&Error::Unknown("nope".into())), "no tool is called nope");
+    assert_eq!(
+        reason(&Error::Cancelled),
+        "it stopped making progress, so it was stopped"
+    );
+    assert_eq!(reason(&Error::NoDataFolder), "Glint's data folder isn't available");
+}
+
+#[test]
+fn unpacks_only_the_program_and_replaces_the_old_copy() {
+    let dir = std::env::temp_dir().join(format!("glint-tools-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("difftastic")).unwrap();
+    fs::write(dir.join("difftastic").join("old.txt"), "old").unwrap();
+    let zip_path = dir.join("release.zip");
+    let mut zip = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("difft-1.0/difft.exe", options).unwrap();
+    zip.write_all(b"the program").unwrap();
+    zip.start_file("difft-1.0/../../evil.exe", options).unwrap();
+    zip.write_all(b"not wanted").unwrap();
+    zip.finish().unwrap();
+    unpack(
+        &zip_path,
+        &[("difft-1.0\\difft.exe", "difft.exe")],
+        &dir.join("difftastic"),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(dir.join("difftastic").join("difft.exe")).unwrap(),
+        b"the program"
+    );
+    assert!(
+        !dir.join("difftastic").join("old.txt").exists(),
+        "the old copy's folder was replaced"
+    );
+    assert!(!dir.join("evil.exe").exists() && !std::env::temp_dir().join("evil.exe").exists());
+    let missing = unpack(&zip_path, &[("missing.exe", "x.exe")], &dir.join("x"));
+    assert!(matches!(missing, Err(Error::NotInDownload(name)) if name == "missing.exe"));
+    assert!(
+        !dir.join("x.new").exists(),
+        "a folder that couldn't be filled is removed"
+    );
+    // A program and what it needs beside it (FFmpeg's ffprobe), and nothing else.
+    let ffmpeg = dir.join("ffmpeg.zip");
+    let mut zip = zip::ZipWriter::new(File::create(&ffmpeg).unwrap());
+    for name in ["ffmpeg", "ffprobe", "ffplay"] {
+        zip.start_file(format!("ffmpeg-9.0/bin/{name}.exe"), options).unwrap();
+        zip.write_all(name.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    unpack(
+        &ffmpeg,
+        &[
+            ("ffmpeg-9.0/bin/ffmpeg.exe", "ffmpeg.exe"),
+            ("ffmpeg-9.0/bin/ffprobe.exe", "ffprobe.exe"),
+        ],
+        &dir.join("ffmpeg"),
+    )
+    .unwrap();
+    assert_eq!(fs::read(dir.join("ffmpeg").join("ffmpeg.exe")).unwrap(), b"ffmpeg");
+    assert_eq!(fs::read(dir.join("ffmpeg").join("ffprobe.exe")).unwrap(), b"ffprobe");
+    assert!(!dir.join("ffmpeg").join("ffplay.exe").exists());
+    // A release that's the program itself (jaq's) goes in the same way.
+    fs::write(dir.join("jaq-x86_64-pc-windows-msvc.exe"), b"jaq").unwrap();
+    place(
+        &dir.join("jaq-x86_64-pc-windows-msvc.exe"),
+        &dir.join("difftastic"),
+        "jaq",
+    )
+    .unwrap();
+    assert_eq!(fs::read(dir.join("difftastic").join("jaq.exe")).unwrap(), b"jaq");
+    assert!(!dir.join("difftastic").join("difft.exe").exists());
+    // A tarball: "./prog.exe" in it, gzip-compressed.
+    let mut tar = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_gnu();
+    header.set_size(4);
+    header.set_mode(0o755);
+    header.set_cksum();
+    tar.append_data(&mut header, "./prog.exe", &b"prog"[..]).unwrap();
+    let mut gz = flate2::write::GzEncoder::new(
+        File::create(dir.join("prog-win.tar.gz")).unwrap(),
+        flate2::Compression::default(),
+    );
+    gz.write_all(&tar.into_inner().unwrap()).unwrap();
+    gz.finish().unwrap();
+    unpack_tarball(
+        &dir.join("prog-win.tar.gz"),
+        &[("prog.exe", "prog.exe")],
+        &dir.join("prog"),
+    )
+    .unwrap();
+    assert_eq!(fs::read(dir.join("prog").join("prog.exe")).unwrap(), b"prog");
+    let missing = unpack_tarball(&dir.join("prog-win.tar.gz"), &[("other.exe", "y.exe")], &dir.join("y"));
+    assert!(matches!(missing, Err(Error::Tar(archive::MemberError::NotFound(name))) if name == "other.exe"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Every pinned release downloads, matches its SHA-256 and unpacks to its program. About 400 MB, so
+/// only when asked, after changing a pin: cargo test --lib -- --ignored `pinned_releases`
+#[test]
+#[ignore = "downloads about 400 MB"]
+fn pinned_releases_download_and_unpack() {
+    let dir = std::env::temp_dir().join(format!("glint-releases-{}", std::process::id()));
+    set_dir(dir.join("tools"));
+    let quiet = Channel::new(|_| Ok(()));
+    let only = std::env::var("TOOLS").ok();
+    let failed: Vec<String> = TOOLS
+        .iter()
+        .filter(|tool| only.as_deref().is_none_or(|ids| ids.split(',').any(|id| id == tool.id)))
+        .filter_map(|tool| {
+            let stop = AtomicBool::new(false);
+            let program = folder_of(tool.id).map(|folder| folder.join(format!("{}.exe", tool.exe)));
+            match crate::host::async_runtime::block_on(download(tool, &stop, &quiet)) {
+                Ok(()) if program.is_some_and(|p| p.is_file()) => None,
+                Ok(()) => Some(format!("{}: no {}.exe after unpacking", tool.id, tool.exe)),
+                Err(e) => Some(format!("{}: {e}", tool.id)),
+            }
+        })
+        .collect();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(failed.is_empty(), "{failed:#?}");
+}
