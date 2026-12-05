@@ -963,11 +963,16 @@ mod tests {
         write_whole(file, &one).unwrap();
         let done = AtomicBool::new(false);
         thread::scope(|s| {
-            // As another copy of Glint reads the ledger: a file it doesn't find is one it takes for empty.
+            // As another copy of Glint reads the ledger: a file it doesn't find is one it takes for empty. Windows
+            // can refuse a read that lands while the file is being replaced ("Access is denied"); the ledger keeps
+            // what it has then and reads again later, and so does this.
             let watcher = s.spawn(|| {
                 let mut looks = 0;
                 while !done.load(Ordering::Relaxed) {
-                    let got = std::fs::read(file).unwrap();
+                    let got = match std::fs::read(file) {
+                        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => continue,
+                        read => read.unwrap(),
+                    };
                     assert!(
                         got == one || got == two,
                         "the old file or the new one, never half of one"
