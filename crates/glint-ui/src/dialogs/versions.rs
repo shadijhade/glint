@@ -785,7 +785,7 @@ pub fn open_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, has, role_of, window};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
@@ -851,20 +851,6 @@ mod tests {
         Fake { source, calls }
     }
 
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
     fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
         for _ in 0..400 {
             cx.run_until_parked();
@@ -874,19 +860,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         panic!("never arrived: {what}");
-    }
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
-    fn window(cx: &mut TestAppContext) -> VisualTestContext {
-        cx.update(testing::init);
-        testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
     }
 
     fn open_fake(visual: &mut VisualTestContext, path: &str, source: Source) -> Rc<RefCell<Vec<Request>>> {

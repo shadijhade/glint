@@ -517,8 +517,8 @@ pub fn ask_compress_password(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use crate::testing::{self, Host, has, role_of, type_into};
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
     use std::sync::Mutex;
@@ -555,39 +555,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         panic!("the password dialog never reached the state the test waits for");
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
-    }
-
-    fn type_into(cx: &mut VisualTestContext, input: &Entity<InputState>, text: &str) {
-        let input = input.clone();
-        let text = text.to_string();
-        cx.update(|window, cx| {
-            input.update(cx, |input, cx| input.focus(window, cx));
-            window.press("ctrl-a", cx);
-            window.input(&text, cx);
-        });
-        cx.run_until_parked();
-    }
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
     }
 
     fn window(cx: &mut TestAppContext, right: &'static str) -> (VisualTestContext, Arc<Fake>) {

@@ -310,7 +310,7 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
 mod tests {
     use super::*;
     use crate::dialogs::tags::{Backend, Fut};
-    use crate::testing;
+    use crate::testing::{self, Host, has, press};
     use glint_model::marks::{Marks, Outcome};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -375,14 +375,6 @@ mod tests {
         }
     }
 
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
     fn strings(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_string()).collect()
     }
@@ -428,14 +420,6 @@ mod tests {
         cx.update(WindowExt::has_active_dialog)
     }
 
-    fn press(cx: &mut VisualTestContext, key: &str) {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.press(key, cx);
-        });
-        cx.run_until_parked();
-    }
-
     fn type_text(cx: &mut VisualTestContext, text: &str) {
         cx.update(|window, cx| {
             window.render_frame(cx);
@@ -443,13 +427,6 @@ mod tests {
             window.input(text, cx);
         });
         cx.run_until_parked();
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
     }
 
     const A: &str = "C:\\a\\a.txt";

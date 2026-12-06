@@ -12,7 +12,7 @@ use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, folder};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
-use crate::testing;
+use crate::testing::{self, Host, click, has, role_of};
 use glint_core::cleanup::Mode;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
@@ -138,20 +138,6 @@ fn source(fake: &Arc<Fake>) -> Source {
 
 // ---- Driving the dialog --------------------------------------------------------------------------
 
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
-}
-
 fn checked(cx: &mut VisualTestContext, label: &str) -> Option<bool> {
     cx.update(|window, cx| {
         window.render_frame(cx);
@@ -169,15 +155,6 @@ fn disabled(cx: &mut VisualTestContext, label: &str) -> Option<bool> {
 /// There is such a control and it is not disabled (a control that isn't says nothing about it).
 fn enabled(cx: &mut VisualTestContext, label: &str) -> bool {
     has(cx, label) && disabled(cx, label) != Some(true)
-}
-
-fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
-    let id = id.into();
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.click(id, cx);
-    });
-    cx.run_until_parked();
 }
 
 /// Picks `title` in one of the option boxes, as its list does when an item is chosen (the headless windows
@@ -200,14 +177,6 @@ fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContex
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("what the dialog waited for never arrived");
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
 }
 
 /// An app with the skeleton's globals and no pictures, and a window with the dialog layer.

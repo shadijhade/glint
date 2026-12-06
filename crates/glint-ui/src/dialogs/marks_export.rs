@@ -393,8 +393,8 @@ pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use crate::testing::{self, Host, click, has, press, role_of};
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -449,14 +449,6 @@ mod tests {
         }
     }
 
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
     fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
         for _ in 0..400 {
             cx.run_until_parked();
@@ -475,37 +467,6 @@ mod tests {
         let folder = folder.to_string();
         let view = visual.update(|window, cx| open_with(window, cx, backend, folder));
         (visual, view)
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
-    }
-
-    fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
-        let id = id.into();
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        cx.run_until_parked();
-    }
-
-    fn press(cx: &mut VisualTestContext, key: &str) {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.press(key, cx);
-        });
-        cx.run_until_parked();
     }
 
     fn to(cx: &mut VisualTestContext, view: &Entity<ExportDialog>) -> String {

@@ -406,7 +406,7 @@ impl Render for SheetPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, has};
     use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -489,13 +489,6 @@ mod tests {
             cx.new(|cx| SheetPreview::with_source(path, source, window, cx))
         });
         (view, visual)
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
     }
 
     fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {

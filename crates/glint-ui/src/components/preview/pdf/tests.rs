@@ -1,6 +1,6 @@
 use super::*;
 use crate::explorer::fake::file;
-use crate::testing;
+use crate::testing::{self, has};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
@@ -150,13 +150,6 @@ fn ready(view: &Entity<PdfView>, visual: &mut VisualTestContext) {
         view.read_with(cx, |v, _| v.drawn_pages().contains(&1))
     });
     frames(visual);
-}
-
-fn has(visual: &mut VisualTestContext, label: &str) -> bool {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
 }
 
 fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {

@@ -183,7 +183,7 @@ mod tests {
     use crate::dialogs::tags::{Backend, Fut};
     use crate::explorer::NavOptions;
     use crate::explorer::fake::{FakeDisk, file, folder};
-    use crate::testing;
+    use crate::testing::{self, Host};
     use glint_model::marks::{Home, Outcome, default_labels};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -309,14 +309,6 @@ mod tests {
         }
         let visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
         Rig { visual, _disk: disk }
-    }
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
     }
 
     impl Rig {

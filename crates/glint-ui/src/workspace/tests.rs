@@ -15,7 +15,7 @@ use crate::{actions, state, t, theme};
 use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::testing;
+use crate::testing::{self, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Bounds, TestAppContext, VisualTestContext};
 use std::sync::PoisonError;
@@ -88,13 +88,6 @@ fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
     cx.update(|window, cx| {
         window.render_frame(cx);
         window.find(id).bounds()
-    })
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
     })
 }
 

@@ -1,7 +1,7 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, folder};
 use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};
-use crate::testing;
+use crate::testing::{self, Host};
 use glint_core::marks::Planned;
 use glint_model::marks::Marks;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -93,14 +93,6 @@ impl Backend for Fake {
             .lock()
             .map_or_else(|_| Err("poisoned".into()), |r| r.clone());
         Box::pin(async move { report })
-    }
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
     }
 }
 

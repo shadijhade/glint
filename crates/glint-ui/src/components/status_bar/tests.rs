@@ -8,7 +8,7 @@ use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want}
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
-use crate::testing;
+use crate::testing::{self, has, role_of};
 use glint_model::format::format_duration;
 use glint_model::store::ViewMode;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -196,21 +196,6 @@ fn press(setup: &mut Setup, key: &str) {
         window.press(key, cx);
     });
     setup.visual.run_until_parked();
-}
-
-/// Completes a frame, then asks the accessibility tree: is an element with this name drawn?
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 /// Lets the index's answer (on core's runtime, another thread) come back to the foreground until `done`.

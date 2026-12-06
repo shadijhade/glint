@@ -4,9 +4,9 @@
 use super::job::{left, state_text, took};
 use super::*;
 use crate::platform::window_state::ProgressState;
-use crate::testing;
+use crate::testing::{self, has, role_of};
 use glint_core::queue::Failure;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -207,20 +207,6 @@ fn open(cx: &mut TestAppContext, fake: Fake) -> (VisualTestContext, Entity<CopyQ
 
 fn tell(cx: &mut VisualTestContext, jobs: &[JobView]) {
     cx.update(|_, cx| core_bridge::emit(cx, core_bridge::CoreEvent::CopyQueue(jobs.to_vec())));
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 /// Lets core's event (and work on core's runtime) come back to the foreground until `done`.

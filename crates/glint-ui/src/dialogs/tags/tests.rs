@@ -1,6 +1,6 @@
 use super::*;
-use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use crate::testing::{self, Host, has, press, role_of};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -73,28 +73,6 @@ fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContex
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("the tags dialog never reached the state the test waits for");
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
 }
 
 /// A window with the dialog layer, the hub on `fake`.
@@ -443,14 +421,6 @@ fn suggested(cx: &mut VisualTestContext) -> Vec<String> {
             .expect("the dialog was opened by a test helper");
         view.read(cx).suggestions(cx)
     })
-}
-
-fn press(cx: &mut VisualTestContext, key: &str) {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.press(key, cx);
-    });
-    cx.run_until_parked();
 }
 
 /// Waits for the dialog to have read its items and the source to have answered.

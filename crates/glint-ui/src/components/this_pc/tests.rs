@@ -7,7 +7,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
 use crate::state;
-use crate::testing;
+use crate::testing::{self, has, role_of};
 use glint_model::format::format_size;
 use glint_model::paths::THIS_PC;
 use glint_model::store::StartFolder;
@@ -98,20 +98,6 @@ fn settle(visual: &mut VisualTestContext) {
 /// Completes a frame, so queries and key presses see what is drawn now.
 fn frame(visual: &mut VisualTestContext) {
     visual.update(TestWindowExt::render_frame);
-}
-
-fn has(visual: &mut VisualTestContext, label: &str) -> bool {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
-fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 fn click(visual: &mut VisualTestContext, id: impl Into<ElementId>) {

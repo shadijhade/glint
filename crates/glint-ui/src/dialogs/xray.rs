@@ -566,8 +566,8 @@ pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, p
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use crate::testing::{self, has, role_of, window};
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -618,33 +618,6 @@ mod tests {
         fn cancel(&self) {
             self.cancelled.fetch_add(1, Ordering::SeqCst);
         }
-    }
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
-    fn window(cx: &mut TestAppContext) -> VisualTestContext {
-        cx.update(testing::init);
-        testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
     }
 
     fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {

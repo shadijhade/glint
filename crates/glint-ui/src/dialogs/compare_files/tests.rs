@@ -11,7 +11,7 @@ use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
-use crate::testing;
+use crate::testing::{self, has, role_of, window};
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -423,33 +423,6 @@ impl Backend for Fake {
 }
 
 // ---- Driving the window ------------------------------------------------------------------------------------
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
-fn window(cx: &mut TestAppContext) -> VisualTestContext {
-    cx.update(testing::init);
-    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
 
 fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
     cx.update(|window, cx| {

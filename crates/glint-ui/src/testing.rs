@@ -4,12 +4,14 @@
 //! threads, so every test that renders a view or flips the direction holds [`lock`] for its whole body. A test
 //! that needs another language speaks it on its own thread only (`glint_model::i18n::speaking`).
 
+use crate::kit::prelude::{Context, ElementId, InputState, IntoElement, Role, Styled as _, div};
 use crate::{actions, core_bridge, i18n, state, theme};
 use glint_model::store::Backdrop;
 use gpui_kit::base::Root;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{
-    App, Bounds, Entity, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, px,
-    size,
+    App, AppContext as _, Bounds, Entity, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds,
+    WindowOptions, px, size,
 };
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -65,4 +67,66 @@ pub(crate) fn open_window<V: Render>(
     let visual = VisualTestContext::from_window(handle, cx);
     visual.run_until_parked();
     (visual, view)
+}
+
+/// An empty view that fills the window, to host dialogs and other layers.
+pub(crate) struct Host;
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full()
+    }
+}
+
+/// An app with the skeleton's globals and a window with an empty [`Host`] view.
+pub(crate) fn window(cx: &mut TestAppContext) -> VisualTestContext {
+    cx.update(init);
+    open_window(cx, |_, cx| cx.new(|_| Host)).0
+}
+
+/// Renders a frame, then says whether an element with this accessible name is on it.
+pub(crate) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).is_some()
+    })
+}
+
+/// Renders a frame, then gives the role of the element with this accessible name.
+pub(crate) fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).and_then(|element| element.role())
+    })
+}
+
+/// Focuses a box and types into it, as a person does (programmatic changes to a box say nothing).
+pub(crate) fn type_into(cx: &mut VisualTestContext, input: &Entity<InputState>, text: &str) {
+    let input = input.clone();
+    let text = text.to_string();
+    cx.update(|window, cx| {
+        input.update(cx, |input, cx| input.focus(window, cx));
+        window.press("ctrl-a", cx);
+        window.input(&text, cx);
+    });
+    cx.run_until_parked();
+}
+
+/// Renders a frame, clicks the element with this id, then lets the app settle.
+pub(crate) fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    });
+    cx.run_until_parked();
+}
+
+/// Renders a frame, presses the key, then lets the app settle.
+pub(crate) fn press(cx: &mut VisualTestContext, key: &str) {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.press(key, cx);
+    });
+    cx.run_until_parked();
 }

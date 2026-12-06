@@ -833,9 +833,9 @@ impl Focusable for HexPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, has};
     use glint_model::cut::Cut;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+    use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -879,13 +879,6 @@ mod tests {
             cx.new(|cx| HexPreview::with_source(path, source, window, cx))
         });
         (view, visual)
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
     }
 
     fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {

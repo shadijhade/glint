@@ -1,6 +1,6 @@
 use super::*;
 use crate::explorer::fake::file;
-use crate::testing;
+use crate::testing::{self, Host};
 use std::cell::RefCell;
 
 /// The answer core sends: a picture of `width` x `height` pixels of one colour.
@@ -99,14 +99,6 @@ fn settle(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> b
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     panic!("the thumbnail never arrived");
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
 }
 
 fn service(cx: &mut TestAppContext, fake: &Rc<Fake>) -> (VisualTestContext, Entity<Thumbnails>) {

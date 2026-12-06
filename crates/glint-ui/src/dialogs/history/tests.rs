@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing;
+use crate::testing::{self, has, role_of, window};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
@@ -69,21 +69,6 @@ fn answer(events: Vec<HistoryEvent>) -> HistoryAnswer {
     }
 }
 
-/// Completes a frame, then asks the accessibility tree. Queries read "the last completed frame".
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
 /// Lets the model's work (on core's runtime, another thread) come back to the foreground until `done`.
 fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
     for _ in 0..400 {
@@ -94,21 +79,6 @@ fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContex
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("the history never arrived");
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
-/// An app with the skeleton's globals, and a window with the dialog layer. (The explorer's global isn't made
-/// here: nothing in these tests clicks through to a folder.)
-fn window(cx: &mut TestAppContext) -> VisualTestContext {
-    cx.update(testing::init);
-    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
 }
 
 #[test]

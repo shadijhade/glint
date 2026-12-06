@@ -1,6 +1,6 @@
 use super::*;
-use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use crate::testing::{self, Host, has};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::sync::Mutex;
@@ -49,13 +49,6 @@ fn preview(cx: &mut TestAppContext, path: &str, source: TextSource) -> (Entity<T
         cx.new(|cx| TextPreview::with_source(path, source, window, cx))
     });
     (view, visual)
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
 }
 
 fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
@@ -570,7 +563,7 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     let _guard = testing::lock();
     testing::set_rtl(false);
     cx.update(testing::init);
-    let (mut visual, _view) = testing::open_window(cx, |_, cx| cx.new(|_| Nothing));
+    let (mut visual, _view) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
     let explorer = with_explorer(&mut visual);
     let mut two = made("C:\\old\\a.txt");
     two.made.push("C:\\old\\b.txt".to_string());
@@ -608,15 +601,6 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
         Some("converting 2 files to UTF-8"),
         "nothing new to undo"
     );
-}
-
-/// A window's content that draws nothing.
-struct Nothing;
-
-impl Render for Nothing {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
 }
 
 #[test]

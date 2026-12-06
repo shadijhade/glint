@@ -407,9 +407,9 @@ pub fn open(window: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, has, role_of, window};
+    use gpui_kit::TestAppContext;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-    use gpui_kit::{TestAppContext, VisualTestContext};
 
     /// Every row of the sheet, with its section.
     fn all_rows(quick: Option<&str>) -> Vec<(Group, Row)> {
@@ -425,35 +425,6 @@ mod tests {
             .find(|(g, _)| *g == group)
             .map(|(_, rows)| rows)
             .unwrap_or_default()
-    }
-
-    /// Completes a frame, then asks the accessibility tree. Queries read "the last completed frame".
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
-    /// An app with the skeleton's globals, and a window with the dialog layer.
-    fn window(cx: &mut TestAppContext) -> VisualTestContext {
-        cx.update(testing::init);
-        testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
     }
 
     #[test]

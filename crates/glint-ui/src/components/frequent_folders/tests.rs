@@ -6,9 +6,9 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, Memory};
 use crate::state;
-use crate::testing;
+use crate::testing::{self, role_of};
 use glint_model::store::{AppState, StartFolder};
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -104,13 +104,6 @@ fn settle(visual: &mut VisualTestContext) {
 
 fn frame(visual: &mut VisualTestContext) {
     visual.update(TestWindowExt::render_frame);
-}
-
-fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 fn path(visual: &mut VisualTestContext, explorer: &Entity<Explorer>) -> String {

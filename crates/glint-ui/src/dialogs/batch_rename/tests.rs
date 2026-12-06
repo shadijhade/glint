@@ -8,6 +8,7 @@ use super::engine::{
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::kit::prelude::*;
+use crate::testing::{role_of, window};
 use crate::{explorer, testing};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
@@ -532,19 +533,6 @@ impl Fake {
     }
 }
 
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
-fn window(cx: &mut TestAppContext) -> VisualTestContext {
-    cx.update(testing::init);
-    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
-}
-
 /// The explorer Ctrl+Z reaches, on a fake disk, with a fake for the steps core would do.
 fn with_explorer(cx: &mut VisualTestContext) -> (Entity<explorer::Explorer>, Arc<explorer::FakeUndoRunner>) {
     let disk = FakeDisk::new();
@@ -561,13 +549,6 @@ fn with_explorer(cx: &mut VisualTestContext) -> (Entity<explorer::Explorer>, Arc
 /// What Ctrl+Z would take back now.
 fn next_undo(cx: &mut VisualTestContext, explorer: &Entity<explorer::Explorer>) -> Option<String> {
     explorer.read_with(cx, |e, _| e.next_undo().map(|(_, label)| label.to_string()))
-}
-
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 fn has(cx: &mut VisualTestContext, label: &str) -> bool {

@@ -505,22 +505,13 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
 // ---- The dialogs people open most ------------------------------------------------------------------------------
 
 use crate::dialogs::{batch_rename, cleanup, compare_files, history};
-use crate::kit::prelude::{Context, IntoElement, Render, Styled as _, Window, div};
 use std::sync::Arc;
 
 /// An empty window with the dialog layer, for a dialog to open over. English or Arabic from the start.
-struct Empty;
-
-impl Render for Empty {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
 fn dialog_window(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
     cx.update(testing::init);
     testing::set_rtl(rtl);
-    testing::open_window(cx, |_, cx| cx.new(|_| Empty)).0
+    testing::open_window(cx, |_, cx| cx.new(|_| testing::Host)).0
 }
 
 fn language(rtl: bool) -> &'static str {

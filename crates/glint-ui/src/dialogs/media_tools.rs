@@ -314,8 +314,8 @@ pub fn cant_play(cx: &mut App, path: String, size: u64) -> Entity<CantPlay> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use crate::testing::{self, click, has, role_of};
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::{Mutex, PoisonError};
     use std::time::Duration;
@@ -395,35 +395,12 @@ mod tests {
         panic!("the view never reached the state the test waits for");
     }
 
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    }
-
-    fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
-    }
-
     fn present(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         cx.update(|window, cx| {
             window.render_frame(cx);
             window.try_find(id).is_some()
         })
-    }
-
-    fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
-        let id = id.into();
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        cx.run_until_parked();
     }
 
     #[test]

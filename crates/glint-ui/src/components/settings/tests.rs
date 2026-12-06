@@ -4,7 +4,8 @@
 use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, ToolInfo, Volume};
 use super::*;
 use crate::core_bridge::CallError;
-use crate::testing;
+pub(super) use crate::testing::type_into;
+use crate::testing::{self, Host};
 use glint_core::{openers, verbs};
 use glint_model::store::{Backdrop, Theme};
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -208,15 +209,6 @@ impl Backend for Fake {
     }
 }
 
-/// A view to host the dialog layer.
-pub(super) struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
 /// An app with the skeleton's globals and a saved state in a temporary folder, a window, and Settings open over
 /// `fake`.
 pub(crate) fn open_settings(
@@ -274,18 +266,6 @@ pub(super) fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
         window.render_frame(cx);
         window.find_all_by_label(label).first().and_then(ElementSnapshot::role)
     })
-}
-
-/// Focuses a box and types into it, as a person does (programmatic changes to a box say nothing).
-pub(super) fn type_into(cx: &mut VisualTestContext, input: &Entity<InputState>, text: &str) {
-    let input = input.clone();
-    let text = text.to_string();
-    cx.update(|window, cx| {
-        input.update(cx, |input, cx| input.focus(window, cx));
-        window.press("ctrl-a", cx);
-        window.input(&text, cx);
-    });
-    cx.run_until_parked();
 }
 
 /// The open Settings view, if there is one.

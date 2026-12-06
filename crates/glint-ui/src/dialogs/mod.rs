@@ -276,19 +276,11 @@ pub fn confirm(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, Host};
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::Cell;
     use std::rc::Rc;
-
-    struct Host;
-
-    impl Render for Host {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
 
     /// A dialog with a main button (counted), and a body as tall as `rows` lines.
     struct Probe {

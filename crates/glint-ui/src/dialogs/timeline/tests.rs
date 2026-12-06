@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing;
+use crate::testing::{self, has, role_of, window};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
@@ -125,20 +125,6 @@ fn effects(log: &Arc<Log>) -> Effects {
     }
 }
 
-fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
-}
-
 /// Waits for `done`, which depends on work that runs on core's own threads (a scan answers from there), so it
 /// is the thing waited for and not a count of tries: how long a busy PC takes to get to those threads is not
 /// known. A condition that never comes still ends the test, after a minute.
@@ -152,19 +138,6 @@ fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut Visu
         std::thread::sleep(Duration::from_millis(2));
     }
     panic!("never happened: {what}");
-}
-
-struct Host;
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
-}
-
-fn window(cx: &mut TestAppContext) -> VisualTestContext {
-    cx.update(testing::init);
-    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
 }
 
 fn open_dialog(visual: &mut VisualTestContext, root: &str, source: Source, effects: Effects) {

@@ -5,7 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions, Rows};
 use crate::state;
-use crate::testing;
+use crate::testing::{self, role_of};
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::store::StartFolder;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -173,13 +173,6 @@ fn arabic_gallery() -> Vec<FileEntry> {
 
 fn frame(visual: &mut VisualTestContext) {
     visual.update(TestWindowExt::render_frame);
-}
-
-fn role_of(visual: &mut VisualTestContext, label: &str) -> Option<Role> {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.role())
-    })
 }
 
 #[gpui_kit::test]

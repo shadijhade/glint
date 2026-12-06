@@ -528,7 +528,7 @@ impl Render for MarkdownPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, has};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::time::Duration;
@@ -553,13 +553,6 @@ mod tests {
                 guessed: read.guessed,
             });
             Box::pin(async move { answer })
-        })
-    }
-
-    fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
         })
     }
 

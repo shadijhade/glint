@@ -2,7 +2,7 @@ use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
 use crate::components::settings::{Backend, tests::Fake};
-use crate::testing;
+use crate::testing::{self, has};
 use glint_core::data_lens::{ColumnKind, TableColumn};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -98,13 +98,6 @@ fn table_of(columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
         truncated: false,
         elapsed_ms: 0.5,
     }
-}
-
-fn has(cx: &mut VisualTestContext, label: &str) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(label).is_some()
-    })
 }
 
 fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
