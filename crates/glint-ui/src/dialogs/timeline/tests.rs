@@ -248,14 +248,14 @@ fn another_time_window_scans_again_and_forgets_the_subfolder(cx: &mut TestAppCon
     settle(&mut visual, "the list", |cx| has(cx, "3 files"));
 
     // Choosing a busy folder filters to it and shows the chip that clears it.
-    click(&mut visual, ("timeline-hot", 0_usize));
+    click(&mut visual, ("timeline-hot", 0usize));
     assert!(has(&mut visual, "2 files"));
     assert_eq!(
         role_of(&mut visual, "Clear subfolder filter: In: src"),
         Some(Role::Button)
     );
     // A week: scan again, the filter goes. The scan is held, so it is seen under way.
-    click(&mut visual, ("timeline-window", 4_usize));
+    click(&mut visual, ("timeline-window", 4usize));
     assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
     assert_eq!(log.scans.load(Ordering::SeqCst), 2);
     assert_eq!(log.last_window.load(Ordering::SeqCst), 7 * 24 * 60 * 60 * 1000);
@@ -316,13 +316,13 @@ fn live_tab_lists_what_was_seen_and_deleted_files_cannot_be_opened(cx: &mut Test
     );
     visual.update(|window, cx| {
         window.render_frame(cx);
-        assert!(window.try_find(("timeline-live-reveal", 0_usize)).is_some());
+        assert!(window.try_find(("timeline-live-reveal", 0usize)).is_some());
         assert!(
-            window.try_find(("timeline-live-reveal", 1_usize)).is_none(),
+            window.try_find(("timeline-live-reveal", 1usize)).is_none(),
             "a deleted file has nowhere to open"
         );
     });
-    click(&mut visual, ("timeline-live-reveal", 0_usize));
+    click(&mut visual, ("timeline-live-reveal", 0usize));
     assert_eq!(
         *log.revealed.lock().unwrap(),
         vec!["C:\\Work\\src\\main.rs".to_string()]
@@ -338,11 +338,11 @@ fn row_buttons_reveal_in_glint_or_in_file_explorer_and_hot_folders_open(cx: &mut
     open_dialog(&mut visual, "C:\\Work", source, effects(&log));
     settle(&mut visual, "the list", |cx| has(cx, "3 files"));
     // Windows' own Explorer: the dialog stays.
-    click(&mut visual, ("timeline-entry-explorer", 1_usize));
+    click(&mut visual, ("timeline-entry-explorer", 1usize));
     assert_eq!(*log.shown.lock().unwrap(), vec!["C:\\Work\\notes.txt".to_string()]);
     visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
     // A folder in Glint: the dialog closes first.
-    click(&mut visual, ("timeline-hot-open", 1_usize));
+    click(&mut visual, ("timeline-hot-open", 1usize));
     assert_eq!(*log.opened.lock().unwrap(), vec!["C:\\Work\\docs".to_string()]);
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
 }

@@ -143,9 +143,9 @@ struct Run {
 
 /// The letters in order from `start`, each as early as it comes: the score, and where it ended.
 fn run_from(folded: &Folded, q: &[char], start: usize) -> Option<Run> {
-    let mut score = 0.0_f64;
+    let mut score = 0.0f64;
     let mut at = start;
-    let mut streak = 0_u32;
+    let mut streak = 0u32;
     let mut found_at = Vec::with_capacity(q.len());
     for &c in q {
         let found = folded.index_of(c, at)?;
@@ -164,9 +164,9 @@ fn run_from(folded: &Folded, q: &[char], start: usize) -> Option<Run> {
 
 /// Like `run_from` but without allocating matched positions (used by `fuzzy_score`).
 fn run_score(folded: &Folded, q: &[char], start: usize) -> Option<(f64, usize)> {
-    let mut score = 0.0_f64;
+    let mut score = 0.0f64;
     let mut at = start;
-    let mut streak = 0_u32;
+    let mut streak = 0u32;
     for &c in q {
         let found = folded.index_of(c, at)?;
         streak = if found == at { streak + 1 } else { 0 };
@@ -191,9 +191,9 @@ fn is_ascii_boundary(orig: &[u8], i: usize) -> bool {
 }
 
 fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> {
-    let mut score = 0.0_f64;
+    let mut score = 0.0f64;
     let mut at = start;
-    let mut streak = 0_u32;
+    let mut streak = 0u32;
     for &qc in q {
         let found = orig.get(at..)?.iter().position(|b| b.to_ascii_lowercase() == qc)? + at;
         streak = if found == at { streak + 1 } else { 0 };
@@ -585,7 +585,7 @@ mod tests {
 
     #[test]
     fn frecency_weighs_visits_by_recency() {
-        let now = 1_000_000_000_000_i64;
+        let now = 1_000_000_000_000i64;
         let recent = frecency(
             &Visit {
                 count: 3,

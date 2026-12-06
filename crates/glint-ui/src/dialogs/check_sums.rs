@@ -18,7 +18,7 @@ const NAMES: usize = 4;
 struct CheckingToast;
 
 /// What the toast says.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Words {
     /// Everything listed is there and matches.
     pub good: bool,

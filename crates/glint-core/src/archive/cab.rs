@@ -443,7 +443,7 @@ impl<R: Read> FolderReader<R> {
         self.data.resize(packed, 0);
         self.source.read_exact(&mut self.data)?;
         if sum != 0
-            && checksum(&[&self.reserve, &self.data]) ^ (u32::from(packed16) | u32::from(unpacked16) << 16) != sum
+            && checksum(&[&self.reserve, &self.data]) ^ (u32::from(packed16) | (u32::from(unpacked16) << 16)) != sum
         {
             return Err(invalid("a data block's checksum doesn't match"));
         }

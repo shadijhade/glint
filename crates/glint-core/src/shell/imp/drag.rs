@@ -267,7 +267,7 @@ fn rounded_rect(
             let ly = nearest_f32(y - y0) + 0.5;
             let dx = (lx - rad).max(0.0).max(lx - (nearest_f32(width) - rad));
             let dy = (ly - rad).max(0.0).max(ly - (nearest_f32(height) - rad));
-            let dist = (dx * dx + dy * dy).sqrt() - rad;
+            let dist = dx.hypot(dy) - rad;
             if dist <= 0.5 {
                 let edge_cov = (0.5 - dist).clamp(0.0, 1.0);
                 let inner = (dist + 1.0).clamp(0.0, 1.0);

@@ -36,7 +36,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 /// The window's place when it isn't maximized or minimized (Windows' own "normal position", in workspace coordinates,
 /// which only Get/SetWindowPlacement read), and whether it was maximized. This is the shape of `window.json`; versions
 /// before 0.10 wrote the same fields.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
     /// Left edge.
     pub left: i32,
@@ -1434,7 +1434,7 @@ mod tests {
     #[test]
     #[ignore = "draws on this PC's fonts"]
     fn draws_the_preview_buttons() {
-        for color in [0x00FF_FFFF_u32, 0x001F_1F1F] {
+        for color in [0x00FF_FFFFu32, 0x001F_1F1F] {
             for &(_, glyph, _) in &BUTTONS {
                 let pixels = imp::glyph_pixels(glyph, 40, color);
                 assert!(

@@ -12,7 +12,7 @@ use glint_model::paths::{is_folder_path, same_path};
 use glint_model::store::{Settings, ViewMode};
 
 /// Two files to compare: the first pane's on the left.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pair {
     /// The left file's path.
     pub left: String,
@@ -25,7 +25,7 @@ pub struct Pair {
 }
 
 /// What a tab shows instead of its folder's plain listing.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Shows {
     /// A search's results.
     pub find: bool,
@@ -36,7 +36,7 @@ pub struct Shows {
 }
 
 /// What a tab's folder is.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FolderFacts {
     /// A folder on a drive, a share or in an archive.
     pub in_folder: bool,
@@ -47,7 +47,7 @@ pub struct FolderFacts {
 }
 
 /// Whether a tab's items can be changed.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Access {
     /// Nothing in it can be changed: an archive, a remote, the Recycle Bin, a folder Windows keeps closed.
     pub read_only: bool,
@@ -58,7 +58,7 @@ pub struct Access {
 }
 
 /// The panes showing.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Panes {
     /// Two panes are showing.
     pub dual: bool,
@@ -69,7 +69,7 @@ pub struct Panes {
 }
 
 /// Everything the bar's buttons and menus depend on.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     /// The active tab.
     pub tab: Option<TabId>,

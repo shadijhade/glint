@@ -40,7 +40,7 @@ pub struct FolderView {
 }
 
 /// How a pane shows its folder.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
     pub view: ViewMode,
     pub sort: Sort,
@@ -67,7 +67,7 @@ impl Default for Look {
 }
 
 /// A remote connection whose top folder the menu is for.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connection {
     /// Its id.
     pub id: String,

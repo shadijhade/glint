@@ -44,7 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, ComObject, GUID, HSTRING, Interface, PCWSTR, create_instance, w};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
-const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32.cast_signed();
+const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000u32.cast_signed();
 
 /// Visible top-level windows of this process.
 fn visible_windows() -> HashSet<isize> {
@@ -904,7 +904,7 @@ unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, w
                 cbSize: size_u32::<CMINVOKECOMMANDINFO>(),
                 // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
                 fMask: if wait { SEE_MASK_NOASYNC } else { 0 },
-                hwnd: HWND(owner as _),
+                hwnd: hwnd(owner),
                 lpVerb: PCSTR(verb.as_ptr().cast()),
                 nShow: SW_SHOWNORMAL.0,
                 ..Default::default()
@@ -1141,7 +1141,7 @@ pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
         SystemParametersInfoW(
             SPI_SETDESKWALLPAPER,
             0,
-            Some(wide.as_ptr() as *mut _),
+            Some(wide.as_ptr().cast_mut().cast()),
             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
         )?;
     }

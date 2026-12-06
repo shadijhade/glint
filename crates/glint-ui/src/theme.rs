@@ -988,7 +988,7 @@ fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
 }
 
 /// A kind of file's icon colors: the stroke, and the fill some get (the folder's).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KindTone {
     pub color: Hsla,
     pub fill: Option<Hsla>,

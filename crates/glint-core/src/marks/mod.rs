@@ -86,7 +86,7 @@ impl World<'_> {
 }
 
 /// The world as it is: this PC's volumes, ledger and clock.
-fn real<R>(f: impl FnOnce(&World) -> R) -> R {
+fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
@@ -126,7 +126,7 @@ fn split(path: &str) -> Option<(PathBuf, String)> {
 }
 
 /// An item's marks and the home that gave them: the first with anything.
-fn find(path: &str, w: &World, sidecars: &Sidecars) -> (Marks, Option<Home>) {
+fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> (Marks, Option<Home>) {
     if let Some(marks) = streams::read(Path::new(path)) {
         return (tidy(&marks), Some(Home::Stream));
     }
@@ -149,7 +149,7 @@ fn find(path: &str, w: &World, sidecars: &Sidecars) -> (Marks, Option<Home>) {
     (Marks::default(), None)
 }
 
-fn read_all(paths: &[String], w: &World) -> Vec<Marks> {
+fn read_all(paths: &[String], w: &World<'_>) -> Vec<Marks> {
     let sidecars = Sidecars::default();
     if paths.len() > PARALLEL_OVER {
         use rayon::prelude::*;
@@ -184,7 +184,7 @@ struct Group {
 }
 
 /// The worker of `marks_set` and `marks_put`: one outcome a path, in order.
-fn work(items: Vec<(String, Change)>, w: &World) -> Vec<Outcome> {
+fn work(items: Vec<(String, Change)>, w: &World<'_>) -> Vec<Outcome> {
     work_with(items, w, &labels())
 }
 
@@ -196,7 +196,7 @@ fn write_beside(
     out: &mut [Outcome],
     ledger_take: &mut Vec<String>,
     ledger_put: &mut Vec<usize>,
-    w: &World,
+    w: &World<'_>,
 ) {
     for g in groups {
         match beside::change(&g.folder, &g.changes, w.now) {
@@ -215,7 +215,7 @@ fn write_beside(
 
 /// Applies the ledger's part of a batch: takes `ledger_take`'s paths out and puts the marks of
 /// `ledger_put`'s outcomes in, one save.
-fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize], w: &World) {
+fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize], w: &World<'_>) {
     if !ledger_put.is_empty() || (!ledger_take.is_empty() && !w.ledger_empty()) {
         let mut ledger = w.ledger();
         for path in ledger_take {
@@ -239,7 +239,7 @@ fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize]
 /// label Red and loses the tag. A change that is about the *label* (`Label`, `Paste`) starts from the marks as
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
 /// make it the label again; the others start from what the file has (taking a tag off takes that color tag off).
-fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<Outcome> {
+fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> Vec<Outcome> {
     let sidecars = Sidecars::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());
     let mut groups: Vec<Group> = Vec::new();
@@ -457,7 +457,7 @@ pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, JoinError
 
 /// Adds to the index's `items` of `folder` the items it doesn't list whose marks are beside them or in the ledger,
 /// in `find`'s order: a file's own streams (the index's) first, then its line beside it, then the ledger's.
-fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
+fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World<'_>) {
     let mut listed: std::collections::HashSet<String> = items.iter().map(|i| i.name.to_lowercase()).collect();
     let mut add = |name: &str, marks: &Marks| {
         let m = tidy(marks);
@@ -607,11 +607,11 @@ mod tests {
         Change::Label(Some(name.into()))
     }
 
-    fn set(paths: &[&String], change: &Change, w: &World) -> Vec<Outcome> {
+    fn set(paths: &[&String], change: &Change, w: &World<'_>) -> Vec<Outcome> {
         work(paths.iter().map(|p| ((*p).clone(), change.clone())).collect(), w)
     }
 
-    fn raw(dir: &Path, name: &str, marks: Marks, w: &World) -> String {
+    fn raw(dir: &Path, name: &str, marks: Marks, w: &World<'_>) -> String {
         let a = file(dir, name);
         work_with(vec![(a.clone(), Change::Put(marks))], w, &[]);
         a

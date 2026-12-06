@@ -4,7 +4,7 @@ use super::analysis::{ByteRow, byte_row, differing};
 use super::backend::{Backend, BytesWindow, Side};
 use super::text::{TextPane, page_list, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
-use crate::core_bridge::{self};
+use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, format_size};

@@ -38,13 +38,13 @@ const BATCH: usize = 128;
 
 /// Reads every file's slices through an I/O ring; None where Windows has none.
 #[must_use]
-pub fn read_many(asks: &[Ask]) -> Option<Vec<Option<Got>>> {
+pub fn read_many(asks: &[Ask<'_>]) -> Option<Vec<Option<Got>>> {
     read_many_opts(asks, true)
 }
 
 /// Reads every file's slices through a thread-reused I/O ring; skips `GetFileInformationByHandle` when `!want_id`.
 #[must_use]
-pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
+pub fn read_many_opts(asks: &[Ask<'_>], want_id: bool) -> Option<Vec<Option<Got>>> {
     let api = ring_api()?;
     let cached = RING
         .with(|slot| slot.borrow_mut().take())
@@ -129,7 +129,7 @@ thread_local! {
 }
 
 /// Opens every file of `batch` for overlapped reading; None for one that can't be opened.
-fn open_all(batch: &[Ask]) -> Vec<Option<HANDLE>> {
+fn open_all(batch: &[Ask<'_>]) -> Vec<Option<HANDLE>> {
     batch
         .iter()
         .map(|ask| {
@@ -157,7 +157,7 @@ fn open_all(batch: &[Ask]) -> Vec<Option<HANDLE>> {
 fn read_batch(
     api: &RingApi,
     cached: &CachedRing,
-    batch: &[Ask],
+    batch: &[Ask<'_>],
     handles: &[Option<HANDLE>],
     buffers: &mut [Vec<Vec<u8>>],
     failed: &mut [bool],
@@ -233,7 +233,7 @@ fn file_id(handle: HANDLE) -> Option<(u32, u64)> {
         .map(|()| {
             (
                 info.dwVolumeSerialNumber,
-                u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow),
+                (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
             )
         })
         .filter(|&(_, index)| index != 0)
@@ -279,26 +279,28 @@ struct RingApi {
 
 /// The I/O ring's functions, found once; None on Windows 10, which has none.
 fn ring_api() -> Option<&'static RingApi> {
-    // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
-    // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
-    static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| unsafe {
-        use ring_fns::{BuildRead, Close, Create, Found, Pop, Submit};
-        use std::mem::transmute;
-        use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
-        use windows::core::{s, w};
-        let dll = LoadLibraryExW(
-            w!("api-ms-win-core-ioring-l1-1-0.dll"),
-            None,
-            LOAD_LIBRARY_SEARCH_SYSTEM32,
-        )
-        .ok()?;
-        Some(RingApi {
-            create: transmute::<Found, Create>(GetProcAddress(dll, s!("CreateIoRing"))?),
-            build_read: transmute::<Found, BuildRead>(GetProcAddress(dll, s!("BuildIoRingReadFile"))?),
-            submit: transmute::<Found, Submit>(GetProcAddress(dll, s!("SubmitIoRing"))?),
-            pop: transmute::<Found, Pop>(GetProcAddress(dll, s!("PopIoRingCompletion"))?),
-            close: transmute::<Found, Close>(GetProcAddress(dll, s!("CloseIoRing"))?),
-        })
+    static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| {
+        // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
+        // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
+        unsafe {
+            use ring_fns::{BuildRead, Close, Create, Found, Pop, Submit};
+            use std::mem::transmute;
+            use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+            use windows::core::{s, w};
+            let dll = LoadLibraryExW(
+                w!("api-ms-win-core-ioring-l1-1-0.dll"),
+                None,
+                LOAD_LIBRARY_SEARCH_SYSTEM32,
+            )
+            .ok()?;
+            Some(RingApi {
+                create: transmute::<Found, Create>(GetProcAddress(dll, s!("CreateIoRing"))?),
+                build_read: transmute::<Found, BuildRead>(GetProcAddress(dll, s!("BuildIoRingReadFile"))?),
+                submit: transmute::<Found, Submit>(GetProcAddress(dll, s!("SubmitIoRing"))?),
+                pop: transmute::<Found, Pop>(GetProcAddress(dll, s!("PopIoRingCompletion"))?),
+                close: transmute::<Found, Close>(GetProcAddress(dll, s!("CloseIoRing"))?),
+            })
+        }
     });
     API.as_ref()
 }
@@ -320,7 +322,7 @@ mod tests {
             std::fs::write(&path, &bytes).unwrap();
             paths.push((path, bytes));
         }
-        let asks: Vec<Ask> = paths
+        let asks: Vec<Ask<'_>> = paths
             .iter()
             .map(|(p, _)| Ask {
                 path: p,

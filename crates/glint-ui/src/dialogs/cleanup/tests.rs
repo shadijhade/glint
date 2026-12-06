@@ -432,29 +432,29 @@ fn choosing_rows_groups_and_helpers_updates_the_big_button(cx: &mut TestAppConte
     let all = format!("Recycle 3 · {}", format_size(2 * GB + 400 * MB));
 
     // A row: the button says how many and how much.
-    click(&mut visual, ("cleanup-line", 1_usize));
+    click(&mut visual, ("cleanup-line", 1usize));
     assert_eq!(checked(&mut visual, "app\\target"), Some(true));
     assert!(enabled(&mut visual, &format!("Recycle 1 · {}", format_size(2 * GB))));
     // A heading is part-way when only some of its rows are chosen, and a click on it chooses the rest.
-    click(&mut visual, ("cleanup-line", 3_usize));
+    click(&mut visual, ("cleanup-line", 3usize));
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find_by_label("Node packages").indeterminate(), Some(true));
     });
-    click(&mut visual, ("cleanup-line", 2_usize));
+    click(&mut visual, ("cleanup-line", 2usize));
     assert_eq!(checked(&mut visual, "app2\\node_modules"), Some(true));
     assert!(has(&mut visual, &all));
     // A click on a heading with everything chosen unchooses its group.
-    click(&mut visual, ("cleanup-line", 2_usize));
+    click(&mut visual, ("cleanup-line", 2usize));
     assert_eq!(checked(&mut visual, "app\\node_modules"), Some(false));
     assert_eq!(checked(&mut visual, "app\\target"), Some(true));
     // None clears; All chooses everything; the projects helper takes the old ones (these are from 1970).
     click(&mut visual, "cleanup-none");
     assert_eq!(disabled(&mut visual, "Recycle"), Some(true));
-    click(&mut visual, ("cleanup-helper", 0_usize));
+    click(&mut visual, ("cleanup-helper", 0usize));
     assert!(has(&mut visual, &all));
     click(&mut visual, "cleanup-none");
-    click(&mut visual, ("cleanup-helper", 1_usize));
+    click(&mut visual, ("cleanup-helper", 1usize));
     assert!(has(&mut visual, &all));
     assert!(enabled(&mut visual, "None"));
 }
@@ -480,7 +480,7 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
     settle(&mut visual, |cx| has(cx, "app\\target"));
 
-    click(&mut visual, ("cleanup-helper", 0_usize));
+    click(&mut visual, ("cleanup-helper", 0usize));
     click(&mut visual, "cleanup-recycle");
     settle(&mut visual, |cx| !has(cx, "app\\target"));
     // Asked of Windows' file engine to recycle, with its own confirmation, all three in the list's order.
@@ -517,7 +517,7 @@ fn a_failed_recycle_says_so_and_keeps_the_list(cx: &mut TestAppContext) {
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
     settle(&mut visual, |cx| has(cx, "app\\target"));
-    click(&mut visual, ("cleanup-line", 1_usize));
+    click(&mut visual, ("cleanup-line", 1usize));
     click(&mut visual, "cleanup-recycle");
     // The person is told (a notification is an alert), and the list stays as it was.
     settle(&mut visual, |cx| {
@@ -567,7 +567,7 @@ fn another_kind_stops_the_one_looking_and_it_looks_again_when_picked(cx: &mut Te
     );
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
     visual.run_until_parked();
-    click(&mut visual, ("cleanup-kind", 2_usize));
+    click(&mut visual, ("cleanup-kind", 2usize));
     settle(&mut visual, |cx| has(cx, "x.tmp"));
     // Big files was cut short by it and must not claim it stopped: it looks again when picked.
     visual.update(|_, cx| {
@@ -579,7 +579,7 @@ fn another_kind_stops_the_one_looking_and_it_looks_again_when_picked(cx: &mut Te
     });
     assert_eq!(fake.scans(), [Mode::Big { at_least: GB }, Mode::Temporary]);
     fake.answer(Kind::Big, Answer::Found(Scan::default()));
-    click(&mut visual, ("cleanup-kind", 3_usize));
+    click(&mut visual, ("cleanup-kind", 3usize));
     let none = format!("No files of {} or more here", format_size(GB));
     settle(&mut visual, |cx| has(cx, &none));
     assert_eq!(fake.scans().len(), 3);
@@ -612,10 +612,10 @@ fn failures_and_empty_results_have_their_own_messages(cx: &mut TestAppContext) {
         role_of(&mut visual, "Couldn't look below “Repos”: access denied"),
         Some(Role::Alert)
     );
-    click(&mut visual, ("cleanup-kind", 1_usize));
+    click(&mut visual, ("cleanup-kind", 1usize));
     settle(&mut visual, |cx| has(cx, "No empty folders here"));
     assert_eq!(role_of(&mut visual, "No empty folders here"), Some(Role::Status));
-    click(&mut visual, ("cleanup-kind", 2_usize));
+    click(&mut visual, ("cleanup-kind", 2usize));
     settle(&mut visual, |cx| has(cx, "Nothing left behind here"));
     // Nothing is listed to choose from, so there is no big button.
     assert!(!has(&mut visual, "Recycle"));
@@ -744,7 +744,7 @@ fn showing_an_item_closes_the_dialog_and_opens_its_folder(cx: &mut TestAppContex
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
     settle(&mut visual, |cx| has(cx, "app\\target"));
-    click(&mut visual, ("cleanup-reveal", 1_usize));
+    click(&mut visual, ("cleanup-reveal", 1usize));
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
     settle(&mut visual, |cx| {
         cx.update(|_, cx| {
@@ -775,7 +775,7 @@ fn arabic_names_and_the_mirrored_layout_render_without_trouble(cx: &mut TestAppC
     assert_eq!(role_of(&mut visual, "تطبيق\\target"), Some(Role::CheckBox));
     assert_eq!(role_of(&mut visual, "بناء"), Some(Role::CheckBox));
     assert_eq!(role_of(&mut visual, "Clean up مشاريع"), Some(Role::Group));
-    click(&mut visual, ("cleanup-line", 1_usize));
+    click(&mut visual, ("cleanup-line", 1usize));
     assert_eq!(checked(&mut visual, "تطبيق\\target"), Some(true));
     testing::set_rtl(false);
 }
@@ -885,7 +885,7 @@ fn pictures_and_videos_ask_for_thumbnails_in_the_dialogs_lane_and_folders_do_not
     assert!(asked.borrow().iter().all(|ask| ask.lane == "cleanup"));
     // Folders (developer junk) have no picture to ask for.
     let before = asked.borrow().len();
-    click(&mut visual, ("cleanup-kind", 0_usize));
+    click(&mut visual, ("cleanup-kind", 0usize));
     // (Outside the folder scanned, a path is shown whole.)
     settle(&mut visual, |cx| has(cx, "C:\\Repos\\app\\target"));
     assert_eq!(asked.borrow().len(), before);

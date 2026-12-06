@@ -55,14 +55,14 @@ enum FileError {
 }
 
 /// What went wrong with one file.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
     pub path: String,
     pub error: String,
 }
 
 /// An item made where it was copied or moved to: Undo's way back.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
     pub from: String,
     pub to: String,
@@ -1260,7 +1260,7 @@ unsafe extern "system" fn progress(
     // the copy returns.
     unsafe {
         use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
-        let p = &*data.cast::<Progress>();
+        let p = &*data.cast::<Progress<'_>>();
         p.done
             .store(p.base + transferred.max(0).cast_unsigned(), Ordering::Relaxed);
         p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));

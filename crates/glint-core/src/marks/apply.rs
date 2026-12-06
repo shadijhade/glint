@@ -354,7 +354,7 @@ thread_local! {
     static WORKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn put_all(items: Vec<(String, Change)>, w: &World) -> Vec<Outcome> {
+fn put_all(items: Vec<(String, Change)>, w: &World<'_>) -> Vec<Outcome> {
     #[cfg(test)]
     WORKS.with(|n| n.set(n.get() + 1));
     work(items, w)
@@ -375,7 +375,7 @@ fn apply_in(
     plan: &ImportPlan,
     progress: Option<&Channel<Progress>>,
     data: Option<&Path>,
-    w: &World,
+    w: &World<'_>,
     known: &BTreeMap<String, Item>,
     gone: &[(String, Item)],
 ) -> Done {
@@ -434,7 +434,7 @@ fn wait_in_ledger(
     plan: &ImportPlan,
     items: &[Planned],
     known: &BTreeMap<String, Item>,
-    w: &World,
+    w: &World<'_>,
     done: &mut Done,
     words: &mut [String],
     lines: &mut Vec<Line>,
@@ -490,7 +490,7 @@ fn batch(
     plan: &ImportPlan,
     items: &[Planned],
     known: &BTreeMap<String, Item>,
-    w: &World,
+    w: &World<'_>,
     done: &mut Done,
 ) -> Vec<Line> {
     const ALREADY: &str = "Already had these marks";
@@ -573,7 +573,12 @@ pub fn apply(plan: &ImportPlan, progress: &Channel<Progress>) -> ImportReport {
     real(|w| import_in(plan, Some(progress), data.as_deref(), w))
 }
 
-fn import_in(plan: &ImportPlan, progress: Option<&Channel<Progress>>, data: Option<&Path>, w: &World) -> ImportReport {
+fn import_in(
+    plan: &ImportPlan,
+    progress: Option<&Channel<Progress>>,
+    data: Option<&Path>,
+    w: &World<'_>,
+) -> ImportReport {
     let mut memory = data.map(load).unwrap_or_default();
     let known = memory
         .sources
@@ -646,7 +651,7 @@ pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackE
 ///
 /// `TakeBackError::NoDataFolder` without a data folder, `NotAJournal` for any other file, and `Unreadable` when the
 /// journal can't be read.
-fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Outcome>, TakeBackError> {
+fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec<Outcome>, TakeBackError> {
     let data = data.ok_or(TakeBackError::NoDataFolder)?;
     // A journal is only read from where Glint keeps them.
     let path = Path::new(journal);
@@ -729,7 +734,7 @@ pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError
 
 /// What following does with a plan that was just made of the source: the items new or changed since are applied,
 /// and what is remembered whose line is gone loses its marks where they are still what the source gave.
-fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Option<Followed> {
+fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed> {
     let mut memory = load(data);
     let known = memory
         .sources

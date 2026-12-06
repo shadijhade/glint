@@ -36,7 +36,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A folder to open in a new tab, and the file to select in it when a file was given.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Target {
     pub path: String,
     pub select: Option<String>,
@@ -44,7 +44,7 @@ pub struct Target {
 
 /// What a command line asks for: folders to open here, what File Explorer should open instead, and the
 /// flags Glint understands (`--tray`, `--quick-search`).
-#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone)]
 #[serde(default)]
 pub struct Request {
     pub open: Vec<Target>,
@@ -403,7 +403,7 @@ pub fn bring_forward(hwnd: windows::Win32::Foundation::HWND) {
 }
 
 /// What [`begin`] decided.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Startup {
     /// This copy runs. Open `request.open` as the first tabs; `request.tray` asks to start in the tray.
     Run(Request),
@@ -911,7 +911,7 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
 }
 
 /// What a later launch asked of the running copy.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchEvent {
     /// Open these folders, each in a new tab, selecting the file when one is given. The window has already
     /// been brought forward.

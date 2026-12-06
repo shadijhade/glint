@@ -50,7 +50,7 @@ const MARKS_BY_ROWS: usize = 5_000;
 const BAND_STRENGTH: f32 = 0.6;
 
 /// What the head says, worked out when the explorer changes.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Head {
     pub tab: TabId,
     /// The folder's path: a different one is a different place (two folders can share a name).
@@ -75,7 +75,7 @@ pub struct Head {
 }
 
 /// A label's chip: the label the folder's items are shown with, and how many have it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelChip {
     pub name: String,
     /// The label's own color (it is the chip's dot, and nothing else of it).

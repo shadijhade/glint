@@ -69,7 +69,7 @@ const MAX_SVG: u64 = 4 << 20;
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// One thumbnail asked of the source.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
     pub path: String,
     /// Device pixels, the most on either side.

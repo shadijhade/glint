@@ -31,7 +31,7 @@ pub const DWELL: Duration = Duration::from_millis(400);
 const GRACE: Duration = Duration::from_millis(90);
 
 /// What an element asks the card to say.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
     /// Which card this is: two elements with one key (a crumb and its arrow) share the card.
     pub key: SharedString,

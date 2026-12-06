@@ -214,7 +214,7 @@ fn replace_all_expanded(pattern: &Regex, text: &str, template: &str) -> String {
 
 /// JS's replacement-string rules (GetSubstitution): `$$`, `$&`, `` $` ``, `$'`, `$n` and `$nn` for groups,
 /// `$<name>` for named groups. Anything else after a `$` stays as written.
-fn expand_js_template(template: &str, input: &str, caps: &regex::Captures, pattern: &Regex) -> String {
+fn expand_js_template(template: &str, input: &str, caps: &regex::Captures<'_>, pattern: &Regex) -> String {
     let Some(whole) = caps.get(0) else { return String::new() };
     let groups = caps.len().saturating_sub(1);
     let has_named = pattern.capture_names().any(|n| n.is_some());

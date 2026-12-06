@@ -15,7 +15,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 /// Everything the menus need that no service of the app holds yet.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MenuData {
     /// Editors and terminals on this PC, for "Open in".
     pub openers: Vec<Opener>,

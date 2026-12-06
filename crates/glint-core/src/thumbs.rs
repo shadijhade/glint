@@ -518,7 +518,7 @@ fn start(shared: &Arc<Shared>) {
     });
 }
 
-fn work(shared: &Shared, makes: bool) {
+fn work(shared: &Shared, makes: bool) -> ! {
     win::init_thread(makes);
     win::warm_up();
     loop {
@@ -744,15 +744,15 @@ pub(crate) mod win {
     /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
     /// `E_PENDING`).
     const NOT_CACHED: [HRESULT; 3] = [
-        HRESULT(0x8003_0002_u32.cast_signed()),
-        HRESULT(0x8004_B205_u32.cast_signed()),
-        HRESULT(0x8000_000A_u32.cast_signed()),
+        HRESULT(0x8003_0002u32.cast_signed()),
+        HRESULT(0x8004_B205u32.cast_signed()),
+        HRESULT(0x8000_000Au32.cast_signed()),
     ];
     /// Worth trying again later: the handler timed out (`WTS_E_EXTRACTIONTIMEDOUT`) or its surrogate
     /// process wasn't there (`WTS_E_SURROGATEUNAVAILABLE`).
     const TRANSIENT: [HRESULT; 2] = [
-        HRESULT(0x8004_B201_u32.cast_signed()),
-        HRESULT(0x8004_B202_u32.cast_signed()),
+        HRESULT(0x8004_B201u32.cast_signed()),
+        HRESULT(0x8004_B202u32.cast_signed()),
     ];
     /// `IThumbnailProvider`, the key a file type's thumbnail handler is registered under.
     const THUMBNAIL_PROVIDER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
@@ -787,7 +787,7 @@ pub(crate) mod win {
     /// first screenful from the cache comes about a third sooner for it.
     pub fn warm_up() {
         let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-        for file in [r"explorer.exe", r"Web\Wallpaper\Windows\img0.jpg"] {
+        for file in ["explorer.exe", r"Web\Wallpaper\Windows\img0.jpg"] {
             let _ = from_shell(Path::new(&format!(r"{windows}\{file}")), 32, true);
         }
     }

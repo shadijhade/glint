@@ -141,7 +141,7 @@ pub(crate) enum Kind {
 }
 
 impl Cell {
-    fn of(value: Value) -> Cell {
+    fn of(value: Value<'_>) -> Cell {
         match value {
             Value::Empty | Value::Text("") => Cell::Empty,
             Value::Text(s) => Cell::Text(cut(s)),
@@ -269,7 +269,7 @@ impl Grid {
     }
 
     /// Takes a cell; false once it's past the rows kept (cells come row by row).
-    fn put(&mut self, (row, col): (u32, u32), value: Value) -> bool {
+    fn put(&mut self, (row, col): (u32, u32), value: Value<'_>) -> bool {
         let (r, c) = (
             (row.saturating_sub(self.start.0)) as usize,
             (col.saturating_sub(self.start.1)) as usize,

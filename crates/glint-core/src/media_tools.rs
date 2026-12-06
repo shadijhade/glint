@@ -360,7 +360,7 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
 /// A small, stable hash for cache names.
 pub(crate) fn seahash(text: &str) -> u64 {
     // FNV-1a: enough to name cache files.
-    text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     })
 }

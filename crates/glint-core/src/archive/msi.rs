@@ -327,7 +327,7 @@ struct Layout<'a> {
 
 impl Layout<'_> {
     /// Where the bytes of `entry` are.
-    fn place_of(&self, entry: &Entry) -> Place {
+    fn place_of(&self, entry: &Entry<'_>) -> Place {
         let key = entry.key;
         let cabinet = self
             .media

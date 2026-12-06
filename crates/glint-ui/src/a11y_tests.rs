@@ -374,7 +374,7 @@ fn the_command_bar_menus_and_the_context_menu_have_every_item_named(cx: &mut Tes
     // The menu of a file.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.right_click(("file-row", 1_usize), cx);
+        window.right_click(("file-row", 1usize), cx);
     });
     settle(&mut visual);
     let items = visual.update(|window, cx| {
@@ -588,7 +588,7 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
             (Kind::Moved, "C:\\Work\\moved.txt", Some("C:\\Other\\moved.txt")),
         ]
         .into_iter()
-        .zip(1_i64..)
+        .zip(1i64..)
         .map(|((kind, path, to), minute)| HistoryEvent {
             time: now - 60_000 * minute,
             kind,

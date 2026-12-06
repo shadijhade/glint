@@ -60,7 +60,7 @@ mod tests {
     #[test]
     fn both_ways_agree_with_chrono_over_eight_centuries() {
         let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).expect("a date");
-        for days in (-150_000_i64..150_000).step_by(37) {
+        for days in (-150_000i64..150_000).step_by(37) {
             let date = epoch + chrono::Duration::days(days);
             let (year, month, day) = (i64::from(date.year()), date.month(), date.day());
             assert_eq!(civil_from_days(days), (year, month, day), "day {days}");

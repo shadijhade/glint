@@ -255,7 +255,7 @@ fn the_day_list_is_built_once_per_answer_and_filter(cx: &mut TestAppContext) {
     // A new filter builds a new one: only the deletion is kept.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("history-filter", 1_usize), cx);
+        window.click(("history-filter", 1usize), cx);
     });
     visual.run_until_parked();
     assert!(has(&mut visual, "Deleted: a.txt, C:\\"));
@@ -338,7 +338,7 @@ fn a_span_button_asks_the_service_again_over_that_span(cx: &mut TestAppContext) 
     settle(&mut visual, |cx| has(cx, "Moved: a.txt, C:\\ → D:\\"));
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("history-span", 2_usize), cx);
+        window.click(("history-span", 2usize), cx);
     });
     settle(&mut visual, |_| fake.asked().len() == 2);
     assert!((now_ms() - 30 * DAY - fake.asked()[1].1).abs() < 60_000, "30 days");

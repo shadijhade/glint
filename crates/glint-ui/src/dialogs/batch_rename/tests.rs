@@ -702,7 +702,7 @@ fn chips_case_buttons_switches_and_reset_work_the_rules(cx: &mut TestAppContext)
     // A token chip adds itself to the end of the pattern and shows in the box.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("batch-rename-token", 4_usize), cx); // {nnn}
+        window.click(("batch-rename-token", 4usize), cx); // {nnn}
     });
     visual.run_until_parked();
     assert_eq!(

@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn floats_drop_the_fraction_and_stop_at_the_ends() {
-        assert_eq!(saturating_u8(255.9_f32), 255);
+        assert_eq!(saturating_u8(255.9f32), 255);
         assert_eq!(saturating_u8(256.0), 255);
         assert_eq!(saturating_u8(-3.0), 0);
         assert_eq!(saturating_u8(-0.5), 0);
@@ -127,9 +127,9 @@ mod tests {
     fn floats_come_out_nearest() {
         assert!(nearest_f32(1e300).is_infinite());
         assert!(nearest_f32(-1e300).is_sign_negative());
-        assert_eq!(nearest_f32(0.5_f64), 0.5);
-        assert_eq!(nearest_f32(16_777_217_u32), 16_777_216.0);
-        assert_eq!(nearest_f64(9_007_199_254_740_993_u64), 9_007_199_254_740_992.0);
-        assert_eq!(nearest_f64(-3_i64), -3.0);
+        assert_eq!(nearest_f32(0.5f64), 0.5);
+        assert_eq!(nearest_f32(16_777_217u32), 16_777_216.0);
+        assert_eq!(nearest_f64(9_007_199_254_740_993u64), 9_007_199_254_740_992.0);
+        assert_eq!(nearest_f64(-3i64), -3.0);
     }
 }

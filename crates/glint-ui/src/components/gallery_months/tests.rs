@@ -197,7 +197,7 @@ fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext)
     let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
     frame(&mut visual);
     // Third month: December 2025, whose first photo (newest) is "عيد.jpg".
-    visual.update(|window, cx| window.click(("gallery-month", 2_usize), cx));
+    visual.update(|window, cx| window.click(("gallery-month", 2usize), cx));
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| {
         let selection = &e.pane_tab(0).expect("a tab").selection;
@@ -264,7 +264,7 @@ fn in_arabic_the_list_has_its_border_at_the_right_and_mirrors_its_rows(cx: &mut 
     // the row's middle. Compare the two parts of a row by their order on screen.
     let (row, nav) = visual.update(|window, _| {
         (
-            window.try_find(("gallery-month", 0_usize)).map(|e| e.bounds()),
+            window.try_find(("gallery-month", 0usize)).map(|e| e.bounds()),
             window.try_find_by_label("Months").map(|e| e.bounds()),
         )
     });

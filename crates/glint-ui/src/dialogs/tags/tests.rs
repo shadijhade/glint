@@ -223,8 +223,8 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
     // Old is on (pressed), Later is not; clicking Later adds it, clicking Old takes it off.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("tags-chip", 0_usize), cx);
-        window.click(("tags-chip", 1_usize), cx);
+        window.click(("tags-chip", 0usize), cx);
+        window.click(("tags-chip", 1usize), cx);
     });
     visual.run_until_parked();
     assert_eq!(box_text(&mut visual), "Work, Later");
@@ -481,7 +481,7 @@ fn choosing_a_suggestion_puts_it_in_the_box_with_a_comma_keeps_the_other_tags_an
     let mut visual = window(cx, &fake);
     open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
     wait_for(&mut visual, "Work, ne", &["netplan", "network", "internet"]);
-    visual.update(|window, cx| window.click(("tags-suggestion", 0_usize), cx));
+    visual.update(|window, cx| window.click(("tags-suggestion", 0usize), cx));
     visual.run_until_parked();
     assert_eq!(box_text(&mut visual), "Work, netplan, ");
     // The box keeps the focus: typing goes on at its end.
@@ -557,7 +557,7 @@ fn suggestions_have_a_role_and_names_and_an_arabic_tag_is_suggested_and_mirrors(
     let (group, first) = visual.update(|window, _| {
         (
             window.find("tags-suggestions").bounds(),
-            window.find(("tags-suggestion", 0_usize)).bounds(),
+            window.find(("tags-suggestion", 0usize)).bounds(),
         )
     });
     assert!(first.center().x > group.center().x, "{first:?} in {group:?}");

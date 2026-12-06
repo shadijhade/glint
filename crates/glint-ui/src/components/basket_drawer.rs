@@ -83,7 +83,7 @@ fn ensure_bound(cx: &mut App) {
 }
 
 /// What the drawer tells the dock.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BasketDrawerEvent {
     /// A job was chosen: the window does it (`Workspace::menu_command`).
     Menu(MenuEvent),

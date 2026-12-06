@@ -18,7 +18,7 @@ const SAME_TIME_MS: i64 = 2000;
 /// Past this many files it stops: the panes keep the top-level comparison.
 const MAX_FILES: usize = 1_000_000;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Copy {
     pub path: String,
     pub folder: String,
@@ -100,7 +100,7 @@ pub struct Options<'a> {
 /// # Errors
 ///
 /// When a folder can't be listed, the walk is cancelled, or it meets too many files ([`Error::TooManyFiles`]).
-pub fn compare(left: &Path, right: &Path, options: &Options) -> Result<FolderDiff, Error> {
+pub fn compare(left: &Path, right: &Path, options: &Options<'_>) -> Result<FolderDiff, Error> {
     let started = Instant::now();
     let mut diff = FolderDiff::default();
     let mut top = Top::default();
@@ -125,7 +125,7 @@ struct Top {
 fn compare_dirs(
     left: &Path,
     right: &Path,
-    options: &Options,
+    options: &Options<'_>,
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
 ) -> Result<bool, Error> {

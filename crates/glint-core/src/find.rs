@@ -494,7 +494,7 @@ fn search_index(
     options: &FindOptions,
     stop: &AtomicBool,
     cancel: &IndexCancel,
-    out: &mut Out,
+    out: &mut Out<'_>,
 ) -> Option<Answered> {
     use shadui_index::client::{self, Event};
     let request = index_request(roots, query, options, options.index.marks && same_service());
@@ -557,7 +557,7 @@ fn index_request(
 }
 
 /// A batch of the index's hits becomes entries; the ones found by a comment or a tag are told as `Marked`.
-fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
+fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out<'_>) {
     for hit in hits {
         let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).to_string();
         let by = hit.by;
@@ -611,7 +611,13 @@ fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
 /// # Errors
 ///
 /// When fd can't be started or its output can't be read, or the query has no terms.
-fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, out: &mut Out) -> Result<bool, Error> {
+fn search_fd(
+    slot: &Slot,
+    roots: &[String],
+    query: &str,
+    options: &FindOptions,
+    out: &mut Out<'_>,
+) -> Result<bool, Error> {
     let args = fd_args(query, roots, options)?;
     let mut command = proc::tool("fd")?;
     command
@@ -768,7 +774,7 @@ struct Pass<'a> {
 
 impl Pass<'_> {
     /// Searches a folder in an archive. Whether it hit the limit; None when `root` isn't in an archive.
-    fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out) -> Option<bool> {
+    fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out<'_>) -> Option<bool> {
         let on_event = self.on_event;
         let searched = crate::archive::search(
             root,
@@ -807,7 +813,7 @@ impl Pass<'_> {
 
     /// Asks the index, then fd for what it left. Whether it hit the limit, and whether the index looked again
     /// with typos allowed.
-    fn index_then_fd(&self, options: FindOptions, index_reads: bool, marks: bool, out: &mut Out) -> (bool, bool) {
+    fn index_then_fd(&self, options: FindOptions, index_reads: bool, marks: bool, out: &mut Out<'_>) -> (bool, bool) {
         let (stop, slot) = (&self.run.stop, &self.run.fd);
         let mut fd_roots = self.roots.to_vec();
         let (mut limited, mut fuzzy) = (false, false);
@@ -1014,7 +1020,7 @@ pub fn find_files(
 }
 
 /// Stops the tab's search (Stop, a new folder, or the tab closed).
-pub fn cancel_find(state: &State<AppState>, lane: &str) {
+pub fn cancel_find(state: &State<'_, AppState>, lane: &str) {
     state.finds.stop(lane);
 }
 

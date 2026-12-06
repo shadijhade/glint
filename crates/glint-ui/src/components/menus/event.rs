@@ -30,7 +30,7 @@ pub enum CloudPin {
 }
 
 /// What a menu asked the window to do.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuEvent {
     /// A menu is now on screen over part of the window. A native preview in an owned pop-up draws above GPUI,
     /// so the window hides it now (`platform::preview_host::hide(claimant)`).

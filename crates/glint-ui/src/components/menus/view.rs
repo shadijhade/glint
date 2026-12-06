@@ -65,7 +65,7 @@ const TIP_AFTER: Duration = Duration::from_millis(300);
 const OVERLAP: f32 = 3.;
 
 /// What the view tells its host.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuViewEvent {
     /// An item was chosen.
     Chose(Run),

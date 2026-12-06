@@ -30,7 +30,7 @@ pub fn install(data: &Path) {
 
 /// A failure Glint carries on from: printed, and kept in the crash log, since a release build has no console to print
 /// on. It goes under `+++`, a panic under `---`, so `last` still gives the last panic.
-pub fn note(what: std::fmt::Arguments) {
+pub fn note(what: std::fmt::Arguments<'_>) {
     eprintln!("glint: {what}");
     let _ = append("+++", &what);
 }

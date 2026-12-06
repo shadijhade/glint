@@ -1,7 +1,7 @@
 //! What is on the clipboard, as a file explorer cares about it.
 
 /// What is on the clipboard, as far as a file explorer cares.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Clip {
     /// Nothing a paste could use.
     #[default]

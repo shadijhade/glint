@@ -20,7 +20,7 @@ pub use glint_model::aware::{Inside, Media, Origin, Part, Probed, Signer, Text, 
 pub use probe::probe;
 
 /// One file or folder, and what to find out about it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
     pub path: String,
     /// It is a folder.

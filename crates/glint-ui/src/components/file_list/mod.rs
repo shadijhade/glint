@@ -154,7 +154,7 @@ impl EventEmitter<FileListEvent> for FileList {}
 /// A type of its own, not a [`FileListEvent`] variant, so the workspace's exhaustive `match` on that enum keeps
 /// compiling until it subscribes to this one: `cx.subscribe(&list, |.., event: &DragFromArchive, ..| ..)`. (It can
 /// be folded into the enum as `FileListEvent::DragFromArchive { paths }` with one new arm.)
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DragFromArchive {
     /// The items dragged, as the explorer names them (inside the archive), in the list's order.
     pub paths: Vec<String>,

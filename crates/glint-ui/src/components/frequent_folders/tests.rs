@@ -173,7 +173,7 @@ fn a_click_opens_the_folder_in_this_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, explorer, _disk) = setup(cx, recent_visits(), false);
     frame(&mut visual);
-    visual.update(|window, cx| window.click(("frequent-folder", 1_usize), cx));
+    visual.update(|window, cx| window.click(("frequent-folder", 1usize), cx));
     settle(&mut visual);
     assert_eq!(path(&mut visual, &explorer), DOCS);
 }
@@ -185,7 +185,7 @@ fn a_middle_click_opens_a_new_tab_and_stays_here(cx: &mut TestAppContext) {
     frame(&mut visual);
     visual.update(|window, cx| {
         window.click_with_options(
-            ("frequent-folder", 2_usize),
+            ("frequent-folder", 2usize),
             ClickOptions::default().with_button(MouseButton::Middle),
             cx,
         );
@@ -217,7 +217,7 @@ fn a_right_click_asks_for_the_folders_menu_and_opens_nothing(cx: &mut TestAppCon
     });
     let before = path(&mut visual, &explorer);
     frame(&mut visual);
-    visual.update(|window, cx| window.right_click(("frequent-folder", 0_usize), cx));
+    visual.update(|window, cx| window.right_click(("frequent-folder", 0usize), cx));
     settle(&mut visual);
     let raised = events.borrow();
     assert!(matches!(raised.as_slice(), [FrequentFoldersEvent::ContextMenu { path, .. }] if path == ARABIC));
@@ -250,8 +250,8 @@ fn in_arabic_the_first_tile_is_at_the_right_and_the_arrows_follow_the_reading_di
     frame(&mut visual);
     let (first, second) = visual.update(|window, _| {
         (
-            window.try_find(("frequent-folder", 0_usize)).map(|e| e.bounds()),
-            window.try_find(("frequent-folder", 1_usize)).map(|e| e.bounds()),
+            window.try_find(("frequent-folder", 0usize)).map(|e| e.bounds()),
+            window.try_find(("frequent-folder", 1usize)).map(|e| e.bounds()),
         )
     });
     let (first, second) = (first.expect("first tile"), second.expect("second tile"));

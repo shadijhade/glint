@@ -104,7 +104,7 @@ pub fn relative_to(root: &str, path: &str) -> String {
 }
 
 /// One line of a tooltip, and how it is set.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub text: SharedString,
     pub style: Style,

@@ -17,7 +17,7 @@ type Found = Option<(Instant, Vec<Opener>)>;
 
 static CACHED: LazyLock<Mutex<Found>> = LazyLock::new(|| Mutex::new(None));
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opener {
     pub id: &'static str,
     pub name: &'static str,

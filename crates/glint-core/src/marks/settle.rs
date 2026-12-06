@@ -114,7 +114,7 @@ fn names(labels: &[Label]) -> Vec<String> {
     found
 }
 
-fn run_with(seam: &Seam, labels: &[Label], file: &Path, stop: &dyn Fn() -> bool) {
+fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> bool) {
     let Some(drives) = (seam.drives)() else { return };
     let names = names(labels);
     let mut marker = load(file);
@@ -217,7 +217,7 @@ mod tests {
 
     /// Files in `dir` written as 0.16 wrote them: tagged Red (and one tagged Red with a label already, one with
     /// nothing to settle), through a world with no labels so nothing is settled while they are made.
-    fn make(dir: &Path, w: &World, how: &[(&str, Marks)]) -> Vec<String> {
+    fn make(dir: &Path, w: &World<'_>, how: &[(&str, Marks)]) -> Vec<String> {
         let mut paths = Vec::new();
         for (name, m) in how {
             let p = dir.join(name);

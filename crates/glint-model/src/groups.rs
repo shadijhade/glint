@@ -203,8 +203,8 @@ fn group_in(
     entry: &FileEntry,
     by: GroupBy,
     bounds: Option<&DateBounds>,
-    size_of: Option<&SizeOf>,
-    marks: Option<MarkReads>,
+    size_of: Option<&SizeOf<'_>>,
+    marks: Option<MarkReads<'_, '_>>,
 ) -> Group {
     match by {
         GroupBy::Kind => {
@@ -276,7 +276,7 @@ fn group_in(
 /// The group `entry` falls in. `now` is when the grouping is made (Unix ms, for dates), `size_of` a folder's size.
 #[must_use]
 #[cfg(test)]
-pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Group {
+pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeOf<'_>>) -> Group {
     let bounds = if by == GroupBy::Date {
         DateBounds::new(now)
     } else {
@@ -297,7 +297,7 @@ pub struct GroupHeader {
 
 /// Rows grouped: the rows, ordered group by group (each group keeping its order), and the headers.
 #[cfg(test)]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Grouped {
     pub rows: Vec<FileEntry>,
     pub headers: Vec<GroupHeader>,
@@ -322,7 +322,7 @@ fn line_number(n: usize) -> i32 {
 /// The `rows` are copies of the caller's entries. The list itself uses [`group_order_marked`], which copies nothing.
 #[must_use]
 #[cfg(test)]
-pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Grouped {
+pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf<'_>>) -> Grouped {
     let GroupedOrder {
         order,
         headers,
@@ -365,7 +365,7 @@ struct GroupLabels<'a> {
 }
 
 /// One group holding every row, in order: the list when nothing is grouped.
-fn ungrouped_order<E: std::borrow::Borrow<FileEntry>>(rows: &[E], size_of: Option<&SizeOf>) -> GroupedOrder {
+fn ungrouped_order<E: std::borrow::Borrow<FileEntry>>(rows: &[E], size_of: Option<&SizeOf<'_>>) -> GroupedOrder {
     if rows.is_empty() {
         return GroupedOrder {
             order: Vec::new(),
@@ -417,7 +417,7 @@ fn type_group<'a>(entry: &'a FileEntry, labels: &mut GroupLabels<'a>) -> Group {
 }
 
 /// An entry's group by its label: labels in the order the user keeps them, then those not kept, then none.
-fn label_group(entry: &FileEntry, marks: MarkReads) -> Group {
+fn label_group(entry: &FileEntry, marks: MarkReads<'_, '_>) -> Group {
     let none = Marks::default();
     let (label, place) = crate::marks::shown_label(marks.labels, (marks.of)(entry).unwrap_or(&none));
     match (label, place) {
@@ -437,7 +437,7 @@ fn label_group(entry: &FileEntry, marks: MarkReads) -> Group {
 }
 
 /// An entry's group by its modified time, with a group per year before this one.
-fn date_group(entry: &FileEntry, bounds: Option<&DateBounds>, labels: &mut GroupLabels) -> Group {
+fn date_group(entry: &FileEntry, bounds: Option<&DateBounds>, labels: &mut GroupLabels<'_>) -> Group {
     let unknown = || group(99, crate::english!("Unknown"));
     if entry.modified == 0 {
         return unknown();
@@ -516,8 +516,8 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     rows: &[E],
     by: GroupBy,
     now: i64,
-    size_of: Option<&SizeOf>,
-    marks: Option<MarkReads>,
+    size_of: Option<&SizeOf<'_>>,
+    marks: Option<MarkReads<'_, '_>>,
 ) -> GroupedOrder {
     // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
     if by == GroupBy::None || (by == GroupBy::Label && marks.is_none()) {
@@ -801,21 +801,21 @@ mod tests {
         // Not measured (no sizes, or none for this folder): the Folders group.
         let g = group_of(&folder, GroupBy::Size, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
-        let unknown: &SizeOf = &|_| None;
+        let unknown: &SizeOf<'_> = &|_| None;
         let g = group_of(&folder, GroupBy::Size, now(), Some(unknown));
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
         // Measured: grouped like a file, an empty one included.
-        let big: &SizeOf = &|_| Some(200 << 20);
+        let big: &SizeOf<'_> = &|_| Some(200 << 20);
         let g = group_of(&folder, GroupBy::Size, now(), Some(big));
         assert_eq!((g.rank, g.label.as_ref()), (4, "Large (128 MB to 1 GB)"));
-        let zero: &SizeOf = &|_| Some(0);
+        let zero: &SizeOf<'_> = &|_| Some(0);
         assert_eq!(group_of(&folder, GroupBy::Size, now(), Some(zero)).label, "Empty");
     }
 
     #[test]
     fn headers_add_up_folder_sizes_and_count_unmeasured_ones_as_nothing() {
         let rows = vec![entry("a/", 1), entry("b/", 1), sized("f.txt", 10)];
-        let sizes: &SizeOf = &|e| if e.name == "a" { Some(1000) } else { None };
+        let sizes: &SizeOf<'_> = &|e| if e.name == "a" { Some(1000) } else { None };
         let g = group_rows(&rows, GroupBy::Size, now(), Some(sizes));
         let summary: Vec<(&str, usize, u64)> = g.headers.iter().map(|h| (h.label.as_str(), h.count, h.size)).collect();
         // "b" has no size yet, so it stays under Folders and adds 0; "a" (1000 bytes) is Tiny, like the file.

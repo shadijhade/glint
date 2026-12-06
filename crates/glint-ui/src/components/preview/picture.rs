@@ -429,7 +429,7 @@ impl PictureView {
             };
             // GPUI keeps pictures as BGRA.
             match bytes.get(start..start + 3) {
-                Some([blue, green, red]) => u32::from(*red) << 16 | u32::from(*green) << 8 | u32::from(*blue),
+                Some([blue, green, red]) => (u32::from(*red) << 16) | (u32::from(*green) << 8) | u32::from(*blue),
                 _ => 0,
             }
         };

@@ -42,29 +42,31 @@ struct Api {
     create_source_reader_from_url: CreateSourceReaderFromUrl,
 }
 
-// SAFETY: each function is looked up by its documented name in mfplat.dll or mfreadwrite.dll (loaded from System32,
-// never unloaded) and cast to the type above, its declaration in mfapi.h or mfreadwrite.h.
-static API: LazyLock<Option<Api>> = LazyLock::new(|| unsafe {
-    use std::mem::transmute;
-    use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
-    use windows::core::{s, w};
-    let plat = LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-    let readwrite = LoadLibraryExW(w!("mfreadwrite.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-    Some(Api {
-        startup: transmute::<Found, Startup>(GetProcAddress(plat, s!("MFStartup"))?),
-        shutdown: transmute::<Found, Shutdown>(GetProcAddress(plat, s!("MFShutdown"))?),
-        create_attributes: transmute::<Found, CreateAttributes>(GetProcAddress(plat, s!("MFCreateAttributes"))?),
-        create_media_type: transmute::<Found, CreateMediaType>(GetProcAddress(plat, s!("MFCreateMediaType"))?),
-        create_file: transmute::<Found, CreateFile>(GetProcAddress(plat, s!("MFCreateFile"))?),
-        create_dxgi_device_manager: transmute::<Found, CreateDxgiDeviceManager>(GetProcAddress(
-            plat,
-            s!("MFCreateDXGIDeviceManager"),
-        )?),
-        create_source_reader_from_url: transmute::<Found, CreateSourceReaderFromUrl>(GetProcAddress(
-            readwrite,
-            s!("MFCreateSourceReaderFromURL"),
-        )?),
-    })
+static API: LazyLock<Option<Api>> = LazyLock::new(|| {
+    // SAFETY: each function is looked up by its documented name in mfplat.dll or mfreadwrite.dll (loaded from System32,
+    // never unloaded) and cast to the type above, its declaration in mfapi.h or mfreadwrite.h.
+    unsafe {
+        use std::mem::transmute;
+        use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+        use windows::core::{s, w};
+        let plat = LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+        let readwrite = LoadLibraryExW(w!("mfreadwrite.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+        Some(Api {
+            startup: transmute::<Found, Startup>(GetProcAddress(plat, s!("MFStartup"))?),
+            shutdown: transmute::<Found, Shutdown>(GetProcAddress(plat, s!("MFShutdown"))?),
+            create_attributes: transmute::<Found, CreateAttributes>(GetProcAddress(plat, s!("MFCreateAttributes"))?),
+            create_media_type: transmute::<Found, CreateMediaType>(GetProcAddress(plat, s!("MFCreateMediaType"))?),
+            create_file: transmute::<Found, CreateFile>(GetProcAddress(plat, s!("MFCreateFile"))?),
+            create_dxgi_device_manager: transmute::<Found, CreateDxgiDeviceManager>(GetProcAddress(
+                plat,
+                s!("MFCreateDXGIDeviceManager"),
+            )?),
+            create_source_reader_from_url: transmute::<Found, CreateSourceReaderFromUrl>(GetProcAddress(
+                readwrite,
+                s!("MFCreateSourceReaderFromURL"),
+            )?),
+        })
+    }
 });
 
 /// Media Foundation's functions, loaded on first use.

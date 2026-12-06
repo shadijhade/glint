@@ -92,7 +92,7 @@ impl PartialEq for HeadPicture {
 }
 
 /// One thing worth pointing out in a menu's head: "In use by Word", "From github.com".
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Badge {
     pub label: SharedString,
     pub icon: IconName,
@@ -115,7 +115,7 @@ pub enum Tone {
 }
 
 /// A row, or one button of the strip.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     /// The words, already translated.
     pub label: SharedString,
@@ -257,7 +257,7 @@ pub fn separator() -> Node {
 }
 
 /// What choosing an item does.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Run {
     /// Dispatches a workspace command on what had the keyboard when the menu opened, so the workspace's own
     /// handlers do it (and its undo, its copy queue, its confirmations).
@@ -374,7 +374,7 @@ pub fn key_text(keys: &str) -> String {
 }
 
 /// What Glint does itself, with the explorer and the app's services, when an item is chosen.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Task {
     /// Opens a folder (or an archive) in the active tab (`navigate`).
     Navigate(String),

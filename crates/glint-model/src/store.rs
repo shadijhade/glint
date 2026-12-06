@@ -36,7 +36,7 @@ use crate::rank::{Visit, frecency};
 
 /// A map from text to values that keeps the order keys were first added in. The order shows in the saved JSON and
 /// decides which entries are forgotten first among equals, so a `HashMap` or a sorted map would not do.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderedMap<V> {
     entries: Vec<(String, V)>,
 }
@@ -118,7 +118,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for OrderedMap<V> {
         struct MapVisitor<V>(PhantomData<V>);
         impl<'de, V: Deserialize<'de>> Visitor<'de> for MapVisitor<V> {
             type Value = OrderedMap<V>;
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 f.write_str("a map")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
@@ -134,7 +134,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for OrderedMap<V> {
 }
 
 /// A search made, kept for Home.
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
     pub query: String,
@@ -193,7 +193,7 @@ pub enum ViewMode {
 }
 
 /// One pane of the session: its tabs' folders, the active one, and each tab's view.
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPane {
     pub paths: Vec<String>,
@@ -204,7 +204,7 @@ pub struct SessionPane {
 }
 
 /// The tabs open in each pane when the app closed, to reopen them.
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     pub dual: bool,
@@ -693,7 +693,7 @@ impl Serialize for Settings {
 
 /// A connection to a Windows share (remote/smb.rs in glint-core): no password, which Windows Credential Manager keeps.
 /// `id` is made from the first name it's given, and kept through renames.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RemoteConnection {
     pub id: String,
     pub name: String,
@@ -722,7 +722,7 @@ impl Serialize for RemoteConnection {
 
 /// A folder's own view, as last set there: its columns, its sort, list or grid, and when (the least lately
 /// set are forgotten first).
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderView {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -736,7 +736,7 @@ pub struct FolderView {
 }
 
 /// A change to a folder's view: fields that are `None` are left as they are (`Omit<Partial<FolderView>, 'at'>`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FolderViewPatch {
     pub columns: Option<Vec<ColumnId>>,
     pub sort: Option<Sort>,
@@ -744,7 +744,7 @@ pub struct FolderViewPatch {
 }
 
 /// A name search kept in the sidebar: what was typed, and the folder it searches (`THIS_PC`: every drive).
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedSearch {
     pub query: String,

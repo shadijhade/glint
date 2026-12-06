@@ -175,12 +175,12 @@ fn folders_and_drives_are_named_buttons_and_the_totals_add_up(cx: &mut TestAppCo
 fn a_click_on_a_folder_or_a_drive_opens_it_in_this_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, explorer, _disk) = setup(cx, standard_drives(), false);
-    click(&mut visual, ("this-pc-folder", 1_usize));
+    click(&mut visual, ("this-pc-folder", 1usize));
     assert_eq!(path(&mut visual, &explorer), DOWNLOADS);
     navigate(&mut visual, &explorer, THIS_PC);
     assert_eq!(path(&mut visual, &explorer), THIS_PC);
     // C: is the third tile: after the two folders.
-    click(&mut visual, ("this-pc-drive", 2_usize));
+    click(&mut visual, ("this-pc-drive", 2usize));
     assert_eq!(path(&mut visual, &explorer), "C:\\");
 }
 
@@ -191,7 +191,7 @@ fn a_middle_click_opens_the_folder_in_a_new_tab_and_stays_here(cx: &mut TestAppC
     frame(&mut visual);
     visual.update(|window, cx| {
         window.click_with_options(
-            ("this-pc-folder", 0_usize),
+            ("this-pc-folder", 0usize),
             ClickOptions::default().with_button(MouseButton::Middle),
             cx,
         );
@@ -215,7 +215,7 @@ fn a_right_click_asks_for_the_menu_of_the_tile(cx: &mut TestAppContext) {
     let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);
     let events = record(&mut visual, &view);
     frame(&mut visual);
-    visual.update(|window, cx| window.right_click(("this-pc-folder", 0_usize), cx));
+    visual.update(|window, cx| window.right_click(("this-pc-folder", 0usize), cx));
     settle(&mut visual);
     let raised = events.borrow();
     assert!(
@@ -232,7 +232,7 @@ fn the_drive_actions_say_which_drive_they_are_for_and_leave_it_closed(cx: &mut T
     let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);
     let events = record(&mut visual, &view);
     // The drives follow the two folders, so C: is the drive at index 2.
-    click(&mut visual, ("this-pc-recent", 2_usize));
+    click(&mut visual, ("this-pc-recent", 2usize));
     assert_eq!(
         path(&mut visual, &explorer),
         THIS_PC,
@@ -253,7 +253,7 @@ fn map_disk_usage_opens_the_drive_and_asks_for_the_map(cx: &mut TestAppContext) 
     let _guard = testing::lock();
     let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);
     let events = record(&mut visual, &view);
-    click(&mut visual, ("this-pc-map", 2_usize));
+    click(&mut visual, ("this-pc-map", 2usize));
     assert_eq!(path(&mut visual, &explorer), "C:\\");
     let tab = explorer.read_with(&visual, |e, _| e.pane_tab_id(0));
     let raised = events.borrow();
@@ -569,7 +569,7 @@ fn ejecting_a_drive_goes_through_the_explorer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, _explorer, disk) = setup(cx, standard_drives(), false);
     // E: is the third drive, after the two folders: index 4.
-    click(&mut visual, ("this-pc-eject", 4_usize));
+    click(&mut visual, ("this-pc-eject", 4usize));
     assert_eq!(disk.ejected(), vec!["E:\\".to_string()]);
 }
 

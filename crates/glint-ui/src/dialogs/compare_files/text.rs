@@ -7,7 +7,7 @@ use super::analysis::{
 };
 use super::backend::{Backend, Side};
 use crate::components::settings::tools::Tools;
-use crate::core_bridge::{self};
+use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};

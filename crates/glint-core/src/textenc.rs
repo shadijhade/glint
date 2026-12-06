@@ -257,7 +257,7 @@ mod tests {
         let d = decode("نص عربي".as_bytes(), false);
         assert_eq!((d.encoding, d.guessed, d.text.as_str()), ("UTF-8", false, "نص عربي"));
         let mut marked = vec![0xEF, 0xBB, 0xBF];
-        marked.extend_from_slice("abc".as_bytes());
+        marked.extend_from_slice(b"abc");
         assert_eq!(decode(&marked, false).text, "abc");
         let utf16: Vec<u8> = "Hello, plain old text in UTF-16"
             .encode_utf16()

@@ -148,7 +148,7 @@ pub struct Sections {
 }
 
 /// The headers of a grouped list and where its lines are (`Grouped` without its copy of the rows).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupLayout {
     pub headers: Vec<GroupHeader>,
     /// Each list line: a row's index, or (as -1 - i) header i, or a line under a row (see [`Rows::line`]).
@@ -162,7 +162,7 @@ pub struct GroupLayout {
 }
 
 /// What is on one line of the list.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line<'a> {
     /// Row `i`.
     Row(usize),
@@ -468,7 +468,7 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
             return Rows::identity(entries.clone());
         }
         if let Some(order) = order.as_mut() {
-            let size_of = measured.as_ref().map(|f| f as &SizeOf);
+            let size_of = measured.as_ref().map(|f| -> &SizeOf { f });
             sort_order(entries, order, spec, size_of, mark_reads);
         }
     }
@@ -511,7 +511,7 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
         &shown,
         spec.group,
         now,
-        group_size.as_ref().map(|f| f as &GroupSizeOf),
+        group_size.as_ref().map(|f| -> &GroupSizeOf { f }),
         mark_reads,
     );
     let in_entries = |at: usize| -> u32 {

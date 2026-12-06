@@ -71,7 +71,7 @@ pub enum ToolError {
 }
 
 /// Where what's made goes.
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Output {
     /// Next to the job's first file, the name made with `suffix` after it.
@@ -93,7 +93,7 @@ pub struct Progress {
 }
 
 /// A file taken out of the way, and where it went in the Recycle Bin.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Recycled {
     pub path: String,
@@ -229,7 +229,7 @@ pub struct Batch<'a> {
 ///
 /// When `output`'s names aren't valid (see [`check`]) or a job has no files.
 pub fn run<E, F>(
-    batch: &Batch,
+    batch: &Batch<'_>,
     jobs: &[Job],
     output: &Output,
     progress: &(dyn Fn(Progress) + Sync),

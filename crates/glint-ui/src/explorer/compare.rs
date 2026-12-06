@@ -59,7 +59,7 @@ use std::sync::Arc;
 const IN_BACKGROUND: usize = 20_000;
 
 /// The answer for one pane.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Comparison {
     /// Every item of the pane (hidden ones only while they are shown), by lowercase name.
     pub diffs: HashMap<String, DiffStatus>,
@@ -520,7 +520,7 @@ impl Job {
 }
 
 /// What the deeper comparison is asked: the arguments of `compare_folders`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeepRequest {
     /// The left pane's folder.
     pub left: String,
@@ -555,7 +555,7 @@ impl DeepRequest {
 }
 
 /// Core's answer to a deeper comparison (`FolderDiff`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeepAnswer {
     /// How each item at the top of the left folder compares, by lowercase name. An item not here (a folder, while
     /// Subfolders is off) is compared by name, kind, date and size as usual.

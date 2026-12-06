@@ -8,7 +8,7 @@
 //! # How it is wired
 //!
 //! - Make it once per pane: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
-//!   with [`ColumnsView::set_center`]`(file_list.clone().into())`. Place the `ColumnsView` where the pane draws its
+//!   with `ColumnsView::set_center(file_list.clone().into())`. Place the `ColumnsView` where the pane draws its
 //!   list while the tab's view is `ViewMode::Columns`; it draws the three side by side and sizes the middle one to the
 //!   rest. The list keeps its own key handling, which already does Left (`go_up`) and Right (into the focused folder)
 //!   in this view.

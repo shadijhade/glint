@@ -17,6 +17,9 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+/// What a text box sets in the rules, once the person has typed in it.
+type SetRule = fn(&mut Rules, String);
+
 /// A preview row's height in rems; the list is uniform so it scrolls cheaply.
 const ROW_REMS: f32 = 8. * 0.25;
 const ROW: Rems = gpui_kit::rems(ROW_REMS);
@@ -79,8 +82,8 @@ impl BatchRenameDialog {
 
         let mut subscriptions = vec![cx.observe(&model, |_, _, cx| cx.notify())];
         // Each box feeds its rule; Enter in any of them renames.
-        for (input, apply) in [
-            (&find, (|rules, text| rules.find = text) as fn(&mut Rules, String)),
+        let fields: [(&_, SetRule); 5] = [
+            (&find, |rules, text| rules.find = text),
             (&replace, |rules, text| rules.replace = text),
             (&pattern, |rules, text| rules.pattern = text),
             (&start, |rules, text| rules.start = whole_number(&text, 0)),
@@ -90,7 +93,8 @@ impl BatchRenameDialog {
                     other => other,
                 }
             }),
-        ] {
+        ];
+        for (input, apply) in fields {
             subscriptions.push(
                 cx.subscribe_in(
                     input,

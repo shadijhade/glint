@@ -12,7 +12,7 @@ use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::io;
 
-#[derive(Default, Debug, PartialEq)]
+#[derive(Default, Debug, PartialEq, Eq)]
 pub struct Integration {
     /// Whether this copy can turn them on: the setup program or Scoop installed it.
     pub available: bool,
@@ -529,7 +529,7 @@ mod imp {
         use windows_registry::{CURRENT_USER, Key, Type};
 
         /// A value as stored: its type and bytes.
-        #[derive(Clone, Debug, PartialEq)]
+        #[derive(Clone, Debug, PartialEq, Eq)]
         pub struct Value {
             pub kind: REG_VALUE_TYPE,
             pub data: Vec<u8>,

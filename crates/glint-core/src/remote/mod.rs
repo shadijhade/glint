@@ -9,7 +9,7 @@ use crate::shell::WindowsError;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// A connection to a Windows share, as the app's settings have it (no password).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Connection {
     pub id: String,
     /// The share's address, as typed (`\\nas\photos`, `smb://nas/photos`).

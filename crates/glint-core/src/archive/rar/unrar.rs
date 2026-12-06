@@ -8,7 +8,6 @@ use std::ffi::c_void;
 use std::io::{self, Write};
 use std::path::Path;
 // unrar_sys builds UnRAR and links it; its constants are right, but its structs aren't (see `ffi`).
-extern crate unrar_sys;
 use unrar_sys as codes;
 
 /// UnRAR's DLL interface as its dll.hpp (UnRAR 7.1) declares it. Its structs are byte-packed
@@ -123,7 +122,7 @@ pub(super) fn answer(ask: &Ask, out: &mut dyn Write) -> io::Result<()> {
 /// # Errors
 ///
 /// When `out` can't be written to.
-fn list(archive: &mut Opened) -> io::Result<Option<Trouble>> {
+fn list(archive: &mut Opened<'_>) -> io::Result<Option<Trouble>> {
     let solid = archive.flags & codes::ROADF_SOLID != 0;
     archive.say(&Say::Opened { solid })?;
     loop {
@@ -144,7 +143,7 @@ fn list(archive: &mut Opened) -> io::Result<Option<Trouble>> {
 /// # Errors
 ///
 /// When `out` can't be written to.
-fn read(archive: &mut Opened, headers: &[usize], solid: bool) -> io::Result<Option<Trouble>> {
+fn read(archive: &mut Opened<'_>, headers: &[usize], solid: bool) -> io::Result<Option<Trouble>> {
     let Some(&last) = headers.last() else {
         return Ok(None);
     };
@@ -194,7 +193,7 @@ struct Feed<'a> {
 extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 {
     // SAFETY: `user` is the `Feed` the archive was opened with, alive until it's closed; UnRAR calls this only from
     // within its own functions, during which nothing else uses the feed.
-    let feed = unsafe { &mut *(user as *mut Feed) };
+    let feed = unsafe { &mut *(user as *mut Feed<'_>) };
     match msg {
         codes::UCM_PROCESSDATA => {
             // SAFETY: UnRAR passes the address and size of the data it just unpacked.

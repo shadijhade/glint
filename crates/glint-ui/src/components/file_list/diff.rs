@@ -11,7 +11,7 @@ use glint_model::entries::DiffStatus;
 pub const SAME_OPACITY: f32 = 0.6;
 
 /// What the badge says of an item and how it looks.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiffBadge {
     pub label: SharedString,
     /// The hover text.

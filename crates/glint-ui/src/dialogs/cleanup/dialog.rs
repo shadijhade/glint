@@ -560,7 +560,7 @@ impl CleanupDialog {
             .child(
                 div()
                     .w(space(44.))
-                    .child(Select::new(state).id((id, 0_usize)).small().accessibility_label(label)),
+                    .child(Select::new(state).id((id, 0usize)).small().accessibility_label(label)),
             )
     }
 

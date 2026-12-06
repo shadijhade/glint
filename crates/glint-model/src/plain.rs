@@ -412,7 +412,7 @@ impl<'a> State<'a> {
     }
 
     /// Kinds of files: two-word kinds, kinds, extensions like "pngs" and folders.
-    fn kind(&mut self, a: &Around) -> Option<usize> {
+    fn kind(&mut self, a: &Around<'_>) -> Option<usize> {
         let Around { w, next, .. } = *a;
         if let Some(p) = PHRASES
             .iter()
@@ -445,7 +445,7 @@ impl<'a> State<'a> {
     }
 
     /// When it changed: today, yesterday, recently, this week, the last 3 days; older than 2 years.
-    fn changed(&mut self, src: &Words, a: &Around) -> Option<usize> {
+    fn changed(&mut self, src: &Words<'_>, a: &Around<'_>) -> Option<usize> {
         let Around {
             i,
             w,
@@ -518,7 +518,7 @@ impl<'a> State<'a> {
     }
 
     /// When a photo or video was taken: taken in 2024, from 2024.
-    fn taken_year(&mut self, a: &Around) -> Option<usize> {
+    fn taken_year(&mut self, a: &Around<'_>) -> Option<usize> {
         let Around { w, next, after, .. } = *a;
         if w == "taken" || w == "shot" || ((w == "from" || w == "in") && taken(self.media)) {
             let year = match (next, after) {
@@ -535,7 +535,7 @@ impl<'a> State<'a> {
     }
 
     /// Sizes, lengths and pixels: bigger than 5 mb, over 1.5gb, at least 10kb, longer than 5 minutes, wider than 1920.
-    fn size_or_length(&mut self, src: &Words, a: &Around) -> Option<usize> {
+    fn size_or_length(&mut self, src: &Words<'_>, a: &Around<'_>) -> Option<usize> {
         let Around { i, w, next, .. } = *a;
         let more = more_word(w);
         if let Some(said) = more.or_else(|| less_word(w)) {
@@ -602,7 +602,7 @@ impl<'a> State<'a> {
 
     /// Who made it, how it was marked and what it has: songs by an artist, photos taken with a camera, tags,
     /// labels, comments, and "named" words.
-    fn made_by_or_marked(&mut self, src: &Words<'a>, a: &Around) -> Option<usize> {
+    fn made_by_or_marked(&mut self, src: &Words<'a>, a: &Around<'_>) -> Option<usize> {
         let Around {
             i,
             w,
@@ -685,7 +685,7 @@ impl<'a> State<'a> {
     }
 
     /// A known label, a word to leave out, or a word of the name.
-    fn name_or_skip(&mut self, src: &Words<'a>, a: &Around) -> usize {
+    fn name_or_skip(&mut self, src: &Words<'a>, a: &Around<'_>) -> usize {
         let Around { i, w, .. } = *a;
         if let Some((n, name)) = src.known_at(i) {
             self.found.add(&label_filter(name), &format!("labeled {name}"));

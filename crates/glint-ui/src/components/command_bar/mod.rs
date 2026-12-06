@@ -107,7 +107,7 @@ const ISLAND_BORDER: f32 = 3.;
 const SAME_PRESS: Duration = Duration::from_millis(300);
 
 /// What the window should do for the bar.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommandBarEvent {
     /// A menu row chose something a dialog or another part does: hand it to the window's `MenuEvent` handler
     /// (`Workspace::menu_command`), which already knows every one the bar sends: the Tools menu's dialogs

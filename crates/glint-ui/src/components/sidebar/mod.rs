@@ -91,7 +91,7 @@ const TREE_INDENT: f32 = 9.5;
 const TREE_STEP: f32 = 3.5;
 
 /// What the sidebar asks its owner to do. The window wires each to the part that does it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidebarEvent {
     /// A saved search was clicked: open its folder in the active tab, put its query in the search box and run it (the
     /// window has the explorer do it). A tag is one too: `tag:"name"` at This PC.
@@ -102,7 +102,7 @@ pub enum SidebarEvent {
 
 /// What else the sidebar asks its owner for. A second type, so adding to it never breaks the window's exhaustive
 /// match on [`SidebarEvent`]; subscribe to both.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the
     /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. The window opens

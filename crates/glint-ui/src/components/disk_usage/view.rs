@@ -769,7 +769,7 @@ impl DiskUsage {
 impl Render for DiskUsage {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let tab: TabId = self.tab(cx);
+        let tab = self.tab(cx);
         let Some(run) = self.usage.read(cx).run(tab).cloned() else {
             return div().id(("disk-usage", self.pane)).size_full().into_any_element();
         };

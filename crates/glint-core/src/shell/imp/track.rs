@@ -22,7 +22,7 @@ pub(super) struct Track {
 }
 
 impl Track {
-    fn note(&self, item: &Ref<IShellItem>, hr: HRESULT, created: &Ref<IShellItem>, name: SIGDN) {
+    fn note(&self, item: &Ref<'_, IShellItem>, hr: HRESULT, created: &Ref<'_, IShellItem>, name: SIGDN) {
         if hr.is_err() {
             return;
         }
@@ -42,76 +42,88 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
     fn FinishOperations(&self, _: HRESULT) -> windows::core::Result<()> {
         Ok(())
     }
-    fn PreRenameItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
+    fn PreRenameItem(&self, _: u32, _: Ref<'_, IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
         Ok(())
     }
     fn PostRenameItem(
         &self,
         _: u32,
-        item: Ref<IShellItem>,
+        item: Ref<'_, IShellItem>,
         _: &PCWSTR,
         hr: HRESULT,
-        created: Ref<IShellItem>,
+        created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
-    fn PreMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
+    fn PreMoveItem(
+        &self,
+        _: u32,
+        _: Ref<'_, IShellItem>,
+        _: Ref<'_, IShellItem>,
+        _: &PCWSTR,
+    ) -> windows::core::Result<()> {
         Ok(())
     }
     fn PostMoveItem(
         &self,
         _: u32,
-        item: Ref<IShellItem>,
-        _: Ref<IShellItem>,
+        item: Ref<'_, IShellItem>,
+        _: Ref<'_, IShellItem>,
         _: &PCWSTR,
         hr: HRESULT,
-        created: Ref<IShellItem>,
+        created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
-    fn PreCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
+    fn PreCopyItem(
+        &self,
+        _: u32,
+        _: Ref<'_, IShellItem>,
+        _: Ref<'_, IShellItem>,
+        _: &PCWSTR,
+    ) -> windows::core::Result<()> {
         Ok(())
     }
     fn PostCopyItem(
         &self,
         _: u32,
-        item: Ref<IShellItem>,
-        _: Ref<IShellItem>,
+        item: Ref<'_, IShellItem>,
+        _: Ref<'_, IShellItem>,
         _: &PCWSTR,
         hr: HRESULT,
-        created: Ref<IShellItem>,
+        created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         self.note(&item, hr, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
-    fn PreDeleteItem(&self, _: u32, _: Ref<IShellItem>) -> windows::core::Result<()> {
+    fn PreDeleteItem(&self, _: u32, _: Ref<'_, IShellItem>) -> windows::core::Result<()> {
         Ok(())
     }
     fn PostDeleteItem(
         &self,
         _: u32,
-        item: Ref<IShellItem>,
+        item: Ref<'_, IShellItem>,
         hr: HRESULT,
-        created: Ref<IShellItem>,
+        created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         // A recycled item lives on in the Recycle Bin, which only its shell name reaches.
         self.note(&item, hr, &created, SIGDN_DESKTOPABSOLUTEPARSING);
         Ok(())
     }
-    fn PreNewItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
+    fn PreNewItem(&self, _: u32, _: Ref<'_, IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
         Ok(())
     }
     fn PostNewItem(
         &self,
         _: u32,
-        _: Ref<IShellItem>,
+        _: Ref<'_, IShellItem>,
         _: &PCWSTR,
         _: &PCWSTR,
         _: u32,
         _: HRESULT,
-        _: Ref<IShellItem>,
+        _: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         Ok(())
     }

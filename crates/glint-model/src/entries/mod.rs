@@ -83,7 +83,7 @@ pub fn ext_start(lower: &str, dir: bool) -> u16 {
 }
 
 /// One file or folder in a listing.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileEntry {
     pub name: String,
     pub path: String,
@@ -110,7 +110,7 @@ impl FileEntry {
 }
 
 /// An entry as the backend sends it; listings leave out the path.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RawEntry {
     pub name: String,
     pub path: Option<String>,

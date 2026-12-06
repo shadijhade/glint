@@ -28,10 +28,10 @@ fn shift_and_a_right_click_asks_for_windows_own_menu_and_a_plain_one_does_not(cx
     let mut env = env(cx, &disk(0), plain());
     let events = listen(&mut env);
     env.visual
-        .update(|window, cx| window.right_click(("file-grid-tile", 2_usize), cx));
+        .update(|window, cx| window.right_click(("file-grid-tile", 2usize), cx));
     env.visual.update(|window, cx| {
         window.click_with_options(
-            ("file-grid-tile", 2_usize),
+            ("file-grid-tile", 2usize),
             ClickOptions::new()
                 .with_button(MouseButton::Right)
                 .with_modifiers(Modifiers::shift()),

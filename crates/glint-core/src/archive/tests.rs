@@ -980,7 +980,7 @@ fn reads_7z_blocks_in_zstandard_and_lz4() {
 type CabFolder<'a> = (::cab::CompressionType, &'a [(&'a str, &'a [u8])]);
 
 /// A cabinet of `folders`, written by the cab crate.
-fn write_cab(path: &Path, folders: &[CabFolder]) {
+fn write_cab(path: &Path, folders: &[CabFolder<'_>]) {
     let mut builder = ::cab::CabinetBuilder::new();
     for (kind, files) in folders {
         let folder = builder.add_folder(*kind);
@@ -1143,7 +1143,7 @@ struct TestMsi<'a> {
 
 /// Writes the cabinet of `spec` where the package at `path` says it is: in the package, next to it,
 /// or nowhere.
-fn store_cabinet(package: &mut ::msi::Package<fs::File>, spec: &TestMsi, path: &Path) {
+fn store_cabinet(package: &mut ::msi::Package<fs::File>, spec: &TestMsi<'_>, path: &Path) {
     // The cabinet holds each file by its key, as a package's cabinets do.
     let by_key: Vec<(&str, &[u8])> = spec.files.iter().map(|(k, _, _, data)| (*k, *data)).collect();
     let cab_path = path.with_extension("cab.tmp");
@@ -1162,7 +1162,7 @@ fn store_cabinet(package: &mut ::msi::Package<fs::File>, spec: &TestMsi, path: &
     }
 }
 
-fn write_msi(path: &Path, spec: &TestMsi) {
+fn write_msi(path: &Path, spec: &TestMsi<'_>) {
     use ::msi::{Column, Insert, Value};
     let file = fs::OpenOptions::new()
         .read(true)

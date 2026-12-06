@@ -113,7 +113,7 @@ actions!(
 );
 
 /// Go to the tab at `index` (0-based; Ctrl+1…9). Not a unit action, so not in the macro above.
-#[derive(Clone, PartialEq, Debug, Action)]
+#[derive(Clone, PartialEq, Eq, Debug, Action)]
 #[action(namespace = glint, no_json)]
 pub struct GoToTab {
     /// The tab's position, counting from 0.
@@ -122,7 +122,7 @@ pub struct GoToTab {
 
 /// Give the selection the label at `index` (0-based; Alt+1…9), or take it off when every selected item has it.
 /// Not a unit action, so not in the macro above.
-#[derive(Clone, PartialEq, Debug, Action)]
+#[derive(Clone, PartialEq, Eq, Debug, Action)]
 #[action(namespace = glint, no_json)]
 pub struct LabelSelection {
     /// The label's place in Settings → Files → Labels, counting from 0.
@@ -131,7 +131,7 @@ pub struct LabelSelection {
 
 /// "Moved and deleted here": the history dialog for `query` (a folder's path, or empty for everywhere). Not a unit
 /// action, so not in the macro above; menus and the palette dispatch it.
-#[derive(Clone, PartialEq, Debug, Action)]
+#[derive(Clone, PartialEq, Eq, Debug, Action)]
 #[action(namespace = glint, no_json)]
 pub struct ShowHistory {
     /// The folder to show the history of, or "" for every drive.

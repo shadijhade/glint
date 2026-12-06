@@ -179,7 +179,7 @@ fn picture_sizes(paths: &[String], stop: &AtomicBool, out: &Channel<Answer>) {
             return;
         }
         let got = if ring_ok {
-            let asks: Vec<ioring::Ask> = chunk
+            let asks: Vec<ioring::Ask<'_>> = chunk
                 .iter()
                 .map(|path| ioring::Ask {
                     path: Path::new(path),

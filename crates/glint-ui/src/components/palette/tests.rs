@@ -555,7 +555,7 @@ fn opens_as_a_dialog_with_the_box_focused_and_the_lists_named(cx: &mut TestAppCo
             window.try_find_by_label("Command or folder").and_then(|e| e.focused()),
             Some(true)
         );
-        let first = window.find(("palette-item", 0_usize));
+        let first = window.find(("palette-item", 0usize));
         assert_eq!(first.selected(), Some(true));
     });
     // The shortcuts are the bindings'.
@@ -616,7 +616,7 @@ fn a_click_runs_the_row_and_hovering_moves_the_highlight(cx: &mut TestAppContext
     w.type_text("new tab");
     w.cx.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("palette-item", 0_usize), cx);
+        window.click(("palette-item", 0usize), cx);
     });
     w.cx.run_until_parked();
     assert!(!w.is_open());
@@ -754,7 +754,7 @@ fn in_chinese_a_commands_english_name_finds_it_shows_beside_it_and_runs_it(cx: &
         // Its English name is drawn after it, and read out with it.
         w.cx.update(|window, cx| {
             window.render_frame(cx);
-            assert!(window.try_find(("palette-english", 0_usize)).is_some());
+            assert!(window.try_find(("palette-english", 0usize)).is_some());
             let row = window.find_by_label(&first.label);
             assert_eq!(row.description(), Some("Settings"));
         });
@@ -768,7 +768,7 @@ fn in_chinese_a_commands_english_name_finds_it_shows_beside_it_and_runs_it(cx: &
         assert_eq!(w.results()[0], first.label.to_string());
         w.cx.update(|window, cx| {
             window.render_frame(cx);
-            assert!(window.try_find(("palette-english", 0_usize)).is_none());
+            assert!(window.try_find(("palette-english", 0usize)).is_none());
         });
         w.press("escape");
     });

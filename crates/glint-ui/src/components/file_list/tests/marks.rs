@@ -3,7 +3,7 @@
 use super::super::cells::{chips_fit, describe_marked, first_line, row_marks};
 use super::*;
 use crate::components::row_facts::{self, MediaCells, fake};
-use crate::dialogs::tags::{self};
+use crate::dialogs::tags;
 use crate::testing::marks;
 use crate::{state, theme};
 use glint_model::marks::Marks;

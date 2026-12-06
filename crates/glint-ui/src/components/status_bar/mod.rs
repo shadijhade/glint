@@ -70,7 +70,7 @@ const CHIPS: usize = 6;
 pub use chips::Insight;
 
 /// What the bar tells the window.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StatusBarEvent {
     /// The chip at the dock's end was pressed: the window shows what it points at (Recent changes for
     /// `Changing`, Disk usage for `NearlyFull`).
@@ -519,7 +519,7 @@ fn timing_block(s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens) -> Opti
     // Folder read, on screen and folder sizes, then the thumbnails.
     let mut stage_rows = stages(s);
     stage_rows.extend(thumbs.and_then(thumbs_stage));
-    let max_ms = stage_rows.iter().map(|stage| stage.ms).fold(1.0_f64, f64::max);
+    let max_ms = stage_rows.iter().map(|stage| stage.ms).fold(1.0f64, f64::max);
     (!stage_rows.is_empty()).then(|| {
         col()
             .gap(space(1.5))

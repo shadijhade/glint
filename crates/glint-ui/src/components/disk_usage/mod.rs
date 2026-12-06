@@ -115,7 +115,7 @@ pub fn toggle(cx: &mut App, tab: TabId) {
 }
 
 /// What the status bar's right side says while a tab shows its map.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusLine {
     /// The work is under way: a spinner rather than the bolt.
     pub busy: bool,
@@ -206,7 +206,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
 }
 
 /// What the map asks the window to do.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiskUsageEvent {
     /// A right-click (or the menu key) on an item: show the item menu for `entries` (what is selected; the item
     /// pressed alone when it wasn't part of the selection) at `position` in the window.

@@ -40,7 +40,7 @@ impl fmt::Display for UsageEngine {
 }
 
 /// One item of a map as it was measured.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UsageItem {
     /// Where the folder it's in is in the map; [`NO_PARENT`] for the folder mapped, always first.
     pub parent: u32,

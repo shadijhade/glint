@@ -332,7 +332,7 @@ impl NavOptions {
 
 /// Things a view should say to the person. The model never touches the interface: it raises one of these, and the
 /// workspace (or whichever view cares) turns it into a notification with `t!` (the comments give the words).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     /// `Can't open “{name}”` with the message as description. A navigation failed.
     CannotOpen { path: String, message: String },
@@ -373,7 +373,7 @@ pub enum Notice {
 
 /// Work this part hands to the parts that own it (archives, disk images, previous versions). The view that
 /// owns the matching feature listens for [`ExplorerEvent::Handoff`] and does it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Handoff {
     /// A previous version of a file (a shadow copy): opens as a read-only copy.
     VersionFile(String),

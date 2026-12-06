@@ -43,7 +43,7 @@ fn streams_here(path: &Path) -> bool {
 }
 
 /// The world as it is, with the volumes' answers remembered by folder.
-fn real<R>(f: impl FnOnce(&World) -> R) -> R {
+fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
@@ -85,14 +85,14 @@ pub fn given(made: &str, marks: &Marks) {
     real(|w| given_in(made, marks, w));
 }
 
-fn given_in(made: &str, marks: &Marks, w: &World) {
+fn given_in(made: &str, marks: &Marks, w: &World<'_>) {
     if !marks.is_empty() {
         work(vec![(made.to_string(), Change::Put(marks.clone()))], w);
     }
 }
 
 /// `folders`: some pairs may be folders (each destination is looked at to tell).
-fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
+fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_>) {
     let sidecars = Sidecars::default();
     let mut puts: Vec<(String, Change)> = Vec::new();
     // Each put's destination with the source whose line goes once it is written (a move only).

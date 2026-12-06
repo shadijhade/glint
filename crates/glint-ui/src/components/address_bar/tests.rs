@@ -288,7 +288,7 @@ fn the_path_is_crumbs_each_a_named_button_and_the_buttons_are_named(cx: &mut Tes
 fn a_click_on_a_crumb_goes_there_and_the_places_have_no_chevron(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");
-    rig.click(("address-crumb", 1_usize));
+    rig.click(("address-crumb", 1usize));
     assert_eq!(rig.path(), "C:\\Users");
     rig.click("address-this-pc");
     assert_eq!(rig.path(), "");
@@ -363,7 +363,7 @@ fn back_and_forward_say_where_they_go_and_right_click_lists_the_places(cx: &mut 
     assert_eq!(rig.role("Places to go back to"), Some(Role::Menu));
     assert_eq!(rig.roles(Role::MenuItem), ["“me”", "Users", "Local Disk (C:)"]);
     // Choosing the last goes straight there, the places between are Forward's.
-    rig.click(("address-flyout-item", 2_usize));
+    rig.click(("address-flyout-item", 2usize));
     assert_eq!(rig.path(), "C:\\");
     assert!(!rig.has("Places to go back to"), "the menu closed");
     assert_eq!(rig.role("Back (Alt+Left)"), Some(Role::Button));
@@ -394,10 +394,10 @@ fn a_chevron_lists_the_subfolders_in_the_background_and_a_click_opens_one(cx: &m
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
     // The menu after "Users" lists C:\Users: folders (and archives), not files or hidden items.
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     assert_eq!(rig.roles(Role::Menu), ["Subfolders of Users"]);
     assert_eq!(rig.roles(Role::MenuItem), ["me", "other", "backup.zip"]);
-    rig.click(("address-flyout-item", 1_usize));
+    rig.click(("address-flyout-item", 1usize));
     assert_eq!(rig.path(), "C:\\Users\\other");
     // The menu closed with the choice.
     assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
@@ -435,7 +435,7 @@ fn a_long_menu_has_a_filter_box_that_narrows_it(cx: &mut TestAppContext) {
     rig.disk
         .folder("C:\\", vec![folder("C:\\", "Big"), folder("C:\\", "Users")]);
     rig.go("C:\\Big");
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     assert_eq!(rig.role("Filter folders…"), Some(Role::TextInput));
     // The keyboard is in the filter box: typing narrows the list.
     rig.type_text("project 1");
@@ -489,7 +489,7 @@ fn the_arrows_pick_a_suggestion_and_enter_opens_it(cx: &mut TestAppContext) {
     rig.press("down");
     let selected = rig
         .visual
-        .update(|window, _| window.find(("address-suggestion", 1_usize)).selected());
+        .update(|window, _| window.find(("address-suggestion", 1usize)).selected());
     assert_eq!(selected, Some(true));
     rig.press("enter");
     assert_eq!(rig.path(), "C:\\Users\\me\\Downloads");
@@ -502,7 +502,7 @@ fn a_click_on_a_suggestion_opens_it_without_the_box_giving_up_first(cx: &mut Tes
     rig.disk.on_resolve("C:\\Users\\other", "C:\\Users\\other", true);
     rig.focus_address();
     rig.type_text("C:\\Users\\ot");
-    rig.click(("address-suggestion", 0_usize));
+    rig.click(("address-suggestion", 0usize));
     assert_eq!(rig.path(), "C:\\Users\\other");
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
 }
@@ -654,7 +654,7 @@ fn an_empty_focused_search_box_offers_its_filters_and_a_click_types_one(cx: &mut
     rig.focus_search();
     assert_eq!(rig.role("Search filters"), Some(Role::Group));
     assert_eq!(rig.role("ext:pdf"), Some(Role::Button));
-    rig.click(("address-offer", 0_usize));
+    rig.click(("address-offer", 0usize));
     assert_eq!(rig.filter(), "ext:");
 }
 
@@ -694,7 +694,7 @@ fn a_narrow_bar_folds_the_first_folders_into_a_menu(cx: &mut TestAppContext) {
     assert!(folded.iter().any(|name| name == "Local Disk (C:)"), "{folded:?}");
     assert!(!folded.iter().any(|name| name == "and another very long name here"));
     // Choosing one goes there.
-    rig.click(("address-flyout-item", 0_usize));
+    rig.click(("address-flyout-item", 0usize));
     assert_eq!(rig.path(), "C:\\");
 }
 
@@ -766,7 +766,7 @@ fn an_arabic_name_is_a_crumb_a_suggestion_and_a_menu_item(cx: &mut TestAppContex
     // The crumb's name is the file's, without the layout-only isolates.
     assert_eq!(rig.role("ملفات"), Some(Role::Button));
     assert_eq!(rig.role("التقارير"), Some(Role::Button));
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     assert_eq!(rig.roles(Role::MenuItem), ["التقارير"]);
     rig.press("escape");
     rig.focus_address();
@@ -789,7 +789,7 @@ fn the_arabic_interface_mirrors_the_bar(cx: &mut TestAppContext) {
         "the search box is at the end, which is the left"
     );
     // The menu opens, and still names everything.
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     assert_eq!(rig.roles(Role::MenuItem), ["me", "other", "backup.zip"]);
     rig.press("escape");
     testing::set_rtl(false);
@@ -877,7 +877,7 @@ fn escape_in_a_menu_gives_the_keyboard_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
     rig.focus_search();
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     assert_ne!(rig.roles(Role::MenuItem), Vec::<String>::new());
     rig.press("escape");
     assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
@@ -1103,14 +1103,14 @@ fn current_hints(rig: &mut Rig) -> Vec<String> {
     rig.visual.update(|window, cx| {
         window.render_frame(cx);
         let mut found = Vec::new();
-        for i in 0..8_usize {
+        for i in 0..8usize {
             if let Some(item) = window.try_find(("address-recent", i))
                 && item.selected() == Some(true)
             {
                 found.push(item.label().unwrap_or_default().to_string());
             }
         }
-        for i in 0..20_usize {
+        for i in 0..20usize {
             if let Some(item) = window.try_find(("address-offer", i))
                 && item.selected() == Some(true)
             {
@@ -1222,7 +1222,7 @@ fn the_x_button_and_delete_forget_a_recent_search_and_what_is_saved(cx: &mut Tes
     rig.focus_search();
     assert_eq!(rig.role("Remove holiday from the recent searches"), Some(Role::Button));
     // The × of the middle one: gone from the popup and from what is saved; it didn't run the search.
-    rig.click(("address-recent-forget", 1_usize));
+    rig.click(("address-recent-forget", 1usize));
     assert!(!rig.has("Remove holiday from the recent searches"));
     assert!(rig.has("Remove invoice from the recent searches"));
     assert_eq!(saved_history(&mut rig), ["invoice", "zip"]);
@@ -1267,7 +1267,7 @@ fn the_pointer_resting_on_a_parent_crumb_shows_what_that_folder_holds_and_fills_
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");
     // Crumbs: C:\\ , Users, me, Documents. "Users" is a parent nobody shows: it is read ahead for the card.
-    rig.hover(("address-crumb", 1_usize));
+    rig.hover(("address-crumb", 1usize));
     rig.rest(300);
     assert!(rig.card().is_none(), "not before the rest");
     rig.rest(150);
@@ -1297,29 +1297,29 @@ fn the_pointer_resting_on_a_parent_crumb_shows_what_that_folder_holds_and_fills_
 fn the_arrow_shows_the_same_card_and_the_folder_you_are_in_has_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");
-    rig.hover(("address-chevron", 1_usize));
+    rig.hover(("address-chevron", 1usize));
     rig.rest(450);
     let (_, label) = rig.card().expect("the arrow's card");
     assert!(label.starts_with("Users, C:\\Users"), "{label}");
     assert!(label.ends_with("Subfolders of Users"), "{label}");
     // Moving from the arrow onto its folder's crumb keeps the card.
-    rig.hover(("address-crumb", 1_usize));
+    rig.hover(("address-crumb", 1usize));
     rig.rest(300);
     assert!(rig.card().is_some());
     // The crumb of the folder shown (the last) says nothing more than the page does; its tooltip stays.
-    rig.hover(("address-crumb", 3_usize));
+    rig.hover(("address-crumb", 3usize));
     rig.rest(100);
     assert!(rig.card().is_none(), "left the card's elements");
     rig.rest(600);
     assert!(rig.card().is_none());
     // Escape closes a card, and a click on the crumb goes there.
-    rig.hover(("address-crumb", 2_usize));
+    rig.hover(("address-crumb", 2usize));
     rig.rest(450);
     assert!(rig.card().is_some());
     rig.visual.update(|window, cx| window.press("escape", cx));
     rig.visual.run_until_parked();
     assert!(rig.card().is_none());
-    rig.click(("address-crumb", 2_usize));
+    rig.click(("address-crumb", 2usize));
     assert_eq!(rig.path(), "C:\\Users\\me");
     assert!(rig.card().is_none());
 }
@@ -1332,7 +1332,7 @@ fn a_flyout_in_a_short_window_stays_within_the_menu_cap_and_scrolls(cx: &mut Tes
     rig.disk.folder("C:\\Users", many);
     rig.visual.simulate_resize(size(px(900.), px(300.)));
     rig.settle();
-    rig.click(("address-chevron", 1_usize));
+    rig.click(("address-chevron", 1usize));
     let menu = rig.visual.update(|window, cx| {
         window.render_frame(cx);
         window.find("address-flyout").bounds()

@@ -151,7 +151,7 @@ pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaD
         let jpegs: Vec<usize> = (0..paths.len()).filter(|&i| jpeg(&paths[i])).collect();
         if jpegs.len() >= 16 {
             for chunk in jpegs.chunks(64) {
-                let asks: Vec<crate::ioring::Ask> = chunk
+                let asks: Vec<crate::ioring::Ask<'_>> = chunk
                     .iter()
                     .map(|&i| crate::ioring::Ask {
                         path: &paths[i],

@@ -75,26 +75,28 @@ struct Placeholders {
 
 type Found = unsafe extern "system" fn() -> isize;
 
-// SAFETY: the two functions are looked up by their documented names in system DLLs that stay loaded for the life of
-// the process, and each is cast to its documented signature: `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)`
-// and `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
-static PLACEHOLDERS: std::sync::LazyLock<Option<Placeholders>> = std::sync::LazyLock::new(|| unsafe {
-    use windows::Win32::System::LibraryLoader::{
-        GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
-    };
-    use windows::core::{s, w};
-    let set_mode = GetProcAddress(
-        GetModuleHandleW(w!("ntdll.dll")).ok()?,
-        s!("RtlSetThreadPlaceholderCompatibilityMode"),
-    )?;
-    let state = GetProcAddress(
-        LoadLibraryExW(w!("cldapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?,
-        s!("CfGetPlaceholderStateFromAttributeTag"),
-    )?;
-    Some(Placeholders {
-        set_mode: std::mem::transmute::<Found, unsafe extern "system" fn(i8) -> i8>(set_mode),
-        state: std::mem::transmute::<Found, unsafe extern "system" fn(u32, u32) -> u32>(state),
-    })
+static PLACEHOLDERS: std::sync::LazyLock<Option<Placeholders>> = std::sync::LazyLock::new(|| {
+    // SAFETY: the two functions are looked up by their documented names in system DLLs that stay loaded for the life of
+    // the process, and each is cast to its documented signature: `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)`
+    // and `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
+    unsafe {
+        use windows::Win32::System::LibraryLoader::{
+            GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+        };
+        use windows::core::{s, w};
+        let set_mode = GetProcAddress(
+            GetModuleHandleW(w!("ntdll.dll")).ok()?,
+            s!("RtlSetThreadPlaceholderCompatibilityMode"),
+        )?;
+        let state = GetProcAddress(
+            LoadLibraryExW(w!("cldapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?,
+            s!("CfGetPlaceholderStateFromAttributeTag"),
+        )?;
+        Some(Placeholders {
+            set_mode: std::mem::transmute::<Found, unsafe extern "system" fn(i8) -> i8>(set_mode),
+            state: std::mem::transmute::<Found, unsafe extern "system" fn(u32, u32) -> u32>(state),
+        })
+    }
 });
 
 /// Windows hides cloud files' placeholders from a program unless its thread asks to see them (so that

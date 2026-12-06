@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn iso_dates_parse_back_to_the_same_instant() {
-        for ms in [0_i64, 1_000, 1_700_000_000_123, 1_794_312_000_000] {
+        for ms in [0i64, 1_000, 1_700_000_000_123, 1_794_312_000_000] {
             let iso = persistence::iso_date(ms);
             assert_eq!(parse_iso_ms(&iso), Some(ms), "{iso}");
         }

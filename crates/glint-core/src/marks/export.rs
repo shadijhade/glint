@@ -181,7 +181,7 @@ fn export_in(
     format: Format,
     labels: &[Label],
     stop: &AtomicBool,
-    w: &World,
+    w: &World<'_>,
 ) -> Result<u64, Error> {
     let name = to.file_name().map(|n| n.to_string_lossy().to_lowercase());
     if name.as_deref() == Some("tag.dat") {
@@ -323,7 +323,7 @@ mod tests {
     }
 
     /// Marks put beside their items (the test's world has no streams).
-    fn mark(w: &World, path: &str, m: Marks) {
+    fn mark(w: &World<'_>, path: &str, m: Marks) {
         work(vec![(path.to_string(), Change::Put(m))], w);
     }
 
@@ -332,7 +332,7 @@ mod tests {
     /// # Errors
     ///
     /// The message of any error from `export_in`.
-    fn run(root: &Path, to: &Path, format: Format, labels: &[Label], w: &World) -> Result<u64, String> {
+    fn run(root: &Path, to: &Path, format: Format, labels: &[Label], w: &World<'_>) -> Result<u64, String> {
         export_in(root, to, format, labels, &AtomicBool::new(false), w).map_err(|e| e.to_string())
     }
 

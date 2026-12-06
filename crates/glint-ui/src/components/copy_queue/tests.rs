@@ -339,8 +339,8 @@ fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut 
     assert!(has(&mut visual, "Pause") && has(&mut visual, "Cancel"));
     assert!(!has(&mut visual, "Clear finished"));
 
-    click(&mut visual, ("copy-queue-pause", 1_usize));
-    click(&mut visual, ("copy-queue-cancel", 1_usize));
+    click(&mut visual, ("copy-queue-pause", 1usize));
+    click(&mut visual, ("copy-queue-cancel", 1usize));
     settle(&mut visual, |_| sent(&log).len() == 2);
     assert_eq!(sent(&log), vec![Command::Pause(1), Command::Cancel(1)]);
 
@@ -348,7 +348,7 @@ fn a_running_job_shows_its_progress_and_pause_resume_cancel_reach_core(cx: &mut 
     tell(&mut visual, &[job(1, JobState::Paused)]);
     settle(&mut visual, |cx| has(cx, "Resume"));
     assert!(!has(&mut visual, "Pause"));
-    click(&mut visual, ("copy-queue-resume", 1_usize));
+    click(&mut visual, ("copy-queue-resume", 1usize));
     settle(&mut visual, |_| sent(&log).len() == 3);
     assert_eq!(sent(&log)[2], Command::Resume(1));
 }
@@ -369,10 +369,10 @@ fn a_taken_name_asks_and_the_answer_goes_to_core_with_for_the_rest(cx: &mut Test
         assert_eq!(role_of(&mut visual, button), Some(Role::Button), "{button}");
     }
 
-    click(&mut visual, ("copy-queue-skip", 4_usize));
-    click(&mut visual, ("copy-queue-all", 4_usize));
+    click(&mut visual, ("copy-queue-skip", 4usize));
+    click(&mut visual, ("copy-queue-all", 4usize));
     visual.run_until_parked();
-    click(&mut visual, ("copy-queue-replace", 4_usize));
+    click(&mut visual, ("copy-queue-replace", 4usize));
     settle(&mut visual, |_| sent(&log).len() == 2);
     assert_eq!(
         sent(&log),
@@ -422,11 +422,11 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     assert!(!has(&mut visual, "Copied 2 items to “Backup”: 100%"));
     assert!(has(&mut visual, "2 didn't go"));
     assert!(!has(&mut visual, "a.jpg: Access is denied"));
-    click(&mut visual, ("copy-queue-errors", 2_usize));
+    click(&mut visual, ("copy-queue-errors", 2usize));
     visual.run_until_parked();
     assert_eq!(role_of(&mut visual, "a.jpg: Access is denied"), Some(Role::ListItem));
     assert!(has(&mut visual, "b.jpg: In use"));
-    click(&mut visual, ("copy-queue-errors", 2_usize));
+    click(&mut visual, ("copy-queue-errors", 2usize));
     visual.run_until_parked();
     assert!(!has(&mut visual, "a.jpg: Access is denied"));
 
@@ -473,7 +473,7 @@ fn the_arabic_ui_mirrors_and_an_arabic_file_name_is_drawn_and_named(cx: &mut Tes
         Some(Role::Group)
     );
     assert!(has(&mut visual, "Copy queue"));
-    click(&mut visual, ("copy-queue-errors", 5_usize));
+    click(&mut visual, ("copy-queue-errors", 5usize));
     visual.run_until_parked();
     assert!(has(&mut visual, "ملف.txt: مرفوض"));
     testing::set_rtl(false);

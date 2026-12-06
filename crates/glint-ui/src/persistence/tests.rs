@@ -49,7 +49,7 @@ fn state_survives_a_save_and_a_load() {
 /// A state as big as a heavy user's: years of folders opened and searches made.
 fn heavy() -> AppState {
     let mut s = sample();
-    for n in 0..4000_i64 {
+    for n in 0..4000i64 {
         s.visits.insert(
             format!(r"C:\Users\someone\Projects\folder-{n}\src"),
             Visit {

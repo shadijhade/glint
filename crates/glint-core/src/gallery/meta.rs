@@ -38,7 +38,7 @@ pub const HEADER: u32 = 64 << 10;
 pub const FLUSH_EVERY: Duration = Duration::from_millis(100);
 
 /// What is known of one file.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Meta {
     /// The file's size and last-write time (ms) when it was read: a record is trusted only while they hold.
     pub size: u64,
@@ -465,7 +465,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
                     let mut headers: Vec<Option<Vec<u8>>> = (0..chunk.len()).map(|_| None).collect();
                     let jpegs: Vec<usize> = (0..chunk.len()).filter(|&k| is_jpeg(&chunk[k].path)).collect();
                     if !jpegs.is_empty() && ring.load(Ordering::Relaxed) {
-                        let asks: Vec<crate::ioring::Ask> = jpegs
+                        let asks: Vec<crate::ioring::Ask<'_>> = jpegs
                             .iter()
                             .map(|&k| crate::ioring::Ask {
                                 path: Path::new(&chunk[k].path),
@@ -893,7 +893,7 @@ pub(crate) mod tests {
 
         // The parts, one thread, files in memory: reading the headers (ring against one open and read each) and
         // parsing them (from the bytes against from the file).
-        let asks: Vec<crate::ioring::Ask> = jobs
+        let asks: Vec<crate::ioring::Ask<'_>> = jobs
             .iter()
             .map(|j| crate::ioring::Ask {
                 path: Path::new(&j.path),

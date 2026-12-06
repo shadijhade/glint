@@ -50,7 +50,7 @@ pub enum InsideEngine {
 }
 
 /// A search inside files. Core builds the tool's arguments from these; nothing here is passed through as a flag.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InsideRequest {
     /// Names the search in its `search-event`s.
     pub id: String,

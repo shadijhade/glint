@@ -756,7 +756,7 @@ fn cloud_states() {
 
 type Row<'a> = (&'a str, Option<&'a str>, &'a [&'a str], Option<&'a str>);
 
-fn marked(list: &[Row]) -> HashMap<String, Marks> {
+fn marked(list: &[Row<'_>]) -> HashMap<String, Marks> {
     list.iter()
         .map(|(n, l, t, c)| {
             let m = Marks {
@@ -913,7 +913,7 @@ fn many_marked(n: usize) -> (Vec<FileEntry>, HashMap<String, Marks>) {
 #[test]
 fn a_sort_by_label_asks_for_a_rows_marks_once_a_row_not_once_a_comparison() {
     let (mut list, map) = many_marked(1_000);
-    let asked = std::cell::Cell::new(0_usize);
+    let asked = std::cell::Cell::new(0usize);
     let of = |e: &FileEntry| {
         asked.set(asked.get() + 1);
         map.get(&e.name)

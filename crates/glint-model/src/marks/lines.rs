@@ -22,7 +22,7 @@ pub const BESIDE_MAX_LINES: usize = 100_000;
 pub const LEDGER_MAX_BYTES: usize = 64 << 20;
 
 /// One item's line: whose marks, and what they are.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
     /// Beside: the item's name in its folder. The ledger: its full path. An export: its path under the folder.
     pub name: String,
@@ -45,7 +45,7 @@ pub enum Why {
 }
 
 /// A `.glint-marks` as read.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Beside {
     /// The format's version, from the first line (1 today).
     pub version: u32,
@@ -56,7 +56,7 @@ pub struct Beside {
 }
 
 /// A Glint export as read or to be written.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Export {
     /// The labels of the PC it came from, in their order (the first line).
     pub labels: Vec<Label>,

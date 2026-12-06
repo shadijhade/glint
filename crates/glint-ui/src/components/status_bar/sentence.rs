@@ -14,7 +14,7 @@ use glint_model::format::{format_count, format_size};
 use glint_model::num::usize_from_u64;
 
 /// What is known about the selection beyond its count and its files' bytes.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Deep {
     /// Everything selected, folders' insides included; None when no folder is selected or one isn't known yet.
     pub bytes: Option<u64>,
@@ -195,7 +195,7 @@ pub fn inside_words(files: u64) -> SharedString {
 }
 
 /// One piece of the dock's start words. The numbers that can still grow are apart, so the bar can roll them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {
     /// Words that don't change while the selection stays: "25 items · 1 selected", "1,230 lines".
     Text(SharedString),

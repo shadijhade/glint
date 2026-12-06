@@ -61,7 +61,7 @@ fn picked(label: SharedString, icon: IconName, pick: &Pick, keys: Option<&dyn Ac
 const SCHEME: &str = "command-bar:";
 
 /// What a row of the bar's own menus asks of the bar.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pick {
     /// Show hidden items, on or off.
     Hidden,
@@ -222,7 +222,7 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
                 SharedString::from(glint_model::i18n::translate(i18n::language(), spec.label).to_string()),
                 IconName::Check,
                 &Pick::Tiles(spec.size),
-                (spec.size == TileSize::Medium).then_some(&crate::actions::GridReset as &dyn Action),
+                (spec.size == TileSize::Medium).then_some(&crate::actions::GridReset),
             )
             .checked(spec.size == tile);
             entry.icon = None;
@@ -241,17 +241,17 @@ pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
             (
                 ViewMode::List,
                 t!("List"),
-                Some(&crate::actions::ListView as &dyn Action),
+                Some::<&dyn Action>(&crate::actions::ListView),
             ),
             (
                 ViewMode::Grid,
                 t!("Grid, with thumbnails"),
-                Some(&crate::actions::GridView as &dyn Action),
+                Some::<&dyn Action>(&crate::actions::GridView),
             ),
             (
                 ViewMode::Columns,
                 t!("Columns"),
-                Some(&crate::actions::ColumnsView as &dyn Action),
+                Some::<&dyn Action>(&crate::actions::ColumnsView),
             ),
         ] {
             let mut entry =
@@ -276,13 +276,9 @@ pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
 
 /// The on/off rows: hidden items, the flat view (where it can be shown), preview pane, dual pane, compare panes.
 fn toggle_rows(f: &Facts) -> Vec<Node> {
+    let hidden: &dyn Action = &crate::actions::ToggleHidden;
     let rows = [
-        (
-            t!("Show hidden items"),
-            Pick::Hidden,
-            &crate::actions::ToggleHidden as &dyn Action,
-            f.show_hidden,
-        ),
+        (t!("Show hidden items"), Pick::Hidden, hidden, f.show_hidden),
         (
             t!("Flat view: every file in this folder and its subfolders"),
             Pick::Flat,

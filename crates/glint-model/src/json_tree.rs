@@ -464,7 +464,7 @@ fn json_quote(text: &str) -> String {
 
 /// A step in a jq path: `.name`, `.["two words"]` or `[3]`.
 #[must_use]
-pub fn jq_step(key: RowKey) -> String {
+pub fn jq_step(key: RowKey<'_>) -> String {
     match key {
         RowKey::Index(i) => format!("[{i}]"),
         RowKey::Name(name) if is_plain_name(name) => format!(".{name}"),
@@ -474,7 +474,7 @@ pub fn jq_step(key: RowKey) -> String {
 
 /// The jq path of `key` inside the value at `parent` (`.` is a document itself).
 #[must_use]
-pub fn jq_path(parent: &str, key: RowKey) -> String {
+pub fn jq_path(parent: &str, key: RowKey<'_>) -> String {
     let step = jq_step(key);
     if parent == "." {
         if step.starts_with('.') {
@@ -606,7 +606,7 @@ pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
         if values.len() > 1 || size_of(value) > 20 {
             continue;
         }
-        let children: Vec<(RowKey, &JsonValue)> = match value {
+        let children: Vec<(RowKey<'_>, &JsonValue)> = match value {
             JsonValue::Array(items) => items.iter().enumerate().map(|(i, v)| (RowKey::Index(i), v)).collect(),
             JsonValue::Object(pairs) => pairs.iter().map(|(k, v)| (RowKey::Name(k.as_str()), v)).collect(),
             _ => Vec::new(),

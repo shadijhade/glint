@@ -265,7 +265,7 @@ pub enum FolderKind {
 }
 
 /// What a kind of folder opens with.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KindDef {
     pub label: &'static str,
     pub columns: &'static [ColumnId],
@@ -439,7 +439,7 @@ fn drop_of(id: ColumnId, located: bool) -> Option<DropAt> {
 }
 
 /// One track of the row's grid.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GridTrack {
     /// The name: takes what's left (`minmax(0, 1fr)`).
     Name,
@@ -450,7 +450,7 @@ pub enum GridTrack {
 }
 
 /// The row's grid as data, for each width of the list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridTracks {
     /// As wide as it is.
     pub full: Vec<GridTrack>,

@@ -45,7 +45,7 @@ use std::rc::Rc;
 pub const MOST: usize = 8;
 
 /// What the view asks the window to do.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrequentFoldersEvent {
     /// A right click on a folder: the window's place menu for `path`, at `position` in the window.
     ContextMenu { path: String, position: Point<Pixels> },

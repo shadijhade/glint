@@ -16,7 +16,7 @@ use gpui_kit::SharedString;
 use std::collections::{BTreeMap, HashMap};
 
 /// What a place's icon is. The view maps it to an icon and a color.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Glyph {
     Recent,
     Gallery,
@@ -28,7 +28,7 @@ pub enum Glyph {
 }
 
 /// A place's name: one of Glint's own (translated when drawn) or a folder's or connection's (as it is).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Label {
     Fixed(&'static str),
     Plain(SharedString),
@@ -42,7 +42,7 @@ pub struct Opens {
 }
 
 /// A place: a known folder, a pinned one, a drive, the Recycle Bin, a connection.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub glyph: Glyph,
     pub label: Label,
@@ -66,7 +66,7 @@ pub struct Place {
 }
 
 /// A folder in the tree below a place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folder {
     pub path: String,
     pub name: SharedString,
@@ -82,7 +82,7 @@ pub struct Folder {
 }
 
 /// A saved search, in the sidebar.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Search {
     pub query: String,
     pub folder: String,
@@ -183,7 +183,7 @@ pub fn label_search(name: &str) -> SavedSearch {
 }
 
 /// One row of the sidebar.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
     /// A section's title; with a path it is a button that opens it (This PC's).
     Heading {

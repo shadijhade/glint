@@ -496,7 +496,7 @@ pub mod async_runtime {
         fn tasks_answer_and_a_panic_comes_back_as_an_error() {
             assert_eq!(block_on(spawn(async { 6 * 7 })).ok(), Some(42));
             assert_eq!(block_on(spawn_blocking(|| "done")).ok(), Some("done"));
-            let failed = block_on(spawn(async { panic!("boom") as u8 })).unwrap_err().to_string();
+            let failed = block_on(spawn(async { panic!("boom") })).unwrap_err().to_string();
             assert!(failed.contains("panicked"), "{failed}");
             let failed = block_on(spawn_blocking(|| -> u8 { panic!("boom") }))
                 .unwrap_err()

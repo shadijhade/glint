@@ -61,7 +61,7 @@ const COPIED_FOR: Duration = Duration::from_millis(1200);
 
 /// What the bar tells the rest of the window. The workspace wires these up; the comments say what each
 /// should do.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AddressBarEvent {
     /// Give the keyboard to the file list or grid: Escape left a field, or a path was entered and opened.
     /// With `first`, move to its first item as well (Down arrow out of the search box).

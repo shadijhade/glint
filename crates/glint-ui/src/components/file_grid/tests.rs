@@ -214,7 +214,7 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     });
     // Size sorts largest first; a second click flips it.
     env.visual
-        .update(|window, cx| window.click(("file-grid-sort", 7_usize), cx));
+        .update(|window, cx| window.click(("file-grid-sort", 7usize), cx));
     let sort = |env: &Env| {
         env.explorer
             .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort))
@@ -228,7 +228,7 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     );
     assert_eq!(env.tile_names()[..2], ["docs", "تقرير الربع.pdf"]);
     env.visual
-        .update(|window, cx| window.click(("file-grid-sort", 7_usize), cx));
+        .update(|window, cx| window.click(("file-grid-sort", 7usize), cx));
     assert_eq!(sort(&env).map(|s| s.desc), Some(false));
 }
 
@@ -246,7 +246,7 @@ fn the_header_offers_the_marks_sorts_in_a_folder_and_not_in_the_gallery_and_labe
         assert!(found(&mut env, name), "{name} in a folder");
     }
     env.visual
-        .update(|window, cx| window.click(("file-grid-sort", 4_usize), cx));
+        .update(|window, cx| window.click(("file-grid-sort", 4usize), cx));
     let key = env
         .explorer
         .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort.key));
@@ -304,18 +304,18 @@ fn click_ctrl_click_and_shift_click_select_as_the_list_does(cx: &mut TestAppCont
     assert_eq!(env.selected(), ["a.jpg"]);
     assert_eq!(env.focus().as_deref(), Some("a.jpg"));
     env.visual.update(|window, cx| {
-        window.click_with_modifiers(("file-grid-tile", 3_usize), Modifiers::control(), cx);
+        window.click_with_modifiers(("file-grid-tile", 3usize), Modifiers::control(), cx);
     });
     assert_eq!(env.selected(), ["a.jpg", "تقرير الربع.pdf"]);
     // Ctrl-click on a selected one takes it out.
     env.visual.update(|window, cx| {
-        window.click_with_modifiers(("file-grid-tile", 1_usize), Modifiers::control(), cx);
+        window.click_with_modifiers(("file-grid-tile", 1usize), Modifiers::control(), cx);
     });
     assert_eq!(env.selected(), ["تقرير الربع.pdf"]);
     // Shift-click selects from the anchor (the last clicked) to the one clicked.
     env.click(0);
     env.visual.update(|window, cx| {
-        window.click_with_modifiers(("file-grid-tile", 2_usize), Modifiers::shift(), cx);
+        window.click_with_modifiers(("file-grid-tile", 2usize), Modifiers::shift(), cx);
     });
     assert_eq!(env.selected(), ["docs", "a.jpg", "b.txt"]);
     // The selection is drawn: the option says so.
@@ -338,7 +338,7 @@ fn a_double_click_and_enter_open_a_folder_and_middle_click_opens_it_in_a_tab(cx:
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
     env.visual
-        .update(|window, cx| window.double_click(("file-grid-tile", 0_usize), cx));
+        .update(|window, cx| window.double_click(("file-grid-tile", 0usize), cx));
     env.visual.run_until_parked();
     assert_eq!(env.path(), "C:\\x\\docs");
     assert_eq!(env.tile_names(), ["inner.txt"]);
@@ -355,7 +355,7 @@ fn a_double_click_and_enter_open_a_folder_and_middle_click_opens_it_in_a_tab(cx:
     let tabs_before = env.explorer.read_with(&env.visual, |e, _| e.panes()[0].tabs.len());
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let tile = window.find(("file-grid-tile", 0_usize)).bounds();
+        let tile = window.find(("file-grid-tile", 0usize)).bounds();
         window.pointer_down(tile.center(), MouseButton::Middle, cx);
         window.pointer_up(tile.center(), MouseButton::Middle, cx);
     });
@@ -440,7 +440,7 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
     let width = |env: &mut Env| {
         env.visual.update(|window, cx| {
             window.render_frame(cx);
-            f32::from(window.find(("file-grid-tile", 0_usize)).bounds().size.width)
+            f32::from(window.find(("file-grid-tile", 0usize)).bounds().size.width)
         })
     };
     let medium = width(&mut env);
@@ -586,7 +586,7 @@ fn right_click_and_the_menu_key_ask_for_the_menu_and_a_drag_starts_after_six_pix
     });
     // Right-click on an unselected tile selects it, and asks for its menu.
     env.visual
-        .update(|window, cx| window.right_click(("file-grid-tile", 2_usize), cx));
+        .update(|window, cx| window.right_click(("file-grid-tile", 2usize), cx));
     assert_eq!(env.selected(), ["b.txt"]);
     assert!(matches!(
         events.borrow().first(),
@@ -600,7 +600,7 @@ fn right_click_and_the_menu_key_ask_for_the_menu_and_a_drag_starts_after_six_pix
     events.borrow_mut().clear();
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let from = window.find(("file-grid-tile", 1_usize)).bounds().center();
+        let from = window.find(("file-grid-tile", 1usize)).bounds().center();
         window.pointer_down(from, MouseButton::Left, cx);
         window.pointer_move(from + point(px(2.), px(0.)), Some(MouseButton::Left), cx);
         assert!(events.borrow().is_empty(), "not yet");
@@ -620,12 +620,12 @@ fn pressing_an_item_of_a_multi_selection_keeps_it_until_release(cx: &mut TestApp
     let mut env = env(cx, &disk(0), plain());
     env.click(1);
     env.visual.update(|window, cx| {
-        window.click_with_modifiers(("file-grid-tile", 2_usize), Modifiers::control(), cx);
+        window.click_with_modifiers(("file-grid-tile", 2usize), Modifiers::control(), cx);
     });
     assert_eq!(env.selected(), ["a.jpg", "b.txt"]);
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let at = window.find(("file-grid-tile", 1_usize)).bounds().center();
+        let at = window.find(("file-grid-tile", 1usize)).bounds().center();
         window.pointer_down(at, MouseButton::Left, cx);
     });
     assert_eq!(
@@ -634,7 +634,7 @@ fn pressing_an_item_of_a_multi_selection_keeps_it_until_release(cx: &mut TestApp
         "kept while pressed, so all of it can be dragged"
     );
     env.visual.update(|window, cx| {
-        let at = window.find(("file-grid-tile", 1_usize)).bounds().center();
+        let at = window.find(("file-grid-tile", 1usize)).bounds().center();
         window.pointer_up(at, MouseButton::Left, cx);
     });
     assert_eq!(env.selected(), ["a.jpg"], "released without dragging: just that one");
@@ -694,7 +694,7 @@ fn ctrl_arrows_move_the_cursor_only_and_a_press_on_a_multi_selection_moves_it_at
     // A press on one of two selected items keeps both but moves the focus (and the anchor) to it, before release.
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let at = window.find(("file-grid-tile", 2_usize)).bounds().center();
+        let at = window.find(("file-grid-tile", 2usize)).bounds().center();
         window.pointer_down(at, MouseButton::Left, cx);
     });
     assert_eq!(env.selected().len(), 2);
@@ -704,7 +704,7 @@ fn ctrl_arrows_move_the_cursor_only_and_a_press_on_a_multi_selection_moves_it_at
     });
     assert!(anchor.is_some_and(|a| a.ends_with("b.txt")));
     env.visual.update(|window, cx| {
-        let at = window.find(("file-grid-tile", 2_usize)).bounds().center();
+        let at = window.find(("file-grid-tile", 2usize)).bounds().center();
         window.pointer_up(at, MouseButton::Left, cx);
     });
     assert_eq!(env.selected(), ["b.txt"]);
@@ -845,7 +845,7 @@ fn the_middle_button_held_on_a_folder_scrolls_the_grid_and_opens_nothing(cx: &mu
     let tabs_before = tabs(&env);
     let (on_docs, below) = env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let tile = window.find(("file-grid-tile", 0_usize)).bounds();
+        let tile = window.find(("file-grid-tile", 0usize)).bounds();
         (tile.center(), tile.center() + point(px(0.), px(150.)))
     });
     env.visual.update(|window, cx| {
@@ -1119,7 +1119,7 @@ fn tiles_dragged_out_are_dim_until_the_drag_is_over(cx: &mut TestAppContext) {
     let dragging = |env: &Env| env.grid.read_with(&env.visual, |grid, _| grid.dragging.clone());
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        let from = window.find(("file-grid-tile", 1_usize)).bounds().center();
+        let from = window.find(("file-grid-tile", 1usize)).bounds().center();
         window.pointer_down(from, MouseButton::Left, cx);
         window.pointer_move(from + point(px(12.), px(0.)), Some(MouseButton::Left), cx);
         window.pointer_up(from + point(px(12.), px(0.)), MouseButton::Left, cx);

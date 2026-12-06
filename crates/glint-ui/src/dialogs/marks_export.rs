@@ -482,13 +482,13 @@ mod tests {
         let fake = Fake::new(Ok(1), false, Some("C:\\mine.jsonl"));
         let (mut visual, view) = opened(cx, &fake, "C:\\Docs");
         assert_eq!(to(&mut visual, &view), JSONL);
-        click(&mut visual, ("marks-export-format", 1_usize));
+        click(&mut visual, ("marks-export-format", 1usize));
         assert_eq!(to(&mut visual, &view), XY);
-        click(&mut visual, ("marks-export-format", 0_usize));
+        click(&mut visual, ("marks-export-format", 0usize));
         assert_eq!(to(&mut visual, &view), JSONL);
         click(&mut visual, "marks-export-choose");
         settle(&mut visual, |cx| to(cx, &view) == "C:\\mine.jsonl");
-        click(&mut visual, ("marks-export-format", 1_usize));
+        click(&mut visual, ("marks-export-format", 1usize));
         assert_eq!(
             to(&mut visual, &view),
             "C:\\mine.jsonl",
@@ -520,7 +520,7 @@ mod tests {
         ] {
             let fake = Fake::new(answer, false, None);
             let (mut visual, view) = opened(cx, &fake, "C:\\Docs");
-            click(&mut visual, ("marks-export-format", 1_usize));
+            click(&mut visual, ("marks-export-format", 1usize));
             click(&mut visual, "marks-export-start");
             settle(&mut visual, |cx| has(cx, said));
             let asked = fake.asked();

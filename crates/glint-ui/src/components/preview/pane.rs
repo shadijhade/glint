@@ -43,7 +43,7 @@ const CARD: f32 = 72.;
 const THUMB: f32 = 56.;
 
 /// What the folder shown has to say when nothing is selected.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Summary {
     /// The folder, or where a search looks.
     pub path: String,
@@ -92,7 +92,7 @@ impl Summary {
 const MARKS_FOR: usize = 1000;
 
 /// Several items selected: their totals and the first few for the deck (`selected.length > 1`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Many {
     pub count: usize,
     pub folders: usize,

@@ -160,7 +160,7 @@ pub async fn disk_usage(
 }
 
 /// Stops the tab's pdu run (Stop, the map closed, or the tab closed).
-pub fn cancel_disk_usage(state: &State<AppState>, lane: &str) {
+pub fn cancel_disk_usage(state: &State<'_, AppState>, lane: &str) {
     state.usage.close(lane);
 }
 

@@ -6,7 +6,7 @@
 use crate::explorer::{Drive, DriveKind};
 
 /// Something worth saying about the folder shown.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Insight {
     /// Files are being written or removed in the folder shown: its last minute.
     Changing([u8; 30]),

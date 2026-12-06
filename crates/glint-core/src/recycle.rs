@@ -110,7 +110,7 @@ mod imp {
     use windows::core::{HRESULT, PCWSTR};
 
     /// "Cancelled" from the copy engine, which empties the bin.
-    const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32.cast_signed());
+    const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000u32.cast_signed());
 
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.

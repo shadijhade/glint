@@ -16,7 +16,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 /// What to write.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     Zip,
     SevenZ,
@@ -837,7 +837,7 @@ mod tests {
         let dir = scratch("measure");
         let folder = dir.join("many");
         fs::create_dir_all(&folder).unwrap();
-        for i in 0..10_000_i32 {
+        for i in 0..10_000i32 {
             fs::write(folder.join(format!("f{i:05}.bin")), [i.to_le_bytes()[0]; 64]).unwrap();
         }
         let paths = [folder.clone()];

@@ -41,7 +41,7 @@ pub fn real_stat() -> Stat {
 }
 
 /// One file being written.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Written {
     pub path: String,
     pub name: String,

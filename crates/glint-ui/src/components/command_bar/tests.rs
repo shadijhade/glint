@@ -1056,11 +1056,10 @@ fn what_each_fold_hides(cx: &mut TestAppContext) {
     rig.select(&["C:\\Work\\notes.txt"]);
     // Find a width for each fold by narrowing until the bar reaches it.
     let mut seen = std::collections::BTreeMap::<usize, f32>::default();
-    let mut width = 1400.;
-    while width > 150. {
+    for width in (151..=1400u16).rev().step_by(20) {
+        let width = f32::from(width);
         rig.width(width);
         seen.entry(rig.fold()).or_insert(width);
-        width -= 20.;
     }
     for fold in 0..=MOST {
         assert!(seen.contains_key(&fold), "fold {fold} never reached: {seen:?}");
@@ -1110,8 +1109,8 @@ fn what_is_shown_fits_inside_the_bar_at_every_fold_but_the_last(cx: &mut TestApp
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");
-    let mut width = 1400.;
-    while width > 330. {
+    for width in (331..=1400u16).rev().step_by(50) {
+        let width = f32::from(width);
         rig.width(width);
         let end = rig.cx.update(|window, cx| {
             window.render_frame(cx);
@@ -1132,7 +1131,6 @@ fn what_is_shown_fits_inside_the_bar_at_every_fold_but_the_last(cx: &mut TestApp
                 rig.fold()
             );
         }
-        width -= 50.;
     }
     testing::set_rtl(false);
 }
@@ -1238,9 +1236,10 @@ fn the_tooltips_name_the_keys_the_bindings_table_gives_each_action() {
     ] {
         assert_eq!(sentence, expected);
     }
+    let first: &dyn Action = &actions::NewFolder;
     // Every action the bar names a key for is bound.
     for action in [
-        &actions::NewFolder as &dyn Action,
+        first,
         &actions::Cut,
         &actions::Copy,
         &actions::Paste,

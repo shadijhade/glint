@@ -39,7 +39,7 @@ pub const FOLDERS: TypeGroup = TypeGroup {
 pub const SAMPLE: usize = 4000;
 
 /// One kind's share of the folder: what the breakdown's bar and chips show.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Category {
     pub group: TypeGroup,
     /// Items of this kind in the sample.
@@ -580,7 +580,7 @@ pub fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
 }
 
 /// The bar's right side for a folder: the text, and what it says when hovered.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Work {
     /// Nothing to say: no listing yet, or This PC (which says how many drives there are instead).
     Nothing,

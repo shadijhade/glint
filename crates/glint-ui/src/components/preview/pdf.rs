@@ -202,7 +202,7 @@ pub fn pages_of(lines: &[(String, String)]) -> Vec<String> {
 pub struct WindowsPdf;
 
 /// `ERROR_WRONG_PASSWORD` as an HRESULT: what Windows answers when a PDF needs a password, or the one tried is wrong.
-const WRONG_PASSWORD: i32 = 0x8007_052B_u32.cast_signed();
+const WRONG_PASSWORD: i32 = 0x8007_052Bu32.cast_signed();
 
 impl PdfEngine for WindowsPdf {
     fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {

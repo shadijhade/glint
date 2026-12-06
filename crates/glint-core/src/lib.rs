@@ -3,7 +3,7 @@
 
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
-#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+#![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "test helpers may panic freely"))]
 
 pub mod access;
 pub mod actions;
@@ -279,7 +279,7 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
 }
 
 /// One line a search inside files found.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextMatch {
     /// The file; empty when ripgrep gave its name as bytes.
     pub path: String,
@@ -362,7 +362,7 @@ pub fn text_folder(path: &str) -> Result<String, SearchError> {
     Ok(folder)
 }
 
-pub fn cancel_search(state: &State<AppState>) {
+pub fn cancel_search(state: &State<'_, AppState>) {
     TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
     state.search.kill();
     doctext::cancel();

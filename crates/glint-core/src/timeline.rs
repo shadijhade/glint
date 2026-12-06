@@ -874,7 +874,7 @@ mod tests {
     fn only_the_newest_are_listed_but_every_change_counts() {
         let now = now_ms();
         // Two files share each moment and arrive in the opposite order to their names, so the path decides.
-        let hits = (0..1000_i64)
+        let hits = (0..1000i64)
             .rev()
             .map(|i| hit(&format!(r"X:\Work\f{i:04}.txt"), 1, now - i / 2))
             .collect();

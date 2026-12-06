@@ -840,14 +840,14 @@ mod tests {
     fn pressing_green_asks_for_green_and_pressing_the_label_that_is_on_takes_it_off(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, false);
-        env.click(("t-marks-label", 3_usize));
+        env.click(("t-marks-label", 3usize));
         env.sets_reach(1);
         assert_eq!(
             env.rec.sets(),
             [(vec![A.to_string()], Change::Label(Some("Green".into())))]
         );
         let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, false);
-        env.click(("t-marks-label", 0_usize));
+        env.click(("t-marks-label", 0usize));
         env.sets_reach(1);
         assert_eq!(env.rec.sets(), [(vec![A.to_string()], Change::Label(None))]);
     }
@@ -886,7 +886,7 @@ mod tests {
     fn a_chips_remove_button_asks_for_that_tags_removal(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut env = block(cx, &[A], &[(A, marked(None, &["bond", "netplan"], None))], None, false);
-        env.click(("t-marks-remove", 1_usize));
+        env.click(("t-marks-remove", 1usize));
         env.sets_reach(1);
         let remove = Change::Tags {
             add: vec![],
