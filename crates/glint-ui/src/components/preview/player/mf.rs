@@ -1,19 +1,19 @@
 //! The real engine: Media Foundation's media engine (`IMFMediaEngine`) in frame-server mode, on a thread of its
 //! own.
 //!
-//! **Why a thread.** Media Foundation wants the multi-threaded apartment, its callbacks arrive on its own
+//! Why a thread. Media Foundation wants the multi-threaded apartment, its callbacks arrive on its own
 //! threads, and `TransferVideoFrame` waits for the GPU. So the engine and every COM object around it live on one
 //! thread started here; the view only holds a [`MfEngine`], which sends it messages and reads what it leaves in
 //! a slot. Dropping the handle tells the thread to stop, and it pauses and shuts the engine down first, so a
 //! closed preview never goes on playing.
 //!
-//! **Pictures.** The engine decodes with the GPU's video hardware where Windows has it. Each time it says a new
+//! The engine decodes with the GPU's video hardware where Windows has it. Each time it says a new
 //! frame is ready (`OnVideoStreamTick`), the frame is scaled by `TransferVideoFrame` into a Direct3D 11 texture
 //! the size it is drawn at, copied to a staging texture, read back and wrapped in a `RenderImage`: what is read
 //! back grows with the preview, not with the video. Only the newest picture is kept; the view takes it when it
 //! has drawn the last.
 //!
-//! **Sound alone** (a recording) creates the engine as audio-only: no Direct3D device, no frames.
+//! Sound alone (a recording) creates the engine as audio-only: no Direct3D device, no frames.
 //!
 //! The events the engine raises are turned into this module's [`Event`]s, and the time is read about twenty
 //! times a second while it plays. Nothing here is called from a GPUI callback with a GPUI window in hand.
@@ -153,8 +153,6 @@ fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, li
         }
     }
 }
-
-// ---- Direct3D --------------------------------------------------------------------------------------------
 
 /// `ID3D10Multithread`, which the media engine needs the device to have switched on (it uses the device from its
 /// own threads while this one reads frames back). The `windows` features this crate has don't include
@@ -312,8 +310,6 @@ unsafe fn make_device(
     }
 }
 
-// ---- Media Foundation's callback -------------------------------------------------------------------------
-
 /// Where Media Foundation tells the engine's events: on its own threads, so each is only posted to ours.
 #[expect(
     clippy::inline_always,
@@ -341,8 +337,6 @@ mod callback {
     }
 }
 use callback::Notify;
-
-// ---- The session -----------------------------------------------------------------------------------------
 
 /// One file being played.
 struct Session<'a> {
@@ -608,8 +602,6 @@ impl<'a> Session<'a> {
         }
     }
 
-    // ---- Pictures ------------------------------------------------------------------------------------
-
     /// Makes the textures the size a picture is wanted at, and shows the current frame in them.
     fn retarget_and_show(&mut self) {
         if !self.video || self.native.0 == 0 {
@@ -788,8 +780,6 @@ mod tests {
         assert_eq!(image.as_bytes(0).map(<[u8]>::len), Some(8));
         assert!(bgra_image(2, 2, vec![0; 4]).is_none(), "too few pixels");
     }
-
-    // ---- The real engine ---------------------------------------------------------------------------------
 
     /// Waits for an event that `pick` takes, up to `seconds`; the events before it are given to `seen`.
     fn wait_for<T>(

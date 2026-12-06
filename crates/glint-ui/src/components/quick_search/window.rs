@@ -7,12 +7,12 @@
 //!   shows.
 //! - [`hide`] puts it away; [`close`] destroys it when no tray keeps Glint running.
 //!
-//! **Kind and look.** 640 × 440, no title bar, not resizable, on top while open (`WindowKind::PopUp` is a
+//! 640 × 440, no title bar, not resizable, on top while open (`WindowKind::PopUp` is a
 //! tool window: it has no taskbar button), centered on its monitor each time it is shown, with the rounded
 //! corners Windows 11 gives its own pop-ups. Escape, a click elsewhere (it loses the foreground) or Alt+F4
 //! put it away.
 //!
-//! **Win32 calls never run inside a GPUI callback** (docs/architecture/ui.md): showing, placing, hiding and bringing
+//! Win32 calls never run inside a GPUI callback (docs/architecture/ui.md): showing, placing, hiding and bringing
 //! the window forward all send it messages at once, so they are posted ([`core_bridge::post_to_ui`]) and run
 //! from the message pump. The checks that only read (is it in front?) are made where they are asked.
 
@@ -231,8 +231,6 @@ pub fn close(cx: &mut App) {
 pub fn is_quick_window(cx: &App, handle: AnyWindowHandle) -> bool {
     cx.try_global::<QuickWindow>().is_some_and(|w| w.handle == handle)
 }
-
-// ---- Win32, from the message pump or only reading ---------------------------------------------------------
 
 /// Whether `hwnd` is the window Windows is sending the keyboard to. Only reads.
 fn in_front(hwnd: HWND) -> bool {

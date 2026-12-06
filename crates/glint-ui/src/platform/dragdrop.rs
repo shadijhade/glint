@@ -5,7 +5,7 @@
 //! moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows the words on the dragged picture
 //! ("Move to Documents") as File Explorer does, and tells the UI.
 //!
-//! **How the pieces talk.** OLE calls the target on the UI thread and expects an answer at once, so the
+//! OLE calls the target on the UI thread and expects an answer at once, so the
 //! target never waits for GPUI:
 //!
 //! - It sends typed [`DropEvent`]s (paths, the effect, the pointer in the window's *logical* pixels) down an
@@ -14,7 +14,7 @@
 //!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and uses it for
 //!   the next callback, so the effect lags the pointer by one step at most.
 //!
-//! **Drag-out** is [`drag_out`]: it hands glint-core's `shell::start_drag` (the shell's data object, the drag
+//! Drag-out is [`drag_out`]: it hands glint-core's `shell::start_drag` (the shell's data object, the drag
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
 //! the message pump and never inside a GPUI callback.
 
@@ -585,8 +585,6 @@ unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: 
         set(data, CFSTR_DROPDESCRIPTION, bytes);
     }
 }
-
-// ---- Drag-out ---------------------------------------------------------------------------------------
 
 /// Starts dragging `paths` out of the window registered as `label` ("main"…) into Explorer, the desktop, a
 /// mail…, with the shell's own drag data and a picture. Call it from the file list when the pointer has

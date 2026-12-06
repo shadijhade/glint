@@ -159,14 +159,14 @@ pub(super) struct Startup {
 
 /// Everything about what Glint is showing: one or two panes of tabs, the drives and the well-known folders.
 ///
-/// **How views use it.** Keep the `Entity<Explorer>` (from [`super::explorer`]) and
+/// Keep the `Entity<Explorer>` (from [`super::explorer`]) and
 /// - read with `explorer.read(cx)` (all getters are `&self`),
 /// - change with `explorer.update(cx, |explorer, cx| explorer.go_back(cx).detach())`,
 /// - redraw on any change with `cx.observe(&explorer, ...)`, or on a particular kind of change with
 ///   `cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| ...)`.
 ///
 /// Functions that read the disk return a `Task`: `.detach()` it to let it run, or `.await` it to know whether it
-/// worked. **Dropping a task cancels it.**
+/// worked. Dropping a task cancels it.
 pub struct Explorer {
     pub(super) source: Rc<dyn Source>,
     pub(super) tabs: HashMap<TabId, Tab>,
@@ -271,8 +271,6 @@ impl Explorer {
             _subscriptions: subscriptions,
         }
     }
-
-    // ---- Reading ---------------------------------------------------------------------------------------
 
     /// A tab's state; `None` once it's closed.
     pub fn tab(&self, id: TabId) -> Option<&Tab> {
@@ -433,8 +431,6 @@ impl Explorer {
         self.on_settings_changed(cx);
     }
 
-    // ---- Changing a tab ---------------------------------------------------------------------------------
-
     /// Changes a tab's state. Does not notify: the caller says what changed.
     pub(super) fn update_tab(&mut self, id: TabId, change: impl FnOnce(&mut Tab)) -> bool {
         match self.tabs.get_mut(&id) {
@@ -541,8 +537,6 @@ impl Explorer {
         self.tab_changed(id, cx);
     }
 
-    // ---- Flash, scroll, timing --------------------------------------------------------------------------
-
     /// Briefly highlights items that just arrived: created, pasted, dropped, renamed or revealed.
     /// Passing none clears it at once.
     pub fn flash_paths(&mut self, paths: impl IntoIterator<Item = String>, cx: &mut Context<Self>) {
@@ -592,8 +586,6 @@ impl Explorer {
         self.update_tab(tab, |t| t.shown_in = ms);
         cx.emit(ExplorerEvent::ShownTimed(tab));
     }
-
-    // ---- Settings and rows ------------------------------------------------------------------------------
 
     /// The settings (or the folders' own views) changed: sort, group, columns and rows follow.
     pub(super) fn on_settings_changed(&mut self, cx: &mut Context<Self>) {
@@ -860,8 +852,6 @@ impl Explorer {
         })
         .detach();
     }
-
-    // ---- Core's events ----------------------------------------------------------------------------------
 
     /// A folder on screen changed on disk, the Gallery's dates were read, a search inside files found more, or the
     /// copy queue moved on.

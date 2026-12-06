@@ -7,12 +7,12 @@
 //! - `impl Render for CopyQueue` draws the panel and its closed pill.
 //! - [`CopyQueue`] sets the taskbar's progress when the running jobs change.
 //!
-//! **Where it goes.** Over the bottom end corner of the window, above the status bar. The view is that overlay itself
+//! Over the bottom end corner of the window, above the status bar. The view is that overlay itself
 //! (an absolutely placed strip along the bottom, with the panel or the pill at its end), so the workspace adds the
 //! entity as the *last child of its relative root*. It draws nothing at all while there are no jobs, and only the pill
 //! while it is hidden and jobs run.
 //!
-//! **State.** The jobs are core's word, kept as it sent them; the person's choices that are only the view's
+//! The jobs are core's word, kept as it sent them; the person's choices that are only the view's
 //! (panel open, "for the rest too" ticks, which error lists are open) live here. Core tells the jobs at most
 //! every 150 ms; each event replaces the list, and GPUI draws once a frame however many events came.
 
@@ -257,8 +257,6 @@ impl Service for NoService {
         Box::pin(async { Err("The copy queue isn't available".to_string()) })
     }
 }
-
-// ---- Drawing -------------------------------------------------------------------------------------------
 
 /// How much of a job is done, in percent: by bytes, all of a finished job, none before the size is known.
 fn share_of(job: &JobView) -> f64 {

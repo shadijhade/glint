@@ -4,7 +4,7 @@
 //! glint-model has only the types, defaults and pure update functions, so the UI layer owns the live copy, and it
 //! lives here.
 //!
-//! **How views use it.** Read with [`settings`]. Change with [`update`], never by mutating
+//! Read with [`settings`]. Change with [`update`], never by mutating
 //! the global yourself: `update` re-applies everything that follows from a setting (the theme and its
 //! accent, the language and its direction) and refreshes every window.
 //!
@@ -12,7 +12,7 @@
 //! through [`update`], and every later [`update`] is saved soon. Code that wants to react to a setting
 //! observes this global (`cx.observe_global::<UiState>`): every [`update`] notifies its observers.
 //!
-//! **In a secondary window** (`platform::secondary`) the settings are the main window's: `persistence::init`
+//! In a secondary window (`platform::secondary`) the settings are the main window's: `persistence::init`
 //! reads them, nothing here is ever saved (the saver isn't there), and when the main window changes them
 //! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow.
 

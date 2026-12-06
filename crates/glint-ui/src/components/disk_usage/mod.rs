@@ -12,7 +12,7 @@
 //!
 //! # How it is wired
 //!
-//! **Making a tab show its map, or its list again.** The state is per tab, in [`model::Usage`], reached with plain
+//! The state is per tab, in [`model::Usage`], reached with plain
 //! functions that need only the app:
 //!
 //! - [`toggle`]`(cx, tab)`: the command bar's "Disk usage" button, the palette's "Disk usage" and "Back to the file
@@ -24,35 +24,35 @@
 //!   the Recycle Bin and search results keep their own views).
 //! - [`ThisPcEvent::DiskUsage { tab }`](crate::components::this_pc::ThisPcEvent::DiskUsage) (the "Map disk usage"
 //!   button on a drive tile; This PC already opened the drive in `tab`): `if !shows(cx, tab) { toggle(cx, tab) }`.
-//! - **`MenuEvent::FolderSizes` is not this.** The folder menu's "Folder sizes" measures the subfolders for the list's
+//! - `MenuEvent::FolderSizes` is not this. The folder menu's "Folder sizes" measures the subfolders for the list's
 //!   Size column, which is the explorer's sizes part. The disk usage map has no entry in the folder menu; its triggers
 //!   are the ones above.
 //!
-//! **Placing it.** One [`DiskUsage::new`]`(pane, window, cx)` per pane, made once like the pane's other views. It
+//! One [`DiskUsage::new`]`(pane, window, cx)` per pane, made once like the pane's other views. It
 //! shows the map of `pane`'s tab, so the workspace draws it where it draws the list, and gives it the keyboard with
 //! [`DiskUsage::focus_handle`]. It makes the shared model itself on first use; calling [`init`] at start-up (after
 //! `core_bridge::init` and `explorer::init`) does the same earlier.
 //!
-//! **What it asks of the window** is the [`DiskUsageEvent`]s: `ItemMenu` (open the item menu for those entries at
+//! What it asks of the window is the [`DiskUsageEvent`]s: `ItemMenu` (open the item menu for those entries at
 //! the position: the pane's list menu needs the entries, since an item deeper than the folder's own is not among
 //! the tab's rows), `FolderMenu` (the folder's own menu), `FreeUpSpace` (open Clean up, `dialogs::cleanup::open`)
 //! and `EnableInstantSearch` (the status bar's index model `enable`).
 //!
-//! **Keys.** The view has the `FileList` key context, so Enter (`OpenItem`), the menu key (`ShowItemMenu`), Ctrl+C,
+//! The view has the `FileList` key context, so Enter (`OpenItem`), the menu key (`ShowItemMenu`), Ctrl+C,
 //! Delete and the other file keys reach the workspace as they do from the list, and act on the tab's selection, which
 //! clicking an item sets. Backspace goes up one folder and F5 maps again (an interceptor takes them while the map has
 //! the keyboard, before `Back` and `Refresh` see them); T goes round the color modes; Escape clears the selection.
 //!
-//! **The status bar** shows [`status`]`(cx, tab)` on its right while the tab [`shows`] its map (and has no search
+//! The status bar shows [`status`]`(cx, tab)` on its right while the tab [`shows`] its map (and has no search
 //! running): a spinner and "pdu · measuring…" or "index · mapping…" while it works, then a bolt, "index · mapped
 //! 12 GB in 3.2 ms · shown in 41 ms", with a longer tooltip. [`StatusLine::element`] draws it the way the bar's other
 //! work lines are drawn.
 //!
-//! **Files dragged in** (from File Explorer or the other pane) drop into the folder mapped: the map outlines itself,
+//! Files dragged in (from File Explorer or the other pane) drop into the folder mapped: the map outlines itself,
 //! the drag's picture says "Copy to <folder>" (Shift: move), and the drop goes through `Explorer::drop_files`. Nothing
 //! is taken in an archive, a closed folder, or for files already in the folder.
 //!
-//! **Focus.** A click on the map gives it the keyboard and makes its pane the active one
+//! A click on the map gives it the keyboard and makes its pane the active one
 //! (`Explorer::focus_pane`), which emits `PaneFocused`; the workspace's `focus_files` must then hand the keyboard to
 //! [`DiskUsage::focus_handle`] for a pane that shows its map, not to the list or grid underneath.
 //!
@@ -91,8 +91,6 @@ use std::sync::Arc;
 
 pub use model::{init, shared, try_shared};
 
-// ---- Toggling a tab's map: plain functions for the workspace ----------------------------------------------
-
 /// Whether the tab shows its disk-usage map.
 pub fn shows(cx: &App, tab: TabId) -> bool {
     try_shared(cx).is_some_and(|usage| usage.read(cx).shows(tab))
@@ -115,8 +113,6 @@ pub fn toggle(cx: &mut App, tab: TabId) {
     let usage = shared(cx);
     usage.update(cx, |usage, cx| usage.toggle(tab, cx));
 }
-
-// ---- The status bar -------------------------------------------------------------------------------------
 
 /// What the status bar's right side says while a tab shows its map.
 #[derive(Clone, Debug, PartialEq)]
@@ -208,8 +204,6 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
         tooltip: Some(tooltip),
     })
 }
-
-// ---- The view -------------------------------------------------------------------------------------------
 
 /// What the map asks the window to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -381,8 +375,6 @@ impl DiskUsage {
         }
     }
 
-    // ---- What the keys do ------------------------------------------------------------------------------------
-
     /// Backspace: up one folder, as Alt+Up does.
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
         self.take_pane(cx);
@@ -527,8 +519,6 @@ impl DiskUsage {
         }
     }
 
-    // ---- What the pointer does -------------------------------------------------------------------------------
-
     /// Click: a folder (or its smaller items) is mapped; a file is selected, in its own folder if it's deeper.
     /// A second click on a file the first one selected opens it.
     fn clicked(&mut self, position: Point<Pixels>, count: usize, cx: &mut Context<Self>) {
@@ -626,8 +616,6 @@ impl DiskUsage {
         }
     }
 
-    // ---- Files dropped on the map -------------------------------------------------------------------------
-
     /// What a drop of `dragged` on the map would go into: the folder mapped (`data-drop={run.path}`). `None`
     /// where nothing can be dropped (an archive is read-only, a folder Windows keeps closed takes nothing) or
     /// where it would do nothing (they are in it already).
@@ -683,8 +671,6 @@ impl DiskUsage {
         self.explorer
             .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
     }
-
-    // ---- The plan ------------------------------------------------------------------------------------------
 
     /// Makes sure the plan for the map and size now is being made or is there. Cheap when nothing changed. The work
     /// runs on a background thread; the old plan stays on screen meanwhile.

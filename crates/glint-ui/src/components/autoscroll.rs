@@ -1,8 +1,8 @@
 //! Scrolling with the middle button, as a web browser does. The list, the grid and the columns share it.
 //!
-//! - **Held**: press the middle button and move away from where it went down, and the view scrolls toward the
+//! - press the middle button and move away from where it went down, and the view scrolls toward the
 //!   pointer, faster the farther it is ([`speed`]). Letting go stops it.
-//! - **Clicked**: pressed and let go without moving, on a folder or an archive it opens it in a new tab, as before;
+//! - pressed and let go without moving, on a folder or an archive it opens it in a new tab, as before;
 //!   anywhere else the scrolling stays on, steered by the pointer alone, until the next click, Esc, a turn of the
 //!   wheel or another window coming to the front. The click that ends it goes no further.
 //! - A mark shows where the button went down, and the pointer wears the up-and-down arrows while it lasts.

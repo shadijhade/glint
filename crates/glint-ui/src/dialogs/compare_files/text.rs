@@ -23,8 +23,6 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-// ---- The text comparison: the model ----------------------------------------------------------------------
-
 /// Where the comparison stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
@@ -170,8 +168,6 @@ impl TextModel {
     }
 }
 
-// ---- Small drawing helpers ---------------------------------------------------------------------------------
-
 /// The color of a side: red for the left file, green for the right (`bg-red-500`, `bg-emerald-500`).
 pub(super) fn side_tone(side: usize, t: &theme::Tokens) -> Hsla {
     if side == 0 {
@@ -226,8 +222,6 @@ pub(super) fn pill(t: &theme::Tokens) -> Div {
         .rounded(theme::size::RADIUS)
         .bg(t.foreground.opacity(0.05))
 }
-
-// ---- The text view ---------------------------------------------------------------------------------------
 
 /// What the text pane asks of the dialog around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -344,8 +338,6 @@ impl TextPane {
         &self.items
     }
 
-    // ---- The model's news ------------------------------------------------------------------------------
-
     fn on_model(&mut self, _: &Entity<TextModel>, event: &TextEvent, _: &mut Window, cx: &mut Context<Self>) {
         match event {
             TextEvent::Compared => {
@@ -403,8 +395,6 @@ impl TextPane {
         }
     }
 
-    // ---- Changes ----------------------------------------------------------------------------------------
-
     fn block_count(&self) -> usize {
         self.analysis.as_ref().map_or(0, |a| a.blocks.len())
     }
@@ -446,8 +436,6 @@ impl TextPane {
         self.rebuild_items();
         cx.notify();
     }
-
-    // ---- Find -------------------------------------------------------------------------------------------
 
     /// Opens the find box and puts the keyboard in it (Ctrl+F).
     pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -537,8 +525,6 @@ impl TextPane {
         cx.notify();
     }
 
-    // ---- Clicks -----------------------------------------------------------------------------------------
-
     /// A click on a half: its change becomes the current one.
     fn pick(&mut self, block: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
@@ -573,8 +559,6 @@ impl TextPane {
             .map_or(0, |(index, _)| index);
         self.select_block(best, cx);
     }
-
-    // ---- Drawing: the rows -------------------------------------------------------------------------------
 
     /// The list's line `vix`.
     fn row(vix: usize, frame: &Frame, cx: &mut Context<Self>) -> AnyElement {
@@ -729,8 +713,6 @@ impl TextPane {
             .into_any_element()
     }
 }
-
-// ---- The text view: drawing -------------------------------------------------------------------------------
 
 impl TextPane {
     /// A message in the middle of the pane, named for a screen reader by the message itself.

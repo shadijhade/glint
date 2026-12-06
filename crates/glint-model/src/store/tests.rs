@@ -465,8 +465,6 @@ fn ordered_map_keeps_first_added_order_through_json() {
     assert_eq!(serde_json::to_string(&m).unwrap(), text);
 }
 
-// ---- Named workspaces --------------------------------------------------------------------------------
-
 fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
     Workspace {
         session: Session {

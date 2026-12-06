@@ -241,8 +241,6 @@ fn a_file_that_cannot_be_read_is_left_alone_and_the_run_saves_nothing(cx: &mut g
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- The Labels part ----
-
 fn labelled() -> AppState {
     let mut s = sample();
     s.settings.labels = vec![
@@ -657,8 +655,6 @@ fn live_settings_changes_reach_the_file_and_a_corrupt_file_is_kept(cx: &mut gpui
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- A secondary window
-
 /// Every file of a folder with its bytes, for "nothing was written".
 fn contents(dir: &Path) -> Vec<(String, Vec<u8>)> {
     let mut files: Vec<_> = std::fs::read_dir(dir)
@@ -819,8 +815,6 @@ fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
     assert!(followed, "the window followed the file to the light theme");
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-// ---- Notices and recent tags that outlive the run
 
 /// Starts the app on `path`, runs `f`, saves, and ends it (a run of Glint).
 fn a_run(cx: &mut gpui_kit::TestAppContext, path: &Path, f: impl FnOnce(&mut App)) {

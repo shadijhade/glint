@@ -282,8 +282,6 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     Some(ordered(one, namesake))
 }
 
-// ---- Folding --------------------------------------------------------------------------------------------------
-
 /// The most the bar folds: see [`Folding`]. Fold 6 (the most) is the last resort and is never measured.
 pub const MOST: usize = 6;
 

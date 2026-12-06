@@ -7,22 +7,22 @@
 //!
 //! # How it is wired
 //!
-//! - **Make it once per pane**: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
+//! - Make it once per pane: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
 //!   with [`ColumnsView::set_center`]`(file_list.clone().into())`. Place the `ColumnsView` where the pane draws its
 //!   list while the tab's view is `ViewMode::Columns`; it draws the three side by side and sizes the middle one to the
 //!   rest. The list keeps its own key handling, which already does Left (`go_up`) and Right (into the focused folder)
 //!   in this view.
-//! - **It needs nothing else**: it reads the pane's tab (path, rows, focus) and the show-hidden setting, lists the
+//! - It needs nothing else: it reads the pane's tab (path, rows, focus) and the show-hidden setting, lists the
 //!   two folders itself through glint-core (a second [`CoreSource`], made from the `Core` global), and opens
 //!   things through the explorer in the pane's tab. It emits no events.
-//! - **Pointer**: a right-click on a row opens the item menu for it (`MenuHost::open_entries_menu`, which takes
+//! - Pointer: a right-click on a row opens the item menu for it (`MenuHost::open_entries_menu`, which takes
 //!   items the tab's rows don't hold), and on the empty part of a column the menu of its folder; the middle button
 //!   scrolls a column and its click opens a folder or an archive in a new tab, as in the list
 //!   (`crate::components::autoscroll`); a press that moves 6 px drags the item out of
 //!   the window, and files dropped on a column go into its folder, or into the folder row under the pointer
 //!   (copied, or moved with Shift), as in the list. Resting the pointer on a row finds out what isn't known
 //!   about its item, so its menu opens knowing it.
-//! - **Keyboard**: each side column is a tab stop. Up, Down, Home, End, PageUp and PageDown move its cursor; Enter or
+//! - Keyboard: each side column is a tab stop. Up, Down, Home, End, PageUp and PageDown move its cursor; Enter or
 //!   Space opens the row under it; Left goes to the folder above; Right opens the row under the cursor if it is a
 //!   folder.
 //!
@@ -492,8 +492,6 @@ impl ColumnsView {
             explorer.navigate(target, options, cx);
         });
     }
-
-    // ---- The pointer ------------------------------------------------------------------------------------
 
     /// The pointer came to a row, or left it: resting there finds out what isn't known about its item, so its
     /// menu opens knowing it. Leaving before the wait is over asks nothing.

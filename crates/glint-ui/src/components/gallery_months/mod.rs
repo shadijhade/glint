@@ -7,8 +7,8 @@
 //!
 //! # How it is wired
 //!
-//! - **Make it once per pane**: `cx.new(|cx| GalleryMonths::new(pane, window, cx))`.
-//! - **Place it beside the list or grid**, at its end edge: where the pane's tab shows the Gallery (`is_gallery(path)`)
+//! - Make it once per pane: `cx.new(|cx| GalleryMonths::new(pane, window, cx))`.
+//! - Place it beside the list or grid, at its end edge: where the pane's tab shows the Gallery (`is_gallery(path)`)
 //!   and the disk usage map is not on. It is a fixed 10 rem column with a border on its start edge; give it `h_full`.
 //!   It draws nothing when the rows have fewer than two months, or the window is narrower than 48 rem, so it may be
 //!   placed unconditionally while the tab is the Gallery.

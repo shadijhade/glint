@@ -4,7 +4,7 @@
 //!
 //! # What the bar is
 //!
-//! A 2.5 rem tall island for **the active tab**: it keeps no copy of what the explorer holds. [`Facts`] (`facts.rs`) is
+//! A 2.5 rem tall island for the active tab: it keeps no copy of what the explorer holds. [`Facts`] (`facts.rs`) is
 //! worked out from the explorer, the settings and the disk usage map when one of them changes, so a draw scans
 //! nothing. Buttons act through the workspace's actions (New folder, Cut, Copy, Paste, Rename, Delete, Disk usage,
 //! the palette, the view toggles...), through explorer methods (Restore, Extract all, the other pane,
@@ -26,10 +26,10 @@
 //! | Hidden items, Preview pane, Dual pane | the `ToggleHidden`, `TogglePreview` and `DualPane` actions |
 //! | Compare panes | flips `Explorer::compare_panes` (no handler for its action exists yet) |
 //!
-//! **Not in this bar.** Sort, Group by and Columns have no menus here: those are the list header's menu and Settings →
+//! Sort, Group by and Columns have no menus here: those are the list header's menu and Settings →
 //! Files.
 //!
-//! **Why actions are dispatched through [`CommandBar::dispatch`].** A button doesn't take the keyboard when it is
+//! A button doesn't take the keyboard when it is
 //! pressed, so with nothing focused an action would start at the window's root and never reach the workspace's
 //! handlers; the bar takes the keyboard first in that case.
 //!
@@ -45,7 +45,7 @@
 //!
 //! 1. Make it once per window, beside the panes: `let bar = cx.new(|cx| CommandBar::new(window, cx));` and
 //!    subscribe: `cx.subscribe_in(&bar, window, Workspace::on_command_bar_event)`.
-//! 2. **Place it over the middle of the dock** (the status bar's row at the foot of the sheet): a layer the size of the
+//! 2. Place it over the middle of the dock (the status bar's row at the foot of the sheet): a layer the size of the
 //!    dock holding the bar's view, which centers its island there and measures the dock's width. Tell it how much room
 //!    each side keeps for the status bar's words with [`CommandBar::set_side_room`]; the window reads
 //!    [`CommandBar::widths`] to tell the status bar how much is left beside the island. Its menus open upward. It is
@@ -328,8 +328,6 @@ impl CommandBar {
         }
     }
 
-    // ---- Reading ---------------------------------------------------------------------------------------------
-
     /// Makes the facts again.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.dirty = false;
@@ -388,8 +386,6 @@ impl CommandBar {
         (paste::paste_words(&self.clip), self.basket).hash(&mut hasher);
         hasher.finish()
     }
-
-    // ---- Doing -------------------------------------------------------------------------------------------------
 
     /// Runs a workspace action as its key would. A button doesn't take the keyboard when pressed, so with
     /// nothing focused the action would start at the window's root and miss the workspace's handlers: the bar
@@ -468,8 +464,6 @@ impl CommandBar {
         let opening = (self.sources.terminal)(folder);
         crate::notices::report(t!("Couldn't open a terminal"), opening, window, cx);
     }
-
-    // ---- Menus -------------------------------------------------------------------------------------------------
 
     /// Shows `nodes` under the button `by`, taking the keyboard.
     fn open_menu(
@@ -642,8 +636,6 @@ impl CommandBar {
         self.open_menu("edits", nodes, t!("Cut, copy, paste, rename, delete"), window, cx);
     }
 }
-
-// ---- Drawing the buttons ------------------------------------------------------------------------------------
 
 /// A ghost button in the bar's colors: muted until hovered, tinted with the accent while it is pressed.
 fn ghost(cx: &App, t: &Tokens, id: impl Into<ElementId>, pressed: bool, labelled: bool) -> Button {

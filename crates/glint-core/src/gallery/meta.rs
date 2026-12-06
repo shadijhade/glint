@@ -266,8 +266,6 @@ pub fn load(dir: &Path) -> (Records, bool) {
     (records, imported)
 }
 
-// ---- Saving: soon after the last change, not on every one --------------------------------------------
-
 /// How long after a change the cache is written (more changes in that time go into the same write).
 const DEBOUNCE: Duration = Duration::from_secs(8);
 
@@ -318,8 +316,6 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
         }
     });
 }
-
-// ---- Reading one file --------------------------------------------------------------------------------
 
 /// What a file's header said.
 #[derive(Debug, Default, PartialEq)]

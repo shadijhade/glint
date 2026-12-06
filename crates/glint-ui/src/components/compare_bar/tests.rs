@@ -187,8 +187,6 @@ fn names(pair: &Pair) -> (String, String) {
     (pair.left.name.clone(), pair.right.name.clone())
 }
 
-// ---- Which bar, and what is in it ---------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn there_is_no_bar_in_one_pane_or_while_nothing_is_selected_across_panes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -277,8 +275,6 @@ fn comparing_panes_replaces_the_pair_bar_with_the_compare_bar_over_both_panes(cx
     assert!(matches!(rig.bar(0), Bar::Compare(_)));
     assert!(rig.has(0, "Compare panes") || rig.button(("compare-stop", 0)).is_some());
 }
-
-// ---- What the compare bar says ----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn each_bar_counts_what_differs_in_its_own_pane(cx: &mut TestAppContext) {
@@ -389,8 +385,6 @@ fn the_pair_gets_its_own_button_in_the_compare_bar_named_after_both_files(cx: &m
     assert!(rig.button(("compare-sync", 0)).is_some() && rig.button(("compare-options", 0)).is_some());
 }
 
-// ---- What the buttons do -----------------------------------------------------------------------------------------------
-
 fn dialog_open(rig: &mut Rig) -> bool {
     rig.visual.update(WindowExt::has_active_dialog)
 }
@@ -482,8 +476,6 @@ fn the_sync_arrow_points_at_the_other_pane_in_both_directions(cx: &mut TestAppCo
     assert!(first.contains('←') && !first.contains('→'), "{first:?}");
     assert!(second.contains('→') && !second.contains('←'), "{second:?}");
 }
-
-// ---- The options -----------------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_options_menu_has_the_three_rows_with_their_check_marks(cx: &mut TestAppContext) {
@@ -626,8 +618,6 @@ fn escape_closes_the_menu_and_changes_nothing(cx: &mut TestAppContext) {
     assert!(!rig.visual.update(|_, cx| state::settings(cx).compare.subfolders));
 }
 
-// ---- Deeper ------------------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_bar_shows_a_spinner_while_the_deeper_comparison_runs_and_says_why_when_it_fails(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -659,8 +649,6 @@ fn the_bar_shows_a_spinner_while_the_deeper_comparison_runs_and_says_why_when_it
     // The options button has its dot on: the person asked for more than the plain comparison.
     assert!(rig.button(("compare-options", 0)).is_some());
 }
-
-// ---- Arabic ----------------------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_bars_mirror_in_arabic_and_their_words_are_translated_where_the_catalog_has_them(cx: &mut TestAppContext) {

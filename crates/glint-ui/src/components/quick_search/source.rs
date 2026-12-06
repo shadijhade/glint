@@ -2,7 +2,7 @@
 //!
 //! The view asks a [`Source`] and never calls core itself, so tests inject a fake and nothing touches the PC.
 //!
-//! **Searching.** [`Source::find`] starts core's `find_files` and hands back a stream of [`Found`]: who is
+//! [`Source::find`] starts core's `find_files` and hands back a stream of [`Found`]: who is
 //! answering, the best [`LIMIT`](super::search::LIMIT) results so far (ranked), an error, and the end. Core's
 //! channel delivers JSON and byte buffers from its own search thread; they are decoded and ranked there
 //! ([`CoreSource`]'s channel callback), so the UI thread only ever receives ready results.
@@ -77,8 +77,6 @@ pub trait Source {
     /// when the drag ends.
     fn drag(&self, cx: &gpui_kit::App, paths: Vec<String>) -> Fut<Result<String, String>>;
 }
-
-// ---- glint-core ---------------------------------------------------------------------------------------------
 
 /// What core's search said, as a [`Found`]. `collector` ranks the results so far.
 fn found_from(event: glint_core::find::FindEvent, collector: &Mutex<Collector>) -> Found {

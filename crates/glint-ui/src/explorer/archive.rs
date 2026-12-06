@@ -1,14 +1,14 @@
 //! Archives, disk images and previous versions: Compress to, Extract here, copying out of an archive (the other pane,
 //! the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous version.
 //!
-//! **How the work runs.** Every method checks first (archives and closed folders are read-only: it raises the matching
+//! Every method checks first (archives and closed folders are read-only: it raises the matching
 //! [`Notice`]), then spawns a task that asks the [`Source`]. The heavy part (extracting, compressing, downloading) is
 //! glint-core's, on its own threads, one job per tab (its *lane*); the UI thread only awaits. Slow work tells the
 //! person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for the small jobs) with the percent as it
-//! advances and a **Stop** button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure
+//! advances and a Stop button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure
 //! with its reason.
 //!
-//! **What isn't here.** The password for Compress is asked by the caller (the password dialog) and passed in.
+//! The password for Compress is asked by the caller (the password dialog) and passed in.
 //! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
 //! the notices' wording are the caller's; the doc of each method says what to do with its result.
 
@@ -25,8 +25,6 @@ use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
-
-// ---- State -------------------------------------------------------------------------------------------------
 
 /// One archive job in progress.
 struct Run {
@@ -63,8 +61,6 @@ impl ArchiveState {
 fn drag_key(paths: &[String]) -> String {
     paths.join("\n").to_lowercase()
 }
-
-// ---- Progress and the notice -------------------------------------------------------------------------------
 
 impl Explorer {
     /// A job starts: its notice shows if it is still running after [`Doing::shows_after`]. Pair with
@@ -147,7 +143,7 @@ impl Explorer {
         }));
     }
 
-    /// The **Stop** button of an archive notice: the job `id` (from [`ArchiveNotice::Shown`]) stops
+    /// The Stop button of an archive notice: the job `id` (from [`ArchiveNotice::Shown`]) stops
     /// and leaves nothing behind. A job that has ended is left alone.
     pub fn stop_archive_work(&mut self, id: u64) {
         if let Some(run) = self.archives.runs.get(&id).filter(|run| run.doing.stoppable()) {
@@ -254,8 +250,6 @@ async fn extracting(
     })
     .await
 }
-
-// ---- Compress to and Extract here ----------------------------------------------------------------------------
 
 impl Explorer {
     /// The entries of the paths in the tab, in the order of `paths` (`None` for one the tab doesn't list): its
@@ -441,7 +435,7 @@ impl Explorer {
         })
     }
 
-    /// The **Open** / **Show** button of [`ArchiveNotice::Extracted`]: opens the extracted `folder`, or shows a single
+    /// The Open / Show button of [`ArchiveNotice::Extracted`]: opens the extracted `folder`, or shows a single
     /// extracted file in its folder, selected. Resolves whether it opened.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn show_extracted(&mut self, folder: &str, file: bool, cx: &mut Context<Self>) -> Task<bool> {
@@ -452,8 +446,6 @@ impl Explorer {
         }
     }
 }
-
-// ---- Copying out of an archive ------------------------------------------------------------------------------
 
 impl Explorer {
     /// Does the work [`ExplorerEvent::FromArchive`] asks for: extracts the items, then finishes the job.
@@ -547,8 +539,6 @@ impl Explorer {
         }));
     }
 }
-
-// ---- Opening ---------------------------------------------------------------------------------------------------
 
 impl Explorer {
     /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently.

@@ -15,8 +15,6 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-// ---- The bytes view ---------------------------------------------------------------------------------------
-
 /// A window of bytes: being read, or here.
 enum Slot {
     Loading,

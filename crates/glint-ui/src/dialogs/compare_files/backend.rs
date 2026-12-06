@@ -8,8 +8,6 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 
-// ---- The two files ----------------------------------------------------------------------------------------
-
 /// One of the two files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Side {
@@ -39,8 +37,6 @@ pub(super) fn is_picture(path: &str) -> bool {
     );
     kind_of(&entry).preview == Some(PreviewKind::Image)
 }
-
-// ---- Where the answers come from ---------------------------------------------------------------------------
 
 /// A boxed answer from glint-core (or a fake).
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;

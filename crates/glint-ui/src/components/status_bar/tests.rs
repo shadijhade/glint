@@ -492,8 +492,6 @@ fn an_arabic_name_and_the_mirrored_bar_render_without_trouble(cx: &mut TestAppCo
     testing::set_rtl(false);
 }
 
-// ---- Folder sizes ---------------------------------------------------------------------------------------------
-
 /// A label (a status piece, a stage) that starts with `start`, drawn now.
 fn label_starting(setup: &mut Setup, start: &str) -> Option<String> {
     setup.visual.update(|window, cx| {
@@ -568,8 +566,6 @@ fn the_work_line_says_what_the_folder_sizes_took_once_they_are_measured(cx: &mut
         .find(|category| category.group == summary::FOLDERS);
     assert_eq!(folders.map(|category| category.bytes), Some(1));
 }
-
-// ---- X-Ray, Rename and Zip -------------------------------------------------------------------------------
 
 /// Selects the listed items of the open folder with these names, the first alone and the rest added to it.
 fn select_names(setup: &mut Setup, names: &[&str]) {

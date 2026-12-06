@@ -102,8 +102,6 @@ fn photos_map(engine: UsageEngine) -> UsageMap {
     )
 }
 
-// ---- A fake measurement ------------------------------------------------------------------------------------
-
 #[derive(Default)]
 struct FakeState {
     maps: HashMap<String, UsageMap>,
@@ -210,8 +208,6 @@ impl Source for Fake {
         Box::pin(async move { paths.into_iter().filter(|p| known.contains(p)).collect() })
     }
 }
-
-// ---- The window ---------------------------------------------------------------------------------------------
 
 struct Env {
     visual: VisualTestContext,
@@ -448,8 +444,6 @@ impl Env {
 
 use gpui_kit::InputEvent as _;
 
-// ---- The map and its legend ---------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -565,8 +559,6 @@ fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestA
     env.settle();
     assert!(!env.has(&label));
 }
-
-// ---- Drilling in and out --------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_measuring_again(cx: &mut TestAppContext) {
@@ -694,8 +686,6 @@ fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
     assert_eq!(*env.tried.borrow(), ["C:\\data\\movie.mp4"]);
 }
 
-// ---- T, F5 and the colors ----------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn t_goes_round_type_age_and_growth_and_the_legend_follows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -799,8 +789,6 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     assert!(env.disk.listed().len() > listed, "the folder is read again too");
     assert_eq!(env.fake.asked()[1].path, "C:\\data");
 }
-
-// ---- Stop, failures, leaving -----------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestAppContext) {
@@ -950,8 +938,6 @@ fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
     );
 }
 
-// ---- Menus and what the bar asks ------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn right_click_selects_the_item_and_asks_for_its_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1085,8 +1071,6 @@ fn the_legend_spotlights_a_kind_on_hover_and_keeps_it_on_click(cx: &mut TestAppC
     assert_eq!(env.role_of("Videos"), Some(Role::Button));
 }
 
-// ---- The index: remaps, and what a delete takes out ------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn an_index_map_is_made_again_after_the_folder_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1144,8 +1128,6 @@ fn what_was_selected_and_is_gone_leaves_the_map_at_once(cx: &mut TestAppContext)
     assert_eq!(shown.map.size[0], 750.);
     assert_eq!(env.fake.asked().len(), 1, "no new measuring: the map was cut");
 }
-
-// ---- Arabic ------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
@@ -1213,8 +1195,6 @@ fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut
     assert!(nodes.contains(&arabic) && nodes.contains(&photos), "{nodes:?}");
     testing::set_rtl(false);
 }
-
-// ---- Files dropped on the map ------------------------------------------------------------------------------------
 
 /// The window's drop target's events for files dragged in, as `drops::dispatch` hands them over.
 struct Dragging {
@@ -1326,8 +1306,6 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     assert!(!env.view.read_with(&env.visual, |v, _| v.drop_over));
     assert_eq!(files.over(&mut env, point(px(-5.), px(-5.)), true), Answer::Refuse);
 }
-
-// ---- Pieces --------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_icons_the_map_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) {

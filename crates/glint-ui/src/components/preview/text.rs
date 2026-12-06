@@ -12,7 +12,7 @@
 //! The file is read in the background (the first 256 KB, in its own encoding or the one chosen), and only
 //! the first 2,000 lines are shown, with the note that says so.
 //!
-//! **Convert to UTF-8**: above the encoding list, for a file on this PC that isn't UTF-8. [`convert_to_utf8`] runs
+//! Convert to UTF-8: above the encoding list, for a file on this PC that isn't UTF-8. [`convert_to_utf8`] runs
 //! glint-core's `text_to_utf8` (the file rewritten in its place, the original recycled) and offers Undo for 8 s as well
 //! as Ctrl+Z, through the same step the other file actions leave (`action_run::offer_undo`); the palette's "Convert the
 //! selected text files to UTF-8" calls it too. The action's progress is not shown.
@@ -45,8 +45,6 @@ pub(super) const SPINNER_DELAY: Duration = Duration::from_millis(300);
 /// Tests show the spinner at once.
 #[cfg(test)]
 pub(super) const SPINNER_DELAY: Duration = Duration::ZERO;
-
-// ---- Languages --------------------------------------------------------------------------------------------
 
 /// The languages Glint highlights, by Prism's names: anything else previews as plain text.
 #[cfg(test)]
@@ -128,8 +126,6 @@ pub fn editor_language(prism: &str) -> Option<&'static str> {
     })
 }
 
-// ---- Encodings --------------------------------------------------------------------------------------------
-
 /// The ids of the encoding menu's rows: Convert, and Read as + the encoding's name.
 const CONVERT_ROW: &str = "convert";
 const READ_AS: &str = "read-as:";
@@ -167,8 +163,6 @@ pub fn encoding_name(label: &str) -> String {
         .find(|(l, _)| l.eq_ignore_ascii_case(label))
         .map_or_else(|| label.to_string(), |(_, name)| (*name).to_string())
 }
-
-// ---- What the previewers share ----------------------------------------------------------------------------
 
 /// A file's extension as the listing keeps it: lowercase, without the dot, empty for a name that starts with
 /// its only dot (`.gitignore`) or has none.
@@ -297,8 +291,6 @@ pub fn core_text_source() -> TextSource {
     })
 }
 
-// ---- Convert to UTF-8 --------------------------------------------------------------------------------------
-
 /// A conversion to UTF-8: the files and the encoding to read them as (None: as detected). The app uses core's;
 /// tests pass fakes through [`init_convert_with`].
 pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report> + Send + Sync>;
@@ -426,8 +418,6 @@ pub(super) fn at_end(element: Div, offset: Rems) -> Div {
         element.right(offset)
     }
 }
-
-// ---- The previewer ----------------------------------------------------------------------------------------
 
 /// What the previewer is showing.
 enum Load {

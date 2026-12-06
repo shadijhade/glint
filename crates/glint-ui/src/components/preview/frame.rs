@@ -8,7 +8,7 @@
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
 //! something makes the body be built again.
 //!
-//! **Compare** works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
+//! Compare works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
 use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};

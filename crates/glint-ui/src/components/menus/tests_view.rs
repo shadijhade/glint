@@ -511,8 +511,6 @@ fn the_head_keeps_its_height_when_what_it_says_changes(cx: &mut TestAppContext) 
     assert_eq!(before, height(&mut rig), "a head never changes height");
 }
 
-// ---- The labels' dots ------------------------------------------------------------------------------------
-
 /// A strip, then the labels' dots (the third checked, the last "No label"), then a row.
 fn dotted(names: &[&str]) -> Vec<Node> {
     let mut dots: Vec<Entry> = names

@@ -353,8 +353,6 @@ pub fn kind(kind: &Kind, across: Pixels, cx: &App) -> Div {
     }
 }
 
-// ---- The light behind the window ---------------------------------------------------------------------------
-
 /// The light's picture is this many pixels; the window stretches it over itself (it is all soft slopes).
 const LIGHT_W_PX: u32 = 144;
 const LIGHT_H_PX: u32 = 90;

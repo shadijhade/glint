@@ -24,8 +24,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-// ---- Small builders -----------------------------------------------------------------------------------------
-
 fn a_file(name: &str) -> FileEntry {
     file("C:\\x", name, 1000, 0)
 }
@@ -103,8 +101,6 @@ fn drive(path: &str, kind: DriveKind, total: u64, free: u64) -> Drive {
 }
 
 const GB: u64 = 1 << 30;
-
-// ---- What the selection weighs and holds ------------------------------------------------------------------
 
 #[test]
 fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_and_never_to_differ() {
@@ -297,8 +293,6 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
     );
 }
 
-// ---- What the end notices ---------------------------------------------------------------------------------
-
 #[test]
 fn the_end_notices_a_changing_folder_before_a_nearly_full_drive_and_otherwise_nothing() {
     let full = drive("C:\\", DriveKind::Fixed, 200 * GB, 10 * GB);
@@ -336,8 +330,6 @@ fn a_drive_is_nearly_full_only_when_both_the_share_and_the_room_are_small() {
     let unknown_size = drive("C:\\", DriveKind::Fixed, 0, 0);
     assert_eq!(insight("C:\\a", false, None, &[unknown_size]), None);
 }
-
-// ---- The bar, in a window -----------------------------------------------------------------------------------
 
 /// Every probe Aware starts, and how to answer it.
 type Senders = Rc<RefCell<Vec<async_channel::Sender<Answer>>>>;
@@ -690,8 +682,6 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     assert!(counts.is_none_or(|counts| counts.size.width == px(0.)), "{counts:?}");
     assert!(bounds(&mut win, "status-insight").is_none(), "no chip without room");
 }
-
-// ---- The activity popover and Freeze order ---------------------------------------------------------------------
 
 /// The folder is written to: three notices, so the chip says "Changing now".
 fn change(win: &mut Win, folder: &str) {

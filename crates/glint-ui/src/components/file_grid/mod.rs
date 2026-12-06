@@ -30,20 +30,20 @@
 //!
 //! # Marquee, drops, drag out
 //!
-//! - **Marquee:** a press on the empty part draws a rectangle that selects the tiles it covers
+//! - Marquee: a press on the empty part draws a rectangle that selects the tiles it covers
 //!   (`glint_model::grid::marquee_hits`, applied with `Explorer::set_selection`), added to the selection with Ctrl, and
 //!   scrolls while the pointer is held near the top or bottom of the body.
-//! - **Middle button:** it scrolls, as in a web browser, and its click opens a folder or an archive in a new tab
+//! - Middle button: it scrolls, as in a web browser, and its click opens a folder or an archive in a new tab
 //!   (`crate::components::autoscroll`).
-//! - **Files dropped in** (from File Explorer, the desktop, the other pane): GPUI's own file drops, answered through
+//! - Files dropped in (from File Explorer, the desktop, the other pane): GPUI's own file drops, answered through
 //!   [`crate::drops`]. A folder tile takes them into it (not one in an archive, one Windows keeps closed or one in the
 //!   Recycle Bin); anywhere else they go into the folder shown, unless that is This PC, search results, an archive or a
 //!   closed folder. A drop that would do nothing (the files are already there, or it is one of them) is refused. The
 //!   drag's words are "Copy to %1" / "Move to %1" (the Recycle Bin always moves). The folder tile (or the whole grid)
 //!   under the pointer is lit. The drop is `Explorer::drop_files`; a link (Alt) copies.
-//! - **Dragging out:** [`FileGridEvent::DragStart`]; the dragged tiles are dimmed until the drag is over (the first
+//! - Dragging out: [`FileGridEvent::DragStart`]; the dragged tiles are dimmed until the drag is over (the first
 //!   pointer move with no button down, or [`FileGrid::end_drag`]).
-//! - **Cut** tiles are dimmed from `Explorer::cut_paths`.
+//! - Cut tiles are dimmed from `Explorer::cut_paths`.
 //!
 //! # Right to left
 //!
@@ -240,10 +240,10 @@ enum DropOver {
 
 /// The tiles of one pane's active tab.
 ///
-/// **Actions it handles** (in its `FileList` key context): `OpenItem`, `OpenInNewTab`, `SelectAll`,
+/// Actions it handles (in its `FileList` key context): `OpenItem`, `OpenInNewTab`, `SelectAll`,
 /// `GridLarger`, `GridSmaller`, `GridReset` and `ShowItemMenu` (as [`FileGridEvent::ContextMenu`]). Everything
 /// else bound in that context (Back, Rename, Delete, Copy…) it leaves to propagate to the workspace.
-/// **Keys it handles itself:** the arrows, Page Up/Down, Home and End (Shift extends, Ctrl only moves the
+/// Keys it handles itself: the arrows, Page Up/Down, Home and End (Shift extends, Ctrl only moves the
 /// cursor), Ctrl+Space, Escape, and type-ahead.
 pub struct FileGrid {
     pane: usize,
@@ -533,8 +533,6 @@ impl FileGrid {
         }
     }
 
-    // ---- What the explorer holds ------------------------------------------------------------------
-
     /// The pane's rows and selection, shared (cheap to clone).
     fn snapshot(&self, cx: &App) -> Option<(Rows, Selection)> {
         let tab = self.explorer.read(cx).pane_tab(self.pane)?;
@@ -565,8 +563,6 @@ impl FileGrid {
             self.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
         }
     }
-
-    // ---- Keyboard ---------------------------------------------------------------------------------
 
     /// A key that no binding took: the keys the grid and the list share.
     fn key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -755,8 +751,6 @@ impl FileGrid {
         });
     }
 
-    // ---- Scrolling --------------------------------------------------------------------------------
-
     /// How far the grid is scrolled, pixels from the top.
     fn scroll_top(&self) -> f32 {
         let state = self.scroll.0.borrow();
@@ -774,8 +768,6 @@ impl FileGrid {
     fn scroll_to_row(&self, row: usize) {
         self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
     }
-
-    // ---- Drawing ----------------------------------------------------------------------------------
 
     /// The keys the "Sort by" header offers, in order, with their words.
     fn sort_keys(scope: SortScope) -> Vec<(SortKey, SharedString)> {

@@ -5,7 +5,7 @@
 //! (`open_at("settings-about")`) opens the page that has it. Each page is short enough to read at a glance, so
 //! one page is drawn at a time rather than all ~150 rows in one long column.
 //!
-//! **Search.** [`find`] matches the words typed against each setting's name and the other words people use
+//! [`find`] matches the words typed against each setting's name and the other words people use
 //! for it ("tray", "dark mode", "startup"), every word typed having to match the start of one of them. A result
 //! opens its page with the row marked for a moment. The entries name rows by the label they are drawn with
 //! (`widgets::setting_row`'s id is `settings-row-<label>`), and a test checks every entry against the page

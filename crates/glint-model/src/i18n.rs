@@ -6,7 +6,7 @@
 //! the English, so nothing is read or parsed at start, and a lookup is a binary search that borrows static
 //! text. `node scripts/i18n.mjs` lists the texts for the translators (docs/translating.md).
 //!
-//! **Which language.** The first of Windows' display languages that Glint has a catalog for (English counts),
+//! Which language. The first of Windows' display languages that Glint has a catalog for (English counts),
 //! else English: there is no choice in Settings (0.13 took it out). `GLINT_LANGUAGE` (`en`, `zh-CN`, `de`, `ar`,
 //! `qps-ploc`) overrides it, for translators and tests, and so does a catalog file
 //! (`GLINT_LANGUAGE=D:\work\zh-CN.po`, [`use_catalog_file`]): a translator sees their latest work in Glint as
@@ -14,11 +14,11 @@
 //! first frame. A thread can speak another for a while ([`speaking`]): Ctrl+K reads its commands' English names
 //! that way. Arabic is written right to left ([`is_rtl`]), and the window mirrors itself for it.
 //!
-//! **Counts.** [`crate::format::plural`] reads a count's two texts, "{n} file" and "{n} files". A language with
+//! [`crate::format::plural`] reads a count's two texts, "{n} file" and "{n} files". A language with
 //! more forms ([`count_form`]: Arabic's zero, two, few and many) gives each as an entry of the "other" text with
 //! the form as its context ([`crate::po::COUNT_FORMS`]).
 //!
-//! **Text translated where it's shown.** A table's names (a column's label, a known folder's name) are looked
+//! A table's names (a column's label, a known folder's name) are looked
 //! up when they're drawn, through a variable. [`english!`](crate::english) marks them where they're written,
 //! so the extractor finds them; [`crate::format::plural`]'s nouns it finds by themselves.
 

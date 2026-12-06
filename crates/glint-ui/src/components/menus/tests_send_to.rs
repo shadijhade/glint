@@ -29,8 +29,6 @@ fn section(items: &[Node], which: usize) -> Vec<&Entry> {
     rows
 }
 
-// ---- The submenu as data ---------------------------------------------------------------------------------
-
 #[test]
 fn each_heading_has_only_choose_a_folder() {
     let _guard = english();
@@ -54,8 +52,6 @@ fn each_heading_has_only_choose_a_folder() {
         })
     );
 }
-
-// ---- In the item menu ----------------------------------------------------------------------------------------
 
 #[test]
 fn an_item_inside_an_archive_has_no_move_or_copy_to() {

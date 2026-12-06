@@ -2,7 +2,7 @@
 //!
 //! An operation that Ctrl+Z can take back (a copy, move, rename, deletion, new item, paste, Restore, a finished
 //! copy-queue job) calls [`Explorer::remember_undo`] with what takes it back and says so with an
-//! [`OpNotice`] that carries the step's [`UndoId`]: its **Undo** button calls [`Explorer::undo`] with it.
+//! [`OpNotice`] that carries the step's [`UndoId`]: its Undo button calls [`Explorer::undo`] with it.
 
 use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};

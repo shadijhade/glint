@@ -465,8 +465,6 @@ impl Drop for Env {
     }
 }
 
-// ---- The pane's states --------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn nothing_selected_shows_the_folders_card(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -618,8 +616,6 @@ fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
     assert!(env.has("Access is denied. (os error 5)"));
 }
 
-// ---- Views --------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn markdown_is_rendered_and_can_be_shown_as_written_or_as_bytes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -656,8 +652,6 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }
 
-// ---- The previewers of the tables, programs and small files -------------------------------------------------
-
 #[gpui_kit::test]
 fn a_workbook_is_built_as_a_table(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -684,8 +678,6 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }
-
-// ---- Compare, File X-Ray and Zip ----------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn x_ray_is_offered_for_files_on_disk_and_opens_its_dialog(cx: &mut TestAppContext) {
@@ -768,8 +760,6 @@ fn items_that_cannot_be_changed_are_not_offered_zip_or_compare(cx: &mut TestAppC
     assert!(!env.has_id("preview-zip") && !env.has_id("preview-compare") && !env.has_id("preview-rename"));
 }
 
-// ---- Folder sizes -------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_folder_offers_to_calculate_folder_sizes_and_shows_its_size_once_measured(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -823,8 +813,6 @@ fn a_folder_that_is_not_where_the_tab_is_has_no_calculate_button(cx: &mut TestAp
     assert!(!found);
     drop(env);
 }
-
-// ---- Windows' own previewers --------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_binary_file_goes_to_windows_previewer_over_its_bytes(cx: &mut TestAppContext) {
@@ -1090,8 +1078,6 @@ fn an_e_book_is_left_to_windows_previewer(cx: &mut TestAppContext) {
     );
 }
 
-// ---- Pictures -----------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1282,8 +1268,6 @@ fn a_picture_too_big_to_decode_says_so(cx: &mut TestAppContext) {
     );
 }
 
-// ---- Quick Look ---------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1440,8 +1424,6 @@ fn quick_look_does_nothing_without_an_item(cx: &mut TestAppContext) {
     assert!(!env.explorer.read_with(&env.visual, |e, _| e.quick_look));
 }
 
-// ---- Arabic -------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_arabic_interface_previews_arabic_names(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1532,8 +1514,6 @@ fn the_actions_open_reveal_and_restore(cx: &mut TestAppContext) {
         env.fake.logged()
     );
 }
-
-// ---- The pane's rules ---------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_pane_shows_for_folders_and_searches_but_not_a_bare_this_pc(cx: &mut TestAppContext) {
@@ -1675,8 +1655,6 @@ fn every_icon_the_preview_draws_is_embedded() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
-
-// ---- Switching ---------------------------------------------------------------------------------------------
 
 impl Env {
     /// Selects one item and lets only the pane's rest pass: the new preview is made and may still be waiting.

@@ -74,8 +74,6 @@ pub trait Source {
     /// Fire and forget.
     fn effect(&self, effect: Effect);
 
-    // ---- File operations -----------------------------------------------------------------------------
-
     /// A copy, move, rename, delete or restore through Windows' own file engine: its progress and conflict dialogs
     /// belong to the main window. Says what became of each item.
     fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>>;
@@ -104,8 +102,6 @@ pub trait Source {
     fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>>;
     /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
     fn eject(&self, path: &str) -> Fut<Result<(), String>>;
-
-    // ---- Archives, disk images and previous versions ---------------------------------------------------
 
     /// Extracts files and folders from archives (or downloads them from a remote connection) into a new staging folder,
     /// keeping their folders. Each tab works in its own `lane`; `progress` hears how far it has come, from any thread.
@@ -146,8 +142,6 @@ pub trait Source {
     /// not gone.
     fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>>;
 
-    // ---- Searching -----------------------------------------------------------------------------------
-
     /// Starts a name search of `roots` for `query` in `lane`: the stream of what it says, ending with the search. Each
     /// tab searches in its own lane (its id), so a newer search in a tab ends that tab's older one and no other. An
     /// `Err` is a query core refuses (a bad filter, nothing to look for).
@@ -172,8 +166,6 @@ pub trait Source {
     /// only their paths). One that can't be read still gets its row.
     fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<glint_model::entries::FileEntry>>;
 
-    // ---- Menu actions ---------------------------------------------------------------------------------------
-
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
     /// Takes items out of Recent; the files stay where they are.
@@ -191,8 +183,6 @@ pub trait Source {
     /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
 }
-
-// ---- Core ------------------------------------------------------------------------------------------------
 
 /// [`Source`] backed by glint-core.
 pub struct CoreSource {

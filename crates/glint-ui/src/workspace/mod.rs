@@ -12,7 +12,6 @@
 //! | The dock                | the [`StatusBar`] at its two ends and the [`CommandBar`]'s island in its middle (New, Cut, Copy, Paste, views, tools) |
 //! | Over everything         | the [`CopyQueue`] panel and the [`MenuHost`]'s menus                 |
 //!
-//! **Patterns here:**
 //! - The root has `key_context("Workspace")` and tracks focus, so the key bindings in [`crate::actions`] are
 //!   live; handlers are `.on_action(cx.listener(...))` on the root. The views handle their own contexts
 //!   (`FileList`, `AddressBar`...) and let the rest bubble up to here.

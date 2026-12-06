@@ -122,8 +122,6 @@ fn rows_on_other_computers_are_not_asked_for_tags() {
     assert!(!on_network(r"C:\x\a.txt"), "this PC's system drive");
 }
 
-// ---- The model, on fakes ----------------------------------------------------------------------------
-
 use super::fake;
 use crate::testing;
 use gpui_kit::TestAppContext;
@@ -355,8 +353,6 @@ fn the_menus_read_the_tags_the_rows_read(cx: &mut TestAppContext) {
     assert_eq!(data.tags.get("c:\\x\\f0000.jpg"), Some(&vec!["Red".to_string()]));
     assert!(!data.tags.contains_key("c:\\x\\f0002.jpg"), "not read: left out");
 }
-
-// ---- Marks ------------------------------------------------------------------------------------------
 
 fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
     Marks {
@@ -595,8 +591,6 @@ fn marks_among_gives_the_marks_read_by_path_in_lower_case_and_leaves_out_the_unr
     assert_eq!(got.get("c:\\x\\f0000.jpg"), Some(&Marks::default()));
     assert_eq!(got.get("c:\\x\\nope.jpg"), None);
 }
-
-// ---- A sort or a group by a mark, from the index ----------------------------------------------------------
 
 fn in_index(name: &str, label: Option<&str>, tags: &[&str], comment: bool) -> glint_core::marks::MarkedIn {
     glint_core::marks::MarkedIn {

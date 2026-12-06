@@ -23,8 +23,6 @@ use std::rc::Rc;
 use std::time::Instant;
 
 impl Workspace {
-    // ---- The window's parts -----------------------------------------------------------------------------------
-
     /// The bar: the kit's title bar (the window's buttons, the snap layouts, the drag area), taller for the address
     /// field and with no fill or rule of its own: it is chrome, like the rail.
     fn title_bar() -> TitleBar {

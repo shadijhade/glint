@@ -343,8 +343,6 @@ fn comparing_with_a_previous_version_puts_it_on_the_right_and_compares(cx: &mut 
     assert!(answer(&h, cx, 1).is_some());
 }
 
-// ---- Compared deeper -----------------------------------------------------------------------------------------------
-
 /// Where the test answers an ask.
 type Reply = async_channel::Sender<Result<DeepAnswer, CallError>>;
 

@@ -3,7 +3,6 @@
 //! address); typing a badge's letters does what a click on it does, so a person who lives on the keyboard can cross
 //! from one pane to the other, or to a place or a tab, without the mouse and without arrowing through a folder.
 //!
-//! **How it is built.**
 //! - A registry ([`mark`]) that the views fill while they are drawn: one call per hit target, which does nothing at
 //!   all (an atomic read) unless hop mode is on, so the lists and grids pay nothing the rest of the time. A mark says
 //!   what the target is called and what a click on it does (a closure the view builds, so the view's own click
@@ -15,11 +14,11 @@
 //! - [`HopOverlay`] is the one layer drawn above the workspace. It holds the keyboard while the mode is on, and
 //!   hands it back to where it was before the target's action runs, so an action that moves focus has the last word.
 //!
-//! **Keys.** Letters narrow the badges (the ones that no longer match fade, the letters typed show dimmed on those
+//! Letters narrow the badges (the ones that no longer match fade, the letters typed show dimmed on those
 //! that do); a complete hint acts. Backspace takes a letter back. Escape, a click, Alt+J again, or any other key
 //! cancels.
 //!
-//! **Order of hints.** The targets that are few and structural come first and get the shortest hints (tabs, then
+//! The targets that are few and structural come first and get the shortest hints (tabs, then
 //! breadcrumbs, then places), then the rows and tiles pane by pane (the pane at the start edge first), each in
 //! reading order, so `a` is the first tab or the first breadcrumb and a file's hint is two letters in a busy window.
 

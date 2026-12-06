@@ -2,7 +2,7 @@
 //! navigation hands it the place the tab leaves, and lands a place it brings back ([`NavOptions::restore`]). A big
 //! archive read whole says how far along it is, with Stop.
 //!
-//! **Stale results.** Every tab counts its navigations. A listing that comes back for an older number than
+//! Every tab counts its navigations. A listing that comes back for an older number than
 //! the tab's newest was superseded (the person clicked elsewhere meanwhile, or the tab closed) and is
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
@@ -41,8 +41,6 @@ const LOADING_SAID_AFTER: Duration = Duration::from_millis(40);
 /// A folder of 100,000 files that takes 47 ms to read (2026-11-11) is read about twice a second, not five times.
 pub(super) const REREAD_SLOW: Duration = Duration::from_millis(20);
 const REREAD_PAUSE_MAX: Duration = Duration::from_secs(2);
-
-// ---- A big archive read whole -----------------------------------------------------------------------------
 
 /// How far the first read of an archive has come: the archive's path, and compressed bytes read of its size
 /// (`ReadProgress`).
@@ -1070,8 +1068,6 @@ impl Explorer {
             }
         })
     }
-
-    // ---- Prefetching ------------------------------------------------------------------------------------
 
     /// Reads a folder ahead: the one under the pointer (after a moment, or at once on the first click of a
     /// double-click) and the one the arrow keys land on. Opening it then shows that listing at once, as long

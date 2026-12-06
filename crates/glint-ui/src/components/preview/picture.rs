@@ -367,8 +367,6 @@ impl PictureView {
         }
     }
 
-    // ---- Zoom and pan ----------------------------------------------------------------------------------
-
     fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
         self.zoom = zoom.clamp(1., MAX_ZOOM);
         if self.zoom <= 1. {
@@ -389,8 +387,6 @@ impl PictureView {
     fn reset_zoom(&mut self, cx: &mut Context<Self>) {
         self.set_zoom(1., cx);
     }
-
-    // ---- The color picker --------------------------------------------------------------------------------
 
     /// The picture's rectangle on screen now: the fitted frame, zoomed about its center and panned.
     fn picture_bounds(&self) -> Bounds<Pixels> {
@@ -487,8 +483,6 @@ impl PictureView {
     fn stop_dragging(&mut self) {
         self.drag = None;
     }
-
-    // ---- Windows' own picture tools ----------------------------------------------------------------------
 
     /// Copy text: the text in it, read by Windows' OCR, to the clipboard.
     fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -589,8 +583,6 @@ impl Drop for PictureView {
     }
 }
 
-// ---- Decoding -------------------------------------------------------------------------------------------
-
 /// The format a file's first bytes (or, for SVG, its extension and text) say it is.
 pub fn sniff(bytes: &[u8], ext: &str) -> Option<ImageFormat> {
     let starts = |magic: &[u8]| bytes.starts_with(magic);
@@ -677,8 +669,6 @@ pub fn measuring(area: Rc<Cell<Size<Pixels>>>, id: EntityId) -> impl IntoElement
     .absolute()
     .size_full()
 }
-
-// ---- Drawing --------------------------------------------------------------------------------------------
 
 impl PictureView {
     /// The picture at its zoom and pan, over its backdrop, in a frame that takes the mouse.

@@ -4,7 +4,7 @@
 //! - [`Backend::inspect`], [`Backend::cancel`]: the hashing.
 //! - [`XRayDialog`]: the view.
 //!
-//! **How it is wired.** `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
+//! `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -56,8 +56,6 @@ pub fn matched_algo(report: &FileXRayReport, pasted: &str) -> Option<&'static st
         None
     }
 }
-
-// ---- The model --------------------------------------------------------------------------------------
 
 /// Where the X-Ray itself stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,8 +128,6 @@ impl Drop for XRay {
         }
     }
 }
-
-// ---- The dialog -------------------------------------------------------------------------------------
 
 /// A file's checksums.
 pub struct XRayDialog {
@@ -532,8 +528,6 @@ impl Render for XRayDialog {
     }
 }
 
-// ---- Opening it -------------------------------------------------------------------------------------
-
 /// Opens the X-Ray of `path` in `window`. Nothing opens for an empty path.
 pub fn open(window: &mut Window, cx: &mut App, path: String) {
     if path.is_empty() {
@@ -560,8 +554,6 @@ pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, p
     super::show(window, cx, title, px(760.), view.clone());
     view
 }
-
-// ---- Tests ------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

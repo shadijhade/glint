@@ -10,7 +10,7 @@
 //! - [`Shown`] holds the map with its items as file-list entries, made once.
 //! - The subscription in [`Usage::new`] follows the explorer's events.
 //!
-//! **Nothing here waits on the UI thread.** The core call (the index service, pdu, an archive's list) runs on
+//! Nothing here waits on the UI thread. The core call (the index service, pdu, an archive's list) runs on
 //! core's runtime behind a [`Source`]; turning its buffer into a map and its items into entries happens on a
 //! background thread; the answer comes back to the model, which tells the views.
 
@@ -749,8 +749,6 @@ impl Usage {
         .detach();
     }
 }
-
-// ---- The shared model -----------------------------------------------------------------------------------
 
 /// The shared model, in a GPUI `Global`.
 struct SharedUsage(Entity<Usage>);

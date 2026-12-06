@@ -6,17 +6,17 @@
 //! through [`translate`] where they're drawn, and are marked `english!("…")` where they're written, so
 //! `node scripts/i18n.mjs` finds them for the translators (docs/translating.md).
 //!
-//! **The language** is the first of Windows' display languages Glint has a catalog for (English counts), else
+//! The language is the first of Windows' display languages Glint has a catalog for (English counts), else
 //! English; there is no choice in Settings. `GLINT_LANGUAGE` overrides it ([`init`], at start, before the first
 //! frame): `en`, `zh-CN`, `de`, `ar`, `qps-ploc` (the pseudo-language: what skips the catalog stays plain, what
 //! gets cut off loses its closing bracket), or a catalog file, `GLINT_LANGUAGE=D:\work\zh-CN.po`, which its
 //! language reads instead of the built-in one.
 //!
-//! **Direction.** Views lay themselves out with the kit's start/end helpers (`row_start`, `align_start`,
+//! Views lay themselves out with the kit's start/end helpers (`row_start`, `align_start`,
 //! `ps`/`pe`…) and ask [`is_rtl`] where they must. Arabic is written right to left, and the window mirrors
 //! itself for it; the tests turn the mirror on ([`set_mirror`]) to keep the layouts direction-neutral.
 //!
-//! **Usage:**
+//! Usage:
 //! ```ignore
 //! use crate::t;
 //! let title = t!("Settings");                           // SharedString

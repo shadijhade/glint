@@ -244,8 +244,6 @@ impl FileList {
         self.stop_tracking_if_idle();
     }
 
-    // ---- The middle button -------------------------------------------------------------------------------
-
     /// The middle button went down at `at`, on a row of `opens` (the folder or archive its click opens in a new tab)
     /// or of nothing to open, or on the empty part: the list scrolls with it.
     pub(super) fn middle_down(
@@ -258,8 +256,6 @@ impl FileList {
         let handle = self.scroll.0.borrow().base_handle.clone();
         autoscroll::press(self, at, opens, handle, window, cx);
     }
-
-    // ---- Dragging the selection out ---------------------------------------------------------------------
 
     /// The selection is dragged out of the window, into File Explorer, the desktop, a mail (or the other pane).
     /// Items in an archive are extracted first, which is the archive part's: the list only says so. Items in
@@ -308,8 +304,6 @@ impl FileList {
         })
         .detach();
     }
-
-    // ---- The marquee ------------------------------------------------------------------------------------
 
     /// A press on the empty part starts a marquee. Nothing shows until the pointer has moved; with Ctrl held
     /// what was selected stays selected.

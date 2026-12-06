@@ -44,8 +44,6 @@ use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
 /// whose futures must be (Settings' backend) take it as it is.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
-// ---- What to ask for -------------------------------------------------------------------------------------------
-
 /// A named kind of file in the picker's type list: `Filter::new("Text", &["txt", "md"])` is "Text
 /// (*.txt;*.md)". Extensions come without a dot; a leading `.` or `*.` is dropped, and an empty one ignored.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,8 +196,6 @@ pub fn save_file(options: Options, file_name: &str) -> Fut<Result<Option<String>
 fn first(choice: Fut<Result<Vec<String>, String>>) -> Fut<Result<Option<String>, String>> {
     Box::pin(async move { Ok(choice.await?.into_iter().next()) })
 }
-
-// ---- Showing it -------------------------------------------------------------------------------------------------
 
 /// Shows the picker and gives what was chosen (empty when cancelled). The picker runs on the UI thread's message
 /// pump, not here.
@@ -355,8 +351,6 @@ fn default_extension(filters: &[Filter]) -> Option<&str> {
         .map(String::as_str)
         .filter(|e| *e != "*")
 }
-
-// ---- Tests: a fake picker ----------------------------------------------------------------------------------------
 
 /// What views' tests use instead of Windows' dialog: [`answer_with`] queues the answers the next pickers get (in
 /// order, on this thread), [`asked`] says what they were asked. A picker with no queued answer is the real one,

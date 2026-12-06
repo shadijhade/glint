@@ -1,7 +1,7 @@
 //! The rows a tab shows: its listing sorted, with hidden items and the filter applied, optionally grouped. This is the
 //! part that decides what is on screen, which the file list and grid both need.
 //!
-//! **Cheap by construction.** A listing arrives presorted (folders first, natural name order), so the default
+//! A listing arrives presorted (folders first, natural name order), so the default
 //! view is the listing itself: [`Rows`] then just shares the listing's `Arc` and holds no order at all. Any
 //! other sort, a hidden item left out or a filter makes an *order*: a list of indices into the listing,
 //! 4 bytes a row, instead of a second copy of every name and path. Only grouping copies entries (its

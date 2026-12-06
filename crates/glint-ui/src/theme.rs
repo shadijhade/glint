@@ -1,7 +1,7 @@
 //! Glint's look: its colors and sizes as typed tokens, light and dark, with Windows' accent color and Mica, mapped onto
 //! gpui-component's `Theme` so every kit control wears them.
 //!
-//! **Views read [`tokens`], never literals and never gpui-component's `Theme` directly.** A hard-coded color
+//! Views read [`tokens`], never literals and never gpui-component's `Theme` directly. A hard-coded color
 //! or pixel size in a view is a bug: add a token here instead.
 //!
 //! ```ignore
@@ -9,35 +9,35 @@
 //! div().bg(t.card).text_color(t.muted_foreground).border_color(t.border)
 //! ```
 //!
-//! **Where the numbers come from.** The token names are CSS-style (`--background`, `--muted-foreground`…);
+//! The token names are CSS-style (`--background`, `--muted-foreground`…);
 //! the values are Glint's native palette: cool neutrals (hue 240, a few percent of saturation, Tailwind's zinc
 //! family) so grays read as designed rather than as plain gray, in three depths (the chrome behind, the sheet the
 //! files are on, and what floats over it), with the logo's pink as the accent. Sizes follow Tailwind's 4 px unit
 //! at Glint's base size ([`crate::kit::space`]), and the type scale is Tailwind's: `xs` 12, `sm` 14, `base` 16 px
 //! (see [`size`]). Fonts are Windows 11's UI font and Cascadia Mono, with fallbacks for a PC that lacks them.
 //!
-//! **Depth.** The window has three levels. *Chrome* (title bar, toolbar, sidebar) is the darkest and lets Mica
+//! The window has three levels. *Chrome* (title bar, toolbar, sidebar) is the darkest and lets Mica
 //! through. The *sheet* ([`Tokens::sheet`]) holds the files: it is part of the window, a step forward of the
 //! chrome, with one rounded corner and a hairline ([`Tokens::stroke`]) where it meets the bar and the rail.
 //! *Floating* things (menus, the palette, dialogs, notices) are lighter still and cast a
 //! shadow ([`elevation`]). Hover, pressed and selected fills are see-through ([`Tokens::accent`],
 //! [`Tokens::pressed`], [`Tokens::selected`]), so they read the same on every level.
 //!
-//! **Motion.** [`motion`] holds the durations and curves everything moves with, and turns on what the vendored
+//! [`motion`] holds the durations and curves everything moves with, and turns on what the vendored
 //! GPUI adds for Glint: hover styles that fade, and a wheel that glides. Windows' own "Animation effects" switch
 //! turns all of it off ([`motion::sync_with_windows`]).
 //!
-//! **Scrollbars** follow Windows' "Always show scrollbars" switch ([`sync_scrollbars_with_windows`]).
+//! Scrollbars follow Windows' "Always show scrollbars" switch ([`sync_scrollbars_with_windows`]).
 //!
-//! **The accent.** With the setting "Windows' accent color", `primary` and `ring` follow the color chosen in Windows
+//! With the setting "Windows' accent color", `primary` and `ring` follow the color chosen in Windows
 //! ([`read_windows_accent`] reads it with `UISettings`). Windows 11 fills with the darker first shade in light mode and
 //! the lighter second one in dark mode, with text chosen for contrast (`glint_model::color::text_on`).
 //!
-//! **Mica.** [`window_background`] is the material behind the window (Mica Alt from Windows 11 22H2, Mica
+//! [`window_background`] is the material behind the window (Mica Alt from Windows 11 22H2, Mica
 //! on the first Windows 11, nothing before). While it's on, chrome (title bar, sidebar) is transparent so
 //! the material shows through; files, previews, dialogs and menus keep their own fill.
 //!
-//! **When things change:** [`apply`] recomputes everything. It runs at start, when the settings change
+//! [`apply`] recomputes everything. It runs at start, when the settings change
 //! ([`crate::state::update`]), when Windows switches between light and dark ([`on_appearance_changed`]) and
 //! when Windows' accent color changes (a watcher thread posts the new color to [`init`]'s task).
 
@@ -663,7 +663,7 @@ pub fn label_tone(color: u32) -> Hsla {
 
 /// How a label washes its row in the list and fills the pill under a tile's name: its own color, see-through, so
 /// that the row's states (selected, under the pointer, dropped on) keep their one fill over it and a label never
-/// reads as a state. **The one place its strength is set**: tune it here, in both themes, in the real app.
+/// reads as a state. The one place its strength is set: tune it here, in both themes, in the real app.
 pub fn label_wash(color: u32, cx: &App) -> Hsla {
     // The same in both themes until it has been looked at on a screen.
     let _ = cx;
@@ -987,8 +987,6 @@ fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
     c.drop_target = t.primary.opacity(0.2);
 }
 
-// ---- Kinds of files: their icons' colors -------------------------------------------------------------------
-
 /// A kind of file's icon colors: the stroke, and the fill some get (the folder's).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KindTone {
@@ -1104,8 +1102,6 @@ pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
     });
     tone
 }
-
-// ---- Places: their own colors ------------------------------------------------------------------------------
 
 /// A place Glint knows by more than its path: each has a color of its own, the same wherever it is drawn (its
 /// chip in the rail, its card on This PC, its folder in a list) and in the light behind the window while you

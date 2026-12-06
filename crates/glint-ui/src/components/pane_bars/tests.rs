@@ -212,8 +212,6 @@ fn info() -> SearchInfo {
     }
 }
 
-// ---- Which bar, and what is in it ----------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_plain_folder_draws_no_bar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -442,8 +440,6 @@ fn a_search_saved_in_another_case_still_counts_as_saved() {
     );
 }
 
-// ---- The closed bar -----------------------------------------------------------------------------------------
-
 /// A tab whose folder the index listed, with what Windows said about it.
 fn from_index(no_access: Option<NoAccess>) -> Tab {
     let mut tab = Tab::blank(TabId(7), "C:\\locked", ViewMode::List, None);
@@ -635,8 +631,6 @@ fn a_folder_the_index_lists_gets_the_closed_bar_and_get_access_opens_it_for_real
     assert_eq!(rig.bar(0), Bar::Hidden);
 }
 
-// ---- Right to left ------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_search_bar_ends_with_close_in_english(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -682,8 +676,6 @@ fn the_closed_bar_mirrors_in_arabic(cx: &mut TestAppContext) {
     );
     assert!(get < words, "Get access follows the words, on their left in Arabic");
 }
-
-// ---- The words ----------------------------------------------------------------------------------------------
 
 #[test]
 fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {

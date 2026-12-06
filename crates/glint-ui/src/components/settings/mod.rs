@@ -1,16 +1,16 @@
 //! Settings.
 //!
-//! **How it shows.** A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
+//! A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
 //! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
 //! at a time on the right, under a header that says what the page is for. It opens on the Overview ([`overview`]):
 //! how Glint is set up (instant search, tools, updates, theme). [`open_at`] shows it, or opens the page with a
 //! section (`"settings-about"`, where an update installs). Escape or a click outside closes it. Wire it to
 //! `actions::OpenSettings`.
 //!
-//! **Search.** Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
+//! Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
 //! opens its page with the row marked for a moment and scrolled into view. Ctrl+F goes to the box.
 //!
-//! **Where the settings live.** Every control reads `state::settings(cx)` and writes through `state::update`,
+//! Every control reads `state::settings(cx)` and writes through `state::update`,
 //! so the app reacts (theme, the tray, the explorer) and saves by itself; Settings keeps only what is being typed
 //! and what core said last.
 //!

@@ -29,8 +29,6 @@ use glint_model::store::ViewMode;
 use std::collections::HashSet;
 
 impl Workspace {
-    // ---- Searching a folder -------------------------------------------------------------------------------------
-
     /// "Search here" on a folder (the folder menu, the sidebar's): the folder opens in this tab and the search
     /// box takes the keyboard. What is typed there is looked for in names and inside the files.
     fn search_in(folder: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -52,8 +50,6 @@ impl Workspace {
         })
         .detach();
     }
-
-    // ---- Archives, comparing, compressing ---------------------------------------------------------------------
 
     /// Items inside an archive dragged out: extracted first, then dragged as copies (the same items dragged again
     /// go at once). `grid` is the grid they were dragged from, whose tiles stop looking lifted afterwards.
@@ -245,8 +241,6 @@ impl Workspace {
             .is_some_and(|tab| tab.find.is_none() && glint_model::paths::is_folder_path(&tab.path))
     }
 
-    // ---- The command bar, requests, tools -----------------------------------------------------------------------
-
     /// The chip at the dock's end was pressed: what it points at is shown.
     pub(super) fn on_status_bar_event(
         &mut self,
@@ -297,8 +291,6 @@ impl Workspace {
             .active_tab()
             .is_some_and(|tab| tab.archive().is_some())
     }
-
-    // ---- The views' events ----------------------------------------------------------------------------------
 
     pub(super) fn on_address_event(
         &mut self,

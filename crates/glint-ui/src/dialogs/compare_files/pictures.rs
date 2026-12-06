@@ -13,8 +13,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-// ---- The pictures view ------------------------------------------------------------------------------------
-
 /// How two pictures are shown (`PictureMode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureMode {

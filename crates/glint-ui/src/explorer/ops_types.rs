@@ -8,8 +8,6 @@
 use super::types::TabId;
 use glint_model::marks::{Label, Marks};
 
-// ---- Asking Windows' file engine -------------------------------------------------------------------------
-
 /// One item to put somewhere under a name (`{ path, folder, name }`): Undo's way back for a move or a delete,
 /// Restore's, and Sync's copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,8 +90,6 @@ pub use glint_core::newmenu::NewKind;
 
 /// What the copy queue is asked to do.
 pub use glint_core::queue::JobKind;
-
-// ---- Undo ---------------------------------------------------------------------------------------------------
 
 /// One step Ctrl+Z can take back (`UndoStep`); ids are never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -314,8 +310,6 @@ impl UndoRunner for FakeUndoRunner {
     }
 }
 
-// ---- Telling the person ------------------------------------------------------------------------------------
-
 /// What the slow-work toast says (`busy(label, …)`): shown only when the work takes longer than half a second.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Working {
@@ -396,7 +390,7 @@ pub enum Failing {
 /// if you like.) Paths are carried whole; the notice shows their `base_name`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpNotice {
-    /// Success, 8 s, id "undo", with an **Undo** button that calls `Explorer::undo(Some(undo))`:
+    /// Success, 8 s, id "undo", with an Undo button that calls `Explorer::undo(Some(undo))`:
     /// `Copied {what} to “{dest name}”`. A drop that has no undo (`undo: None`) says the same without a button.
     Copied {
         count: usize,

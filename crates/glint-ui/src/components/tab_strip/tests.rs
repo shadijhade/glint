@@ -301,8 +301,6 @@ fn drives_are_named_in_the_interface_language() {
     assert_eq!(drive_title(&wsl), "Ubuntu (WSL)");
 }
 
-// ---- Files dragged over tabs ------------------------------------------------------------------------
-
 use crate::drops;
 use crate::explorer::FileOp;
 use crate::platform::dragdrop::{DropAnswers, DropEvent};
@@ -484,8 +482,6 @@ fn the_new_tab_button_is_in_the_lists_header_over_the_tabs(cx: &mut TestAppConte
     assert!(last.origin.y >= first.origin.y + first.size.height);
 }
 
-// ---- A tab pulled out of the window -----------------------------------------------------------------
-
 use crate::platform::secondary::{self, Spawn};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -603,8 +599,6 @@ fn a_tab_dropped_in_the_strip_only_moves(cx: &mut TestAppContext) {
     );
     testing::set_rtl(false);
 }
-
-// ---- Peek cards on background tabs ---------------------------------------------------------------------
 
 fn rest(cx: &mut VisualTestContext, ms: u64) {
     cx.executor().advance_clock(Duration::from_millis(ms));

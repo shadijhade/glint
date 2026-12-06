@@ -11,12 +11,11 @@
 //! - [`LastBatch`], a global the dialog's header button ("Undo last batch") reads.
 //! - [`quick`]: a saved pattern applied in one press ("Rename as"), and the names of New's saved folders.
 //!
-//! **The preview is computed here, not by core.** [`simulate`] works out every new name, and core is asked only to
+//! The preview is computed here, not by core. [`simulate`] works out every new name, and core is asked only to
 //! apply the pairs; core's `batch_rename` re-checks them (a name Windows refuses, two items landing on one name,
 //! something already there) and renames all of them or none. The pairs [`simulate`] produces are what
 //! [`Source::rename`] gets.
 //!
-//! **Details:**
 //! - Find and replace uses the regex crate (through `glint_model::text`): the usual syntax for patterns and `$1`, `$&`,
 //!   `$<name>` in the replacement, but lookaround and back-references are refused (the error is shown, nothing is
 //!   renamed), and `\d`, `\w`, `\b` are Unicode-aware.

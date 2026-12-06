@@ -11,18 +11,18 @@
 //!
 //! # The two bars
 //!
-//! - **Selected across panes** (two panes, not compared): one file selected in each pane, shown over the active pane,
-//!   with **Compare files**.
-//! - **The compare bar** (the panes are compared, and this one shows a folder, not a search): with a comparison, the
+//! - Selected across panes (two panes, not compared): one file selected in each pane, shown over the active pane,
+//!   with Compare files.
+//! - The compare bar (the panes are compared, and this one shows a folder, not a search): with a comparison, the
 //!   badges (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper comparison
-//!   is worked out or "Couldn't compare deeper: ..." when it failed, then at the end: the pair's **Compare**, the
-//!   options (Subfolders too, File contents, Only the differences), **Select differences (N)**, **Sync N** and Stop.
+//!   is worked out or "Couldn't compare deeper: ..." when it failed, then at the end: the pair's Compare, the
+//!   options (Subfolders too, File contents, Only the differences), Select differences (N), Sync N and Stop.
 //!   Without one it says why ("Open a folder in the other pane to compare"...).
 //!
 //! # How it is wired
 //!
 //! One [`CompareBar`] per pane, made with `cx.new(|cx| CompareBar::new(pane, window, cx))` beside the pane's other
-//! views, and drawn **above the file view** (between the tab strip and the README card) as a `flex-none` block. It
+//! views, and drawn above the file view (between the tab strip and the README card) as a `flex-none` block. It
 //! draws nothing when its pane needs no bar, so it may be placed always. It opens the compare files dialog itself and
 //! changes the settings itself; it emits no events.
 //!
@@ -53,8 +53,6 @@ use std::time::{Duration, Instant};
 
 /// A press that closes the options menu is the same click as the one on its button: it must not open it again.
 const SAME_PRESS: Duration = Duration::from_millis(300);
-
-// ---- What a bar says ------------------------------------------------------------------------------------------
 
 /// One of the two files selected across the panes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,8 +253,6 @@ impl Options {
     }
 }
 
-// ---- The options menu -------------------------------------------------------------------------------------------
-
 /// What a row of the options menu asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pick {
@@ -316,8 +312,6 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
         row(t!("Only the differences"), Pick::DiffOnly, options.diff_only),
     ]
 }
-
-// ---- The view ------------------------------------------------------------------------------------------------------
 
 /// The bar over one pane. Draws nothing unless the pane needs one ([`bar_of`]).
 pub struct CompareBar {
@@ -569,8 +563,6 @@ impl CompareBar {
         }
     }
 }
-
-// ---- Drawing ---------------------------------------------------------------------------------------------------
 
 /// A pill of text with a tinted fill (`rounded-[4px] bg-*/15 px-1.5 py-0.5 font-medium`).
 fn badge(id: &'static str, pane: usize, text: SharedString, fill: Hsla, ink: Hsla) -> impl IntoElement {

@@ -1,7 +1,7 @@
 //! File operations: copy and move through Windows' file engine or the copy queue, delete, drops, copy to the other
 //! pane, and the "busy" toast that slow work shows.
 //!
-//! **How an operation runs.** The method checks first (archives, closed folders and the Recycle Bin are read-only: it
+//! The method checks first (archives, closed folders and the Recycle Bin are read-only: it
 //! raises the matching notice), then spawns a task that asks the [`Source`](super::Source). Windows' file engine runs
 //! on a blocking thread of core's, with its own progress and conflict dialogs; the UI thread only awaits. When it is
 //! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
@@ -20,8 +20,6 @@ use std::time::Duration;
 
 /// Slow work shows its toast after this long (`busy`: "quick operations finish before it appears").
 const BUSY_AFTER: Duration = Duration::from_millis(500);
-
-// ---- Slow work -----------------------------------------------------------------------------------------------
 
 impl Explorer {
     /// Slow work starts (`busy`): its toast shows if it is still running half a second from now. Pair with
@@ -245,8 +243,6 @@ impl Explorer {
         )
     }
 
-    // ---- Copy to the other pane ------------------------------------------------------------------------
-
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
     /// folder Windows keeps closed, nor the Recycle Bin.
     pub fn other_pane_folder(&self) -> Option<(TabId, String)> {
@@ -347,8 +343,6 @@ impl Explorer {
         })
     }
 
-    // ---- Drops ------------------------------------------------------------------------------------------
-
     /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when `move_`
     /// (Shift was held, as the drag's picture said); on the Recycle Bin, recycled. Which folder is under the pointer,
     /// and the drag's picture, are the drag and drop part's.
@@ -426,8 +420,6 @@ impl Explorer {
             }
         })
     }
-
-    // ---- Delete -----------------------------------------------------------------------------------------
 
     /// Moves to the Recycle Bin (or deletes for good), then selects `next` like Explorer does. Windows asks first where
     /// Settings say so. Read-only places say so instead.

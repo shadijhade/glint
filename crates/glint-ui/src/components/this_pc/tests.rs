@@ -611,8 +611,6 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
     );
 }
 
-// ---- The instant search card ------------------------------------------------------------------------------------
-
 use crate::components::status_bar::index::{Index, IndexState, Source, Volume};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

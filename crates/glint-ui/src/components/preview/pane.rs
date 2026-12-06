@@ -498,8 +498,6 @@ impl Render for PreviewPane {
     }
 }
 
-// ---- Several items ----------------------------------------------------------------------------------------
-
 impl PreviewPane {
     fn many(&self, many: &Many, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let deck = self.deck(many, t, window.scale_factor(), cx);
@@ -645,8 +643,6 @@ impl PreviewPane {
                 )
         })
     }
-
-    // ---- Nothing selected -------------------------------------------------------------------------------
 
     /// The card about the folder shown.
     fn folder(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -831,8 +827,6 @@ fn zip(_window: &mut Window, cx: &mut App, paths: Vec<String>) {
         explorer.compress(paths, CompressFormat::Zip, None, cx).detach();
     });
 }
-
-// ---- The setting ------------------------------------------------------------------------------------------
 
 /// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,
 /// unless it shows a search) (`showPreviewPane && (path !== THIS_PC || find)`).

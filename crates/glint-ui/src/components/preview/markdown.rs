@@ -33,8 +33,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-// ---- Headings ---------------------------------------------------------------------------------------------
-
 /// A heading of the document: its anchor, and where its text is in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Heading {
@@ -167,8 +165,6 @@ pub fn headings(source: &str) -> Vec<Heading> {
         .collect()
 }
 
-// ---- Links ------------------------------------------------------------------------------------------------
-
 /// What following a link does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkAction {
@@ -212,8 +208,6 @@ pub fn link_action(href: &str, folder: &str, root: &str, headings: &[Heading]) -
         None => LinkAction::None,
     }
 }
-
-// ---- Pictures ---------------------------------------------------------------------------------------------
 
 /// A transparent 1 x 1 picture: what a picture the preview doesn't load shows as, so nothing is fetched.
 const BLANK_PNG: &str =
@@ -314,8 +308,6 @@ fn image_source(folder: String, root: String) -> impl Fn(&SharedUri) -> ImageSou
     let written: Mutex<HashMap<String, Arc<Image>>> = Mutex::new(HashMap::new());
     move |uri| picture_source(uri.as_ref(), &folder, &root, &written)
 }
-
-// ---- The previewer ----------------------------------------------------------------------------------------
 
 /// What the previewer is showing.
 enum Load {
@@ -796,8 +788,6 @@ mod tests {
         });
     }
 
-    // ---- Each block reads in its own direction ----------------------------------------------------------------
-
     /// Where a document's text is drawn. The whole text is highlighted (the `TextView` paints a highlight under
     /// the glyphs it lays out, so its boxes are the glyphs' own, row by row, aligned as they are painted), and
     /// the list markers and code are underlined by the document's style.
@@ -1153,8 +1143,6 @@ mod tests {
             testing::set_rtl(false);
         }
     }
-
-    // ---- Diagrams and math are source ---------------------------------------------------------------------------
 
     #[gpui_kit::test]
     fn dot_and_math_blocks_stay_the_text_they_are(cx: &mut TestAppContext) {

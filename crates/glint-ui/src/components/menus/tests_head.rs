@@ -20,8 +20,6 @@ fn extract() -> Run {
     })
 }
 
-// ---- The head and the rows after it --------------------------------------------------------------------
-
 #[test]
 fn a_dressed_menu_has_its_head_then_its_strip_and_keeps_its_own_rows_in_order() {
     let _guard = english();
@@ -47,8 +45,6 @@ fn an_extra_row_comes_after_the_rows_the_menu_leads_with() {
         ["<tag.dat>", "Open", "Import marks…", "-", "Extract here"]
     );
 }
-
-// ---- head_of --------------------------------------------------------------------------------------------
 
 fn line(head: &Head) -> String {
     head.line.to_string()
@@ -574,8 +570,6 @@ fn a_folders_own_head_has_its_name_and_its_item_count() {
     assert_eq!(line(&folder_head("P".into(), None)), "");
     let _ = find(&[], "x");
 }
-
-// ---- A marks file's own row ------------------------------------------------------------------------------
 
 #[test]
 fn a_marks_file_is_known_by_its_name_alone() {

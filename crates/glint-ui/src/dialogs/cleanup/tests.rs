@@ -59,8 +59,6 @@ fn junk_scan() -> Scan {
     ])
 }
 
-// ---- The fake source ---------------------------------------------------------------------------
-
 #[derive(Clone)]
 enum Answer {
     Found(Scan),
@@ -136,8 +134,6 @@ fn source(fake: &Arc<Fake>) -> Source {
     }
 }
 
-// ---- Driving the dialog --------------------------------------------------------------------------
-
 fn checked(cx: &mut VisualTestContext, label: &str) -> Option<bool> {
     cx.update(|window, cx| {
         window.render_frame(cx);
@@ -199,8 +195,6 @@ fn with_explorer(cx: &mut VisualTestContext, disk: &FakeDisk) {
     let source_of_disk = disk.source();
     cx.update(|_, cx| explorer::init_with(cx, source_of_disk));
 }
-
-// ---- The pure pieces -------------------------------------------------------------------------------
 
 #[test]
 fn the_sections_list_every_kind_once() {
@@ -376,8 +370,6 @@ fn the_badge_says_it_the_way_each_kind_does() {
         format!("No files of {} or more here", format_size(GB))
     );
 }
-
-// ---- The dialog -------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn junk_is_found_in_the_background_and_listed_in_labelled_groups(cx: &mut TestAppContext) {

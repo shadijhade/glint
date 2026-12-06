@@ -17,8 +17,6 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-// ---- The dialog -----------------------------------------------------------------------------------------
-
 /// A preview row's height in rems; the list is uniform so it scrolls cheaply.
 const ROW_REMS: f32 = 8. * 0.25;
 const ROW: Rems = gpui_kit::rems(ROW_REMS);

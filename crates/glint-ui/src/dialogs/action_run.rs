@@ -34,8 +34,6 @@ pub fn no_core<T: Send + 'static>() -> Fut<T> {
     Box::pin(async { Err("Glint's core isn't running".to_string()) })
 }
 
-// ---- Small pieces ---------------------------------------------------------------------------------------
-
 /// One choice of a [`choices`] group.
 pub struct Choice<T> {
     pub value: T,
@@ -194,8 +192,6 @@ pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
         }))
 }
 
-// ---- Undo ---------------------------------------------------------------------------------------------
-
 /// The undo step a run's report left in the explorer.
 struct UndoSteps {
     explorer: Entity<explorer::Explorer>,
@@ -273,8 +269,6 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
     })
     .detach();
 }
-
-// ---- Tools --------------------------------------------------------------------------------------------------
 
 /// The tools model the install cards read (`None` without core, which never happens in the app). It looks for
 /// every tool as it is made.

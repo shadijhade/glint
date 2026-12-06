@@ -7,7 +7,6 @@
 //! - [`Unlocks::count`] of [`unlocks`], and its [`Unlocked`] event.
 //! - [`Backend::unlock`] (glint-core `archive_unlock`).
 //!
-//! **How it is wired.**
 //! - `Notice::ArchivePassword { path, tab, select, .. }` (the explorer asks for an archive's password): call
 //!   `dialogs::password::ask_for_notice(window, cx, path, tab, select)`. When the password opens the archive, it
 //!   navigates to `path` again in `tab`, selecting `select`.
@@ -50,8 +49,6 @@ impl Backend for CoreBackend {
     }
 }
 
-// ---- What the app shares: the unlock count ----------------------------------------------------------------
-
 /// Said by [`unlocks`] when a password opened something: what failed for want of one is read again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unlocked;
@@ -89,8 +86,6 @@ pub fn unlocks(cx: &mut App) -> Entity<Unlocks> {
     init_with(cx, Arc::new(CoreBackend));
     cx.global::<SharedUnlocks>().0.clone()
 }
-
-// ---- The form ---------------------------------------------------------------------------------------------
 
 /// What runs once a password opened what it was for.
 type OnUnlocked = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -230,8 +225,6 @@ impl Render for PasswordForm {
     }
 }
 
-// ---- The password of an archive, asked for -------------------------------------------------------------
-
 /// "“name” is password-protected": a form for `path`, then `retry` once it opens (`PasswordDialog`).
 pub struct PasswordDialog {
     title: SharedString,
@@ -319,8 +312,6 @@ pub fn ask_for_notice(
         }
     });
 }
-
-// ---- Compress with a password -----------------------------------------------------------------------------
 
 /// What the archive is: AES-256 in a zip (its file names show) or a 7z (its file names are encrypted too).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -511,8 +502,6 @@ pub fn ask_compress_password(
     super::show(window, cx, title, px(384.), view);
     input.update(cx, |input, cx| input.focus(window, cx));
 }
-
-// ---- Tests -------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

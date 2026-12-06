@@ -1579,8 +1579,6 @@ fn the_icons_the_sidebar_draws_are_in_the_embedded_assets(_cx: &mut TestAppConte
     }
 }
 
-// ---- Workspaces ---------------------------------------------------------------------------------------
-
 mod workspace_tests {
     use super::*;
     use crate::components::sidebar::workspaces;
@@ -1888,8 +1886,6 @@ fn a_drive_without_a_known_size_keeps_the_bars_place_so_rows_do_not_jump(cx: &mu
         "the same row height with and without a size"
     );
 }
-
-// ---- Compact: tiles, dots, chips and sections that fold ---------------------------------------------------------
 
 impl World {
     /// Quick access as tiles (the app's default) or as a list (this file's).

@@ -280,8 +280,6 @@ fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext)
     }
 }
 
-// ---- About: updates ----------------------------------------------------------------------------------
-
 /// The update model of `updater`'s tests, shared with the Settings that was already open.
 fn with_updates(
     cx: &mut VisualTestContext,

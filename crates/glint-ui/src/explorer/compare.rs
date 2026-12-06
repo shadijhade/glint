@@ -16,16 +16,16 @@
 //! thousand), so the first frame after a folder opens already has its marks; more than that are compared on a
 //! background thread and the marks arrive when it is done. A newer refresh makes an older answer stale.
 //!
-//! **When there is no comparison**: not in two panes; the flag off; the pane shows a search, or something that is not a
+//! When there is no comparison: not in two panes; the flag off; the pane shows a search, or something that is not a
 //! folder, or the other pane has no listing; both panes show the same folder.
 //!
-//! **Diff only** is a filter of the rows ([`RowDiffs`] in the [`RowSpec`](super::rows::RowSpec)): the pane's rows leave
+//! Diff only is a filter of the rows ([`RowDiffs`] in the [`RowSpec`](super::rows::RowSpec)): the pane's rows leave
 //! out the items that are the same, after the hidden items (so the hidden count is the same) and before the box's
 //! text. When it leaves nothing, `Tab::rows` is empty and the views say "No differences in this pane".
 //!
 //! # Compared deeper
 //!
-//! With **Subfolders** or **Contents** on in the compare bar's options, the left pane asks glint-core to compare the
+//! With Subfolders or Contents on in the compare bar's options, the left pane asks glint-core to compare the
 //! two folders all the way down ([`glint_core::compare::compare_folders`]), on core's threads. Its answer
 //! ([`DeepAnswer`]) says how each top-level item compares (a folder is "different" when anything inside differs) and
 //! what Sync copies each way, into the folder each goes in. The rows' statuses then come from it (an item it knows is
@@ -35,7 +35,7 @@
 //!   it can write to, and one of the two options is on. Whatever the left pane's listing, the right pane's listing,
 //!   the options, Show hidden items or the exclusions change, it is asked again; a newer ask stops the older one in
 //!   core (`cancel_compare`), and so does turning it off or leaving compare panes.
-//! - **The last answer stays** while it is worked out again for the same folders and options, so the marks don't
+//! - The last answer stays while it is worked out again for the same folders and options, so the marks don't
 //!   flicker; another pair of folders or other options clears it at once.
 //! - An error is kept for the bar to say ("Couldn't compare deeper: ..."), but a cancel is not one.
 //! - Core is reached through [`DeepCore`], which tests replace.
@@ -518,8 +518,6 @@ impl Job {
         )
     }
 }
-
-// ---- Compared deeper ------------------------------------------------------------------------------------------
 
 /// What the deeper comparison is asked: the arguments of `compare_folders`.
 #[derive(Clone, Debug, PartialEq)]

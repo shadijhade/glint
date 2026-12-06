@@ -62,8 +62,6 @@ const ROW: Rems = rems(1.375);
 /// How much of a delimited file is sampled.
 pub const TABLE_BYTES: usize = 256 * 1024;
 
-// ---- Where the data comes from -------------------------------------------------------------------------------
-
 /// What a jq query gave: the values (a filter can give several, a file's documents are its values), whether it
 /// stopped at the caps, the error it ended with (after the values before it), and how long it took in ms.
 #[derive(Clone, Debug, PartialEq)]
@@ -164,8 +162,6 @@ pub fn core_data_source() -> DataSource {
     }
 }
 
-// ---- Which preview a file gets -------------------------------------------------------------------------------
-
 /// How a data file is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataKind {
@@ -182,8 +178,6 @@ pub fn data_kind(path: &str) -> Option<DataKind> {
     }
     matches!(super::text::ext_of(path).as_str(), "csv" | "tsv" | "jsonl" | "ndjson").then_some(DataKind::Table)
 }
-
-// ---- The tree's rows -----------------------------------------------------------------------------------------
 
 /// What kind of leaf a value is, for its color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -408,8 +402,6 @@ fn elapsed_text(ms: f64) -> String {
         format!("{}", ms.round())
     }
 }
-
-// ---- The tree ------------------------------------------------------------------------------------------------
 
 /// What the last query gave.
 enum Answer {
@@ -1232,8 +1224,6 @@ impl Focusable for DataTree {
         self.focus.clone()
     }
 }
-
-// ---- The previewer the frame builds ---------------------------------------------------------------------------
 
 /// What the previewer holds.
 enum Shown {

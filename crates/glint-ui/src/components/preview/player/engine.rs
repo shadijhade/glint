@@ -105,8 +105,6 @@ pub struct Opened {
     pub events: async_channel::Receiver<Event>,
 }
 
-// ---- Numbers ---------------------------------------------------------------------------------------------
-
 /// The speeds the speed button goes through (Chromium's own menu, less 0.25 and 1.75).
 pub const SPEEDS: [f64; 6] = [0.5, 0.75, 1., 1.25, 1.5, 2.];
 

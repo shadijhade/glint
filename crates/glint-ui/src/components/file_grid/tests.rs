@@ -673,8 +673,6 @@ fn the_arabic_interface_mirrors_the_tiles_and_the_arrow_keys(cx: &mut TestAppCon
     testing::set_rtl(false);
 }
 
-// ---- Follow-ups: focus, marquee, drops, the menu key, SVG tiles --------------------------------------
-
 #[gpui_kit::test]
 fn ctrl_arrows_move_the_cursor_only_and_a_press_on_a_multi_selection_moves_it_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1310,8 +1308,6 @@ fn every_icon_the_grid_draws_is_in_the_embedded_assets() {
     }
 }
 
-// ---- Scrubbing video tiles ---------------------------------------------------------------------------------
-
 mod scrubbing {
     use super::*;
     use crate::components::preview::player::PlayerSources;
@@ -1661,8 +1657,6 @@ fn a_tiles_spot_is_where_the_tile_is_drawn(cx: &mut TestAppContext) {
     // What the grid doesn't show has no spot.
     assert_eq!(env.visual.update(|_, cx| grid.read(cx).spot_of("C:\\x\\nothing")), None);
 }
-
-// ---- A label's pill and a comment's note ---------------------------------------------------------------------
 
 mod marked_tiles {
     use super::*;

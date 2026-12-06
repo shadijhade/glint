@@ -181,8 +181,6 @@ fn inside_plan(query: &str, scope: &str, wider: &Wider) -> (Inside, bool) {
 }
 
 impl Explorer {
-    // ---- Instant search ----------------------------------------------------------------------------------
-
     /// Where instant search stood when last read, if it has been ([`Explorer::refresh_search_index`]).
     pub fn search_index(&self) -> Option<&SearchIndex> {
         self.searching.index.as_ref().map(|(index, _)| index)
@@ -231,8 +229,6 @@ impl Explorer {
     pub(super) fn indexed(&self, path: &str) -> bool {
         self.search_index().is_some_and(|index| index.indexed(path))
     }
-
-    // ---- Searching as you type -------------------------------------------------------------------------
 
     /// Whether a search for `query` from `path` is the index's alone, answered in milliseconds, so it can run as it's
     /// typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for Enter,
@@ -292,8 +288,6 @@ impl Explorer {
             }
         })
     }
-
-    // ---- Running a search ---------------------------------------------------------------------------------
 
     /// Searches the open folder and its subfolders (or every drive, from This PC) by name or path: the index, else fd.
     /// An empty query leaves the results for the folder ([`Explorer::clear_find`]). The tab shows the results as they
@@ -450,8 +444,6 @@ impl Explorer {
         self.run_find(&query, &wider, cx)
     }
 
-    // ---- The flat view ------------------------------------------------------------------------------------
-
     /// Whether the tab shows the flat view.
     pub fn is_flat(&self, tab: TabId) -> bool {
         self.tabs
@@ -517,8 +509,6 @@ impl Explorer {
             }
         })
     }
-
-    // ---- What the stream says ----------------------------------------------------------------------------
 
     /// A search could not start or failed outright: its error shows, with nothing found.
     fn find_failed(&mut self, tab: TabId, id: u64, message: String, cx: &mut Context<Self>) {
@@ -701,8 +691,6 @@ impl Explorer {
         })
         .detach();
     }
-
-    // ---- Ending a search ---------------------------------------------------------------------------------
 
     /// Stops reading a tab's search, and tells the source to end it if it was running. The tab's run isn't
     /// touched: the caller says what becomes of it.

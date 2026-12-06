@@ -20,8 +20,6 @@ const HOME: &str = "C:\\Users\\me";
 const DOWNLOADS: &str = "C:\\Users\\me\\Downloads";
 const DOCUMENTS: &str = "C:\\Users\\me\\Documents";
 
-// ---- Plain data --------------------------------------------------------------------------------------
-
 fn inputs() -> Inputs {
     Inputs {
         path: HOME.into(),
@@ -364,8 +362,6 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
-
-// ---- In a window -------------------------------------------------------------------------------------
 
 /// The window's content: records the actions that reach it.
 struct Host {

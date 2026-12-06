@@ -12,8 +12,6 @@ use glint_model::entries::attr;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 
-// ---- Fakes -------------------------------------------------------------------------------------------------
-
 /// One call of the fake probe.
 struct Call {
     paths: Vec<String>,
@@ -151,8 +149,6 @@ impl Render for Blank {
         div()
     }
 }
-
-// ---- Looking ----------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_look_at_a_file_asks_once_on_the_quiet_lane_and_a_second_quiet_look_asks_nothing(cx: &mut TestAppContext) {
@@ -608,8 +604,6 @@ fn the_entity_works_without_an_explorer_and_is_absent_before_init(cx: &mut TestA
     cx.run_until_parked();
 }
 
-// ---- The selection ----------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -649,8 +643,6 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     cx.run_until_parked();
     assert_eq!(fake.asked(), 1, "three hundred selected: nothing is asked");
 }
-
-// ---- The cache --------------------------------------------------------------------------------------------
 
 #[test]
 fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
@@ -755,8 +747,6 @@ fn forgetting_a_path_makes_it_askable_again(cx: &mut TestAppContext) {
     assert_eq!(fake.asked(), 2);
 }
 
-// ---- The pulse --------------------------------------------------------------------------------------------
-
 fn secs(n: &[u64]) -> Vec<Duration> {
     n.iter().map(|s| Duration::from_secs(*s)).collect()
 }
@@ -839,8 +829,6 @@ fn a_change_in_the_shown_folder_tells_the_views_and_one_elsewhere_does_not(cx: &
     cx.run_until_parked();
     assert!(heard.get() > before, "told again when the changes should have stopped");
 }
-
-// ---- The clipboard ----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestAppContext) {
@@ -1090,8 +1078,6 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
         Some(Clip::Files { names, .. }) if names == vec!["تقرير الربع 1.pdf".to_string()]
     ));
 }
-
-// ---- The pointer resting on a row or a tile ----------------------------------------------------------------
 
 #[gpui_kit::test]
 fn resting_on_an_item_asks_about_it_after_a_moment_and_leaving_sooner_asks_nothing(cx: &mut TestAppContext) {

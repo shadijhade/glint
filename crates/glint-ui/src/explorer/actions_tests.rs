@@ -93,8 +93,6 @@ impl Harness {
     }
 }
 
-// ---- Opening ------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_file_on_disk_opens_with_its_app_and_a_shortcut_to_a_folder_opens_that_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -171,8 +169,6 @@ fn open_in_new_window_asks_for_a_window_on_a_folder_and_a_place_that_is_not_one_
         ]
     );
 }
-
-// ---- Showing ---------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn open_file_location_opens_the_folder_the_item_is_in_with_it_selected(cx: &mut TestAppContext) {
@@ -259,8 +255,6 @@ fn rename_items_in_this_folder_says_when_the_folder_is_read_only(cx: &mut TestAp
     assert_eq!(h.notices(), [Notice::ReadOnly]);
     assert!(!h.events().iter().any(|e| matches!(e, ExplorerEvent::BatchRename(_))));
 }
-
-// ---- Pictures and cloud files -------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_picture_becomes_the_desktop_background_or_the_reason_it_could_not_is_told(cx: &mut TestAppContext) {
@@ -385,5 +379,3 @@ fn cloud_pins_are_set_told_and_read_again_and_each_failure_has_its_own_words(cx:
         "a failure changed nothing, so nothing is read again"
     );
 }
-
-// ---- Remotes in File Explorer, on demand --------------------------------------------------------------------

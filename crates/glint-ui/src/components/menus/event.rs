@@ -32,20 +32,17 @@ pub enum CloudPin {
 /// What a menu asked the window to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuEvent {
-    // ---- Covering the window ----
     /// A menu is now on screen over part of the window. A native preview in an owned pop-up draws above GPUI,
     /// so the window hides it now (`platform::preview_host::hide(claimant)`).
     Shown,
     /// The menu was closed, chosen from or not: the window shows the preview again (`preview_host::reveal`).
     Closed,
 
-    // ---- The Recycle Bin ----
     /// "Restore": these entries go back where they were deleted from.
     Restore { paths: Vec<String> },
     /// "Empty the Recycle Bin"; the window confirms.
     EmptyRecycleBin,
 
-    // ---- Opening and showing ----
     /// "Paste into folder" / "Paste" on a folder that isn't the one shown (`paste(folder)`).
     PasteInto { folder: String },
     /// "Paste with the copy queue".
@@ -95,13 +92,11 @@ pub enum MenuEvent {
     /// "Search here" on a folder: it opens, with the search box ready (names, and inside the files).
     SearchText { folder: String },
 
-    // ---- The other pane, comparing ----
     /// "Copy to the other pane" / "Move to the other pane".
     CopyToOtherPane { paths: Vec<String>, moving: bool },
     /// "Compare…" two files: left then right as the panes have them.
     Compare { left: String, right: String },
 
-    // ---- Tags ----
     /// "Edit tags…".
     EditTags { paths: Vec<String> },
     /// One of the labels' dots pressed, or none.
@@ -119,7 +114,6 @@ pub enum MenuEvent {
     /// "Export marks…": everything marked below this folder.
     ExportMarks { folder: String },
 
-    // ---- Making and changing files ----
     /// "Folder sizes".
     FolderSizes,
     /// "New > Text document".
@@ -151,7 +145,6 @@ pub enum MenuEvent {
     /// "Always keep on this device" / "Free up space".
     CloudPin { paths: Vec<String>, state: CloudPin },
 
-    // ---- Inspecting ----
     /// "File X-Ray".
     XRay { path: String },
     /// "Check files in this folder": every file the checksum file at `path` lists, checked in the background.
@@ -163,19 +156,16 @@ pub enum MenuEvent {
     /// "Moved and deleted here".
     History { folder: String },
 
-    // ---- Cleaning up and sharing ----
     /// "Clean up…".
     Cleanup { folder: String },
     /// "Share…": Windows' own Share flyout, for these files.
     Share { paths: Vec<String> },
 
-    // ---- Connections ----
     /// "Edit the connection…".
     EditConnection { id: String },
     /// "Remove the connection…".
     RemoveConnection { id: String },
 
-    // ---- What Glint knows ----
     /// "Unblock": takes Windows' "downloaded" mark off these files.
     Unblock { paths: Vec<String> },
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.

@@ -11,8 +11,6 @@ use glint_model::store::{MatchOptions, SearchOptions};
 use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
 
-// ---- The rules ------------------------------------------------------------------------------------------
-
 /// What the case option does to the new name (`CaseMode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum CaseMode {
@@ -202,8 +200,6 @@ pub(super) fn token_help(token: &str) -> SharedString {
         _ => SharedString::default(),
     }
 }
-
-// ---- Working out the new names --------------------------------------------------------------------------
 
 /// Why a new name can't be used: the name itself, or one of the two collisions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

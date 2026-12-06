@@ -18,8 +18,6 @@ use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 
-// ---- The dialog ------------------------------------------------------------------------------------------------
-
 /// A line of the results is this tall (a picture's thumbnail fits).
 const ROW: Rems = gpui_kit::rems(3.);
 /// A thumbnail's square, CSS pixels.
@@ -405,8 +403,6 @@ impl CleanupDialog {
             window.drop_image(freed).ok();
         }
     }
-
-    // ---- Drawing the parts -----------------------------------------------------------------------------
 
     /// The path, the badge for what was found, and Refresh.
     fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
@@ -1174,8 +1170,6 @@ impl Render for CleanupDialog {
             )
     }
 }
-
-// ---- Opening it ------------------------------------------------------------------------------------------
 
 /// Opens Clean up for the folder `root` on the kind picked last: what can go to free space below it
 /// (for `MenuEvent::Cleanup`). Nothing opens for no folder.

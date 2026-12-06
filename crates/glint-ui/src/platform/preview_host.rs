@@ -4,20 +4,20 @@
 //!
 //! A handler's window can't be a child of GPUI's: GPUI's window is a DirectComposition window
 //! (`WS_EX_NOREDIRECTIONBITMAP`), and GDI-drawn handlers (Windows' text previewer, Office's) are invisible as its child
-//! windows. So every handler is hosted in an **owned, never-activated pop-up** kept over the pane's rectangle in screen
+//! windows. So every handler is hosted in an owned, never-activated pop-up kept over the pane's rectangle in screen
 //! coordinates. The pop-up follows the GPUI window (a window subclass sees it move, resize, minimize, restore, change
 //! DPI) and is hidden while something covers the pane (menus, dialogs, the palette: [`hide`] and [`reveal`]).
 //!
 //! Like File Explorer, it keeps away from files downloaded from the internet (previewing one can leak
 //! credentials), and from everything when Glint runs as administrator.
 //!
-//! **Threads.** Everything here is for the UI thread. The COM calls into a handler pump messages while they wait, so
+//! Everything here is for the UI thread. The COM calls into a handler pump messages while they wait, so
 //! they never run inside a GPUI callback: [`show`] and friends record what is wanted and post a job
 //! (`core_bridge::post_to_ui`), which does the work from the message pump. A call into a handler that hangs is
 //! cancelled by a watchdog thread after 15 seconds, and that handler isn't used again this session: the watchdog is
 //! what keeps a hung handler from freezing input for good.
 //!
-//! **Wiring.** Call [`init`] once at start-up on the UI thread (it registers core's release hook, so a
+//! Call [`init`] once at start-up on the UI thread (it registers core's release hook, so a
 //! file a handler holds is let go before core renames, moves or recycles it). A view then calls
 //! [`show`] with the `Window`, the pane's bounds in logical pixels and the path, keeps the pane's bounds
 //! current with [`set_rect`], covers it with [`hide`] and [`reveal`], and ends with [`unload`].
@@ -72,8 +72,6 @@ const HUNG: Duration = Duration::from_secs(15);
 /// HTML and mail previewers run a browser engine on the file, which would load what a page or a message links to:
 /// Glint's own preview shows the HTML types, and mail is text.
 const SKIPPED: [&str; 7] = ["htm", "html", "xhtml", "mht", "mhtml", "eml", "svg"];
-
-// ---- The public face ------------------------------------------------------------------------------
 
 /// What happened to a preview, sent on the channel [`show`] returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -261,8 +259,6 @@ fn release(paths: &[String]) {
     // A handler that hangs on Unload mustn't hold up the file operation for long.
     let _ = wait.recv_timeout(Duration::from_secs(3));
 }
-
-// ---- State (UI thread only) -----------------------------------------------------------------------
 
 /// A rectangle in the window's client area in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -459,8 +455,6 @@ fn broken<T>(result: &WinResult<T>) -> bool {
         .is_err_and(|e| e.code() == RPC_E_CALL_CANCELED || e.code() == RPC_E_DISCONNECTED)
 }
 
-// ---- Finding the handler --------------------------------------------------------------------------
-
 /// The preview handler for files like `path`: by extension, `ProgID`, `SystemFileAssociations` and perceived
 /// type, as File Explorer looks it up.
 fn handler_for(path: &str) -> Option<GUID> {
@@ -489,8 +483,6 @@ fn handler_for(path: &str) -> Option<GUID> {
     GUID::try_from(text.trim_matches(['{', '}'])).ok()
 }
 
-// ---- Handler site ---------------------------------------------------------------------------------
-
 /// The host's side of the conversation: no accelerators of its own, no keys taken back.
 #[expect(
     clippy::inline_always,
@@ -513,8 +505,6 @@ impl IPreviewHandlerFrame_Impl for Frame_Impl {
         Err(S_FALSE.into())
     }
 }
-
-// ---- The pop-up -----------------------------------------------------------------------------------
 
 /// Registers the pop-up's window class. Registering twice fails harmlessly.
 ///
@@ -694,8 +684,6 @@ fn apply() {
     }
 }
 
-// ---- Following the window -------------------------------------------------------------------------
-
 /// Subclasses the GPUI window (once) so the pop-up follows it.
 fn install_subclass(owner: HWND) {
     let first = SUBCLASSED.with(|s| s.borrow_mut().insert(owner.0 as isize));
@@ -763,8 +751,6 @@ fn serialized_close_now(owner: HWND) {
         let _ = shown.reply.try_send(Event::Released);
     }
 }
-
-// ---- The jobs -------------------------------------------------------------------------------------
 
 fn open_job(
     generation: u64,

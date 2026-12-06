@@ -387,8 +387,6 @@ fn arabic_names_and_the_mirrored_layout_render_and_title_the_dialog(cx: &mut Tes
     testing::set_rtl(false);
 }
 
-// ---- Suggestions as you type ----------------------------------------------------------------------------------
-
 fn known(list: &[(&str, u64)]) -> Known {
     list.iter().map(|(tag, n)| ((*tag).to_string(), *n)).collect()
 }
@@ -593,8 +591,6 @@ fn the_labels_glint_starts_with_are_the_color_tags() {
     let tags: Vec<(String, u32)> = COLOR_TAGS.iter().map(|(name, hex)| (name.to_string(), *hex)).collect();
     assert_eq!(labels, tags);
 }
-
-// ---- Marks: the hub's set_marks, on a backend that knows them ------------------------------------------------
 
 use crate::explorer::fake::{FakeDisk, folder};
 use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};

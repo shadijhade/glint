@@ -6,12 +6,12 @@
 //! keyboard is on in the active tab, else the first selected; it follows that, so moving through the list moves the
 //! preview.
 //!
-//! **Keys** (context "QuickLook", in `actions::BINDINGS`): Space and Escape close it; the arrows move to the
+//! Keys (context "QuickLook", in `actions::BINDINGS`): Space and Escape close it; the arrows move to the
 //! next or previous item of the list (`explorer.select_only`: the list underneath moves with it); Page Down
 //! and Page Up scroll the preview. The dialog's own box has the focus, so a previewer's text box never takes the
 //! arrows.
 //!
-//! **The explorer's flag.** `Explorer::quick_look` says Quick Look is open; the model clears it when the tab changes.
+//! `Explorer::quick_look` says Quick Look is open; the model clears it when the tab changes.
 //! Opening here sets it, and the view clears it when it goes. The workspace calls [`sync`] after explorer changes,
 //! which opens Quick Look when the model set the flag itself (Enter on a Recycle Bin item looks at it) and closes it
 //! when the model cleared it.
@@ -240,8 +240,6 @@ impl Render for QuickLook {
             .child(self.view.clone())
     }
 }
-
-// ---- Opening it ---------------------------------------------------------------------------------------------
 
 /// Whether Quick Look is showing.
 pub fn is_open(window: &mut Window, cx: &mut App) -> bool {

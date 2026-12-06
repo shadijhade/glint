@@ -7,7 +7,7 @@
 //! - [`CantPlay`], [`CantPlayEvent::Ready`]: the copy that plays.
 //! - [`Backend`] (a fake in the tests): the playable copy, and cancel.
 //!
-//! **How the preview pane uses it.** When the player says a local video failed: `let card =
+//! When the player says a local video failed: `let card =
 //! media_tools::cant_play(cx, path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that
 //! path.
 
@@ -19,8 +19,6 @@ use std::sync::Arc;
 
 /// A video this big waits for a click before a playable copy is made (`512 * 1024 * 1024`).
 const AUTOMATIC_BELOW: u64 = 512 * 1024 * 1024;
-
-// ---- What the view asks of the PC -----------------------------------------------------------------------------
 
 /// The calls into glint-core for the playable copy. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
@@ -81,8 +79,6 @@ fn backend_of(cx: &App) -> Arc<dyn Backend> {
         None => Arc::new(Unavailable),
     }
 }
-
-// ---- A copy that plays --------------------------------------------------------------------------------------
 
 /// What the card tells the preview pane.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -309,8 +305,6 @@ pub fn cant_play(cx: &mut App, path: String, size: u64) -> Entity<CantPlay> {
     cx.new(|cx| CantPlay::new(path, size, backend, cx))
 }
 
-// ---- Tests ----------------------------------------------------------------------------------------------------
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,8 +404,6 @@ mod tests {
         let path = IconName::Film.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
-
-    // ---- A copy that plays ----
 
     fn card(cx: &mut TestAppContext, fake: &Arc<Fake>, size: u64) -> (VisualTestContext, Entity<CantPlay>) {
         cx.update(testing::init);

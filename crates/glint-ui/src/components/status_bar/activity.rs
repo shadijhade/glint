@@ -2,7 +2,7 @@
 //! folder right now (name, where in the folder, the size as it grows, how long since the last write), newest
 //! first, and the switch for Freeze order (`explorer/freeze.rs`).
 //!
-//! **Built on what already knows the folder is changing.** Nothing here watches the disk: "Changing now" is
+//! Built on what already knows the folder is changing. Nothing here watches the disk: "Changing now" is
 //! Aware's pulse of the folder watcher's notices, and the listing the explorer re-reads on each of them says
 //! which files were written lately (their date is within the last seconds). The popover reads that listing while
 //! it is open, and asks Windows for the few files' real size and date a few times a second, since a file being

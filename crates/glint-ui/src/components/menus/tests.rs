@@ -12,8 +12,6 @@ use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-// ---- Reading a menu --------------------------------------------------------------------------------------
-
 /// A menu as one line per node: items by label, submenus as `label>`, the strip as `[a|b]`, the labels' dots as
 /// `(Red|Blue)`, a line as `-`.
 pub(super) fn labels(nodes: &[Node]) -> Vec<String> {
@@ -664,8 +662,6 @@ fn windows_own_menu_fits_files_on_disk_in_one_folder() {
     assert!(!shell_menu_fits(&[with_attrs(text("a.txt"), attr::RECYCLED)]));
 }
 
-// ---- The folder menu -------------------------------------------------------------------------------------
-
 fn shown_folder() -> FolderCtx {
     FolderCtx {
         view: Some(FolderView::default()),
@@ -1080,8 +1076,6 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
-
-// ---- In a window -----------------------------------------------------------------------------------------
 
 /// The window: a list that has the keyboard and records the commands dispatched to it, and the host drawn
 /// after it.

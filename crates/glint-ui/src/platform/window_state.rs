@@ -1,22 +1,22 @@
 //! Window placement restore, the taskbar's Jump List and thumbnail toolbar.
 //!
-//! - **Placement.** The main window comes back where it was: size, place and whether it was maximized are kept in
+//! - The main window comes back where it was: size, place and whether it was maximized are kept in
 //!   `window.json` in Glint's local data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`; versions before 0.10 wrote
 //!   the same file, so a saved place carries over) when the window closes or goes to the tray, and put back before it
 //!   first shows. The first time, a window too big for its screen is made to fit. [`on_screen`] checks the place
 //!   against the monitors that are there and moves it onto one.
-//! - **Jump List.** The taskbar button's tasks (This PC, Quick search, the Recycle Bin) and its Folders category
+//! - Jump List. The taskbar button's tasks (This PC, Quick search, the Recycle Bin) and its Folders category
 //!   (pinned, then most used); the taskbar progress bar; and Back, Forward and
 //!   Up under the button's preview.
-//! - **Snap layouts.** A GPUI window answers `WM_NCHITTEST` itself: any element marked
+//! - Snap layouts. A GPUI window answers `WM_NCHITTEST` itself: any element marked
 //!   `window_control_area(WindowControlArea::Max)` (the kit's title bar buttons are) returns HTMAXBUTTON, so Windows
 //!   offers the layouts, and GPUI draws the hover and press states and maximizes.
 //!
-//! - **Secondary windows** (`platform::secondary`) keep none of this: [`restore_hwnd`], [`save_hwnd`], the Jump
+//! - Secondary windows (`platform::secondary`) keep none of this: [`restore_hwnd`], [`save_hwnd`], the Jump
 //!   List and the thumbnail buttons do nothing in one, and [`place_secondary`] puts the window where its command
 //!   line says (or centres it) instead of where the main window was.
 //!
-//! **What start-up and the workspace call** (all on the UI thread unless said):
+//! What start-up and the workspace call (all on the UI thread unless said):
 //!
 //! | When | Call |
 //! |---|---|
@@ -32,8 +32,6 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
-
-// ---- Placement: pure parts --------------------------------------------------------------------------
 
 /// The window's place when it isn't maximized or minimized (Windows' own "normal position", in workspace coordinates,
 /// which only Get/SetWindowPlacement read), and whether it was maximized. This is the shape of `window.json`; versions
@@ -238,8 +236,6 @@ static FILE: OnceLock<PathBuf> = OnceLock::new();
 /// The window was maximized when it was put away: it is again as it first shows.
 static MAXIMIZE: AtomicBool = AtomicBool::new(false);
 
-// ---- Placement: the window ---------------------------------------------------------------------------
-
 /// [`restore_window`] for a bare handle.
 pub fn restore_hwnd(hwnd: windows::Win32::Foundation::HWND, data: &Path) {
     // A secondary window isn't put where the main window was.
@@ -273,8 +269,6 @@ pub fn save_hwnd(hwnd: windows::Win32::Foundation::HWND) {
         store(file, &placement);
     }
 }
-
-// ---- Jump list: pure parts ---------------------------------------------------------------------------
 
 /// The most folders the list shows (Windows may allow fewer: its own setting).
 const FOLDERS: usize = 10;
@@ -447,8 +441,6 @@ fn thumb_channel() -> &'static (async_channel::Sender<ThumbButton>, async_channe
 /// The most recent Jump List sync is remembered so two syncs don't run at once (the second waits).
 static SYNC: Mutex<()> = Mutex::new(());
 
-// ---- Jump list: Windows ------------------------------------------------------------------------------
-
 /// Rebuilds the taskbar button's Jump List: Tasks, then Folders (`pinned`, then `frequent`). Blocks (it runs
 /// on a fresh COM apartment), so call it from a background thread, or use [`sync_jump_list_in_background`].
 /// The most-used folders stay out when Windows is set not to show recently opened items.
@@ -529,8 +521,6 @@ mod imp {
 
     /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
     const MONITOR_PRIMARY: u32 = 1;
-
-    // ---- Placement ----
 
     fn current(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
         let mut placement = WINDOWPLACEMENT {
@@ -683,8 +673,6 @@ mod imp {
         })
     }
 
-    // ---- Registry (HKCU DWORDs) ----
-
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
         let key = CURRENT_USER.options().access(KEY_QUERY_VALUE.0).open(path).ok()?;
         if key.get_type(name).ok()? != Type::U32 {
@@ -737,11 +725,7 @@ mod imp {
         })
     }
 
-    // ---- The exe the list's entries start ----
-
     use glint_core::verbs::launch_exe;
-
-    // ---- Jump list ----
 
     const PKEY_TITLE: PROPERTYKEY = PROPERTYKEY {
         fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9),
@@ -856,8 +840,6 @@ mod imp {
         .map_err(|e| e.to_string())?
     }
 
-    // ---- Taskbar progress ----
-
     pub fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
         let Some(bar) = taskbar_list() else {
             return;
@@ -876,8 +858,6 @@ mod imp {
             }
         }
     }
-
-    // ---- Thumbnail toolbar ----
 
     /// The buttons' state, on the window's own (UI) thread.
     #[derive(Default)]

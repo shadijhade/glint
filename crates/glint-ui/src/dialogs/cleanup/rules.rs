@@ -15,8 +15,6 @@ use std::hash::Hash;
 use std::pin::Pin;
 use std::sync::Arc;
 
-// ---- Where the work is done ----------------------------------------------------------------------------
-
 /// A question to the PC, answered later.
 pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
@@ -86,8 +84,6 @@ pub fn core_source() -> Source {
         }),
     }
 }
-
-// ---- The kinds of look ------------------------------------------------------------------------------------
 
 /// What Clean up can look for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -206,8 +202,6 @@ impl Kind {
     }
 }
 
-// ---- Choosing quickly ----------------------------------------------------------------------------------------
-
 /// A quick way to choose: everything, or what has been left alone a while (`Helper`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Helper {
@@ -264,8 +258,6 @@ fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
         .map(|(ix, _)| ix)
         .collect()
 }
-
-// ---- Options and requests -----------------------------------------------------------------------------------
 
 /// Big files' sizes to pick from: 100 MB to 10 GB (`SIZES`).
 pub const SIZES: [u64; 5] = [
@@ -371,8 +363,6 @@ pub fn summary(kind: Kind, scan: &Scan) -> String {
     parts.retain(|part| !part.is_empty());
     parts.join(" · ")
 }
-
-// ---- Grouping what was found --------------------------------------------------------------------------------
 
 /// A file entry for an item, to ask what kind of file it is.
 pub(super) fn entry_of(kind: Kind, item: &Item) -> FileEntry {

@@ -40,8 +40,6 @@ use std::time::Instant;
 /// The fewest characters looked for inside files: one letter is in every file.
 const FEWEST_CHARACTERS: usize = 2;
 
-// ---- What is asked -----------------------------------------------------------------------------------------
-
 /// Which of core's searches answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InsideEngine {
@@ -146,8 +144,6 @@ pub fn inside_unasked(scope: &str) -> bool {
     can_search_inside(scope) && !is_root(scope)
 }
 
-// ---- What core sends -----------------------------------------------------------------------------------
-
 /// What core's search inside files said, and the search it belongs to.
 pub use glint_core::{SearchEvent, TextMatch as Match, TextSaid as Said};
 
@@ -189,8 +185,6 @@ pub fn hit_of(found: &Match) -> Hit {
         parts: text::segments(&rg),
     }
 }
-
-// ---- The search that runs ------------------------------------------------------------------------------------
 
 /// The content search that runs (core has one at a time).
 pub(super) struct InsideJob {

@@ -14,37 +14,37 @@
 //!
 //! # How a page gets on screen
 //!
-//! - **Windows' PDF objects live on a thread of their own** ([`work`]): the multithreaded apartment, where their
+//! - Windows' PDF objects live on a thread of their own ([`work`]): the multithreaded apartment, where their
 //!   async calls are waited for, as glint-core's thumbs.rs and ocr.rs read PDFs. The view talks to it through two
 //!   channels and never waits: `Request::Want` (the pages it wants drawn, nearest first, replacing the last list)
 //!   and `Reply`s (the document opened, the pages' sizes as they are read, a page drawn).
-//! - **The renderer is a trait** ([`PdfEngine`], [`Document`]) so tests use a fake; [`WindowsPdf`] is the real one.
-//! - **Pages are virtualized.** [`Layout`] knows every page's slot (the sizes are read in the background in
+//! - The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake; [`WindowsPdf`] is the real one.
+//! - Pages are virtualized. [`Layout`] knows every page's slot (the sizes are read in the background in
 //!   batches, the first page's size standing in until then), the view draws the pages that intersect the box, asks
 //!   for those within one box-height of it, and lets go of those more than two and a half box-heights away or
 //!   past the [`CACHE_BUDGET`] (the farthest first). A page stays drawn at its old resolution, stretched, until
 //!   the one for the new zoom arrives.
-//! - **Resolution.** A page is drawn at its size on screen times the window's scale (sharp at 125% and 150%), kept
+//! - A page is drawn at its size on screen times the window's scale (sharp at 125% and 150%), kept
 //!   under [`MAX_PAGE_PIXELS`]. NOTE: zoomed far past that (a poster at 400%) it is drawn softer than the screen
 //!   is; Windows can draw a part of a page, and tiling the visible part is the way to fix it.
-//! - **The scroll is the view's own** (the `Scroll` handle, also the scroll bar's), because the pages' places are
+//! - The scroll is the view's own (the `Scroll` handle, also the scroll bar's), because the pages' places are
 //!   known exactly and a zoom has to keep the page at the top of the box where it was.
 //!
 //! # Wiring (for the preview pane)
 //!
-//! - **Where it is chosen:** the `Some(PreviewKind::Pdf)` arm of `choose.rs` is `Body::Pdf`, for a PDF on disk and
+//! - Where it is chosen: the `Some(PreviewKind::Pdf)` arm of `choose.rs` is `Body::Pdf`, for a PDF on disk and
 //!   for one in an archive (the view extracts the copy itself). The frame's body wrapper scrolls vertically; this
 //!   view fills it (`size_full`) and scrolls itself, as the notebook does.
-//! - **Where it is made:** `cx.new(|cx| PdfView::new(entry.clone(), window, cx))` in `frame.rs`. A PDF is a view
+//! - Where it is made: `cx.new(|cx| PdfView::new(entry.clone(), window, cx))` in `frame.rs`. A PDF is a view
 //!   per file: the pane builds a body per entry.
-//! - **Quick Look:** `page(down, cx)` scrolls a page (0.85 of the box) and returns whether it moved
+//! - Quick Look: `page(down, cx)` scrolls a page (0.85 of the box) and returns whether it moved
 //!   (`EntryView::page_body`). It takes the keyboard (`window.focus(&view.focus_handle(cx), cx)`) for the zoom keys.
-//! - **Icons:** `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X`; the test
+//! - Icons: `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X`; the test
 //!   here, `the_icons_the_toolbar_draws_are_embedded`, checks that each is embedded.
 //!
 //! # Not here
 //!
-//! - **Text selection and search inside a page.** A page is a bitmap, so there is nothing to select and nothing to
+//! - Text selection and search inside a page. A page is a bitmap, so there is nothing to select and nothing to
 //!   highlight. What stands in: Copy text (the current page's text, read by glint-core's document reader, the one
 //!   Documents search uses) and Find (which pages have the words, with Previous and Next to jump between them). A
 //!   scanned page has no text to copy (core's OCR reads whole PDFs, not a page); that is said, not hidden.
@@ -103,8 +103,6 @@ const LETTER: PageSize = PageSize {
 /// A page is always white: the PDF is drawn for paper, so these are not the theme's.
 const PAGE_WHITE: u32 = 0xff_ff_ff;
 const PAGE_INK: u32 = 0x71_71_7a;
-
-// ---- The renderer, behind a trait ---------------------------------------------------------------------------
 
 /// A page's size in device-independent pixels (96 to the inch: Windows.Data.Pdf's unit, a point is 4/3 of one).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -199,8 +197,6 @@ pub fn pages_of(lines: &[(String, String)]) -> Vec<String> {
     }
     pages
 }
-
-// ---- Windows' renderer --------------------------------------------------------------------------------------
 
 /// Windows.Data.Pdf: the renderer Edge uses, built into Windows.
 pub struct WindowsPdf;
@@ -316,8 +312,6 @@ fn render_page(
     DataReader::FromBuffer(&buffer)?.ReadBytes(&mut bgra)?;
     Ok(Bitmap { width, height, bgra })
 }
-
-// ---- The worker thread --------------------------------------------------------------------------------------
 
 /// A page wanted, and the pixel size to draw it at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -445,8 +439,6 @@ fn image_of(bitmap: Bitmap) -> Option<Arc<RenderImage>> {
     let buffer = image::RgbaImage::from_raw(bitmap.width, bitmap.height, bitmap.bgra)?;
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
-
-// ---- Where the pages are ------------------------------------------------------------------------------------
 
 /// The pages' places in the scrolling column at one zoom: pure arithmetic, no window.
 ///
@@ -653,8 +645,6 @@ pub fn device_size(width: f32, height: f32, scale: f32) -> (u32, u32) {
     )
 }
 
-// ---- The scroll ----------------------------------------------------------------------------------------------
-
 #[derive(Clone, Copy, Default)]
 struct ScrollState {
     x: f32,
@@ -727,8 +717,6 @@ impl gpui_kit::base::ScrollbarHandle for Scroll {
         size(px(s.content.0), px(s.content.1))
     }
 }
-
-// ---- The view ------------------------------------------------------------------------------------------------
 
 /// What the view is doing with the file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -953,8 +941,6 @@ impl PdfView {
         self.scroll.get().y
     }
 
-    // ---- Opening ------------------------------------------------------------------------------------------
-
     /// Starts over: the archive's copy first, then the worker.
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry.size > MAX_BYTES {
@@ -1070,8 +1056,6 @@ impl PdfView {
         }
         cx.notify();
     }
-
-    // ---- Where things are -------------------------------------------------------------------------------
 
     /// The place at the top of the box, as a page and a fraction.
     fn anchor(&self) -> Option<Anchor> {
@@ -1195,8 +1179,6 @@ impl PdfView {
             window.drop_image(image).ok();
         }
     }
-
-    // ---- Scrolling and zooming -----------------------------------------------------------------------------
 
     /// Scrolls the pages a page (Page Down and Page Up in Quick Look: 0.85 of the box). Returns whether it moved.
     pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
@@ -1344,8 +1326,6 @@ impl PdfView {
         }
     }
 
-    // ---- The password ----------------------------------------------------------------------------------
-
     fn submit_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.password.read(cx).value().to_string();
         if typed.is_empty() || self.password_busy || !matches!(self.state, State::Password { .. }) {
@@ -1354,8 +1334,6 @@ impl PdfView {
         self.password_busy = true;
         self.open(Some(typed), window, cx);
     }
-
-    // ---- Copy text and Find ------------------------------------------------------------------------------
 
     /// Reads the pages' text in the background, then does `then`.
     fn read_text(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {

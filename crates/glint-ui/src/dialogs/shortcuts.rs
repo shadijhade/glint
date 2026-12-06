@@ -8,7 +8,6 @@
 //! (the table the keys are bound from, so what is shown is what is bound) and the Quick search shortcut from
 //! the settings, and it redraws when the settings change.
 //!
-//! **Details:**
 //! - Each binding is one row, since each is one action (back, forward and up are three rows). Bindings that do the same
 //!   thing share a row: Space and Esc in Quick Look, the nine tab keys (shown as `Ctrl+1…9`).
 //! - [`DOCUMENTED`] holds the rows no binding carries yet (type to select, the search box's keys, Shift+drop, the
@@ -269,8 +268,6 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
         .collect()
 }
 
-// ---- The dialog -----------------------------------------------------------------------------------------
-
 /// The sheet. It holds nothing but its subscription: the keys come from [`actions::BINDINGS`] and the settings.
 pub struct Shortcuts {
     _redraw_with_settings: Subscription,
@@ -401,8 +398,6 @@ pub fn open(window: &mut Window, cx: &mut App) {
     let view = cx.new(Shortcuts::new);
     super::show(window, cx, t!("Keyboard shortcuts"), px(880.), view);
 }
-
-// ---- Tests -------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

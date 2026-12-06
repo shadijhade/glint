@@ -11,7 +11,7 @@
 //! comes from a source the block takes ([init_home]; core's [home_of](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!
-//! **Keys.** The block's context is [BOX_CONTEXT]; Space is switched off in its inputs (Quick Look closes on
+//! The block's context is [BOX_CONTEXT]; Space is switched off in its inputs (Quick Look closes on
 //! Space, and a space typed in a comment is a space). Escape and Ctrl+Enter are taken in the capture phase, so
 //! neither reaches Quick Look.
 
@@ -177,8 +177,6 @@ impl MarksBlock {
         block
     }
 
-    // ---- Knowing ----------------------------------------------------------------------------------------
-
     /// Takes the marks the rows hold, and reads the rest (all of them when [force]: something changed).
     fn refresh(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
         let held = if force {
@@ -296,8 +294,6 @@ impl MarksBlock {
         }
         cx.notify();
     }
-
-    // ---- Doing ------------------------------------------------------------------------------------------
 
     fn press_label(&mut self, name: &str, on: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !on {

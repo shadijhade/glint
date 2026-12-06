@@ -12,8 +12,6 @@ use glint_model::paths::parent_path;
 use gpui_kit::KeyDownEvent;
 use std::sync::Arc;
 
-// ---- The dialog ------------------------------------------------------------------------------------------
-
 /// Which view of the two files the dialog shows (`View`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -215,8 +213,6 @@ impl CompareDialog {
         self.rebuild(window, cx);
     }
 
-    // ---- What the keys do --------------------------------------------------------------------------------
-
     fn previous_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.body {
             Body::Text(pane) => pane.update(cx, |pane, cx| pane.go(-1, cx)),
@@ -259,8 +255,6 @@ impl CompareDialog {
             cx.stop_propagation();
         }
     }
-
-    // ---- Drawing -----------------------------------------------------------------------------------------
 
     /// The Text / Pictures / Bytes switch and Swap.
     fn controls(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
@@ -405,8 +399,6 @@ fn close_requested(view: &Entity<CompareDialog>, window: &mut Window, cx: &mut A
     view.update(cx, |view, cx| view.release_pictures(window, cx));
     true
 }
-
-// ---- Opening it ------------------------------------------------------------------------------------------
 
 // Wired: `MenuEvent::Compare` and the `CompareFiles` action (Ctrl+M) in workspace/, and `versions::Request::
 // CompareFiles` there too.

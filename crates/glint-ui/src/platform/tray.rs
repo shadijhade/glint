@@ -9,14 +9,14 @@
 //! - [`keep_running`] / [`set_keep_running`]: whether closing the main window hides it in the tray.
 //! - [`set_start_with_windows`] (Run key or `StartupTask`).
 //!
-//! **Threads.** [`init`] makes a hidden window on the calling (UI) thread. Its own `WndProc` handles the tray's
+//! [`init`] makes a hidden window on the calling (UI) thread. Its own `WndProc` handles the tray's
 //! callback message and shows the menu with `TrackPopupMenu`, so that modal loop runs from the message pump and
 //! never inside a GPUI callback. The hotkey lives on a thread of its own (Windows sends `WM_HOTKEY` to the
 //! thread that registered it); that thread only posts a message to the hidden window, so every callback
 //! wired here runs on the UI thread, from the pump. When Explorer restarts, the window hears
 //! `TaskbarCreated` and adds the icon again.
 //!
-//! **A secondary window has none of this** (`platform::secondary`): [`init`] makes no window, [`set_tray`],
+//! A secondary window has none of this (`platform::secondary`): [`init`] makes no window, [`set_tray`],
 //! [`set_hotkey`] and [`set_start_with_windows`] do nothing, and [`keep_running`] is false, so closing the
 //! window closes it. The main process owns the icon, the shortcut and what starts with Windows.
 //!
@@ -46,8 +46,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 use windows_registry::CURRENT_USER;
-
-// ---- What start-up wires ------------------------------------------------------------------------------
 
 /// What the tray and the hotkey ask the app to do. Each runs on the UI thread, from the message pump (never
 /// inside a GPUI callback), so a callback should hand its work to GPUI (an `AsyncApp`, a `Window` update) and
@@ -79,8 +77,6 @@ fn call(pick: impl Fn(&Callbacks) -> Arc<dyn Fn() + Send + Sync>) {
         glint_core::crash::note(format_args!("a tray callback panicked"));
     }
 }
-
-// ---- The hidden window ------------------------------------------------------------------------------------
 
 /// The tray icon's callback message (version 4 notifications).
 const WM_TRAY: u32 = WM_APP + 0x20;
@@ -234,8 +230,6 @@ unsafe extern "system" fn tray_proc(window: HWND, message: u32, wparam: WPARAM, 
     }
 }
 
-// ---- The icon and its menu ----------------------------------------------------------------------------------
-
 /// Glint.exe's icon (resource id 1), or Windows' stock application icon when there is none (tests, a bare build).
 fn load_icon() -> HICON {
     // SAFETY: loads a resource of this module (id 1 as MAKEINTRESOURCE) with LR_SHARED, so Windows caches the
@@ -378,8 +372,6 @@ pub fn set_keep_running(on: bool) {
     KEEP_RUNNING.store(on, Ordering::SeqCst);
 }
 
-// ---- The global shortcut ---------------------------------------------------------------------------------------
-
 /// The thread listening for the shortcut (its id and handle), to stop it.
 type Listener = (u32, std::thread::JoinHandle<()>);
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
@@ -498,8 +490,6 @@ pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), String> 
     set_tray(tray_icon)?;
     set_hotkey(shortcut)
 }
-
-// ---- Start with Windows ---------------------------------------------------------------------------------------------
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// The Run value's name (the app's name, which the uninstallers expect to take out).

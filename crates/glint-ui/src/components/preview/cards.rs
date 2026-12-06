@@ -76,8 +76,6 @@ pub fn items(n: usize) -> String {
     glint_model::format::plural(n, "item")
 }
 
-// ---- A folder ---------------------------------------------------------------------------------------------
-
 /// A folder: what is directly inside it, and how big it is once measured.
 pub struct FolderCard {
     entry: FileEntry,
@@ -214,8 +212,6 @@ impl Render for FolderCard {
     }
 }
 
-// ---- An archive -------------------------------------------------------------------------------------------
-
 /// An archive: what's in it, from its list of entries.
 pub struct ArchiveCard {
     entry: FileEntry,
@@ -338,8 +334,6 @@ fn entries_text(entries: usize) -> String {
         t!("{n} files and folders", n = format_count(entries)).to_string()
     }
 }
-
-// ---- A file in an archive that can't be read --------------------------------------------------------------
 
 /// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a volume or
 /// cabinet that isn't there, a link UnRAR doesn't pass on…), asked of the backend, which knows.

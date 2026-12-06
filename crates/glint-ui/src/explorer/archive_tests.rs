@@ -151,8 +151,6 @@ fn staged_names(disk: &FakeDisk) -> Vec<String> {
     disk.names(&format!("{STAGE_ROOT}1"))
 }
 
-// ---- Compress to --------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_renaming(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -436,8 +434,6 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
     assert_eq!(h.disk.stopped(), Vec::<String>::new());
 }
 
-// ---- Extract here --------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn extract_here_makes_a_folder_next_to_the_archive_selects_it_and_undo_recycles_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -523,8 +519,6 @@ fn a_failed_extraction_is_told_and_leaves_nothing_to_undo(cx: &mut TestAppContex
     }));
     assert!(h.next_undo(cx).is_none());
 }
-
-// ---- Copying out of an archive -----------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_removes_the_staged_copies(
@@ -661,8 +655,6 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert_eq!(h.disk.unstaged(), Vec::<String>::new());
 }
 
-// ---- Dragging out of an archive ------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn dragging_out_of_an_archive_extracts_the_items_and_hands_over_the_copies(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -781,8 +773,6 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
     );
 }
 
-// ---- Opening ---------------------------------------------------------------------------------------------------------
-
 fn archived(h: &Harness, cx: &mut TestAppContext, name: &str) -> glint_model::entries::FileEntry {
     assert!(h.go(cx, ARCHIVE_DIR));
     h.read(cx, |e| {
@@ -871,8 +861,6 @@ fn stopping_the_read_of_an_archive_while_a_file_opens_says_nothing(cx: &mut Test
     assert_eq!(h.disk.opened(), []);
 }
 
-// ---- Disk images ----------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn mounting_an_image_reads_the_drives_says_so_and_opens_the_new_drive(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -951,8 +939,6 @@ fn a_disk_image_mounts_when_windows_does_by_default_else_it_opens_in_its_app(cx:
     h.task(cx, |e, cx| e.handoff(Handoff::DiskImage("C:\\a\\disc.iso".into()), cx));
     assert_eq!(h.disk.mounted(), ["C:\\a\\disc.iso"]);
 }
-
-// ---- Previous versions ----------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut TestAppContext) {

@@ -95,8 +95,6 @@ fn finished(count: usize) -> Found {
     }
 }
 
-// ---- A search shows results ---------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -271,8 +269,6 @@ fn arabic_names_are_found_and_listed(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
-// ---- A newer query wins -----------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_newer_query_replaces_the_older_search_and_its_late_words_are_dropped(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -387,8 +383,6 @@ fn a_long_list_waits_for_small_batches_but_the_end_shows_everything(cx: &mut Tes
     assert_eq!(shown(&r, cx), 4_110);
     assert!(!r.run_of(cx).expect("a search").running);
 }
-
-// ---- Cancelling -----------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn leaving_the_results_cancels_a_running_search_and_shows_the_folder_with_the_filter_kept(cx: &mut TestAppContext) {
@@ -514,8 +508,6 @@ fn stop_cancels_the_search_and_keeps_what_it_found_once_it_says_it_ended(cx: &mu
     assert_eq!(r.disk.cancelled().len(), 1);
 }
 
-// ---- Where a search looks, and what answers ------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_search_from_this_pc_looks_through_the_fixed_and_removable_drives(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -626,8 +618,6 @@ fn a_drive_path_typed_outside_the_folder_searches_that_drive(cx: &mut TestAppCon
     assert_eq!(r.run_of(cx).expect("a search").scope, "D:\\");
 }
 
-// ---- Searching as you type ------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_search_runs_as_typed_only_where_the_index_alone_answers_in_milliseconds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -736,8 +726,6 @@ fn finding_as_typed_does_nothing_if_the_box_moved_on_while_the_service_answered(
     cx.foreground_executor().block_test(task);
     assert!(r.run_of(cx).is_none(), "the box says \"rep\" now, not \"report\"");
 }
-
-// ---- Saved searches, instant search's offer -------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_saved_search_opens_its_folder_puts_its_query_in_the_box_and_searches(cx: &mut TestAppContext) {
@@ -849,8 +837,6 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
     cx.run_until_parked();
     assert_eq!(r.found_events(), []);
 }
-
-// ---- In comments: a plain word also finds what has it in its comment or tags -------------------------------------
 
 mod in_comments {
     use super::*;

@@ -31,8 +31,6 @@ fn span(start: usize, end: usize) -> Range<usize> {
     Range { start, end }
 }
 
-// ---- The pure parts ----------------------------------------------------------------------------------
-
 /// A comparison by hand: `rows` by line on each side, and the changed lines.
 fn compare_of(rows: &[[Option<u32>; 2]], left: &[u32], right: &[u32]) -> TextCompare {
     TextCompare {
@@ -283,8 +281,6 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
     }
 }
 
-// ---- A pretend disk -------------------------------------------------------------------------------------
-
 /// Text files in memory, compared by row (the real comparing is glint-core's, tested there), with a note of
 /// what the dialog asked.
 #[derive(Default)]
@@ -422,8 +418,6 @@ impl Backend for Fake {
     }
 }
 
-// ---- Driving the window ------------------------------------------------------------------------------------
-
 fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
     crate::testing::has_id(cx, id)
 }
@@ -481,8 +475,6 @@ fn pair() -> Arc<Fake> {
         ("C:\\w\\b.txt", "one\n2\nthree\nfour\n"),
     ])
 }
-
-// ---- The text view -----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn rows_are_labelled_and_the_changes_counted(cx: &mut TestAppContext) {
@@ -882,8 +874,6 @@ fn swap_exchanges_the_sides_and_the_view_buttons_switch_views(cx: &mut TestAppCo
     assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Text);
 }
 
-// ---- Binary and big files, and the bytes -----------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn files_that_are_not_text_say_so_and_offer_their_bytes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1048,8 +1038,6 @@ fn the_bytes_view_says_when_they_are_the_same_and_goes_to_an_offset(cx: &mut Tes
         "past the end: ignored"
     );
 }
-
-// ---- Pictures -------------------------------------------------------------------------------------------------
 
 /// A BMP of `w` x `h` pixels, every one `bgra`, written to a temp file named `name`.
 fn write_bmp(name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {

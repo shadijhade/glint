@@ -17,12 +17,12 @@
 //!
 //! # What is kept, and for how long
 //!
-//! - **Per folder** (a few at a time: panes and tabs), least recently asked for let go first. A folder keeps at
+//! - Per folder (a few at a time: panes and tabs), least recently asked for let go first. A folder keeps at
 //!   most [`MOST_PER_FOLDER`] reads.
-//! - **Tags** come back when the folder is listed again (the listing's `ListingChanged`): what was read keeps
+//! - Tags come back when the folder is listed again (the listing's `ListingChanged`): what was read keeps
 //!   showing meanwhile and the rows on screen read again, so a dot never blinks. They come back for the paths a
 //!   tag change names too ([`TagsChanged`] from `dialogs::tags`).
-//! - **Media** is read once per version of a file (its path and modified time).
+//! - Media is read once per version of a file (its path and modified time).
 //! - A failed read is kept as "says nothing" (no dots, empty cells) rather than asked for again every frame; the next
 //!   listing of the folder tries again.
 //!
@@ -52,8 +52,6 @@ const MEDIA_BATCH: usize = 300;
 const KEEP_FOLDERS: usize = 8;
 /// The most reads a folder keeps; past it the folder starts over (the rows on screen are read again).
 pub const MOST_PER_FOLDER: usize = 20_000;
-
-// ---- What a view asks for ---------------------------------------------------------------------------------
 
 /// Which files to read what they say about themselves for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -139,8 +137,6 @@ fn on_network(path: &str) -> bool {
     })
 }
 
-// ---- Where the reads go -----------------------------------------------------------------------------------
-
 /// The one call into glint-core's media.rs that the rows need. The app uses [`CoreMedia`]; tests a fake.
 pub trait MediaSource: Send + Sync {
     /// What each file says (`media_details_many`, without covers): None for a file that says nothing.
@@ -177,8 +173,6 @@ pub fn facts_of(details: &MediaDetails) -> MediaFacts {
         album: details.album.clone(),
     }
 }
-
-// ---- What is kept -----------------------------------------------------------------------------------------
 
 /// A path's marks as read (its tags among them), and when.
 struct TagsRead {
@@ -323,8 +317,6 @@ impl RowFacts {
         }
     }
 
-    // ---- Asking ---------------------------------------------------------------------------------------
-
     /// These entries of `folder` are on screen: reads what `want` says of the ones not read yet (together with
     /// whatever else is asked for in the same moment). Nothing here waits for core.
     pub fn ask<'a>(
@@ -438,8 +430,6 @@ impl RowFacts {
         })
     }
 
-    // ---- What came back -------------------------------------------------------------------------------
-
     fn tags_arrived(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, String>, cx: &mut Context<Self>) {
         if self.keep_marks(asked, read) {
             cx.notify();
@@ -524,8 +514,6 @@ impl RowFacts {
         }
     }
 
-    // ---- Changes ----------------------------------------------------------------------------------------
-
     /// The folder was listed again: its tags are read again for the rows shown, keeping what was read on screen
     /// meanwhile.
     fn listed_again(&mut self, folder: &str, cx: &mut Context<Self>) {
@@ -561,8 +549,6 @@ impl RowFacts {
         }
         cx.notify();
     }
-
-    // ---- Reading what is kept ---------------------------------------------------------------------------
 
     /// The tags read for `path` in `folder`, or None while they are unread. Empty for an item with none.
     #[cfg(test)]
@@ -775,8 +761,6 @@ fn ask_media(store: &mut Store, folder: &str, entry: &FileEntry, queue: &mut Vec
     });
 }
 
-// ---- The shared model -------------------------------------------------------------------------------------
-
 struct SharedFacts(Entity<RowFacts>);
 
 impl Global for SharedFacts {}
@@ -814,8 +798,6 @@ pub fn shared(cx: &mut App) -> Entity<RowFacts> {
 pub fn try_shared(cx: &App) -> Option<Entity<RowFacts>> {
     cx.try_global::<SharedFacts>().map(|shared| shared.0.clone())
 }
-
-// ---- What the media columns say ---------------------------------------------------------------------------
 
 /// What reading a file's media facts came to.
 #[derive(Clone, Copy, Debug)]

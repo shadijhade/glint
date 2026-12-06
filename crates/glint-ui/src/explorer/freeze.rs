@@ -1,14 +1,14 @@
 //! Freeze order: a folder's list stops re-sorting and reflowing while it changes (a build, a download, an unzip),
 //! so files never jump out from under the pointer mid-click.
 //!
-//! **How it works.** Freezing puts the tab's listing in the order its rows show and tells the rows not to sort
+//! Freezing puts the tab's listing in the order its rows show and tells the rows not to sort
 //! it again ([`Explorer::row_spec`] hands them the order the listing is in). A re-read of the folder then comes
 //! through [`Freezes::hold`], which lays the fresh listing over the one on screen: a file still there keeps its
 //! place and takes its new size and date, a file that went stays where it was and is drawn dimmed, and a file that
 //! arrived goes at the end. Turning the freeze off lets the rows sort once and reads the folder again, which
 //! drops what went. Leaving the folder, closing the tab, or sorting by a column header ends it too.
 //!
-//! **Cost.** Nothing while off: every hook checks that no tab is frozen before it looks at anything else.
+//! Nothing while off: every hook checks that no tab is frozen before it looks at anything else.
 
 use super::model::Explorer;
 use super::types::{ExplorerEvent, Listed, TabId};

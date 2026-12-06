@@ -6,8 +6,6 @@ use glint_model::hex::{byte_char, hex};
 use std::collections::HashSet;
 use std::ops::Range;
 
-// ---- The comparison as the view needs it -----------------------------------------------------------------
-
 /// A contiguous run of changed rows, with the lines each side holds in it (`ChangeBlock`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeBlock {
@@ -265,8 +263,6 @@ pub fn find_spans_in_line(text: &str, query: &str) -> Vec<Range<usize>> {
     out
 }
 
-// ---- A line as it is drawn -------------------------------------------------------------------------------
-
 /// A line ready to draw: tabs spread to tab stops of four, a very long line cut, and the way from the positions the
 /// comparison gives (UTF-16 units) and the ones the search gives (bytes of the original) to bytes of what is drawn,
 /// which is what GPUI's text runs count.
@@ -376,8 +372,6 @@ pub fn marks(shaped: &Shaped, changes: &[[u32; 2]], finds: &[Range<usize>]) -> V
     }
     out
 }
-
-// ---- How the text is cut up for the bytes view -----------------------------------------------------------------
 
 /// One side of a row of bytes: the hex cells (a space between, and one more after the eighth) and the
 /// characters, each with its byte's range in them, and whether it differs from the other side.

@@ -4,18 +4,18 @@
 //! how many and how big; pressing the pill (or Alt+B) opens this drawer over it: one row for each item (a small
 //! picture, its name, where it is, its size, a button that takes it out), Clear, and the jobs the basket does:
 //! Batch rename, Compare (with exactly two files), Zip, Move here and Copy here (into the folder the active pane
-//! shows). Dragging a row drags **the whole basket** out of the window as a group, through the same drag-out the
+//! shows). Dragging a row drags the whole basket out of the window as a group, through the same drag-out the
 //! file list uses.
 //!
-//! **Nothing here does a job itself.** Each button emits the [`MenuEvent`] the basket's menu already sends
+//! Nothing here does a job itself. Each button emits the [`MenuEvent`] the basket's menu already sends
 //! (`BasketRename`, `BasketZip`, `BasketMove`, `BasketCopy`, `Compare`), which the window handles; the drawer only
 //! says which one. So the menu, the palette and the drawer can never drift apart.
 //!
-//! **Costs.** While the basket is empty the drawer does nothing. With items it reads each one's size and date
+//! While the basket is empty the drawer does nothing. With items it reads each one's size and date
 //! once, in the background (`Explorer::basket_rows`), and asks the thumbnail service only for the rows on screen,
 //! at a small size (the service keeps what it made and cancels what scrolls away).
 //!
-//! **Keys** (while the drawer has the keyboard): Up and Down, Home and End move through the items, Delete or
+//! Keys (while the drawer has the keyboard): Up and Down, Home and End move through the items, Delete or
 //! Backspace takes the one the keyboard is on out, Escape closes the drawer and gives the keyboard back.
 
 use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};

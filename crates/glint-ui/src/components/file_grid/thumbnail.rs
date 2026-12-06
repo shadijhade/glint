@@ -28,12 +28,12 @@
 //! // And when the view goes away: thumbs.update(cx, |t, cx| t.release(view_id, cx));
 //! ```
 //!
-//! **Why `show` takes the whole set.** A GPUI view re-renders its visible range every frame, so it hands over the set
+//! Why `show` takes the whole set. A GPUI view re-renders its visible range every frame, so it hands over the set
 //! it shows and this module works out what is new (ask), what is gone (cancel, unless another view still shows it) and
 //! what stays (touch, so it is the last to be evicted). A thumbnail that came back empty but may come later (a handler
 //! that timed out, an online-only file) is asked again only when it leaves the set and comes back.
 //!
-//! **Pictures.** The answer is the picture's straight-alpha BGRA pixels, what GPUI draws: they become a
+//! The answer is the picture's straight-alpha BGRA pixels, what GPUI draws: they become a
 //! `RenderImage` as they are (nothing to decode), shared by every tile that shows it.
 
 use crate::core_bridge::CallError;
@@ -64,8 +64,6 @@ const NONE_COST: usize = 64;
 
 /// An SVG the grid draws itself, up to this size (`MAX_SVG`): Windows has no thumbnail handler for SVG as it comes.
 const MAX_SVG: u64 = 4 << 20;
-
-// ---- The source ---------------------------------------------------------------------------------------
 
 /// A boxed future, as the explorer's `Fut`.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -178,8 +176,6 @@ impl ThumbSource for NoThumbs {
     fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {}
 }
 
-// ---- The answer ---------------------------------------------------------------------------------------
-
 pub use glint_core::thumbs::{ThumbFrom as Origin, Thumbnail};
 
 /// What an answer says besides its picture.
@@ -203,8 +199,6 @@ impl Header {
 }
 
 use crate::core_bridge::{picture, pixels_of};
-
-// ---- Keys, wants, looks -------------------------------------------------------------------------------
 
 /// A file as it is now, at a size: a file that changes (or is downloaded, from online-only) gets a new
 /// thumbnail.
@@ -434,8 +428,6 @@ pub fn fit(w: f32, h: f32, picture_box: f32, box_: f32, stand_in: bool) -> (f32,
     (w * scale, h * scale)
 }
 
-// ---- An LRU --------------------------------------------------------------------------------------------
-
 /// A map that remembers how recently each entry was used.
 struct Lru<K, V> {
     map: HashMap<K, (V, u64)>,
@@ -510,8 +502,6 @@ impl<K: Hash + Eq + Clone, V> Lru<K, V> {
         Some((victim, value))
     }
 }
-
-// ---- The service ---------------------------------------------------------------------------------------
 
 /// A thumbnail on hand: its picture (or none, for a file that has none), where it was asked for, what it costs.
 struct Held {
@@ -672,8 +662,6 @@ impl Thumbnails {
         }
     }
 
-    // ---- What a view shows ------------------------------------------------------------------------
-
     /// `viewer` shows exactly `wants` now, for tab `lane`. New thumbnails are asked for, ones it no longer shows are
     /// cancelled unless another view shows them, and the ones it still shows are kept fresh.
     pub fn show(&mut self, viewer: EntityId, lane: &str, wants: Vec<Want>, cx: &mut Context<Self>) {
@@ -816,8 +804,6 @@ impl Thumbnails {
             }
         }
     }
-
-    // ---- Asking and answering ---------------------------------------------------------------------
 
     fn ask(&mut self, key: Key, want: &Want, lane: &str, retries: u8, cx: &mut Context<Self>) {
         if want.vector {
@@ -1022,8 +1008,6 @@ impl Thumbnails {
         std::mem::take(&mut self.evicted)
     }
 
-    // ---- What to draw -----------------------------------------------------------------------------
-
     /// What a tile of `css_box` pixels draws for `entry` at a window `scale` (device pixels to one): this
     /// size's picture, else another size's as a stand-in while it comes (unless far smaller), else the icon.
     pub fn look(&self, entry: &FileEntry, css_box: f32, scale: f32) -> Look {
@@ -1105,8 +1089,6 @@ impl Thumbnails {
         }
     }
 
-    // ---- Timing -----------------------------------------------------------------------------------
-
     /// A view (grid, or list with thumbnails) opens `scope` in tab `lane`: its thumbnails are timed from here.
     pub fn time(&mut self, lane: &str, scope: &str, cx: &mut Context<Self>) {
         if self.runs.get(lane).is_some_and(|run| run.scope == scope) {
@@ -1159,8 +1141,6 @@ impl Thumbnails {
         }
     }
 
-    // ---- Introspection (tests, tools) -------------------------------------------------------------
-
     /// How many thumbnails (pictures and "none"s) are on hand.
     #[cfg(test)]
     pub fn held_count(&self) -> usize {
@@ -1185,8 +1165,6 @@ impl Thumbnails {
         self.budget = bytes;
     }
 }
-
-// ---- Drawing --------------------------------------------------------------------------------------------
 
 /// A kind's picture, `icon_px` square: Glint's folder, or the kind's page ([`crate::art`]).
 pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {

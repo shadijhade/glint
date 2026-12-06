@@ -239,24 +239,20 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     f.lead_open_rows(&mut m);
     f.lead_app_rows(&mut m);
 
-    // ---- What kind of thing it is -----------------------------------------------------------------------------
     // A section is a heading, the kind's most used rows, and "More … tools" with the rest. A mixed selection
     // gets each kind's section; what can't apply to anything chosen isn't there.
     m.extend(f.kind_sections());
     m.push(Some(separator()));
 
-    // ---- Organize -------------------------------------------------------------------------------------------------
     f.organize_rows(&mut m);
     f.compress_and_compare_rows(&mut m);
 
-    // ---- More -----------------------------------------------------------------------------------------------------
     let mut more: Vec<Option<Node>> = Vec::new();
     f.more_file_rows(&mut more);
     f.more_tool_rows(&mut more);
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
     m.push(Some(separator()));
 
-    // ---- The end ------------------------------------------------------------------------------------------------
     f.end_rows(&mut m);
     visible_items(m.into_iter().flatten().collect())
 }

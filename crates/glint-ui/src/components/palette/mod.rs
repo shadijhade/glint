@@ -13,7 +13,7 @@
 //! without a title, placed near the top. The keys inside it (arrows, Enter, Escape, Tab) are bound here, not in
 //! `actions::BINDINGS`: they only mean something while the palette has the focus.
 //!
-//! **To wire it:** the workspace's `CommandPalette` action handler calls [`toggle`] (or [`open`]).
+//! To wire it: the workspace's `CommandPalette` action handler calls [`toggle`] (or [`open`]).
 //!
 //! The commands that do things to files and the tools do what their menu items do: [`commands::Run::Menu`] hands
 //! the same [`MenuEvent`](crate::components::menus::MenuEvent) to the main window
@@ -495,8 +495,6 @@ impl Render for Palette {
     }
 }
 
-// ---- Doing what was chosen ----------------------------------------------------------------------------
-
 /// Does what a result says. The palette is already closed, so the keyboard is back where it was.
 fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
     match run {
@@ -595,8 +593,6 @@ fn apply(change: commands::Change, cx: &mut App) {
     }
 }
 
-// ---- What is on offer ---------------------------------------------------------------------------------
-
 /// Reads what the list is built from: the active tab, the pinned folders, the folders used, the settings.
 ///
 /// Takes the app for writing because a list is asked for (File Explorer's New menu kinds start to be read
@@ -693,8 +689,6 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
     }
 }
-
-// ---- Opening it ---------------------------------------------------------------------------------------
 
 /// The palette that is open, if one is.
 struct Current(WeakEntity<Palette>);

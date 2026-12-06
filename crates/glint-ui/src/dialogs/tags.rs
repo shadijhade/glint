@@ -9,7 +9,7 @@
 //! Where core is called: [`Backend`] has the calls (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`)
 //! so tests inject a fake.
 //!
-//! **How it is wired.** The menus emit `MenuEvent::EditTags { paths }`: call
+//! The menus emit `MenuEvent::EditTags { paths }`: call
 //! `dialogs::tags::open(window, cx, paths)`. Whoever draws tag dots in the file list reads the tags itself
 //! (`glint_core::tags::tags_read`, a batch of the rows on screen) and subscribes to the [`TagsChanged`] event of
 //! [`hub`] to read the changed paths again.
@@ -128,8 +128,6 @@ pub fn offered(recent: &[String], labels: &[glint_model::marks::Label]) -> Vec<S
         .collect()
 }
 
-// ---- The dots a row shows -----------------------------------------------------------------------------
-
 /// A row's tags as small colored dots: up to five, named for a screen reader and in a tooltip. `None` for no tags. `id`
 /// must be unique among the elements of the window (a row's index, say).
 pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<impl IntoElement> {
@@ -158,8 +156,6 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
             })),
     )
 }
-
-// ---- Core, behind a trait ---------------------------------------------------------------------------------
 
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
@@ -251,8 +247,6 @@ impl Backend for CoreBackend {
         Box::pin(async { glint_core::marks::marks_in(folder).await.map_err(|e| e.to_string()) })
     }
 }
-
-// ---- What the app shares: recent tags and "tags changed" ---------------------------------------------------
 
 /// Said by [`hub`] after marks (tags, a label, a comment) were changed on `paths` (or tried): whoever shows marks
 /// reads them again. Said every time, whatever got written still shows.
@@ -473,8 +467,6 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
         })
         .detach();
 }
-
-// ---- The dialog's model -----------------------------------------------------------------------------------
 
 /// Where reading the items' tags stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -703,8 +695,6 @@ impl TagsEdit {
         }
     }
 }
-
-// ---- The dialog -------------------------------------------------------------------------------------------
 
 /// "Edit tags…": the tags the items share, as text to change (commas between them), with the color tags and
 /// the ones used lately a click away. What is taken off comes off every item; what is added goes on all.
@@ -1037,8 +1027,6 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     super::show_out_of(window, cx, shown, px(448.), view, first);
     input.update(cx, |input, cx| input.focus(window, cx));
 }
-
-// ---- Tests -------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests;

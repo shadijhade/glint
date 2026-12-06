@@ -77,8 +77,6 @@ pub fn color_name(color: u32) -> SharedString {
     }
 }
 
-// ---- The edits ---------------------------------------------------------------------------------------------
-
 /// Label `at` called `name`: the old name goes to `was` (nothing on disk is rewritten: files that say it still show
 /// this label), and a name that was in its own `was` comes out of it (going back to a name empties it). Refused, in
 /// words: empty, over 64 characters or with a line break, or a name another label has or had (any case).
@@ -184,8 +182,6 @@ pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
     next
 }
 
-// ---- What the PC knows of the last import -------------------------------------------------------------------
-
 /// What the Marks section asks of the PC: the last import that can be taken back, and taking it back. Tests give
 /// the section a fake (the real one is [`CoreSource`]).
 pub trait Source: Send + Sync {
@@ -231,8 +227,6 @@ fn source(cx: &App) -> Arc<dyn Source> {
     cx.try_global::<Sourced>()
         .map_or_else(|| Arc::new(CoreSource) as Arc<dyn Source>, |s| s.0.clone())
 }
-
-// ---- The two sections --------------------------------------------------------------------------------------
 
 /// The pair of views a Settings window draws its two sections with, by the window's view.
 #[derive(Default)]

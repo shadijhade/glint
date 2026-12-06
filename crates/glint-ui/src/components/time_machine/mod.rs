@@ -4,14 +4,14 @@
 //! State is per tab in [`TimeMachineModel`] (mirroring `disk_usage`), initialized lazily and doing zero
 //! background work while hidden. Closing the view clears cached moments and diff entries immediately.
 //!
-//! **Moments stream.** The sources are asked at the same time and each one's stops arrive as soon as it has them.
+//! The sources are asked at the same time and each one's stops arrive as soon as it has them.
 //! The rail grows as they come; the merged order depends only on the stops, so it never reshuffles, and the stop
 //! the person is on stays selected.
 //!
-//! **Scrubbing is cached.** Each tab keeps the last stops it read ([`cache::ScrubCache`]) and reads the stops
+//! Each tab keeps the last stops it read ([`cache::ScrubCache`]) and reads the stops
 //! either side of the one shown ahead of time, so stepping with the arrows shows a kept result in the same frame.
 //!
-//! **The rail** ([`rail`]) is the timeline: ticks colored by source at their time, a sparkline of how crowded the
+//! The rail ([`rail`]) is the timeline: ticks colored by source at their time, a sparkline of how crowded the
 //! history is above it, and a playhead that snaps to stops and ticks a haptic detent at each one it crosses.
 
 mod cache;

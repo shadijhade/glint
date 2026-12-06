@@ -1,6 +1,5 @@
 //! Folder sizes: how big each subfolder of the open folder is.
 //!
-//! **What happens.**
 //! - "Folder sizes" (menu, command bar) measures the open folder's subfolders: from the instant search index
 //!   when it has the folder (a millisecond or two), else with pdu's engine in a worker copy of Glint (glint-core's
 //!   sizes.rs). The run shows as running (the
@@ -10,7 +9,7 @@
 //! - A folder in an archive has every size in its listing, so its run is made from the listing itself.
 //! - A closed tab stops what it was measuring.
 //!
-//! **Where it is read.** [`Explorer::size_run`] (by the folder's path) gives the [`SizeRun`]; the file list's Size
+//! [`Explorer::size_run`] (by the folder's path) gives the [`SizeRun`]; the file list's Size
 //! column and the grid's tiles ask [`Explorer::folder_size`] for a folder's size (and show "…" while the run is
 //! `running` and the folder has none), the status bar reads [`SizeRun::sized`], and the rows are sorted and
 //! grouped by it when the sort or the grouping is by size (rows are rebuilt when a run ends). Anyone who shows

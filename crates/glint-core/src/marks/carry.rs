@@ -1,7 +1,7 @@
 //! Marks follow what Glint copies and moves. Between drives that keep streams Windows'
-//! engine and `CopyFileExW` take a **file's** along; where the homes differ (NTFS to exFAT and back) they are
+//! engine and `CopyFileExW` take a file's along; where the homes differ (NTFS to exFAT and back) they are
 //! read at the source and written at the destination, and a move takes them out of the source's sidecar or the
-//! ledger. A **folder's own** marks are always read and written: no copy takes a folder's streams (Windows'
+//! ledger. A folder's own marks are always read and written: no copy takes a folder's streams (Windows'
 //! engine makes the folder anew, without them, and so does the queue).
 //!
 //! The faces: [`carry`] for a batch of files and folders, [`carry_files`] for the queue's files, [`carry_one`]

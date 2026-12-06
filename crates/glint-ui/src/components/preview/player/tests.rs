@@ -121,8 +121,6 @@ impl Env {
     }
 }
 
-// ---- A video ----------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_video_opens_in_the_engine_and_shows_its_length_time_and_picture(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -341,8 +339,6 @@ fn a_video_with_no_picture_shows_its_icon(cx: &mut TestAppContext) {
     assert!(env.has("0:00 of 0:30"));
 }
 
-// ---- A recording ------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_recording_has_its_cover_a_waveform_and_no_pictures(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -403,8 +399,6 @@ fn a_song_with_no_cover_shows_its_icon_and_a_huge_recording_has_no_waveform(cx: 
     assert!(env.read(|v| v.waveform().is_none()), "no bars is no waveform");
 }
 
-// ---- Files in an archive ----------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -437,8 +431,6 @@ fn a_file_that_cannot_be_copied_out_says_why(cx: &mut TestAppContext) {
     );
     assert!(env.has("The archive is damaged"));
 }
-
-// ---- Files Windows can't play -----------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext) {
@@ -482,8 +474,6 @@ fn a_recording_that_cannot_be_played_says_so(cx: &mut TestAppContext) {
     assert!(env.has("This recording can't be played here"));
 }
 
-// ---- Letting go ---------------------------------------------------------------------------------------------
-
 struct Holder(Option<Entity<PlayerView>>);
 
 impl Render for Holder {
@@ -524,8 +514,6 @@ fn letting_go_of_the_view_stops_the_engine_and_a_playing_one_too(cx: &mut TestAp
     visual.run_until_parked();
     assert!(opening.is_dropped(), "the sound stops with the view");
 }
-
-// ---- Scrubbing over a tile ---------------------------------------------------------------------------------
 
 fn tile_frames() -> Arc<scrub::Frames> {
     let video = glint_core::scrub::VideoFrames {
@@ -589,8 +577,6 @@ fn a_tile_whose_frames_cannot_be_read_stays_quiet(cx: &mut TestAppContext) {
     }
     assert!(scrub.read_with(&visual, |s, _| s.frames().is_none()));
 }
-
-// ---- Names --------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn every_control_has_a_name_and_none_is_named_twice(cx: &mut TestAppContext) {

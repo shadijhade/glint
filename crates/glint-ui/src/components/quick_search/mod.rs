@@ -230,8 +230,6 @@ impl QuickSearch {
         view
     }
 
-    // ---- What is shown --------------------------------------------------------------------------------
-
     /// What the list holds: the results of the query, or before anything is typed the folders used most.
     fn shown_entries(&self) -> &[FileEntry] {
         if self.query.trim().is_empty() {
@@ -245,8 +243,6 @@ impl QuickSearch {
     fn active_row(&self) -> usize {
         self.active.min(self.shown_entries().len().saturating_sub(1))
     }
-
-    // ---- Being summoned and put away ------------------------------------------------------------------
 
     /// The window has been brought up (each time): the settings and folders as the main window left them, the
     /// drives as they are now, and the last query selected, to type over (`ready()`).
@@ -292,8 +288,6 @@ impl QuickSearch {
         cx.emit(QuickSearchEvent::Reveal { path, dir });
     }
 
-    // ---- The folders used most -------------------------------------------------------------------------
-
     /// Recomputes the folders shown before anything is typed, from the visits.
     fn refresh_recent(&mut self, cx: &mut Context<Self>) {
         let now = std::time::SystemTime::now()
@@ -309,8 +303,6 @@ impl QuickSearch {
             cx.notify();
         }
     }
-
-    // ---- Typing and searching --------------------------------------------------------------------------
 
     /// The box's text changed: read it, offer the filters its plain words make, and search after a pause.
     fn query_changed(&mut self, cx: &mut Context<Self>) {
@@ -444,8 +436,6 @@ impl QuickSearch {
         }
     }
 
-    // ---- Keys ---------------------------------------------------------------------------------------------
-
     /// Up and Down (clamped at the ends).
     fn move_active(&mut self, by: isize, cx: &mut Context<Self>) {
         let len = self.shown_entries().len();
@@ -545,8 +535,6 @@ impl QuickSearch {
         cx.notify();
     }
 
-    // ---- The pointer ----------------------------------------------------------------------------------
-
     /// The pointer moved over row `row`: it is the highlighted one, and a press that has moved far enough is
     /// dragged out of the window.
     fn row_moved(&mut self, row: usize, event: &MouseMoveEvent, cx: &mut Context<Self>) {
@@ -573,8 +561,6 @@ impl QuickSearch {
         })
         .detach();
     }
-
-    // ---- Drawing ----------------------------------------------------------------------------------------
 
     /// The rows in view: `row` of each, in `range`.
     fn rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {

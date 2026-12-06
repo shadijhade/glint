@@ -8,8 +8,6 @@ use crate::kit::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-// ---- The model ----------------------------------------------------------------------------------------------
-
 /// Where one kind's look stands (`Outcome`).
 #[derive(Clone, Debug)]
 pub enum Outcome {
@@ -126,8 +124,6 @@ impl Cleanup {
             .collect()
     }
 
-    // ---- Looking ---------------------------------------------------------------------------------------
-
     /// Looks for the current kind the first time it is shown.
     fn ensure_scan(&mut self, cx: &mut Context<Self>) {
         let kind = self.kind;
@@ -200,8 +196,6 @@ impl Cleanup {
         self.scan(kind, next, cx);
     }
 
-    // ---- Choosing ----------------------------------------------------------------------------------------
-
     /// Chooses or unchooses these paths of the current kind (`toggle`).
     pub fn toggle(&mut self, paths: &[String], on: bool, cx: &mut Context<Self>) {
         let chosen = Rc::make_mut(self.chosen.entry(self.kind).or_default());
@@ -268,8 +262,6 @@ impl Cleanup {
         self.chosen.insert(self.kind, Rc::default());
         cx.notify();
     }
-
-    // ---- Doing -------------------------------------------------------------------------------------------
 
     /// What's gone leaves the list; the rest stays as it was found, and the folder on screen is read again
     /// (`drop`).

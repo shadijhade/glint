@@ -106,8 +106,6 @@ pub fn player_sources(cx: &mut App) -> PlayerSources {
     cx.global::<Shared>().0.clone()
 }
 
-// ---- Covers ----------------------------------------------------------------------------------------------
-
 /// A song's cover (a JPEG, a PNG… as the file holds it) as a picture; `None` for anything else.
 fn decode_cover(bytes: Vec<u8>, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
     let format = sniff(&bytes, "")?;

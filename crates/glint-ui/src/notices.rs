@@ -324,8 +324,6 @@ pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
     .detach();
 }
 
-// ---- After the app updates, the service follows ----------------------------------------------------------------
-
 /// "Updating instant search…", while the service takes its new build.
 struct ServiceToast;
 /// The offer to update the service with administrator approval.

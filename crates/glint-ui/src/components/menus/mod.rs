@@ -20,22 +20,22 @@
 //!
 //! # What choosing an item does
 //!
-//! - **File operations are dispatched as workspace actions** (Copy, Cut, Paste, Delete, Rename, Undo,
+//! - File operations are dispatched as workspace actions (Copy, Cut, Paste, Delete, Rename, Undo,
 //!   Properties, Copy path, Quick Look, Open, New folder, Select all, Refresh) to what had the keyboard when the
 //!   menu opened, so the workspace's own handlers do them, with their undo and confirmations. The key a menu
 //!   shows beside an item is the one `actions::BINDINGS` gives that action.
-//! - **Navigation is done here**, with the explorer: Open, Open in new tab(s), Open in the other pane, Get
+//! - Navigation is done here, with the explorer: Open, Open in new tab(s), Open in the other pane, Get
 //!   access, Refresh on This PC, and Pin. So are a few shell calls with nothing more to them: Copy path, Open in
 //!   Terminal, Open with…, Run as administrator, Properties of a folder, Open in an editor, Open in File Explorer.
-//! - **"Show more options"** (and Shift+right-click) shows Windows' own menu through
+//! - "Show more options" (and Shift+right-click) shows Windows' own menu through
 //!   `glint_core::shellmenu::shell_menu`, posted to the UI thread's message window by `core_bridge::run`, never
 //!   inside a GPUI callback. Rename and Delete come back from it and run as Glint's own, with Undo.
-//! - **Everything whose part isn't built** (share, compress, inspect, tags, the dialogs of the tools)
+//! - Everything whose part isn't built (share, compress, inspect, tags, the dialogs of the tools)
 //!   is a [`MenuEvent`] naming what was chosen and for which paths. [`MenuHost`] emits it.
 //!
 //! # Wiring
 //!
-//! 1. Make the host once per window, keep it, and draw it as the **last child of the window's root** so the
+//! 1. Make the host once per window, keep it, and draw it as the last child of the window's root so the
 //!    menu is above everything: `let menus = cx.new(MenuHost::new);` ... `.child(self.menus.clone())`.
 //! 2. Subscribe to it for [`MenuEvent`]s and hand each to its part.
 //! 3. Call it from the views' events:
@@ -449,8 +449,6 @@ impl MenuHost {
         })
         .detach();
     }
-
-    // ---- Opening ----------------------------------------------------------------------------------------
 
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
     // The file list and grid pass the focused row's place as `at` for the keyboard's menu; this fallback is for
@@ -993,8 +991,6 @@ impl MenuHost {
             self.run(run, open.pane, open.at, window, cx);
         }
     }
-
-    // ---- Doing ------------------------------------------------------------------------------------------
 
     /// Runs what was chosen.
     pub fn run(&mut self, run: Run, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {

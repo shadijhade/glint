@@ -288,8 +288,6 @@ fn entry<'a>(nodes: &'a [Node], label: &str) -> &'a Entry {
         .unwrap_or_else(|| panic!("no row {label:?} in {:?}", labels(nodes)))
 }
 
-// ---- The buttons' states ---------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_folder_with_nothing_selected_offers_new_and_paste_but_not_cut_copy_rename_or_delete(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -493,8 +491,6 @@ fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tool
     testing::set_rtl(false);
 }
 
-// ---- What a click does -----------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_edit_buttons_run_the_workspaces_actions(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -691,8 +687,6 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
     assert_eq!(f.view, ViewMode::Grid);
     testing::set_rtl(false);
 }
-
-// ---- Menus ------------------------------------------------------------------------------------------------------
 
 #[test]
 fn the_new_menu_lists_a_folder_a_text_document_and_the_kinds_windows_makes() {
@@ -1020,8 +1014,6 @@ fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppCo
     testing::set_rtl(false);
 }
 
-// ---- Folding -----------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_bar_folds_as_it_narrows_and_unfolds_as_it_widens(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1159,8 +1151,6 @@ fn text_size_and_the_button_set_are_measured_again(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
-// ---- Names, keys and tooltips ------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1274,8 +1264,6 @@ fn the_tooltips_name_the_keys_the_bindings_table_gives_each_action() {
     }
 }
 
-// ---- The Arabic interface ----------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn in_arabic_the_bar_mirrors_and_the_tooltips_are_the_catalogs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1348,8 +1336,6 @@ fn the_arabic_bar_in_the_recycle_bin_and_an_archive_names_things_in_arabic_or_en
     assert!(rig.present("Restore"), "{:?}", rig.buttons());
     testing::set_rtl(false);
 }
-
-// ---- Keyboard and icons -----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_buttons_are_reached_with_tab_and_pressed_with_enter(cx: &mut TestAppContext) {
@@ -1435,8 +1421,6 @@ fn every_icon_the_bar_draws_is_in_the_embedded_assets() {
     }
 }
 
-// ---- The basket ------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1516,8 +1500,6 @@ fn the_baskets_menu_offers_the_four_jobs_lists_what_is_in_it_and_can_be_emptied(
         Vec::<crate::components::menus::Node>::new()
     );
 }
-
-// ---- The basket's drawer ---------------------------------------------------------------------------------------
 
 /// An Arabic file name ("report.txt"), as the fake disk holds it.
 const ARABIC: &str = "تقرير.txt";
@@ -1739,8 +1721,6 @@ fn the_drawer_works_mirrored_with_arabic_names(cx: &mut TestAppContext) {
     assert!(!rig.drawer_open());
     testing::set_rtl(false);
 }
-
-// ---- What the dock shows where ---------------------------------------------------------------------------------
 
 /// The ids of the buttons the island draws now.
 fn shown(rig: &mut Rig, ids: &[&'static str]) -> Vec<&'static str> {

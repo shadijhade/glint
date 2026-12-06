@@ -159,8 +159,6 @@ impl MenuView {
         }
     }
 
-    // ---- The head -----------------------------------------------------------------------------------------
-
     /// One badge of a head: a pill, pressed with the mouse when it has something behind it.
     fn render_badge(ix: usize, badge: &Badge, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (fg, bg) = match badge.tone {

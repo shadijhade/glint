@@ -1,5 +1,5 @@
 //! A pinned place's name in the sidebar ([#10](https://github.com/shadijhade/glint/issues/10): a NAS share,
-//! `\\192.168.1.6\share`, as "nShare"). **Rename in sidebar…** on a pinned place's menu ([`Task::NamePin`]) asks
+//! `\\192.168.1.6\share`, as "nShare"). Rename in sidebar… on a pinned place's menu ([`Task::NamePin`]) asks
 //! for it here. The name is the saved state's (`AppState::pin_names`) and only the sidebar shows it: the place
 //! keeps its path, which its tooltip and description show, and unpinning forgets the name.
 //!

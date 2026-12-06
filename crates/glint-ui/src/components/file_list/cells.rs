@@ -973,8 +973,6 @@ pub(super) fn describe_marked(
     out.into()
 }
 
-// ---- The marks: a label, tags, a comment --------------------------------------------------
-
 /// The most chips the Tags column draws, whatever the width.
 const MOST_CHIPS: usize = 16;
 

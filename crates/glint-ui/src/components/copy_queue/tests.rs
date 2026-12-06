@@ -31,8 +31,6 @@ fn job(id: u64, state: JobState) -> JobView {
     }
 }
 
-// ---- Words -------------------------------------------------------------------------------------------
-
 #[test]
 fn time_left_and_time_taken_round() {
     let _guard = testing::lock();
@@ -170,8 +168,6 @@ fn the_taskbar_follows_the_running_jobs() {
     assert_eq!(key(400), key(401));
     assert_ne!(key(400), key(403));
 }
-
-// ---- The panel ---------------------------------------------------------------------------------------
 
 /// A queue service that records what it is told.
 #[derive(Default)]

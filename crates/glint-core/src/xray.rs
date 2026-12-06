@@ -124,10 +124,6 @@ fn delete_ads(path: &Path, stream_name: &str) -> Result<(), Error> {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Alternate Data Streams
-// ---------------------------------------------------------------------------
-
 pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
     use windows::Win32::Storage::FileSystem::{
         FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA,

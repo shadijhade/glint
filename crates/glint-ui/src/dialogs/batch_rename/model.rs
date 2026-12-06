@@ -22,8 +22,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-// ---- Where the work is done -----------------------------------------------------------------------------
-
 /// A boxed future, as core's functions are called.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
@@ -118,8 +116,6 @@ impl Applied {
 pub struct LastBatch(pub Option<Applied>);
 
 impl Global for LastBatch {}
-
-// ---- The model ------------------------------------------------------------------------------------------
 
 /// Where the files' details stand.
 #[derive(Clone)]
@@ -626,8 +622,6 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
         .collect();
     (items, existing)
 }
-
-// ---- Telling the person ---------------------------------------------------------------------------------
 
 /// The notification that offers Undo.
 struct RenamedToast;

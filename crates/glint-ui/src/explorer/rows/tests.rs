@@ -261,8 +261,6 @@ fn grouping_orders_rows_group_by_group_with_headers() {
     assert_eq!(groups.map(|(lines, headers)| lines - headers), Some(6));
 }
 
-// ---- Marks ----
-
 fn labels_of(names: &[&str]) -> Arc<[glint_model::marks::Label]> {
     names
         .iter()

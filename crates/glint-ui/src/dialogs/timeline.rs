@@ -8,12 +8,12 @@
 //! - [`TimelineDialog`] caches its filters, redone when the query, the folder or the report changes.
 //! - The time windows and tabs are buttons (radio and tab roles), and the filter box a kit `Input`.
 //!
-//! **Where the work goes.** The scan is glint-core's `scan_timeline` on core's runtime, reached through a
+//! The scan is glint-core's `scan_timeline` on core's runtime, reached through a
 //! [`Source`] so the tests inject fakes. Showing a file in its folder, opening a folder and "Show in File
 //! Explorer" are [`Effects`], recorded in tests. The scan uses the instant search index when it covers the folder,
 //! and the summary line then includes "from the index". Otherwise the folder is walked.
 //!
-//! **Virtualized.** The changed files (the newest 400) and the live events (up to 500) are lists of equally
+//! The changed files (the newest 400) and the live events (up to 500) are lists of equally
 //! tall rows, so only what is on screen is drawn.
 
 use crate::kit::prelude::*;
@@ -47,8 +47,6 @@ pub fn windows() -> [(&'static str, SharedString, i64); 6] {
         ("30d", t!("Last 30 days"), 30 * DAY),
     ]
 }
-
-// ---- Where the work comes from ---------------------------------------------------------------------------------------
 
 type Work<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
@@ -123,8 +121,6 @@ impl Effects {
         }
     }
 }
-
-// ---- The model ----------------------------------------------------------------------------------------------------------
 
 /// Where the scan stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -277,8 +273,6 @@ pub fn bar_percent(bytes: u64, busiest: u64) -> f32 {
     let pct = (glint_model::num::nearest_f64(bytes) / glint_model::num::nearest_f64(busiest) * 100.0).round();
     glint_model::num::nearest_f32(pct.clamp(4.0, 100.0))
 }
-
-// ---- The dialog -----------------------------------------------------------------------------------------------------------
 
 /// Each list row is this tall (in 4 px units), so the lists can be virtualized.
 const ROW_HEIGHT: f32 = 12.;
@@ -1258,8 +1252,6 @@ fn make(window: &mut Window, cx: &mut App, root: String, source: Source, effects
     let model = cx.new(|_| Timeline::new(root, DEFAULT_WINDOW_MS, source));
     cx.new(|cx| TimelineDialog::new(model, effects, window, cx))
 }
-
-// ---- Tests --------------------------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests;

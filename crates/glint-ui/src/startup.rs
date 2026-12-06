@@ -6,14 +6,14 @@
 //! ([`preview_host`]); drops belong to the window, so the workspace owns its drop target. This file is where
 //! they meet: a service exposes calls and events, and the wiring between them lives here and nowhere else.
 //!
-//! **A secondary window** (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
+//! A secondary window (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
 //! only what [`services`] says: no tray, shortcut, Jump List, taskbar buttons, later launches, hidden
 //! Quick Search window, self-test or service update, only the file dialog jump to its own folder; the window is
 //! placed where its command line says instead of where the main window was, and it closes when the main process
 //! ends. What it keeps is nothing: see
 //! `platform::secondary` and `persistence`.
 //!
-//! **Win32 calls on the main window go through [`core_bridge::post_to_ui`].** `ShowWindow`, `SetWindowPlacement`
+//! Win32 calls on the main window go through [`core_bridge::post_to_ui`]. `ShowWindow`, `SetWindowPlacement`
 //! and `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app,
 //! which every GPUI callback and entity update already holds: called from one of those, they panic. A posted
 //! job runs from the message pump, outside them. (The tray's callbacks already run there.)
@@ -336,8 +336,6 @@ fn start_background(cx: &mut App) {
     .detach();
 }
 
-// ---- The main window -------------------------------------------------------------------------------------
-
 /// Puts the hidden main window where it was last time (or fits it to the screen), then shows it when `show`.
 fn place_main_window(cx: &App, show: bool) {
     let data = window_state::data_dir(&cx.global::<core_bridge::Core>().app);
@@ -544,8 +542,6 @@ fn notify(cx: &mut App, notification: Notification) {
         let _ = main.update(cx, |_, window, cx| window.push_notification(notification, cx));
     }
 }
-
-// ---- Launches, the tray and the shortcut ------------------------------------------------------------------
 
 /// Later launches (File Explorer's "Open in Glint", a double-click, the taskbar's Quick search task) reach the
 /// running copy here, once the first folders are open.
@@ -756,8 +752,6 @@ fn hand_labels_to_core(cx: &mut App) {
     .detach();
 }
 
-// ---- The explorer and the saved state ----------------------------------------------------------------------
-
 /// The explorer model, given last time's folders and session, keeping its share of the saved state and
 /// telling the person what it has to say.
 fn start_explorer(cx: &mut App) {
@@ -906,8 +900,6 @@ fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
     })
 }
 
-// ---- Installing 7-Zip -----------------------------------------------------------------------------------------
-
 /// How a tool is installed: glint-core's in the app (Settings → Tools' own call), a fake in tests. It gets the
 /// tool's id and where to tell how far it has come.
 type ToolInstaller = Arc<dyn Fn(String, async_channel::Sender<Fetch>) -> SettingsFut<(), CallError> + Send + Sync>;
@@ -1008,8 +1000,6 @@ fn install_seven_zip(
         })
         .detach();
 }
-
-// ---- A big archive read whole ---------------------------------------------------------------------------------
 
 /// What the archive-reading notice is told (the explorer's navigation tells it while a folder takes a moment).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1125,8 +1115,6 @@ pub(crate) fn archive_reading(cx: &mut App, note: ReadingNote) {
         }
     });
 }
-
-// ---- The taskbar ---------------------------------------------------------------------------------------------
 
 /// Back, Forward and Up under the taskbar button's preview follow the folder on screen, and act on it.
 fn keep_thumb_buttons(cx: &mut App) {

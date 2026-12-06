@@ -936,8 +936,6 @@ fn this_pc_has_no_copy_button(cx: &mut TestAppContext) {
     assert!(rig.has("Drives and places"));
 }
 
-// ---- Files dropped on crumbs ----------------------------------------------------------------------------
-
 impl Rig {
     /// Sends one of the drop target's events to the window, as Windows' drop target would.
     fn drop_event(
@@ -1100,8 +1098,6 @@ fn a_search_as_typed_waits_less_the_more_there_is_to_go_on() {
     assert_eq!(as_typed_after("تق"), Duration::from_millis(60));
 }
 
-// ---- The empty search box's hints: the keys, the recent searches and their ×
-
 /// The hint rows the screen reader is told are current, by their labels.
 fn current_hints(rig: &mut Rig) -> Vec<String> {
     rig.visual.update(|window, cx| {
@@ -1247,8 +1243,6 @@ fn the_x_button_and_delete_forget_a_recent_search_and_what_is_saved(cx: &mut Tes
     assert_eq!(saved_history(&mut rig), Vec::<String>::new());
     assert!(!rig.has("Recent searches"));
 }
-
-// ---- Peek cards on parent folders ----------------------------------------------------------------------
 
 impl Rig {
     fn card(&mut self) -> Option<(Option<Role>, String)> {

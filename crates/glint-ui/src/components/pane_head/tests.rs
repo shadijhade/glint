@@ -175,8 +175,6 @@ fn the_band_is_the_whole_width_and_no_part_is_too_thin_to_see() {
     assert_eq!(shares(&[]), Vec::<f32>::new());
 }
 
-// ---- The smart buttons ----------------------------------------------------------------------------------------
-
 use super::lenses::Lens;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -389,8 +387,6 @@ fn the_chips_are_there_on_the_first_frame_and_the_buttons_are_mirrored(cx: &mut 
         "in a mirrored head the buttons are on the left: {pill:?} vs {title:?}"
     );
 }
-
-// ---- Labels' chips and "marks here are beside the files" -----------------------------------------------------------
 
 use crate::components::row_facts::{self, fake as facts_fake};
 use crate::dialogs::tags::{self as tags_hub, TagsChanged};

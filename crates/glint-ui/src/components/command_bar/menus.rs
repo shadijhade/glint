@@ -6,7 +6,7 @@
 //!   [`CommandBarEvent::Menu`](super::CommandBarEvent), so the window's one `MenuEvent` handler answers it;
 //! - what only the bar knows how to do is a [`Pick`], carried in a `Run`.
 //!
-//! **Why a `Pick` rides in a `Run`.** The menu view hands back the `Run` of the row chosen and nothing else, and
+//! The menu view hands back the `Run` of the row chosen and nothing else, and
 //! `Run` has no variant for "call the bar". A `Pick` is encoded as `Task::Navigate("command-bar:<id>")` and decoded
 //! by the bar when the row comes back; nothing else ever sees one (the bar draws these menus itself, not the
 //! shared `MenuHost`, which would try to open the folder).
@@ -23,8 +23,6 @@ use glint_model::entries::FileEntry;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::paths::base_name;
 use glint_model::store::ViewMode;
-
-// ---- Keys and tooltips -------------------------------------------------------------------------------------
 
 /// The first key bound to `action`, as menus word it ("Ctrl+Shift+N"; Delete is "Del"), from `actions::BINDINGS`.
 pub fn keys_of(action: &dyn Action) -> Option<String> {
@@ -58,8 +56,6 @@ fn picked(label: SharedString, icon: IconName, pick: &Pick, keys: Option<&dyn Ac
     entry.hint = keys.and_then(keys_of).map(SharedString::from);
     entry
 }
-
-// ---- What only the bar does ----------------------------------------------------------------------------------
 
 /// The prefix that marks a `Task::Navigate` as a [`Pick`].
 const SCHEME: &str = "command-bar:";
@@ -154,8 +150,6 @@ impl Pick {
     }
 }
 
-// ---- New --------------------------------------------------------------------------------------------------
-
 /// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a
 /// text document, and the kinds of file Windows' New menu has (Word, Excel, a zip…). Each kind shows its own icon, as
 /// in the folder's New menu.
@@ -189,8 +183,6 @@ pub fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
     }));
     items
 }
-
-// ---- The grid's tile sizes ----------------------------------------------------------------------------------
 
 /// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size.
 pub fn sizes_menu(tile: TileSize) -> Vec<Node> {
@@ -238,8 +230,6 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
         })
         .collect()
 }
-
-// ---- View -------------------------------------------------------------------------------------------------
 
 /// When even the icons don't fit, the view toggles in a menu (and narrower still, list or grid
 /// too).
@@ -324,8 +314,6 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
         .collect()
 }
 
-// ---- Edits (narrowest) ------------------------------------------------------------------------------------
-
 /// The Compare row, for the pair that is chosen: none while there is no pair (it would only be greyed).
 fn compare_row(pair: Option<&Pair>) -> Option<Node> {
     let pair = pair?;
@@ -401,8 +389,6 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
     }
     nodes
 }
-
-// ---- Tools ------------------------------------------------------------------------------------------------
 
 /// What the bar folds into the tools menu when it is narrow: the command palette, then Disk usage and Folder sizes.
 fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
@@ -525,8 +511,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
     }
     without_empty_headings(&nodes)
 }
-
-// ---- The basket ------------------------------------------------------------------------------------------------
 
 /// How many of the basket's items its menu lists before it says how many more there are.
 const BASKET_LISTED: usize = 12;

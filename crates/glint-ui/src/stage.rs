@@ -10,14 +10,14 @@
 //! folder's row or tile as the folder's files come up), going up a small step back, and another tab or a search
 //! comes forward as the old view gives way where it is.
 //!
-//! **How.** Nothing is laid out twice and nothing is drawn to a picture. The view that leaves is what the last
+//! Nothing is laid out twice and nothing is drawn to a picture. The view that leaves is what the last
 //! frame painted for it, kept as a list ([`Window::snapshot_painted`]) and painted again on its way out; the view
 //! that arrives is laid out once, where it will rest, and takes the pointer and the keys from its first frame.
 //! Both are drawn under a paint transform ([`Window::with_paint_transform`], Glint's addition to the vendored
 //! GPUI): the GPU places and sizes their quads and glyphs, at the cost of drawing them. An item on its way
 //! between the list and the grid is the arriving view's own, painted under a transform of its own ([`flown`]).
 //!
-//! **Who says what.** The workspace sees what each pane shows change and gives its stage a [`Cue`] with a
+//! The workspace sees what each pane shows change and gives its stage a [`Cue`] with a
 //! [`Plan`]; the stage works the plan out against its own bounds when it paints ([`Plan::flight`]) and flies it.
 //! Under reduced motion (Windows' "Animation effects" switch, and tests) a stage is its child and nothing more.
 

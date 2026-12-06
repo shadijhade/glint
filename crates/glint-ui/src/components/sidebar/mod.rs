@@ -9,20 +9,20 @@
 //! - [`SidebarRequest::ContextMenu`]: a place's menu is the window's shared menu.
 //! - [`drop::target_of`], [`Sidebar::drag_over`], [`Sidebar::drop_on`]: files dropped on a row.
 //!
-//! **One flat, virtualised list.** A tree of thousands of folders is possible, so the sidebar lists what is on screen
+//! A tree of thousands of folders is possible, so the sidebar lists what is on screen
 //! as plain rows ([`rows::build_rows`], a pure function, tested without a window) and draws only the visible ones with
 //! GPUI's `list` (rows differ in height: a drive has its space bar). The rows are rebuilt only when something they are
 //! made from changed, and only the part of the list that differs is replaced, so scrolling and measurements stay.
 //!
-//! **State.** The view keeps only its own: the keyboard's row, the open folders and what was read of them
+//! The view keeps only its own: the keyboard's row, the open folders and what was read of them
 //! ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the drives and the known folders are
 //! the explorer's; the pinned folders, saved searches and connections are the saved state's; the folder tree
 //! settings are the settings'. The view observes all three.
 //!
-//! **Also here:** the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
+//! Also here: the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
 //! kept under a name, switched to from its menu or from Ctrl+K).
 //!
-//! **Compact, since 0.17.** The list's items are [`rows::Line`]s, not rows: Quick access is tiles, two to a line
+//! The list's items are [`rows::Line`]s, not rows: Quick access is tiles, two to a line
 //! (or a list again, from the switch at its title: a tile has no room for the folder tree); the labels are one
 //! line of dots after their title and the tags are chips after theirs; a section folds to its title (kept in
 //! `settings.sidebar_folded`); and This PC comes before what finds things, so the drives are in sight without a
@@ -443,8 +443,6 @@ impl Sidebar {
         &self.rows
     }
 
-    // ---- Keeping the list up to date ----------------------------------------------------------------------
-
     /// The tags and the labels the sidebar lists: instant search's, else the ones used here lately.
     fn tag_and_label_rows(&self, labels: &[MarkLabel], cx: &mut App) -> (Vec<rows::Tag>, Vec<LabelRow>) {
         // A tag that is a label's name is listed under Labels, so it doesn't take a place among the twelve.
@@ -716,8 +714,6 @@ impl Sidebar {
         state::update(cx, |s| s.sidebar.sidebar_tiles = !s.sidebar.sidebar_tiles);
     }
 
-    // ---- The folder tree --------------------------------------------------------------------------------
-
     /// Opens or closes a folder in the tree; opening reads what is in it again.
     fn toggle_folder(&mut self, path: &str, open: Option<bool>, cx: &mut Context<Self>) {
         let open = open.unwrap_or_else(|| !self.tree.is_open(path));
@@ -758,8 +754,6 @@ impl Sidebar {
         })
         .detach();
     }
-
-    // ---- Counts ------------------------------------------------------------------------------
 
     /// Asks instant search how many items each saved search finds now. Searches whose filters read the files can't be
     /// counted by the index and show nothing.
@@ -828,8 +822,6 @@ impl Sidebar {
         })
         .detach();
     }
-
-    // ---- Doing things -----------------------------------------------------------------------------------
 
     /// What a click, Enter or Space on a row does.
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -925,8 +917,6 @@ impl Sidebar {
         })
         .detach();
     }
-
-    // ---- Menus and drops --------------------------------------------------------------------------------
 
     /// Asks for the shared folder menu on row `ix` (a place or a tree folder) at `position`.
     fn open_menu(&mut self, ix: usize, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {

@@ -6,7 +6,7 @@
 //! nothing to run in the background: saving and switching are single choices. Switching keeps the tabs that
 //! already show a wanted folder ([`Explorer::apply_workspace`]), so folders open in both layouts are not read again.
 //!
-//! Where it is offered: the **Workspaces** button at the top of the sidebar (a menu: one row per workspace, Save
+//! Where it is offered: the Workspaces button at the top of the sidebar (a menu: one row per workspace, Save
 //! current layout as…, Rename, Delete) and Ctrl+K ("Save workspace as…", "Workspace: name", "Rename workspace:
 //! name", "Delete workspace: name"). Both call the functions here.
 
@@ -99,8 +99,6 @@ fn name_of(id: &str, cx: &App) -> Option<String> {
         .map(|w| w.name.clone())
 }
 
-// ---- The words ----------------------------------------------------------------------------------------
-
 /// "Save workspace as…": asks for a name, then keeps the layout under it.
 pub fn ask_save_as(window: &mut Window, cx: &mut App) {
     let taken = names(cx, None);
@@ -189,8 +187,6 @@ fn names(cx: &App, except: Option<&str>) -> Vec<String> {
         })
         .unwrap_or_default()
 }
-
-// ---- Asking for a name --------------------------------------------------------------------------------
 
 /// What a name another workspace has means.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -346,8 +342,6 @@ impl Render for NameDialog {
             )
     }
 }
-
-// ---- The button and its menu ----------------------------------------------------------------------------
 
 impl Sidebar {
     /// The Workspaces selector row at the top of the sidebar, below a subtle hairline.

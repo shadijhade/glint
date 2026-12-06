@@ -2,12 +2,12 @@
 //!
 //! The state is JSON (`glint_model::store::persisted_json`), kept in one file: `<app data dir>/state.json`. Rules:
 //!
-//! - **Loading** happens once at start. A missing or unreadable file gives the defaults; a file that is not a
+//! - Loading happens once at start. A missing or unreadable file gives the defaults; a file that is not a
 //!   saved state is renamed aside (`state.corrupt-<time>.json`), never deleted, and the defaults are used.
-//! - **Saving** is debounced (about 500 ms after the last change), atomic (a temp file in the same folder,
+//! - Saving is debounced (about 500 ms after the last change), atomic (a temp file in the same folder,
 //!   renamed over the old one) and done by a worker thread, never the UI thread. The app quitting flushes.
 //!
-//! **A secondary window** (a second Glint.exe process, `platform::secondary`) keeps nothing of its own: it loads the
+//! A secondary window (a second Glint.exe process, `platform::secondary`) keeps nothing of its own: it loads the
 //! file without moving a bad one aside, never writes it (no [`Saver`]), starts without last time's session or last
 //! folder, and follows the main window's changes: [`follow_main`] watches `state.json` and [`apply_reloaded`] takes a
 //! new copy of it.
@@ -44,8 +44,6 @@ const FLUSH_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The biggest settings file Import takes.
 const MAX_SETTINGS_FILE: u64 = 4 << 20;
-
-// ---- Files ----------------------------------------------------------------------------------------
 
 /// Where the state is saved: `%APPDATA%\com.shado.shadui-ripgrep\state.json`.
 pub fn state_path() -> Option<PathBuf> {
@@ -222,8 +220,6 @@ pub fn save_to(path: &Path, state: &AppState) -> Result<(), String> {
     write_atomic(path, json.as_bytes())
 }
 
-// ---- The saver ------------------------------------------------------------------------------------
-
 enum Message {
     /// The app's state changed: once things settle the worker asks for it (`Saver::start_asking`).
     Changed,
@@ -370,8 +366,6 @@ impl Saver {
     }
 }
 
-// ---- In the app -----------------------------------------------------------------------------------
-
 /// The saved state held by the running app (the settings in it are kept up to date with [`crate::state`]'s).
 pub struct Persistence {
     app: AppState,
@@ -496,8 +490,6 @@ fn apply_debug_overrides(cx: &mut App) {
         });
     }
 }
-
-// ---- A secondary window follows the main window --------------------------------------------------------------
 
 /// The state at `path`, if it is a saved state: what a secondary window takes when the file changes. Never moves
 /// a bad file aside (a half-written or foreign file is passed over until the next change).
@@ -672,8 +664,6 @@ pub fn save_now(cx: &mut App) {
         saver.flush(p.app.clone());
     }
 }
-
-// ---- The settings file (Settings → About: Export and Import) -------------------------------------
 
 /// The parts of a settings file, in the order the dialog lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

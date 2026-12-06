@@ -409,8 +409,6 @@ fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext)
     ));
 }
 
-// ---- Rename -------------------------------------------------------------------------------------------------
-
 impl Ui {
     /// Makes the explorer say `path` is being renamed, as its rename part will.
     fn rename(&mut self, path: Option<&str>) {
@@ -586,8 +584,6 @@ fn a_character_no_name_can_hold_is_refused(cx: &mut TestAppContext) {
         }]
     );
 }
-
-// ---- States -------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn an_empty_folder_says_so(cx: &mut TestAppContext) {
@@ -765,8 +761,6 @@ fn a_filter_that_matches_nothing_says_so(cx: &mut TestAppContext) {
     assert_eq!(ui.labels().len(), 4);
 }
 
-// ---- Groups, marks, columns ---------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn group_headers_sit_between_the_rows_and_the_rows_keep_their_places(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -863,8 +857,6 @@ fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
         assert!(window.try_find("file-list-sort-Size").is_some());
     });
 }
-
-// ---- Scroll, size, direction --------------------------------------------------------------------------------
 
 /// `C:\big` with this many files, named so they sort in order.
 fn big_disk(n: usize) -> FakeDisk {
@@ -1318,8 +1310,6 @@ fn the_recycle_bin_says_where_each_item_was_deleted_from(cx: &mut TestAppContext
     });
 }
 
-// ---- Follow-ups: the explorer's focus and marquee, cut items, dragging, drops, thumbnails, the keyboard's menu --
-
 use crate::components::file_grid::thumbnail::{Ask, Fut, ThumbSource};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use gpui_kit::MouseButton;
@@ -1732,8 +1722,6 @@ fn with_list_thumbnails_off_nothing_is_asked(cx: &mut TestAppContext) {
     assert!(!ui.frame_of().thumbnails);
 }
 
-// ---- Dragging out ---------------------------------------------------------------------------------------------
-
 fn started() -> Vec<(Vec<String>, bool)> {
     pointer::STARTED.with(|started| std::mem::take(&mut *started.borrow_mut()))
 }
@@ -1826,8 +1814,6 @@ fn items_in_an_archive_are_extracted_first_and_those_in_the_recycle_bin_cannot_b
     ui.up(start);
     assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
 }
-
-// ---- Drops ----------------------------------------------------------------------------------------------------
 
 impl Ui {
     fn dispatch(&mut self, answers: &DropAnswers, event: DropEvent) {
@@ -2051,8 +2037,6 @@ fn the_recycle_bin_takes_files_to_recycle_them_and_the_words_are_arabic_in_the_a
     assert_eq!(into.moves, "Move to %1");
 }
 
-// ---- The keyboard's menu --------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_menu_key_asks_for_the_menu_at_the_focused_rows_bottom_corner(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2115,8 +2099,6 @@ fn the_menu_key_follows_the_focused_row_when_the_list_is_scrolled(cx: &mut TestA
     assert!(at.y > area.origin.y && at.y <= area.bottom(), "{at:?} in {area:?}");
     assert!(f32::from(area.bottom() - at.y) < 2., "{at:?} in {area:?}");
 }
-
-// ---- Folder sizes ---------------------------------------------------------------------------------------------
 
 impl Ui {
     /// Frames until the background work (the sizes) has landed.

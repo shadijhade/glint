@@ -42,8 +42,6 @@ const LINE: Rems = rems(1.25);
 /// The width from which a row shows 16 bytes; narrower shows 8.
 const WIDE: f32 = 540.;
 
-// ---- Where bytes come from ----------------------------------------------------------------------------------
-
 /// A read of `len` bytes of a file from `offset`: the file's size, and the bytes.
 pub type BytesSource =
     Arc<dyn Fn(String, u64, u32) -> Pin<Box<dyn Future<Output = Result<(u64, Vec<u8>), String>> + Send>> + Send + Sync>;
@@ -79,8 +77,6 @@ pub fn core_hex_source() -> HexSource {
         }),
     }
 }
-
-// ---- A row of bytes -----------------------------------------------------------------------------------------
 
 /// A row of bytes as the text drawn, and which bytes are which class.
 #[derive(Debug, PartialEq, Eq)]
@@ -171,8 +167,6 @@ fn highlights(
         })
         .collect()
 }
-
-// ---- The view -----------------------------------------------------------------------------------------------
 
 /// A window of bytes: asked for, or read.
 enum Chunk {

@@ -186,8 +186,6 @@ impl Command {
     }
 }
 
-// ---- Keys ------------------------------------------------------------------------------------------------
-
 /// A GPUI keystroke as the palette words it: `ctrl-shift-tab` is "Ctrl+Shift+Tab", `ctrl--` is "Ctrl+-".
 pub fn describe_keys(keys: &str) -> String {
     let mut rest = keys;
@@ -216,8 +214,6 @@ pub fn shortcut_of(maker: ActionMaker) -> Option<SharedString> {
         .find(|binding: &&Binding| (binding.action)().name() == name)
         .map(|binding| SharedString::from(describe_keys(binding.keys)))
 }
-
-// ---- What the palette is built from --------------------------------------------------------------------
 
 /// What the tab lists: search results, an archive's files or the flat view.
 #[derive(Clone, Copy, Debug, Default)]
@@ -1205,8 +1201,6 @@ fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     }
 }
 
-// ---- The commands that do things to files, and the tools ----------------------------------------------
-
 /// Where the tab is, worked out once for every condition.
 struct Place {
     /// In the Recycle Bin (not a search of it).
@@ -1279,8 +1273,6 @@ pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     }
     commands
 }
-
-// ---- Ranking -------------------------------------------------------------------------------------------
 
 /// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`.
 pub fn looks_like_path(text: &str) -> bool {

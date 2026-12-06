@@ -9,28 +9,27 @@
 //!   runs.
 //! - [`PicturesPane`] and [`BytesPane`]: the other two views.
 //!
-//! **The five parts of a dialog** (see [`super`]): the comparing lives in a model entity ([`TextModel`]) that
+//! The five parts of a dialog (see [`super`]): the comparing lives in a model entity ([`TextModel`]) that
 //! asks glint-core through a [`Backend`] (never the UI thread; a fake in tests); the views draw only with kit
 //! controls, theme tokens and `t!`; every row, button and bar has a role and a name; Escape closes it (or closes
 //! the find bar first); and the tests open it with a fake backend.
 //!
-//! **Big files.** The rows are a `uniform_list`, so a file of 100,000 lines draws the dozen rows on screen. A row's
+//! The rows are a `uniform_list`, so a file of 100,000 lines draws the dozen rows on screen. A row's
 //! text is shaped only when drawn (and GPUI keeps the shaping from frame to frame), a line longer than
 //! [`MAX_SHOWN_CHARS`] shows its first part and an ellipsis (shaping a minified line of a megabyte every frame would
 //! not do), and the comparing, the change blocks and the find all run in the background. Over 8 MB glint-core says "too
 //! big" and the dialog offers the bytes instead; the bytes are read 64 KB at a time as rows are drawn, in pages of
 //! [`PAGE_ROWS`] rows (GPUI places rows with 32-bit pixels, exact only up to 16 million).
 //!
-//! **Left and right.** The two files are the *left* and the *right* one, in a way that has nothing to do with the
+//! The two files are the *left* and the *right* one, in a way that has nothing to do with the
 //! reading direction, so, like code and bytes, the panes keep their order in the Arabic interface: the left file
 //! stays on the left. The chrome around them (toolbar, buttons) mirrors as everywhere.
 //!
-//! **Opening it.** `MenuEvent::Compare { left, right }` (the menus' "Compare … and …", "Compare with … in the
+//! `MenuEvent::Compare { left, right }` (the menus' "Compare … and …", "Compare with … in the
 //! other pane") and the `CompareFiles` action (Ctrl+M, with the two files selected or one in each pane) call
 //! `dialogs::compare_files::open(window, cx, left, right)`. The Versions dialog's `Request::CompareFiles { then,
 //! now }` calls it with the made copy as `left`.
 //!
-//! **Details:**
 //! - The first Enter in the find box goes to the first match.
 //! - The hatching of the empty half of a row is a plain muted fill, and the checks behind a picture are the
 //!   muted ground.

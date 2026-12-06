@@ -27,10 +27,10 @@
 //! explorer.update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
 //! ```
 //!
-//! **Tasks.** Anything that reads the disk returns a `gpui::Task` that resolves `true` when it worked. `.detach()` it
+//! Anything that reads the disk returns a `gpui::Task` that resolves `true` when it worked. `.detach()` it
 //! to let it run, or `.await` it. A dropped task is cancelled.
 //!
-//! **Events.** [`ExplorerEvent`] says what changed (`ListingChanged`, `SelectionChanged`, `TabsChanged`…). It also
+//! [`ExplorerEvent`] says what changed (`ListingChanged`, `SelectionChanged`, `TabsChanged`…). It also
 //! carries what is shown as toasts: [`Notice`]s, which the workspace turns into notifications. The model itself never
 //! touches the interface.
 //!

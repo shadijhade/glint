@@ -3,8 +3,8 @@
 //!
 //! `crate::state` holds only the live `Settings`, so until the persistence module owns the whole saved state, the
 //! explorer keeps its four parts itself, in the saved state's shape. [`Memory`] wraps a `glint_model::store::AppState`
-//! so that `record_visit` and `set_folder_view` are the model's own tested functions, not copies. **Only `last_folder`,
-//! `session`, `visits` and `folder_views` are used**; the persistence module owns the rest of the `AppState` (settings,
+//! so that `record_visit` and `set_folder_view` are the model's own tested functions, not copies. Only `last_folder`,
+//! `session`, `visits` and `folder_views` are used; the persistence module owns the rest of the `AppState` (settings,
 //! pinned folders, remotes…).
 //!
 //! Wiring, for the persistence module: after loading the saved state call

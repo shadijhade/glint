@@ -3,7 +3,7 @@
 //! effect (copy by default, Shift moves, Alt links) and shows Windows' cursor and drag picture; this module
 //! turns its events into GPUI's, and carries the view's answer back.
 //!
-//! **In a view** (the payload is GPUI's `ExternalPaths`):
+//! In a view (the payload is GPUI's `ExternalPaths`):
 //! - `.drag_over::<ExternalPaths>(|style, _, _, _| style.bg(..))` highlights the place under the pointer.
 //! - `.on_drag_move::<ExternalPaths>(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| ..))` fires on
 //!   every move for every listener (GPUI's capture phase): when `event.bounds.contains(&event.event.position)`,

@@ -1,6 +1,6 @@
 //! Commands as GPUI actions, and the keys that run them.
 //!
-//! **One action per command**, named for what it does (`NewTab`, `FocusAddress`). The keys are in [`BINDINGS`], the
+//! One action per command, named for what it does (`NewTab`, `FocusAddress`). The keys are in [`BINDINGS`], the
 //! list the shortcuts sheet shows, each in the key context where it applies:
 //!
 //! - `"Workspace"`: the main window, anywhere in it (tabs, panes, search, settings…).
@@ -9,7 +9,7 @@
 //!   these.
 //! - `"AddressFind"`: the search box. `"QuickLook"`, `"Compare"`: those panes, when they exist.
 //!
-//! **Pattern for a view that handles an action.** The view puts its context on its root element and
+//! Pattern for a view that handles an action. The view puts its context on its root element and
 //! registers a listener; the workspace does this for the commands it owns:
 //!
 //! ```ignore

@@ -9,17 +9,17 @@
 //! A share's folders are `\\server\share\…`, so everything Glint does with files works there, read and write.
 //!
 //! Where Windows' client stops, Glint goes on:
-//! - **Another account on the same server.** Windows lets a logon session reach a server with one account at a time
+//! - Another account on the same server. Windows lets a logon session reach a server with one account at a time
 //!   (`ERROR_SESSION_CREDENTIAL_CONFLICT`). Its client tells servers apart by the name they're reached by, so Glint
 //!   signs in through another name of the same server, an address its name has ([`aliases`]), and the share opens
 //!   there. A connection is for its share by any name of its server ([`connection_for`]).
-//! - **A refused password isn't tried again** on every listing: what Windows said is kept until the user name or
+//! - A refused password isn't tried again on every listing: what Windows said is kept until the user name or
 //!   password changes, since a NAS may lock an account after a few wrong ones.
-//! - **Why, said plainly** ([`Trouble`]): a share that wants a user name and password, an account that's locked or
+//! - Why, said plainly ([`Trouble`]): a share that wants a user name and password, an account that's locked or
 //!   off, a server that lets in guests only or doesn't sign what it sends (Windows 11 24H2 and later refuse both, and
 //!   guests are refused by Windows' Pro editions before it too), a server that doesn't answer. The folder view offers
 //!   what fits: signing in right there, or waking it.
-//! - **A sleeping NAS.** Once a share has opened, Glint notes its server's address and network card. When the server
+//! - A sleeping NAS. Once a share has opened, Glint notes its server's address and network card. When the server
 //!   later doesn't answer, Glint says so at once ([`asleep`]) rather than after Windows' half-minute wait, can wake
 //!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
 
@@ -514,8 +514,6 @@ pub fn disconnect(share: &str) {
     let _ = unsafe { WNetCancelConnection2W(&windows::core::HSTRING::from(share), NET_CONNECT_FLAGS(0), false) };
 }
 
-// ---- Another name of the same server ------------------------------------------------------------------------------
-
 /// The addresses names resolved to this session (with their IPv6 zones), and when: a name that doesn't resolve can
 /// take seconds to say so.
 static RESOLVED: LazyLock<Mutex<HashMap<String, Resolved>>> = LazyLock::new(Default::default);
@@ -606,8 +604,6 @@ fn same_server(a: &str, b: &str) -> bool {
     let theirs = addresses(a);
     !theirs.is_empty() && addresses(b).iter().any(|ip| theirs.contains(ip))
 }
-
-// ---- A server that doesn't answer -----------------------------------------------------------------------------------
 
 /// What Glint noted about a server once a share there opened: its IPv4 address, its network card (empty when it's
 /// not on this PC's network), and when, in seconds since 1970.

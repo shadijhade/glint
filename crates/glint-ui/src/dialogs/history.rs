@@ -8,16 +8,15 @@
 //! - [`describe`], [`old_folder`], [`day_heading`]: a change in words, where it was, and its day.
 //! - [`History::set_typed`]: the 250 ms wait after typing.
 //!
-//! **Stale answers.** Starting a load drops the one under way (its task is cancelled), so only the newest answer
+//! Starting a load drops the one under way (its task is cancelled), so only the newest answer
 //! reaches the model.
 //!
-//! **Where the answer comes from.** glint-core hands over the service's own `HistoryAnswer` as it is.
+//! glint-core hands over the service's own `HistoryAnswer` as it is.
 //!
-//! **Local time.** Days are counted from local midnights, through Windows' own time zone rules ([`local_day`]). The
+//! Days are counted from local midnights, through Windows' own time zone rules ([`local_day`]). The
 //! older days' heading is the date alone in Windows' long form, and a change's row shows the time alone, as Windows
 //! writes it ([`time_of_day`]); hovering it gives the full date.
 //!
-//! **Details:**
 //! - The span (24 h, 7 d, 30 d) starts at 7 d each time the dialog opens.
 //! - "Turn on instant search" runs glint-core's installer, which asks for administrator approval (UAC). It runs
 //!   on core's thread, never inside a GPUI callback, so no modal loop runs on the UI thread. Its owner window is
@@ -48,8 +47,6 @@ const MAX: u32 = 5000;
 const DEBOUNCE: Duration = Duration::from_millis(250);
 /// The folder inside a drive's root that holds the Recycle Bin ("C:\$Recycle.Bin\"), in lower case.
 const BIN_DIR: &str = "$recycle.bin\\";
-
-// ---- What the service answers --------------------------------------------------------------------------
 
 /// What was renamed, moved and deleted, newest first: the service's own answer, as core hands it over.
 pub use glint_core::index::{HistoryAnswer, HistoryEvent, HistoryKind as Kind};
@@ -195,8 +192,6 @@ impl From<String> for Problem {
     }
 }
 
-// ---- Where the answers come from ----------------------------------------------------------------------
-
 type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// Where the dialog gets its answers: glint-core in the app, fakes in tests.
@@ -231,8 +226,6 @@ pub fn core_source(app: &AppHandle) -> Source {
         }),
     }
 }
-
-// ---- The model ----------------------------------------------------------------------------------------
 
 /// The history the dialog shows: what was asked for, and the last answer. One lives in the dialog's view.
 pub struct History {
@@ -360,8 +353,6 @@ impl History {
     }
 }
 
-// ---- What the rows say ----------------------------------------------------------------------------------
-
 /// A count in the user's own grouping.
 fn count_text(n: u32) -> String {
     format_count(usize::try_from(n).unwrap_or(usize::MAX))
@@ -476,8 +467,6 @@ fn day_heading(ms: i64, now: i64) -> SharedString {
     }
 }
 
-// ---- Local time ------------------------------------------------------------------------------------------
-
 /// Which local day `ms` falls on, counted from 1970-01-01. A time Windows can't convert counts by UTC.
 fn local_day(ms: i64) -> i64 {
     match local_system_time(ms) {
@@ -560,8 +549,6 @@ fn flatten(events: &[HistoryEvent], filter: Filter, now: i64) -> Vec<Item> {
     }
     items
 }
-
-// ---- The dialog ---------------------------------------------------------------------------------------
 
 /// The day list as built for one answer and one filter. Rebuilt only when either changes, so typing in the search
 /// box, the spinner and the scroll cost nothing here.
@@ -1162,8 +1149,6 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Source, query: &str)
     super::show(window, cx, t!("Moved and deleted"), px(880.), view.clone());
     view
 }
-
-// ---- Tests -------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests;

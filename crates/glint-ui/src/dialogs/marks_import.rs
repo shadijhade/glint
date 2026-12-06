@@ -1,18 +1,18 @@
 //! Import marks…: the preview of what a tag.dat, an XYplorerTag.dat or a
 //! Glint export would do, then how far it is, then what happened.
 //!
-//! **What this file is.** [ImportDialog] asks the [Backend] for a plan (core reads the file and finds the items,
+//! [ImportDialog] asks the [Backend] for a plan (core reads the file and finds the items,
 //! never on the UI thread) and draws what the plan says: every number on screen comes from the plan core answered.
 //! A choice that changes the plan (a label pointed at another, the extra columns, how Glint's own marks are met, XYplorer's
 //! folder) asks again; the newest answer wins, and the Import button waits for it.
 //!
-//! **Applying.** Import closes the dialog; how far it is shows the way archive work does (notices.rs): a notice
+//! Import closes the dialog; how far it is shows the way archive work does (notices.rs): a notice
 //! "Importing marks… 40%" that is pushed again as the percent changes, and the taskbar button's bar. The run goes on
 //! in a task of the window, not of the dialog. When it ends, in this order: the labels in the settings, the follow
-//! switch, [tags::TagsChanged] for the paths, one Undo step ("import of 1,190 items"), and a notice with **Undo** and
-//! **What happened**.
+//! switch, [tags::TagsChanged] for the paths, one Undo step ("import of 1,190 items"), and a notice with Undo and
+//! What happened.
 //!
-//! **Undo takes the labels back too**, as one step with the marks ([UndoAction::Labels] in a `Sequence`), but only
+//! Undo takes the labels back too, as one step with the marks ([UndoAction::Labels] in a `Sequence`), but only
 //! while Settings' labels are still what the import made them: the person's own changes since stay (and Undo says
 //! nothing more than its own words).
 
@@ -90,8 +90,6 @@ impl Backend for CoreBackend {
         core_bridge::call(async move { applying.await.map_err(|e| e.to_string()) })
     }
 }
-
-// ---- What a plan comes to ---------------------------------------------------------------------------------
 
 /// The numbers the plan comes to, made once when it arrives (a frame only reads them).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -248,8 +246,6 @@ pub(crate) fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) ->
     }
     same
 }
-
-// ---- The dialog -------------------------------------------------------------------------------------------
 
 /// Where the plan stands.
 enum Phase {
@@ -450,8 +446,6 @@ impl ImportDialog {
     }
 }
 
-// ---- Applying ---------------------------------------------------------------------------------------------
-
 /// The notice that says how far the import is.
 struct ImportToast;
 
@@ -623,8 +617,6 @@ fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, re
     })
     .detach();
 }
-
-// ---- Drawing ----------------------------------------------------------------------------------------------
 
 /// A label's dot in its own color (never the accent: a label is not a state).
 fn dot(color: u32) -> Div {
@@ -1044,8 +1036,6 @@ impl Render for ImportDialog {
     }
 }
 
-// ---- What happened ----------------------------------------------------------------------------------------
-
 /// Every item of an import with what happened to it, in a list that draws only the rows on screen.
 pub struct WhatHappened {
     items: Arc<Vec<(String, String)>>,
@@ -1164,8 +1154,6 @@ pub fn open_what_happened(window: &mut Window, cx: &mut App, items: Arc<Vec<(Str
     let view = cx.new(|_| WhatHappened::new(items));
     super::show(window, cx, t!("What happened"), px(WIDTH), view);
 }
-
-// ---- Opening ----------------------------------------------------------------------------------------------
 
 /// Opens the dialog on `source` and gives its view.
 fn show_dialog(window: &mut Window, cx: &mut App, source: String, backend: Arc<dyn Backend>) -> Entity<ImportDialog> {

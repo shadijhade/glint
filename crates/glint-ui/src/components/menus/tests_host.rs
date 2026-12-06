@@ -19,8 +19,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-// ---- The fakes and the rig -----------------------------------------------------------------------------------
-
 /// One call of the fake probe.
 struct Call {
     paths: Vec<String>,
@@ -159,8 +157,6 @@ impl Rig {
 
 const PACK: &str = "C:\\x\\pack.zip";
 const BETA: &str = "C:\\x\\beta.md";
-
-// ---- The host dresses the menus ------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_files_menu_starts_with_a_head_named_for_it_and_then_the_strip(cx: &mut TestAppContext) {
@@ -407,8 +403,6 @@ fn opening_a_menu_for_one_file_asks_at_once_and_closing_it_stops_asking(cx: &mut
         "the run was ended"
     );
 }
-
-// ---- The new rows --------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_file_the_internet_marked_has_unblock_and_one_with_no_answer_hasnt(cx: &mut TestAppContext) {
@@ -769,8 +763,6 @@ fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
     );
 }
 
-// ---- Why a row is greyed out ---------------------------------------------------------------------------------
-
 #[test]
 fn a_greyed_row_says_why() {
     let _guard = english();
@@ -863,8 +855,6 @@ fn a_folder_menu_in_a_search_or_an_archive_says_why_its_changes_are_off() {
     );
 }
 
-// ---- The folder's own menu -----------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_folders_own_menu_has_a_head_with_how_many_items_it_shows(cx: &mut TestAppContext) {
     let _guard = english();
@@ -886,8 +876,6 @@ fn a_tiles_menu_has_a_head_with_no_count(cx: &mut TestAppContext) {
     assert_eq!(head.title, "docs");
     assert!(head.line.is_empty(), "{head:?}");
 }
-
-// ---- The breath a menu waits for what is being found out ---------------------------------------------------
 
 const SETUP: &str = "C:\\apps\\setup.exe";
 

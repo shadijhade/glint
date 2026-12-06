@@ -15,10 +15,10 @@
 //!
 //! # Not here yet (each is a later part)
 //!
-//! - **Finding:** the box filters the folder as you type (`Explorer::set_filter`) and, where the index answers at
+//! - the box filters the folder as you type (`Explorer::set_filter`) and, where the index answers at
 //!   once, searches below it (`Explorer::find_as_typed`); Enter, leaving and clearing are [`AddressBarEvent`]s
 //!   the workspace answers.
-//! - **Dragging and dropping:** dropping files on a breadcrumb, dragging a breadcrumb out.
+//! - dropping files on a breadcrumb, dragging a breadcrumb out.
 //!
 //! # Right to left
 //!
@@ -396,8 +396,6 @@ impl AddressBar {
         bar
     }
 
-    // ---- What the workspace calls -----------------------------------------------------------------------
-
     /// Ctrl+L, Ctrl+D and F4 (the `FocusAddress` action): types a path, the whole of it selected.
     pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing {
@@ -431,8 +429,6 @@ impl AddressBar {
         self.editing
     }
 
-    // ---- Following the explorer -------------------------------------------------------------------------
-
     /// The explorer changed: take what the bar draws, notice a path being asked for, keep the search box in
     /// step with the tab's filter.
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -462,8 +458,6 @@ impl AddressBar {
             cx.notify();
         }
     }
-
-    // ---- Typing a path ----------------------------------------------------------------------------------
 
     /// The path as the box starts out: the places by name, a folder by its whole path.
     fn typed_path(path: &str) -> String {
@@ -712,8 +706,6 @@ impl AddressBar {
         cx.notify();
     }
 
-    // ---- The buttons ------------------------------------------------------------------------------------
-
     fn go_back(&mut self, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| explorer.go_back(cx).detach());
     }
@@ -844,8 +836,6 @@ impl AddressBar {
         self.explorer.update(cx, Explorer::switch_pane);
     }
 }
-
-// ---- Drawing --------------------------------------------------------------------------------------------
 
 /// The tooltip builder for `.tooltip(..)` (the kit's tooltip).
 /// A navigation button that comes to life when it becomes enabled: it fades up from the dimmed look instead of

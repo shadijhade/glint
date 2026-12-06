@@ -9,12 +9,12 @@
 //!
 //! # The two bars
 //!
-//! - **The search bar** (`find` is set): a spinner while the search runs, else the magnifier; "Results for “query”
+//! - The search bar (`find` is set): a spinner while the search runs, else the magnifier; "Results for “query”
 //!   in <folder> and its subfolders" ("Close matches" when nothing matched as typed, with a tooltip saying so; "in
-//!   all drives" for This PC); "Stopped at N" with **Show all** when the result limit was hit; then at the end
-//!   **Save** (**Saved** once it is in the sidebar), **Stop** while it runs, and **Close**.
-//! - **The closed bar** (the listing is from the index, and no search shows): "Windows keeps this folder closed to you:
-//!   shown read-only from instant search." (“to itself” when Windows refused even administrators), with **Get access**
+//!   all drives" for This PC); "Stopped at N" with Show all when the result limit was hit; then at the end
+//!   Save (Saved once it is in the sidebar), Stop while it runs, and Close.
+//! - The closed bar (the listing is from the index, and no search shows): "Windows keeps this folder closed to you:
+//!   shown read-only from instant search." (“to itself” when Windows refused even administrators), with Get access
 //!   where that can help (not for a folder on another computer, nor one Windows refused).
 //!
 //! # How it is wired
@@ -43,8 +43,6 @@ use glint_model::paths::{THIS_PC, base_name};
 use glint_model::store::SavedSearch;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
-
-// ---- What a bar says ------------------------------------------------------------------------------------------
 
 /// How a search is going.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -209,8 +207,6 @@ pub fn search_words(info: &SearchInfo, display: bool) -> (String, Range<usize>) 
     (text, at..end)
 }
 
-// ---- The view -------------------------------------------------------------------------------------------------
-
 /// The bars over one pane. Draws nothing unless the pane needs one ([`bar_of`]).
 pub struct PaneBars {
     pane: usize,
@@ -327,8 +323,6 @@ impl PaneBars {
         .detach();
     }
 }
-
-// ---- Drawing --------------------------------------------------------------------------------------------------
 
 /// The group at the end of the bar (`ms-auto`).
 pub(crate) fn end_group() -> Div {

@@ -49,8 +49,6 @@ fn run(items: &[Item], rules: &Rules) -> Simulation {
     simulate(items, &HashSet::new(), rules, None, None, 0)
 }
 
-// ---- The pure parts ----
-
 #[test]
 fn where_stems_and_extensions_split() {
     assert_eq!(split_stem_ext("report.final.pdf", false), ("report.final", "pdf"));
@@ -476,8 +474,6 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
-
-// ---- The dialog ----
 
 /// A fake [`Source`]: remembers each batch it is asked to rename, answers like core would (the inverse
 /// pairs), or fails with `fail`. `details` answers per path, after `gate` opens when there is one.

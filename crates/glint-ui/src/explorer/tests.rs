@@ -110,8 +110,6 @@ fn sort_by(key: SortKey, desc: bool) -> Sort {
     Sort { key, desc }
 }
 
-// ---- Navigation and history ---------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn navigating_lists_the_folder_and_the_first_folder_is_not_in_history(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -555,8 +553,6 @@ fn history_keeps_the_last_hundred_folders(cx: &mut TestAppContext) {
     assert_eq!(back.last().map(String::as_str), Some("C:\\f103"));
 }
 
-// ---- Tabs and panes -------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn new_tabs_open_beside_the_current_one_and_closing_picks_a_neighbour(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -795,8 +791,6 @@ fn closing_other_tabs_shows_the_kept_one_first(cx: &mut TestAppContext) {
     assert_eq!(h.tab_paths(cx, 0).len(), 2);
 }
 
-// ---- Selection --------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -879,8 +873,6 @@ fn selection_changes_raise_events_and_a_view_holding_the_old_one_sees_no_change(
             .any(|e| matches!(e, ExplorerEvent::SelectionChanged(_)))
     );
 }
-
-// ---- Sorting, hidden items, grouping --------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_sort_in_settings_orders_the_rows_and_follows_changes(cx: &mut TestAppContext) {
@@ -1057,8 +1049,6 @@ fn zooming_the_grid_steps_the_tile_size_in_settings(cx: &mut TestAppContext) {
     assert_eq!(tile(cx), glint_model::grid::TileSize::Medium, "0 is medium again");
 }
 
-// ---- Opening ----------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn opening_entries_follows_what_they_are(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1176,8 +1166,6 @@ fn typed_locations_open_places_folders_and_files(cx: &mut TestAppContext) {
     assert!(!go_to(&h, cx, "Z:\\nope"));
     assert!(matches!(h.notices().last(), Some(Notice::Message(m)) if m.contains("Z:\\nope")));
 }
-
-// ---- Start-up, session, watches -----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: &mut TestAppContext) {
@@ -1545,8 +1533,6 @@ fn views_remember_scroll_per_folder_and_time_the_navigation(cx: &mut TestAppCont
     });
 }
 
-// ---- A real folder ---------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_real_temporary_folder_lists_through_glint_core(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1593,8 +1579,6 @@ fn a_real_temporary_folder_lists_through_glint_core(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
-
-// ---- Pure helpers ------------------------------------------------------------------------------------------------------------
 
 #[test]
 fn how_tabs_are_named() {

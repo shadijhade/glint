@@ -12,17 +12,16 @@
 //! - Notifications are raised by the view from [`CleanupEvent`].
 //! - [`CleanupDialog`]: the view.
 //!
-//! **What it does.** Four kinds of look, in a list at the start edge. Each kind is looked for
+//! Four kinds of look, in a list at the start edge. Each kind is looked for
 //! the first time it is picked, in glint-core on its runtime (never the UI thread), and its answer is kept
 //! while the dialog is open. Nothing is chosen until you look: a project's own build may be wanted. The
 //! footer's helpers choose quickly; the big button moves what is chosen to the Recycle Bin (Windows asks
 //! first about one too big for it, and Undo offers it back).
 //!
-//! **Details.**
 //! - Rows are one height, so the list can be virtualized (it can hold 5,000).
 //! - The dialog layer draws the title, so the header holds the folder's path, the badge and Refresh.
 //!
-//! **Keyboard.** The results are one tab stop: Up and Down move, Page Up/Down and Home/End jump, Space or
+//! The results are one tab stop: Up and Down move, Page Up/Down and Home/End jump, Space or
 //! Enter chooses the row (or a whole group when on its heading).
 
 use glint_core::cleanup::Found;

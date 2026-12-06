@@ -8,8 +8,6 @@ use std::collections::HashMap;
 
 use super::*;
 
-// ---- helpers ----
-
 fn entry_with(name: &str, size: u64, modified: i64) -> FileEntry {
     let mut e = entry(name);
     e.size = size;
@@ -84,8 +82,6 @@ fn core_natural_key(lower: &str) -> Vec<u8> {
     }
     key
 }
-
-// ---- natural order and sorting ----
 
 #[test]
 fn natural_order_reads_digit_runs_as_numbers() {
@@ -399,8 +395,6 @@ fn named_files(list: &[&str]) -> Vec<FileEntry> {
     list.iter().map(|n| entry_with(n, 1, 0)).collect()
 }
 
-// ---- dual-pane comparison ----
-
 #[test]
 fn dual_pane_comparison() {
     let own = |size, modified| entry_with("a.txt", size, modified);
@@ -438,8 +432,6 @@ fn dual_pane_comparison() {
         DiffStatus::Unique
     );
 }
-
-// ---- matching ----
 
 fn matches_in(list: &[FileEntry], query: &str) -> String {
     let hits: Vec<FileEntry> = match matcher(query, None) {
@@ -547,8 +539,6 @@ fn globs_take_a_character_and_escape_the_rest() {
     assert_eq!(find("?.txt"), "a.txt,\u{1F600}.txt");
     assert_eq!(find("[a]*"), "");
 }
-
-// ---- what photos, videos and songs say ----
 
 fn day(y: i32, m: u32, d: u32) -> i64 {
     Local
@@ -713,8 +703,6 @@ fn in_a_folder_a_file_shows_once_what_it_says_is_read() {
     assert!(!matcher("width:>1", Some(&of)).unwrap()(&folder));
 }
 
-// ---- attributes ----
-
 #[test]
 fn attribute_predicates() {
     let with = |name: &str, attrs: u32| {
@@ -765,8 +753,6 @@ fn cloud_states() {
     assert!(is_cloud_file(&with(attr::PINNED)) && !is_cloud_file(&with(attr::HIDDEN)));
     assert!(is_online_only(&with(attr::RECALL_ON_OPEN)));
 }
-
-// ---- marks ----
 
 type Row<'a> = (&'a str, Option<&'a str>, &'a [&'a str], Option<&'a str>);
 

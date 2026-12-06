@@ -13,13 +13,13 @@
 //! explorer's methods and redraws when the explorer changes. Its own state is the scroll position of each
 //! strip, the slot a dragged tab would drop into, the open pane menu and the keyboard focus of the tabs.
 //!
-//! **A tab dragged out of the window** opens its folder in a window of its own where it was dropped, and closes, unless
+//! A tab dragged out of the window opens its folder in a window of its own where it was dropped, and closes, unless
 //! it is the last tab. The drop is "outside" when the pointer is released beyond the window's edge (GPUI keeps the
 //! mouse captured while a button is down, so the release still arrives), or well away (90 px) from where the drag
 //! began, over nothing that took the tab. Nothing takes the tab but the strips and the [`PaneDropZone`]s, which say so
 //! with `drop_taken`.
 //!
-//! **In the rail.** Each pane on screen has its list (two in dual-pane view, the first pane's first), under a
+//! Each pane on screen has its list (two in dual-pane view, the first pane's first), under a
 //! small header that names it and holds its `+` and, in dual-pane view, its pane menu. A list grows with its
 //! tabs up to [`MOST_SHOWN`] rows, then scrolls.
 
@@ -82,8 +82,6 @@ fn tear_off_for(inside: bool, away: Pixels) -> TearOff {
         TearOff::No
     }
 }
-
-// ---- What is drawn ----------------------------------------------------------------------------------
 
 /// The icon a tab gets, and the head of a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -290,8 +288,6 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
     }
 }
 
-// ---- Dragging a tab ---------------------------------------------------------------------------------
-
 /// A tab being dragged (GPUI's drag payload). The strips take it to reorder or to move it to the other pane;
 /// the file panes take it too, with [`PaneDropZone`], to move it into the pane or open it side by side.
 #[derive(Clone, Debug)]
@@ -479,8 +475,6 @@ impl RenderOnce for PaneDropZone {
         }
     }
 }
-
-// ---- The view ---------------------------------------------------------------------------------------
 
 /// The tabs of the title bar: one strip for each pane on screen (two in dual-pane view), each with its `+`
 /// button and, in dual-pane view, its pane menu button.
@@ -895,8 +889,6 @@ impl Render for TabStrip {
             .child(self.peek.clone())
     }
 }
-
-// ---- The menus --------------------------------------------------------------------------------------
 
 /// The key an action has, as menus word it ("Ctrl+W"), for a row that does the same.
 fn key_of(action: &dyn gpui_kit::Action) -> Option<SharedString> {

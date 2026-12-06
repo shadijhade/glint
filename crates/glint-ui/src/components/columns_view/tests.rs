@@ -579,8 +579,6 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     assert_eq!(above.as_deref(), Some(PROJECTS));
 }
 
-// ---- The pointer: menus, middle-click, dragging out, dropping in, the inspector ---------------------------------
-
 use crate::components::menus::{MenuHost, Sources};
 use gpui_kit::test::{ClickOptions, TestEventExt as _};
 use gpui_kit::{MouseButton, point, px};

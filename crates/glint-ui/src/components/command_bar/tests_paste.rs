@@ -12,8 +12,6 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-// ---- The words ---------------------------------------------------------------------------------------------
-
 fn files(count: usize, cut: bool, from: Option<&str>, names: &[&str]) -> Clip {
     Clip::Files {
         count,
@@ -76,8 +74,6 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
     assert_eq!(tip(&Clip::Text), "Paste text as a new .txt file (Ctrl+V)");
     assert_eq!(tip(&Clip::Picture), "Paste picture as a new PNG file (Ctrl+V)");
 }
-
-// ---- The rig -----------------------------------------------------------------------------------------------
 
 const ZIP: &str = "C:\\Work\\pack.zip";
 const WIDE: f32 = 1400.;
@@ -228,8 +224,6 @@ impl Rig {
     }
 }
 
-// ---- Paste -------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn files_on_the_clipboard_give_paste_words_and_keep_its_name(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -271,8 +265,6 @@ fn paste_with_words_is_wider_than_without(cx: &mut TestAppContext) {
     let (_, worded) = rig.find("Paste (Ctrl+V)").expect("Paste");
     assert!(worded.size.width > plain.size.width, "{worded:?} vs {plain:?}");
 }
-
-// ---- The signature -----------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_signature_changes_with_files_on_the_clipboard(cx: &mut TestAppContext) {

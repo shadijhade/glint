@@ -6,8 +6,6 @@ use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::sync::{Mutex, PoisonError};
 
-// ---- Fakes ------------------------------------------------------------------------------------------
-
 /// A fake renderer: pages of the sizes given, a password if one is set, and a log of what was drawn.
 #[derive(Clone)]
 struct Fake {
@@ -185,8 +183,6 @@ fn sheet(width: f32, height: f32) -> PageSize {
     PageSize { width, height }
 }
 
-// ---- The arithmetic ---------------------------------------------------------------------------------
-
 #[test]
 fn pages_are_stacked_with_a_margin_and_a_gap_and_found_by_the_box() {
     let mut layout = Layout::new(10, sheet(100., 200.));
@@ -323,8 +319,6 @@ fn the_icons_the_toolbar_draws_are_embedded() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
-
-// ---- The view ---------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn pages_are_drawn_near_the_box_only_and_the_ui_does_not_wait(cx: &mut TestAppContext) {
@@ -850,8 +844,6 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
     deduped.dedup();
     assert_eq!(names, deduped, "a name twice");
 }
-
-// ---- Windows' own renderer ----------------------------------------------------------------------------
 
 /// A PDF written here: `pages` pages, each `width` by `height` points with a blue rectangle in it.
 fn written_pdf(pages: usize, width: u32, height: u32) -> Vec<u8> {

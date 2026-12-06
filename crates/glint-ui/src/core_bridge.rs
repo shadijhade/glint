@@ -3,20 +3,20 @@
 //! glint-core talks to "the app" through `glint_core::host::AppHandle`. This module makes the one handle at start,
 //! keeps it in the [`Core`] global, and connects its three hooks to GPUI:
 //!
-//! - **Events** (`app.emit(Event::DirChanged(path))` from any thread) go into an `async_channel`; a
+//! - Events (`app.emit(Event::DirChanged(path))` from any thread) go into an `async_channel`; a
 //!   foreground task drains it in batches into the [`CoreEvents`] entity, which emits each as a GPUI
 //!   event. A view subscribes with [`subscribe`] and matches the [`CoreEvent`] it cares about. Events arrive
 //!   far faster than frames, so a handler only records what it needs and calls `cx.notify()`; GPUI coalesces
 //!   the redraw to one per frame.
-//! - **Main-thread jobs** (`app.run_on_main_thread(job)`) do *not* run inside GPUI's executor, because some
+//! - Main-thread jobs (`app.run_on_main_thread(job)`) do *not* run inside GPUI's executor, because some
 //!   of them open modal Win32 loops (the shell menu, drag-out) and a modal loop inside a GPUI callback
 //!   re-enters GPUI while it is borrowed. The UI thread owns a hidden message-only window; the hook posts
 //!   each job to it (`PostMessageW`, the boxed job in `LPARAM`) and that window's own `WndProc` runs it, from
 //!   whichever message pump is running. Call [`post_to_ui`] to do the same from UI code.
-//! - **Windows**: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
+//! - Windows: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
 //!   `window("main")` and shell dialogs' owner HWND keep working.
 //!
-//! **Calling core from a view.** Core's `async fn`s are driven on core's own runtime and awaited from a GPUI
+//! Core's `async fn`s are driven on core's own runtime and awaited from a GPUI
 //! task, so the UI thread never waits ([`run`]):
 //!
 //! ```ignore
@@ -181,8 +181,6 @@ fn start_housekeeping(app: &AppHandle) {
     });
 }
 
-// ---- Main-thread jobs: the message-only window -------------------------------------------------
-
 /// The message-only window's procedure: the jobs core posts to the UI thread run here, and `WM_EXIT` quits the app.
 ///
 /// # Safety
@@ -297,8 +295,6 @@ pub fn post_to_ui(job: impl FnOnce() + Send + 'static) {
     }
 }
 
-// ---- Windows --------------------------------------------------------------------------------------
-
 /// The Win32 handle of a GPUI window, once it has one.
 pub fn hwnd_of(window: &Window) -> Option<HWND> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
@@ -338,8 +334,6 @@ pub fn unregister_window(cx: &App, label: &str) {
         core.app.unregister_window(label);
     }
 }
-
-// ---- Calling core -----------------------------------------------------------------------------------
 
 /// Runs a core future on core's runtime and gives back its answer, awaitable from a GPUI task. The UI thread
 /// is never held: core's runtime does the work (its blocking parts on blocking threads), and the GPUI task

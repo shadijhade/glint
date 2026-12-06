@@ -5,8 +5,6 @@
 //! marking what goes in): the workspace says it with `t!`. `{what}` is a [`Subject`]: `“{name}”` for one item, else
 //! `plural(count, "item")` ("3 items"). A name is the last part of a path.
 
-// ---- Asking glint-core -------------------------------------------------------------------------------------
-
 /// What Compress to writes: a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressFormat {
@@ -83,8 +81,6 @@ pub enum OpenHow {
     Picker,
 }
 
-// ---- Telling the person -------------------------------------------------------------------------------------
-
 /// What archive work is about, for its words: one item by name, or several by count.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Subject {
@@ -105,7 +101,7 @@ impl Subject {
 }
 
 /// Which slow archive work runs: the words of its notice are `{doing}…`, with ` {percent}%` once progress is
-/// known (and for staging work, a **Stop** button that calls [`Explorer::stop_archive_work`](super::Explorer)).
+/// known (and for staging work, a Stop button that calls [`Explorer::stop_archive_work`](super::Explorer)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Doing {
     /// `Compressing {what}` (Compress to).
@@ -123,7 +119,7 @@ pub enum Doing {
 }
 
 impl Doing {
-    /// Whether the notice has a **Stop** button (the work can be cancelled in core).
+    /// Whether the notice has a Stop button (the work can be cancelled in core).
     pub fn stoppable(&self) -> bool {
         matches!(
             self,
@@ -168,7 +164,7 @@ pub enum ArchiveFailure {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveNotice {
     /// Slow work is still running after [`Doing::shows_after`]: show a loading notice (no auto-hide) keyed by `id`
-    /// that says `{doing}…` (`{doing}… {percent}%` when `percent` is known), with **Stop** when
+    /// that says `{doing}…` (`{doing}… {percent}%` when `percent` is known), with Stop when
     /// `doing.stoppable()`, and set the taskbar button to indeterminate (or normal with the progress, if any).
     Shown { id: u64, doing: Doing, percent: Option<u8> },
     /// How far the work has come (sent only when the percent changes; before the notice shows too, for the

@@ -11,8 +11,6 @@ use std::sync::Arc;
 
 pub use glint_model::store::ViewMode;
 
-// ---- Ids ---------------------------------------------------------------------------------------------
-
 /// A tab's identity: a number ([`fmt::Display`] prints "tab1"). Ids are never reused within one
 /// [`Explorer`](super::Explorer).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -38,8 +36,6 @@ pub struct LaunchTarget {
     pub path: String,
     pub select: Option<String>,
 }
-
-// ---- Folders and drives --------------------------------------------------------------------------------
 
 /// Which well-known folder a [`KnownFolder`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -133,8 +129,6 @@ pub fn tab_name(path: &str, drives: &[Drive]) -> String {
         None => path.to_string(),
     }
 }
-
-// ---- Listings --------------------------------------------------------------------------------------------
 
 /// Why a folder couldn't be listed, as glint-core says it.
 pub use glint_core::fsx::{ListError, ListKind};
@@ -302,8 +296,6 @@ impl Inside {
     }
 }
 
-// ---- Options ------------------------------------------------------------------------------------------------
-
 /// How to open a folder (`NavOptions`).
 #[derive(Clone, Debug, Default)]
 pub struct NavOptions {
@@ -337,8 +329,6 @@ impl NavOptions {
         self
     }
 }
-
-// ---- What the model tells the views ----------------------------------------------------------------------
 
 /// Things a view should say to the person. The model never touches the interface: it raises one of these, and the
 /// workspace (or whichever view cares) turns it into a notification with `t!` (the comments give the words).
@@ -441,7 +431,6 @@ pub enum ExplorerEvent {
     /// own view. The persistence module saves [`Explorer::memory`](super::Explorer::memory).
     MemoryChanged,
 
-    // ---- File operations (ops_types.rs says what each carries) ----
     /// What a file operation has to tell the person: done (with Undo offered), failed, nothing to do.
     Operation(super::OpNotice),
     /// Slow work started showing or ended: the "Copying 3 items…" toast and the taskbar button.
@@ -465,7 +454,6 @@ pub enum ExplorerEvent {
     /// The New menu's kinds were read: [`Explorer::new_kinds`](super::Explorer::new_kinds).
     NewKindsChanged,
 
-    // ---- Menu actions (actions_types.rs says what each carries) ----
     /// What a menu action has to tell the person: done, failed, or what it needs next.
     Action(super::ActionNotice),
     /// Work for the workspace: a new window, a script in the terminal, a tool to install.

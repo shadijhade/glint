@@ -96,8 +96,6 @@ fn path_of(dir: &str, name: &str) -> String {
     format!("{dir}\\{name}")
 }
 
-// ---- Paste, copy and move ---------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -315,8 +313,6 @@ fn a_failed_copy_is_told_and_changes_nothing(cx: &mut TestAppContext) {
     assert_eq!(h.next_undo(cx), None);
 }
 
-// ---- The basket ------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_moved(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -429,8 +425,6 @@ fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_n
     ])));
 }
 
-// ---- Paste as link ---------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -519,8 +513,6 @@ fn a_failed_link_is_told_and_leaves_no_undo_step(cx: &mut TestAppContext) {
     }));
     assert_eq!(h.next_undo(cx), None);
 }
-
-// ---- The copy queue -------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &mut TestAppContext) {
@@ -737,8 +729,6 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         if items.len() == 1 && items[0].folder == "C:\\a" && items[0].name == "two.txt"));
 }
 
-// ---- Delete ---------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -848,8 +838,6 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
     assert_eq!(h.renaming(cx), None);
 }
 
-// ---- Drops ----------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn dropping_files_on_the_open_folder_copies_or_moves_and_selects_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -939,8 +927,6 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     }));
 }
 
-// ---- Dual panes -------------------------------------------------------------------------------------------------------
-
 /// Two panes: the left on `C:\a`, the right on `C:\b`, the keyboard in the left.
 fn two_panes(h: &Harness, cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a"));
@@ -1022,8 +1008,6 @@ fn copying_from_the_recycle_bin_to_the_other_pane_says_to_restore_first(cx: &mut
     assert_eq!(h.notices(), [Notice::InRecycleBin]);
     assert_eq!(h.disk.ops(), []);
 }
-
-// ---- Rename -----------------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn f2_renames_the_focused_item_and_enter_commits_the_new_name(cx: &mut TestAppContext) {
@@ -1285,8 +1269,6 @@ fn the_recycle_bin_cant_be_renamed_in(cx: &mut TestAppContext) {
     assert!(h.notices().contains(&Notice::InRecycleBin));
 }
 
-// ---- New items --------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1448,8 +1430,6 @@ fn the_new_menus_kinds_are_read_in_the_background_and_not_asked_again_for_30_sec
     assert_eq!(&third[..], &[word()]);
 }
 
-// ---- The Recycle Bin --------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1560,8 +1540,6 @@ fn emptying_the_recycle_bin_says_so_only_when_windows_emptied_it(cx: &mut TestAp
     }));
 }
 
-// ---- Undo -------------------------------------------------------------------------------------------------------------
-
 #[gpui_kit::test]
 fn undo_with_nothing_to_undo_says_so_and_a_step_can_be_undone_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1627,8 +1605,6 @@ fn a_failed_undo_is_told_and_the_step_is_not_kept(cx: &mut TestAppContext) {
     assert_eq!(h.next_undo(cx), None);
     assert!(h.disk.exists("C:\\b\\one.txt"));
 }
-
-// ---- Slow work ----------------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn slow_work_shows_its_toast_after_half_a_second_and_takes_it_away(cx: &mut TestAppContext) {
@@ -1702,8 +1678,6 @@ fn quick_work_never_shows_a_toast(cx: &mut TestAppContext) {
         })
     )));
 }
-
-// ---- What the views ask -----------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn the_focus_moves_without_touching_the_selection(cx: &mut TestAppContext) {

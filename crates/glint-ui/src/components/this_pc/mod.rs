@@ -10,20 +10,20 @@
 //! - The totals line above the drives (`model::totals`).
 //! - [`ThisPc::drag_over_tile`] and [`ThisPc::drop_on_tile`]: files dropped on a tile.
 //!
-//! **Keyboard.** Every tile is a tab stop. Tab and Shift+Tab move between them; the arrows move one tile to
+//! Every tile is a tab stop. Tab and Shift+Tab move between them; the arrows move one tile to
 //! the next or previous (reversed in Arabic) and up or down a row of its grid, and the page scrolls so the tile
 //! with the focus is in view. Home and End go to the first and last tile; Enter and Space open the tile. A
 //! tile's own buttons (eject, map, recent changes) are tab stops of their own, and their Enter and
 //! Space are theirs. Those buttons show when the tile is hovered or has the focus inside it.
 //!
-//! **Mouse.** A click opens the folder or drive in this pane; a middle click opens it in a new tab; a right
+//! A click opens the folder or drive in this pane; a middle click opens it in a new tab; a right
 //! click emits [`ThisPcEvent::ContextMenu`] for the window's menu.
 //!
-//! **Drops.** Files dragged over a folder or drive tile light it, and the drag's words say what a drop does
+//! Files dragged over a folder or drive tile light it, and the drag's words say what a drop does
 //! ("Copy to Downloads"). A drop copies the files into it, or moves them with Shift. A CD or DVD drive, a place
 //! that is read-only, and a folder the files are already in refuse the drop.
 //!
-//! **Instant search card**, between the folders and the drives. It reads the service's state from the status bar's
+//! Instant search card, between the folders and the drives. It reads the service's state from the status bar's
 //! `IndexModel` (so both say the same, and ask the same way) and shows while instant search is off or stopped (a "Turn
 //! on instant search" button), starting, reading a drive ("Indexing C: 40%…") or has a drive that failed ("D: couldn't
 //! be indexed", with "Retry" once nothing is being read). Turning on and Retry are `IndexModel::enable`, which restarts

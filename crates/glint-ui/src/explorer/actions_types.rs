@@ -15,8 +15,6 @@ use super::types::TabId;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-// ---- Asking glint-core -------------------------------------------------------------------------------------
-
 /// Which way cloud files are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PinState {
@@ -51,8 +49,6 @@ pub struct Measured {
     /// "index" or "pdu", or the archive's format ("zip", "7z") for a folder in one.
     pub engine: String,
 }
-
-// ---- Folder sizes ---------------------------------------------------------------------------------------------
 
 /// Subfolder sizes for one folder, from the index or pdu (`SizeRun`). The list's Size column, the grid, the
 /// preview card, sorting and grouping by size, and the status bar read it from
@@ -123,8 +119,6 @@ pub struct SizedLine<'a> {
     pub elapsed: f64,
 }
 
-// ---- Things the workspace is asked to do --------------------------------------------------------------------
-
 /// Work for the workspace: what a menu action needs a window or a part the explorer doesn't own for. Carried by
 /// [`ExplorerEvent::Request`](super::ExplorerEvent::Request).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,8 +127,6 @@ pub enum Request {
     /// path is always a folder (a file or This PC's gets the home folder).
     NewWindow { path: String },
 }
-
-// ---- Telling the person -------------------------------------------------------------------------------------
 
 /// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
 #[derive(Clone, Debug, PartialEq, Eq)]

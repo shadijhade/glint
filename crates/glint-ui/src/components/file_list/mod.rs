@@ -10,17 +10,17 @@
 //!
 //! # How it is built
 //!
-//! - **Virtualised with `uniform_list`**, not the kit's `DataTable`. A row here is not a table row: it has
+//! - Virtualised with `uniform_list`, not the kit's `DataTable`. A row here is not a table row: it has
 //!   group headers between rows, a rename box in the name cell, columns that come and go with the list's width
 //!   (see `layout.rs`), a size bar, and the explorer's own selection and focus rather than a
 //!   table's. `uniform_list` draws only the lines on screen, measures one, and scrolls a million lines as
 //!   cheaply as ten, with the kit's scroll bar on its handle. Everything that could be computed once per set of
 //!   rows (the biggest size, the focused row's position) is computed when the rows change.
-//! - **Accessibility**: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose `ListBoxOption` rows
+//! - Accessibility: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose `ListBoxOption` rows
 //!   have the file's name, its kind, size and date as description, their selected state, their place in the set, and
 //!   the focused one reports itself as the active descendant. The header's buttons sort and are named; each column edge
 //!   is a separator named "<column> column width".
-//! - **Right to left**: rows, header and cells are `row_start()`; widths and edges use start and end.
+//! - Right to left: rows, header and cells are `row_start()`; widths and edges use start and end.
 //!
 //! # Events
 //!
@@ -750,8 +750,6 @@ impl FileList {
         self.focus.focus(window, cx);
     }
 
-    // ---- Reading the explorer ---------------------------------------------------------------------------
-
     /// The pane's tab as the list shows it, or None when there is no such pane.
     fn read_tab(&self, cx: &App) -> Option<TabView> {
         let explorer = self.explorer.read(cx);
@@ -1000,8 +998,6 @@ impl FileList {
             })
             .collect()
     }
-
-    // ---- Drawing ----------------------------------------------------------------------------------------
 
     /// The lines of the list that are on screen.
     fn render_lines(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {

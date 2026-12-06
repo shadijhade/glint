@@ -367,8 +367,6 @@ pub fn spectrum_of_shown(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>, sk
     })
 }
 
-// ---- Words ------------------------------------------------------------------------------------------------
-
 /// "1 item" or "12 items", counted in the user's grouping: through `plural`, so a language with more forms for a count
 /// says each as it should ("17 عنصرًا").
 pub fn items(n: usize) -> SharedString {

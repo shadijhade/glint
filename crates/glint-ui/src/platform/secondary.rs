@@ -1,6 +1,6 @@
 //! More windows: "Open in new window" and a tab dragged out of its strip.
 //!
-//! **A second window is a second `Glint.exe` process.** The explorer is one global entity per process (the
+//! A second window is a second `Glint.exe` process. The explorer is one global entity per process (the
 //! views look it up everywhere), so a window that has folders and tabs of its own is a process of its own, in
 //! *secondary mode*, started with
 //!
@@ -17,7 +17,7 @@
 //! Anything else on such a command line is refused ([`parse`]), and so is `--at`, `--size` or `--main` without
 //! `--window`.
 //!
-//! **What a secondary window keeps to itself: nothing.** The main window keeps what is saved. A secondary:
+//! What a secondary window keeps to itself: nothing. The main window keeps what is saved. A secondary:
 //!
 //! - doesn't take the single-instance name or hear later launches (File Explorer's opens still go to the main
 //!   instance), and has no tray, no hotkey, no Start with Windows, no updater and no service-update notice;
@@ -39,8 +39,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-
-// ---- The command line ---------------------------------------------------------------------------------------
 
 /// The folder the window opens on (and starts secondary mode).
 pub const WINDOW: &str = "--window";
@@ -212,8 +210,6 @@ pub fn command_line(window: &SecondaryWindow) -> Vec<String> {
     args
 }
 
-// ---- Secondary mode ------------------------------------------------------------------------------------------
-
 /// This process's window, once [`enter`] made it secondary.
 static MODE: OnceLock<SecondaryWindow> = OnceLock::new();
 
@@ -281,8 +277,6 @@ impl Drop for SecondaryGuard {
         TEST_MODE.with(|mode| *mode.borrow_mut() = None);
     }
 }
-
-// ---- Starting a window ----------------------------------------------------------------------------------------
 
 /// A process to start: Glint.exe and the arguments of a secondary window.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -406,8 +400,6 @@ pub fn open_window(
         .detach();
 }
 
-// ---- Settings are the main window's ---------------------------------------------------------------------------
-
 /// How the main instance is asked to open Settings (true once it took the request): the single-instance listener
 /// in the app, a fake in tests. Called off the UI thread.
 pub type MainAsk = Arc<dyn Fn(Option<String>) -> bool + Send + Sync>;
@@ -449,8 +441,6 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
         })
         .detach();
 }
-
-// ---- Watching a file ------------------------------------------------------------------------------------------
 
 /// A running [`watch_file`]; dropping it ends the watching.
 pub struct FileWatch {
@@ -545,8 +535,6 @@ fn watch_folder(
     // SAFETY: closes the handle made above, once.
     let _ = unsafe { FindCloseChangeNotification(handle) };
 }
-
-// ---- Watching the main process --------------------------------------------------------------------------------
 
 /// Why a process can't be watched.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -904,8 +892,6 @@ mod tests {
             Err(other) => panic!("unexpected: {other:?}"),
         }
     }
-
-    // ---- Opening a window, asking for Settings, following the main process (with a window)
 
     use crate::testing;
     use gpui_kit::{TestAppContext, VisualTestContext};

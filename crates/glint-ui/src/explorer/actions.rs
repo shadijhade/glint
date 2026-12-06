@@ -2,7 +2,7 @@
 //! Remove from Recent, Show in File Explorer, Rename items in this folder, Set as desktop background, Rotate, cloud
 //! files' pins, scripts, and Show in File Explorer on demand.
 //!
-//! **How an action runs.** Each method checks what it needs, then spawns a task that asks the
+//! Each method checks what it needs, then spawns a task that asks the
 //! [`Source`](super::Source); the work is glint-core's (or the shell's), on its own threads, and the UI thread only
 //! awaits. The person is told with [`ExplorerEvent::Action`] (toasts), and sent work with [`ExplorerEvent::Request`] (a
 //! window, the terminal, a tool install). Every method returns a `Task` that resolves when it is all done; detach it to
@@ -33,8 +33,6 @@ impl Explorer {
     fn failed(what: ActionFailure, message: String, cx: &mut Context<Self>) {
         Self::say(ActionNotice::Failed { what, message }, cx);
     }
-
-    // ---- Opening ------------------------------------------------------------------------------------------
 
     /// "Open with its app", "Open with {editor}" and "Open with…" for a file on disk (the menu's
     /// `OpenWithItsApp`, `OpenWithEditor` and `OpenWithPicker` with `extract_first` false): its app as a
@@ -81,8 +79,6 @@ impl Explorer {
             path: self.new_window_folder(path),
         }));
     }
-
-    // ---- Showing ------------------------------------------------------------------------------------------
 
     /// "Open file location": the folder the item is in opens in the active tab with it selected. (The text search mode
     /// is the workspace's: it switches back to Files first.)
@@ -148,8 +144,6 @@ impl Explorer {
             cx.emit(ExplorerEvent::BatchRename(paths));
         }
     }
-
-    // ---- Pictures and cloud files ---------------------------------------------------------------------------
 
     /// "Set as desktop background". Says [`ActionNotice::WallpaperSet`] or why not.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]

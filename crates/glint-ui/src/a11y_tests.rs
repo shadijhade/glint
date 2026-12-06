@@ -502,8 +502,6 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
     }
 }
 
-// ---- The dialogs people open most ------------------------------------------------------------------------------
-
 use crate::dialogs::{batch_rename, cleanup, compare_files, history};
 use std::sync::Arc;
 

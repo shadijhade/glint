@@ -14,7 +14,7 @@
 //! - [`init`] drains that channel into a GPUI entity ([`LaunchEvents`]), so requests that arrived while
 //!   the window was still opening are delivered, in order, as soon as the workspace listens.
 //!
-//! **Second windows.** `Glint.exe --window <folder> [--at <x>,<y>] [--size <w>x<h>] [--main <pid>]` (see
+//! `Glint.exe --window <folder> [--at <x>,<y>] [--size <w>x<h>] [--main <pid>]` (see
 //! [`crate::platform::secondary`]) is a secondary window: [`begin`] doesn't take the single-instance name for it
 //! and sends nothing to File Explorer, so File Explorer's opens still go to the main instance. A secondary
 //! window asks the main instance to open Settings with a [`Request`] whose `settings` is set
@@ -372,8 +372,6 @@ pub fn asks_for_quick_search<S: AsRef<str>>(mut args: impl Iterator<Item = S>) -
     args.any(|arg| arg.as_ref().trim().eq_ignore_ascii_case("--quick-search"))
 }
 
-// ---- Bringing the window forward ----------------------------------------------------------------------
-
 /// The main window's HWND (0 until [`set_main_window`]).
 static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0);
 
@@ -403,8 +401,6 @@ pub fn bring_forward(hwnd: windows::Win32::Foundation::HWND) {
         let _ = SetForegroundWindow(hwnd);
     }
 }
-
-// ---- One copy at a time ---------------------------------------------------------------------------------
 
 /// What [`begin`] decided.
 #[derive(Debug, PartialEq)]
@@ -913,8 +909,6 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
         std::thread::sleep(Duration::from_millis(40));
     }
 }
-
-// ---- Delivery into GPUI ---------------------------------------------------------------------------------
 
 /// What a later launch asked of the running copy.
 #[derive(Clone, Debug, PartialEq)]

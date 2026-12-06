@@ -1,14 +1,14 @@
 //! The map as something to paint: the layout, the colors and the legend worked out once per map, size and color mode,
 //! off the UI thread; and the painting of it onto a GPUI canvas.
 //!
-//! **Nothing here runs per frame except the painting itself.** [`Plan::build`] lays the squarified treemap out
+//! Nothing here runs per frame except the painting itself. [`Plan::build`] lays the squarified treemap out
 //! (`glint_model::usage::layout_usage`), gives every node its group and fill, adds up the legend and lists which
 //! nodes are frames, tiles, smaller-items stripes and labels. The view builds it on a background thread when
 //! the map, the size, the mode or the theme changes and keeps the old one on screen meanwhile. [`paint`] then
 //! only walks those lists: quads for the frames and tiles, a cushion on each tile, and the labels, which are
 //! shaped once per plan and cached ([`LabelCache`]).
 //!
-//! **Right to left.** The treemap mirrors with the interface: the biggest item sits at the top right in Arabic,
+//! The treemap mirrors with the interface: the biggest item sits at the top right in Arabic,
 //! the labels start at their tile's right edge, and a point is mirrored before it is hit-tested.
 
 use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, growth_band};
