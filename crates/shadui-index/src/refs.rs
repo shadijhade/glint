@@ -24,9 +24,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError, mpsc};
 use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
-    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0,
-    FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileNameInfo, OpenFileById, SYNCHRONIZE,
+    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_128, FILE_ID_DESCRIPTOR,
+    FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileNameInfo, OpenFileById,
+    SYNCHRONIZE,
 };
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -137,7 +138,9 @@ fn id_of(folder: &Handle) -> io::Result<u128> {
     le::u128_at(&info, 8).ok_or_else(|| io::ErrorKind::InvalidData.into())
 }
 
-/// Opens the folder `path` for listing.
+/// Opens the folder `path` for listing. A junction or link at the end of `path` is opened as itself, never as what it
+/// points to: the walk runs as SYSTEM, and a user's link can point anywhere, a network share included. One put in
+/// place of a folder higher up, after the walk listed that folder, is still followed: the path is opened by its names.
 ///
 /// # Errors
 ///
@@ -145,7 +148,7 @@ fn id_of(folder: &Handle) -> io::Result<u128> {
 fn open_dir(path: &str) -> io::Result<Handle> {
     fs::OpenOptions::new()
         .access_mode((FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
         .open(path)
         .map(Handle::from)
 }
@@ -430,6 +433,7 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
             },
         },
     };
+    // A junction or link as itself, as the walk lists it: without the flag, a junction's open fails as if it were gone.
     // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
     // attributes are passed. Only the `File` owns the new handle.
     let opened = unsafe {
@@ -439,7 +443,7 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
             FILE_READ_ATTRIBUTES.0,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             None,
-            FILE_FLAG_BACKUP_SEMANTICS,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
         )
         .map(|file| fs::File::from_raw_handle(file.0))
     };
@@ -536,6 +540,49 @@ pub(crate) mod tests {
         assert!(record_state(&folder, letter, &mut ids, missing).unwrap().is_none());
         let missing = open_dir(&format!(r"{path}\missing")).map(drop);
         assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
+        drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_junction_is_read_as_itself_never_as_the_folder_it_points_to() {
+        // Any user can make a junction (a symbolic link needs a privilege or developer mode), on NTFS as on ReFS.
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-junction-{}", std::process::id()));
+        fs::create_dir_all(dir.join("target")).unwrap();
+        fs::write(dir.join("target").join("inside.txt"), b"x").unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(dir.join("link"))
+            .arg(dir.join("target"))
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+        let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
+        let folder = open_dir(&path).unwrap();
+
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        list(&path, 7, &mut found, &mut subfolders).unwrap();
+        let [link, target] = ["link", "target"].map(|name| found.iter().find(|f| f.name == name).unwrap());
+        assert_ne!(link.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
+        assert_eq!(
+            subfolders,
+            [(format!(r"{path}\target"), target.id)],
+            "the walk doesn't go into a junction"
+        );
+
+        // Listed by its path (a folder turned into a junction after the walk saw it), it shows nothing of the target.
+        let (mut inside, mut deeper) = (Vec::new(), Vec::new());
+        let listed = list(&format!(r"{path}\link"), 8, &mut inside, &mut deeper);
+        let names: Vec<&str> = inside.iter().map(|f| f.name.as_str()).collect();
+        assert!(listed.is_err() || names.is_empty(), "{names:?}");
+
+        // Read again by its id, as after a journal record: the junction's own attributes and name.
+        let mut ids = Ids::with_root(1);
+        let number = ids.number(link.id);
+        let state = record_state(&folder, letter, &mut ids, number).unwrap().unwrap();
+        assert_ne!(state.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
+        assert_eq!(state.names[0].1, "link");
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }
