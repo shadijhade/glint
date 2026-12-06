@@ -362,7 +362,6 @@ pub struct Settings {
     pub backdrop: Backdrop,
     pub accent: Accent,
     pub font_size: FontSize,
-    pub default_search_path: String,
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
     pub editor_path: String,
@@ -424,7 +423,6 @@ pub struct Settings {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextSearchSettings {
     pub show_line_numbers: bool,
-    pub confirm_before_replace: bool,
     pub save_search_history: bool,
 }
 
@@ -434,7 +432,6 @@ pub struct PreviewSettings {
     pub show_preview_pane: bool,
     /// Small thumbnails of pictures and videos in the list's icon column.
     pub list_thumbnails: bool,
-    pub auto_open_preview: bool,
 }
 
 /// What a folder keeps and shows of its own.
@@ -565,7 +562,6 @@ impl Default for Settings {
             backdrop: Backdrop::Mica,
             accent: Accent::Glint,
             font_size: FontSize::Medium,
-            default_search_path: String::new(),
             max_results: Some(10000),
             editor_path: String::new(),
             exclusions: default_exclusions(),
@@ -599,13 +595,11 @@ impl Default for Settings {
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             text_search: TextSearchSettings {
                 show_line_numbers: true,
-                confirm_before_replace: true,
                 save_search_history: true,
             },
             preview: PreviewSettings {
                 show_preview_pane: true,
                 list_thumbnails: true,
-                auto_open_preview: true,
             },
             folder: FolderSettings {
                 per_folder_views: true,
@@ -643,16 +637,13 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 52)?;
+        let mut out = serializer.serialize_struct("Settings", 49)?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
         out.serialize_field("fontSize", &self.font_size)?;
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
-        out.serialize_field("defaultSearchPath", &self.default_search_path)?;
         out.serialize_field("maxResults", &self.max_results)?;
-        out.serialize_field("autoOpenPreview", &self.preview.auto_open_preview)?;
-        out.serialize_field("confirmBeforeReplace", &self.text_search.confirm_before_replace)?;
         out.serialize_field("editorPath", &self.editor_path)?;
         out.serialize_field("exclusions", &self.exclusions)?;
         out.serialize_field("saveSearchHistory", &self.text_search.save_search_history)?;
@@ -880,10 +871,7 @@ lenient_deserialize!(Settings {
     "accent" => accent,
     "fontSize" => font_size,
     "showLineNumbers" => text_search.show_line_numbers,
-    "defaultSearchPath" => default_search_path,
     "maxResults" => max_results,
-    "autoOpenPreview" => preview.auto_open_preview,
-    "confirmBeforeReplace" => text_search.confirm_before_replace,
     "editorPath" => editor_path,
     "exclusions" => exclusions,
     "saveSearchHistory" => text_search.save_search_history,

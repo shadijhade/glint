@@ -16,8 +16,8 @@ fn expected_default_json() -> String {
     let settings = format!(
         concat!(
             r#"{{"theme":"system","backdrop":"mica","accent":"glint","fontSize":"medium","#,
-            r#""showLineNumbers":true,"defaultSearchPath":"","maxResults":10000,"autoOpenPreview":true,"#,
-            r#""confirmBeforeReplace":true,"editorPath":"","exclusions":{},"saveSearchHistory":true,"#,
+            r#""showLineNumbers":true,"maxResults":10000,"#,
+            r#""editorPath":"","exclusions":{},"saveSearchHistory":true,"#,
             r#""maxHistoryItems":1000,"startFolder":"home","restoreTabs":true,"showHidden":false,"#,
             r#""foldersFirst":true,"groupBy":"none","showPreviewPane":true,"folderTree":true,"#,
             r#""treeFollows":false,"perFolderViews":true,"listColumns":["modified","type","size"],"#,
