@@ -508,7 +508,9 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 ///
 /// # Errors
 ///
-/// Any error from opening the file by its id, other than that it is gone, or from reading its attributes.
+/// Any error from opening the file by its id, other than that it is gone, from reading its attributes, or from asking
+/// the file system which folder it is in when the journal didn't say: the record is then left as it is, rather than
+/// taken out of its folder.
 pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
@@ -525,7 +527,7 @@ pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<O
         Some(place) => Some(place),
         // The root is in no folder (the walk gives it no name either).
         None if number == ROOT => None,
-        None => place_of(&file.into(), ids),
+        None => Some(place_of(&file.into(), ids)?),
     };
     let names = place
         .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
@@ -544,16 +546,28 @@ pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<O
 /// A file's name and folder when the journal didn't say: from the file system's own record of the file
 /// (`FSCTL_READ_FILE_USN_DATA`, asked of the file opened by its id), so nothing is opened by its path and no folder
 /// swapped for a link can lead elsewhere.
-fn place_of(file: &Handle, ids: &mut Ids) -> Option<(u32, String)> {
+///
+/// # Errors
+///
+/// Any error from the call, and `InvalidData` when what it gives isn't a version 3 record with its name inside it.
+fn place_of(file: &Handle, ids: &mut Ids) -> io::Result<(u32, String)> {
     // Version 3 only, whose ids are 128-bit as ReFS's are.
     let ask = READ_FILE_USN_DATA {
         MinMajorVersion: 3,
         MaxMajorVersion: 3,
     };
     let mut record = AlignedBuf::new(1024);
-    let len = crate::volume::ioctl(file, FSCTL_READ_FILE_USN_DATA, Some(&ask), &mut record).ok()?;
-    let record = record.get(..len)?;
-    // `USN_RECORD_V3`: its version at 4, the folder's id at 24, the name's length and offset in bytes at 72 and 74.
+    let len = crate::volume::ioctl(file, FSCTL_READ_FILE_USN_DATA, Some(&ask), &mut record)?;
+    let (parent, name) = record
+        .get(..len)
+        .and_then(usn_place)
+        .ok_or(io::ErrorKind::InvalidData)?;
+    Ok((ids.number(parent), name))
+}
+
+/// The folder's id and the name in a `USN_RECORD_V3` (its version at 4, the folder's id at 24, the name's length and
+/// offset in bytes at 72 and 74); None for a record of another version, or one whose name lies outside it.
+fn usn_place(record: &[u8]) -> Option<(u128, String)> {
     let (version, parent) = (le::u16_at(record, 4)?, le::u128_at(record, 24)?);
     let (size, offset) = (
         usize::from(le::u16_at(record, 72)?),
@@ -561,7 +575,7 @@ fn place_of(file: &Handle, ids: &mut Ids) -> Option<(u32, String)> {
     );
     let name = record.get(offset..offset + size).filter(|_| version == 3)?;
     let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-    Some((ids.number(parent), String::from_utf16_lossy(&units)))
+    Some((parent, String::from_utf16_lossy(&units)))
 }
 
 #[cfg(test)]
@@ -583,6 +597,20 @@ pub(crate) mod tests {
         r[74..76].copy_from_slice(&76u16.to_le_bytes());
         r[76..76 + units.len()].copy_from_slice(&units);
         r
+    }
+
+    /// A file's record gives its folder and name; a record of another version or cut short gives none, and a handle
+    /// the call doesn't work on fails, so `record_state` leaves the record as it is rather than guess.
+    #[test]
+    fn a_files_place_comes_from_its_own_record_and_fails_rather_than_guess() {
+        let record = v3(1, 7, 42, 0, "naïve.txt");
+        assert_eq!(usn_place(&record), Some((42, "naïve.txt".to_string())));
+        let mut v2 = record.clone();
+        v2[4] = 2;
+        assert_eq!(usn_place(&v2), None);
+        assert_eq!(usn_place(&record[..80]), None, "a name past the end");
+        let nul: Handle = fs::File::open("NUL").unwrap().into();
+        assert!(place_of(&nul, &mut Ids::with_root(1)).is_err());
     }
 
     #[test]
