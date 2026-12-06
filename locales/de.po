@@ -3516,6 +3516,10 @@ msgid "Share…"
 msgstr "Teilen…"
 
 #: crates/glint-ui/src/components/menus/item.rs
+msgid "Open in {app}"
+msgstr "Mit {app} öffnen"
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Open {n} items"
 msgstr "{n} Elemente öffnen"
 

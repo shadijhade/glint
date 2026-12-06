@@ -15,6 +15,9 @@ pub(super) const MOST_KEPT: usize = 512;
 const LET_GO: usize = 64;
 /// A folder's inside is asked again when its answer is older than this (the old one is shown meanwhile).
 pub(super) const INSIDE_FRESH: Duration = Duration::from_secs(30);
+/// The app a file opens in is asked again when its answer is older than this, so a default app changed in
+/// Windows' settings is named within a minute (the old name is shown meanwhile).
+pub(super) const OPENS_WITH_FRESH: Duration = Duration::from_secs(60);
 
 /// What is kept about one path.
 struct Kept {
@@ -26,6 +29,8 @@ struct Kept {
     asked: Want,
     /// When a folder's inside was last asked for.
     inside_at: Option<Instant>,
+    /// When the app the file opens in was last asked for.
+    opens_with_at: Option<Instant>,
     /// Which look asked about it last (bigger is later): the order things are let go in.
     tick: u64,
 }
@@ -43,8 +48,9 @@ fn key(path: &str) -> String {
 
 impl Cache {
     /// What is still to ask about `entry`: what is worth knowing about it (and `sums`, the checksums to compare it
-    /// with a copied one), less what is known and what was asked already. A file that changed since it was last asked about is forgotten first. A folder's inside comes
-    /// round again once its last ask is older than [`INSIDE_FRESH`].
+    /// with a copied one), less what is known and what was asked already. A file that changed since it was last
+    /// asked about is forgotten first. A folder's inside comes round again once its last ask is older than
+    /// [`INSIDE_FRESH`], and the app a file opens in once its last ask is older than [`OPENS_WITH_FRESH`].
     pub(super) fn plan(&mut self, entry: &FileEntry, now: Instant, sums: SumsWant) -> Want {
         let mut wanted = want_for(entry);
         if wanted.is_empty() {
@@ -63,12 +69,18 @@ impl Cache {
             return wanted;
         };
         let left = wanted.minus(&kept.probed).without(kept.asked);
-        let inside_due = wanted.has(Kind::Inside)
-            && match kept.inside_at {
-                Some(at) => now.saturating_duration_since(at) >= INSIDE_FRESH,
-                None => !kept.asked.has(Kind::Inside),
-            };
-        left.set(Kind::Inside, inside_due)
+        let due = |kind: Kind, at: Option<Instant>, fresh: Duration| {
+            wanted.has(kind)
+                && match at {
+                    Some(at) => now.saturating_duration_since(at) >= fresh,
+                    None => !kept.asked.has(kind),
+                }
+        };
+        left.set(Kind::Inside, due(Kind::Inside, kept.inside_at, INSIDE_FRESH))
+            .set(
+                Kind::OpensWith,
+                due(Kind::OpensWith, kept.opens_with_at, OPENS_WITH_FRESH),
+            )
     }
 
     /// Notes that `want` is being asked about `entry` now.
@@ -81,11 +93,15 @@ impl Cache {
             probed: Probed::default(),
             asked: Want::default(),
             inside_at: None,
+            opens_with_at: None,
             tick,
         });
         kept.asked = kept.asked.and(want);
         if want.has(Kind::Inside) {
             kept.inside_at = Some(now);
+        }
+        if want.has(Kind::OpensWith) {
+            kept.opens_with_at = Some(now);
         }
         kept.tick = tick;
         if self.kept.len() > MOST_KEPT {
@@ -128,6 +144,15 @@ impl Cache {
     /// Drops what is kept for `path`.
     pub(super) fn forget(&mut self, path: &str) {
         self.kept.remove(&key(path));
+    }
+
+    /// Drops the app every kept file opens in, so each is asked again when it is next shown.
+    pub(super) fn forget_apps(&mut self) {
+        for kept in self.kept.values_mut() {
+            kept.probed.opens_with = None;
+            kept.asked = kept.asked.set(Kind::OpensWith, false);
+            kept.opens_with_at = None;
+        }
     }
 
     /// How many paths are kept.

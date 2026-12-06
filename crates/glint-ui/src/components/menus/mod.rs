@@ -1057,10 +1057,7 @@ impl MenuHost {
                 report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => match main_window(cx) {
-                Some(main) => {
-                    let work = glint_core::shell::open_with(main, path.into());
-                    report(t!("Couldn't open the app picker"), work, window, cx);
-                }
+                Some(main) => Self::pick_app(main, path, window, cx),
                 None => Self::unanswered(t!("Couldn't open the app picker"), window, cx),
             },
             Task::RunAsAdmin(path) => match main_window(cx) {
@@ -1136,6 +1133,36 @@ impl MenuHost {
     /// Windows' window isn't there to be the owner of a shell dialog.
     fn unanswered(what: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         window.push_notification(Notification::error(t!("Windows didn't answer")).title(what), cx);
+    }
+
+    /// Windows' app picker for the file at `path`, owned by `main`. Its "Always use this app" can change what
+    /// opens every file of the kind, so the apps named before are forgotten once it closes ([`apps_changed`]).
+    fn pick_app(main: glint_core::host::Window, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        let work = glint_core::shell::open_with(main, path.into());
+        cx.spawn_in(window, async move |_, cx| {
+            let picked = core_bridge::run(work)
+                .await
+                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            let _ = cx.update(|window, cx| {
+                apps_changed(cx);
+                if let Err(reason) = picked {
+                    window.push_notification(
+                        Notification::error(reason).title(t!("Couldn't open the app picker")),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+/// Forgets the apps Windows named, once what opens a kind of file may have changed. Each file's app is asked
+/// again when the file is next shown.
+fn apps_changed(cx: &mut App) {
+    glint_core::aware::file::forget_apps();
+    if let Some(aware) = aware::try_shared(cx) {
+        aware.update(cx, |aware, _| aware.forget_apps());
     }
 }
 

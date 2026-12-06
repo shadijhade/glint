@@ -194,6 +194,23 @@ impl<'a> Facts<'a> {
         self.one.is_some_and(|e| e.dir || is_archive_file(e))
     }
 
+    /// The app Windows opens the one item in, when Open hands it to an app and the probe has returned the app's
+    /// name. Glint opens folders and archives itself and mounts disk images, a program runs, a shortcut opens its
+    /// target (whose app isn't known), and a file in an archive or a closed folder isn't opened where it is.
+    fn opens_in(&self) -> Option<&str> {
+        self.one
+            .filter(|e| {
+                !e.dir
+                    && on_disk(e)
+                    && !is_archive_file(e)
+                    && !is_disk_image(e)
+                    && !is_program(&e.name)
+                    && !matches!(e.ext(), "lnk" | "url")
+            })
+            .and(self.c.probed.as_ref())
+            .and_then(|probed| probed.opens_with.as_deref())
+    }
+
     /// The one item is pinned to the sidebar.
     fn pinned(&self) -> bool {
         self.one.is_some_and(|e| self.c.pinned.iter().any(|p| p == &e.path))
@@ -327,7 +344,9 @@ impl Facts<'_> {
         let browses = self.browses();
         m.push(Some(
             Entry::command(
-                if browses || n == 1 {
+                if let Some(app) = self.opens_in() {
+                    t!("Open in {app}", app = isolate(app.to_string()))
+                } else if browses || n == 1 {
                     t!("Open")
                 } else {
                     t!("Open {n} items", n = n)

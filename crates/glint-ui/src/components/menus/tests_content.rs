@@ -129,6 +129,66 @@ fn an_archive_has_extract_here_right_after_open_and_its_app_after_that() {
     assert_eq!(&rows[..3], ["Open", "Open extracted folder", "Extract here"]);
 }
 
+/// The row that runs Open, whatever its label.
+fn open_row(nodes: &[Node]) -> &Entry {
+    nodes
+        .iter()
+        .find_map(|node| match node {
+            Node::Item(e) if e.run == Run::Command(Command::Open) => Some(e),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no Open row in {:?}", labels(nodes)))
+}
+
+/// The menu's facts with Windows known to open the one item in `app`.
+fn opens_in(app: &str) -> ItemCtx {
+    ItemCtx {
+        probed: Some(Probed {
+            opens_with: Some(app.into()),
+            ..Probed::default()
+        }),
+        ..ctx()
+    }
+}
+
+#[test]
+fn open_names_the_app_a_file_opens_in_and_says_open_where_glint_opens_it() {
+    let _guard = english();
+    let open = open_row(&item_menu(&[text("notes.txt")], &opens_in("Notepad"))).clone();
+    assert_eq!(open.label, "Open in Notepad");
+    assert_eq!(open.hint.as_deref(), Some("Enter"), "Enter still opens it");
+    assert_eq!(
+        open_row(&item_menu(&[text("notes.txt")], &ctx())).label,
+        "Open",
+        "the app isn't known"
+    );
+    // Glint opens folders and archives itself and mounts disk images; a program runs, a shortcut opens its target.
+    for item in [
+        folder("C:\\x", "docs"),
+        text("pack.zip"),
+        text("os.iso"),
+        text("setup.exe"),
+        text("docs.lnk"),
+    ] {
+        let menu = item_menu(std::slice::from_ref(&item), &opens_in("Notepad"));
+        assert_eq!(open_row(&menu).label, "Open", "{}", item.name);
+    }
+    // A file in an archive is taken out before an app gets it.
+    let mut inside = opens_in("Notepad");
+    inside.archive = Some(an_archive());
+    let menu = item_menu(&[with_attrs(text("notes.txt"), attr::IN_ARCHIVE)], &inside);
+    assert_eq!(open_row(&menu).label, "Open");
+    let two = item_menu(&[text("a.txt"), text("b.txt")], &opens_in("Notepad"));
+    assert_eq!(open_row(&two).label, "Open 2 items");
+}
+
+#[test]
+fn an_arabic_app_name_in_the_open_row_reads_as_its_own_right_to_left_run() {
+    let _guard = english();
+    let menu = item_menu(&[text("notes.txt")], &opens_in("المفكرة"));
+    assert_eq!(open_row(&menu).label, "Open in \u{2067}المفكرة\u{2069}");
+}
+
 #[test]
 fn a_program_has_its_own_section_and_a_download_can_be_unblocked() {
     let _guard = english();

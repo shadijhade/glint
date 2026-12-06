@@ -12,6 +12,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// The names of the apps that have the file open, each once, in the order Windows lists them. `Some(empty)`
 /// means nobody has it open; `None` that Windows couldn't be asked.
@@ -220,39 +221,98 @@ pub fn target(path: &Path) -> Option<String> {
     crate::recent::link_target(path).filter(|t| !t.is_empty())
 }
 
-/// What each extension was asked about already.
-static OPENS_WITH: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// How long the app Windows named for an extension is reused for other files of that kind. A whole selection costs
+/// one question to Windows, and a default app changed since is asked about again soon after.
+const APP_FRESH: Duration = Duration::from_secs(2);
 
-/// The name of the app that opens this kind of file ("Photos"), asked of Windows once per extension.
+/// What Windows answered for one extension.
+struct Named {
+    /// When Windows was asked.
+    at: Instant,
+    /// The app's name, or None when Windows named no app.
+    app: Option<String>,
+}
+
+/// The apps Windows named lately, by extension.
+#[derive(Default)]
+struct Apps(HashMap<String, Named>);
+
+impl Apps {
+    /// What Windows named for `ext`, if it was asked less than [`APP_FRESH`] before `now`.
+    fn fresh(&self, ext: &str, now: Instant) -> Option<&Named> {
+        self.0
+            .get(ext)
+            .filter(|named| now.saturating_duration_since(named.at) < APP_FRESH)
+    }
+
+    /// Keeps what Windows named for `ext` at `now`, and lets go of the stale answers.
+    fn keep(&mut self, ext: String, now: Instant, app: Option<String>) {
+        self.0
+            .retain(|_, named| now.saturating_duration_since(named.at) < APP_FRESH);
+        self.0.insert(ext, Named { at: now, app });
+    }
+}
+
+/// The apps named lately, shared by the probe's threads.
+static OPENS_WITH: LazyLock<Mutex<Apps>> = LazyLock::new(|| Mutex::new(Apps::default()));
+
+/// The name of the app that opens this kind of file ("Photos"). Windows is asked again once the last answer for
+/// the extension is [`APP_FRESH`] old.
+#[must_use]
 pub fn opens_with(path: &Path) -> Option<String> {
     let ext = path.extension()?.to_string_lossy().to_lowercase();
     if ext.is_empty() {
         return None;
     }
-    if let Some(known) = OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner).get(&ext) {
-        return known.clone();
+    let apps = || OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner);
+    // The lock isn't held while Windows is asked, which can take a few milliseconds.
+    if let Some(named) = apps().fresh(&ext, Instant::now()) {
+        return named.app.clone();
     }
-    let name = friendly_name(&ext);
-    OPENS_WITH
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(ext, name.clone());
-    name
+    let app = friendly_name(&ext);
+    apps().keep(ext, Instant::now(), app.clone());
+    app
 }
 
-fn friendly_name(ext: &str) -> Option<String> {
-    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW};
-    use windows::core::{HSTRING, PCWSTR, PWSTR};
+/// Forgets the apps Windows named, so it is asked again for the next file of each kind. Called after the app
+/// picker closes, since its "Always use this app" changes what opens every file of the kind.
+pub fn forget_apps() {
+    OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner).0.clear();
+}
 
-    let dotted = HSTRING::from(format!(".{ext}"));
-    let mut buf = [0u16; 260];
+/// What Windows calls the app that opens files with the extension `ext`, or `None` when no app does.
+fn friendly_name(ext: &str) -> Option<String> {
+    use windows::Win32::UI::Shell::{ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME};
+
+    let dotted = windows::core::HSTRING::from(format!(".{ext}"));
+    // Windows answers a kind no app opens with its app picker ("Pick an app"), which is OpenWith.exe. Asking it to
+    // ignore unknown kinds instead (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which
+    // opening such a file doesn't run.
+    let program = associated(&dotted, ASSOCSTR_EXECUTABLE);
+    let picker = program
+        .as_deref()
+        .and_then(|program| Path::new(program).file_name())
+        .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"));
+    if picker {
+        return None;
+    }
+    associated(&dotted, ASSOCSTR_FRIENDLYAPPNAME)
+}
+
+/// What Windows associates with `dotted` (".txt") for `what`, as opening a file of the kind uses it; `None` when
+/// it has nothing, or an answer too long for a path.
+fn associated(dotted: &windows::core::HSTRING, what: windows::Win32::UI::Shell::ASSOCSTR) -> Option<String> {
+    use windows::Win32::UI::Shell::{ASSOCF_NONE, AssocQueryStringW};
+    use windows::core::{PCWSTR, PWSTR};
+
+    let mut buf = [0u16; 1024];
     let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-    // SAFETY: `buf` holds `len` characters and outlives the call; the extension is a valid wide string.
+    // SAFETY: `buf` holds `len` characters and outlives the call; `dotted` is a valid wide string.
     let asked = unsafe {
         AssocQueryStringW(
             ASSOCF_NONE,
-            ASSOCSTR_FRIENDLYAPPNAME,
-            &dotted,
+            what,
+            dotted,
             PCWSTR::null(),
             Some(PWSTR(buf.as_mut_ptr())),
             &raw mut len,
@@ -263,9 +323,9 @@ fn friendly_name(ext: &str) -> Option<String> {
     }
     // `len` counts the closing zero.
     let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    let name = String::from_utf16_lossy(buf.get(..end)?);
-    let name = name.trim();
-    (!name.is_empty()).then(|| name.to_string())
+    let text = String::from_utf16_lossy(buf.get(..end)?);
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 #[cfg(test)]
@@ -503,6 +563,38 @@ startxref
         assert_eq!(opens_with(Path::new("README")), None);
         assert_eq!(opens_with(Path::new("C:\\x\\")), None);
         assert_eq!(opens_with(Path::new("a.txt")), opens_with(Path::new("b.TXT")));
+    }
+
+    #[test]
+    fn a_kind_of_file_no_app_opens_has_no_app_and_not_the_app_picker() {
+        assert_eq!(friendly_name("glint-no-app-opens-this"), None);
+        assert!(friendly_name("txt").is_some(), "Notepad opens text");
+    }
+
+    #[test]
+    fn an_app_windows_named_is_used_until_it_is_stale_and_then_asked_for_again() {
+        let mut apps = Apps::default();
+        let start = Instant::now();
+        let app = |apps: &Apps, ext, now| apps.fresh(ext, now).map(|named| named.app.clone());
+        assert_eq!(app(&apps, "txt", start), None, "never asked");
+        apps.keep("txt".into(), start, Some("Notepad".into()));
+        apps.keep("xyz".into(), start, None);
+        assert_eq!(app(&apps, "txt", start + APP_FRESH / 2), Some(Some("Notepad".into())));
+        assert_eq!(app(&apps, "xyz", start), Some(None), "no app is an answer too");
+        assert_eq!(app(&apps, "txt", start + APP_FRESH), None, "stale, so asked again");
+        apps.keep("pdf".into(), start + APP_FRESH, Some("Edge".into()));
+        assert_eq!(apps.0.len(), 1, "the stale answers were let go of");
+    }
+
+    #[test]
+    fn forgotten_apps_are_asked_for_again() {
+        let apps = || OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner);
+        // Kept as if asked an hour from now, so that it isn't let go of as stale when another test keeps an answer.
+        let (ext, now) = ("glint-forget-test", Instant::now() + Duration::from_secs(3600));
+        apps().keep(ext.into(), now, Some("Notepad".into()));
+        assert!(apps().fresh(ext, now).is_some());
+        forget_apps();
+        assert!(apps().fresh(ext, now).is_none());
     }
 
     #[test]

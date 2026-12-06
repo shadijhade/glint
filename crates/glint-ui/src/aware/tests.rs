@@ -1,7 +1,7 @@
 //! Tests of the Aware entity: what it asks, what it keeps, what it tells the views, what it counts. Nothing
 //! here touches the engine, the clipboard, the disk or the index: the sources are fakes built in each test.
 
-use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, Roots};
+use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, OPENS_WITH_FRESH, Roots};
 use super::pulse::{Pulses, buckets};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -674,6 +674,39 @@ fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
         "old enough to ask again"
     );
     assert!(cache.probed(&docs).is_some(), "the old answer stays meanwhile");
+}
+
+#[test]
+fn a_files_app_is_asked_again_once_its_answer_is_old_or_every_app_is_forgotten() {
+    let mut cache = Cache::default();
+    let notes = file("C:\\x", "notes.txt", 100, 0);
+    let todo = file("C:\\x", "todo.txt", 100, 0);
+    let start = Instant::now();
+    for (entry, path) in [(&notes, "C:\\x\\notes.txt"), (&todo, "C:\\x\\todo.txt")] {
+        let want = cache.plan(entry, start, SumsWant::default());
+        assert!(want.has(Kind::OpensWith));
+        cache.asking(entry, want, start);
+        assert!(cache.take(path, Part::OpensWith("Notepad".into())));
+    }
+    let soon = start + Duration::from_secs(5);
+    assert!(
+        !cache.plan(&notes, soon, SumsWant::default()).has(Kind::OpensWith),
+        "asked a moment ago"
+    );
+    assert!(
+        cache
+            .plan(&notes, start + OPENS_WITH_FRESH, SumsWant::default())
+            .has(Kind::OpensWith),
+        "old enough to ask again"
+    );
+    cache.forget_apps();
+    for entry in [&notes, &todo] {
+        assert_eq!(cache.probed(entry).and_then(|p| p.opens_with.as_deref()), None);
+        assert!(
+            cache.plan(entry, soon, SumsWant::default()).has(Kind::OpensWith),
+            "forgotten, so asked again at once"
+        );
+    }
 }
 
 #[test]

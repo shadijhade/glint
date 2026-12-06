@@ -667,6 +667,73 @@ fn a_selection_too_big_to_be_probed_offers_no_unblock(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn a_files_open_row_names_its_app_and_a_long_name_stays_on_one_line(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    rig.ui.select(&[ALPHA]);
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+        });
+    });
+    rig.ui.frame();
+    // The menu waits for its run, which returns the app and then ends.
+    let long = "A Very Long Application Name That Goes On Well Past The Menu's Edge";
+    let call = rig.fake.call_of(ALPHA);
+    rig.fake.send(call, ALPHA, Part::OpensWith(long.into()));
+    rig.fake.end(call);
+    rig.ui.frame();
+    let label = format!("Open in {long}");
+    let nodes = rig.ui.nodes();
+    assert!(find(&nodes, &label).is_some(), "{:?}", labels(&nodes));
+    let (open, short) = (rig.ui.menu_bounds(&label), rig.ui.menu_bounds("Quick Look"));
+    assert_eq!(
+        open.size.height, short.size.height,
+        "the long label is cut, not wrapped: {open:?} beside {short:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn after_the_app_picker_closes_a_files_open_row_names_the_app_asked_for_again(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    let entry = file("C:\\x", "alpha.txt", 100, 0);
+    rig.ui.visual.update(|_, cx| {
+        aware::shared(cx).update(cx, |aware, cx| aware.look_ahead(std::slice::from_ref(&entry), cx));
+    });
+    let call = rig.fake.call_of(ALPHA);
+    rig.fake.send(call, ALPHA, Part::OpensWith("Notepad".into()));
+    rig.fake.end(call);
+    rig.ui.frame();
+    rig.opened_on(ALPHA);
+    let nodes = rig.ui.nodes();
+    assert!(find(&nodes, "Open in Notepad").is_some(), "{:?}", labels(&nodes));
+    rig.ui.press("escape");
+    // The picker made another app the default for text files, and closed.
+    rig.ui.visual.update(|_, cx| apps_changed(cx));
+    let call = rig.fake.calls.borrow().len();
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+        });
+    });
+    rig.ui.frame();
+    assert!(!rig.ui.is_open(), "the menu waits for the app, asked for again");
+    assert_eq!(rig.fake.calls.borrow().len(), call + 1);
+    rig.fake.send(call, ALPHA, Part::OpensWith("Visual Studio Code".into()));
+    rig.fake.end(call);
+    rig.ui.frame();
+    let nodes = rig.ui.nodes();
+    assert!(
+        find(&nodes, "Open in Visual Studio Code").is_some(),
+        "{:?}",
+        labels(&nodes)
+    );
+}
+
 #[test]
 fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
     let _guard = english();

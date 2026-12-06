@@ -227,6 +227,11 @@ impl Aware {
         self.cache.forget(path);
     }
 
+    /// Forgets the app every file opens in, after what opens a kind of file may have changed.
+    pub fn forget_apps(&mut self) {
+        self.cache.forget_apps();
+    }
+
     /// Whether everything asked about `entry` that can be answered has been: every part a run that is still going
     /// was asked has come in (a folder's inside, when it has finished counting), or the runs are over (what
     /// didn't come then can't be known). A menu waiting for the item opens as soon as this is true.
