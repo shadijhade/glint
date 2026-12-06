@@ -7,7 +7,7 @@
 //!
 //! A file read since a change gets its size and date from the file itself (opened by its id), and its
 //! name and folder from the journal's latest record of it (from the file system's own record of the file when the
-//! journal named none, or named a hard link taken away).
+//! journal named none, or named a hard link that no longer leads to it).
 
 #![deny(clippy::indexing_slicing)]
 
@@ -23,14 +23,22 @@ use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError, mpsc};
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
-use windows::Win32::Storage::FileSystem::{
-    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_128, FILE_ID_DESCRIPTOR,
-    FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo,
-    FileStandardInfo, GetFileInformationByHandleEx, OpenFileById, SYNCHRONIZE,
+use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
+use windows::Wdk::Storage::FileSystem::{
+    FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
 };
+use windows::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE, OBJ_CASE_INSENSITIVE, UNICODE_STRING,
+};
+use windows::Win32::Storage::FileSystem::{
+    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
+    FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
+    FileIdInfo, OpenFileById, SYNCHRONIZE,
+};
+use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::Win32::System::Ioctl::{FSCTL_READ_FILE_USN_DATA, READ_FILE_USN_DATA};
+use windows::core::PWSTR;
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -44,7 +52,8 @@ pub struct Ids {
     root: u128,
     /// The latest name and folder (record number) the journal gave each record, for rereading it.
     names: HashMap<u32, (u32, String)>,
-    /// The records whose latest name came with a hard link change: it names the link given, or the one taken away.
+    /// The records whose latest name came with a hard link change: it names the link given, or the one taken away,
+    /// so it is kept only while it still leads to the file.
     linked: HashSet<u32>,
 }
 
@@ -513,19 +522,20 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 }
 
 /// What record `number` holds now: its size, date and attributes from the file (opened by its id on
-/// `volume`), its name and folder from the journal (or, not told there, from the file system's record of the file).
-/// A file with more than one name (hard links) is given only one of them. None once the file is gone.
+/// `volume`), its name and folder from the journal (or from the file system's record of the file, when the journal
+/// didn't say or named a hard link that no longer leads to it). A file with more than one name (hard links) is given
+/// only one of them. None once the file is gone.
 ///
 /// # Errors
 ///
 /// Any error from opening the file by its id, other than that it is gone, from reading its attributes, or from asking
-/// the file system which folder it is in when the journal didn't say (or how many names it has, after a hard link
-/// change): the record is then left as it is, rather than taken out of its folder.
+/// the file system which folder it is in when the journal's name can't be used: the record is then left as it is,
+/// rather than taken out of its folder.
 pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     state_with(volume, ids, number, place_of)
 }
 
-/// [`record_state`], asking `read_place` for a file's name and folder when the journal didn't say.
+/// [`record_state`], asking `read_place` for a file's name and folder when the journal's can't be used.
 ///
 /// # Errors
 ///
@@ -549,8 +559,9 @@ fn state_with(
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
     let file = Handle::from(file);
     let place = match ids.names.get(&number).cloned() {
-        // A hard link change names the link given or the one taken away: a file left with one name is read for it.
-        Some(_) if ids.linked.contains(&number) && link_count(&file)? == 1 => Some(read_place(&file, ids)?),
+        Some(place) if ids.linked.contains(&number) && !leads_to(volume, ids, &place, id) => {
+            Some(read_place(&file, ids)?)
+        }
         Some(place) => Some(place),
         // The root is in no folder (the walk gives it no name either).
         None if number == ROOT => None,
@@ -570,24 +581,55 @@ fn state_with(
     }))
 }
 
-/// How many names (hard links) a file has.
-///
-/// # Errors
-///
-/// Any error from asking the file system.
-fn link_count(file: &Handle) -> io::Result<u32> {
-    let mut info = FILE_STANDARD_INFO::default();
-    // SAFETY: `file` is open, and `info` is ours, passed with its size.
-    unsafe {
-        GetFileInformationByHandleEx(
-            file.0,
-            FileStandardInfo,
-            (&raw mut info).cast(),
-            num::size_u32::<FILE_STANDARD_INFO>(),
-        )
+/// Whether `name` in the folder with record number `parent` is the file with id `id`: the folder is opened by its id
+/// and the name in it as itself, so only that folder's entry is looked at and no link is followed. False when either
+/// can't be opened, and for a name that isn't one entry's (empty, `.`, `..`, or with a separator or a stream's colon).
+fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, String), id: u128) -> bool {
+    if matches!(name.as_str(), "" | "." | "..") || name.contains(['\\', '/', ':']) {
+        return false;
     }
-    .map_err(os_error)?;
-    Ok(info.NumberOfLinks)
+    let Some(folder) = ids.id(*parent).and_then(|folder| open_dir_by_id(volume, folder).ok()) else {
+        return false;
+    };
+    open_in(&folder, name).is_some_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
+}
+
+/// Opens the entry `name` of `folder` to read its attributes, as itself (a link isn't followed); None when it can't be.
+fn open_in(folder: &Handle, name: &str) -> Option<Handle> {
+    let mut wide: Vec<u16> = name.encode_utf16().collect();
+    let bytes = u16::try_from(wide.len() * 2).ok()?;
+    let object = UNICODE_STRING {
+        Length: bytes,
+        MaximumLength: bytes,
+        Buffer: PWSTR(wide.as_mut_ptr()),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
+        RootDirectory: folder.0,
+        ObjectName: &raw const object,
+        Attributes: OBJ_CASE_INSENSITIVE,
+        ..Default::default()
+    };
+    let mut handle = HANDLE::default();
+    let mut status_block = IO_STATUS_BLOCK::default();
+    // SAFETY: `wide`, `object` and `attributes` live through the call, `folder` is an open handle, and the two outputs
+    // are ours.
+    let status = unsafe {
+        NtCreateFile(
+            &raw mut handle,
+            FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            &raw const attributes,
+            &raw mut status_block,
+            None,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_OPEN,
+            FILE_OPEN_REPARSE_POINT | FILE_OPEN_FOR_BACKUP_INTENT | FILE_SYNCHRONOUS_IO_NONALERT,
+            None,
+            0,
+        )
+    };
+    (status.0 >= 0).then(|| Handle(handle))
 }
 
 /// A file's name and folder when the journal didn't say: from the file system's own record of the file
@@ -685,41 +727,71 @@ pub(crate) mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The journal's record of a hard link change names the link given or the one taken away: a file given a second
-    /// name keeps the new one, and a file left with one name is read for it.
+    /// The journal's record of a hard link change names the link given or the one taken away: a name given is kept
+    /// without asking the file system, and a name taken away gives way to one the file still has, however many it has.
     #[test]
     fn a_hard_link_change_keeps_a_name_the_file_has() {
         let dir = std::env::temp_dir().join(format!("shadui-index-refs-links-{}", std::process::id()));
-        let (first, second) = (dir.join("a").join("one.txt"), dir.join("b").join("twö.txt"));
-        fs::create_dir_all(dir.join("a")).unwrap();
-        fs::create_dir_all(dir.join("b")).unwrap();
-        fs::write(&first, b"12").unwrap();
+        let [one, two, three] = [("a", "one.txt"), ("b", "twö.txt"), ("c", "three.txt")].map(|(folder, name)| {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+            dir.join(folder).join(name)
+        });
+        fs::write(&one, b"12").unwrap();
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
         let folder = open_dir(&path).unwrap();
         let root = id_of(&folder).unwrap();
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
         list(&folder, root, &mut found, &mut subfolders).unwrap();
-        let [a_id, b_id] = ["a", "b"].map(|name| found.iter().find(|f| f.name == name).unwrap().id);
+        let [a_id, b_id, c_id] = ["a", "b", "c"].map(|name| found.iter().find(|f| f.name == name).unwrap().id);
         let (mut in_a, mut deeper) = (Vec::new(), Vec::new());
         list(&folder, a_id, &mut in_a, &mut deeper).unwrap();
+        let file_id = in_a[0].id;
 
         let mut ids = Ids::with_root(root);
-        let (file, a, b) = (ids.number(in_a[0].id), ids.number(a_id), ids.number(b_id));
-        let link_change = |ids: &mut Ids, usn: i64| {
+        let file = ids.number(file_id);
+        let [a, b, c] = [a_id, b_id, c_id].map(|id| ids.number(id));
+        let link_change = |ids: &mut Ids, usn: i64, parent: u128, name: &str| {
             let mut page = 1i64.to_le_bytes().to_vec();
             let reason = crate::usn::REASON_HARD_LINK_CHANGE | crate::usn::REASON_CLOSE;
-            page.extend(v3(usn, in_a[0].id, b_id, reason, "twö.txt"));
+            page.extend(v3(usn, file_id, parent, reason, name));
             let len = page.len();
             translate_page(&mut page, len, ids);
         };
-        fs::hard_link(&first, &second).unwrap();
-        link_change(&mut ids, 2);
-        let state = record_state(&folder, &mut ids, file).unwrap().unwrap();
-        assert_eq!(state.names, [(make_ref(b, 1), "twö.txt".to_string())], "the name given");
-        fs::remove_file(&second).unwrap();
-        link_change(&mut ids, 3);
-        let state = record_state(&folder, &mut ids, file).unwrap().unwrap();
-        assert_eq!(state.names, [(make_ref(a, 1), "one.txt".to_string())], "the name left");
+        let fails: fn(&Handle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let names = |state: Option<RecordState>| state.unwrap().names;
+        let [in_a, in_b, in_c] = [(a, "one.txt"), (b, "twö.txt"), (c, "three.txt")]
+            .map(|(parent, name)| (make_ref(parent, 1), name.to_string()));
+
+        fs::hard_link(&one, &two).unwrap();
+        link_change(&mut ids, 2, b_id, "twö.txt");
+        assert_eq!(
+            names(state_with(&folder, &mut ids, file, fails).unwrap()),
+            std::slice::from_ref(&in_b)
+        );
+        fs::hard_link(&one, &three).unwrap();
+        link_change(&mut ids, 3, c_id, "three.txt");
+        assert_eq!(names(state_with(&folder, &mut ids, file, fails).unwrap()), [in_c]);
+        // Taken away with two names left: one of those.
+        fs::remove_file(&three).unwrap();
+        link_change(&mut ids, 4, c_id, "three.txt");
+        let left = names(record_state(&folder, &mut ids, file).unwrap());
+        assert!(left == [in_a.clone()] || left == [in_b], "{left:?}");
+        fs::remove_file(&two).unwrap();
+        link_change(&mut ids, 5, b_id, "twö.txt");
+        assert_eq!(names(record_state(&folder, &mut ids, file).unwrap()), [in_a]);
+
+        // Only one entry of the folder opened by its id is looked at.
+        assert!(leads_to(&folder, &ids, &(a, "one.txt".into()), file_id));
+        assert!(!leads_to(&folder, &ids, &(b, "twö.txt".into()), file_id), "gone");
+        assert!(
+            !leads_to(&folder, &ids, &(ROOT, r"a\one.txt".into()), file_id),
+            "a path"
+        );
+        assert!(
+            !leads_to(&folder, &ids, &(a, "one.txt::$DATA".into()), file_id),
+            "a stream"
+        );
+        assert!(!leads_to(&folder, &ids, &(c, "..".into()), file_id));
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }
