@@ -587,12 +587,15 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
             format!("frame of {len} bytes"),
         ));
     }
-    // The buffer grows a step at a time as the payload arrives: a length alone (up to `max`) never gets one bigger
-    // than what came, plus a step.
+    // The buffer grows as the payload arrives, doubling but never past the frame's length: a length alone (up to
+    // `max`) gets at most twice what came, or a step, and a frame that comes whole ends in a buffer its own size.
+    let want = len - 1;
     let mut payload = Vec::new();
-    while payload.len() < len - 1 {
+    while payload.len() < want {
         let have = payload.len();
-        payload.resize((len - 1).min(have + PAYLOAD_STEP), 0);
+        let next = want.min(have + have.max(PAYLOAD_STEP));
+        payload.reserve_exact(next - have);
+        payload.resize(next, 0);
         r.read_exact(&mut payload[have..])?;
     }
     Ok(Some((head[4], payload)))
@@ -883,13 +886,12 @@ mod tests {
         // Ending before a frame, or inside its head, is the end.
         assert!(read_frame(&mut [0u8; 0].as_slice(), MAX_FRAME).unwrap().is_none());
         assert!(read_frame(&mut [9u8, 0].as_slice(), MAX_FRAME).unwrap().is_none());
-        // Longer than a step: all of it.
+        // Longer than a step: all of it, in a buffer its own size (doubling alone would end in one of 4 MiB).
         let big: Vec<u8> = (0..PAYLOAD_STEP * 5 / 2).map(|n| n.to_le_bytes()[0]).collect();
         let wire = frame(big.len() + 1, &big);
-        assert_eq!(
-            read_frame(&mut wire.as_slice(), MAX_FRAME).unwrap(),
-            Some((FRAME_HITS, big))
-        );
+        let (kind, payload) = read_frame(&mut wire.as_slice(), MAX_FRAME).unwrap().unwrap();
+        assert_eq!((kind, payload.capacity()), (FRAME_HITS, big.len()));
+        assert_eq!(payload, big);
     }
 
     #[test]
