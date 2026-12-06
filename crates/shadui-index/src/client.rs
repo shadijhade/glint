@@ -10,13 +10,14 @@ use crate::proto::{
 };
 use crate::win::{self, Handle, os_error, wide};
 use std::fs::OpenOptions;
-use std::io;
+use std::io::{self, Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HWND, WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, HWND,
+    WIN32_ERROR,
 };
 use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATION};
 use windows::Win32::System::IO::CancelSynchronousIo;
@@ -156,12 +157,13 @@ fn pool_clear() {
 
 /// Runs a framed read-only RPC on a pooled keepalive connection, transparently retrying once on a
 /// fresh connection if a reused pipe was closed (idle timeout, service restart, or an older 1-shot
-/// service that disconnects after each reply).
+/// service that disconnects after each reply). Only a connection whose answer came whole (or as the service's error)
+/// goes back to the pool: after any other error, a timeout too, it may be partway through one.
 ///
 /// # Errors
 ///
 /// Any error from connecting, and any from `f` on the fresh connection. An error from a reused pipe that isn't the
-/// service's own is retried on a fresh connection first.
+/// service's own is retried on a fresh connection first, unless the service stopped answering (`TimedOut`).
 fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, Error> {
     if let Some(pipe) = pool_take() {
         match f(&pipe) {
@@ -173,6 +175,8 @@ fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, E
                 pool_put(pipe);
                 return Err(Error::Service(msg));
             }
+            // A hung service would only hang again, on a new connection.
+            Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut => return Err(Error::Io(e)),
             Err(Error::Io(_) | Error::NotRunning) => {}
             Err(other) => return Err(other),
         }
@@ -191,13 +195,203 @@ fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, E
     }
 }
 
+/// How long the service may go without taking or sending a byte of an exchange before the app gives up on it
+/// (`TimedOut`): a hung service would otherwise keep the asking thread for good, and one more with each status poll.
+/// What it answers takes seconds at most, and a long answer comes a frame at a time.
+const STALL_LIMIT: Duration = Duration::from_secs(30);
+/// The update hand-off's: before the service answers, it writes the new executable out, flushes it and starts it,
+/// which an antivirus scanning the new file can hold up.
+const UPDATE_STALL_LIMIT: Duration = Duration::from_secs(120);
+/// How soon the watchdog cancels a call past its deadline again, in case its thread wasn't in it yet.
+const CANCEL_AGAIN: Duration = Duration::from_millis(100);
+/// The most a write sends at once, so a long one (the update's executable) gets a deadline per step.
+const WRITE_STEP: usize = 64 << 10;
+
+/// The threads in an exchange with the service, and when the call each one is in gives up. The watchdog (`watch`, a
+/// thread started with the first exchange) cancels a call past its deadline. An entry, and the thread handle it owns,
+/// goes only under the lock, so the watchdog never uses a closed handle; and a deadline is set only while its thread
+/// is in that call, so nothing else the thread does is cancelled.
+struct Waits {
+    entries: Vec<Wait>,
+    last_id: u64,
+    /// When the watchdog wakes next; None while it has no deadline to wait for.
+    wake: Option<Instant>,
+    watching: bool,
+}
+
+struct Wait {
+    id: u64,
+    thread: Handle,
+    deadline: Option<Instant>,
+    /// The deadline passed during the call, which was cancelled.
+    expired: bool,
+}
+
+static WAITS: Mutex<Waits> = Mutex::new(Waits {
+    entries: Vec::new(),
+    last_id: 0,
+    wake: None,
+    watching: false,
+});
+static WAITS_CHANGED: Condvar = Condvar::new();
+
+#[cfg(test)]
+thread_local! {
+    /// The stall limit of this thread's exchanges, for a test: short, so that it takes a moment.
+    static TEST_LIMIT: std::cell::Cell<Option<Duration>> = const { std::cell::Cell::new(None) };
+}
+
+fn lock_waits() -> MutexGuard<'static, Waits> {
+    WAITS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The watchdog's thread: cancels each call past its deadline, and again until its thread has left it.
+fn watch() {
+    let mut waits = lock_waits();
+    loop {
+        let now = Instant::now();
+        let mut wake: Option<Instant> = None;
+        for entry in &mut waits.entries {
+            let Some(deadline) = entry.deadline else {
+                continue;
+            };
+            let next = if deadline <= now {
+                entry.expired = true;
+                // SAFETY: the handle stays open while its entry is listed, and the lock held here keeps it listed.
+                let _ = unsafe { CancelSynchronousIo(entry.thread.0) };
+                now + CANCEL_AGAIN
+            } else {
+                deadline
+            };
+            wake = Some(wake.unwrap_or(next).min(next));
+        }
+        waits.wake = wake;
+        waits = match wake {
+            Some(at) => {
+                WAITS_CHANGED
+                    .wait_timeout(waits, at.saturating_duration_since(now))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0
+            }
+            None => WAITS_CHANGED.wait(waits).unwrap_or_else(PoisonError::into_inner),
+        };
+    }
+}
+
+/// Sets the deadline of the entry `id`, or clears it (None); whether its last call expired.
+fn set_deadline(id: u64, deadline: Option<Instant>) -> bool {
+    let mut waits = lock_waits();
+    let mut expired = false;
+    if let Some(entry) = waits.entries.iter_mut().find(|entry| entry.id == id) {
+        expired = std::mem::replace(&mut entry.expired, false);
+        entry.deadline = deadline;
+    }
+    // The watchdog sleeps until the earliest deadline it knows of.
+    if let Some(at) = deadline
+        && waits.wake.is_none_or(|wake| at < wake)
+    {
+        WAITS_CHANGED.notify_one();
+    }
+    expired
+}
+
+/// `PipeIo` that gives up on a service that stops answering: a read or write left waiting for it longer than `limit`
+/// is cancelled by the watchdog, and fails with `TimedOut`. Each call has a deadline of its own, so an answer that
+/// keeps coming is never cut off, however long it takes in all. Used only on the thread that made it, whose calls the
+/// watchdog cancels.
+struct Watched<'a> {
+    io: PipeIo<'a>,
+    limit: Duration,
+    /// This thread's entry in `WAITS`; None without a watchdog or a handle to the thread (no deadline then).
+    id: Option<u64>,
+}
+
+impl<'a> Watched<'a> {
+    fn new(pipe: &'a Handle, limit: Duration) -> Self {
+        #[cfg(test)]
+        let limit = TEST_LIMIT.get().unwrap_or(limit);
+        // SAFETY: the calls take no pointers: a handle to this thread is asked for.
+        let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) };
+        let id = thread.ok().map(Handle).and_then(|thread| {
+            let mut waits = lock_waits();
+            if !waits.watching {
+                let spawned = std::thread::Builder::new().name("index-watchdog".into()).spawn(watch);
+                waits.watching = spawned.is_ok();
+            }
+            if !waits.watching {
+                return None;
+            }
+            waits.last_id += 1;
+            let id = waits.last_id;
+            waits.entries.push(Wait {
+                id,
+                thread,
+                deadline: None,
+                expired: false,
+            });
+            Some(id)
+        });
+        Watched {
+            io: PipeIo(pipe),
+            limit,
+            id,
+        }
+    }
+
+    /// `call` on the pipe, with this thread's deadline set while it runs.
+    ///
+    /// # Errors
+    ///
+    /// `TimedOut` when the watchdog cancelled the call, and any other error of `call`.
+    fn call<T>(&mut self, call: impl FnOnce(&mut PipeIo<'a>) -> io::Result<T>) -> io::Result<T> {
+        let Some(id) = self.id else {
+            return call(&mut self.io);
+        };
+        set_deadline(id, Some(Instant::now() + self.limit));
+        let result = call(&mut self.io);
+        let expired = set_deadline(id, None);
+        match result {
+            Err(e) if expired && e.raw_os_error() == Some(ERROR_OPERATION_ABORTED.0.cast_signed()) => Err(
+                io::Error::new(io::ErrorKind::TimedOut, "the instant search service stopped answering"),
+            ),
+            other => other,
+        }
+    }
+}
+
+impl Read for Watched<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.call(|io| io.read(buf))
+    }
+}
+
+impl Write for Watched<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let step = &buf[..buf.len().min(WRITE_STEP)];
+        self.call(|io| io.write(step))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Drop for Watched<'_> {
+    fn drop(&mut self) {
+        if let Some(id) = self.id {
+            // The thread's handle closes under the lock, so the watchdog never uses a closed one.
+            lock_waits().entries.retain(|entry| entry.id != id);
+        }
+    }
+}
+
 /// Sends `request` on the pipe.
 ///
 /// # Errors
 ///
 /// When the request can't be written to the pipe.
 fn ask_ref(pipe: &Handle, request: &Request) -> Result<(), Error> {
-    proto::write_request(&mut PipeIo(pipe), request).map_err(Error::Io)
+    proto::write_request(&mut Watched::new(pipe, STALL_LIMIT), request).map_err(Error::Io)
 }
 
 /// Sends `request`, and hands the pipe back to wait for the answer.
@@ -234,7 +428,7 @@ fn message(kind: u8, payload: &[u8]) -> Result<Message, Error> {
 ///
 /// `NotRunning` when the pipe is closed before a frame comes, and the errors of `message` and of reading the frame.
 fn reply(pipe: &Handle) -> Result<Message, Error> {
-    let (kind, payload) = proto::read_frame(&mut PipeIo(pipe), MAX_FRAME)
+    let (kind, payload) = proto::read_frame(&mut Watched::new(pipe, STALL_LIMIT), MAX_FRAME)
         .map_err(Error::Io)?
         .ok_or(Error::NotRunning)?;
     message(kind, &payload)
@@ -296,7 +490,7 @@ pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
 /// error (`Service`).
 pub fn claim() -> Result<Option<Status>, Error> {
     let pipe = ask(connect()?, &Request::Claim)?;
-    match proto::read_frame(&mut PipeIo(&pipe), MAX_FRAME).map_err(Error::Io)? {
+    match proto::read_frame(&mut Watched::new(&pipe, STALL_LIMIT), MAX_FRAME).map_err(Error::Io)? {
         None => Ok(None),
         Some((kind, payload)) => match message(kind, &payload)? {
             Message::Status(status) => Ok(Some(status)),
@@ -382,7 +576,7 @@ pub fn usage(request: &UsageRequest) -> Result<UsageMap, Error> {
 /// answers isn't the reply to this request.
 pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
     ask_ref(pipe, &Request::Usage(request.clone()))?;
-    let mut io = PipeIo(pipe);
+    let mut io = Watched::new(pipe, STALL_LIMIT);
     let (mut nodes, mut previous) = (None, None);
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         match kind {
@@ -443,7 +637,7 @@ pub fn list(path: &str) -> Result<Vec<Hit>, Error> {
 /// answers isn't the reply to this request.
 pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
     ask_ref(pipe, &Request::List { path: path.to_string() })?;
-    let mut io = PipeIo(pipe);
+    let mut io = Watched::new(pipe, STALL_LIMIT);
     let mut hits = Vec::new();
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         if kind == FRAME_HITS {
@@ -546,7 +740,7 @@ pub fn marks() -> Result<proto::MarkCounts, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`).
 fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
     ask_ref(pipe, request)?;
-    match proto::read_frame(&mut PipeIo(pipe), MAX_FRAME).map_err(Error::Io)? {
+    match proto::read_frame(&mut Watched::new(pipe, STALL_LIMIT), MAX_FRAME).map_err(Error::Io)? {
         Some((kind, payload)) => message(kind, &payload),
         None => Err(Error::Io(io::Error::new(
             io::ErrorKind::UnexpectedEof,
@@ -662,8 +856,7 @@ pub(crate) fn update_on(pipe: Handle, exe: &[u8], signature: &str) -> Result<Opt
 ///
 /// As `update`, for all but connecting.
 fn update_ref(pipe: &Handle, exe: &[u8], signature: &str) -> Result<Option<String>, Error> {
-    use std::io::Write;
-    let mut io = PipeIo(pipe);
+    let mut io = Watched::new(pipe, UPDATE_STALL_LIMIT);
     let request = Request::Update {
         signature: signature.to_string(),
         size: exe.len() as u64,
@@ -745,7 +938,8 @@ pub fn search(request: &SearchRequest, on: impl FnMut(Event) -> bool) -> Result<
 ///
 /// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
 /// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
-/// error (`Service`). Ending the search with `cancel` is not an error.
+/// error (`Service`). Ending the search with `cancel` is not an error; a service that stops answering for
+/// `STALL_LIMIT` is (`Io`, of kind `TimedOut`).
 pub fn search_until(request: &SearchRequest, cancel: &Cancel, on: impl FnMut(Event) -> bool) -> Result<(), Error> {
     if cancel.is_cancelled() {
         return Ok(());
@@ -832,7 +1026,7 @@ pub(crate) fn search_on_until(
     let Some(_reading) = cancel.reading() else {
         return Ok(());
     };
-    let mut io = PipeIo(&pipe);
+    let mut io = Watched::new(&pipe, STALL_LIMIT);
     loop {
         let frame = match proto::read_frame(&mut io, MAX_FRAME) {
             Ok(frame) => frame,
@@ -1044,5 +1238,198 @@ mod tests {
     fn marks_against_a_pipe_nobody_serves_is_the_error_connecting_gives() {
         let name = format!(r"\\.\pipe\shadui-index-test-client-nobody-{}", std::process::id());
         assert!(matches!(connect_to(&name, &|_: &str| true), Err(Error::NotRunning)));
+    }
+
+    /// A connection to a pipe the test serves by hand: the app's end, and the service's.
+    fn by_hand(tag: &str) -> (Handle, Handle) {
+        use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
+        use windows::Win32::System::Pipes::{
+            ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+            PIPE_WAIT,
+        };
+        let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
+        // SAFETY: the name ends in a NUL, and the temporary that holds it lives until the call has returned; without
+        // security attributes the pipe gets the default descriptor, which lets the user who made it in.
+        let service = Handle(unsafe {
+            CreateNamedPipeW(
+                PCWSTR(wide(&name).as_ptr()),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                1 << 16,
+                1 << 16,
+                0,
+                None,
+            )
+        });
+        assert!(!service.0.is_invalid());
+        let app = connect_to(&name, &|_: &str| true).unwrap();
+        // SAFETY: `service` is the open instance made above, and the app is connected to it, so the call returns at
+        // once.
+        let _ = unsafe { ConnectNamedPipe(service.0, None) };
+        (app, service)
+    }
+
+    /// Runs `ask` on a thread of its own whose exchanges give up after `limit`: what it returned, and how long it took.
+    fn asking<T: Send + 'static>(
+        limit: Duration,
+        ask: impl FnOnce() -> T + Send + 'static,
+    ) -> std::thread::JoinHandle<(T, Duration)> {
+        std::thread::spawn(move || {
+            TEST_LIMIT.set(Some(limit));
+            let started = Instant::now();
+            (ask(), started.elapsed())
+        })
+    }
+
+    /// The request the app sent, read on the service's end.
+    fn request_on(service: &Handle) -> Request {
+        proto::read_request(&mut PipeIo(service)).unwrap()
+    }
+
+    fn timed_out<T>(said: &Result<T, Error>) -> bool {
+        matches!(said, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut)
+    }
+
+    fn search_request() -> SearchRequest {
+        SearchRequest {
+            query: "pdf".into(),
+            roots: vec![r"T:\".into()],
+            hidden: false,
+            exclude: vec![],
+            max_results: None,
+            matching: proto::SearchMatching::default(),
+            answer: proto::SearchAnswer::default(),
+        }
+    }
+
+    /// A service that takes a request and never answers: the call gives up at the limit, and its connection is
+    /// neither asked again on a new one nor kept for the next call.
+    #[test]
+    fn a_service_that_never_answers_is_given_up_on_and_its_connection_dropped() {
+        let (app, service) = by_hand("silent");
+        let pooled = app.0;
+        pool_put(app);
+        let limit = Duration::from_millis(300);
+        let asked = asking(limit, || call_pooled(status_ref));
+        assert_eq!(request_on(&service), Request::Status);
+        let (said, took) = asked.join().unwrap();
+        assert!(timed_out(&said), "{said:?}");
+        assert!(took >= limit && took < limit + Duration::from_secs(2), "{took:?}");
+        let pool = POOL.lock().unwrap();
+        assert!(
+            pool.iter().all(|entry| entry.pipe.0 != pooled),
+            "kept for the next call"
+        );
+    }
+
+    /// A service that stops reading the update's executable halfway: the hand-off gives up too.
+    #[test]
+    fn an_update_the_service_stops_reading_is_given_up_on() {
+        let (app, service) = by_hand("deaf");
+        let limit = Duration::from_millis(300);
+        let asked = asking(limit, move || update_on(app, &vec![b'M'; 4 << 20], "c2ln"));
+        assert!(matches!(request_on(&service), Request::Update { size, .. } if size == 4 << 20));
+        let (said, took) = asked.join().unwrap();
+        assert!(timed_out(&said), "{said:?}");
+        assert!(took < limit + Duration::from_secs(2), "{took:?}");
+    }
+
+    /// An answer that keeps coming, a frame at a time, for longer than the limit in all: never cut off.
+    #[test]
+    fn a_streamed_answer_that_keeps_coming_is_not_cut_off() {
+        let (app, service) = by_hand("stream");
+        let limit = Duration::from_millis(500);
+        let asked = asking(limit, move || {
+            let mut hits = 0;
+            let said = search_on(app, &search_request(), |event| {
+                if let Event::Hits(batch) = event {
+                    hits += batch.len();
+                }
+                true
+            });
+            said.map(|()| hits)
+        });
+        assert!(matches!(request_on(&service), Request::Search(_)));
+        let mut io = PipeIo(&service);
+        let plan = Message::Plan {
+            indexed: vec![r"T:\".into()],
+            skipped: vec![],
+        };
+        proto::write_message(&mut io, &plan).unwrap();
+        let hit = Hit {
+            path: r"T:\report.pdf".into(),
+            dir: false,
+            size: 1000,
+            modified: 0,
+            attrs: 0x20,
+            by: 0,
+        };
+        let mut batch = Vec::new();
+        proto::encode_hit(&mut batch, &hit);
+        for _ in 0..10 {
+            std::thread::sleep(limit / 4);
+            proto::write_frame(&mut io, FRAME_HITS, &batch).unwrap();
+        }
+        let done = Message::Done {
+            count: 10,
+            limited: false,
+            elapsed: 1.0,
+            fuzzy: false,
+        };
+        proto::write_message(&mut io, &done).unwrap();
+        let (said, took) = asked.join().unwrap();
+        assert_eq!(said.unwrap(), 10);
+        assert!(took > limit * 2, "{took:?}");
+    }
+
+    /// `Cancel` ends a search the service hasn't answered at once, and not as an error; a search nobody cancels gives
+    /// up at the limit, as one.
+    #[test]
+    fn cancel_ends_a_search_without_an_error_and_a_stall_with_one() {
+        let (app, service) = by_hand("cancelled");
+        let cancel = std::sync::Arc::new(Cancel::default());
+        let asked = {
+            let cancel = cancel.clone();
+            asking(STALL_LIMIT, move || {
+                search_on_until(app, &search_request(), &cancel, |_| true)
+            })
+        };
+        assert!(matches!(request_on(&service), Request::Search(_)));
+        std::thread::sleep(Duration::from_millis(50));
+        cancel.cancel();
+        let (said, took) = asked.join().unwrap();
+        assert!(said.is_ok(), "{said:?}");
+        assert!(took < Duration::from_secs(5), "{took:?}");
+
+        let (app, service) = by_hand("stalled");
+        let limit = Duration::from_millis(300);
+        let asked = asking(limit, move || {
+            search_on_until(app, &search_request(), &Cancel::default(), |_| true)
+        });
+        assert!(matches!(request_on(&service), Request::Search(_)));
+        let (said, took) = asked.join().unwrap();
+        assert!(timed_out(&said), "{said:?}");
+        assert!(took >= limit, "{took:?}");
+    }
+
+    /// A frame whose length promises more than comes before the service hangs up fails as it always did: at once,
+    /// with `UnexpectedEof`.
+    #[test]
+    fn a_frame_cut_short_fails_as_before() {
+        let (app, service) = by_hand("cut");
+        let asked = asking(STALL_LIMIT, move || status_on(app));
+        assert_eq!(request_on(&service), Request::Status);
+        let mut io = PipeIo(&service);
+        // A frame of 1000 bytes (and its kind), of which the kind and 10 bytes come.
+        io.write_all(&1001u32.to_le_bytes()).unwrap();
+        io.write_all(&[FRAME_JSON; 11]).unwrap();
+        drop(service);
+        let (said, took) = asked.join().unwrap();
+        assert!(
+            matches!(&said, Err(Error::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof),
+            "{said:?}"
+        );
+        assert!(took < Duration::from_secs(5), "{took:?}");
     }
 }

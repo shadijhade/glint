@@ -561,6 +561,9 @@ pub fn write_message<W: Write + ?Sized>(w: &mut W, message: &Message) -> io::Res
     write_frame(w, FRAME_JSON, &serde_json::to_vec(message).map_err(io::Error::other)?)
 }
 
+/// How much of a frame's payload gets a buffer ahead of the bytes that have arrived.
+const PAYLOAD_STEP: usize = 1 << 20;
+
 /// The next frame, or None once the other side has finished.
 ///
 /// # Errors
@@ -584,8 +587,14 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
             format!("frame of {len} bytes"),
         ));
     }
-    let mut payload = vec![0u8; len - 1];
-    r.read_exact(&mut payload)?;
+    // The buffer grows a step at a time as the payload arrives: a length alone (up to `max`) never gets one bigger
+    // than what came, plus a step.
+    let mut payload = Vec::new();
+    while payload.len() < len - 1 {
+        let have = payload.len();
+        payload.resize((len - 1).min(have + PAYLOAD_STEP), 0);
+        r.read_exact(&mut payload[have..])?;
+    }
     Ok(Some((head[4], payload)))
 }
 
@@ -825,6 +834,62 @@ mod tests {
         );
         assert!(read_frame(&mut reader, MAX_FRAME).unwrap().is_none());
         assert!(decode_hits(&payload[..10]).is_err());
+    }
+
+    /// A frame is read as it arrives: its length alone never gets it a buffer that size, one cut short is
+    /// `UnexpectedEof` as before, and one too long or without a kind is `InvalidData` before its payload is read.
+    #[test]
+    fn frames_are_read_as_they_arrive_and_refused_as_before() {
+        /// Reads `bytes`, remembering the most it was asked for at once.
+        struct Asked<'a> {
+            bytes: &'a [u8],
+            most: usize,
+        }
+        impl Read for Asked<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.most = self.most.max(buf.len());
+                self.bytes.read(buf)
+            }
+        }
+        let frame = |len: usize, payload: &[u8]| {
+            let mut wire = u32::try_from(len).unwrap().to_le_bytes().to_vec();
+            wire.push(FRAME_HITS);
+            wire.extend_from_slice(payload);
+            wire
+        };
+        // 64 MB promised, ten bytes sent.
+        let wire = frame(MAX_FRAME, &[7; 10]);
+        let mut cut = Asked { bytes: &wire, most: 0 };
+        assert_eq!(
+            read_frame(&mut cut, MAX_FRAME).unwrap_err().kind(),
+            io::ErrorKind::UnexpectedEof
+        );
+        assert!(cut.most <= PAYLOAD_STEP, "asked for {} bytes at once", cut.most);
+        let mut longer = Asked {
+            bytes: &frame(101, &[0; 100]),
+            most: 0,
+        };
+        assert_eq!(
+            read_frame(&mut longer, 100).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(longer.most, 5, "only the head was read");
+        assert_eq!(
+            read_frame(&mut [0u8, 0, 0, 0, FRAME_HITS].as_slice(), MAX_FRAME)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
+        // Ending before a frame, or inside its head, is the end.
+        assert!(read_frame(&mut [0u8; 0].as_slice(), MAX_FRAME).unwrap().is_none());
+        assert!(read_frame(&mut [9u8, 0].as_slice(), MAX_FRAME).unwrap().is_none());
+        // Longer than a step: all of it.
+        let big: Vec<u8> = (0..PAYLOAD_STEP * 5 / 2).map(|n| n.to_le_bytes()[0]).collect();
+        let wire = frame(big.len() + 1, &big);
+        assert_eq!(
+            read_frame(&mut wire.as_slice(), MAX_FRAME).unwrap(),
+            Some((FRAME_HITS, big))
+        );
     }
 
     #[test]
