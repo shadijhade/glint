@@ -675,9 +675,10 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
             ..Default::default()
         },
     );
-    // Three folders of the same name length, with 8 files each, so each root alone has more than `max` matches.
-    // File `j` of folder `r` has a name of 1 + 3 * j + r padding letters: no two paths are the same length, so
-    // the global order is the same however ties are broken, and the best ones come from every root.
+    // Three folders of the same name length, with 8 files each: more than the `max` of 5 asked below, so each root's
+    // own ranking cuts it to `max` before the merge. File `j` of folder `r` has a name of 1 + 3 * j + r padding
+    // letters: no two paths are the same length, so the global order is the same however ties are broken, and the
+    // best ones come from every root.
     for r in 0..3u32 {
         let folder = 100 + 100 * r;
         tree.set_record(folder, &entry(true, make_ref(ROOT, 5), format!("d{r}")));
@@ -701,9 +702,9 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
         all.windows(2).all(|w| w[0].len() < w[1].len()),
         "shortest path first: {all:?}"
     );
-    let (best, count, limited) = paths(10);
-    assert_eq!((count, limited), (10, true));
-    assert_eq!(best, all[..10], "the global best ten, from every root");
+    let (best, count, limited) = paths(5);
+    assert_eq!((count, limited), (5, true));
+    assert_eq!(best, all[..5], "the global best five, from every root");
     let folders: std::collections::HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
     assert_eq!(folders.len(), 3);
 }

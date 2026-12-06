@@ -687,16 +687,24 @@ impl SearchRun<'_> {
         let mut best = Encoded::default();
         for (slot, scope) in targets {
             self.check()?;
-            // Ranked and encoded under the lock: ids are only valid until the next change.
-            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-            let search = self.search(matcher, filters, *scope);
-            let found = tree.search_until_edits(&search, gone);
-            self.check()?;
-            total += found.len();
-            let ranked = tree.rank_edits_until(&found, self.word, max, gone);
-            self.check()?;
-            let encoded = encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone);
-            best = merge_ranked(&best, &encoded, max);
+            // Ranked and encoded under the lock: ids are only valid until the next change. The merge needs only
+            // the encoded hits, so changes may go on meanwhile.
+            let encoded = {
+                let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+                let search = self.search(matcher, filters, *scope);
+                let found = tree.search_until_edits(&search, gone);
+                self.check()?;
+                total += found.len();
+                let ranked = tree.rank_edits_until(&found, self.word, max, gone);
+                self.check()?;
+                encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone)
+            };
+            // A target's own best are at most `max` already: the first that has any is kept as it is.
+            best = if best.1.is_empty() {
+                encoded
+            } else {
+                merge_ranked(&best, &encoded, max)
+            };
         }
         let sent = best.1.len();
         for chunk in best.1.chunks(BATCH) {
