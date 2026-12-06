@@ -266,7 +266,6 @@ fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<()
             part(nearest_f32(us / 1e6 / seconds));
         }
     })
-    .map(drop)
 }
 
 /// The arguments of the H.264 encoder `encoder`, for a copy that is quick to make and looks as it should.

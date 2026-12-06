@@ -439,16 +439,9 @@ fn place_results<E: Display>(
     }
 }
 
-/// What a tool's run said: its standard output (when not handed to `on_line`) and its error output.
-pub struct Said {
-    pub stdout: String,
-    /// Kept for the tools that answer on it.
-    pub stderr: String,
-}
-
 /// Runs `command` without a console window, in a job that ends it with Glint, until it ends or `stop`
-/// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line` (and is kept too); its
-/// error output is kept. A tool that fails says so with its last error lines.
+/// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line`. A tool that fails says so
+/// with the last two lines it wrote, counting its standard output after its error output.
 ///
 /// # Errors
 ///
@@ -459,7 +452,7 @@ pub fn run_tool(
     name: &str,
     stop: &AtomicBool,
     mut on_line: impl FnMut(&str),
-) -> Result<Said, ToolError> {
+) -> Result<(), ToolError> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -540,7 +533,7 @@ pub fn run_tool(
             ToolError::Said(tail)
         });
     }
-    Ok(Said { stdout: out, stderr })
+    Ok(())
 }
 
 /// Hides a work folder, which only lasts as long as its action, or a folder's sidecar before it takes its name.
@@ -551,15 +544,6 @@ pub fn hide(folder: &Path) {
     let path = crate::fsx::wide(folder);
     // SAFETY: the path is NUL-terminated and lives until the call returns, and nothing else is passed by pointer.
     let _ = unsafe { SetFileAttributesW(PCWSTR(path.as_ptr()), FILE_ATTRIBUTE_HIDDEN) };
-}
-
-/// `path`'s name with another extension (`ext` without the dot), in `folder`.
-#[must_use]
-pub fn renamed(folder: &Path, path: &Path, ext: &str) -> PathBuf {
-    let stem = path
-        .file_stem()
-        .map_or_else(|| "file".into(), |s| s.to_string_lossy().into_owned());
-    folder.join(format!("{stem}.{ext}"))
 }
 
 #[cfg(test)]
@@ -613,10 +597,6 @@ mod tests {
                 && check(&Output::Folder { name: " ".into() }).is_err()
                 && check(&Output::Replace).is_ok()
         );
-        assert_eq!(
-            renamed(Path::new(r"C:\w"), Path::new(r"C:\x\clip.final.mkv"), "mp4"),
-            PathBuf::from(r"C:\w\clip.final.mp4")
-        );
     }
 
     #[test]
@@ -646,7 +626,8 @@ mod tests {
             |job, part, work| -> io::Result<_> {
                 part(0.5);
                 let text = fs::read_to_string(&job.inputs[0])?;
-                let made = renamed(work, &job.inputs[0], "out");
+                let stem = job.inputs[0].file_stem().unwrap().to_string_lossy();
+                let made = work.join(format!("{stem}.out"));
                 fs::write(&made, text.to_uppercase())?;
                 Ok(vec![made])
             },

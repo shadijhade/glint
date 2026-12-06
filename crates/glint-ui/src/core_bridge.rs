@@ -42,8 +42,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, HWND_MESSAGE, IsWindow, PostMessageW, RegisterClassW, SW_SHOW,
-    SetForegroundWindow, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, HWND_MESSAGE, IsWindow, PostMessageW, RegisterClassW, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WNDCLASSW,
 };
 use windows::core::w;
 
@@ -322,18 +322,13 @@ pub fn register_window(cx: &App, label: &str, window: &Window) {
         return;
     };
     let raw = hwnd.0 as isize;
-    // These run on whichever thread core calls from. The Win32 calls take any thread; the HWND travels as an integer.
-    let handle = move || HWND(raw as *mut _);
+    // This runs on whichever thread core calls from. The Win32 call takes any thread; the HWND travels as an integer.
     core.app.register_window(host::Window::new(
         core.app.clone(),
         label,
         raw,
-        // SAFETY: `raw` is a window handle, passed by value; a stale one makes the call fail, never misbehave.
-        move || unsafe { ShowWindow(handle(), SW_SHOW) }.as_bool(),
-        // SAFETY: as for `ShowWindow` above.
-        move || unsafe { SetForegroundWindow(handle()) }.as_bool(),
-        // SAFETY: as for `ShowWindow` above; a stale handle answers 0.
-        move || f64::from(unsafe { GetDpiForWindow(handle()) }) / 96.0,
+        // SAFETY: `raw` is a window handle, passed by value; a stale one makes the call answer 0, never misbehave.
+        move || f64::from(unsafe { GetDpiForWindow(HWND(raw as *mut _)) }) / 96.0,
     ));
 }
 

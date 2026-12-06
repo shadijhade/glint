@@ -7,20 +7,13 @@ use std::path::PathBuf;
 pub struct LockingProcess {
     pub pid: u32,
     pub name: String,
-    pub service: Option<String>,
     /** "app", "service", "explorer", "console", or "critical". */
     pub kind: String,
-    pub exe: Option<String>,
-    pub stoppable: bool,
-    pub start_time_low: u32,
-    pub start_time_high: u32,
 }
 
 #[derive(Clone, Debug)]
 pub struct LockReport {
     pub processes: Vec<LockingProcess>,
-    pub files_checked: usize,
-    pub elapsed_ms: f64,
 }
 
 /// Why Windows' Restart Manager didn't say who has the files open, with its error code.
@@ -49,7 +42,6 @@ mod imp {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::ptr;
-    use std::time::Instant;
     use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME};
     use windows::Win32::System::Threading::{
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
@@ -261,23 +253,9 @@ mod imp {
     ///
     /// When the session can't be started, a file can't be registered or the list of processes can't be read.
     pub fn who_locks(paths: &[PathBuf]) -> Result<LockReport, Error> {
-        let start = Instant::now();
-        if paths.is_empty() {
-            return Ok(LockReport {
-                processes: Vec::new(),
-                files_checked: 0,
-                elapsed_ms: 0.0,
-            });
-        }
-
         let candidates = collect_candidate_files(paths);
-        let files_checked = candidates.len();
         if candidates.is_empty() {
-            return Ok(LockReport {
-                processes: Vec::new(),
-                files_checked: 0,
-                elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-            });
+            return Ok(LockReport { processes: Vec::new() });
         }
 
         let session = RmSession::start()?;
@@ -286,8 +264,6 @@ mod imp {
 
         Ok(LockReport {
             processes: locking_processes(infos),
-            files_checked,
-            elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
         })
     }
 
@@ -374,34 +350,18 @@ mod imp {
             if pid == 0 || pid == self_pid || by_pid.contains_key(&pid) {
                 continue;
             }
-            let exe = query_process_exe(pid);
             let mut name = from_wide_nul(&info.str_app_name);
             if name.is_empty() {
-                name = exe
+                name = query_process_exe(pid)
                     .as_deref()
                     .and_then(|p| Path::new(p).file_name())
                     .and_then(|n| n.to_str())
                     .unwrap_or("Process")
                     .to_string();
             }
-            let svc = from_wide_nul(&info.str_service_short_name);
-            let service = if svc.is_empty() { None } else { Some(svc) };
             let kind = kind_label(info.application_type).to_string();
-            let stoppable = info.application_type != RM_CRITICAL;
 
-            by_pid.insert(
-                pid,
-                LockingProcess {
-                    pid,
-                    name,
-                    service,
-                    kind,
-                    exe,
-                    stoppable,
-                    start_time_low: info.process.process_start_time.dwLowDateTime,
-                    start_time_high: info.process.process_start_time.dwHighDateTime,
-                },
-            );
+            by_pid.insert(pid, LockingProcess { pid, name, kind });
         }
 
         let mut processes: Vec<LockingProcess> = by_pid.into_values().collect();

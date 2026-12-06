@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 /// Any error from the operation.
 fn run(op: FileOp) -> Result<Performed, Error> {
     let app = AppHandle::new(|_| {}, |task| task(), |_| {});
-    let window = Window::new(app, "test", 0, || true, || true, || 1.0);
+    let window = Window::new(app, "test", 0, || 1.0);
     let (sender, result) = mpsc::channel();
     std::thread::spawn(move || sender.send(async_runtime::block_on(file_op(window, op))));
     result

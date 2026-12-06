@@ -2,10 +2,10 @@
 //! three homes that works: the file's own streams ([`streams`]), `.glint-marks` beside it ([`beside`]),
 //! or the ledger on this PC ([`ledger`]). What they hold and the filter are glint-model's ([`glint_model::marks`]).
 //!
-//! - Reading and writing: [`marks_read`], [`marks_set`], [`marks_put`], [`read`]; fd's drives: [`matches`].
+//! - Reading and writing: [`marks_read`], [`marks_set`], [`marks_put`], [`read`].
 //! - Following an item Glint copies or moves: [`carry`].
 //! - Every label and tag in use: [`marks_all`].
-//! - Out and in: [`marks_export`], [`import_plan`], [`import_apply`].
+//! - Out and in: [`export::marks_export_with`], [`import_plan`], [`import_apply`].
 
 pub mod apply;
 pub mod beside;
@@ -19,9 +19,8 @@ pub mod streams;
 pub mod wake;
 pub mod xy_find;
 
-pub use apply::{Followed, LastImport, follow, import_take_back, last_import};
-pub use carry::carry;
-pub use export::{Format, marks_export};
+pub use apply::{Followed, LastImport, import_take_back, last_import};
+pub use export::Format;
 pub use glint_model::marks::{Change, Home, Marks, Outcome, Wanted};
 pub use import::{
     At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress, import_apply, import_plan,
@@ -379,12 +378,6 @@ pub fn set_many(items: Vec<(String, Change)>) -> Vec<Outcome> {
 #[must_use]
 pub fn read(path: &str) -> Marks {
     real(|w| find(path, w, &Sidecars::default()).0)
-}
-
-/// Whether the item at `path` is what `wanted` asks for (fd's drives, where there is no index).
-#[must_use]
-pub fn matches(path: &str, wanted: &Wanted) -> bool {
-    wanted.is_empty() || wanted.accepts(&read(path))
 }
 
 /// The index's counts with the ledger's lines added: labels and tags alike in any case are one, shown as first
@@ -1143,12 +1136,8 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_wanted_matches_anything_and_homes_are_told_by_the_volume_and_folder() {
+    fn homes_are_told_by_the_volume_and_folder() {
         let dir = folder();
-        assert!(matches(
-            &dir.join("not-there.txt").to_string_lossy(),
-            &Wanted::default()
-        ));
         let a = file(&dir, "a.txt");
         if caps::has_streams(Path::new(&a)) {
             assert_eq!(home_of(&a), Home::Stream);

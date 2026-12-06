@@ -67,11 +67,6 @@ static API: LazyLock<Option<Api>> = LazyLock::new(|| unsafe {
     })
 });
 
-/// Whether this Windows has Media Foundation (an N edition without the Media Feature Pack hasn't).
-pub fn available() -> bool {
-    API.is_some()
-}
-
 /// Media Foundation's functions, loaded on first use.
 ///
 /// # Errors
@@ -254,7 +249,7 @@ mod tests {
     fn finds_media_foundation_and_makes_its_objects() {
         // Every Windows this is built and tested on has Media Foundation (it isn't an N edition).
         assert!(
-            available(),
+            API.is_some(),
             "mfplat.dll or mfreadwrite.dll, or one of their functions, wasn't found"
         );
         // SAFETY: Media Foundation is there (asserted above); every pointer passed is to a local or to a NUL-terminated

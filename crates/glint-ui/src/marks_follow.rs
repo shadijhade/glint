@@ -2,7 +2,7 @@
 //! core is asked whether the `tag.dat` that was brought in changed since. What is new comes in on its own: the rows
 //! that show marks read again ([`TagsChanged`]) and one quiet line says how many. Only while
 //! `settings.follow_xyplorer` is on; turned on later, it starts then. Nothing here reads a file on the UI thread: the
-//! source is core's `marks::follow`, run on core's threads.
+//! source is core's `marks::apply::follow_with`, run on core's threads.
 //!
 //! The window's coming to the front is heard without the workspace's code: [`install`] watches for the workspace
 //! being made (`observe_new`) and listens to its window's activation from there.

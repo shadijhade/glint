@@ -49,21 +49,9 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-impl From<String> for Error {
-    fn from(text: String) -> Self {
-        Self(text)
-    }
-}
-
 impl From<&str> for Error {
     fn from(text: &str) -> Self {
         Self(text.to_string())
-    }
-}
-
-impl From<Error> for String {
-    fn from(error: Error) -> Self {
-        error.0
     }
 }
 
@@ -136,13 +124,6 @@ impl AppHandle {
 /// What a module registered with `manage`, borrowed for a call.
 pub struct State<'a, T: Send + Sync + 'static>(Arc<T>, std::marker::PhantomData<&'a T>);
 
-impl<T: Send + Sync + 'static> State<'_, T> {
-    #[must_use]
-    pub fn inner(&self) -> &T {
-        &self.0
-    }
-}
-
 impl<T: Send + Sync + 'static> Deref for State<'_, T> {
     type Target = T;
     fn deref(&self) -> &T {
@@ -186,14 +167,6 @@ impl PathResolver {
     /// When `LOCALAPPDATA` isn't set.
     pub fn app_local_data_dir(&self) -> Result<PathBuf> {
         Ok(Self::known("LOCALAPPDATA")?.join(identifier()))
-    }
-    /// The folder for temporary files.
-    ///
-    /// # Errors
-    ///
-    /// Never: it always returns `Ok`.
-    pub fn temp_dir(&self) -> Result<PathBuf> {
-        Ok(std::env::temp_dir())
     }
 }
 
@@ -292,58 +265,36 @@ impl AppHandle {
         Manager::exit(self, code);
     }
 
-    /// Runs `run` on the main thread.
-    ///
-    /// # Errors
-    ///
-    /// Never: it always returns `Ok`.
-    pub fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
-        Manager::run_on_main_thread(self, run)
-    }
-
     #[must_use]
     pub fn path(&self) -> PathResolver {
         PathResolver
     }
 }
 
-type WindowCall = dyn Fn() -> bool + Send + Sync;
-
-/// One of the UI's windows, as the modules see it: its label, its HWND (for shell dialogs' owner)
-/// and a few things the UI does for it.
+/// One of the UI's windows, as the modules see it: its label, its HWND (for shell dialogs' owner) and its scale
+/// factor.
 #[derive(Clone)]
 pub struct Window {
     label: String,
     hwnd: isize,
     app: AppHandle,
-    show: Arc<WindowCall>,
-    focus: Arc<WindowCall>,
     scale: Arc<dyn Fn() -> f64 + Send + Sync>,
 }
 
 impl Window {
-    /// Made by the UI for each window it opens; `show` and `focus` act for it.
+    /// Made by the UI for each window it opens; `scale` reads its scale factor.
     pub fn new(
         app: AppHandle,
         label: impl Into<String>,
         hwnd: isize,
-        show: impl Fn() -> bool + Send + Sync + 'static,
-        focus: impl Fn() -> bool + Send + Sync + 'static,
         scale: impl Fn() -> f64 + Send + Sync + 'static,
     ) -> Self {
         Self {
             label: label.into(),
             hwnd,
             app,
-            show: Arc::new(show),
-            focus: Arc::new(focus),
             scale: Arc::new(scale),
         }
-    }
-
-    #[must_use]
-    pub fn label(&self) -> &str {
-        &self.label
     }
 
     /// The window's HWND (the windows crate's type).
@@ -353,26 +304,6 @@ impl Window {
     /// Never: it always returns `Ok`.
     pub fn hwnd(&self) -> Result<windows::Win32::Foundation::HWND> {
         Ok(windows::Win32::Foundation::HWND(self.hwnd as *mut _))
-    }
-
-    /// Shows the window.
-    ///
-    /// # Errors
-    ///
-    /// Never: it always returns `Ok`.
-    pub fn show(&self) -> Result<()> {
-        (self.show)();
-        Ok(())
-    }
-
-    /// Gives the window the focus.
-    ///
-    /// # Errors
-    ///
-    /// Never: it always returns `Ok`.
-    pub fn set_focus(&self) -> Result<()> {
-        (self.focus)();
-        Ok(())
     }
 
     /// The window's scale factor.
@@ -387,11 +318,6 @@ impl Window {
     /// Tells the window `event` (every window hears every event).
     pub fn emit(&self, event: Event) {
         self.app.emit(event);
-    }
-
-    #[must_use]
-    pub fn app_handle(&self) -> &AppHandle {
-        &self.app
     }
 
     /// Runs `run` on the main thread.
@@ -506,13 +432,6 @@ pub mod async_runtime {
 
     impl std::error::Error for JoinError {}
 
-    impl<T> JoinHandle<T> {
-        #[must_use]
-        pub fn is_finished(&self) -> bool {
-            self.task.is_finished()
-        }
-    }
-
     impl<T> Future for JoinHandle<T> {
         type Output = Result<T, JoinError>;
 
@@ -583,15 +502,6 @@ pub mod async_runtime {
                 .unwrap_err()
                 .to_string();
             assert!(failed.contains("panicked"), "{failed}");
-        }
-
-        #[test]
-        fn a_handle_knows_when_its_task_has_finished() {
-            let (go, wait) = std::sync::mpsc::channel::<()>();
-            let handle = spawn_blocking(move || wait.recv().is_ok());
-            assert!(!handle.is_finished());
-            go.send(()).unwrap();
-            assert_eq!(block_on(handle).ok(), Some(true));
         }
     }
 }

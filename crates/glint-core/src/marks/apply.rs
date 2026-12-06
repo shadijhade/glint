@@ -707,30 +707,14 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
 /// Following XYplorer: one `stat` of the source that was brought in; when it changed since, what is new
 /// or changed in it comes in. None when nothing is followed or nothing changed.
 ///
+/// It is planned with Glint's labels as they are now (`have`, from Settings) and not as they were at the import. A
+/// label renamed in Glint since is matched by its new name and `was`, and one XYplorer gained since is named new in
+/// `Followed::labels`.
+///
 /// # Errors
 ///
 /// When the source can't be read or planned (see `import_plan`), or the task fails.
-pub async fn follow() -> Result<Option<Followed>, PlanError> {
-    follow_in(None).await
-}
-
-/// [`follow`], planned with Glint's labels as they are now (`have`, from Settings) and not as they were at the
-/// import: a label renamed in Glint since is matched by its new name and `was`, and one XYplorer gained since is
-/// named new in `Followed::labels`.
-///
-/// # Errors
-///
-/// The same as `follow`'s.
 pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError> {
-    follow_in(Some(have)).await
-}
-
-/// The work of `follow` and `follow_with`: `have`, when given, replaces the labels the import was made with.
-///
-/// # Errors
-///
-/// When the source can't be read or planned (see `import_plan`), or the task fails.
-async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, PlanError> {
     let Some(data) = crate::tools::data_dir() else {
         return Ok(None);
     };
@@ -738,9 +722,7 @@ async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, PlanErr
     let Some((source, mut options)) = spawn_blocking(move || changed_source(&d)).await? else {
         return Ok(None);
     };
-    if let Some(have) = have {
-        options.have = have;
-    }
+    options.have = have;
     let plan = super::import::import_plan(source.into(), options).await?;
     Ok(spawn_blocking(move || real(|w| follow_plan(&plan, &data, w))).await?)
 }

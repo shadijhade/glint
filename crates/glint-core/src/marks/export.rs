@@ -5,7 +5,7 @@ use super::{Sidecars, World, find, real};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
-use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, default_labels, label_of};
+use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, label_of};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -40,17 +40,9 @@ pub enum Error {
 /// The color of a label XYplorer's file gets for a label this PC's list lacks.
 const XY_GRAY: u32 = 0xB5_B5B5;
 
-/// Writes the marks of everything below `root` to `to`; how many items were written.
-///
-/// # Errors
-///
-/// The same as `marks_export_with`'s.
-pub async fn marks_export(root: PathBuf, to: PathBuf, format: Format) -> Result<u64, Error> {
-    marks_export_with(root, to, format, default_labels(), Arc::new(AtomicBool::new(false))).await
-}
-
-/// [`marks_export`] with the labels of the PC (the interface hands them in: core has no settings) and a flag
-/// that ends it with [`Error::Stopped`] when set, leaving nothing behind.
+/// Writes the marks of everything below `root` to `to`; how many items were written. `labels` are the PC's (core
+/// has no settings, so the interface hands them in), and `stop` ends it with [`Error::Stopped`] when set, leaving
+/// nothing behind.
 ///
 /// # Errors
 ///
@@ -276,7 +268,7 @@ mod tests {
     use crate::marks::ledger::Ledger;
     use crate::marks::{caps, streams, work};
     use glint_model::marks::lines::read_export;
-    use glint_model::marks::{Change, Why};
+    use glint_model::marks::{Change, Why, default_labels};
     use std::sync::Mutex;
     use std::sync::atomic::AtomicUsize;
 
