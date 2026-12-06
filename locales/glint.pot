@@ -7163,6 +7163,7 @@ msgid "{engine}{fuzzy}{found} found in {time}{stopped}"
 msgstr ""
 
 #: crates/glint-ui/src/components/status_bar/summary.rs
+#: crates/glint-ui/src/dialogs/timeline.rs
 msgid "from the index"
 msgstr ""
 

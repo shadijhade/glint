@@ -2,22 +2,35 @@
 //!
 //! 1. Maintains a bounded in-memory ring buffer (`MAX_LIVE_EVENTS = 500`) of real-time filesystem
 //!    events (`created`, `modified`, `deleted`) captured from `ReadDirectoryChangesW` (`notify`).
-//! 2. Scans any folder tree using `fsx::read_dir` (`FindFirstFileExW`) across a chosen time horizon
-//!    (e.g. last 15m, 1h, 24h, 7d) in milliseconds, ranking the fastest-growing subfolders and listing
-//!    every file touched in chronological order.
+//! 2. Lists the files modified below a folder within a chosen time horizon (e.g. last 15m, 1h, 24h, 7d), newest
+//!    first, and ranks its subfolders by the bytes changed in them. When the instant search service covers the
+//!    folder, one query to its index gives the files (`from_index`); otherwise the folder is walked with
+//!    `fsx::read_dir` (`FindFirstFileExW`). Both skip the same folders (`SKIPPED_FOLDERS`) and links.
 
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::format::now_ms;
+use shadui_index::client::{self, Cancel, Event};
+use shadui_index::proto::{Hit, SearchAnswer, SearchMatching, SearchRequest};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Instant;
 
 const MAX_LIVE_EVENTS: usize = 500;
+/// The walk reads no further folder once it has looked at this many files.
 const MAX_SCAN_FILES: usize = 150_000;
 const MAX_TIMELINE_ITEMS: usize = 400;
+/// The shortest time window, one minute.
+const MIN_WINDOW_MS: i64 = 60_000;
+const HOUR_MS: u64 = 3_600_000;
+/// `FILE_ATTRIBUTE_REPARSE_POINT`, set on links and on cloud files' placeholders (`fsx::read_dir` clears it on
+/// placeholders).
+const REPARSE_POINT: u32 = 0x0400;
+/// Folders left out at any depth, by the walk and from the index's hits alike, which are Git's store and the two
+/// that Windows keeps on every drive. A file with one of these names still counts.
+const SKIPPED_FOLDERS: [&str; 3] = [".git", "$recycle.bin", "system volume information"];
 
 /// What happened to a file or folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,9 +76,14 @@ pub struct TimelineReport {
     pub live_events: Vec<LiveFsEvent>,
     pub total_bytes_changed: u64,
     pub total_files_changed: usize,
+    /// How many files the report covers. For a walk, the files it looked at. From the index, every file below the
+    /// folder by the service's count (those in the folders both leave out too), and never fewer than the hits sent.
     pub files_scanned: usize,
-    /// It stopped at `MAX_SCAN_FILES`: the folder has more files than it looked at.
+    /// Files may be missing, because the walk left folders unread once it had looked at `MAX_SCAN_FILES` files, or
+    /// the service cut its answer at its result limit.
     pub stopped_early: bool,
+    /// The report comes from the instant search index, not from a walk of the folder.
+    pub from_index: bool,
     pub elapsed_ms: f64,
 }
 
@@ -84,7 +102,7 @@ pub fn record_notify_event(event: &notify::Event) {
     let ts = now_ms();
     // Only what happened, with nothing read from the disk: this runs for every change in the folders on
     // screen (a build writes thousands), on the watcher's own thread, and a slow one loses events. The
-    // few shown are sized when Recent changes opens (`build_timeline`).
+    // few shown are sized when Recent changes opens (`live_events`).
     let mut log = FLIGHT_RECORDER.lock().unwrap_or_else(PoisonError::into_inner);
     for p in &event.paths {
         let path_str = p.to_string_lossy().into_owned();
@@ -126,20 +144,51 @@ pub enum Error {
 }
 
 static CANCEL: AtomicBool = AtomicBool::new(false);
+/// Cancels the index search under way at once. That closes its pipe, so the service stops the search too.
+static INDEX_CANCEL: Mutex<Option<Arc<Cancel>>> = Mutex::new(None);
 
 /// Closing Recent changes stops its scan.
 pub fn cancel_timeline() {
     CANCEL.store(true, Ordering::Relaxed);
+    if let Some(index) = INDEX_CANCEL.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+        index.cancel();
+    }
 }
 
-/// What changed below `root` within `window_ms`, on a thread of the engine's.
+/// What changed below `root` within `window_ms`, on a thread of the engine's. The instant search index is used
+/// when it covers the folder, and otherwise the folder is walked.
 ///
 /// # Errors
 ///
 /// Any error from [`build_timeline`], or from the task that runs it.
 pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
-    spawn_blocking(move || build_timeline(&root, window_ms, &CANCEL)).await?
+    let index = Arc::new(Cancel::default());
+    *INDEX_CANCEL.lock().unwrap_or_else(PoisonError::into_inner) = Some(index.clone());
+    spawn_blocking(move || timeline(&root, window_ms, &CANCEL, &index)).await?
+}
+
+/// What changed below `root` within `window_ms`, from the index when it covers the whole folder, and otherwise
+/// from a walk of it.
+///
+/// # Errors
+///
+/// Any error from [`build_timeline`], and [`Error::Cancelled`] when `cancel` is set while the index is searched.
+fn timeline(root: &Path, window_ms: i64, cancel: &AtomicBool, index: &Cancel) -> Result<TimelineReport, Error> {
+    // A walk after the index couldn't answer reports the time the two took together.
+    let start = Instant::now();
+    let mut links = Links::default();
+    let answered = from_index(
+        root,
+        window_ms,
+        cancel,
+        &Installed(index),
+        &mut |folder: &str, name: &str| links.has(folder, name),
+    )?;
+    match answered {
+        Some(report) => Ok(report),
+        None => walk(root, window_ms, cancel, MAX_SCAN_FILES, start),
+    }
 }
 
 /// The folder to start from, without a separator at its end. A drive's root keeps its own: `C:` alone is the drive's
@@ -154,97 +203,155 @@ fn first_folder(root: &Path) -> String {
     }
 }
 
-/// Lists what changed below `root` within `window_ms`, and the folders with the most change.
+/// Lists what changed below `root` within `window_ms`, and the folders with the most change, by walking it.
 ///
 /// # Errors
 ///
 /// When `root` doesn't exist ([`Error::NotFound`]) or `cancel` is set ([`Error::Cancelled`]).
 pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
-    let start = Instant::now();
+    walk(root, window_ms, cancel, MAX_SCAN_FILES, Instant::now())
+}
+
+/// [`build_timeline`], which reads no further folder once it has looked at `cap` files, and whose report counts its
+/// time from `start`.
+///
+/// # Errors
+///
+/// When `root` doesn't exist ([`Error::NotFound`]) or `cancel` is set ([`Error::Cancelled`]).
+fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Instant) -> Result<TimelineReport, Error> {
     if !root.exists() {
         return Err(Error::NotFound);
     }
 
-    let now = now_ms();
-    let cutoff = now.saturating_sub(window_ms.max(60_000));
+    let cutoff = cutoff(window_ms);
     let first = first_folder(root);
-    let root_lower = first.trim_end_matches('\\').to_lowercase();
-
-    let mut queue = VecDeque::from([first]);
-
+    let mut queue = VecDeque::from([first.clone()]);
     let mut files_scanned = 0usize;
-    let mut total_bytes_changed = 0u64;
-    let mut total_files_changed = 0usize;
-    let mut entries = Vec::new();
-    let mut by_folder: HashMap<String, (String, u64, usize)> = HashMap::new();
+    let mut stopped_early = false;
+    let mut tally = Tally::default();
 
     while let Some(dir) = queue.pop_front() {
         if cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
-        if files_scanned >= MAX_SCAN_FILES {
+        // A folder once begun is read to its end, so the count can pass the cap with every folder read. The
+        // report is cut short only when a folder is left unread.
+        if files_scanned >= cap {
+            stopped_early = true;
             break;
         }
         let Ok(list) = fsx::read_dir(Path::new(&dir)) else {
             continue;
         };
-        let sep = if dir.ends_with(['\\', '/']) { "" } else { "\\" };
         let mut folder_key: Option<String> = None;
         for item in list {
             // Links (reparse points) aren't followed.
-            if (item.attrs & 0x0400) != 0 {
+            if (item.attrs & REPARSE_POINT) != 0 {
                 continue;
             }
             if item.dir {
-                if !item.name.eq_ignore_ascii_case(".git")
-                    && !item.name.eq_ignore_ascii_case("$recycle.bin")
-                    && !item.name.eq_ignore_ascii_case("system volume information")
-                {
-                    queue.push_back(format!("{dir}{sep}{}", item.name));
+                if !skipped_folder(&item.name) {
+                    queue.push_back(child(&dir, &item.name));
                 }
             } else {
                 files_scanned += 1;
                 if item.modified >= cutoff {
-                    total_files_changed += 1;
-                    total_bytes_changed = total_bytes_changed.saturating_add(item.size);
                     let key = folder_key.get_or_insert_with(|| dir.to_lowercase());
-                    let entry_ref = match by_folder.get_mut(key.as_str()) {
-                        Some(existing) => existing,
-                        None => by_folder.entry(key.clone()).or_insert_with(|| (dir.clone(), 0, 0)),
-                    };
-                    entry_ref.1 = entry_ref.1.saturating_add(item.size);
-                    entry_ref.2 += 1;
-
-                    entries.push(TimelineEntry {
-                        path: format!("{dir}{sep}{}", item.name),
-                        name: item.name,
-                        folder: dir.clone(),
-                        size: item.size,
-                        modified: item.modified,
-                    });
+                    tally.add(key, &dir, item.name, item.size, item.modified);
                 }
             }
         }
     }
 
-    entries.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| b.size.cmp(&a.size)));
-    entries.truncate(MAX_TIMELINE_ITEMS);
+    let looked = Looked {
+        files: files_scanned,
+        stopped_early,
+        from_index: false,
+    };
+    Ok(tally.report(root, &first, window_ms, looked, start))
+}
 
-    let hot_folders = hot_folders(by_folder);
-    let live_events = live_events(&root_lower);
+/// The totals, each folder's share and the newest of the files changed within the window, from the walk or the
+/// index's hits.
+#[derive(Default)]
+struct Tally {
+    entries: Vec<TimelineEntry>,
+    /// By lowercase folder, the folder as found and the bytes and files changed in it.
+    by_folder: HashMap<String, (String, u64, usize)>,
+    bytes: u64,
+    files: usize,
+}
 
-    Ok(TimelineReport {
-        root: root.to_string_lossy().into_owned(),
-        window_ms,
-        entries,
-        hot_folders,
-        live_events,
-        total_bytes_changed,
-        total_files_changed,
-        files_scanned,
-        stopped_early: files_scanned >= MAX_SCAN_FILES,
-        elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-    })
+/// How a report's files were looked at.
+#[derive(Clone, Copy)]
+struct Looked {
+    files: usize,
+    stopped_early: bool,
+    from_index: bool,
+}
+
+impl Tally {
+    /// Counts `name` in `folder`, a file changed within the window. `key` is the folder in lowercase.
+    fn add(&mut self, key: &str, folder: &str, name: String, size: u64, modified: i64) {
+        self.files += 1;
+        self.bytes = self.bytes.saturating_add(size);
+        let share = match self.by_folder.get_mut(key) {
+            Some(share) => share,
+            None => self
+                .by_folder
+                .entry(key.to_string())
+                .or_insert_with(|| (folder.to_string(), 0, 0)),
+        };
+        share.1 = share.1.saturating_add(size);
+        share.2 += 1;
+        self.entries.push(TimelineEntry {
+            path: child(folder, &name),
+            name,
+            folder: folder.to_string(),
+            size,
+            modified,
+        });
+        // Only the newest are shown, so only a few hundred are kept however much changed.
+        if self.entries.len() >= 2 * MAX_TIMELINE_ITEMS {
+            keep_newest(&mut self.entries);
+        }
+    }
+
+    /// The report for `root`, whose files are below `first`.
+    fn report(mut self, root: &Path, first: &str, window_ms: i64, looked: Looked, start: Instant) -> TimelineReport {
+        keep_newest(&mut self.entries);
+        self.entries.sort_unstable_by(newest_first);
+        TimelineReport {
+            root: root.to_string_lossy().into_owned(),
+            window_ms,
+            entries: self.entries,
+            hot_folders: hot_folders(self.by_folder),
+            live_events: live_events(&first.trim_end_matches('\\').to_lowercase()),
+            total_bytes_changed: self.bytes,
+            total_files_changed: self.files,
+            files_scanned: looked.files,
+            stopped_early: looked.stopped_early,
+            from_index: looked.from_index,
+            elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
+        }
+    }
+}
+
+/// Orders the newest first, then the bigger of files changed at the same moment, then by path. The walk and the
+/// index give files in different orders, and the path puts both lists in the same order.
+fn newest_first(a: &TimelineEntry, b: &TimelineEntry) -> std::cmp::Ordering {
+    b.modified
+        .cmp(&a.modified)
+        .then_with(|| b.size.cmp(&a.size))
+        .then_with(|| a.path.cmp(&b.path))
+}
+
+/// Cuts `entries` to the newest `MAX_TIMELINE_ITEMS`, in no particular order.
+fn keep_newest(entries: &mut Vec<TimelineEntry>) {
+    if entries.len() > MAX_TIMELINE_ITEMS {
+        entries.select_nth_unstable_by(MAX_TIMELINE_ITEMS, newest_first);
+        entries.truncate(MAX_TIMELINE_ITEMS);
+    }
 }
 
 /// The eight folders with the most bytes changed.
@@ -267,6 +374,7 @@ fn hot_folders(by_folder: HashMap<String, (String, u64, usize)>) -> Vec<HotSubfo
         b.bytes_changed
             .cmp(&a.bytes_changed)
             .then_with(|| b.files_changed.cmp(&a.files_changed))
+            .then_with(|| a.path.cmp(&b.path))
     });
     hot_folders.truncate(8);
     hot_folders
@@ -296,9 +404,278 @@ fn live_events(root_lower: &str) -> Vec<LiveFsEvent> {
     live_events
 }
 
+/// The instant search service, the one running on this PC or a stand-in in tests.
+trait Service {
+    /// Whether it runs and is this app's version, so it supports every filter the query uses.
+    fn current(&self) -> bool;
+
+    /// How many files are below `folder`, all the way down. None when the index doesn't have the folder or its
+    /// drive.
+    fn files_below(&self, folder: &str) -> Option<u64>;
+
+    /// Runs `request`, handing each event to `on` until it returns false.
+    ///
+    /// # Errors
+    ///
+    /// When the service can't be reached, its pipe breaks, or it answers with an error.
+    fn search(&self, request: &SearchRequest, on: &mut dyn FnMut(Event) -> bool) -> Result<(), client::Error>;
+}
+
+/// The service running on this PC. Its search ends at once when `cancel_timeline` cancels the `Cancel`.
+struct Installed<'a>(&'a Cancel);
+
+impl Service for Installed<'_> {
+    fn current(&self) -> bool {
+        crate::find::same_service()
+    }
+
+    fn files_below(&self, folder: &str) -> Option<u64> {
+        client::sizes_counted(folder).ok()?.files
+    }
+
+    fn search(&self, request: &SearchRequest, on: &mut dyn FnMut(Event) -> bool) -> Result<(), client::Error> {
+        client::search_until(request, self.0, on)
+    }
+}
+
+/// What changed below `root` within `window_ms`, from one query to the instant search index, by the walk's rules.
+/// None when the index can't cover the whole folder, which is then walked. That is when the folder isn't a plain one
+/// on a drive letter (a share, a `\\?\` path, a place of Glint's own, a folder in an archive) or is a link, when the
+/// service isn't running or isn't this app's version, when it doesn't index the drive or have the folder, and when
+/// its answer fails part way. `linked(folder, name)` is true when the walk skips that name as a link
+/// ([`Links::has`]).
+///
+/// Two kinds of files are counted here and not by a walk, on purpose. The first are those in folders this account
+/// can't list, which the walk skips with everything below them. The service reads the drive as the system, and
+/// Glint lists such folders from the index too (`index::listing`). The second are those below a folder that is a
+/// reparse point of another kind than a link or a cloud file's placeholder (a projected file system's), which the
+/// walk doesn't enter. The index holds both in their own folders, so counting them follows no link.
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when `cancel` is set.
+fn from_index(
+    root: &Path,
+    window_ms: i64,
+    cancel: &AtomicBool,
+    service: &impl Service,
+    linked: &mut impl FnMut(&str, &str) -> bool,
+) -> Result<Option<TimelineReport>, Error> {
+    let start = Instant::now();
+    let first = first_folder(root);
+    let Some(depth) = index_depth(&first) else {
+        return Ok(None);
+    };
+    if !service.current() {
+        return Ok(None);
+    }
+    let Some(files) = service.files_below(&first) else {
+        return Ok(None);
+    };
+    if is_linked_folder(&first, linked) {
+        return Ok(None);
+    }
+    let mut answer = Answer::new(&first, depth, cutoff(window_ms));
+    let (mut covered, mut done, mut limited) = (false, false, false);
+    let ran = service.search(&index_request(&first, window_ms), &mut |event| {
+        if cancel.load(Ordering::Relaxed) {
+            return false;
+        }
+        match event {
+            Event::Plan { indexed, .. } => {
+                covered = !indexed.is_empty();
+                covered
+            }
+            Event::Hits(hits) => {
+                answer.add(hits, linked);
+                true
+            }
+            Event::Done { limited: cut, .. } => {
+                (done, limited) = (true, cut);
+                true
+            }
+        }
+    });
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Error::Cancelled);
+    }
+    if ran.is_err() || !covered || !done {
+        return Ok(None);
+    }
+    let looked = Looked {
+        // The service's count of the files below a folder can come out a few short of the hits it sends, which
+        // are all below the folder too.
+        files: usize::try_from(files).unwrap_or(usize::MAX).max(answer.seen),
+        stopped_early: limited,
+        from_index: true,
+    };
+    Ok(Some(answer.tally.report(root, &first, window_ms, looked, start)))
+}
+
+/// How many folders below its drive's root `first` is, when the index can cover it, as for any folder on a drive
+/// letter (`C:\`, `D:\Work`). None for what only the walk reads, such as a share, a `\\?\` path, a place of
+/// Glint's own or a folder in an archive.
+fn index_depth(first: &str) -> Option<usize> {
+    let on_drive = matches!(first.as_bytes(), [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic());
+    if !on_drive || glint_model::paths::in_archive_path(first) {
+        return None;
+    }
+    Some(first.split(['\\', '/']).skip(1).filter(|part| !part.is_empty()).count())
+}
+
+/// The search for the files below `folder` modified within `window_ms`. `dm:` counts whole hours, so it asks for an
+/// hour more than the window holds (the service reads its clock a little after the cutoff was taken), and the hits
+/// are cut to the window as the walk cuts files. The folders the walk skips are left out of the hits rather than by
+/// the request's excludes, which leave out files of those names too (a worktree's `.git` file).
+fn index_request(folder: &str, window_ms: i64) -> SearchRequest {
+    let hours = window_ms.max(MIN_WINDOW_MS).unsigned_abs().div_ceil(HOUR_MS) + 1;
+    SearchRequest {
+        query: format!("file: dm:{hours}h"),
+        roots: vec![folder.to_string()],
+        // The walk counts hidden and system files too.
+        hidden: true,
+        exclude: Vec::new(),
+        max_results: None,
+        matching: SearchMatching::default(),
+        answer: SearchAnswer::default(),
+    }
+}
+
+/// Whether the walk treats the folder `first` as a link (a junction, a folder's symbolic link, a mount point). The
+/// walk lists what the link points to, but the index has nothing below the link itself. A folder that `fsx::stat`
+/// reports as plain isn't a link, and neither is a drive's root. For the rest, `linked` is asked with the folder's
+/// parent.
+fn is_linked_folder(first: &str, linked: &mut impl FnMut(&str, &str) -> bool) -> bool {
+    if fsx::stat(Path::new(first)).is_some_and(|found| found.attrs & REPARSE_POINT == 0) {
+        return false;
+    }
+    first
+        .rsplit_once(['\\', '/'])
+        .is_some_and(|(parent, name)| !name.is_empty() && linked(&first_folder(Path::new(parent)), name))
+}
+
+/// The index's answer for one folder, tallied as its hits arrive.
+struct Answer<'a> {
+    tally: Tally,
+    /// The folder as it was given, which every path in the report starts with, as the walk's do.
+    first: &'a str,
+    /// How many folders below its drive's root `first` is.
+    depth: usize,
+    cutoff: i64,
+    /// The hits the index sent, counted or not.
+    seen: usize,
+}
+
+impl<'a> Answer<'a> {
+    fn new(first: &'a str, depth: usize, cutoff: i64) -> Self {
+        Self {
+            tally: Tally::default(),
+            first,
+            depth,
+            cutoff,
+            seen: 0,
+        }
+    }
+
+    /// Tallies the files among `hits` that the walk would count, which are those modified since the cutoff, in no
+    /// folder it skips, and not links. `linked` is asked only about a file with the reparse-point attribute, which
+    /// the index keeps on a cloud file's placeholder too.
+    fn add(&mut self, hits: Vec<Hit>, linked: &mut impl FnMut(&str, &str) -> bool) {
+        self.seen += hits.len();
+        for hit in hits {
+            if hit.dir || hit.modified < self.cutoff {
+                continue;
+            }
+            let Some(below) = below_folder(&hit.path, self.depth) else {
+                continue;
+            };
+            let (folders, name) = below.rsplit_once('\\').unwrap_or(("", below));
+            if folders.split('\\').any(skipped_folder) {
+                continue;
+            }
+            // Paths in hits use the on-disk spelling. The report's paths start with the folder as given, as the
+            // walk's do.
+            let folder = if folders.is_empty() {
+                self.first.to_string()
+            } else {
+                child(self.first, folders)
+            };
+            if hit.attrs & REPARSE_POINT != 0 && linked(&folder, name) {
+                continue;
+            }
+            self.tally.add(
+                &folder.to_lowercase(),
+                &folder,
+                name.to_string(),
+                hit.size,
+                hit.modified,
+            );
+        }
+    }
+}
+
+/// The part of a hit's path below the folder asked about, `depth` folders below the drive's root, such as
+/// `logs\app.log` for `C:\Work\logs\app.log` and a depth of 1. None for a path that isn't below it.
+fn below_folder(path: &str, depth: usize) -> Option<&str> {
+    let mut rest = path.split_once('\\')?.1;
+    for _ in 0..depth {
+        rest = rest.split_once('\\')?.1;
+    }
+    (!rest.is_empty()).then_some(rest)
+}
+
+/// The links the walk skips, for checking the index's hits. These are the names in each folder that
+/// `fsx::read_dir` lists with the reparse-point attribute, which it clears on a cloud file's placeholder. Each
+/// folder is listed once.
+#[derive(Default)]
+struct Links(HashMap<String, Vec<String>>);
+
+impl Links {
+    /// Whether the walk skips `name` in `folder` as a link. Names are compared in lower case, as Windows compares
+    /// them, because the root's own name comes as it was typed, in any case.
+    fn has(&mut self, folder: &str, name: &str) -> bool {
+        let name = name.to_lowercase();
+        self.0
+            .entry(folder.to_lowercase())
+            .or_insert_with(|| {
+                fsx::read_dir(Path::new(folder))
+                    .map(|list| {
+                        list.into_iter()
+                            .filter(|item| item.attrs & REPARSE_POINT != 0)
+                            .map(|item| item.name.to_lowercase())
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            })
+            .contains(&name)
+    }
+}
+
+/// `name` in `folder`, with one separator between them. A drive's root (`C:\`) already ends with one.
+fn child(folder: &str, name: &str) -> String {
+    if folder.ends_with(['\\', '/']) {
+        format!("{folder}{name}")
+    } else {
+        format!("{folder}\\{name}")
+    }
+}
+
+/// Whether a folder of this name is one of `SKIPPED_FOLDERS`.
+fn skipped_folder(name: &str) -> bool {
+    SKIPPED_FOLDERS.iter().any(|skipped| name.eq_ignore_ascii_case(skipped))
+}
+
+/// The oldest modification time a window of `window_ms` counts from now.
+fn cutoff(window_ms: i64) -> i64 {
+    now_ms().saturating_sub(window_ms.max(MIN_WINDOW_MS))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    const HOUR: i64 = 3_600_000;
 
     #[test]
     fn only_a_drive_keeps_the_separator_at_its_end() {
@@ -327,10 +704,527 @@ mod tests {
         assert_eq!(report.total_bytes_changed, 4096);
         assert_eq!(report.entries[0].name, "app.log");
         assert_eq!(report.hot_folders.len(), 1);
+        assert!(!report.from_index);
 
         let stopped = build_timeline(&dir, 3_600_000, &AtomicBool::new(true));
         assert!(matches!(stopped, Err(Error::Cancelled)));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_walk_stops_early_only_when_it_leaves_a_folder_unread() {
+        let dir = std::env::temp_dir().join(format!("glint-timeline-cap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        let looked = |cap| {
+            let report = walk(&dir, HOUR, &AtomicBool::new(false), cap, Instant::now()).unwrap();
+            (report.files_scanned, report.total_files_changed, report.stopped_early)
+        };
+        // One listing reads the whole folder, past the cap, and leaves nothing unread.
+        assert_eq!(looked(2), (3, 3, false));
+
+        std::fs::create_dir(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("sub").join("d.txt"), "x").unwrap();
+        // The subfolder found on the way is left unread.
+        assert_eq!(looked(2), (3, 3, true));
+        assert_eq!(looked(4), (4, 4, false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A hit for a file, its path in the on-disk spelling.
+    fn hit(path: &str, size: u64, modified: i64) -> Hit {
+        Hit {
+            path: path.into(),
+            dir: false,
+            size,
+            modified,
+            attrs: 0x20,
+            by: 0,
+        }
+    }
+
+    /// The report for `first` from `hits`, with `cutoff` as the window's start.
+    fn answered(
+        first: &str,
+        cutoff: i64,
+        hits: Vec<Hit>,
+        linked: &mut impl FnMut(&str, &str) -> bool,
+    ) -> TimelineReport {
+        let mut answer = Answer::new(first, index_depth(first).unwrap(), cutoff);
+        answer.add(hits, linked);
+        let looked = Looked {
+            files: 1000,
+            stopped_early: false,
+            from_index: true,
+        };
+        answer
+            .tally
+            .report(Path::new(first), first, HOUR, looked, Instant::now())
+    }
+
+    /// No file is a link.
+    fn none_linked(_: &str, _: &str) -> bool {
+        false
+    }
+
+    fn paths(report: &TimelineReport) -> Vec<&str> {
+        report.entries.iter().map(|e| e.path.as_str()).collect()
+    }
+
+    fn rows(report: &TimelineReport) -> Vec<(String, String, u64, i64)> {
+        report
+            .entries
+            .iter()
+            .map(|e| (e.path.clone(), e.folder.clone(), e.size, e.modified))
+            .collect()
+    }
+
+    fn hot(report: &TimelineReport) -> Vec<(&str, u64, usize)> {
+        report
+            .hot_folders
+            .iter()
+            .map(|h| (h.path.as_str(), h.bytes_changed, h.files_changed))
+            .collect()
+    }
+
+    #[test]
+    fn hits_count_as_the_walk_counts_files() {
+        let now = now_ms();
+        let cutoff = now - HOUR;
+        let reparse = |mut hit: Hit| {
+            hit.attrs |= REPARSE_POINT;
+            hit
+        };
+        let hits = vec![
+            hit(r"X:\Work\src\main.rs", 4096, now - 1_000),
+            hit(r"X:\Work\notes.txt", 100, now - 2_000),
+            hit(r"X:\Work\old.txt", 50, cutoff - 1),
+            hit(r"X:\Work\edge.txt", 10, cutoff),
+            hit(r"X:\Work\.git\index", 999, now),
+            hit(r"X:\Work\sub\.GIT\objects\ab", 1, now),
+            hit(r"X:\Work\$RECYCLE.BIN\S-1-5-21\$R1.txt", 1, now),
+            hit(r"X:\Work\System Volume Information\tracking.log", 1, now),
+            // A worktree's .git is a file, and .github isn't .git.
+            hit(r"X:\Work\wt\.git", 40, now - 3_000),
+            hit(r"X:\Work\.github\ci.yml", 20, now - 4_000),
+            reparse(hit(r"X:\Work\cloud.docx", 300, now - 6_000)),
+            reparse(hit(r"X:\Work\link.txt", 5, now - 7_000)),
+            Hit {
+                dir: true,
+                ..hit(r"X:\Work\src", 0, now)
+            },
+        ];
+        let mut asked = Vec::new();
+        // The folder is given in lower case, and the paths start with it as given, as the walk's do.
+        let report = answered(r"x:\work", cutoff, hits, &mut |folder: &str, name: &str| {
+            asked.push(format!("{folder}|{name}"));
+            name == "link.txt"
+        });
+        assert_eq!(asked, [r"x:\work|cloud.docx", r"x:\work|link.txt"]);
+        assert_eq!(
+            paths(&report),
+            [
+                r"x:\work\src\main.rs",
+                r"x:\work\notes.txt",
+                r"x:\work\wt\.git",
+                r"x:\work\.github\ci.yml",
+                r"x:\work\cloud.docx",
+                r"x:\work\edge.txt",
+            ]
+        );
+        assert_eq!(
+            (report.entries[0].folder.as_str(), report.entries[0].name.as_str()),
+            (r"x:\work\src", "main.rs")
+        );
+        assert_eq!(report.total_files_changed, 6);
+        assert_eq!(report.total_bytes_changed, 4096 + 100 + 40 + 20 + 300 + 10);
+        assert_eq!(
+            hot(&report),
+            [
+                (r"x:\work\src", 4096, 1),
+                (r"x:\work", 410, 3),
+                (r"x:\work\wt", 40, 1),
+                (r"x:\work\.github", 20, 1)
+            ]
+        );
+        assert_eq!(report.hot_folders[1].name, "work");
+    }
+
+    #[test]
+    fn a_drive_root_is_answered_whole() {
+        let now = now_ms();
+        let hits = vec![
+            hit(r"X:\top.txt", 1, now - 1_000),
+            hit(r"X:\a\b\deep.txt", 2, now - 2_000),
+            hit(r"X:\$Recycle.Bin\S-1-5-21\$R1.txt", 4, now),
+            hit(r"X:\System Volume Information\tracking.log", 8, now),
+        ];
+        let report = answered(r"X:\", now - HOUR, hits, &mut none_linked);
+        assert_eq!(paths(&report), [r"X:\top.txt", r"X:\a\b\deep.txt"]);
+        assert_eq!(report.entries[0].folder, r"X:\");
+        assert_eq!(hot(&report), [(r"X:\a\b", 2, 1), (r"X:\", 1, 1)]);
+        assert_eq!(report.hot_folders[1].name, r"X:\");
+    }
+
+    #[test]
+    fn only_the_newest_are_listed_but_every_change_counts() {
+        let now = now_ms();
+        // Two files share each moment and arrive in the opposite order to their names, so the path decides.
+        let hits = (0..1000_i64)
+            .rev()
+            .map(|i| hit(&format!(r"X:\Work\f{i:04}.txt"), 1, now - i / 2))
+            .collect();
+        let report = answered(r"X:\Work", now - HOUR, hits, &mut none_linked);
+        assert_eq!(report.entries.len(), MAX_TIMELINE_ITEMS);
+        assert_eq!(report.total_files_changed, 1000);
+        assert_eq!(report.entries[0].name, "f0000.txt");
+        assert_eq!(report.entries[1].name, "f0001.txt");
+        assert_eq!(report.entries[MAX_TIMELINE_ITEMS - 1].name, "f0399.txt");
+    }
+
+    #[test]
+    fn the_index_answer_and_the_walk_agree() {
+        let dir = std::env::temp_dir().join(format!("glint-timeline-agree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (file, size) in [
+            ("a.txt", 10),
+            (r"sub\b.log", 20),
+            (r"sub\deeper\c.bin", 30),
+            (r".git\HEAD", 40),
+            (r"wt\.git", 50),
+            (r".github\ci.yml", 60),
+            (r"sub\$Recycle.Bin\d.txt", 70),
+        ] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, vec![b'x'; size]).unwrap();
+        }
+        let walked = build_timeline(&dir, HOUR, &AtomicBool::new(false)).unwrap();
+
+        // The index has every file below the folder, including those the walk doesn't look at.
+        let first = first_folder(&dir);
+        let (mut hits, mut folders) = (Vec::new(), vec![first.clone()]);
+        while let Some(folder) = folders.pop() {
+            for item in fsx::read_dir(Path::new(&folder)).unwrap() {
+                let path = child(&folder, &item.name);
+                if item.dir {
+                    folders.push(path);
+                } else {
+                    hits.push(Hit {
+                        attrs: item.attrs,
+                        ..hit(&path, item.size, item.modified)
+                    });
+                }
+            }
+        }
+        assert_eq!(hits.len(), 7);
+        let indexed = answered(&first, now_ms() - HOUR, hits, &mut none_linked);
+
+        assert_eq!(rows(&indexed), rows(&walked));
+        assert_eq!(hot(&indexed), hot(&walked));
+        assert_eq!(
+            (indexed.total_files_changed, indexed.total_bytes_changed),
+            (walked.total_files_changed, walked.total_bytes_changed)
+        );
+        assert_eq!((walked.total_files_changed, walked.total_bytes_changed), (5, 170));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    type Reply = Box<dyn Fn() -> (Vec<Event>, Option<client::Error>)>;
+
+    /// A stand-in for the service, set up with whether it's this app's version, how many files it counts below the
+    /// folder, and its answer to a search (its events, then an error part way or none). It keeps the requests it
+    /// was sent.
+    struct Fake {
+        current: bool,
+        files: Option<u64>,
+        reply: Reply,
+        asked: RefCell<Vec<SearchRequest>>,
+    }
+
+    impl Service for Fake {
+        fn current(&self) -> bool {
+            self.current
+        }
+
+        fn files_below(&self, _: &str) -> Option<u64> {
+            self.files
+        }
+
+        fn search(&self, request: &SearchRequest, on: &mut dyn FnMut(Event) -> bool) -> Result<(), client::Error> {
+            self.asked.borrow_mut().push(request.clone());
+            let (events, error) = (self.reply)();
+            for event in events {
+                if !on(event) {
+                    return Ok(());
+                }
+            }
+            error.map_or(Ok(()), Err)
+        }
+    }
+
+    fn fake(reply: impl Fn() -> (Vec<Event>, Option<client::Error>) + 'static) -> Fake {
+        Fake {
+            current: true,
+            files: Some(1234),
+            reply: Box::new(reply),
+            asked: RefCell::default(),
+        }
+    }
+
+    /// The service's answer when it covers the folder, which is `hits` and then `Done`, with `limited` set when the
+    /// answer was cut at the result limit.
+    fn covered(hits: Vec<Hit>, limited: bool) -> Vec<Event> {
+        vec![
+            Event::Plan {
+                indexed: vec![r"X:\Work".into()],
+                skipped: Vec::new(),
+            },
+            Event::Hits(hits),
+            Event::Done {
+                count: 1,
+                limited,
+                elapsed: 1.0,
+                fuzzy: false,
+            },
+        ]
+    }
+
+    /// One file changed a moment ago.
+    fn one_file() -> (Vec<Event>, Option<client::Error>) {
+        (covered(vec![hit(r"X:\Work\a.txt", 10, now_ms())], false), None)
+    }
+
+    /// The report from the index for `root` over the last hour, or None when the folder is to be walked.
+    fn ask(root: &str, service: &Fake) -> Option<TimelineReport> {
+        from_index(
+            Path::new(root),
+            HOUR,
+            &AtomicBool::new(false),
+            service,
+            &mut none_linked,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_folder_the_index_covers_is_answered_from_it() {
+        let service = fake(one_file);
+        let report = ask(r"X:\Work\", &service).unwrap();
+        assert!(report.from_index && !report.stopped_early);
+        assert_eq!(report.files_scanned, 1234);
+        assert_eq!(report.root, r"X:\Work\");
+        assert_eq!(paths(&report), [r"X:\Work\a.txt"]);
+        let asked = service.asked.borrow();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].query, "file: dm:2h");
+        assert_eq!(asked[0].roots, [r"X:\Work"]);
+        assert!(asked[0].hidden && asked[0].exclude.is_empty() && asked[0].max_results.is_none());
+
+        let cut = fake(|| (covered(vec![hit(r"X:\Work\a.txt", 10, now_ms())], true), None));
+        assert!(ask(r"X:\Work", &cut).unwrap().stopped_early);
+        // The count can come out short of the hits, and the file sent still counts as looked at.
+        let behind = Fake {
+            files: Some(0),
+            ..fake(one_file)
+        };
+        assert_eq!(ask(r"X:\Work", &behind).unwrap().files_scanned, 1);
+    }
+
+    #[test]
+    fn the_walk_answers_what_the_index_cant() {
+        // When the service isn't this app's version, or the folder or its drive isn't in the index, nothing is
+        // searched.
+        for service in [
+            Fake {
+                current: false,
+                ..fake(one_file)
+            },
+            Fake {
+                files: None,
+                ..fake(one_file)
+            },
+        ] {
+            assert!(ask(r"X:\Work", &service).is_none());
+            assert!(service.asked.borrow().is_empty());
+        }
+        // Folders only a walk reads.
+        for root in [
+            r"\\server\share\Work",
+            r"\\?\X:\Work",
+            r"X:\Work\photos.zip",
+            r"X:\Work\photos.zip\2024",
+        ] {
+            let service = fake(one_file);
+            assert!(ask(root, &service).is_none(), "{root}");
+            assert!(service.asked.borrow().is_empty(), "{root}");
+        }
+        // The folder isn't covered, the answer breaks off with an error, or it ends without `Done`.
+        let skipped = fake(|| {
+            let plan = Event::Plan {
+                indexed: Vec::new(),
+                skipped: vec![r"X:\Work".into()],
+            };
+            (vec![plan], None)
+        });
+        let broken = fake(|| {
+            let (mut events, _) = one_file();
+            events.pop();
+            (events, Some(client::Error::Service("busy".into())))
+        });
+        let unfinished = fake(|| {
+            let (mut events, _) = one_file();
+            events.pop();
+            (events, None)
+        });
+        for service in [skipped, broken, unfinished] {
+            assert!(ask(r"X:\Work", &service).is_none());
+            assert_eq!(service.asked.borrow().len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_folder_that_is_a_link_is_walked_and_a_drive_never_is_one() {
+        let service = fake(one_file);
+        let mut asked = Vec::new();
+        let answer = from_index(
+            Path::new(r"X:\Work"),
+            HOUR,
+            &AtomicBool::new(false),
+            &service,
+            &mut |folder: &str, name: &str| {
+                asked.push(format!("{folder}|{name}"));
+                true
+            },
+        );
+        assert!(answer.unwrap().is_none());
+        assert_eq!(asked, [r"X:\|Work"]);
+        assert!(service.asked.borrow().is_empty());
+        assert!(!is_linked_folder(r"X:\", &mut |_: &str, _: &str| -> bool {
+            panic!("a drive's root has no parent to ask")
+        }));
+    }
+
+    #[test]
+    fn a_junction_is_walked_in_whatever_case_it_is_typed() {
+        let dir = std::env::temp_dir().join(format!("glint-timeline-junction-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real")).unwrap();
+        std::fs::write(dir.join("real").join("a.txt"), "x").unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(dir.join("Link"))
+            .arg(dir.join("real"))
+            .output()
+            .unwrap();
+        assert!(
+            made.status.success(),
+            "mklink /J: {}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+        let first = first_folder(&dir);
+        let searched = |typed: &str| {
+            let (service, mut links) = (fake(one_file), Links::default());
+            let answer = from_index(
+                Path::new(&child(&first, typed)),
+                HOUR,
+                &AtomicBool::new(false),
+                &service,
+                &mut |folder: &str, name: &str| links.has(folder, name),
+            )
+            .unwrap();
+            let asked = service.asked.borrow().len();
+            (answer.is_some(), asked)
+        };
+        let (real, junction) = (searched("real"), ["Link", "link", "LINK"].map(searched));
+        let _ = std::fs::remove_dir(dir.join("Link"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(real, (true, 1));
+        assert_eq!(junction, [(false, 0); 3]);
+    }
+
+    #[test]
+    fn cancelling_stops_the_index_answer() {
+        let answer = from_index(
+            Path::new(r"X:\Work"),
+            HOUR,
+            &AtomicBool::new(true),
+            &fake(one_file),
+            &mut none_linked,
+        );
+        assert!(matches!(answer, Err(Error::Cancelled)));
+    }
+
+    #[test]
+    fn the_index_is_asked_about_folders_on_drive_letters_for_whole_hours() {
+        assert_eq!(index_depth(r"C:\"), Some(0));
+        assert_eq!(index_depth(r"C:\Users\me"), Some(2));
+        assert_eq!(index_depth("c:/Users"), Some(1));
+        for other in [
+            r"\\server\share",
+            r"\\?\C:\Users",
+            "shell:Downloads",
+            r"C:\x\a.zip",
+            r"C:\x\a.zip\in",
+        ] {
+            assert_eq!(index_depth(other), None, "{other}");
+        }
+        for (window, query) in [
+            (0, "file: dm:2h"),
+            (15 * 60_000, "file: dm:2h"),
+            (HOUR, "file: dm:2h"),
+            (HOUR + 1, "file: dm:3h"),
+            (30 * 24 * HOUR, "file: dm:721h"),
+        ] {
+            assert_eq!(index_request(r"C:\Work", window).query, query, "{window}");
+        }
+    }
+
+    /// Compares the running service's answer for a real folder with a walk of it, over `GLINT_TIMELINE_DAYS` (30 by
+    /// default), and changes nothing. Run it with `GLINT_TIMELINE_ROOT` set to the folder and
+    /// `cargo test -p glint-core --lib -- --ignored --nocapture running_index`.
+    #[test]
+    #[ignore = "needs GLINT_TIMELINE_ROOT, a folder the running index service covers"]
+    fn the_running_index_and_a_walk_agree_on_a_real_folder() {
+        let Ok(root) = std::env::var("GLINT_TIMELINE_ROOT") else {
+            return;
+        };
+        let days: i64 = std::env::var("GLINT_TIMELINE_DAYS")
+            .ok()
+            .and_then(|days| days.parse().ok())
+            .unwrap_or(30);
+        let window = days * 24 * HOUR;
+        let (cancel, mut links) = (Cancel::default(), Links::default());
+        let indexed = from_index(
+            Path::new(&root),
+            window,
+            &AtomicBool::new(false),
+            &Installed(&cancel),
+            &mut |folder: &str, name: &str| links.has(folder, name),
+        )
+        .unwrap()
+        .expect("the running service answers for the folder");
+        let walked = build_timeline(Path::new(&root), window, &AtomicBool::new(false)).unwrap();
+        for (how, report) in [("index", &indexed), ("walk", &walked)] {
+            println!(
+                "{how}: {} files changed ({} bytes) of {} looked at, {} busy folders, {:.1} ms{}",
+                report.total_files_changed,
+                report.total_bytes_changed,
+                report.files_scanned,
+                report.hot_folders.len(),
+                report.elapsed_ms,
+                if report.stopped_early { ", stopped early" } else { "" }
+            );
+        }
+        assert_eq!(rows(&indexed), rows(&walked));
+        assert_eq!(hot(&indexed), hot(&walked));
+        assert_eq!(
+            (indexed.total_files_changed, indexed.total_bytes_changed),
+            (walked.total_files_changed, walked.total_bytes_changed)
+        );
     }
 }

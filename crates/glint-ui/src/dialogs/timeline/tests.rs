@@ -61,6 +61,7 @@ fn report() -> TimelineReport {
         total_files_changed: 3,
         files_scanned: 250,
         stopped_early: false,
+        from_index: false,
         elapsed_ms: 12.34,
     }
 }
@@ -344,6 +345,42 @@ fn row_buttons_reveal_in_glint_or_in_file_explorer_and_hot_folders_open(cx: &mut
     click(&mut visual, ("timeline-hot-open", 1_usize));
     assert_eq!(*log.opened.lock().unwrap(), vec!["C:\\Work\\docs".to_string()]);
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn the_summary_shows_an_answer_from_the_index(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let mut indexed = report();
+    indexed.from_index = true;
+    let (source, log) = fake(Ok(indexed));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    assert_eq!(
+        role_of(
+            &mut visual,
+            "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms · from the index"
+        ),
+        Some(Role::Group)
+    );
+}
+
+#[gpui_kit::test]
+fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let mut cut = report();
+    (cut.from_index, cut.stopped_early) = (true, true);
+    let (source, log) = fake(Ok(cut));
+    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
+    settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    assert_eq!(
+        role_of(
+            &mut visual,
+            "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms · from the index · stopped there: the folder has more"
+        ),
+        Some(Role::Group)
+    );
 }
 
 #[gpui_kit::test]

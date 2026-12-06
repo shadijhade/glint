@@ -10,7 +10,8 @@
 //!
 //! **Where the work goes.** The scan is glint-core's `scan_timeline` on core's runtime, reached through a
 //! [`Source`] so the tests inject fakes. Showing a file in its folder, opening a folder and "Show in File
-//! Explorer" are [`Effects`], recorded in tests.
+//! Explorer" are [`Effects`], recorded in tests. The scan uses the instant search index when it covers the folder,
+//! and the summary line then includes "from the index". Otherwise the folder is walked.
 //!
 //! **Virtualized.** The changed files (the newest 400) and the live events (up to 500) are lists of equally
 //! tall rows, so only what is on screen is drawn.
@@ -599,6 +600,9 @@ impl TimelineDialog {
             ms = format!("{:.1}", report.elapsed_ms)
         )
         .to_string();
+        if report.from_index {
+            let _ = write!(looked, " · {}", t!("from the index"));
+        }
         if report.stopped_early {
             let _ = write!(looked, " · {}", t!("stopped there: the folder has more"));
         }

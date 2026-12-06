@@ -7183,6 +7183,7 @@ msgid "{engine}{fuzzy}{found} found in {time}{stopped}"
 msgstr "{engine}{fuzzy}用时 {time} 找到 {found} 个{stopped}"
 
 #: crates/glint-ui/src/components/status_bar/summary.rs
+#: crates/glint-ui/src/dialogs/timeline.rs
 msgid "from the index"
 msgstr "来自索引"
 

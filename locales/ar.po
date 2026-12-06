@@ -7500,6 +7500,7 @@ msgid "{engine}{fuzzy}{found} found in {time}{stopped}"
 msgstr "{engine}{fuzzy}عُثر على {found} خلال {time}{stopped}"
 
 #: crates/glint-ui/src/components/status_bar/summary.rs
+#: crates/glint-ui/src/dialogs/timeline.rs
 msgid "from the index"
 msgstr "من الفهرس"
 
