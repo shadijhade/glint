@@ -683,7 +683,8 @@ impl SearchRun<'_> {
             return Ok((sent, total > sent));
         }
         let mut total = 0;
-        let mut drives = Vec::with_capacity(targets.len());
+        // Only the best `max` so far is kept, so memory holds one `max`'s worth of hits, not one per target.
+        let mut best = Encoded::default();
         for (slot, scope) in targets {
             self.check()?;
             // Ranked and encoded under the lock: ids are only valid until the next change.
@@ -694,25 +695,52 @@ impl SearchRun<'_> {
             total += found.len();
             let ranked = tree.rank_edits_until(&found, self.word, max, gone);
             self.check()?;
-            drives.push(encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone));
+            let encoded = encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone);
+            best = merge_ranked(&best, &encoded, max);
         }
-        let mut best: Vec<(Rank, usize, std::ops::Range<usize>)> = drives
-            .iter()
-            .enumerate()
-            .flat_map(|(d, (_, hits))| hits.iter().map(move |(rank, at)| (*rank, d, at.clone())))
-            .collect();
-        best.sort_unstable_by_key(|&(rank, ..)| (rank.score, rank.len));
-        best.truncate(max);
-        for chunk in best.chunks(BATCH) {
+        let sent = best.1.len();
+        for chunk in best.1.chunks(BATCH) {
             let mut frame = Vec::with_capacity(5 + chunk.len() * 96);
             frame.extend_from_slice(&[0u8; 5]);
-            for (_, d, at) in chunk {
-                frame.extend_from_slice(&drives[*d].0[at.clone()]);
+            for (_, at) in chunk {
+                frame.extend_from_slice(&best.0[at.clone()]);
             }
             proto::write_frame_with_head(out, FRAME_HITS, &mut frame)?;
         }
-        Ok((best.len(), total > best.len()))
+        Ok((sent, total > sent))
     }
+}
+
+/// Encoded hits, one after another, with each one's rank and where it is, in rank order.
+type Encoded = (Vec<u8>, Vec<(Rank, std::ops::Range<usize>)>);
+
+/// The best `max` of two rank-ordered lists, in rank order, in a new buffer (so what is dropped is freed).
+/// Among equal ranks the hits of `kept` come first, so earlier targets win ties.
+fn merge_ranked(kept: &Encoded, new: &Encoded, max: usize) -> Encoded {
+    let (mut i, mut j) = (0, 0);
+    let mut hits = Vec::with_capacity(max.min(kept.1.len() + new.1.len()));
+    let mut bytes = Vec::new();
+    while hits.len() < max {
+        let (rank, at, src) = match (kept.1.get(i), new.1.get(j)) {
+            (Some((a, _)), Some((b, at))) if (b.score, b.len) < (a.score, a.len) => {
+                j += 1;
+                (b, at, &new.0)
+            }
+            (Some((a, at)), _) => {
+                i += 1;
+                (a, at, &kept.0)
+            }
+            (None, Some((b, at))) => {
+                j += 1;
+                (b, at, &new.0)
+            }
+            (None, None) => break,
+        };
+        let start = bytes.len();
+        bytes.extend_from_slice(&src[at.clone()]);
+        hits.push((*rank, start..bytes.len()));
+    }
+    (bytes, hits)
 }
 
 /// Encodes already-ranked single-drive hits directly into framed batches (each prefixed with a
@@ -873,4 +901,41 @@ pub(super) fn split_drive(path: &str) -> Option<(char, &str)> {
         return None;
     }
     Some((letter.to_ascii_uppercase(), rest))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encoded(hits: &[(u32, u32, &str)]) -> Encoded {
+        let (mut bytes, mut list) = (Vec::new(), Vec::new());
+        for (id, &(score, len, text)) in (0..).zip(hits) {
+            let start = bytes.len();
+            bytes.extend_from_slice(text.as_bytes());
+            list.push((Rank { score, len, id }, start..bytes.len()));
+        }
+        (bytes, list)
+    }
+
+    fn texts(e: &Encoded) -> Vec<&str> {
+        e.1.iter()
+            .map(|(_, at)| std::str::from_utf8(&e.0[at.clone()]).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn merging_keeps_the_best_max_in_order_and_the_kept_first_on_ties() {
+        let kept = encoded(&[(1, 5, "k1"), (2, 4, "k2"), (2, 9, "k3"), (3, 1, "k4")]);
+        let new = encoded(&[(0, 7, "n1"), (2, 4, "n2"), (2, 9, "n3"), (2, 10, "n4"), (4, 1, "n5")]);
+        let all = merge_ranked(&kept, &new, 100);
+        assert_eq!(texts(&all), ["n1", "k1", "k2", "n2", "k3", "n3", "n4", "k4", "n5"]);
+        let best = merge_ranked(&kept, &new, 5);
+        assert_eq!(texts(&best), ["n1", "k1", "k2", "n2", "k3"]);
+        assert_eq!(best.0.len(), 10, "only the kept hits' bytes are copied");
+        let keys: Vec<_> = best.1.iter().map(|(r, _)| (r.score, r.len)).collect();
+        assert!(keys.windows(2).all(|w| w[0] <= w[1]));
+        assert_eq!(texts(&merge_ranked(&Encoded::default(), &new, 2)), ["n1", "n2"]);
+        assert_eq!(texts(&merge_ranked(&kept, &Encoded::default(), 2)), ["k1", "k2"]);
+        assert_eq!(merge_ranked(&kept, &new, 0).1.len(), 0);
+    }
 }

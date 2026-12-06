@@ -655,6 +655,59 @@ fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets(
     }
 }
 
+#[test]
+fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order() {
+    let entry = |dir: bool, parent: u64, name: String| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        names: vec![(parent, name)],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    // Three folders of the same name length, with 8 files each, so each root alone has more than `max` matches.
+    // File `j` of folder `r` has a name of 1 + 3 * j + r padding letters: no two paths are the same length, so
+    // the global order is the same however ties are broken, and the best ones come from every root.
+    for r in 0..3u32 {
+        let folder = 100 + 100 * r;
+        tree.set_record(folder, &entry(true, make_ref(ROOT, 5), format!("d{r}")));
+        for j in 0..8u32 {
+            let name = format!("x{}.txt", "a".repeat((1 + 3 * j + r) as usize));
+            tree.set_record(folder + 1 + j, &entry(false, make_ref(folder, 1), name));
+        }
+    }
+    let engine = Engine::with_tree('T', tree);
+    let paths = |max: usize| {
+        let mut request = search("x", false);
+        request.roots = (0..3).map(|r| format!(r"T:\d{r}")).collect();
+        request.matching.rank = true;
+        request.max_results = Some(max);
+        let (hits, (count, limited, _)) = ask(&engine, &request);
+        (hits.into_iter().map(|h| h.path).collect::<Vec<_>>(), count, limited)
+    };
+    let (all, count, limited) = paths(100);
+    assert_eq!((all.len(), count, limited), (24, 24, false));
+    assert!(
+        all.windows(2).all(|w| w[0].len() < w[1].len()),
+        "shortest path first: {all:?}"
+    );
+    let (best, count, limited) = paths(10);
+    assert_eq!((count, limited), (10, true));
+    assert_eq!(best, all[..10], "the global best ten, from every root");
+    let folders: std::collections::HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
+    assert_eq!(folders.len(), 3);
+}
+
 /// A measurement, not a check (`--release -- --ignored --nocapture`): a search of 100,000 hits with its hits
 /// and as a count, the service's side of it.
 #[test]
