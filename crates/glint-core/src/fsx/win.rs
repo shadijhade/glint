@@ -1,7 +1,7 @@
 use super::Entry;
 use std::io;
 use std::path::{Path, PathBuf};
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
     FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetFileAttributesExW, GetFileExInfoStandard,
@@ -127,6 +127,19 @@ impl Drop for Exposed {
     }
 }
 
+/// A search handle from `FindFirstFileExW`, closed with `FindClose` when it is dropped.
+struct FindHandle(HANDLE);
+
+impl Drop for FindHandle {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from `FindFirstFileExW` (that is the only way to make this guard) and is closed
+        // once, here.
+        unsafe {
+            let _ = FindClose(self.0);
+        }
+    }
+}
+
 /// A listed item's attributes as Windows shows them to everyone else: a cloud file's placeholder
 /// without its reparse point (nor offline and sparse, which only the placeholder is), with CLOUD, and
 /// `CLOUD_PENDING` when it isn't in sync.
@@ -201,7 +214,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
         )
     };
     let handle = match found {
-        Ok(handle) => handle,
+        Ok(handle) => FindHandle(handle),
         // Drive roots have no "." and ".." entries, so an empty one finds nothing at all.
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
         Err(e) => return Err(io_error(&e)),
@@ -224,7 +237,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
             ));
         }
         // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
+        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
@@ -232,10 +245,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
             };
         }
     };
-    // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
-    unsafe {
-        let _ = FindClose(handle);
-    }
+    drop(handle);
     drop(exposed);
     mark_pending(&mut entries);
     result.map(|()| entries)
@@ -262,7 +272,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
         )
     };
     let handle = match found {
-        Ok(handle) => handle,
+        Ok(handle) => FindHandle(handle),
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => {
             return Ok(super::DirCounts::default());
         }
@@ -283,7 +293,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
             counts.add(is_dir, size);
         }
         // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
+        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
@@ -291,10 +301,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
             };
         }
     };
-    // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
-    unsafe {
-        let _ = FindClose(handle);
-    }
+    drop(handle);
     result.map(|()| counts)
 }
 
@@ -320,7 +327,7 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
         )
     };
     let handle = match found {
-        Ok(handle) => handle,
+        Ok(handle) => FindHandle(handle),
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
         Err(e) => return Err(io_error(&e)),
     };
@@ -342,7 +349,7 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
             }
         }
         // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle, &raw mut data) } {
+        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
@@ -350,10 +357,7 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
             };
         }
     };
-    // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
-    unsafe {
-        let _ = FindClose(handle);
-    }
+    drop(handle);
     result.map(|()| entries)
 }
 
@@ -377,7 +381,7 @@ pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
         )
     };
     let handle = match handle {
-        Ok(handle) => handle,
+        Ok(handle) => FindHandle(handle),
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Some(false),
         Err(_) => return None,
     };
@@ -398,15 +402,12 @@ pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
             break;
         }
         // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if unsafe { FindNextFileW(handle, &raw mut data) }.is_err() {
+        if unsafe { FindNextFileW(handle.0, &raw mut data) }.is_err() {
             found = Some(false);
             break;
         }
     }
-    // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
-    unsafe {
-        let _ = FindClose(handle);
-    }
+    drop(handle);
     found
 }
 
@@ -432,10 +433,7 @@ pub fn probe(dir: &Path) -> io::Result<()> {
     };
     match found {
         Ok(handle) => {
-            // SAFETY: `handle` was just returned by `FindFirstFileExW` and is closed once, here.
-            unsafe {
-                let _ = FindClose(handle);
-            }
+            drop(FindHandle(handle));
             Ok(())
         }
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => Ok(()),

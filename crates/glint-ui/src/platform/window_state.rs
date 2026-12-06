@@ -495,8 +495,8 @@ mod imp {
     use windows::Win32::Graphics::Gdi::{
         ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
         CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER,
-        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, EnumDisplayMonitors, FW_NORMAL,
-        GdiFlush, GetMonitorInfoW, GetTextFaceW, HDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, EnumDisplayMonitors, FW_NORMAL, GdiFlush,
+        GetMonitorInfoW, GetTextFaceW, HDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
         MonitorFromWindow, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
@@ -511,12 +511,12 @@ mod imp {
         TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconIndirect, DestroyIcon, GetWindowPlacement, GetWindowRect, HICON, ICONINFO, IsWindowVisible,
+        CreateIconIndirect, GetWindowPlacement, GetWindowRect, HICON, ICONINFO, IsWindowVisible,
         RegisterWindowMessageW, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
         SWP_NOZORDER, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_COMMAND, WM_NCDESTROY,
         WM_SETTINGCHANGE, WPF_RESTORETOMAXIMIZED,
     };
-    use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, create_instance, w};
+    use windows::core::{BOOL, GUID, HSTRING, Interface, Owned, PCWSTR, create_instance, w};
     use windows_registry::{CURRENT_USER, Type};
 
     /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
@@ -867,7 +867,7 @@ mod imp {
         /// tray, makes a new one).
         added: bool,
         /// Icons drawn for a taskbar this light or dark, at this size.
-        icons: Vec<isize>,
+        icons: Vec<Owned<HICON>>,
         drawn: Option<(bool, i32)>,
         /// The window the subclass is on.
         subclassed: bool,
@@ -900,12 +900,6 @@ mod imp {
 
     fn forget_thumbs() {
         THUMBS.with_borrow_mut(|t| {
-            for old in std::mem::take(&mut t.icons) {
-                if old != 0 {
-                    // SAFETY: an icon this module made and still owns.
-                    let _ = unsafe { DestroyIcon(HICON(old as *mut _)) };
-                }
-            }
             *t = Thumbs::default();
         });
     }
@@ -915,7 +909,8 @@ mod imp {
         let Some(bar) = taskbar_list() else {
             return;
         };
-        // SAFETY: COM calls on the UI thread with a window handle; icons are owned by `THUMBS` until replaced.
+        // SAFETY: COM calls on the UI thread with a window handle; each icon `glyph_icon` makes is new, and `THUMBS` owns
+        // it until it is replaced.
         unsafe {
             // Built under the borrow, handed to the taskbar after it ends: Windows can send this window messages
             // during the calls, and `thumb_messages` borrows THUMBS again for them.
@@ -929,15 +924,11 @@ mod imp {
                 };
                 if t.drawn != Some((light, size)) {
                     let color = if light { 0x001F_1F1F } else { 0x00FF_FFFF };
-                    let icons: Vec<isize> = BUTTONS
+                    // A glyph that failed to draw leaves an empty handle, which frees nothing.
+                    t.icons = BUTTONS
                         .iter()
-                        .map(|&(_, glyph, _)| glyph_icon(glyph, size, color).map_or(0, |i| i.0 as isize))
+                        .map(|&(_, glyph, _)| Owned::new(glyph_icon(glyph, size, color).unwrap_or_default()))
                         .collect();
-                    for old in std::mem::replace(&mut t.icons, icons) {
-                        if old != 0 {
-                            let _ = DestroyIcon(HICON(old as *mut _));
-                        }
-                    }
                     t.drawn = Some((light, size));
                 }
                 let buttons: Vec<THUMBBUTTON> = BUTTONS
@@ -948,7 +939,7 @@ mod imp {
                         let mut button = THUMBBUTTON {
                             dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
                             iId: id,
-                            hIcon: HICON(t.icons.get(i).copied().unwrap_or(0) as *mut _),
+                            hIcon: t.icons.get(i).map_or_else(HICON::default, |icon| **icon),
                             dwFlags: if t.enabled[i] { THBF_ENABLED } else { THBF_DISABLED },
                             ..Default::default()
                         };
@@ -1012,6 +1003,42 @@ mod imp {
         unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
     }
 
+    /// A memory DC, deleted when it goes out of scope.
+    struct MemDc(HDC);
+
+    impl Drop for MemDc {
+        fn drop(&mut self) {
+            // SAFETY: the DC came from `CreateCompatibleDC` and is deleted once, here.
+            let _ = unsafe { DeleteDC(self.0) };
+        }
+    }
+
+    /// A GDI object selected into a memory DC, taken out again when it goes out of scope. Declare it after the
+    /// object, so that the object is deleted only once it is out of the DC.
+    struct Selected<'a> {
+        dc: &'a MemDc,
+        previous: HGDIOBJ,
+    }
+
+    impl<'a> Selected<'a> {
+        /// Selects `object` into `dc`.
+        ///
+        /// # Safety
+        /// `object` must be a live GDI object that outlives the guard.
+        unsafe fn new(dc: &'a MemDc, object: HGDIOBJ) -> Self {
+            // SAFETY: the DC is alive while it is borrowed, and the caller vouches for `object`.
+            let previous = unsafe { SelectObject(dc.0, object) };
+            Self { dc, previous }
+        }
+    }
+
+    impl Drop for Selected<'_> {
+        fn drop(&mut self) {
+            // SAFETY: puts back what the DC held before, and the DC is alive while it is borrowed.
+            unsafe { SelectObject(self.dc.0, self.previous) };
+        }
+    }
+
     /// A glyph of Windows' icon font, `size` pixels square in `color` (0xRRGGBB), as top-down BGRA pixels:
     /// drawn white on black without ClearType, so each pixel's brightness is how much of it the glyph covers,
     /// which becomes its alpha.
@@ -1019,19 +1046,20 @@ mod imp {
         if size <= 0 {
             return None;
         }
-        // SAFETY: GDI calls on a memory DC made here; every object selected into it is deselected and deleted
+        // SAFETY: GDI calls on a memory DC made here; every object selected into it is taken out and deleted
         // before returning, and `bits` (the DIB's pixels) is read only while the bitmap is alive.
         unsafe {
-            let dc = CreateCompatibleDC(None);
+            let dc = MemDc(CreateCompatibleDC(None));
             let mut bits = std::ptr::null_mut();
-            let Ok(bitmap) = CreateDIBSection(Some(dc), &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0) else {
-                let _ = DeleteDC(dc);
+            let Ok(bitmap) = CreateDIBSection(Some(dc.0), &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0)
+            else {
                 return None;
             };
-            let old_bitmap = SelectObject(dc, HGDIOBJ(bitmap.0));
+            let bitmap = Owned::new(bitmap);
+            let _bitmap_in = Selected::new(&dc, HGDIOBJ(bitmap.0));
             let mut drawn = false;
             for face in [w!("Segoe Fluent Icons"), w!("Segoe MDL2 Assets")] {
-                let font = CreateFontW(
+                let font = Owned::new(CreateFontW(
                     -(size * 4 / 5),
                     0,
                     0,
@@ -1046,15 +1074,15 @@ mod imp {
                     ANTIALIASED_QUALITY,
                     u32::from(DEFAULT_PITCH.0),
                     face,
-                );
-                let old_font = SelectObject(dc, HGDIOBJ(font.0));
+                ));
+                let _font_in = Selected::new(&dc, HGDIOBJ(font.0));
                 let mut chosen = [0u16; 64];
                 let len =
-                    (usize::try_from(GetTextFaceW(dc, Some(&mut chosen)).max(1)).unwrap_or(1) - 1).min(chosen.len());
+                    (usize::try_from(GetTextFaceW(dc.0, Some(&mut chosen)).max(1)).unwrap_or(1) - 1).min(chosen.len());
                 // GDI picks another font for one that isn't there: only the icon font itself will do.
                 if face.as_wide() == &chosen[..len] {
-                    SetTextColor(dc, COLORREF(0x00FF_FFFF));
-                    SetBkMode(dc, TRANSPARENT);
+                    SetTextColor(dc.0, COLORREF(0x00FF_FFFF));
+                    SetBkMode(dc.0, TRANSPARENT);
                     let mut rect = RECT {
                         left: 0,
                         top: 0,
@@ -1062,21 +1090,19 @@ mod imp {
                         bottom: size,
                     };
                     DrawTextW(
-                        dc,
+                        dc.0,
                         &mut [glyph],
                         &raw mut rect,
                         DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
                     drawn = true;
                 }
-                SelectObject(dc, old_font);
-                let _ = DeleteObject(HGDIOBJ(font.0));
                 if drawn {
                     break;
                 }
             }
             let _ = GdiFlush();
-            let pixels = drawn.then(|| {
+            drawn.then(|| {
                 let [b, g, r, _] = color.to_le_bytes();
                 let edge = usize::try_from(size).unwrap_or_default();
                 let count = edge * edge * 4;
@@ -1087,11 +1113,7 @@ mod imp {
                     .iter()
                     .flat_map(|p| [b, g, r, p[0].max(p[1]).max(p[2])])
                     .collect()
-            });
-            SelectObject(dc, old_bitmap);
-            let _ = DeleteObject(HGDIOBJ(bitmap.0));
-            let _ = DeleteDC(dc);
-            pixels
+            })
         }
     }
 
@@ -1118,19 +1140,17 @@ mod imp {
         // deleted after the icon has copied them.
         unsafe {
             let mut bits = std::ptr::null_mut();
-            let color = CreateDIBSection(None, &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0).ok()?;
+            let color =
+                Owned::new(CreateDIBSection(None, &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0).ok()?);
             std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u8>(), pixels.len());
-            let mask = CreateBitmap(size, size, 1, 1, None);
-            let icon = CreateIconIndirect(&ICONINFO {
+            let mask = Owned::new(CreateBitmap(size, size, 1, 1, None));
+            CreateIconIndirect(&ICONINFO {
                 fIcon: true.into(),
-                hbmMask: mask,
-                hbmColor: color,
+                hbmMask: *mask,
+                hbmColor: *color,
                 ..Default::default()
             })
-            .ok();
-            let _ = DeleteObject(HGDIOBJ(mask.0));
-            let _ = DeleteObject(HGDIOBJ(color.0));
-            icon
+            .ok()
         }
     }
 

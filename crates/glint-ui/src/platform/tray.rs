@@ -37,14 +37,14 @@ use windows::Win32::UI::Shell::{
     Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, GetCursorPos,
-    GetMessageW, GetSystemMetrics, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED, LoadIconW,
-    LoadImageW, MF_STRING, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, RegisterClassW,
-    RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONUP, WM_NULL,
-    WM_QUIT, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_POPUP,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetMessageW,
+    GetSystemMetrics, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED, LoadIconW, LoadImageW, MF_STRING,
+    MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, RegisterClassW, RegisterWindowMessageW,
+    SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenu, WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONUP, WM_NULL, WM_QUIT, WM_RBUTTONUP,
+    WM_USER, WNDCLASSW, WS_POPUP,
 };
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, Owned, PCWSTR, w};
 use windows_registry::CURRENT_USER;
 
 /// What the tray and the hotkey ask the app to do. Each runs on the UI thread, from the message pump (never
@@ -303,15 +303,16 @@ fn remove_icon() {
 /// `WndProc`, from the message pump.
 fn show_menu(window: HWND, at: POINT) {
     // SAFETY: a menu made, shown and destroyed on this thread; the strings outlive the calls that copy them.
-    unsafe {
+    let chosen = unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
+        let menu = Owned::new(menu);
         for (command, text) in [
             (CMD_OPEN, t!("Open Glint")),
             (CMD_SEARCH, t!("Quick search")),
             (CMD_QUIT, t!("Quit Glint")),
         ] {
             let text = HSTRING::from(&*text);
-            let _ = AppendMenuW(menu, MF_STRING, command, &text);
+            let _ = AppendMenuW(*menu, MF_STRING, command, &text);
         }
         let mut at = at;
         if at.x == 0 && at.y == 0 {
@@ -323,16 +324,16 @@ fn show_menu(window: HWND, at: POINT) {
         if crate::i18n::is_rtl() {
             flags |= TPM_LAYOUTRTL;
         }
-        let chosen = TrackPopupMenu(menu, flags, at.x, at.y, None, window, None);
+        let chosen = TrackPopupMenu(*menu, flags, at.x, at.y, None, window, None);
         // Documented companion of TrackPopupMenu for tray menus: lets the menu close properly.
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
-        let _ = DestroyMenu(menu);
-        match usize::try_from(chosen.0).unwrap_or_default() {
-            CMD_OPEN => call(|c| c.open_main.clone()),
-            CMD_SEARCH => call(|c| c.quick_search.clone()),
-            CMD_QUIT => call(|c| c.quit.clone()),
-            _ => {}
-        }
+        chosen
+    };
+    match usize::try_from(chosen.0).unwrap_or_default() {
+        CMD_OPEN => call(|c| c.open_main.clone()),
+        CMD_SEARCH => call(|c| c.quick_search.clone()),
+        CMD_QUIT => call(|c| c.quit.clone()),
+        _ => {}
     }
 }
 

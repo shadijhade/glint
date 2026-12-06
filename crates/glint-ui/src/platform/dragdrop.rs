@@ -24,7 +24,7 @@ use gpui_kit::App;
 use std::cell::{Cell, RefCell};
 use std::mem::{ManuallyDrop, size_of};
 use std::sync::{Arc, Mutex, PoisonError};
-use windows::Win32::Foundation::{GlobalFree, HWND, POINT, POINTL};
+use windows::Win32::Foundation::{HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
@@ -40,7 +40,7 @@ use windows::Win32::UI::Shell::{
     DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
     DragQueryFileW, HDROP, IDropTargetHelper,
 };
-use windows::core::{PCWSTR, Ref, create_instance};
+use windows::core::{Owned, PCWSTR, Ref, create_instance};
 
 /// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
 const MK_SHIFT: u32 = 0x04;
@@ -525,13 +525,13 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
         let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
             return;
         };
-        let at = GlobalLock(global);
+        let global = Owned::new(global);
+        let at = GlobalLock(*global);
         if at.is_null() {
-            let _ = GlobalFree(Some(global));
             return;
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), at.cast::<u8>(), bytes.len());
-        let _ = GlobalUnlock(global);
+        let _ = GlobalUnlock(*global);
         let format = FORMATETC {
             cfFormat: cf,
             ptd: std::ptr::null_mut(),
@@ -541,11 +541,12 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
         };
         let medium = STGMEDIUM {
             tymed: TYMED_HGLOBAL.0 as u32,
-            u: STGMEDIUM_0 { hGlobal: global },
+            u: STGMEDIUM_0 { hGlobal: *global },
             pUnkForRelease: ManuallyDrop::new(None),
         };
-        if data.SetData(&raw const format, &raw const medium, true).is_err() {
-            let _ = GlobalFree(Some(global));
+        if data.SetData(&raw const format, &raw const medium, true).is_ok() {
+            // The data object owns the block now.
+            let _ = Owned::into_raw(global);
         }
     }
 }

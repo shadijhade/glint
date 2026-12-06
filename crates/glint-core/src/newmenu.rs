@@ -97,8 +97,8 @@ mod imp {
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS};
     use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
-        GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits,
+        GetObjectW, HBITMAP, HGDIOBJ,
     };
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::System::Com::CoTaskMemFree;
@@ -113,8 +113,8 @@ mod imp {
         KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
         SHGetKnownFolderPath, SHLoadIndirectString,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
-    use windows::core::{HSTRING, PCWSTR, PWSTR};
+    use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
+    use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
     use windows_registry::{CLASSES_ROOT, CURRENT_USER, Key};
 
     /// What File Explorer keeps of its New menu after reading every file type, in its order.
@@ -341,10 +341,11 @@ mod imp {
         if found == 0 || info.hIcon.is_invalid() {
             return None;
         }
-        // SAFETY: `info.hIcon` is the icon `SHGetFileInfoW` just made (checked above), destroyed only on the next line.
-        let pixels = unsafe { icon_pixels(info.hIcon) };
-        // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy; this is the one place, after its last use.
-        let _ = unsafe { DestroyIcon(info.hIcon) };
+        // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy; this guard is the one place, and it destroys
+        // the icon after its last use below.
+        let icon = unsafe { Owned::new(info.hIcon) };
+        // SAFETY: `icon` is the icon `SHGetFileInfoW` just made (checked above), destroyed only when it drops.
+        let pixels = unsafe { icon_pixels(*icon) };
         pixels.map(std::sync::Arc::new)
     }
 
@@ -395,10 +396,12 @@ mod imp {
         unsafe {
             let mut info = ICONINFO::default();
             GetIconInfo(icon, &raw mut info).ok()?;
-            let pixels = (|| {
+            let hbm_color = Owned::new(info.hbmColor);
+            let hbm_mask = Owned::new(info.hbmMask);
+            (|| {
                 let mut bm = BITMAP::default();
                 if GetObjectW(
-                    HGDIOBJ(info.hbmColor.0),
+                    HGDIOBJ(hbm_color.0),
                     size_u32::<BITMAP>().cast_signed(),
                     Some((&raw mut bm).cast()),
                 ) == 0
@@ -409,13 +412,13 @@ mod imp {
                 if w == 0 || h == 0 || w > 256 || h > 256 {
                     return None;
                 }
-                let bgra = pixels(info.hbmColor, w, h)?;
+                let bgra = pixels(*hbm_color, w, h)?;
                 let mask = bgra
                     .as_chunks::<4>()
                     .0
                     .iter()
                     .all(|p| p[3] == 0)
-                    .then(|| pixels(info.hbmMask, w, h))
+                    .then(|| pixels(*hbm_mask, w, h))
                     .flatten();
                 let mut out = Vec::with_capacity(w as usize * h as usize * 4);
                 for (i, p) in bgra.as_chunks::<4>().0.iter().enumerate() {
@@ -436,10 +439,7 @@ mod imp {
                     height: h,
                     bgra: out,
                 })
-            })();
-            let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
-            let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
-            pixels
+            })()
         }
     }
 

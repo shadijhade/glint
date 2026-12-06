@@ -734,8 +734,8 @@ pub(crate) mod win {
     use std::time::Instant;
     use windows::Win32::Foundation::{E_FAIL, SIZE};
     use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
-        GetDIBits, GetObjectW, HBITMAP, HDC, HGDIOBJ,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits,
+        GetObjectW, HBITMAP, HDC, HGDIOBJ,
     };
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IBindCtx};
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
@@ -745,7 +745,7 @@ pub(crate) mod win {
         IThumbnailCache, LocalThumbnailCache, SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
         WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE, WTSAT_RGB,
     };
-    use windows::core::{HRESULT, HSTRING, PWSTR, create_instance};
+    use windows::core::{HRESULT, HSTRING, Owned, PWSTR, create_instance};
     use windows_registry::{CURRENT_USER, Type};
 
     /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
@@ -856,10 +856,8 @@ pub(crate) mod win {
                 SIIGBF_THUMBNAILONLY
             };
             let edge = size.cast_signed();
-            let bitmap = factory.GetImage(SIZE { cx: edge, cy: edge }, flags)?;
-            let pixels = read(bitmap, false);
-            let _ = DeleteObject(HGDIOBJ(bitmap.0));
-            pixels.ok_or_else(|| E_FAIL.into())
+            let bitmap = Owned::new(factory.GetImage(SIZE { cx: edge, cy: edge }, flags)?);
+            read(*bitmap, false).ok_or_else(|| E_FAIL.into())
         }
     }
 

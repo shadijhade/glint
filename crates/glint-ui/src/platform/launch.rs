@@ -667,18 +667,18 @@ impl Drop for Endpoint {
 /// Takes the name: the first caller gets the endpoint, later ones (in this or another process) `Later`.
 /// `None` when Windows refuses.
 fn claim(name: &str) -> Option<Claim> {
-    use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::core::HSTRING;
+    use windows::core::{HSTRING, Owned};
 
     let mutex_name = HSTRING::from(mutex_name(name));
     // SAFETY: a plain named-mutex creation; `mutex_name` outlives the call.
     let mutex = unsafe { CreateMutexW(None, false, &mutex_name) }.ok()?;
-    // SAFETY: reads this thread's last error straight after the call that set it.
+    // SAFETY: reads this thread's last error straight after the call that set it, before anything can change it.
     let existed = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+    // SAFETY: the handle was just returned to us, and nothing else holds it.
+    let mutex = unsafe { Owned::new(mutex) };
     if existed {
-        // SAFETY: the handle was just returned to us and is not used again.
-        let _ = unsafe { CloseHandle(mutex) };
         return Some(Claim::Later);
     }
     let (incoming_in, incoming) = async_channel::unbounded();
@@ -699,15 +699,14 @@ fn claim(name: &str) -> Option<Claim> {
         .spawn(move || listen(&title, incoming_in, &sync_for_thread))
     {
         Some(Claim::First(Endpoint {
-            mutex: mutex.0 as isize,
+            // The endpoint closes it when it is dropped.
+            mutex: Owned::into_raw(mutex).0 as isize,
             sync,
             thread: Some(thread),
             incoming,
             sender,
         }))
     } else {
-        // SAFETY: the handle is ours, not stored anywhere, and not used again.
-        let _ = unsafe { CloseHandle(mutex) };
         None
     }
 }

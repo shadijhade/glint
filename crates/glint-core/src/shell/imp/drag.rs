@@ -20,7 +20,7 @@ use windows::Win32::UI::Shell::{
     SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
-use windows::core::{GUID, HSTRING, create_instance};
+use windows::core::{GUID, HSTRING, Owned, create_instance};
 
 /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
 ///
@@ -187,12 +187,14 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
         let factory: IShellItemImageFactory =
             SHCreateItemFromParsingName(&HSTRING::from(first.as_os_str()), None::<&IBindCtx>).ok()?;
         let ask = SIZE { cx: 56, cy: 56 };
-        let hbmp = factory
-            .GetImage(ask, SIIGBF_INCACHEONLY)
-            .or_else(|_| factory.GetImage(ask, SIIGBF_ICONONLY))
-            .ok()?;
-        let extracted = bitmap_bgra(hbmp);
-        let _ = DeleteObject(HGDIOBJ(hbmp.0));
+        let hbmp = Owned::new(
+            factory
+                .GetImage(ask, SIIGBF_INCACHEONLY)
+                .or_else(|_| factory.GetImage(ask, SIIGBF_ICONONLY))
+                .ok()?,
+        );
+        let extracted = bitmap_bgra(*hbmp);
+        drop(hbmp);
         let (iw, ih, icon) = extracted?;
 
         let info = BITMAPINFO {
@@ -211,9 +213,8 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
         let dc = CreateCompatibleDC(None);
         let dib = CreateDIBSection(Some(dc), &raw const info, DIB_RGB_COLORS, &raw mut bits, None, 0).ok();
         let _ = DeleteDC(dc);
-        let dib = dib?;
+        let dib = Owned::new(dib?);
         if bits.is_null() {
-            let _ = DeleteObject(HGDIOBJ(dib.0));
             return None;
         }
         let side = SIDE.cast_unsigned() as usize;
@@ -223,7 +224,7 @@ unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
         Some(SHDRAGIMAGE {
             sizeDragImage: SIZE { cx: SIDE, cy: SIDE },
             ptOffset: POINT { x: 44, y: 52 },
-            hbmpDragImage: dib,
+            hbmpDragImage: Owned::into_raw(dib),
             crColorKey: COLORREF(0xFF00_FF00),
         })
     }

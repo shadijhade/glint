@@ -11,14 +11,14 @@
 use std::cell::RefCell;
 use std::path::Path;
 
-use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, S_OK};
+use windows::Win32::Foundation::{GENERIC_READ, HANDLE, S_OK};
 use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, GetFileInformationByHandle, HIORING, IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE,
     IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF,
     IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
 };
-use windows::core::PCWSTR;
+use windows::core::{Owned, PCWSTR};
 
 /// One file's slices: (offset, length) each.
 #[derive(Debug)]
@@ -75,20 +75,16 @@ pub fn read_many_opts(asks: &[Ask<'_>], want_id: bool) -> Option<Vec<Option<Got>
             // pointing at this batch's buffers. Those are never freed, the ring is closed with what it holds
             // (`cached` drops), and the caller reads the ordinary way, as where there is no ring.
             std::mem::forget(buffers);
-            for handle in handles.into_iter().flatten() {
-                close(handle);
-            }
+            drop(handles);
             return None;
         }
         for (file, handle) in handles.into_iter().enumerate() {
-            let got = handle.filter(|_| !failed[file]).map(|handle| Got {
+            let got = handle.as_deref().filter(|_| !failed[file]).map(|&handle| Got {
                 id: if want_id { file_id(handle) } else { None },
                 slices: std::mem::take(&mut buffers[file]),
             });
-            if let Some(handle) = handle {
-                // Every read on it was answered.
-                close(handle);
-            }
+            // Every read on the file was answered: it closes here.
+            drop(handle);
             out.push(got);
         }
     }
@@ -139,7 +135,7 @@ thread_local! {
 }
 
 /// Opens every file of `batch` for overlapped reading; None for one that can't be opened.
-fn open_all(batch: &[Ask<'_>]) -> Vec<Option<HANDLE>> {
+fn open_all(batch: &[Ask<'_>]) -> Vec<Option<Owned<HANDLE>>> {
     batch
         .iter()
         .map(|ask| {
@@ -158,6 +154,8 @@ fn open_all(batch: &[Ask<'_>]) -> Vec<Option<HANDLE>> {
                 )
             }
             .ok()
+            // SAFETY: `CreateFileW` just returned this handle, which nothing else owns or closes.
+            .map(|handle| unsafe { Owned::new(handle) })
         })
         .collect()
 }
@@ -168,14 +166,16 @@ fn read_batch(
     api: &RingApi,
     cached: &CachedRing,
     batch: &[Ask<'_>],
-    handles: &[Option<HANDLE>],
+    handles: &[Option<Owned<HANDLE>>],
     buffers: &mut [Vec<Vec<u8>>],
     failed: &mut [bool],
 ) -> u32 {
     let ring = cached.ring;
     let mut queued = 0u32;
     for (file, ask) in batch.iter().enumerate() {
-        let Some(handle) = handles[file] else { continue };
+        let Some(&handle) = handles[file].as_deref() else {
+            continue;
+        };
         for (slice, &(offset, len)) in ask.slices.iter().enumerate() {
             let target = IORING_HANDLE_REF {
                 Kind: IORING_REF_RAW,
@@ -247,13 +247,6 @@ fn file_id(handle: HANDLE) -> Option<(u32, u64)> {
             )
         })
         .filter(|&(_, index)| index != 0)
-}
-
-fn close(handle: HANDLE) {
-    // SAFETY: `handle` was opened by `open_all` and is closed once, here.
-    unsafe {
-        let _ = CloseHandle(handle);
-    }
 }
 
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.

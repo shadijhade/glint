@@ -35,7 +35,7 @@ use std::time::Duration;
 use windows::Win32::Foundation::{
     COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
 };
-use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, DeleteObject, FillRect, HDC};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, FillRect, HDC};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::Com::{
     CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoCreateInstance,
@@ -60,7 +60,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_MOVE, WM_NCDESTROY, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW,
     WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
-use windows::core::{ComObject, GUID, HSTRING, Interface, PCWSTR, PWSTR, Result as WinResult, w};
+use windows::core::{ComObject, GUID, HSTRING, Interface, Owned, PCWSTR, PWSTR, Result as WinResult, w};
 
 /// The shellex key a file type's preview handler is registered under (`IPreviewHandler`'s IID).
 const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
@@ -540,15 +540,14 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         if msg == WM_ERASEBKGND {
             let mut client = RECT::default();
             let _ = GetClientRect(hwnd, &raw mut client);
-            let brush = CreateSolidBrush(COLORREF(
+            let brush = Owned::new(CreateSolidBrush(COLORREF(
                 u32::try_from(GetWindowLongPtrW(hwnd, GWLP_USERDATA)).unwrap_or_default(),
-            ));
+            )));
             FillRect(
                 HDC(std::ptr::with_exposed_provenance_mut(wparam.0)),
                 &raw const client,
-                brush,
+                *brush,
             );
-            let _ = DeleteObject(brush.into());
             return LRESULT(1);
         }
         DefWindowProcW(hwnd, msg, wparam, lparam)

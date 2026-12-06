@@ -16,8 +16,8 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 use track::Track;
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION, ERROR_PATH_NOT_FOUND, GlobalFree,
-    HANDLE, HGLOBAL, HWND, LPARAM, POINT,
+    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION, ERROR_PATH_NOT_FOUND, HANDLE,
+    HGLOBAL, HWND, LPARAM, POINT,
 };
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx, CoUninitialize,
@@ -41,7 +41,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowThreadProcessId, IsWindowVisible, SW_SHOWNORMAL, SetForegroundWindow,
 };
-use windows::core::{BOOL, ComObject, GUID, HSTRING, Interface, PCWSTR, create_instance, w};
+use windows::core::{BOOL, ComObject, GUID, HSTRING, Interface, Owned, PCWSTR, create_instance, w};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
 const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000u32.cast_signed();
@@ -442,18 +442,18 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
     // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
     unsafe {
-        let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
-        let ptr = GlobalLock(handle).cast::<u8>();
+        let handle = Owned::new(GlobalAlloc(GMEM_MOVEABLE, bytes.len())?);
+        let ptr = GlobalLock(*handle).cast::<u8>();
         if ptr.is_null() {
-            let _ = GlobalFree(Some(handle));
             return Err(Error::OutOfMemory);
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
-        let _ = GlobalUnlock(handle);
+        let _ = GlobalUnlock(*handle);
         if let Err(e) = SetClipboardData(format, Some(HANDLE(handle.0))) {
-            let _ = GlobalFree(Some(handle));
             return Err(e.into());
         }
+        // The clipboard owns the block now.
+        let _ = Owned::into_raw(handle);
         Ok(())
     }
 }
