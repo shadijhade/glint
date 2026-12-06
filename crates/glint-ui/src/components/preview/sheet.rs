@@ -523,7 +523,7 @@ mod tests {
         let (go, gate) = async_channel::bounded::<()>(1);
         let late = go.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(2));
+            std::thread::sleep(Duration::from_secs(30));
             late.close();
         });
         let source: SheetSource = Arc::new(move |path, sheet| {
