@@ -7,7 +7,7 @@ use super::event::MenuEvent;
 use super::spec::{Badge, Head, HeadPicture, Run, Task, Tone};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
-use glint_model::aware::{Probed, Signer, Verdict};
+use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
@@ -26,6 +26,11 @@ pub struct Extras {
 /// How many identical copies' paths a badge's tooltip lists.
 const TWINS_IN_TIP: usize = 5;
 
+/// The least developer junk shown in a folder's head. What counts is the space that recycling it would free, and
+/// less than this is not worth a place in the line. A share of the folder is not the test, because a small
+/// project's few megabytes of caches can be most of it.
+const JUNK_WORTH_SAYING: u64 = 100 * 1024 * 1024;
+
 /// The head of the menu for `targets`. `probed` is the one target's answers (used only with exactly one).
 pub fn head_of(targets: &[FileEntry], probed: Option<&Probed>, extras: &Extras) -> Head {
     match targets {
@@ -41,7 +46,7 @@ pub fn folder_head(name: SharedString, items: Option<usize>) -> Head {
 }
 
 /// [`folder_head`] with what Aware found out about the folder: its whole size, once it is counted, after how many
-/// items it shows.
+/// items it shows, then how much of it is developer junk.
 pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option<&Probed>) -> Head {
     let mut line = match items {
         Some(1) => t!("1 item"),
@@ -58,6 +63,9 @@ pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option
         } else {
             format!("{line} · {size}").into()
         };
+        if let Some(junk) = junk_part(inside) {
+            line = format!("{line} · {junk}").into();
+        }
     }
     Head {
         title: name,
@@ -127,8 +135,16 @@ fn folder_line(probed: Option<&Probed>) -> String {
         if inside.files > 0 || inside.bytes > 0 {
             parts.push(format_size(inside.bytes));
         }
+        parts.extend(junk_part(inside));
     }
     parts.join(" · ")
+}
+
+/// How much of a counted folder is developer junk, in the words of Clean up's header ("2.1 GB of developer
+/// junk"), when there is at least [`JUNK_WORTH_SAYING`] of it.
+fn junk_part(inside: Inside) -> Option<String> {
+    (inside.junk >= JUNK_WORTH_SAYING)
+        .then(|| t!("{size} of developer junk", size = format_size(inside.junk)).to_string())
 }
 
 fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {

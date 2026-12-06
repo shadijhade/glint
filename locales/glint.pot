@@ -3277,6 +3277,11 @@ msgid "{n} folders"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/head.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+msgid "{size} of developer junk"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/head.rs
 msgid "{w} × {h}"
 msgstr ""
 
@@ -8126,10 +8131,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Last changed"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-msgid "{size} of developer junk"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs

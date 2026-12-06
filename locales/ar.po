@@ -3419,6 +3419,11 @@ msgid "{n} folders"
 msgstr "{n} مجلدًا"
 
 #: crates/glint-ui/src/components/menus/head.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+msgid "{size} of developer junk"
+msgstr "{size} من مخلفات التطوير"
+
+#: crates/glint-ui/src/components/menus/head.rs
 msgid "{w} × {h}"
 msgstr "{w} × {h}"
 
@@ -8535,10 +8540,6 @@ msgstr "آخر تغيير في مشروعه، دون احتساب مخرجات �
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Last changed"
 msgstr "آخر تغيير"
-
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-msgid "{size} of developer junk"
-msgstr "{size} من مخلفات التطوير"
 
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} left behind"

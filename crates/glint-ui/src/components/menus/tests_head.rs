@@ -5,6 +5,7 @@ use super::spec::{Badge, HeadPicture};
 use super::tests::{ctx, english, find, labels, text};
 use super::tests_keys::keys;
 use super::*;
+use crate::dialogs::cleanup;
 use crate::explorer::fake::{file, folder};
 use glint_model::aware::{Algo, Inside, Media, Origin, Probed, Signer, Text, Verdict};
 use glint_model::entries::attr;
@@ -489,6 +490,76 @@ fn a_folders_own_head_adds_its_whole_size_once_it_is_counted() {
     assert_eq!(
         line(&folder_head_with("P".into(), None, Some(&inside(1024, true)))),
         "1.0 KB"
+    );
+}
+
+const MB: u64 = 1024 * 1024;
+const GB: u64 = 1024 * MB;
+
+/// A folder of 1,204 files and 3.2 GB, `junk` of it developer junk, counted to the end or still counting.
+fn counted(junk: u64, done: bool) -> Probed {
+    Probed {
+        inside: Some(Inside {
+            files: 1204,
+            folders: 3,
+            bytes: 3_435_973_837,
+            junk,
+            done,
+            from_index: true,
+        }),
+        ..Probed::default()
+    }
+}
+
+/// The head lines of a folder with `probed`, in the menu of the folder as an item and in the folder's own menu.
+fn folder_lines(probed: &Probed) -> (String, String) {
+    let dir = folder("C:\\x", "app");
+    (
+        line(&head_of(&[dir], Some(probed), &Extras::default())),
+        line(&folder_head_with("app".into(), Some(25), Some(probed))),
+    )
+}
+
+#[test]
+fn a_folders_head_shows_enough_developer_junk_after_its_size_in_clean_ups_words() {
+    let _guard = english();
+    assert_eq!(
+        folder_lines(&counted(2 * GB, true)),
+        (
+            "Folder · 1,204 files · 3.2 GB · 2.0 GB of developer junk".to_string(),
+            "25 items · 3.2 GB · 2.0 GB of developer junk".to_string()
+        )
+    );
+    let (item, own) = folder_lines(&counted(100 * MB, true));
+    assert!(
+        item.ends_with(" · 100 MB of developer junk") && own.ends_with(" · 100 MB of developer junk"),
+        "exactly the least shown: {item:?}, {own:?}"
+    );
+    let scan = cleanup::Scan {
+        total: 2 * GB,
+        ..cleanup::Scan::default()
+    };
+    let in_cleanup = cleanup::Kind::Junk.badge(&scan);
+    let (item, own) = folder_lines(&counted(2 * GB, true));
+    assert!(
+        item.ends_with(in_cleanup.as_ref()) && own.ends_with(in_cleanup.as_ref()),
+        "the words of Clean up's header for the same bytes: {in_cleanup:?}"
+    );
+}
+
+#[test]
+fn a_folders_head_shows_no_developer_junk_with_none_too_little_or_before_it_is_counted() {
+    let _guard = english();
+    let plain = (
+        "Folder · 1,204 files · 3.2 GB".to_string(),
+        "25 items · 3.2 GB".to_string(),
+    );
+    assert_eq!(folder_lines(&counted(0, true)), plain);
+    assert_eq!(folder_lines(&counted(100 * MB - 1, true)), plain);
+    assert_eq!(
+        folder_lines(&counted(2 * GB, false)),
+        ("Folder".to_string(), "25 items".to_string()),
+        "not while it is still counting"
     );
 }
 

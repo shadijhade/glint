@@ -3285,6 +3285,11 @@ msgid "{n} folders"
 msgstr "{n} 个文件夹"
 
 #: crates/glint-ui/src/components/menus/head.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
+msgid "{size} of developer junk"
+msgstr "{size} 的开发者垃圾"
+
+#: crates/glint-ui/src/components/menus/head.rs
 msgid "{w} × {h}"
 msgstr "{w} × {h}"
 
@@ -8153,10 +8158,6 @@ msgstr "其项目上次更改时间，排除其构建输出和缓存"
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Last changed"
 msgstr "上次更改"
-
-#: crates/glint-ui/src/dialogs/cleanup/rules.rs
-msgid "{size} of developer junk"
-msgstr "{size} 的开发者垃圾"
 
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} left behind"
