@@ -596,6 +596,65 @@ fn a_count_only_search_says_how_many_and_sends_no_hit() {
     assert_eq!(ask(&engine, &one), (Vec::new(), (1, true, false)));
 }
 
+#[test]
+fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets() {
+    let entry = |dir: bool, parent: u64, name: String| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        names: vec![(parent, name)],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    let folders = MAX_TARGETS + 6;
+    for n in 0..u32::try_from(folders).unwrap() {
+        tree.set_record(100 + 2 * n, &entry(true, make_ref(ROOT, 5), format!("d{n}")));
+        tree.set_record(
+            101 + 2 * n,
+            &entry(false, make_ref(100 + 2 * n, 1), format!("x{n}.txt")),
+        );
+    }
+    let engine = Engine::with_tree('T', tree);
+    // How many hits a search for "x" in `roots` sends, ranked or not, and the roots its plan says the index doesn't
+    // cover.
+    let run = |roots: Vec<String>, rank: bool| {
+        let mut request = search("x", false);
+        request.roots = roots;
+        request.matching.rank = rank;
+        let mut wire = Vec::new();
+        engine.search_until(&request, &mut wire, &|| false).unwrap();
+        let (mut hits, mut skipped) = (0, Vec::new());
+        let mut reader = wire.as_slice();
+        while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+            if kind == FRAME_HITS {
+                hits += proto::decode_hits(&payload).unwrap().len();
+            } else if let Ok(Message::Plan { skipped: plan, .. }) = serde_json::from_slice(&payload) {
+                skipped = plan;
+            }
+        }
+        (hits, skipped)
+    };
+
+    let roots: Vec<String> = (0..folders).map(|n| format!(r"T:\d{n}")).collect();
+    for rank in [false, true] {
+        let (hits, skipped) = run(vec![r"T:\".into(), r"T:\".into(), r"t:\".into()], rank);
+        assert_eq!((hits, skipped.len()), (folders, 0), "every file once, rank {rank}");
+        let (hits, skipped) = run(roots.clone(), rank);
+        assert_eq!(hits, MAX_TARGETS, "rank {rank}");
+        assert_eq!(skipped, roots[MAX_TARGETS..], "rank {rank}");
+    }
+}
+
 /// A measurement, not a check (`--release -- --ignored --nocapture`): a search of 100,000 hits with its hits
 /// and as a count, the service's side of it.
 #[test]

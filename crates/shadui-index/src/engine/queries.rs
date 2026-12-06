@@ -1,8 +1,8 @@
 //! The answers to the app's requests: searches, sizes, listings, disk usage, history and marks.
 
 use super::{
-    BATCH, ERROR_BROKEN_PIPE, Engine, FolderError, MAX_HISTORY, MAX_HITS, MAX_USAGE_DEPTH, MAX_USAGE_ITEMS, MapAnswer,
-    Slot, merged, ms, now_ms,
+    BATCH, ERROR_BROKEN_PIPE, Engine, FolderError, MAX_HISTORY, MAX_HITS, MAX_TARGETS, MAX_USAGE_DEPTH,
+    MAX_USAGE_ITEMS, MapAnswer, Slot, merged, ms, now_ms,
 };
 use crate::history;
 use crate::proto::{
@@ -208,7 +208,8 @@ impl Engine {
     }
 
     /// Sends the plan of a search: which of its folders the index covers, and which it doesn't. Returns
-    /// the drives and folders to search, the ones the matcher can match on.
+    /// the drives and folders to search, the ones the matcher can match on: each once, and at most
+    /// `MAX_TARGETS` of them (the rest are in the plan as not covered).
     ///
     /// # Errors
     ///
@@ -219,7 +220,8 @@ impl Engine {
         matcher: &NameMatcher,
         out: &mut dyn Write,
     ) -> io::Result<Vec<(Arc<Slot>, u32)>> {
-        let (mut targets, mut indexed, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
+        let mut targets: Vec<(Arc<Slot>, u32)> = Vec::new();
+        let (mut indexed, mut skipped) = (Vec::new(), Vec::new());
         for root in &request.roots {
             let target = split_drive(root).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
@@ -227,11 +229,15 @@ impl Engine {
                 Some((slot, scope))
             });
             match target {
-                Some(target) => {
+                // Named again: scanned once, or its matches would be sent twice.
+                Some((slot, scope)) if targets.iter().any(|(s, at)| s.letter == slot.letter && *at == scope) => {
+                    indexed.push(root.clone());
+                }
+                Some(target) if targets.len() < MAX_TARGETS => {
                     targets.push(target);
                     indexed.push(root.clone());
                 }
-                None => skipped.push(root.clone()),
+                _ => skipped.push(root.clone()),
             }
         }
         proto::write_message(out, &Message::Plan { indexed, skipped })?;

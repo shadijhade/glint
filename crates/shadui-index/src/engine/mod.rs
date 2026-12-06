@@ -70,6 +70,11 @@ const BATCH: usize = 4096;
 /// Even a search with no limit stops here: more than any list can show.
 pub const MAX_HITS: usize = 500_000;
 
+/// Drives and folders one search scans at most. Each is a pass over every name on its drive, so a request that
+/// named thousands would keep the service busy for as long as they took. The rest are answered as not indexed, as
+/// a drive still being read is, and the app has fd search them.
+const MAX_TARGETS: usize = 64;
+
 /// Disk-usage maps go at most this deep and hold at most this many items: far more than a screen
 /// can show.
 const MAX_USAGE_DEPTH: u32 = 32;
