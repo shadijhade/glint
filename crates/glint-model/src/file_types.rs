@@ -552,19 +552,7 @@ pub fn group_filter(group: &TypeGroup) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::{RawEntry, with_details};
-
-    fn entry(name: &str) -> FileEntry {
-        let (name, dir) = name.strip_suffix('/').map_or((name, false), |n| (n, true));
-        with_details(
-            RawEntry {
-                name: name.into(),
-                dir,
-                ..RawEntry::default()
-            },
-            "C:\\x",
-        )
-    }
+    use crate::entries::entry;
 
     // Type groups
     #[test]

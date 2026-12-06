@@ -10,18 +10,6 @@ use super::*;
 
 // ---- helpers ----
 
-fn entry(name: &str) -> FileEntry {
-    let (name, dir) = name.strip_suffix('/').map_or((name, false), |n| (n, true));
-    with_details(
-        RawEntry {
-            name: name.into(),
-            dir,
-            ..RawEntry::default()
-        },
-        "C:\\x",
-    )
-}
-
 fn entry_with(name: &str, size: u64, modified: i64) -> FileEntry {
     let mut e = entry(name);
     e.size = size;

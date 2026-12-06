@@ -796,6 +796,7 @@ mod tests {
     use super::super::ledger::Ledger;
     use super::super::{caps, streams};
     use super::*;
+    use crate::marks::testing::marked;
     use glint_model::cut::Cut;
     use std::cell::Cell;
     use std::sync::{Arc, Mutex};
@@ -865,13 +866,6 @@ mod tests {
     impl Drop for Rig {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.root);
-        }
-    }
-
-    fn label(name: &str) -> Marks {
-        Marks {
-            label: Some(name.into()),
-            ..Marks::default()
         }
     }
 
@@ -983,7 +977,10 @@ mod tests {
     fn a_plan_of_three_items_marks_them_keeps_their_befores_a_journal_and_reports_three_of_three() {
         let r = Rig::new("three");
         let paths: Vec<String> = ["a.txt", "b.txt", "c.txt"].iter().map(|n| r.file(n)).collect();
-        let p = plan("C:\\xy\\tag.dat", paths.iter().map(|p| here(p, label("Red"))).collect());
+        let p = plan(
+            "C:\\xy\\tag.dat",
+            paths.iter().map(|p| here(p, marked("Red"))).collect(),
+        );
         let seen = Arc::new(Mutex::new(Vec::new()));
         let sink = seen.clone();
         let channel = Channel::new(move |m: Progress| {
@@ -999,7 +996,7 @@ mod tests {
         assert!(report.befores.iter().all(|(_, m)| m.is_empty()));
         assert_eq!(report.items.len(), 3);
         assert!(report.items.iter().all(|(_, words)| words == "Marked"));
-        assert_eq!(r.read(&[&paths[0], &paths[1], &paths[2]]), vec![label("Red"); 3]);
+        assert_eq!(r.read(&[&paths[0], &paths[1], &paths[2]]), vec![marked("Red"); 3]);
         let journal = report.journal.expect("a journal");
         assert!(journal.contains("imports"), "{journal}");
         let lines = lines_of(Path::new(&journal));
@@ -1069,14 +1066,14 @@ mod tests {
         let p = plan(
             "C:\\xy\\tag.dat",
             vec![
-                at(&old, At::Moved { now: now.clone() }, label("Blue")),
-                at(&away, At::Away, label("Red")),
-                at(&missing, At::Missing, label("Green")),
+                at(&old, At::Moved { now: now.clone() }, marked("Blue")),
+                at(&away, At::Away, marked("Red")),
+                at(&missing, At::Missing, marked("Green")),
             ],
         );
         let report = r.import(&p);
         assert_eq!((report.marked, report.waiting, report.missing), (1, 1, 1));
-        assert_eq!(r.read(&[&now]), vec![label("Blue")]);
+        assert_eq!(r.read(&[&now]), vec![marked("Blue")]);
         assert_eq!(report.items[0].1, format!("Marked where it is now: {now}"));
         assert_eq!(report.items[1].1, "Waiting for its drive");
         assert_eq!(report.items[2].1, "Not found: its marks wait");
@@ -1091,7 +1088,7 @@ mod tests {
         let paths: Vec<String> = ["a.txt", "b.txt", "c.txt"].iter().map(|n| r.file(n)).collect();
         let away = "Z:\\Nowhere\\far.txt".to_string();
         let mut items: Vec<Planned> = paths.iter().map(|p| here(p, full("Red", "t", "c"))).collect();
-        items.push(at(&away, At::Away, label("Blue")));
+        items.push(at(&away, At::Away, marked("Blue")));
         let p = plan("C:\\xy\\tag.dat", items);
         assert_eq!(r.import(&p).marked, 3);
         let side = r.files.join(".glint-marks");
@@ -1121,7 +1118,7 @@ mod tests {
     fn four_hundred_and_fifty_items_in_one_folder_write_the_sidecar_three_times() {
         let r = Rig::new("batches");
         let items: Vec<Planned> = (0..450)
-            .map(|i| here(&r.file(&format!("f{i:03}.txt")), label("Red")))
+            .map(|i| here(&r.file(&format!("f{i:03}.txt")), marked("Red")))
             .collect();
         let p = plan("C:\\xy\\tag.dat", items);
         WORKS.with(|n| n.set(0));
@@ -1136,19 +1133,19 @@ mod tests {
         let r = Rig::new("back");
         let (a, b) = (r.file("a.txt"), r.file("b.txt"));
         let away = "Z:\\Nowhere\\far.txt".to_string();
-        work(vec![(a.clone(), Change::Put(label("Had")))], &r.w());
+        work(vec![(a.clone(), Change::Put(marked("Had")))], &r.w());
         let mut p = plan(
             "C:\\xy\\tag.dat",
             vec![
-                here(&a, label("Imp")),
-                here(&b, label("Imp")),
-                at(&away, At::Away, label("Imp")),
+                here(&a, marked("Imp")),
+                here(&b, marked("Imp")),
+                at(&away, At::Away, marked("Imp")),
             ],
         );
         p.options.meet = Meet::Replace;
         let report = r.import(&p);
         assert_eq!(report.marked, 2);
-        assert_eq!(r.read(&[&a, &b]), vec![label("Imp"), label("Imp")]);
+        assert_eq!(r.read(&[&a, &b]), vec![marked("Imp"), marked("Imp")]);
         let last = last_import_in(&r.data).expect("a last import");
         assert_eq!((last.source.as_str(), last.items), ("C:\\xy\\tag.dat", 3));
         assert_eq!(Some(last.journal.clone()), report.journal);
@@ -1159,11 +1156,11 @@ mod tests {
         std::fs::write(&other, std::fs::read(&last.journal).unwrap()).unwrap();
         let refused = take_back_in(&other.to_string_lossy(), Some(&r.data), &r.w());
         assert!(matches!(refused, Err(TakeBackError::NotAJournal)), "{refused:?}");
-        assert_eq!(r.read(&[&a]), vec![label("Imp")]);
+        assert_eq!(r.read(&[&a]), vec![marked("Imp")]);
 
         let outcomes = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(outcomes.len(), 3);
-        assert_eq!(r.read(&[&a, &b]), vec![label("Had"), Marks::default()]);
+        assert_eq!(r.read(&[&a, &b]), vec![marked("Had"), Marks::default()]);
         assert!(r.ledger.lock().unwrap().get(&away).is_none());
         assert!(!Path::new(&last.journal).exists());
         assert_eq!(last_import_in(&r.data), None);
@@ -1176,7 +1173,7 @@ mod tests {
         let paths: Vec<String> = ["x.txt", "y.txt", "z.txt"].iter().map(|n| r.file(n)).collect();
         let report = r.import(&plan(
             "C:\\xy\\tag.dat",
-            paths.iter().map(|p| here(p, label("Imp"))).collect(),
+            paths.iter().map(|p| here(p, marked("Imp"))).collect(),
         ));
         let text = std::fs::read_to_string(report.journal.unwrap()).unwrap();
         let ends: Vec<usize> = text.match_indices('\n').map(|(i, _)| i + 1).collect();
@@ -1188,7 +1185,7 @@ mod tests {
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             r.read(&[&paths[0], &paths[1], &paths[2]]),
-            vec![Marks::default(), label("Imp"), label("Imp")]
+            vec![Marks::default(), marked("Imp"), marked("Imp")]
         );
     }
 
@@ -1213,13 +1210,13 @@ mod tests {
                 now: 1_000,
             };
             let report = import_in(
-                &plan("C:\\xy\\other.dat", vec![here(&b, label("Blue"))]),
+                &plan("C:\\xy\\other.dat", vec![here(&b, marked("Blue"))]),
                 None,
                 Some(&r.data),
                 &w,
             );
             assert_eq!(report.marked, 1);
-            assert_eq!(streams::read(Path::new(&b)), Some(label("Blue")));
+            assert_eq!(streams::read(Path::new(&b)), Some(marked("Blue")));
             assert_eq!(std::fs::metadata(&b).unwrap().modified().unwrap(), modified);
             assert_eq!(std::fs::read(&b).unwrap(), b"hello");
         }
@@ -1236,7 +1233,7 @@ mod tests {
             &src,
             [&a_txt, &b_txt, &c_txt, &d_txt]
                 .iter()
-                .map(|p| here(p, label("One")))
+                .map(|p| here(p, marked("One")))
                 .collect(),
         );
         first.options.meet = Meet::Replace;
@@ -1257,7 +1254,7 @@ mod tests {
         );
 
         // The person marked d.txt themselves since.
-        work(vec![(d_txt.clone(), Change::Put(label("Mine")))], &r.w());
+        work(vec![(d_txt.clone(), Change::Put(marked("Mine")))], &r.w());
         std::thread::sleep(std::time::Duration::from_millis(30));
         std::fs::write(&source, b"version two, longer").unwrap();
         let (found, options) = changed_source(&r.data).expect("the source changed");
@@ -1267,9 +1264,9 @@ mod tests {
         let mut second = plan(
             &src,
             vec![
-                here(&a_txt, label("One")),
-                here(&b_txt, label("Two")),
-                here(&e_txt, label("New")),
+                here(&a_txt, marked("One")),
+                here(&b_txt, marked("Two")),
+                here(&e_txt, marked("New")),
             ],
         );
         second.options.meet = Meet::Replace;
@@ -1281,11 +1278,11 @@ mod tests {
         assert_eq!(
             r.read(&[&a_txt, &b_txt, &c_txt, &d_txt, &e_txt]),
             vec![
-                label("One"),
-                label("Two"),
+                marked("One"),
+                marked("Two"),
                 Marks::default(),
-                label("Mine"),
-                label("New")
+                marked("Mine"),
+                marked("New")
             ]
         );
         // What was followed is the new state: the source is as it is now, and a_txt second look finds nothing.
@@ -1349,7 +1346,7 @@ mod tests {
             new: true,
             takes_name: false,
         };
-        let mut p = plan("C:\\xy\\tag.dat", vec![here(&a, label("天蓝色"))]);
+        let mut p = plan("C:\\xy\\tag.dat", vec![here(&a, marked("天蓝色"))]);
         p.options = with_have(before.clone());
         p.labels = vec![new];
         let report = r.import(&p);
@@ -1391,7 +1388,7 @@ mod tests {
         let old = std::mem::replace(&mut have[0].name, "红色".into());
         have[0].was.push(old);
         let mut second = super::super::import::plan_here(&source, with_have(have.clone())).unwrap();
-        second.items[0].gets = label("天蓝色");
+        second.items[0].gets = marked("天蓝色");
         let red = &second.labels[0];
         assert_eq!(
             (red.name.as_str(), red.to.as_str(), red.new, red.takes_name),

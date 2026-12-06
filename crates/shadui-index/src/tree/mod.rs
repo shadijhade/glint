@@ -226,6 +226,16 @@ pub struct Marked {
     pub comment: Box<str>,
 }
 
+/// A `Marked` from three strings, for the tests.
+#[cfg(test)]
+pub(crate) fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
+    Marked {
+        label: label.into(),
+        tags: tags.into(),
+        comment: comment.into(),
+    }
+}
+
 /// A name search over one volume.
 /// A match's place in a ranked search (`Tree::rank`): lower is better.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

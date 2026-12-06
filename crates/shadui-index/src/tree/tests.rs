@@ -2,6 +2,7 @@
 
 use super::arena::Kids;
 use super::builder::{Builder, parents_first};
+use super::marks_of;
 use super::{
     ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rank, Rec, RecordState,
     Search, Tree, UsageItem, make_ref,
@@ -1724,14 +1725,6 @@ fn found_by_marks(
         .into_iter()
         .map(|(id, by)| (tree.path(id, &mut cache).unwrap(), by))
         .collect()
-}
-
-fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
-    Marked {
-        label: label.into(),
-        tags: tags.into(),
-        comment: comment.into(),
-    }
 }
 
 #[test]

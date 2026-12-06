@@ -128,15 +128,8 @@ fn programs() -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::marks::testing::{fixture, put};
     use std::sync::atomic::{AtomicUsize, Ordering};
-
-    fn fixture(name: &str) -> Vec<u8> {
-        std::fs::read(format!(
-            "{}/../../tests/fixtures/marks/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .unwrap_or_default()
-    }
 
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
@@ -149,13 +142,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
-    }
-
-    fn put(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
-        let p = name.split('/').fold(dir.to_path_buf(), |p, part| p.join(part));
-        let _ = std::fs::create_dir_all(p.parent().unwrap_or(dir));
-        std::fs::write(&p, bytes).unwrap();
-        p
     }
 
     #[test]

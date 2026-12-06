@@ -143,6 +143,20 @@ pub fn with_details(raw: RawEntry, dir: &str) -> FileEntry {
     }
 }
 
+/// A file entry from a name (a trailing `/` makes it a folder), in `C:\x`, for the tests.
+#[cfg(test)]
+pub(crate) fn entry(name: &str) -> FileEntry {
+    let (name, dir) = name.strip_suffix('/').map_or((name, false), |n| (n, true));
+    with_details(
+        RawEntry {
+            name: name.into(),
+            dir,
+            ..RawEntry::default()
+        },
+        "C:\\x",
+    )
+}
+
 /// Where a folder in an archive is: the archive opened like a folder.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InArchive {

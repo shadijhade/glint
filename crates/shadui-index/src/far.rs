@@ -462,7 +462,7 @@ fn drain_busy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tree::{ROOT, RecordState};
+    use crate::tree::{ROOT, RecordState, marks_of};
     use std::os::windows::io::AsRawHandle;
     use std::path::PathBuf;
     use std::sync::Mutex;
@@ -506,14 +506,6 @@ mod tests {
         }
     }
 
-    fn marks(label: &str, tags: &str, comment: &str) -> Marked {
-        Marked {
-            label: label.into(),
-            tags: tags.into(),
-            comment: comment.into(),
-        }
-    }
-
     /// The root of the drive the temp folder is on.
     fn root() -> Handle {
         let temp = std::env::temp_dir().to_string_lossy().into_owned();
@@ -554,7 +546,7 @@ mod tests {
         for item in ["f.txt", "sub"] {
             let p = dir.path(item);
             three(&p);
-            assert_eq!(read(&p), Some(marks("Red", "a\nb", "hello")), "{item}");
+            assert_eq!(read(&p), Some(marks_of("Red", "a\nb", "hello")), "{item}");
         }
     }
 
@@ -654,7 +646,7 @@ mod tests {
             start.elapsed()
         );
         drop(held);
-        assert_eq!(read_ref(&root, reference), Some(marks("Red", "", "")));
+        assert_eq!(read_ref(&root, reference), Some(marks_of("Red", "", "")));
     }
 
     #[test]
@@ -669,7 +661,7 @@ mod tests {
         if dir.streams() {
             std::fs::write(format!("{p}:glint.label"), b"Red").unwrap();
             OPENS.with(|o| o.borrow_mut().clear());
-            assert_eq!(read_ref(&root, reference), Some(marks("Red", "", "")));
+            assert_eq!(read_ref(&root, reference), Some(marks_of("Red", "", "")));
             assert_eq!(OPENS.with(|o| o.borrow().clone()), [FILE_READ_ATTRIBUTES, GENERIC_READ]);
         }
     }
@@ -689,18 +681,18 @@ mod tests {
             if reference == make_ref(30, 1) {
                 Err(Busy)
             } else {
-                Ok(Some(marks("L", "", "")))
+                Ok(Some(marks_of("L", "", "")))
             }
         };
         assert_eq!(drain_busy(&tree, &never, &reader), 1);
         {
             let tree = tree.read().unwrap();
             assert_eq!(tree.far.iter().copied().collect::<Vec<_>>(), [30]);
-            assert_eq!(tree.marked(31), Some(&marks("L", "", "")));
+            assert_eq!(tree.marked(31), Some(&marks_of("L", "", "")));
             assert_eq!(tree.marked(30), None);
         }
         // Next round it is free.
-        let free = |_: u64| Ok(Some(marks("Now", "", "")));
+        let free = |_: u64| Ok(Some(marks_of("Now", "", "")));
         assert_eq!(drain_busy(&tree, &never, &free), 1);
         assert!(tree.read().unwrap().far.is_empty());
         assert_eq!(tree.read().unwrap().marked(30).map(|m| &*m.label), Some("Now"));
@@ -748,7 +740,7 @@ mod tests {
             std::fs::write(format!("{p}:{}{i}", "x".repeat(58)), b"y").unwrap();
         }
         three(&p);
-        assert_eq!(read(&p), Some(marks("Red", "a\nb", "hello")));
+        assert_eq!(read(&p), Some(marks_of("Red", "a\nb", "hello")));
     }
 
     #[test]
@@ -765,7 +757,7 @@ mod tests {
         let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
         assert_eq!(read_ref(&root, reference), None);
         drop(held);
-        assert_eq!(read_ref(&root, reference), Some(marks("Red", "a\nb", "hello")));
+        assert_eq!(read_ref(&root, reference), Some(marks_of("Red", "a\nb", "hello")));
     }
 
     #[test]
@@ -852,12 +844,12 @@ mod tests {
     fn headers_that_lie_end_the_walk_and_what_was_read_before_stands() {
         let own = piece(1, "", 6, b"abcdef");
         let good = [own.clone(), glint("glint.label", b"Red")].concat();
-        assert_eq!(walked(good.clone()), marks("Red", "", ""));
+        assert_eq!(walked(good.clone()), marks_of("Red", "", ""));
         // A name size past the buffer.
         let mut lie = good.clone();
         lie.extend(piece(ALTERNATE_DATA, "", 0, b"")[..16].iter());
         lie.extend(900u32.to_le_bytes());
-        assert_eq!(walked(lie), marks("Red", "", ""));
+        assert_eq!(walked(lie), marks_of("Red", "", ""));
         // A stream size of u64::MAX (as the i64 it is read as, a negative one, and the largest positive one).
         for size in [-1i64, i64::MAX] {
             let lie = [
@@ -866,13 +858,13 @@ mod tests {
                 glint("glint.tags", b"t"),
             ]
             .concat();
-            assert_eq!(walked(lie), marks("Red", "", ""), "{size}");
+            assert_eq!(walked(lie), marks_of("Red", "", ""), "{size}");
         }
         // A glint stream that claims more than there is: what is there stands.
         let lie = piece(ALTERNATE_DATA, ":glint.comment:$DATA", i64::MAX, b"short");
-        assert_eq!(walked([good.clone(), lie].concat()), marks("Red", "", "short"));
+        assert_eq!(walked([good.clone(), lie].concat()), marks_of("Red", "", "short"));
         // A header cut short, and a file with nothing.
-        assert_eq!(walked([good.clone(), vec![4, 0, 0]].concat()), marks("Red", "", ""));
+        assert_eq!(walked([good.clone(), vec![4, 0, 0]].concat()), marks_of("Red", "", ""));
         assert_eq!(walked(Vec::new()), Marked::default());
     }
 
@@ -908,7 +900,7 @@ mod tests {
         odd[16..20].copy_from_slice(&3u32.to_le_bytes());
         odd.splice(20..20, [0x00, 0xd8, 0x41]);
         let bytes = [odd, glint("GLINT.Label", b"Blue")].concat();
-        assert_eq!(walked(bytes), marks("Blue", "", ""));
+        assert_eq!(walked(bytes), marks_of("Blue", "", ""));
         assert_ne!(stream_name(&[0x00, 0xd8, 0x41]), "");
         assert_eq!(walk_listing(&[0xff; 7]), [false; 3]);
         assert_eq!(walk_listing(&[0xff; 64]), [false; 3]);
@@ -1008,7 +1000,7 @@ mod tests {
         let asked = Mutex::new(Vec::new());
         let reader = |reference: u64| {
             asked.lock().unwrap().push(reference);
-            Some(marks("L", "", ""))
+            Some(marks_of("L", "", ""))
         };
         assert_eq!(drain_with(&tree, &never, &reader), 2);
         let mut asked = asked.into_inner().unwrap();
@@ -1016,8 +1008,8 @@ mod tests {
         assert_eq!(asked, [make_ref(30, 1), make_ref(31, 1)]);
         let tree = tree.read().unwrap();
         assert!(tree.far.is_empty());
-        assert_eq!(tree.marked(30), Some(&marks("L", "", "")));
-        assert_eq!(tree.marked(31), Some(&marks("L", "", "")));
+        assert_eq!(tree.marked(30), Some(&marks_of("L", "", "")));
+        assert_eq!(tree.marked(31), Some(&marks_of("L", "", "")));
     }
 
     #[test]
@@ -1034,7 +1026,7 @@ mod tests {
                     ..Default::default()
                 },
             );
-            Some(marks("Read", "", ""))
+            Some(marks_of("Read", "", ""))
         };
         assert_eq!(drain_with(&tree, &never, &reader), 1);
         let tree = tree.read().unwrap();
@@ -1045,20 +1037,20 @@ mod tests {
     #[test]
     fn a_reader_that_answers_none_changes_nothing_and_a_removed_record_gets_nothing() {
         let tree = RwLock::new(far_tree(2));
-        tree.write().unwrap().set_marks(30, marks("Old", "", ""));
+        tree.write().unwrap().set_marks(30, marks_of("Old", "", ""));
         tree.write().unwrap().far.insert(30);
         let reader = |reference: u64| {
             if reference == make_ref(31, 1) {
                 // Gone while it was read.
                 tree.write().unwrap().remove_record(31);
-                Some(marks("Ghost", "", ""))
+                Some(marks_of("Ghost", "", ""))
             } else {
                 None
             }
         };
         assert_eq!(drain_with(&tree, &never, &reader), 2);
         let tree = tree.read().unwrap();
-        assert_eq!(tree.marked(30), Some(&marks("Old", "", "")));
+        assert_eq!(tree.marked(30), Some(&marks_of("Old", "", "")));
         assert!(tree.far.is_empty());
         assert_eq!(tree.marked(31), None);
     }
@@ -1073,7 +1065,7 @@ mod tests {
                 ..Default::default()
             };
             tree.write().unwrap().set_record(30, &other);
-            Some(marks("Old", "", ""))
+            Some(marks_of("Old", "", ""))
         };
         assert_eq!(drain_with(&tree, &never, &reader), 1);
         assert_eq!(tree.read().unwrap().marked(30), None);
@@ -1085,7 +1077,7 @@ mod tests {
         let reads = std::sync::atomic::AtomicUsize::new(0);
         let reader = |_: u64| {
             reads.fetch_add(1, Ordering::SeqCst);
-            Some(marks("L", "", ""))
+            Some(marks_of("L", "", ""))
         };
         let stop = || reads.load(Ordering::SeqCst) >= 1;
         assert_eq!(drain_with(&tree, &stop, &reader), 3);
@@ -1096,7 +1088,7 @@ mod tests {
     #[test]
     fn one_pass_takes_a_batch_the_next_the_rest_and_none_far_asks_nothing() {
         let tree = RwLock::new(far_tree(u32::try_from(BATCH).unwrap() + 10));
-        let reader = |_: u64| Some(marks("L", "", ""));
+        let reader = |_: u64| Some(marks_of("L", "", ""));
         assert_eq!(drain_with(&tree, &never, &reader), BATCH);
         assert_eq!(drain_with(&tree, &never, &reader), 10);
         let silent = |_: u64| -> Option<Marked> { panic!("nothing is far") };

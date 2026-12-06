@@ -183,6 +183,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
 mod tests {
     use super::*;
     use crate::marks::ledger::Ledger;
+    use crate::marks::testing::{marked, world};
     use crate::marks::{Home, caps};
     use std::path::Path;
     use std::sync::Mutex;
@@ -205,26 +206,10 @@ mod tests {
         Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))))
     }
 
-    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&Path) -> bool + Sync)) -> World<'a> {
-        World {
-            streams,
-            ledger,
-            empty: None,
-            now: 1_000,
-        }
-    }
-
     fn file(dir: &Path, name: &str) -> String {
         let p = dir.join(name);
         std::fs::write(&p, b"hello").unwrap();
         p.to_string_lossy().into_owned()
-    }
-
-    fn marked(name: &str) -> Marks {
-        Marks {
-            label: Some(name.into()),
-            ..Marks::default()
-        }
     }
 
     fn pair(a: &str, b: &str) -> (String, String) {

@@ -538,8 +538,48 @@ pub async fn marks_all() -> Result<Counts, JoinError> {
     .await
 }
 
+/// What the test modules of the marks files share.
+#[cfg(test)]
+mod testing {
+    use super::{Ledger, Marks, World};
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    pub(super) fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&Path) -> bool + Sync)) -> World<'a> {
+        World {
+            streams,
+            ledger,
+            empty: None,
+            now: 1_000,
+        }
+    }
+
+    pub(super) fn marked(name: &str) -> Marks {
+        Marks {
+            label: Some(name.into()),
+            ..Marks::default()
+        }
+    }
+
+    pub(super) fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(format!(
+            "{}/../../tests/fixtures/marks/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default()
+    }
+
+    pub(super) fn put(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
+        let p = name.split('/').fold(dir.to_path_buf(), |p, part| p.join(part));
+        let _ = std::fs::create_dir_all(p.parent().unwrap_or(dir));
+        std::fs::write(&p, bytes).unwrap();
+        p
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::testing::{marked, world};
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
@@ -564,15 +604,6 @@ mod tests {
         Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))))
     }
 
-    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&Path) -> bool + Sync)) -> World<'a> {
-        World {
-            streams,
-            ledger,
-            empty: None,
-            now: 1_000,
-        }
-    }
-
     fn file(dir: &Path, name: &str) -> String {
         let p = dir.join(name);
         std::fs::write(&p, b"hello").unwrap();
@@ -581,13 +612,6 @@ mod tests {
 
     fn label(name: &str) -> Change {
         Change::Label(Some(name.into()))
-    }
-
-    fn marked(name: &str) -> Marks {
-        Marks {
-            label: Some(name.into()),
-            ..Marks::default()
-        }
     }
 
     fn set(paths: &[&String], change: &Change, w: &World) -> Vec<Outcome> {
