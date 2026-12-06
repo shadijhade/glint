@@ -24,7 +24,7 @@ impl FileList {
             .0
             .borrow()
             .last_item_size
-            .map_or(rems(25.).to_pixels(window.rem_size()), |size| size.item.height);
+            .map_or_else(|| rems(25.).to_pixels(window.rem_size()), |size| size.item.height);
         let row = ROW_HEIGHT.to_pixels(window.rem_size());
         saturating_usize((f32::from(viewport) / f32::from(row)).floor())
             .saturating_sub(1)

@@ -1472,7 +1472,7 @@ impl FileGrid {
                         cx.stop_propagation();
                     }
                 });
-                let pinched = view.clone();
+                let pinched = view;
                 window.on_mouse_event(move |event: &PinchEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
                         pinched.update(cx, |this, cx| this.pinched(event, cx)).ok();

@@ -968,7 +968,7 @@ impl DataTree {
         let selected = Some(&row.id) == self.selected.as_ref();
         let indent = 1.5 + glint_model::num::nearest_f32(row.depth) * 4.;
         let id = row.id.clone();
-        let click_id = id.clone();
+        let click_id = id;
         let base = row_start()
             .id(("json-row", index))
             .role(Role::TreeItem)
@@ -1175,7 +1175,6 @@ impl Render for DataTree {
             let rows = self.rows.clone();
             let count = rows.len();
             let tokens = t.clone();
-            let mono = mono.clone();
             let height = self.height.clone();
             let measure = canvas(move |bounds, _, _| height.set(bounds.size.height), |_, (), _, _| {})
                 .absolute()

@@ -568,11 +568,8 @@ impl QuickSearch {
         let t = theme::tokens(cx).clone();
         let words = words_of(&self.query);
         let active = self.active_row();
-        let entries: Vec<(usize, FileEntry)> = range
+        range
             .filter_map(|row| Some((row, self.shown_entries().get(row)?.clone())))
-            .collect();
-        entries
-            .into_iter()
             .map(|(row, entry)| Self::row(row, &entry, row == active, &words, &t, cx))
             .collect()
     }

@@ -292,7 +292,7 @@ impl CompareDialog {
 
     /// The names of both files, over the pictures and the bytes (the text view has its own).
     fn names(&self, t: &theme::Tokens) -> impl IntoElement {
-        let (a, b) = self.sides();
+        let sides: [Side; 2] = self.sides().into();
         row()
             .id("compare-names")
             .w_full()
@@ -301,7 +301,7 @@ impl CompareDialog {
             .border_color(t.border)
             .bg(t.chrome.opacity(0.6))
             .text_size(theme::size::XS)
-            .children([a, b].into_iter().enumerate().map(|(n, side)| {
+            .children(sides.into_iter().enumerate().map(|(n, side)| {
                 row()
                     .id(("compare-name", n))
                     .role(Role::Group)

@@ -219,7 +219,7 @@ pub fn named_thread<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Se
 /// When the task that gathers it fails.
 pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinError> {
     use std::fmt::Write;
-    let version = app.package_info().version.clone();
+    let version = app.package_info().version;
     spawn_blocking(move || {
         let kind = if cfg!(debug_assertions) {
             "dev build"

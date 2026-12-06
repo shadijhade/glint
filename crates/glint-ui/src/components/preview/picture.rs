@@ -739,7 +739,7 @@ impl PictureView {
 }
 
 /// What is painted behind the picture: a flat color, or the checkerboard that shows through transparency.
-fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement + use<> {
+fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| match backdrop {
@@ -998,7 +998,7 @@ impl PictureView {
                 .tooltip(hint)
         };
         let dimensions = format!("{} × {}", ready.width, ready.height);
-        let dims: SharedString = t!("{size} px", size = dimensions);
+        let dims = t!("{size} px", size = dimensions);
         let zoom_chip = (self.zoom > 1.).then(|| {
             Button::new("preview-zoom")
                 .custom(

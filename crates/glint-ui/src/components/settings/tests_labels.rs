@@ -408,7 +408,7 @@ fn take_back_puts_the_labels_back_after_the_marks_only_while_they_are_what_the_i
     let _guard = testing::lock();
     // The labels are still what it made (an Arabic name, mirrored by nothing here: only kept whole): back they go.
     let (last, before, made) = an_import_that_renamed_the_first_label("مهم");
-    let (mut visual, _, source) = open_files(cx, Some(last.clone()));
+    let (mut visual, _, source) = open_files(cx, Some(last));
     visual.update(|_, cx| state::update(cx, |s| s.labels = made.clone()));
     settle(&mut visual, |cx| {
         disabled(cx, "settings-button-take-back-import") == Some(false)

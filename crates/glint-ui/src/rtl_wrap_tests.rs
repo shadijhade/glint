@@ -602,7 +602,7 @@ fn an_english_paragraph_wraps_exactly_as_before() {
             .unwrapped
             .iter()
             .find(|glyph| glyph.index >= next_word_end)
-            .map_or(shaped.rows.last().unwrap().right, |glyph| glyph.x);
+            .map_or_else(|| shaped.rows.last().unwrap().right, |glyph| glyph.x);
         assert!(
             end_x - first_x(pair[0].start) > shaped.wrap_width,
             "row {:?} had room for {:?}",

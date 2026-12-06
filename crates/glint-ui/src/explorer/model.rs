@@ -659,7 +659,7 @@ impl Explorer {
             in_order(&chosen)
         };
         let sort = (!find && per_folder)
-            .then(|| own.and_then(|v| v.sort).or(tab.kind.def().sort))
+            .then(|| own.and_then(|v| v.sort).or_else(|| tab.kind.def().sort))
             .flatten()
             .unwrap_or(prefs.list.sort);
         let group = prefs.list.group_by;

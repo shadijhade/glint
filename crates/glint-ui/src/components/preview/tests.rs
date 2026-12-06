@@ -89,6 +89,16 @@ pub(crate) struct Fake {
     pub rect: Cell<Option<Bounds<Pixels>>>,
 }
 
+/// What the fake says of an archive nobody set an answer for.
+fn zip_facts() -> ArchiveFacts {
+    ArchiveFacts {
+        format: "ZIP".into(),
+        packed: 2048,
+        entries: Some(3),
+        unpacked: Some(5000),
+    }
+}
+
 impl Fake {
     pub fn logged(&self) -> Vec<String> {
         self.log.borrow().clone()
@@ -139,12 +149,7 @@ impl Fake {
             archive: {
                 let fake = fake.clone();
                 Rc::new(move |_| {
-                    let answer = fake.archive.borrow().clone().unwrap_or(Ok(ArchiveFacts {
-                        format: "ZIP".into(),
-                        packed: 2048,
-                        entries: Some(3),
-                        unpacked: Some(5000),
-                    }));
+                    let answer = fake.archive.borrow().clone().unwrap_or_else(|| Ok(zip_facts()));
                     Box::pin(async move { answer })
                 })
             },
@@ -191,10 +196,7 @@ impl Fake {
                     Box::pin(async move { Ok(lines) })
                 })
             },
-            reveal: {
-                let fake = fake.clone();
-                Rc::new(move |path| fake.note(format!("reveal {path}")))
-            },
+            reveal: Rc::new(move |path| fake.note(format!("reveal {path}"))),
             unblock: self.unblock(),
             native: self.native(),
         }
@@ -241,10 +243,7 @@ impl Fake {
                 let fake = fake.clone();
                 Rc::new(move |claimant| fake.note(format!("reveal_host {claimant}")))
             },
-            unload: {
-                let fake = fake.clone();
-                Rc::new(move |claimant| fake.note(format!("unload {claimant}")))
-            },
+            unload: Rc::new(move |claimant| fake.note(format!("unload {claimant}"))),
         }
     }
 

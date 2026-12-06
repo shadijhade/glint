@@ -816,7 +816,7 @@ mod tests {
     #[test]
     fn headers_add_up_folder_sizes_and_count_unmeasured_ones_as_nothing() {
         let rows = vec![entry("a/", 1), entry("b/", 1), sized("f.txt", 10)];
-        let sizes: &SizeOf<'_> = &|e| if e.name == "a" { Some(1000) } else { None };
+        let sizes: &SizeOf<'_> = &|e| (e.name == "a").then_some(1000);
         let g = group_rows(&rows, GroupBy::Size, now(), Some(sizes));
         let summary: Vec<(&str, usize, u64)> = g.headers.iter().map(|h| (h.label.as_str(), h.count, h.size)).collect();
         // "b" has no size yet, so it stays under Folders and adds 0; "a" (1000 bytes) is Tiny, like the file.

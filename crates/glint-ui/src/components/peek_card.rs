@@ -306,9 +306,8 @@ impl PeekHost {
         let (facts, known_id) = known(self.explorer.read(cx), &target.path, show_hidden);
         // Nothing known of it: have it read ahead, and the card fills in when it arrives.
         if facts.is_none() && target.read_ahead {
-            let path = target.path.clone();
             self.explorer
-                .update(cx, |explorer, cx| explorer.prefetch_folder(&path, cx));
+                .update(cx, |explorer, cx| explorer.prefetch_folder(&target.path, cx));
         }
         self.arrivals += 1;
         let facts_arrival = u64::from(facts.is_some());

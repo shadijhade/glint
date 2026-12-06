@@ -790,7 +790,7 @@ mod tests {
         fs::write(folder.join("a.txt"), "a").unwrap();
         fs::write(folder.join("bare.txt"), "b").unwrap();
         mark(&folder.join("a.txt"), Some("Red"), &["t"], None);
-        let paths = [folder.clone()];
+        let paths = [folder];
         for (format, name) in [(Format::SevenZ, "o.7z"), (Format::TarZst, "o.tar.zst")] {
             let (bytes, skipped) = compress_as(
                 &paths,
@@ -840,7 +840,7 @@ mod tests {
         for i in 0..10_000i32 {
             fs::write(folder.join(format!("f{i:05}.bin")), [i.to_le_bytes()[0]; 64]).unwrap();
         }
-        let paths = [folder.clone()];
+        let paths = [folder];
         let run = |skip: bool| {
             SKIP_MARKS.store(skip, Ordering::Relaxed);
             let t = Instant::now();

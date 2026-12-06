@@ -228,7 +228,7 @@ impl Explorer {
         let request = InsideRequest {
             id: id.clone(),
             query: words.clone(),
-            path: scope.clone(),
+            path: scope,
             options,
             exclusions: if wider.skip_nothing {
                 Vec::new()

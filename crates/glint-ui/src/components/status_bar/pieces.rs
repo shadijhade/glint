@@ -137,7 +137,7 @@ impl StatusBar {
                 div()
                     .id("status-counts")
                     .role(Role::Status)
-                    .aria_label(text.clone())
+                    .aria_label(text)
                     .test_support()
                     // Words longer than the room beside the island end in an ellipsis.
                     .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())

@@ -856,10 +856,7 @@ fn swap_exchanges_the_sides_and_the_view_buttons_switch_views(cx: &mut TestAppCo
     });
     visual.run_until_parked();
     settle(&mut visual, "the swapped rows", |cx| has(cx, "Compare b.txt and a.txt"));
-    assert_eq!(
-        dialog.read_with(&visual, |d, _| d.sides().0.path.clone()),
-        "C:\\w\\b.txt"
-    );
+    assert_eq!(dialog.read_with(&visual, |d, _| d.sides().0.path), "C:\\w\\b.txt");
     settle(&mut visual, "the rows", |cx| has(cx, "2: 2 | 2: two"));
     // Bytes, then back to text.
     visual.update(|window, cx| {

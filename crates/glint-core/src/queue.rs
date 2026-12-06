@@ -1116,7 +1116,8 @@ pub(crate) fn clear_read_only(path: &Path) {
 
 /// What to do with a name taken: the answer for the rest, or the one asked for now (None: cancelled).
 fn ask(job: &Job, path: &Path) -> Option<Answer> {
-    if let Some(always) = *job.always.lock().unwrap_or_else(PoisonError::into_inner) {
+    let always = *job.always.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(always) = always {
         return Some(always);
     }
     *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = None;
@@ -1130,7 +1131,8 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
         if job.stop() {
             return None;
         }
-        if let Some(answer) = *job.answer.lock().unwrap_or_else(PoisonError::into_inner) {
+        let answer = *job.answer.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(answer) = answer {
             drop(woken);
             job.set(|v| {
                 v.state = JobState::Copying;

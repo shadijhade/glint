@@ -121,7 +121,8 @@ impl Backend for Fake {
 
     fn index_disable(&self) -> Fut<IndexInfo, CallError> {
         self.said("index_disable");
-        if let Some(error) = lock(&self.fail_disable).take() {
+        let failure = lock(&self.fail_disable).take();
+        if let Some(error) = failure {
             return ready(Err(error));
         }
         let mut index = lock(&self.index);

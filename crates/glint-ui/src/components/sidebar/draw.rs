@@ -475,7 +475,7 @@ impl Sidebar {
             .tooltip(tip)
             .child(self.glyph_art(&p.glyph, theme::rem_size(cx) * 1.125, t, cx))
             .child(text);
-        let button = Self::hop(button, ix, label.clone(), cx);
+        let button = Self::hop(button, ix, label, cx);
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
         if let Some(opens) = p.tree {
@@ -664,7 +664,7 @@ impl Sidebar {
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_search(ix, cx)))
                     .child(icon(IconName::X).size_3p5()),
             );
-        let button = Self::hop(button, ix, query.clone(), cx);
+        let button = Self::hop(button, ix, query, cx);
         div()
             .group("row")
             .relative()

@@ -292,7 +292,7 @@ fn date_taken_is_when_a_photo_says_else_the_date_modified() {
         key: SortKey::Taken,
         desc: false,
     };
-    let five = |e: &FileEntry| if e.name == "a.jpg" { Some(5) } else { None };
+    let five = |e: &FileEntry| (e.name == "a.jpg").then_some(5);
     let by = sort_entries(shots.to_vec(), taken, true, false, None, Some(&five), None);
     assert_eq!(names(&by), "a.jpg,b.jpg,c.txt");
     let desc = Sort {

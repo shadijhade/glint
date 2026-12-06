@@ -1128,7 +1128,7 @@ fn ctrl_shift_r_renames_the_items_selected_when_several_are_and_the_folders_othe
     h.run(cx, |e, cx| e.toggle_selected("C:\\a\\two.txt", cx));
     h.run(cx, Explorer::batch_rename);
     let two = vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()];
-    assert_eq!(opened(&h), [folder.clone(), folder.clone(), two]);
+    assert_eq!(opened(&h), [folder.clone(), folder, two]);
 
     // A search's results aren't a folder: one of them selected gets its rename box, as with F2.
     h.task(cx, |e, cx| e.run_find("one", &Wider::default(), cx));

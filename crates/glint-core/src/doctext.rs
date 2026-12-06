@@ -941,11 +941,11 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::Sender<Docum
     let failed = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
     let next = || loop {
-        match queue
+        let received = queue
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .recv_timeout(Duration::from_millis(100))
-        {
+            .recv_timeout(Duration::from_millis(100));
+        match received {
             Ok(path) => return Some(path),
             Err(RecvTimeoutError::Timeout) if current(run) => {}
             Err(_) => return None,

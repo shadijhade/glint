@@ -141,7 +141,7 @@ pub fn entry_order<'a, 'f: 'a>(
     size_of: Option<&'a SizeOf<'a>>,
     taken_of: Option<&'a TakenOf<'a>>,
     facts_of: Option<&'a FactsOf<'f>>,
-) -> impl Fn(&FileEntry, &FileEntry) -> Ordering + use<'a, 'f> {
+) -> impl Fn(&FileEntry, &FileEntry) -> Ordering {
     let reads = Reads {
         size_of,
         taken_of,
@@ -188,7 +188,7 @@ pub fn entry_order_by<'a, 'f: 'a, T, E, N>(
     reads: Reads<'a, 'f>,
     entry: E,
     name_order: N,
-) -> impl Fn(&T, &T) -> Ordering + use<'a, 'f, T, E, N>
+) -> impl Fn(&T, &T) -> Ordering
 where
     E: Fn(&T) -> &FileEntry + 'a,
     N: Fn(&T, &T) -> Ordering + 'a,
@@ -213,7 +213,7 @@ where
             return Some(found.clone());
         }
         let own = (m.of)(e);
-        let shown = shown(m.labels, own.unwrap_or(&Marks::default()));
+        let shown = own.map_or_else(|| shown(m.labels, &Marks::default()), |own| shown(m.labels, own));
         let text = match sort.key {
             SortKey::Label => shown.label,
             SortKey::Tags => (!shown.tags.is_empty()).then(|| shown.tags.join(", ")),

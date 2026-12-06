@@ -1181,7 +1181,7 @@ impl FileList {
             where_of: view
                 .source
                 .located()
-                .then(|| Box::new(layout::relative_to(&view.scope)) as WhereOf),
+                .then(|| -> WhereOf { Box::new(layout::relative_to(&view.scope)) }),
             max_size: self.shown.max_size,
             sizes: view.sizes.clone(),
             diffs: view.diffs.as_ref().map(|diffs| diffs.comparison.clone()),
@@ -1243,7 +1243,6 @@ impl FileList {
                 let width = f32::from(bounds.size.width);
                 if (measured.get() - width).abs() > 0.5 {
                     measured.set(width);
-                    let this = this.clone();
                     window.on_next_frame(move |_, cx| {
                         this.update(cx, |_, cx| cx.notify()).ok();
                     });

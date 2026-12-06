@@ -414,7 +414,7 @@ fn off_limits(path: &str) -> bool {
 fn folder_key(path: &str) -> String {
     let trimmed = path.trim_end_matches('\\').to_lowercase();
     if trimmed.ends_with(':') {
-        trimmed + "\\"
+        format!("{trimmed}\\")
     } else {
         trimmed
     }
@@ -468,11 +468,11 @@ static RUNS: LazyLock<Mutex<HashMap<String, Run>>> = LazyLock::new(Default::defa
 
 fn start(lane: &str) -> Run {
     let run = Run::default();
-    if let Some(old) = RUNS
+    let old = RUNS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(lane.to_string(), run.clone())
-    {
+        .insert(lane.to_string(), run.clone());
+    if let Some(old) = old {
         old.stop.store(true, Ordering::SeqCst);
         old.child.kill();
     }
@@ -480,7 +480,8 @@ fn start(lane: &str) -> Run {
 }
 
 pub fn cancel_cleanup(lane: &str) {
-    if let Some(run) = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(lane) {
+    let run = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(lane);
+    if let Some(run) = run {
         run.stop.store(true, Ordering::SeqCst);
         run.child.kill();
     }

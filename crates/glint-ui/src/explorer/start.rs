@@ -171,7 +171,10 @@ impl Explorer {
     /// attempt starts at once, so a navigation the caller starts right after wins over it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
-        let path = self.tabs.get(&id).map_or(THIS_PC.to_string(), |t| t.path.clone());
+        let path = self
+            .tabs
+            .get(&id)
+            .map_or_else(|| THIS_PC.to_string(), |t| t.path.clone());
         let home = self.home_folder().to_string();
         let first = (path != THIS_PC).then(|| self.begin_walk(id, path.clone(), silently(id), cx));
         cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, path, home, first).await)

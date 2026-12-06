@@ -649,7 +649,7 @@ impl Notches {
         if !delta.is_finite() || delta <= -0.95 {
             return 0.;
         }
-        (1. + delta).ln() / PINCH_NOTCH.ln() * NOTCH
+        delta.ln_1p() / PINCH_NOTCH.ln() * NOTCH
     }
 
     /// Adds a movement at `now` and takes the whole notches out of the count.

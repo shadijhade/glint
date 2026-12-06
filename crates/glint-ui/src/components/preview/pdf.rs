@@ -619,7 +619,7 @@ pub fn zoom_in(zoom: f32) -> f32 {
         .iter()
         .copied()
         .find(|&s| s > zoom * 1.01)
-        .unwrap_or(MAX_ZOOM.max(zoom))
+        .unwrap_or_else(|| MAX_ZOOM.max(zoom))
 }
 
 /// The next zoom step below `zoom`.
@@ -629,7 +629,7 @@ pub fn zoom_out(zoom: f32) -> f32 {
         .rev()
         .copied()
         .find(|&s| s < zoom / 1.01)
-        .unwrap_or(zoom.min(ZOOM_STEPS[0]))
+        .unwrap_or_else(|| zoom.min(ZOOM_STEPS[0]))
 }
 
 /// The pixels to draw a page that is `width` by `height` on screen: times the window's `scale`, and cut down (the
@@ -801,7 +801,7 @@ pub struct PdfView {
 impl PdfView {
     /// The pages of the PDF `entry`, drawn by Windows. Opening starts at once, off the UI thread.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let extract = is_archived(&entry).then(|| sources(cx).extract.clone());
+        let extract = is_archived(&entry).then(|| sources(cx).extract);
         Self::with_engine(entry, Arc::new(WindowsPdf), Arc::new(CoreText), extract, window, cx)
     }
 
@@ -1432,14 +1432,14 @@ impl PdfView {
                 .iter()
                 .copied()
                 .find(|&p| p > here)
-                .or(self.matches.first().copied())
+                .or_else(|| self.matches.first().copied())
         } else {
             self.matches
                 .iter()
                 .rev()
                 .copied()
                 .find(|&p| p < here)
-                .or(self.matches.last().copied())
+                .or_else(|| self.matches.last().copied())
         };
         if let Some(page) = target {
             self.go_to_page(page + 1, cx);

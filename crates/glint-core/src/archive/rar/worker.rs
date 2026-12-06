@@ -118,7 +118,7 @@ pub(super) fn data(out: &mut dyn Write, bytes: &[u8]) -> io::Result<()> {
 /// When `out` can't be written to, or `bytes` is longer than a frame's length can say.
 fn frame(out: &mut dyn Write, kind: u8, bytes: &[u8]) -> io::Result<()> {
     out.write_all(&[kind])?;
-    let len = u32::try_from(bytes.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
+    let len = u32::try_from(bytes.len()).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     out.write_all(&len.to_le_bytes())?;
     out.write_all(bytes)
 }

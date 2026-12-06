@@ -394,11 +394,12 @@ mod tests {
         mark(&w, &file(&root, "beside.txt"), marks("Red", &[], None));
         let gone = root.join("gone.txt").to_string_lossy().into_owned();
         l.lock().unwrap().put(&gone, &marks("Blue", &[], None), Why::Away, 1);
-        let mut want = vec!["beside.txt", "gone.txt"];
-        if caps::has_streams(&root) {
+        let want = if caps::has_streams(&root) {
             streams::write(Path::new(&file(&root, "streamed.txt")), &marks("Red", &["s"], None)).unwrap();
-            want = vec!["beside.txt", "gone.txt", "streamed.txt"];
-        }
+            vec!["beside.txt", "gone.txt", "streamed.txt"]
+        } else {
+            vec!["beside.txt", "gone.txt"]
+        };
         assert!(root.join(BESIDE_NAME).exists());
         let to = root.join("e.jsonl");
         assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(want.len() as u64));

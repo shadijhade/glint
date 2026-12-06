@@ -109,8 +109,8 @@ impl ScrollAhead {
             return;
         }
         // Nothing on screen has a thumbnail (folders, plain documents): the folder is not one to prefetch for.
-        let on_screen = (first * cols)..(end * cols).min(len);
-        if !on_screen.clone().any(|i| rows.get(i).is_some_and(is_eligible)) {
+        let mut on_screen = (first * cols)..(end * cols).min(len);
+        if !on_screen.any(|i| rows.get(i).is_some_and(is_eligible)) {
             return;
         }
         let ahead = (from * cols)..(to * cols).min(len);

@@ -319,7 +319,7 @@ impl GalleryMonths {
                         let name = month_name(month.index);
                         let count = format_count(month.count);
                         // "January 2026": the name alone repeats every year, and a name shown twice must be told apart.
-                        let label = t!("{month} {year}", month = name.clone(), year = month.year.to_string());
+                        let label = t!("{month} {year}", month = name, year = month.year.to_string());
                         let (accent, foreground, muted) = (t.accent, t.foreground, t.muted_foreground);
                         let marked = here == Some(at);
                         let handle = self.focus.get(at)?.clone();

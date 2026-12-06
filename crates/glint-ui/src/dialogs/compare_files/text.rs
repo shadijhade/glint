@@ -764,7 +764,7 @@ impl TextPane {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(t.foreground)
                             .tooltip({
-                                let path = SharedString::from(side.path.clone());
+                                let path = SharedString::from(side.path);
                                 move |window, cx| tooltip(path.clone(), window, cx)
                             })
                             .child(isolate(name)),

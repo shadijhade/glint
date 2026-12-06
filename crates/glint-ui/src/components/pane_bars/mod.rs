@@ -420,7 +420,7 @@ impl PaneBars {
         let mut words = div()
             .id(("pane-search-text", self.pane))
             .role(Role::Group)
-            .aria_label(SharedString::from(plain.clone()))
+            .aria_label(SharedString::from(plain))
             .test_support()
             .min_w_0()
             .truncate()

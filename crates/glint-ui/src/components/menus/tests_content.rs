@@ -391,7 +391,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         Some(Run::Do(Task::GroupBy(glint_model::groups::GroupBy::Kind)))
     );
     // The grid adds its tile sizes.
-    let mut grid = c.clone();
+    let mut grid = c;
     if let Some(v) = &mut grid.view {
         v.look.view = glint_model::store::ViewMode::Grid;
     }

@@ -183,11 +183,8 @@ impl FileList {
             }
             // Nothing listed yet: the thin bar at the top says a folder is being read.
             LoadState::Idle | LoadState::Loading | LoadState::NoAccess(_) | LoadState::Ready(_) => {
-                if view.listing.loading || matches!(view.load, LoadState::Loading) {
-                    Some(Self::busy(t, t!("Loading…"), "file-list-loading", cx))
-                } else {
-                    None
-                }
+                (view.listing.loading || matches!(view.load, LoadState::Loading))
+                    .then(|| Self::busy(t, t!("Loading…"), "file-list-loading", cx))
             }
         }
     }
@@ -425,7 +422,6 @@ impl FileList {
                 }))
         };
         let properties = {
-            let path = path.clone();
             Button::new("file-list-properties")
                 .outline()
                 .small()

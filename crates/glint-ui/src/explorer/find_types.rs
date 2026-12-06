@@ -149,7 +149,7 @@ impl SearchIndex {
             return false;
         }
         // The drive letter and its colon.
-        let drive: String = path.chars().take(2).collect::<String>().to_uppercase();
+        let drive = path.chars().take(2).collect::<String>().to_uppercase();
         self.ready.contains(&drive)
     }
 

@@ -691,7 +691,7 @@ impl AddressBar {
                         return;
                     }
                     let (dx, dy) = (event.position.x - from.x, event.position.y - from.y);
-                    if (f32::from(dx).powi(2) + f32::from(dy).powi(2)).sqrt() < DRAG_THRESHOLD || path != move_path {
+                    if f32::from(dx).hypot(f32::from(dy)) < DRAG_THRESHOLD || path != move_path {
                         return;
                     }
                     this.crumb_press = None;

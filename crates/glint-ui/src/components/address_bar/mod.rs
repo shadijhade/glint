@@ -190,7 +190,7 @@ impl Seen {
 
     fn of(explorer: &Explorer) -> Seen {
         let tab = explorer.active_tab();
-        let path = tab.map_or(THIS_PC.to_string(), |t| t.path.clone());
+        let path = tab.map_or_else(|| THIS_PC.to_string(), |t| t.path.clone());
         let archive = tab.and_then(|t| t.archive());
         let is_archive = |crumb: &str| archive.is_some_and(|a| same_path(crumb, &a.path) || same_path(crumb, &a.outer));
         let drives = explorer.drives().clone();

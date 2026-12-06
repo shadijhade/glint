@@ -219,7 +219,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             feed.missing = Some(
                 Path::new(&name)
                     .file_name()
-                    .map_or(name.clone(), |n| n.to_string_lossy().into_owned()),
+                    .map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned()),
             );
             -1
         }

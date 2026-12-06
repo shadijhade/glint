@@ -52,7 +52,7 @@ pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
     let on = if day_word {
         when.clone()
     } else {
-        t!("on {when}", when = when.clone()).to_string()
+        t!("on {when}", when = when).to_string()
     };
     Some(if then == WAS_NOT_THERE {
         t!("New since {when}", when = when).to_string()

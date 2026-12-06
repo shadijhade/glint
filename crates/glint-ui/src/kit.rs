@@ -19,7 +19,7 @@
 //! RTL-fixed GPUI itself; [`isolate`] wraps a string whose first letter is right to left so DirectWrite
 //! orders it as its own right-to-left paragraph (file names mixed into English sentences).
 //!
-//! [`space`]`(n)` is `n` × 0.25 rem, Tailwind's unit (`space(3.)` is `gap-3`).
+//! [`space`] turns `n` into `n` × 0.25 rem, Tailwind's unit (`space(3.)` is `gap-3`).
 //! [`icon`] is a Lucide icon at the text size; icons that point (back, forward) mirror with [`back_icon`]
 //! and [`forward_icon`].
 

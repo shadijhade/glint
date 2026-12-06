@@ -1112,7 +1112,7 @@ fn slider(
     .absolute()
     .size_full();
     let at = glint_model::num::nearest_f32(at);
-    let fill_color = fill_color.unwrap_or(t.foreground.opacity(0.7));
+    let fill_color = fill_color.unwrap_or_else(|| t.foreground.opacity(0.7));
     let filled = div()
         .absolute()
         .top(space(2.25))

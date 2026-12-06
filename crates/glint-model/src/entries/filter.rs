@@ -375,18 +375,10 @@ fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64)
         }));
     }
     if key.starts_with("file") {
-        return if value.is_empty() {
-            Some(Box::new(|e| !e.dir))
-        } else {
-            None
-        };
+        return value.is_empty().then(|| -> EntryTest<'a> { Box::new(|e| !e.dir) });
     }
     if key.starts_with("folder") {
-        return if value.is_empty() {
-            Some(Box::new(|e| e.dir))
-        } else {
-            None
-        };
+        return value.is_empty().then(|| -> EntryTest<'a> { Box::new(|e| e.dir) });
     }
     let nothing = || -> Option<EntryTest<'a>> { Some(Box::new(|_| false)) };
     let Some((op, amount)) = split_op(value) else {
@@ -592,10 +584,13 @@ mod tests {
                         "seconds" => range(f[2], seconds),
                         other => panic!("{at}: number {other}"),
                     };
-                    let got = got.map_or("none".to_string(), |r| {
-                        let show = |n: Option<f64>| n.map_or("-".to_string(), |n| format!("{n}"));
-                        format!("{}..{}", show(r.min), show(r.max))
-                    });
+                    let got = got.map_or_else(
+                        || "none".to_string(),
+                        |r| {
+                            let show = |n: Option<f64>| n.map_or_else(|| "-".to_string(), |n| format!("{n}"));
+                            format!("{}..{}", show(r.min), show(r.max))
+                        },
+                    );
                     assert_eq!(got, f[3], "{at}");
                 }
                 "holds" => {

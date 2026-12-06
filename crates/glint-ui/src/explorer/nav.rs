@@ -612,7 +612,7 @@ impl Explorer {
         let mut selection = super::tab::Selection {
             paths: std::sync::Arc::new(selected.iter().map(String::as_str).collect()),
             anchor: focus.clone(),
-            focus: focus.clone(),
+            focus,
         };
         // A place brought back shows its search's results, if they were kept (else the search runs again once it is
         // back), and what was selected there, as far as it is still there.
@@ -761,11 +761,12 @@ impl Explorer {
     fn remember_arrival(&mut self, id: TabId, path: &str, cx: &mut Context<Self>) {
         // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
         // saved state into the app's and wakes everything that shows it.
-        let mut remembered = false;
-        if id == self.active_tab_id() {
+        let mut remembered = if id == self.active_tab_id() {
             self.editing_address = false;
-            remembered = self.memory.set_last_folder(path);
-        }
+            self.memory.set_last_folder(path)
+        } else {
+            false
+        };
         self.sync_watches();
         if is_folder_path(path) {
             self.memory.record_visit(path, glint_model::format::now_ms());

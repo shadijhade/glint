@@ -150,7 +150,7 @@ pub fn ask_delete(window: &mut Window, cx: &mut App, id: String) {
     crate::dialogs::confirm(
         window,
         cx,
-        t!("Delete workspace “{name}”?", name = name.clone()),
+        t!("Delete workspace “{name}”?", name = name),
         t!("Its tabs and layout are forgotten. The folders and the tabs on screen are not touched."),
         t!("Delete"),
         true,

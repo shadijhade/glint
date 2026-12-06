@@ -97,7 +97,7 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<Single
 
     let stop = AtomicBool::new(false);
     let sums = checksums::digest(file, SumsWant::of(algo), None, &stop).ok_or(Error::ReadFile)?;
-    let actual = sums.get(algo).ok_or(Error::NoDigest(algo_label(algo)))?;
+    let actual = sums.get(algo).ok_or_else(|| Error::NoDigest(algo_label(algo)))?;
     let name = file
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

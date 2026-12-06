@@ -394,7 +394,7 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         return Err(Failure::TooManyEntries(files.len()));
     }
     let media = read_media(&mut package)?;
-    let folder = path.parent().unwrap_or(Path::new(""));
+    let folder = path.parent().unwrap_or_else(|| Path::new(""));
     let (cabinets, by_name) = read_cabinets(&mut package, &media, folder, max_entries);
     let layout = Layout {
         folder,

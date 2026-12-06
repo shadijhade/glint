@@ -186,7 +186,8 @@ static H264: Mutex<Option<String>> = Mutex::new(None);
 ///
 /// When FFmpeg isn't installed or can't be started to list its encoders.
 fn h264_encoder() -> Result<String, Error> {
-    if let Some(known) = H264.lock().unwrap_or_else(PoisonError::into_inner).clone() {
+    let known = H264.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if let Some(known) = known {
         return Ok(known);
     }
     let mut list = ffmpeg()?;

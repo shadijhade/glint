@@ -796,7 +796,7 @@ fn real_folders(name: &str) -> (std::path::PathBuf, String, String) {
     other.set_modified(time).expect("a date set");
     std::fs::write(left.join("sub").join("inner").join("new.txt"), "new").expect("a temp file");
     let text = |p: &std::path::Path| p.to_string_lossy().to_string();
-    (root.clone(), text(&left), text(&right))
+    (root, text(&left), text(&right))
 }
 
 /// Milliseconds since 1970 of a file on the real disk.

@@ -1146,7 +1146,7 @@ mod tests {
         };
         let (rule, doubt) = synthesize_with_doubt(std::slice::from_ref(&example), &inputs).expect("a rule");
         // The same rule `synthesize` gives.
-        assert_eq!(Some(rule.clone()), synthesize(std::slice::from_ref(&example), &inputs));
+        assert_eq!(Some(rule), synthesize(std::slice::from_ref(&example), &inputs));
         // The second token counted from the start or the last counted from the end: the same for names with two
         // words, different for the one with three.
         assert_eq!(doubt, vec![false, false, true]);

@@ -635,7 +635,7 @@ impl PaneHead {
             .is_some_and(|(_, at)| at.elapsed() < lenses::HISTORY_KEPT);
         if is_folder && !known && self.history_asked.insert(path.clone()) {
             let history = self.probes.history.clone();
-            let key = path.clone();
+            let key = path;
             cx.spawn(async move |this, cx| {
                 let folder = key.clone();
                 let has = cx.background_spawn(async move { history(folder) }).await;

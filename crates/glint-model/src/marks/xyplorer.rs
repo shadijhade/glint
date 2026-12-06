@@ -665,7 +665,7 @@ mod tests {
     fn definitions_without_data_have_no_items_and_utf8_copies_read_the_same() {
         let f = read(b"XYplorer File Tags v5\n\nExtra Tags:\nA|0|0|0|||||\n\nStorage: 0\n").unwrap();
         assert_eq!((f.extras.len(), f.items.len()), (1, 0));
-        let text: String = decode(fixture!("v5-storage0-bom-crlf.dat"));
+        let text = decode(fixture!("v5-storage0-bom-crlf.dat"));
         let mut with_bom = vec![0xEF, 0xBB, 0xBF];
         with_bom.extend(text.as_bytes());
         assert_eq!(read(&with_bom).unwrap(), first());
@@ -674,7 +674,7 @@ mod tests {
 
     #[test]
     fn ten_thousand_lines_read_quickly() {
-        let text: String = decode(fixture!("v5-storage0-bom-crlf.dat"));
+        let text = decode(fixture!("v5-storage0-bom-crlf.dat"));
         let (head, data) = text.split_once("Data:\r\n").unwrap();
         let lines: Vec<&str> = data.lines().collect();
         let mut big = format!("{head}Data:\r\n");

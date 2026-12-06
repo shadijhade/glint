@@ -565,7 +565,7 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
     let busy = model.busy(id).cloned();
     let controls: Vec<AnyElement> = if let Some(fetch) = &busy {
         let tools = tools.clone();
-        let stop_id = tool_id.clone();
+        let stop_id = tool_id;
         vec![
             // Held to a width of its own: a long line used to take the whole card and squeeze what the card
             // says into a column one letter wide.

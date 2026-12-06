@@ -645,7 +645,7 @@ impl AddressBar {
         let Some(flyout) = self.flyout.as_ref() else {
             return Vec::new();
         };
-        let rows: Vec<(usize, usize, Suggestion, bool, bool)> = range
+        range
             .filter_map(|pos| {
                 let index = *flyout.shown.get(pos)?;
                 let item = flyout.items.get(index)?;
@@ -655,8 +655,6 @@ impl AddressBar {
                     .is_some_and(|child| same_path(&item.path, child));
                 Some((pos, index, item.clone(), active, flyout.cursor == Some(pos)))
             })
-            .collect();
-        rows.into_iter()
             .map(|(pos, index, item, active, on_it)| {
                 let name = suggestion_name(&item);
                 let middle = item.path.clone();

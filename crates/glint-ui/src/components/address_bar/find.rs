@@ -200,7 +200,7 @@ impl AddressBar {
         // Kept among the recent searches the empty box offers (when Settings keep them).
         if !filter.trim().is_empty() {
             // As it was typed: that is how its writer knows it.
-            let (query, folder) = (filter.clone(), self.seen.path.clone());
+            let (query, folder) = (filter, self.seen.path.clone());
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
@@ -734,7 +734,7 @@ impl AddressBar {
                 .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
                     let place = glint_model::paths::base_name(&folder).to_string();
                     let (run_query, run_folder) = (query.clone(), folder.clone());
-                    let (forget_query, forget_folder) = (query.clone(), folder.clone());
+                    let (forget_query, forget_folder) = (query.clone(), folder);
                     let forget_label = t!("Remove {query} from the recent searches", query = query);
                     let current = current_hint == Some(i);
                     let recent_group = SharedString::from(format!("address-recent-group-{i}"));

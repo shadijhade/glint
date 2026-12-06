@@ -51,7 +51,7 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     // which a float divides exactly, so integers give the same answers without rounding errors.
     let held = nearest_f64(bytes);
     // Only the largest sizes round up to 2^64, which a `u64` can't hold.
-    let whole = u128::from(saturating_u64(held)) + u128::from(held >= 18_446_744_073_709_551_616.0);
+    let whole = u128::from(saturating_u64(held)) + u128::from(held >= nearest_f64(u64::MAX));
     let mut unit = 1;
     let mut shift = 10;
     while unit < UNITS.len() - 1 && whole >> (shift + 10) != 0 {

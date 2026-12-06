@@ -319,7 +319,7 @@ impl Explorer {
         } else {
             first_name
                 .rsplit_once('.')
-                .map_or(first_name.clone(), |(stem, _)| stem.to_string())
+                .map_or_else(|| first_name.clone(), |(stem, _)| stem.to_string())
         };
         let name = format!("{stem}.{}", format.ext());
         let subject = if paths.len() == 1 {

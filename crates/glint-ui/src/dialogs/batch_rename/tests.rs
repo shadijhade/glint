@@ -492,7 +492,8 @@ impl Fake {
         let (details, asked, gate) = (self.details.clone(), self.details_asked.clone(), self.gate.clone());
         Source {
             rename: Arc::new(move |pairs| {
-                let answer = match fail.lock().unwrap().clone() {
+                let failing = fail.lock().unwrap().clone();
+                let answer = match failing {
                     Some(message) => Err(message),
                     None => Ok(BatchRenameResult {
                         renamed: pairs.len(),

@@ -192,7 +192,7 @@ fn folders_sort_by_their_measured_size_and_one_with_none_comes_before_an_empty_o
             desc: false,
         },
         show_hidden: true,
-        sizes: Some(sizes.clone()),
+        sizes: Some(sizes),
         ..Default::default()
     };
     assert_eq!(
@@ -339,10 +339,7 @@ fn marks_filters_keep_what_the_marks_say_and_without_marks_they_keep_every_row()
         &["Work", "Red"],
     );
     assert_eq!(kept("tag:work", Some(marks.clone())), ["a.txt", "b.txt"]);
-    assert_eq!(
-        kept("!has:label", Some(marks.clone())),
-        ["dir", "a.txt", "d.txt", "report.txt"]
-    );
+    assert_eq!(kept("!has:label", Some(marks)), ["dir", "a.txt", "d.txt", "report.txt"]);
     let with_report = marked_with(&[("a.txt", None, &["work"]), ("report.txt", None, &["work"])], &[]);
     assert_eq!(kept("report tag:work", Some(with_report)), ["report.txt"]);
     assert_eq!(kept("tag:work", None).len(), entries.len(), "left to the search");

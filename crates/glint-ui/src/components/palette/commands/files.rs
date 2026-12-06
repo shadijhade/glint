@@ -68,7 +68,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             t!("Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other encodings)"),
             I::FileCheck,
             Kind::Action,
-            Run::ToUtf8(all.clone()),
+            Run::ToUtf8(all),
         ),
     );
     out
@@ -341,7 +341,7 @@ pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> 
             "cleanup",
             t!("Clean up this folder: build output and package caches"),
             I::BrushCleaning,
-            MenuEvent::Cleanup { folder: folder.clone() },
+            MenuEvent::Cleanup { folder },
         ),
     );
     out

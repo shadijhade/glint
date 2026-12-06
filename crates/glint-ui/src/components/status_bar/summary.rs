@@ -625,7 +625,7 @@ impl Work {
         };
         let read = format_duration(read_ms);
         let shown_in = format_duration(s.shown_in);
-        let shown = t!("shown in {time}", time = shown_in.clone());
+        let shown = t!("shown in {time}", time = shown_in);
         match engine {
             Engine::Archive(_) => {
                 let archive = s.archive.clone().unwrap_or(ArchiveInfo {
@@ -636,17 +636,13 @@ impl Work {
                     read_ms: 0.0,
                 });
                 let lead = if archive.cached {
-                    t!(
-                        "{format} · read in {time} ·",
-                        format = archive.format,
-                        time = read.clone()
-                    )
+                    t!("{format} · read in {time} ·", format = archive.format, time = read)
                 } else {
                     t!(
                         "{format} · {count} items read in {time} ·",
                         format = archive.format,
                         count = format_count(archive.entries),
-                        time = read.clone()
+                        time = read
                     )
                 };
                 let title = if archive.cached {

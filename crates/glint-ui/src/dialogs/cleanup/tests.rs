@@ -105,7 +105,7 @@ fn source(fake: &Arc<Fake>) -> Source {
         scan: Arc::new(move |root, mode, lane| {
             lock(&scan.scans).push((root, mode, lane));
             let answer = lock(&scan.answers).get(&kind_of_mode(mode)).cloned();
-            match answer.unwrap_or(Answer::Found(Scan::default())) {
+            match answer.unwrap_or_else(|| Answer::Found(Scan::default())) {
                 Answer::Found(found) => Box::pin(async move { Ok(found) }),
                 Answer::Fail(reason) => Box::pin(async move { Err(CallError::Failed(reason)) }),
                 Answer::Hold => {
@@ -123,7 +123,8 @@ fn source(fake: &Arc<Fake>) -> Source {
         }),
         cancel: Arc::new(move |_| {
             cancel.cancels.fetch_add(1, Ordering::SeqCst);
-            if let Some(held) = lock(&cancel.held).take() {
+            let held = lock(&cancel.held).take();
+            if let Some(held) = held {
                 let _ = held.try_send(Err(CallError::Cancelled));
             }
         }),

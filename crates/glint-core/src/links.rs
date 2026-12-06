@@ -423,7 +423,7 @@ mod tests {
         std::fs::write(&source, "c").unwrap();
         let dest = dir.join("dest");
         std::fs::create_dir(&dest).unwrap();
-        let report = make_links(&[dir.join("gone.txt"), source.clone()], &dest);
+        let report = make_links(&[dir.join("gone.txt"), source], &dest);
         assert_eq!(report.failed.len(), 1);
         assert_eq!(report.made.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);

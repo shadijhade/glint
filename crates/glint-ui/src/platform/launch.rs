@@ -304,7 +304,7 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
     // SAFETY: `pwstr` is the NUL-terminated string Windows just returned.
     let text = unsafe { pwstr.to_string() }.ok();
     // SAFETY: the buffer came from SHGetKnownFolderPath, which documents CoTaskMemFree for it; not used again.
-    unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(pwstr.0 as _)) };
+    unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(pwstr.0.cast_const().cast())) };
     let folder = text.and_then(|t| fsx::normalize(&t).ok())?;
     Some(Target {
         path: folder,
@@ -853,7 +853,7 @@ fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &
     let data = COPYDATASTRUCT {
         dwData: id,
         cbData: u32::try_from(payload.len()).unwrap_or(u32::MAX),
-        lpData: payload.as_ptr() as *mut _,
+        lpData: payload.as_ptr().cast_mut().cast(),
     };
     let mut answer = 0usize;
     // SAFETY: `data` and `payload` outlive this synchronous call, which only reads them.
@@ -1127,7 +1127,7 @@ mod tests {
         );
         assert_ne!(parse("shell:Downloads").open, []);
         assert_eq!(
-            parse(r"file:///C:/Windows").open,
+            parse("file:///C:/Windows").open,
             [Target {
                 path: r"C:\Windows".into(),
                 select: None

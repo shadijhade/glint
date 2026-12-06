@@ -812,7 +812,7 @@ impl Ease {
             self.shown = Some(n);
             return None;
         };
-        let target = self.going.map_or(self.shown.unwrap_or(n), |(_, to, _)| to);
+        let target = self.going.map_or_else(|| self.shown.unwrap_or(n), |(_, to, _)| to);
         if (target - n).abs() > 0.5 {
             self.going = Some((cur, n, now));
         }

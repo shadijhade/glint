@@ -702,7 +702,7 @@ mod tests {
         );
         // A tag `Red` added to a file with no label is the label Red; a new label replaces the old color.
         let c_txt = file(&dir, "c.txt");
-        let out = work_with(vec![(c_txt.clone(), add("Red"))], &w, &labels);
+        let out = work_with(vec![(c_txt, add("Red"))], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&marked("Red")));
         let d_txt = raw(&dir, "d.txt", tagged(&["Red"]), &w);
         let out = work_with(vec![(d_txt, Change::Label(Some("Blue".into())))], &w, &labels);

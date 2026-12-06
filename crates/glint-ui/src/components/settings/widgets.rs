@@ -185,7 +185,7 @@ pub fn switch_row(
     let on_change: OnChange<bool> = Rc::new(on_change);
     let toggled = on_change.clone();
     let switch_id = id(&["settings-switch", slot]);
-    let switch = Switch::new(switch_id.clone())
+    let switch = Switch::new(switch_id)
         .checked(checked)
         .disabled(disabled)
         .accessibility_label(label.clone())

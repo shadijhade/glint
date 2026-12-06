@@ -18,7 +18,8 @@ impl Slot {
     #[must_use]
     pub fn replace(&self, child: Child) -> u32 {
         let pid = child.id();
-        if let Some(old) = self.lock().replace(child) {
+        let old = self.lock().replace(child);
+        if let Some(old) = old {
             stop(old);
         }
         pid
@@ -26,7 +27,8 @@ impl Slot {
 
     /// Stops the current process, if any.
     pub fn kill(&self) {
-        if let Some(child) = self.lock().take() {
+        let child = self.lock().take();
+        if let Some(child) = child {
             stop(child);
         }
     }

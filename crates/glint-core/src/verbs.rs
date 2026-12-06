@@ -146,7 +146,7 @@ mod imp {
     impl Verbs {
         /// Running the installed exe, or else this one (whose verbs are only ever taken out).
         fn for_app(app: &AppHandle) -> Option<Verbs> {
-            let name = app.package_info().name.clone();
+            let name = app.package_info().name;
             let exe = installed_exe().or_else(|| std::env::current_exe().ok())?;
             Some(Verbs {
                 classes: CLASSES.into(),
@@ -858,7 +858,7 @@ mod imp {
             verbs.set(true, true).unwrap();
             // Turning the menu off turns the default off too.
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::get(&folders, ""), Some(other.clone()));
+            assert_eq!(reg::get(&folders, ""), Some(other));
             assert_eq!(reg::dump(&scratch.0), before);
 
             // Something else took the default since: it stays.

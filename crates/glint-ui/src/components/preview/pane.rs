@@ -776,7 +776,7 @@ fn folder_name(t: &theme::Tokens, name: SharedString) -> impl IntoElement + use<
 }
 
 /// A line of facts on the folder's card.
-fn folder_line(text: String) -> impl IntoElement + use<> {
+fn folder_line(text: String) -> impl IntoElement {
     div()
         .id("preview-folder-line")
         .role(Role::Status)

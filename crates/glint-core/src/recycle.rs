@@ -229,7 +229,7 @@ mod tests {
         let v2 = info(2, 1, noon, r"C:\a.txt");
         assert_eq!(read_info(&v2[..v2.len() - 4]), None);
         assert_eq!(read_info(&info(3, 1, noon, r"C:\a.txt")), None);
-        let mut long = v2.clone();
+        let mut long = v2;
         long[24..28].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(read_info(&long), None);
         assert_eq!(read_info(&info(2, 1, noon, "")), None);

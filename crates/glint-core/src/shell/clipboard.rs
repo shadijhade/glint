@@ -174,7 +174,7 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
 /// A DIB (a BITMAPINFOHEADER, or its V4 or V5 form, then the pixels) as a .bmp file: the file header
 /// before it, which says where the pixels start.
 pub(super) fn dib_to_bmp(dib: &[u8]) -> Vec<u8> {
-    let pixels = 14 + dib_pixels_at(dib).unwrap_or(dib.len().min(40));
+    let pixels = 14 + dib_pixels_at(dib).unwrap_or_else(|| dib.len().min(40));
     let mut bmp = Vec::with_capacity(14 + dib.len());
     bmp.extend(b"BM");
     bmp.extend(u32::try_from(14 + dib.len()).unwrap_or(u32::MAX).to_le_bytes());

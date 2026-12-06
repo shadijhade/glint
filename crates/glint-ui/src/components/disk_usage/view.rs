@@ -214,7 +214,7 @@ impl DiskUsage {
                 let name = t!(group.name);
                 let tip = t!(
                     "{name}: {size} among the {things} shown — hover or click to spotlight on map",
-                    name = name.clone(),
+                    name = name,
                     size = format_size(saturating_u64(*bytes)),
                     things = things.clone()
                 );

@@ -91,7 +91,7 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
             glint_model::num::nearest_f32((i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs()) / 8_388_608.
         }
         (32, [a, b, c, d, ..]) => {
-            glint_model::num::nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2_147_483_648.
+            glint_model::num::nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2f32.powi(31)
         }
         _ => 0.,
     }

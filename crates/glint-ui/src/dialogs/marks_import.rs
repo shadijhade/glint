@@ -676,7 +676,7 @@ impl ImportDialog {
                         .label(t!("New label"))
                         .on_click(cx.listener(move |this, _, _, cx| this.point(from.clone(), as_new.clone(), cx))),
                 );
-                let from = name.clone();
+                let from = name;
                 choices.push(
                     Button::new(("marks-import-choice", ix * (MAX_LABELS + 2) + MAX_LABELS + 1))
                         .ghost()
@@ -1067,7 +1067,7 @@ impl Render for WhatHappened {
         super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
         let items = self.items.clone();
         let total = items.len();
-        let colors = t.clone();
+        let colors = t;
         let list = uniform_list(
             "marks-happened-rows",
             total,

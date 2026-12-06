@@ -203,7 +203,7 @@ pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, PlaceErro
 fn work_of(first: &Path, tag: &str) -> PathBuf {
     first
         .parent()
-        .unwrap_or(Path::new("."))
+        .unwrap_or_else(|| Path::new("."))
         .join(format!(".glint-{tag}-{}", std::process::id()))
 }
 

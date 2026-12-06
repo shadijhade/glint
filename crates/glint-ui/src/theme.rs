@@ -188,7 +188,7 @@ pub mod motion {
 
         #[test]
         fn the_curves_start_at_nothing_end_at_everything_and_front_load() {
-            for curve in [enter as fn(f32) -> f32, glide] {
+            for curve in [enter, glide] {
                 assert!(curve(0.).abs() < 1e-3 && (curve(1.) - 1.).abs() < 1e-3);
                 // Never backwards.
                 let mut last = 0.;

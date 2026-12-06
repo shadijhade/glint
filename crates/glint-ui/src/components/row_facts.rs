@@ -445,15 +445,17 @@ impl RowFacts {
         read: Result<Vec<Marks>, String>,
         cx: &mut Context<Self>,
     ) {
-        let mut changed = self.keep_marks(asked, read);
-        if let Some(store) = asked.first().and_then(|ask| self.stores.get_mut(&ask.folder))
+        let kept = self.keep_marks(asked, read);
+        let finished = if let Some(store) = asked.first().and_then(|ask| self.stores.get_mut(&ask.folder))
             && store.whole_inflight == Some(ticket)
         {
             store.whole_inflight = None;
             store.whole = true;
-            changed = true;
-        }
-        if changed {
+            true
+        } else {
+            false
+        };
+        if kept || finished {
             cx.notify();
         }
     }
@@ -475,7 +477,7 @@ impl RowFacts {
             store.tags_inflight.remove(&ask.path);
             store.trim();
             let shown = store.tags.get(&ask.path).map(|read| &read.marks);
-            changed |= shown.unwrap_or(&Marks::default()) != &marks;
+            changed |= shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
             let epoch = store.epoch;
             store.tags.insert(ask.path.clone(), TagsRead { marks, epoch });
         }

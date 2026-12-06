@@ -118,7 +118,7 @@ proptest! {
     }
 
     #[test]
-    fn a_long_name_is_cut_to_one_windows_can_have(name in r"[a公😀. ]{240,270}") {
+    fn a_long_name_is_cut_to_one_windows_can_have(name in "[a公😀. ]{240,270}") {
         if let Some(name) = clean_name(&name) {
             prop_assert!(is_a_name(&name), "{:?}", name);
         }

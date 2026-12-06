@@ -276,7 +276,7 @@ impl PdfView {
             let n = this.current_page().unwrap_or(1);
             this.go_to_page(n + 1, cx);
         }));
-        let status: SharedString = t!("Page {n} of {count}", n = current, count = count);
+        let status = t!("Page {n} of {count}", n = current, count = count);
         let zoom_out = tool_button("pdf-zoom-out", IconName::ZoomOut, t!("Zoom out"), t!("Zoom out (-)"))
             .on_click(cx.listener(|this, _, _, cx| this.zoom_out(cx)));
         let zoom_in = tool_button("pdf-zoom-in", IconName::ZoomIn, t!("Zoom in"), t!("Zoom in (+)"))

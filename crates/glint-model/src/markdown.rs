@@ -79,8 +79,8 @@ pub fn safe_href(href: &str) -> Option<&str> {
 fn plain(line: &str) -> String {
     static IMAGE: LazyLock<Regex> = LazyLock::new(|| compile(r"!\[[^\]]*\]\([^)]*\)"));
     static LINK: LazyLock<Regex> = LazyLock::new(|| compile(r"\[([^\]]*)\]\([^)]*\)"));
-    static TAG: LazyLock<Regex> = LazyLock::new(|| compile(r"<[^>]*>"));
-    static EMPHASIS: LazyLock<Regex> = LazyLock::new(|| compile(r"[*_`~]+"));
+    static TAG: LazyLock<Regex> = LazyLock::new(|| compile("<[^>]*>"));
+    static EMPHASIS: LazyLock<Regex> = LazyLock::new(|| compile("[*_`~]+"));
     static CLOSING_HASHES: LazyLock<Regex> = LazyLock::new(|| compile(&format!("[{JS_SPACE}]+#+[{JS_SPACE}]*$")));
 
     let s = IMAGE.replace_all(line, "");

@@ -206,8 +206,8 @@ fn gradient(id: &str, lean: f32, from: Hsla, to: Hsla) -> String {
 }
 
 fn folder_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
-    let defs = gradient("b", 0., shade(color, -0.05, 4.), shade(color, -0.13, 8.))
-        + &gradient("f", 0.35, shade(color, 0.17, -6.), shade(color, 0., 2.));
+    let mut defs = gradient("b", 0., shade(color, -0.05, 4.), shade(color, -0.13, 8.));
+    defs.push_str(&gradient("f", 0.35, shade(color, 0.17, -6.), shade(color, 0., 2.)));
     // A known folder's glyph, pressed into the front.
     let mark = mark
         .map(|inside| placed(inside, 16.5, 20.5, 15., 2.3, 0.92))

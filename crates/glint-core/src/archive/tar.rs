@@ -287,7 +287,7 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
         // A symlink: a small file holding where it points.
         b'2' => Entry {
             item: item(false, link.len() as u64, attrs),
-            data: Data::Inline(link.clone().into_bytes().into_boxed_slice()),
+            data: Data::Inline(link.into_bytes().into_boxed_slice()),
             problem: None,
         },
         b'1' => Entry {

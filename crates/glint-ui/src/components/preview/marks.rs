@@ -259,7 +259,7 @@ impl MarksBlock {
             t!("Add a comment")
         };
         self.placeholder = placeholder.clone();
-        let text = facts.comment.clone().unwrap_or_default();
+        let text = facts.comment.unwrap_or_default();
         let typing = self.comment.read(cx).focus_handle(cx).is_focused(window)
             && self.comment.read(cx).value().as_ref() != self.baseline;
         self.comment.update(cx, |comment, cx| {
@@ -1143,7 +1143,7 @@ mod tests {
         let _guard = testing::lock();
         let mut env = pane_setup(cx);
         let rec = Recorder::with(&[], false);
-        let backend: Arc<dyn Backend> = rec.clone();
+        let backend: Arc<dyn Backend> = rec;
         env.visual.update(|window, cx| {
             window.activate_window();
             tags::init_with(cx, backend);
@@ -1187,7 +1187,7 @@ mod tests {
         let _guard = testing::lock();
         let mut env = pane_setup(cx);
         let rec = Recorder::with(&[], false);
-        let backend: Arc<dyn Backend> = rec.clone();
+        let backend: Arc<dyn Backend> = rec;
         env.visual.update(|_, cx| tags::init_with(cx, backend));
         select(&mut env, "notes.txt");
         let view = env.entry_view().expect("one file is shown");

@@ -437,7 +437,7 @@ impl Usage {
                 cx.notify();
                 return;
             }
-            self.show_part_of_known_map(tab, id, path, before.shown.clone(), cx);
+            self.show_part_of_known_map(tab, id, path, before.shown, cx);
         }
         self.runs.insert(tab, run);
         cx.notify();

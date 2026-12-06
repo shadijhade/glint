@@ -206,9 +206,8 @@ impl Tab {
             self.forward.splice(0..0, later);
         } else if let Some(at) = self.forward.iter().position(|v| v.id == id) {
             // Forward: the place left, and what was before the place arrived at, are Back's last.
-            let earlier: Vec<Visit> = self.forward.drain(..=at).collect();
             push_back(&mut self.back, left);
-            for visit in earlier.into_iter().take(at) {
+            for visit in self.forward.drain(..=at).take(at) {
                 push_back(&mut self.back, visit);
             }
         } else {

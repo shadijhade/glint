@@ -419,7 +419,7 @@ fn ui_ready() {
 }
 
 /// Cancels a call into a handler that hangs, so the UI thread comes back.
-fn watchdog(thread: u32) {
+fn watchdog(thread: u32) -> ! {
     glint_core::com::mta();
     loop {
         std::thread::sleep(Duration::from_secs(1));
@@ -543,7 +543,11 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
             let brush = CreateSolidBrush(COLORREF(
                 u32::try_from(GetWindowLongPtrW(hwnd, GWLP_USERDATA)).unwrap_or_default(),
             ));
-            FillRect(HDC(wparam.0 as _), &raw const client, brush);
+            FillRect(
+                HDC(std::ptr::with_exposed_provenance_mut(wparam.0)),
+                &raw const client,
+                brush,
+            );
             let _ = DeleteObject(brush.into());
             return LRESULT(1);
         }
@@ -626,7 +630,7 @@ fn follow() {
     let Some((popup, owner, rect, visible)) = target else {
         return;
     };
-    let at = rect.map_or(RECT::default(), |r| r.on_screen(owner));
+    let at = rect.map_or_else(RECT::default, |r| r.on_screen(owner));
     place_popup(popup, at, visible, false);
 }
 

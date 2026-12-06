@@ -75,7 +75,8 @@ async fn in_lane<T: Send + 'static>(
     work: impl FnOnce(&AtomicBool) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
     let cancel = Arc::new(AtomicBool::new(false));
-    if let Some(previous) = state().stages.insert(lane.clone(), cancel.clone()) {
+    let previous = state().stages.insert(lane.clone(), cancel.clone());
+    if let Some(previous) = previous {
         previous.store(true, Ordering::SeqCst);
     }
     let ours = cancel.clone();

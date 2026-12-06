@@ -98,14 +98,10 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
     // Taken out first: the homes read the ledger last, and a line left in it would be what "has" says.
     let waiting: Vec<(String, Marks)> = {
         let mut l = w.ledger();
-        let there: Vec<String> = l
-            .away_in(folder)
+        l.away_in(folder)
             .into_iter()
             .map(|x| x.name)
             .filter(|p| std::fs::symlink_metadata(p).is_ok())
-            .collect();
-        there
-            .into_iter()
             .filter_map(|p| l.take(&p).map(|line| (p, line.marks)))
             .collect()
     };

@@ -815,7 +815,7 @@ fn only_what_changed_is_put_back_and_a_change_that_changed_nothing_leaves_no_ste
 ) {
     let _guard = testing::lock();
     let fake = MarksFake::with(&[(A, marked(Some("Red"), &[], None))]);
-    let mut rig = rig(cx, fake.clone(), true);
+    let mut rig = rig(cx, fake, true);
     rig.set(&[A, B, C], Change::Label(Some("Red".into())), 1);
     let (step, label) = rig.next().expect("a step");
     assert_eq!(label, "label of 2 items");

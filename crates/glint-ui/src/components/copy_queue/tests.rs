@@ -153,7 +153,7 @@ fn the_taskbar_follows_the_running_jobs() {
     );
     // Finished jobs' bytes don't count; all-paused is yellow.
     assert_eq!(
-        taskbar(&[job(1, JobState::Done), paused.clone()]),
+        taskbar(&[job(1, JobState::Done), paused]),
         (ProgressState::Paused, 400, 1000)
     );
     // Nothing known of the size yet: a marquee.

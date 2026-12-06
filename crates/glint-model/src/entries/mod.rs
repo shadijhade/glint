@@ -247,11 +247,7 @@ pub fn cloud_state(e: &FileEntry) -> Option<CloudState> {
     if e.attrs & attr::PINNED != 0 {
         return Some(CloudState::Kept);
     }
-    if e.attrs & (attr::CLOUD | attr::UNPINNED) != 0 {
-        Some(CloudState::Local)
-    } else {
-        None
-    }
+    (e.attrs & (attr::CLOUD | attr::UNPINNED) != 0).then_some(CloudState::Local)
 }
 
 /// In a cloud-synced folder (OneDrive...): synced, on its way, or kept on this device or only online.

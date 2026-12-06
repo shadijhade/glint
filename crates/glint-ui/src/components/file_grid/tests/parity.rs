@@ -69,7 +69,7 @@ fn tiles_show_their_tags_as_dots_and_ask_for_each_tile_once(cx: &mut TestAppCont
     let _guard = testing::lock();
     let tagged = fake::Tags::with(&[("C:\\x\\b.txt", &["Red", "Work"]), ("C:\\x\\docs", &["Blue"])]);
     let media = fake::Media::with(vec![]);
-    let (backend, source): (Arc<dyn tags::Backend>, Arc<dyn row_facts::MediaSource>) = (tagged.clone(), media.clone());
+    let (backend, source): (Arc<dyn tags::Backend>, Arc<dyn row_facts::MediaSource>) = (tagged.clone(), media);
     cx.update(|cx| {
         tags::init_with(cx, backend);
         row_facts::init_with(cx, source);

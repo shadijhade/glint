@@ -124,7 +124,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Choices<T> {
                 let on_pick = on_pick.clone();
                 let picked = option.value;
                 let label = option.label.clone();
-                let hint = option.hint.clone();
+                let hint = option.hint;
                 Button::new((id, ix))
                     .custom(
                         ButtonCustomVariant::new(cx)

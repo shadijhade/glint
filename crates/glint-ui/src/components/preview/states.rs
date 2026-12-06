@@ -127,7 +127,7 @@ impl Render for Waiting {
         centered(cx)
             .id("preview-waiting")
             .role(Role::Status)
-            .aria_label(what.clone())
+            .aria_label(what)
             .test_support()
             .child(Spinner::new().color(t.primary))
             .children(self.what.clone().map(sentence))

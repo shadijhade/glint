@@ -491,7 +491,7 @@ impl EntryView {
                         .label(choice.label.clone())
                         .selected(active)
                         .accessibility_label(choice.label.clone())
-                        .tooltip(choice.title.clone())
+                        .tooltip(choice.title)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.chosen.update(cx, |chosen, cx| {
                                 chosen.view = view;
@@ -742,7 +742,7 @@ impl EntryView {
             .children(list.into_iter().enumerate().map(|(i, row_)| {
                 let is_place = row_.is_place() && place.is_some();
                 let label = row_.label.clone();
-                let value = row_.value.clone();
+                let value = row_.value;
                 let shown = if is_place {
                     let link = place.map(map_link).unwrap_or_default();
                     Button::new((SharedString::from(format!("{prefix}-place")), i))

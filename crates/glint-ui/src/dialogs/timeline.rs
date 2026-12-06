@@ -779,7 +779,7 @@ impl TimelineDialog {
         let full = format_full_date(item.modified);
         let size = format_size(item.size);
         let (reveal_path, show_path) = (item.path.clone(), item.path.clone());
-        let tip = full.clone();
+        let tip = full;
         row_start()
             .id(("timeline-entry", slot))
             .role(Role::Group)
@@ -1192,7 +1192,7 @@ impl Render for TimelineDialog {
             .child(Spinner::new())
             .child(div().text_color(t.muted_foreground).child(t!(
                 "Scanning modification timestamps across {name}…",
-                name = isolate(name.clone())
+                name = isolate(name)
             )))
             .into_any_element(),
             (State::Failed(reason), _) => Self::failed_message(reason, &t),

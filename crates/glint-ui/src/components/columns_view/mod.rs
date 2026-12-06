@@ -333,13 +333,12 @@ impl ColumnsView {
             )
         };
         let show_hidden = state::settings(cx).show_hidden;
-        let mut changed = false;
+        let mut changed = self.tab_path != path;
 
-        if self.tab_path != path {
+        if changed {
             self.tab_path.clone_from(&path);
             // The columns are other folders now: the middle button's scrolling was for the ones before.
             self.autoscroll = None;
-            changed = true;
         }
         if self.show_hidden != show_hidden {
             self.show_hidden = show_hidden;
@@ -1009,7 +1008,7 @@ impl ColumnsView {
                 if let Some(count) = count {
                     title = format!("{title} ({})", format_count(count));
                 }
-                let header = Self::header("columns-next-header", title, entry.path.clone(), cx).test_support();
+                let header = Self::header("columns-next-header", title, entry.path, cx).test_support();
                 let empty = count == Some(0);
                 let list = self.list(Which::Next, t!("Items in the focused folder"), cx);
                 col()
@@ -1172,7 +1171,7 @@ impl Render for ColumnsView {
                         moved.update(cx, |this, cx| this.pointer_moved(event, window, cx)).ok();
                     }
                 });
-                let (released, pressing) = (view.clone(), tracking.clone());
+                let (released, pressing) = (view.clone(), tracking);
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture && pressing.get() && event.button == MouseButton::Left {
                         released.update(cx, |this, _| this.pointer_released()).ok();

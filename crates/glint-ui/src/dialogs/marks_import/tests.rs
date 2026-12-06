@@ -877,10 +877,7 @@ fn an_import_that_changed_no_label_makes_a_marks_step_as_before_and_one_that_cha
     let step = undo_step(&report, labels.clone(), labels.clone());
     assert_eq!(
         step,
-        Some((
-            "import of 1 item".to_string(),
-            UndoAction::Marks(report.befores.clone())
-        ))
+        Some(("import of 1 item".to_string(), UndoAction::Marks(report.befores)))
     );
     assert_eq!(undo_step(&ImportReport::default(), labels.clone(), labels), None);
 }

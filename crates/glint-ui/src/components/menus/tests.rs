@@ -232,7 +232,7 @@ fn several_items_get_plural_labels_and_only_what_works_on_many() {
     let _guard = english();
     let docs = folder("C:\\x", "docs");
     let more = folder("C:\\x", "more");
-    let menu = item_menu(&[docs.clone(), more], &ctx());
+    let menu = item_menu(&[docs, more], &ctx());
     let all = labels(&menu);
     assert_eq!(all[0], "[Cut|Copy|Rename 2 items…|Copy paths|Delete]");
     assert!(all.contains(&"Open 2 folders in new tabs".to_string()), "{all:?}");
@@ -1050,7 +1050,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
         icons(&item_menu(&targets, &c), &mut found);
     }
     let mut folder_ctx = shown_folder();
-    folder_ctx.data = c.data.clone();
+    folder_ctx.data = c.data;
     folder_ctx.data.new_kinds = vec![glint_core::newmenu::NewKind {
         ext: ".x".into(),
         name: "x".into(),

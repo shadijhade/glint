@@ -420,7 +420,7 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
         &mut cx,
         &answers,
         DropEvent::Drop {
-            paths: files.clone(),
+            paths: files,
             x,
             y,
             effect: DropEffect::Move,

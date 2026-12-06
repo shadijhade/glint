@@ -572,7 +572,7 @@ impl BasketDrawer {
         if folders > 0 {
             summary = format!("{summary} · {}", t!("folders not measured"));
         }
-        let heading = t!("Basket: {summary}", summary = summary.clone());
+        let heading = t!("Basket: {summary}", summary = summary);
         row_start()
             .items_center()
             .gap(space(2.))

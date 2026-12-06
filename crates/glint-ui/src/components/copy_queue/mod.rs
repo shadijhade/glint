@@ -509,11 +509,11 @@ impl CopyQueue {
         let key = job_key(id);
         let over = finished(job);
         let share = share_of(job);
-        let (slide_from, slide_to, version) =
-            self.slides
-                .get(&id)
-                .copied()
-                .unwrap_or((0., nearest_f32(share / 100.0), 0));
+        let (slide_from, slide_to, version) = self
+            .slides
+            .get(&id)
+            .copied()
+            .unwrap_or_else(|| (0., nearest_f32(share / 100.0), 0));
         let title = SharedString::from(job_title(job));
         let status = SharedString::from(status_line(job));
         let from_to = t!("From {from} to {to}", from = job_from(job), to = job.dest);

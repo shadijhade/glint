@@ -30,7 +30,7 @@ pub struct Words {
 pub fn open(window: &mut Window, cx: &mut App, path: String) {
     let name = base_name(&path).to_string();
     window.push_notification(
-        Notification::info(t!("Checking the files {name} lists…", name = name.clone()))
+        Notification::info(t!("Checking the files {name} lists…", name = name))
             .id::<CheckingToast>()
             .autohide(false),
         cx,

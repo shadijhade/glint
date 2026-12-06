@@ -260,7 +260,7 @@ fn a_quiet_run_that_is_about_other_files_too_goes_on_when_one_of_them_is_taken_o
     let fake = Fake::new();
     let world = world(cx, &fake, &empty_disk(), "C:\\x");
     let (one, two) = (a_file("one.bin"), a_file("two.bin"));
-    look_ahead(cx, &world, &[one.clone(), two.clone()]);
+    look_ahead(cx, &world, &[one.clone(), two]);
     assert!(look_now(cx, &world, std::slice::from_ref(&one)));
     assert_eq!(fake.calls.borrow()[1].paths, vec!["C:\\x\\one.bin".to_string()]);
     assert!(

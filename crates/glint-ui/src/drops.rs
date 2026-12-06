@@ -70,10 +70,8 @@ pub(crate) fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Win
         }
         DropEvent::Leave => FileDropEvent::Exited,
         DropEvent::Drop { x, y, effect, .. } => {
-            if effect == DropEffect::None {
-                // Refused where it landed: nothing to hand over.
-                FileDropEvent::Exited
-            } else {
+            // Only a drop that was taken where it landed is handed over.
+            if effect != DropEffect::None {
                 if cx.has_global::<Drops>() {
                     cx.global_mut::<Drops>().effect = effect;
                 }
@@ -81,8 +79,8 @@ pub(crate) fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Win
                     PlatformInput::FileDrop(FileDropEvent::Submit { position: at(x, y) }),
                     cx,
                 );
-                FileDropEvent::Exited
             }
+            FileDropEvent::Exited
         }
     };
     window.dispatch_event(PlatformInput::FileDrop(input), cx);

@@ -135,7 +135,7 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
         return None;
     }
     let t = theme::tokens(cx);
-    let text: SharedString = t!("Tags: {tags}", tags = tags.join(", "));
+    let text = t!("Tags: {tags}", tags = tags.join(", "));
     let tip = text.clone();
     Some(
         row()

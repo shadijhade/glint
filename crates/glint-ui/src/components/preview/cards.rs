@@ -1,7 +1,7 @@
 //! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file that
 //! can't be read, a file that is only online, a folder Windows keeps closed.
 
-use super::sources::{ArchiveFacts, Counts, Sources, sources};
+use super::sources::{ArchiveFacts, Counts, sources};
 use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
 use crate::dialogs::password::PasswordForm;
 use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions};
@@ -128,7 +128,7 @@ impl FolderCard {
         let parent = parent_path(&self.entry.path);
         let measured = explorer.folder_size(&parent, &self.entry.name);
         (
-            measured.or(recycled.then_some(self.entry.size)),
+            measured.or_else(|| recycled.then_some(self.entry.size)),
             same_path(&parent, explorer.current_path()),
             explorer.is_sizing(),
         )
@@ -348,7 +348,7 @@ pub struct LockedCard {
 impl LockedCard {
     pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let encrypted = entry.attrs & attr::ENCRYPTED != 0;
-        let sources: Sources = sources(cx);
+        let sources = sources(cx);
         let waiting = cx.new(|cx| Waiting::new(None, cx));
         let form = encrypted.then(|| {
             let path = entry.path.clone();

@@ -693,7 +693,6 @@ impl HexPreview {
                     || (f32::from(was.height) - f32::from(bounds.size.height)).abs() > 0.5
                 {
                     measured.set(bounds.size);
-                    let this = this.clone();
                     window.on_next_frame(move |_, cx| {
                         this.update(cx, |_, cx| cx.notify()).ok();
                     });

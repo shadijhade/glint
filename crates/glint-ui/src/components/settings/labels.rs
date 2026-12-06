@@ -224,8 +224,10 @@ pub fn set_source(cx: &mut App, source: Arc<dyn Source>) {
 }
 
 fn source(cx: &App) -> Arc<dyn Source> {
-    cx.try_global::<Sourced>()
-        .map_or_else(|| Arc::new(CoreSource) as Arc<dyn Source>, |s| s.0.clone())
+    match cx.try_global::<Sourced>() {
+        Some(sourced) => sourced.0.clone(),
+        None => Arc::new(CoreSource),
+    }
 }
 
 /// The pair of views a Settings window draws its two sections with, by the window's view.
@@ -368,17 +370,17 @@ impl LabelRows {
             .get(at)
             .map(|(b, _, _)| b.clone())
             .filter(|b| b.read(cx).focus_handle(cx).is_focused(window));
-        let mut did = false;
-        if let (Some(input), Some(name)) = (typing, name)
+        let restored = if let (Some(input), Some(name)) = (typing, name)
             && (input.read(cx).value().as_ref() != name.as_str() || self.error.is_some())
         {
             input.update(cx, |input, cx| input.set_value(name, window, cx));
             self.error = None;
-            did = true;
-        }
-        if self.picking.take().is_some() {
-            did = true;
-        }
+            true
+        } else {
+            false
+        };
+        let picked = self.picking.take().is_some();
+        let did = restored || picked;
         if did {
             cx.notify();
         }

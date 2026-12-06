@@ -160,7 +160,7 @@ impl TakeOffTag {
 impl Render for TakeOffTag {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shown = isolate(self.tag.clone());
-        let title = t!("Take off “{tag}”", tag = shown.clone());
+        let title = t!("Take off “{tag}”", tag = shown);
         let message = match &self.paths {
             Some(paths) => t!("Take “{tag}” off {n}?", tag = shown, n = plural(paths.len(), "item")),
             None => t!("Finding what has “{tag}”…", tag = shown),

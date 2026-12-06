@@ -1232,7 +1232,7 @@ mod tests {
             follow_plan(
                 &ImportPlan {
                     items: first.items.clone(),
-                    ..first.clone()
+                    ..first
                 },
                 &r.data,
                 &r.w()
@@ -1259,7 +1259,7 @@ mod tests {
         second.options.meet = Meet::Replace;
         let followed = follow_plan(&second, &r.data, &r.w()).expect("something came");
         assert_eq!((followed.came, followed.gone), (2, 1));
-        let mut paths = followed.paths.clone();
+        let mut paths = followed.paths;
         paths.sort();
         assert_eq!(paths, [b_txt.clone(), c_txt.clone(), e_txt.clone()]);
         assert_eq!(

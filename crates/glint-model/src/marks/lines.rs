@@ -251,7 +251,12 @@ fn lines_text(lines: &[Line], key: &str) -> String {
         .filter(|l| !l.marks.is_empty() || !l.rest.is_empty())
         .collect();
     v.sort_by_cached_key(|l| (l.name.to_lowercase(), l.name.clone()));
-    v.iter().map(|l| line_text(l, key) + "\n").collect()
+    let mut text = String::new();
+    for line in v {
+        text.push_str(&line_text(line, key));
+        text.push('\n');
+    }
+    text
 }
 
 /// The text of a .glint-marks: the first line, then the lines sorted by name.

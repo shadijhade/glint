@@ -378,14 +378,15 @@ impl Explorer {
             target.tabs.insert(place, id);
         }
         let leaving = from != to && self.panes.get(from).is_some_and(|p| p.active == id);
-        let mut next = None;
-        if leaving
+        let next = if leaving
             && let Some(source) = self.panes.get_mut(from)
             && let Some(active) = neighbour(&source.tabs, at)
         {
             source.active = active;
-            next = Some(active);
-        }
+            Some(active)
+        } else {
+            None
+        };
         if let Some(next) = next {
             self.show_tab(next, cx);
         }

@@ -493,7 +493,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
     nodes.extend(ask(
         t!("Clean up this folder…"),
         IconName::BrushCleaning,
-        MenuEvent::Cleanup { folder: folder.clone() },
+        MenuEvent::Cleanup { folder },
         in_folder && !read_only,
     ));
     // Windows' Share takes files, not folders.
@@ -502,7 +502,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         nodes.push(Node::Item(Entry::ask(
             t!("Share the selection…"),
             IconName::Share2,
-            MenuEvent::Share { paths: paths.clone() },
+            MenuEvent::Share { paths },
         )));
     }
     without_empty_headings(&nodes)

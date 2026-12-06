@@ -341,16 +341,21 @@ pub fn shared() -> &'static Mutex<Ledger> {
         ledger.sync();
         // Its own timer: the file is looked at once a second (a `metadata` call), off every thread that lists, and
         // never waits on the lock: a busy second is skipped.
-        let _ = std::thread::Builder::new().name("marks-ledger".into()).spawn(|| {
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-                if let Some(Ok(mut l)) = SHARED.get().map(|m| m.try_lock()) {
-                    l.refresh();
-                }
-            }
-        });
+        let _ = std::thread::Builder::new()
+            .name("marks-ledger".into())
+            .spawn(|| refresh_forever());
         Mutex::new(ledger)
     })
+}
+
+/// Looks at the shared ledger's file once a second, for as long as the program runs.
+fn refresh_forever() -> ! {
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        if let Some(Ok(mut l)) = SHARED.get().map(|m| m.try_lock()) {
+            l.refresh();
+        }
+    }
 }
 
 /// The shared ledger, only if something has opened it already (a listing must not read its file).

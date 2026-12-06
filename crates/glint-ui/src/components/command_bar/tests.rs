@@ -803,7 +803,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![one.path.clone(), two[1].path.clone()]
+            paths: vec![one.path, two[1].path.clone()]
         })
     );
 }

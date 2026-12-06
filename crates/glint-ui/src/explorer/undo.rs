@@ -568,7 +568,7 @@ mod tests {
         assert_eq!(cx.update(|cx| state::settings(cx).labels.clone()), before);
         assert!(disk.ops().is_empty(), "no file operation ran");
         // Changed since: left as the person made them.
-        let mut theirs = made.clone();
+        let mut theirs = made;
         theirs[1].name = "Mine".into();
         cx.update(|cx| state::update(cx, |s| s.labels = theirs.clone()));
         let id = explorer.update(cx, |e, cx| e.remember_undo("import of labels", step, cx));
