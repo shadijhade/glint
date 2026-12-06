@@ -19,24 +19,15 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     Harness { explorer, disk }
 }
 
+impl ExplorerRig for Harness {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
+    }
+}
+
+impl GoAsserts for Harness {}
+
 impl Harness {
-    fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        assert!(cx.foreground_executor().block_test(task));
-    }
-
-    fn run<R>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> R,
-    ) -> R {
-        let result = self.explorer.update(cx, f);
-        cx.run_until_parked();
-        result
-    }
-
     /// The folder is read again, as a change on disk makes it.
     fn reread(&self, cx: &mut TestAppContext) {
         self.run(cx, |e, cx| e.reload(None, cx).detach());

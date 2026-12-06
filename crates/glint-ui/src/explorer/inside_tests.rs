@@ -40,14 +40,15 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     Rig { explorer, disk }
 }
 
-impl Rig {
-    fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        assert!(cx.foreground_executor().block_test(task));
+impl ExplorerRig for Rig {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
     }
+}
 
+impl GoAsserts for Rig {}
+
+impl Rig {
     /// Searches the active tab; the names are in when this returns, the contents still being searched.
     fn find(&self, cx: &mut TestAppContext, query: &str, wider: &Wider) {
         // As the app does it: the words are in the box (where they filter what is shown by name), then Enter.

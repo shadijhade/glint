@@ -8,7 +8,7 @@ use super::*;
 use crate::testing;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
-use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -20,17 +20,7 @@ struct Harness {
 }
 
 fn harness(cx: &mut TestAppContext) -> Harness {
-    cx.update(testing::init);
-    let disk = FakeDisk::new();
-    let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
-    let events = Rc::new(RefCell::new(Vec::new()));
-    let sink = events.clone();
-    cx.update(|cx| {
-        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone());
-        })
-        .detach();
-    });
+    let (explorer, disk, events) = explorer_on_disk(cx);
     fixture(&disk);
     Harness { explorer, disk, events }
 }
@@ -55,69 +45,23 @@ fn fixture(disk: &FakeDisk) {
     disk.folder("C:\\c", vec![]);
 }
 
+impl ExplorerRig for Harness {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
+    }
+}
+
+impl GoSettles for Harness {}
+
+impl EventRig for Harness {
+    fn event_log(&self) -> &Rc<RefCell<Vec<ExplorerEvent>>> {
+        &self.events
+    }
+}
+
 impl Harness {
-    fn go(&self, cx: &mut TestAppContext, path: &str) -> bool {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        let done = cx.foreground_executor().block_test(task);
-        cx.run_until_parked();
-        done
-    }
-
-    /// Runs an operation and everything it sets going.
-    fn task<T: 'static>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<T>,
-    ) -> T {
-        let task = self.explorer.update(cx, f);
-        let result = cx.foreground_executor().block_test(task);
-        cx.run_until_parked();
-        result
-    }
-
-    fn run<R>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> R,
-    ) -> R {
-        let result = self.explorer.update(cx, f);
-        cx.run_until_parked();
-        result
-    }
-
-    fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
-        self.explorer.read_with(cx, |e, _| f(e))
-    }
-
-    fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
-    }
-
-    fn selected(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| {
-                    t.selection
-                        .iter()
-                        .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
-    }
-
     fn renaming(&self, cx: &TestAppContext) -> Option<String> {
         self.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone()))
-    }
-
-    fn events(&self) -> Vec<ExplorerEvent> {
-        self.events.borrow().clone()
     }
 
     /// What the file operations told the person, in order.
@@ -126,16 +70,6 @@ impl Harness {
             .into_iter()
             .filter_map(|e| match e {
                 ExplorerEvent::Operation(n) => Some(n),
-                _ => None,
-            })
-            .collect()
-    }
-
-    fn notices(&self) -> Vec<Notice> {
-        self.events()
-            .into_iter()
-            .filter_map(|e| match e {
-                ExplorerEvent::Notice(n) => Some(n),
                 _ => None,
             })
             .collect()
@@ -152,10 +86,6 @@ impl Harness {
             | OpNotice::Restored { undo, .. } => Some(undo),
             _ => None,
         })
-    }
-
-    fn next_undo(&self, cx: &TestAppContext) -> Option<(UndoId, String)> {
-        self.read(cx, |e| e.next_undo().map(|(id, label)| (id, label.to_string())))
     }
 
     /// Reads a copy-queue event in and waits for the explorer to have handled it.

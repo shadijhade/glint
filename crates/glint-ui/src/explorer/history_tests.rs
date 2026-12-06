@@ -54,6 +54,18 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     Rig { explorer, disk, events }
 }
 
+impl ExplorerRig for Rig {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
+    }
+}
+
+impl EventRig for Rig {
+    fn event_log(&self) -> &Rc<RefCell<Vec<ExplorerEvent>>> {
+        &self.events
+    }
+}
+
 impl Rig {
     fn go(&self, cx: &mut TestAppContext, path: &str) {
         let task = self
@@ -99,14 +111,6 @@ impl Rig {
         cx.run_until_parked();
     }
 
-    fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
-        self.explorer.read_with(cx, |e, _| f(e))
-    }
-
-    fn path(&self, cx: &TestAppContext) -> String {
-        self.read(cx, |e| e.current_path().to_string())
-    }
-
     /// The words of the search shown, if one is.
     fn search(&self, cx: &TestAppContext) -> Option<String> {
         self.read(cx, |e| {
@@ -116,14 +120,6 @@ impl Rig {
 
     fn filter(&self, cx: &TestAppContext) -> String {
         self.read(cx, |e| e.active_tab().map(|t| t.filter.clone()).unwrap_or_default())
-    }
-
-    fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
     }
 
     /// The selected paths, and the one the keyboard is on.
@@ -152,17 +148,6 @@ impl Rig {
 
     fn searches(&self) -> usize {
         self.disk.finds().len()
-    }
-
-    fn notices(&self) -> Vec<Notice> {
-        self.events
-            .borrow()
-            .iter()
-            .filter_map(|e| match e {
-                ExplorerEvent::Notice(n) => Some(n.clone()),
-                _ => None,
-            })
-            .collect()
     }
 }
 

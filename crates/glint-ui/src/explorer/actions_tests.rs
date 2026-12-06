@@ -5,7 +5,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -20,17 +20,7 @@ const REPORTS: &str = "C:\\a\\تقارير";
 const REPORT: &str = "C:\\a\\تقرير.pdf";
 
 pub(super) fn harness(cx: &mut TestAppContext) -> Harness {
-    cx.update(testing::init);
-    let disk = FakeDisk::new();
-    let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
-    let events = Rc::new(RefCell::new(Vec::new()));
-    let sink = events.clone();
-    cx.update(|cx| {
-        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone());
-        })
-        .detach();
-    });
+    let (explorer, disk, events) = explorer_on_disk(cx);
     fixture(&disk);
     Harness { explorer, disk, events }
 }
@@ -61,58 +51,21 @@ fn fixture(disk: &FakeDisk) {
     disk.folder("C:\\Scripts", vec![]);
 }
 
+impl ExplorerRig for Harness {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
+    }
+}
+
+impl GoSettles for Harness {}
+
+impl EventRig for Harness {
+    fn event_log(&self) -> &Rc<RefCell<Vec<ExplorerEvent>>> {
+        &self.events
+    }
+}
+
 impl Harness {
-    pub fn go(&self, cx: &mut TestAppContext, path: &str) -> bool {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        let done = cx.foreground_executor().block_test(task);
-        cx.run_until_parked();
-        done
-    }
-
-    /// Runs an action that returns a task, and everything it sets going.
-    pub fn task<T: 'static>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<T>,
-    ) -> T {
-        let task = self.explorer.update(cx, f);
-        let result = cx.foreground_executor().block_test(task);
-        cx.run_until_parked();
-        result
-    }
-
-    pub fn run<R>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> R,
-    ) -> R {
-        let result = self.explorer.update(cx, f);
-        cx.run_until_parked();
-        result
-    }
-
-    pub fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
-        self.explorer.read_with(cx, |e, _| f(e))
-    }
-
-    pub fn path(&self, cx: &TestAppContext) -> String {
-        self.read(cx, |e| e.current_path().to_string())
-    }
-
-    pub fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
-    }
-
-    pub fn events(&self) -> Vec<ExplorerEvent> {
-        self.events.borrow().clone()
-    }
-
     /// What the menu actions told the person, in order.
     pub fn said(&self) -> Vec<ActionNotice> {
         self.events()
@@ -129,16 +82,6 @@ impl Harness {
             .into_iter()
             .filter_map(|e| match e {
                 ExplorerEvent::Request(r) => Some(r),
-                _ => None,
-            })
-            .collect()
-    }
-
-    pub fn notices(&self) -> Vec<Notice> {
-        self.events()
-            .into_iter()
-            .filter_map(|e| match e {
-                ExplorerEvent::Notice(n) => Some(n),
                 _ => None,
             })
             .collect()

@@ -43,35 +43,20 @@ fn tree(disk: &FakeDisk) {
     );
 }
 
-impl Rig {
-    fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        assert!(cx.foreground_executor().block_test(task));
+impl ExplorerRig for Rig {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
     }
+}
 
+impl GoAsserts for Rig {}
+
+impl Rig {
     /// Ctrl+B, and waits for the listing to end.
     fn toggle(&self, cx: &mut TestAppContext) {
         let task = self.explorer.update(cx, Explorer::toggle_flat_view);
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
-    }
-
-    fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
-        self.explorer.read_with(cx, |e, _| f(e))
-    }
-
-    fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
-    }
-
-    fn run_of(&self, cx: &TestAppContext) -> Option<FindRun> {
-        self.read(cx, |e| e.active_tab().and_then(|t| t.find.clone()))
     }
 
     fn flat(&self, cx: &TestAppContext) -> bool {

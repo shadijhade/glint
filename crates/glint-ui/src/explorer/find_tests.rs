@@ -7,7 +7,7 @@ use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
 use glint_model::store::SavedSearch;
-use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -19,17 +19,7 @@ struct Rig {
 }
 
 fn rig(cx: &mut TestAppContext) -> Rig {
-    cx.update(testing::init);
-    let disk = FakeDisk::new();
-    let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
-    let events = Rc::new(RefCell::new(Vec::new()));
-    let sink = events.clone();
-    cx.update(|cx| {
-        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
-            sink.borrow_mut().push(event.clone());
-        })
-        .detach();
-    });
+    let (explorer, disk, events) = explorer_on_disk(cx);
     Rig { explorer, disk, events }
 }
 
@@ -54,14 +44,15 @@ fn reports(disk: &FakeDisk) {
     );
 }
 
-impl Rig {
-    fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        assert!(cx.foreground_executor().block_test(task));
+impl ExplorerRig for Rig {
+    fn explorer(&self) -> &Entity<Explorer> {
+        &self.explorer
     }
+}
 
+impl GoAsserts for Rig {}
+
+impl Rig {
     /// Searches the active tab and waits for the search to end.
     fn find(&self, cx: &mut TestAppContext, query: &str) {
         let task = self
@@ -77,33 +68,6 @@ impl Rig {
             .update(cx, |e, cx| e.run_find(query, &Wider::default(), cx));
         cx.run_until_parked();
         task
-    }
-
-    fn run<R>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> R,
-    ) -> R {
-        let result = self.explorer.update(cx, f);
-        cx.run_until_parked();
-        result
-    }
-
-    fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
-        self.explorer.read_with(cx, |e, _| f(e))
-    }
-
-    /// The names the list draws.
-    fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.read(cx, |e| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
-    }
-
-    fn run_of(&self, cx: &TestAppContext) -> Option<FindRun> {
-        self.read(cx, |e| e.active_tab().and_then(|t| t.find.clone()))
     }
 
     fn found_events(&self) -> Vec<FindNotice> {
