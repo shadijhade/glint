@@ -42,6 +42,7 @@ static SHARED_AWAY: AtomicUsize = AtomicUsize::new(0);
 static SHARED: OnceLock<Mutex<Ledger>> = OnceLock::new();
 
 /// The marks kept on this PC, by path.
+#[derive(Debug)]
 pub struct Ledger {
     /// Where it is kept; None: in memory only.
     path: Option<PathBuf>,

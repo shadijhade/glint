@@ -24,6 +24,7 @@ pub enum Error {
 static WRITING: Mutex<()> = Mutex::new(());
 
 /// A parsed `.glint-marks` indexed by lowercase name for O(1) per-item lookup in large folders.
+#[derive(Debug)]
 pub struct IndexedBeside {
     beside: Beside,
     index: HashMap<String, usize>,

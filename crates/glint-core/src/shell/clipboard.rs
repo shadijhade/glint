@@ -5,6 +5,7 @@ use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
 
+#[derive(Debug)]
 pub struct ClipboardFiles {
     pub paths: Vec<String>,
     pub cut: bool,
@@ -125,6 +126,16 @@ pub enum Clip {
     /// A device-independent bitmap (`CF_DIBV5` or `CF_DIB)`: a screenshot, Paint's.
     Bitmap(Vec<u8>),
     Text(String),
+}
+
+impl std::fmt::Debug for Clip {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Png(bytes) => f.debug_tuple("Png").field(&bytes.len()).finish(),
+            Self::Bitmap(bytes) => f.debug_tuple("Bitmap").field(&bytes.len()).finish(),
+            Self::Text(text) => f.debug_tuple("Text").field(&text.len()).finish(),
+        }
+    }
 }
 
 /// Paste when the clipboard holds no files: its picture or its text as a new file in `folder`,

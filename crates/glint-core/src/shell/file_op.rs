@@ -6,6 +6,7 @@ use crate::{archive, fsx};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+#[derive(Debug)]
 pub enum FileOp {
     Copy {
         sources: Vec<String>,
@@ -44,6 +45,7 @@ pub enum FileOp {
     },
 }
 
+#[derive(Debug)]
 pub struct Back {
     pub path: String,
     pub folder: String,

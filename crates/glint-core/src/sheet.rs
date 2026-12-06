@@ -46,6 +46,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+#[derive(Debug)]
 pub struct SheetPreview {
     pub table: TablePreview,
     /// A workbook's sheets that aren't hidden, in order, and the one shown.

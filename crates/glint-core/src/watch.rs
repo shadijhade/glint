@@ -15,6 +15,12 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct FolderWatcher(Arc<Mutex<HashMap<String, RecommendedWatcher>>>);
 
+impl std::fmt::Debug for FolderWatcher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FolderWatcher").finish_non_exhaustive()
+    }
+}
+
 /// Why a folder can't be watched.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

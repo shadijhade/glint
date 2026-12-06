@@ -95,6 +95,17 @@ pub struct Options<'a> {
     pub stop: &'a (dyn Fn() -> bool + Sync),
 }
 
+impl std::fmt::Debug for Options<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Options")
+            .field("subfolders", &self.subfolders)
+            .field("contents", &self.contents)
+            .field("hidden", &self.hidden)
+            .field("exclude", &self.exclude)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Compares the folders `left` and `right` as `options` says.
 ///
 /// # Errors

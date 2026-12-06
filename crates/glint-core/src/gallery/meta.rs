@@ -401,6 +401,7 @@ fn is_jpeg(path: &str) -> bool {
 }
 
 /// A file to read.
+#[derive(Debug)]
 pub struct Job {
     pub path: String,
     pub size: u64,

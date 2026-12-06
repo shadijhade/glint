@@ -21,6 +21,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::core::PCWSTR;
 
 /// One file's slices: (offset, length) each.
+#[derive(Debug)]
 pub struct Ask<'a> {
     pub path: &'a Path,
     pub slices: Vec<(u64, u32)>,
@@ -31,6 +32,15 @@ pub struct Ask<'a> {
 pub struct Got {
     pub id: Option<(u32, u64)>,
     pub slices: Vec<Vec<u8>>,
+}
+
+impl std::fmt::Debug for Got {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Got")
+            .field("id", &self.id)
+            .field("slice_lens", &self.slices.iter().map(Vec::len).collect::<Vec<_>>())
+            .finish()
+    }
 }
 
 /// Files opened (and reads queued) at a time.

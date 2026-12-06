@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Holds one running sidecar (the text search, or a tab's file search or folder sizing):
 /// starting a new run stops the previous one.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Slot(Arc<Mutex<Option<Child>>>);
 
 impl Slot {
@@ -67,7 +67,7 @@ impl Slot {
 
 /// A [`Slot`] per lane, for work each tab runs on its own (folder sizes): a new run stops only the
 /// previous one in the same lane.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Lanes(Arc<Mutex<HashMap<String, Slot>>>);
 
 impl Lanes {

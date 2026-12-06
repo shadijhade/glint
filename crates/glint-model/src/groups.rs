@@ -339,6 +339,7 @@ pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&Si
 
 /// Rows grouped as an order. `order` holds indexes into the rows, so a list of thousands is grouped without
 /// copying an entry.
+#[derive(Debug)]
 pub struct GroupedOrder {
     pub order: Vec<usize>,
     pub headers: Vec<GroupHeader>,

@@ -79,6 +79,16 @@ struct Item {
     end: u32,
 }
 
+impl std::fmt::Debug for NameKeys {
+    /// How many names and key bytes, not the keys.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NameKeys")
+            .field("names", &self.items.len())
+            .field("key_bytes", &self.keys.len())
+            .finish()
+    }
+}
+
 impl NameKeys {
     /// The keys of `lowers` (lowercase names), in order; `None` for a list whose keys don't fit 4 GB, which is
     /// sorted by comparing names instead.

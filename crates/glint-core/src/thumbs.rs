@@ -465,6 +465,12 @@ struct Shared {
 /// The thumbnail service: its queue, memory and worker threads.
 pub struct Thumbs(Arc<Shared>);
 
+impl std::fmt::Debug for Thumbs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Thumbs").finish_non_exhaustive()
+    }
+}
+
 impl Default for Thumbs {
     fn default() -> Self {
         let mut queue = Queue::new(MEMORY_BUDGET);
@@ -580,6 +586,7 @@ pub async fn thumbnail_ahead(state: State<'_, Thumbs>, ask: Ask) -> Result<Thumb
 }
 
 /// What a tab asks for: a thumbnail of a file as it is (`modified`, `bytes`), at `size`.
+#[derive(Debug)]
 pub struct Ask {
     pub path: String,
     pub size: u32,

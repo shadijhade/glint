@@ -89,6 +89,16 @@ pub struct AppState {
     pub usage: Lanes,
 }
 
+impl std::fmt::Debug for AppState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppState")
+            .field("search", &self.search)
+            .field("sizes", &self.sizes)
+            .field("usage", &self.usage)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write. The swap is tried five times.
@@ -391,6 +401,7 @@ pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
 
 /// A text search as the window asks for it. ripgrep's arguments are built here from these, never passed
 /// through (a flag like `--pre` would run a program).
+#[derive(Debug)]
 pub struct TextSearch {
     pub query: String,
     pub path: String,

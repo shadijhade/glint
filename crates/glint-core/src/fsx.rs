@@ -376,6 +376,7 @@ pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
 
 /// A folder in the sidebar's tree: its name, and whether it has folders of its own (None: not looked at,
 /// or too much in it to tell quickly).
+#[derive(Debug)]
 pub struct Subfolder {
     pub name: String,
     pub children: Option<bool>,
@@ -526,6 +527,7 @@ pub struct InArchive {
 /// What a change inside an archive is answered with.
 pub const READ_ONLY: &str = "Archives open read-only in Glint. Copy items out of the archive to change them.";
 
+#[derive(Debug)]
 pub struct Resolved {
     pub path: String,
     pub dir: bool,
@@ -1012,6 +1014,18 @@ pub struct TextPreview {
     pub encoding: Option<String>,
     /// Whether that was a guess (an older encoding, without a mark to say so).
     pub guessed: bool,
+}
+
+impl std::fmt::Debug for TextPreview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextPreview")
+            .field("text_len", &self.text.len())
+            .field("truncated", &self.truncated)
+            .field("binary", &self.binary)
+            .field("encoding", &self.encoding)
+            .field("guessed", &self.guessed)
+            .finish()
+    }
 }
 
 /// The start of a file as text for the preview pane: in its own encoding (detected, or `encoding` when

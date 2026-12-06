@@ -86,6 +86,12 @@ struct Inner {
 #[derive(Clone)]
 pub struct AppHandle(Arc<Inner>);
 
+impl fmt::Debug for AppHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppHandle").finish_non_exhaustive()
+    }
+}
+
 impl AppHandle {
     /// `events` receives every `emit`; `main_thread` runs a closure on the UI thread; `exit` ends the app.
     pub fn new(
@@ -124,6 +130,12 @@ impl AppHandle {
 /// What a module registered with `manage`, borrowed for a call.
 pub struct State<'a, T: Send + Sync + 'static>(Arc<T>, std::marker::PhantomData<&'a T>);
 
+impl<T: Send + Sync + 'static> fmt::Debug for State<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("State").finish_non_exhaustive()
+    }
+}
+
 impl<T: Send + Sync + 'static> Deref for State<'_, T> {
     type Target = T;
     fn deref(&self) -> &T {
@@ -139,6 +151,7 @@ impl<T: Send + Sync + 'static> Clone for State<'_, T> {
 
 /// Where the app's folders are on Windows, named for [`identifier`] (`IDENTIFIER`, or the Store copy's), as
 /// copies before 0.10 made them.
+#[derive(Debug)]
 pub struct PathResolver;
 
 impl PathResolver {
@@ -171,6 +184,7 @@ impl PathResolver {
 }
 
 /// The app's name and version.
+#[derive(Debug)]
 pub struct PackageInfo {
     pub name: String,
     pub version: String,
@@ -281,6 +295,15 @@ pub struct Window {
     scale: Arc<dyn Fn() -> f64 + Send + Sync>,
 }
 
+impl fmt::Debug for Window {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Window")
+            .field("label", &self.label)
+            .field("hwnd", &self.hwnd)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Window {
     /// Made by the UI for each window it opens; `scale` reads its scale factor.
     pub fn new(
@@ -365,6 +388,12 @@ pub mod ipc {
     /// A stream of `T` from a long job to whoever started it (progress, results as they come).
     pub struct Channel<T>(Arc<dyn Fn(T) -> Result<()> + Send + Sync>);
 
+    impl<T> std::fmt::Debug for Channel<T> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Channel").finish_non_exhaustive()
+        }
+    }
+
     impl<T> Channel<T> {
         pub fn new(on_message: impl Fn(T) -> Result<()> + Send + Sync + 'static) -> Self {
             Self(Arc::new(on_message))
@@ -418,6 +447,12 @@ pub mod async_runtime {
         /// `None` once it has said the task ended without an answer (a one-shot is never polled again).
         answer: Option<tokio::sync::oneshot::Receiver<T>>,
         task: tokio::task::JoinHandle<()>,
+    }
+
+    impl<T> fmt::Debug for JoinHandle<T> {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.debug_struct("JoinHandle").finish_non_exhaustive()
+        }
     }
 
     /// Why a task gave no answer: it panicked (tokio's words, with what the panic said) or was stopped.

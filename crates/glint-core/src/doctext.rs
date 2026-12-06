@@ -533,7 +533,7 @@ fn unescape_url(href: &str) -> String {
 // The search: documents found in a folder, read by workers (or from memory), matched here.
 
 /// A Documents search as Text mode asks for it.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct DocSearch {
     pub query: String,
     pub path: String,

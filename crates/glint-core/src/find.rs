@@ -50,7 +50,7 @@ pub enum Error {
 }
 
 /// What the index is asked besides the words.
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct IndexOptions {
     /// When nothing matches as typed, the index looks again with typos allowed (a word an edit or two
     /// from the start of a name's word); fd doesn't.
@@ -63,7 +63,7 @@ pub struct IndexOptions {
     pub marks: bool,
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct FindOptions {
     /// Include hidden and system files.
     pub hidden: bool,
@@ -134,6 +134,12 @@ fn tell(channel: &Channel<FindEvent>, event: FindEvent) {
 /// same tab, or Stop, can end one.
 #[derive(Clone, Default)]
 pub struct Finds(Arc<Mutex<HashMap<String, Run>>>);
+
+impl std::fmt::Debug for Finds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Finds").finish_non_exhaustive()
+    }
+}
 
 /// One search: the flag that stops the index's answer, what ends its wait for the service at once, and fd's
 /// process.

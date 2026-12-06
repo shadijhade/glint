@@ -39,6 +39,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+#[derive(Debug)]
 pub struct FolderSizes {
     pub path: String,
     /// Everything in the folder, files included, in bytes.

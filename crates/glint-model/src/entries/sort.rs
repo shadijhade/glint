@@ -105,6 +105,14 @@ pub struct MarkReads<'a, 'f> {
     pub labels: &'a [Label],
 }
 
+impl std::fmt::Debug for MarkReads<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MarkReads")
+            .field("labels", &self.labels)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Sorts for display. `presorted` entries already come folders-first in name order (listings sort in Rust), so
 /// the default view costs nothing (the vector comes back as it is) and ties keep name order. `size_of` lets
 /// folders sort by their calculated size.
@@ -155,6 +163,14 @@ pub struct Reads<'a, 'f> {
     pub facts_of: Option<&'a FactsOf<'f>>,
     /// For a sort by label, tags or comment; without it those keep the name's order.
     pub marks: Option<MarkReads<'a, 'f>>,
+}
+
+impl std::fmt::Debug for Reads<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reads")
+            .field("marks", &self.marks)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a sort by a mark keeps of a row: where its label stands among this PC's labels, and the text the sort goes

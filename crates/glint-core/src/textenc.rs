@@ -22,6 +22,18 @@ pub struct Decoded {
     pub binary: bool,
 }
 
+impl std::fmt::Debug for Decoded {
+    /// The text's length, not the text.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Decoded")
+            .field("text_len", &self.text.len())
+            .field("encoding", &self.encoding)
+            .field("guessed", &self.guessed)
+            .field("binary", &self.binary)
+            .finish()
+    }
+}
+
 /// How much of a file the guess looks at.
 const LOOK: usize = 256 * 1024;
 

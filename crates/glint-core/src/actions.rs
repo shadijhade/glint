@@ -211,6 +211,7 @@ fn work_of(first: &Path, tag: &str) -> PathBuf {
 type Made<E> = (usize, Result<Vec<PathBuf>, JobError<E>>);
 
 /// How a run goes.
+#[derive(Debug)]
 pub struct Batch<'a> {
     /// The window that owns what Windows asks (the Recycle Bin's dialogs).
     pub owner: isize,

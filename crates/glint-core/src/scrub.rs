@@ -20,6 +20,18 @@ pub struct VideoFrames {
     pub frames: Vec<Vec<u8>>,
 }
 
+impl std::fmt::Debug for VideoFrames {
+    /// The number of frames, not their pixels.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VideoFrames")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("seconds", &self.seconds)
+            .field("frames", &self.frames.len())
+            .finish()
+    }
+}
+
 /// Why a video's frames couldn't be read.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
