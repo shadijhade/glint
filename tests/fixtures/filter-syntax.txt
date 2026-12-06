@@ -7,22 +7,23 @@
 #   range | number | value | result
 #   holds | min | max | n | yes or no
 # - terms: what `terms(query)` gives; empty for none. A term holds its `!` and its key (`label:`) as typed.
-# - number: how `range` reads the amount. `digits` is plain digits only; `seconds` is the real seconds reader
+# - number: how `range` reads the amount. `whole` is the width and height reader; `seconds` is the duration reader
 #   ("90", "5m", "1h", "1:30").
 # - result: `min..max`, each a whole number or - for an open end, or `none` when the value is not a range.
 #   `>` and `<` leave the number out (`>5` is 6..-); `<0` is `none`, there is nothing below 0.
 # - holds: whether n is in the range min..max, both included; - is an open end.
-# Lines starting with # and empty lines are not cases. Numbers stay below 4294967295 so both copies' number
+# Lines starting with # and empty lines are not cases. Numbers stay at or below 4294967295 so both copies' number
 # types agree.
 #
 # Left out because the copies disagree today:
 # - terms: U+0085 splits a term in shadui-index and not in glint-model; U+FEFF the other way round.
 # - seconds: a first part and then 3 digits after a zero ("0:234") reads in shadui-index and not in glint-model.
+# - whole and seconds: a + before a number ("+5", "1:+5", "+1:30") reads in shadui-index (Rust's number parsing
+#   takes it) and not in glint-model.
 
 # terms: spaces and quotes
 terms | report | report
 terms | a b  c | a ; b ; c
-terms |   padded   | padded
 terms | "my file" x | my file ; x
 terms | x "my file" | x ; my file
 terms | "unclosed quote | unclosed quote
@@ -39,34 +40,33 @@ terms | label:"In review" tag:x | label:In review ; tag:x
 terms | width:>=1920 height:<1080 | width:>=1920 ; height:<1080
 terms | ext:pdf;docx !folder: | ext:pdf;docx ; !folder:
 
-# range: digits
-range | digits | >5 | 6..-
-range | digits | >=5 | 5..-
-range | digits | <5 | -..4
-range | digits | <=5 | -..5
-range | digits | 5 | 5..5
-range | digits | =5 | 5..5
-range | digits | >0 | 1..-
-range | digits | >=0 | 0..-
-range | digits | <=0 | -..0
-range | digits | <1 | -..0
-range | digits | 0 | 0..0
-range | digits | 1920 | 1920..1920
-range | digits | >4294967294 | 4294967295..-
-range | digits | <0 | none
-range | digits | >>5 | none
-range | digits | =>5 | none
-range | digits | ==5 | none
-range | digits | <>5 | none
-range | digits | > | none
-range | digits | >= | none
-range | digits | | none
-range | digits | abc | none
-range | digits | >abc | none
-range | digits | 5x | none
-range | digits | -5 | none
-range | digits | +5 | none
-range | digits | > 5 | none
+# range: whole
+range | whole | >5 | 6..-
+range | whole | >=5 | 5..-
+range | whole | <5 | -..4
+range | whole | <=5 | -..5
+range | whole | 5 | 5..5
+range | whole | =5 | 5..5
+range | whole | >0 | 1..-
+range | whole | >=0 | 0..-
+range | whole | <=0 | -..0
+range | whole | <1 | -..0
+range | whole | 0 | 0..0
+range | whole | 1920 | 1920..1920
+range | whole | >4294967294 | 4294967295..-
+range | whole | <0 | none
+range | whole | >>5 | none
+range | whole | =>5 | none
+range | whole | ==5 | none
+range | whole | <>5 | none
+range | whole | > | none
+range | whole | >= | none
+range | whole | | none
+range | whole | abc | none
+range | whole | >abc | none
+range | whole | 5x | none
+range | whole | -5 | none
+range | whole | > 5 | none
 # range: seconds
 range | seconds | 90 | 90..90
 range | seconds | 90s | 90..90

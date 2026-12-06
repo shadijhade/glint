@@ -497,14 +497,6 @@ fn an_empty_marks_filter_accepts_anything_and_odd_text_does_not_panic() {
     assert!(marks("comment:x").accepts("", "", &"x".repeat(4096)));
 }
 
-/// A whole number of plain digits, nothing else.
-fn digits(text: &str) -> Option<u64> {
-    text.bytes()
-        .all(|b| b.is_ascii_digit())
-        .then(|| text.parse::<u32>().ok().map(u64::from))
-        .flatten()
-}
-
 /// `5`, or `-` for none.
 fn end(text: &str) -> Option<u64> {
     (text != "-").then(|| u64::from(text.parse::<u32>().unwrap()))
@@ -537,7 +529,7 @@ fn the_filter_syntax_fixture_is_answered_as_the_app_answers_it() {
             "range" => {
                 assert_eq!(f.len(), 4, "{at}");
                 let got = match f[1] {
-                    "digits" => range(f[2], digits),
+                    "whole" => range(f[2], whole),
                     "seconds" => range(f[2], seconds),
                     other => panic!("{at}: number {other}"),
                 };

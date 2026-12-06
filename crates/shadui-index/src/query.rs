@@ -1200,8 +1200,8 @@ fn prop_error(key: &str, term: String) -> QueryError {
 fn prop(key: &str, value: &str) -> Option<Prop> {
     let text = || value.trim().to_lowercase();
     Some(match key {
-        "width" => Prop::Width(range(value, |n| n.parse().ok())?),
-        "height" => Prop::Height(range(value, |n| n.parse().ok())?),
+        "width" => Prop::Width(range(value, whole)?),
+        "height" => Prop::Height(range(value, whole)?),
         "duration" => Prop::Duration(range(value, seconds)?),
         "taken" => Prop::Taken(taken(value)?),
         "camera" => Prop::Camera(text()),
@@ -1237,6 +1237,11 @@ fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option<Range> {
         },
         _ => return None,
     })
+}
+
+/// A width or height in pixels, as Rust reads a whole number (a leading `+` is taken).
+fn whole(text: &str) -> Option<u64> {
+    text.parse().ok()
 }
 
 /// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds.

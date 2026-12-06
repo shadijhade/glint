@@ -556,14 +556,6 @@ pub fn matcher_marks<'a, 'f: 'a>(
 mod tests {
     use super::*;
 
-    /// A whole number of plain digits, nothing else.
-    fn digits(text: &str) -> Option<f64> {
-        text.bytes()
-            .all(|b| b.is_ascii_digit())
-            .then(|| text.parse::<u32>().ok().map(f64::from))
-            .flatten()
-    }
-
     /// `5`, or `-` for none.
     fn end(text: &str) -> Option<f64> {
         (text != "-").then(|| f64::from(text.parse::<u32>().unwrap()))
@@ -596,7 +588,7 @@ mod tests {
                 "range" => {
                     assert_eq!(f.len(), 4, "{at}");
                     let got = match f[1] {
-                        "digits" => range(f[2], digits),
+                        "whole" => range(f[2], whole),
                         "seconds" => range(f[2], seconds),
                         other => panic!("{at}: number {other}"),
                     };
