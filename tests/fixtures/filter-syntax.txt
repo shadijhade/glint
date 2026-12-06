@@ -1,0 +1,107 @@
+# The filter syntax pieces' cases: splitting a query into terms and the number ranges (`>5m`, `<=1080`) with their bounds.
+# Run by glint-model's tests (entries::filter: terms, range, Range::contains) and shadui-index's
+# (query: terms, range, Range::holds), so the two copies of these pieces cannot drift.
+#
+# One case a line, in one of three forms (fields are separated by | and trimmed):
+#   terms | query | terms separated by ` ; ` (a space, a semicolon, a space)
+#   range | number | value | result
+#   holds | min | max | n | yes or no
+# - terms: what `terms(query)` gives; empty for none. A term holds its `!` and its key (`label:`) as typed.
+# - number: how `range` reads the amount. `digits` is plain digits only; `seconds` is the real seconds reader
+#   ("90", "5m", "1h", "1:30").
+# - result: `min..max`, each a whole number or - for an open end, or `none` when the value is not a range.
+#   `>` and `<` leave the number out (`>5` is 6..-); `<0` is `none`, there is nothing below 0.
+# - holds: whether n is in the range min..max, both included; - is an open end.
+# Lines starting with # and empty lines are not cases. Numbers stay below 4294967295 so both copies' number
+# types agree.
+#
+# Left out because the copies disagree today:
+# - terms: U+0085 splits a term in shadui-index and not in glint-model; U+FEFF the other way round.
+# - seconds: a first part and then 3 digits after a zero ("0:234") reads in shadui-index and not in glint-model.
+
+# terms: spaces and quotes
+terms | report | report
+terms | a b  c | a ; b ; c
+terms |   padded   | padded
+terms | "my file" x | my file ; x
+terms | x "my file" | x ; my file
+terms | "unclosed quote | unclosed quote
+terms | a"b c"d | ab cd
+terms | "" |
+terms | "" a | a
+terms | |
+terms | "a  b" | a  b
+# terms: `!` and keys stay in the term
+terms | !ext:pdf report | !ext:pdf ; report
+terms | !"old notes" | !old notes
+terms | size:>10mb dm:7d | size:>10mb ; dm:7d
+terms | label:"In review" tag:x | label:In review ; tag:x
+terms | width:>=1920 height:<1080 | width:>=1920 ; height:<1080
+terms | ext:pdf;docx !folder: | ext:pdf;docx ; !folder:
+
+# range: digits
+range | digits | >5 | 6..-
+range | digits | >=5 | 5..-
+range | digits | <5 | -..4
+range | digits | <=5 | -..5
+range | digits | 5 | 5..5
+range | digits | =5 | 5..5
+range | digits | >0 | 1..-
+range | digits | >=0 | 0..-
+range | digits | <=0 | -..0
+range | digits | <1 | -..0
+range | digits | 0 | 0..0
+range | digits | 1920 | 1920..1920
+range | digits | >4294967294 | 4294967295..-
+range | digits | <0 | none
+range | digits | >>5 | none
+range | digits | =>5 | none
+range | digits | ==5 | none
+range | digits | <>5 | none
+range | digits | > | none
+range | digits | >= | none
+range | digits | | none
+range | digits | abc | none
+range | digits | >abc | none
+range | digits | 5x | none
+range | digits | -5 | none
+range | digits | +5 | none
+range | digits | > 5 | none
+# range: seconds
+range | seconds | 90 | 90..90
+range | seconds | 90s | 90..90
+range | seconds | 5m | 300..300
+range | seconds | >5m | 301..-
+range | seconds | >=5min | 300..-
+range | seconds | <1h | -..3599
+range | seconds | <=2hr | -..7200
+range | seconds | >1.5h | 5401..-
+range | seconds | =1:30 | 90..90
+range | seconds | >=1:30 | 90..-
+range | seconds | 1:02:03 | 3723..3723
+range | seconds | <0s | none
+range | seconds | 10x | none
+range | seconds | >5d | none
+range | seconds | 1:234 | none
+range | seconds | :30 | none
+range | seconds | 1: | none
+range | seconds | >> | none
+
+# holds: both ends included, open ends
+holds | - | - | 0 | yes
+holds | - | - | 4294967294 | yes
+holds | 5 | - | 4 | no
+holds | 5 | - | 5 | yes
+holds | 5 | - | 6 | yes
+holds | - | 5 | 5 | yes
+holds | - | 5 | 6 | no
+holds | - | 5 | 0 | yes
+holds | 5 | 7 | 4 | no
+holds | 5 | 7 | 5 | yes
+holds | 5 | 7 | 6 | yes
+holds | 5 | 7 | 7 | yes
+holds | 5 | 7 | 8 | no
+holds | 5 | 5 | 5 | yes
+holds | 7 | 5 | 6 | no
+holds | 0 | 0 | 0 | yes
+holds | 0 | 0 | 1 | no

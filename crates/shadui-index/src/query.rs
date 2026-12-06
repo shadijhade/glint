@@ -11,6 +11,8 @@
 use crate::num;
 
 /// Splits a query into terms; "double quotes" keep spaces in one term.
+///
+/// `tests/fixtures/filter-syntax.txt` guards this, `range` and `Range::holds` against glint-model's copies.
 #[must_use]
 pub fn terms(query: &str) -> Vec<String> {
     let mut terms = Vec::new();

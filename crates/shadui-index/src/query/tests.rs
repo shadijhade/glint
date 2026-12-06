@@ -496,3 +496,68 @@ fn an_empty_marks_filter_accepts_anything_and_odd_text_does_not_panic() {
     ));
     assert!(marks("comment:x").accepts("", "", &"x".repeat(4096)));
 }
+
+/// A whole number of plain digits, nothing else.
+fn digits(text: &str) -> Option<u64> {
+    text.bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| text.parse::<u32>().ok().map(u64::from))
+        .flatten()
+}
+
+/// `5`, or `-` for none.
+fn end(text: &str) -> Option<u64> {
+    (text != "-").then(|| u64::from(text.parse::<u32>().unwrap()))
+}
+
+#[test]
+fn the_filter_syntax_fixture_is_answered_as_the_app_answers_it() {
+    let text = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/filter-syntax.txt"
+    ));
+    let mut ran = 0;
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let f: Vec<&str> = line.split('|').map(str::trim).collect();
+        let at = format!("line {}: {line}", n + 1);
+        match f[0] {
+            "terms" => {
+                assert_eq!(f.len(), 3, "{at}");
+                let want: Vec<&str> = if f[2].is_empty() {
+                    vec![]
+                } else {
+                    f[2].split(" ; ").collect()
+                };
+                assert_eq!(terms(f[1]), want, "{at}");
+            }
+            "range" => {
+                assert_eq!(f.len(), 4, "{at}");
+                let got = match f[1] {
+                    "digits" => range(f[2], digits),
+                    "seconds" => range(f[2], seconds),
+                    other => panic!("{at}: number {other}"),
+                };
+                let got = got.map_or("none".to_string(), |r| {
+                    let show = |n: Option<u64>| n.map_or("-".to_string(), |n| n.to_string());
+                    format!("{}..{}", show(r.min), show(r.max))
+                });
+                assert_eq!(got, f[3], "{at}");
+            }
+            "holds" => {
+                assert_eq!(f.len(), 5, "{at}");
+                let r = Range {
+                    min: end(f[1]),
+                    max: end(f[2]),
+                };
+                assert_eq!(r.holds(end(f[3]).unwrap()), f[4] == "yes", "{at}");
+            }
+            other => panic!("{at}: case {other}"),
+        }
+        ran += 1;
+    }
+    assert!(ran >= 75, "only {ran} cases ran");
+}
