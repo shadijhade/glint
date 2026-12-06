@@ -473,7 +473,8 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             .iter()
             .map(|c| u16::from_le_bytes(*c))
             .collect();
-        if reason & crate::usn::REASON_FILE_DELETE != 0 {
+        if reason & (crate::usn::REASON_FILE_DELETE | crate::usn::REASON_HARD_LINK_CHANGE) != 0 {
+            // Gone, or a name given or taken away (a hard link): which names are left is read from the file.
             ids.names.remove(&n);
         } else if reason & crate::usn::REASON_RENAME_OLD_NAME == 0 {
             ids.names.insert(n, (parent_n, String::from_utf16_lossy(&units)));
@@ -504,7 +505,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 
 /// What record `number` holds now: its size, date and attributes from the file (opened by its id on
 /// `volume`), its name and folder from the journal (or, not told there, from the file system's record of the file).
-/// None once the file is gone.
+/// A file with more than one name (hard links) is given only one of them. None once the file is gone.
 ///
 /// # Errors
 ///
@@ -516,6 +517,10 @@ pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<O
 }
 
 /// [`record_state`], asking `place` for a file's name and folder when the journal didn't say.
+///
+/// # Errors
+///
+/// As [`record_state`], with `place`'s errors for the file system's.
 fn state_with(
     volume: &Handle,
     ids: &mut Ids,
@@ -644,6 +649,39 @@ pub(crate) mod tests {
         ids.names.insert(file, (ROOT, "f.txt".into()));
         let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
         assert_eq!(state.names, [(make_ref(ROOT, ROOT_SEQ), "f.txt".to_string())]);
+        drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The journal's record of a name taken away from a file that has another (a hard link) gives the name taken
+    /// away: the file is read for the one it has left instead.
+    #[test]
+    fn a_hard_link_taken_away_leaves_the_files_other_name() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-links-{}", std::process::id()));
+        let (first, second) = (dir.join("a").join("one.txt"), dir.join("b").join("twö.txt"));
+        fs::create_dir_all(dir.join("a")).unwrap();
+        fs::create_dir_all(dir.join("b")).unwrap();
+        fs::write(&first, b"12").unwrap();
+        fs::hard_link(&first, &second).unwrap();
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+        let folder = open_dir(&path).unwrap();
+        let root = id_of(&folder).unwrap();
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        list(&folder, root, &mut found, &mut subfolders).unwrap();
+        let [a_id, b_id] = ["a", "b"].map(|name| found.iter().find(|f| f.name == name).unwrap().id);
+        let (mut in_a, mut deeper) = (Vec::new(), Vec::new());
+        list(&folder, a_id, &mut in_a, &mut deeper).unwrap();
+
+        let mut ids = Ids::with_root(root);
+        let (file, a) = (ids.number(in_a[0].id), ids.number(a_id));
+        fs::remove_file(&second).unwrap();
+        let mut page = 1i64.to_le_bytes().to_vec();
+        let reason = crate::usn::REASON_HARD_LINK_CHANGE | crate::usn::REASON_CLOSE;
+        page.extend(v3(2, in_a[0].id, b_id, reason, "twö.txt"));
+        let len = page.len();
+        translate_page(&mut page, len, &mut ids);
+        let state = record_state(&folder, &mut ids, file).unwrap().unwrap();
+        assert_eq!(state.names, [(make_ref(a, 1), "one.txt".to_string())]);
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }
