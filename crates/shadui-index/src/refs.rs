@@ -22,7 +22,7 @@ use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError, mpsc};
-use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_128, FILE_ID_DESCRIPTOR,
     FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
@@ -231,6 +231,10 @@ fn list_open(folder: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut V
         match win::file_information(folder, class, &mut buf) {
             Ok(()) => entries(&buf, id, out, subfolders),
             Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
+            // No entries from the start: an empty drive's root, which has no "." and ".." either.
+            Err(e) if class == FileIdExtdDirectoryRestartInfo && e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => {
+                return Ok(());
+            }
             Err(e) => return Err(os_error(e)),
         }
         class = FileIdExtdDirectoryInfo;
@@ -296,29 +300,33 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     walk(&format!(r"\\?\{letter}:\"), progress)
 }
 
+/// The folders the walk's threads have still to list.
+struct Queue {
+    folders: VecDeque<u128>,
+    /// Every folder queued so far. A folder moved during the walk, from one already listed to one not listed yet,
+    /// is found in both: listed twice, everything in it would be in the index twice.
+    queued: HashSet<u128>,
+    busy: usize,
+    stopped: bool,
+}
+
+impl Queue {
+    /// Queues each of `folders` that wasn't queued before.
+    fn add(&mut self, folders: Vec<u128>) {
+        for folder in folders {
+            if self.queued.insert(folder) {
+                self.folders.push_back(folder);
+            }
+        }
+    }
+}
+
 /// Reads everything below the folder `root_path` (a drive's root; in tests, a folder) into an index, as `scan`.
 ///
 /// # Errors
 ///
 /// Any error from opening `root_path`, reading its id or listing it, and `Interrupted` when `progress` says to stop.
 fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
-    struct Queue {
-        folders: VecDeque<u128>,
-        /// Every folder queued so far. A folder moved during the walk, from one already listed to one not listed yet,
-        /// is found in both: listed twice, everything in it would be in the index twice.
-        queued: HashSet<u128>,
-        busy: usize,
-        stopped: bool,
-    }
-    impl Queue {
-        fn add(&mut self, folders: Vec<u128>) {
-            for folder in folders {
-                if self.queued.insert(folder) {
-                    self.folders.push_back(folder);
-                }
-            }
-        }
-    }
     // The service has this privilege. It lets the walk open folders that belong to other users.
     let _ = win::enable_privilege("SeBackupPrivilege");
     // The root is opened by its path and listed through that handle: a root that can't be listed fails the walk,
@@ -696,6 +704,30 @@ pub(crate) mod tests {
         paths.sort();
         assert_eq!(paths, ["a", r"a\b", r"a\b\x.txt", r"a\c", "y.txt"]);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A root that opens but can't be listed (here a file) fails the walk, rather than giving an index with nothing
+    /// in it.
+    #[test]
+    fn a_root_that_cant_be_listed_fails_the_walk() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), r"\Cargo.toml");
+        id_of(&open_dir(path).unwrap()).unwrap();
+        assert!(walk(path, &|_, _| true).is_err());
+    }
+
+    /// A folder found again (moved during the walk, from a folder listed to one not listed yet), or the root found
+    /// below itself, is queued once.
+    #[test]
+    fn a_folder_found_twice_is_queued_once() {
+        let mut queue = Queue {
+            folders: VecDeque::new(),
+            queued: HashSet::from([1]),
+            busy: 0,
+            stopped: false,
+        };
+        queue.add(vec![2, 3, 2, 1]);
+        queue.add(vec![3, 4]);
+        assert_eq!(Vec::from(queue.folders), [2, 3, 4]);
     }
 
     #[test]
