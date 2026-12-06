@@ -199,6 +199,9 @@ fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, E
 /// (`TimedOut`): a hung service would otherwise keep the asking thread for good, and one more with each status poll.
 /// What it answers takes seconds at most, and a long answer comes a frame at a time.
 const STALL_LIMIT: Duration = Duration::from_secs(30);
+/// Listing shadow copies' (`snapshots`): the service starts VSS for it when it isn't running, which on a busy disk
+/// can take longer than that.
+const SNAPSHOTS_STALL_LIMIT: Duration = Duration::from_secs(120);
 /// The update hand-off's: before the service answers, it writes the new executable out, flushes it and starts it,
 /// which an antivirus scanning the new file can hold up.
 const UPDATE_STALL_LIMIT: Duration = Duration::from_secs(120);
@@ -733,14 +736,20 @@ pub fn marks() -> Result<proto::MarkCounts, Error> {
     call_pooled(marks_ref)
 }
 
-/// One request, one answer; a pipe closed without one is an `UnexpectedEof`, as the others give.
+/// One request, one answer; a pipe closed without one is an `UnexpectedEof`, as the others give. The answer to
+/// `Snapshots` may take `SNAPSHOTS_STALL_LIMIT`, any other `STALL_LIMIT`.
 ///
 /// # Errors
 ///
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`).
 fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
     ask_ref(pipe, request)?;
-    match proto::read_frame(&mut Watched::new(pipe, STALL_LIMIT), MAX_FRAME).map_err(Error::Io)? {
+    let limit = if matches!(request, Request::Snapshots) {
+        SNAPSHOTS_STALL_LIMIT
+    } else {
+        STALL_LIMIT
+    };
+    match proto::read_frame(&mut Watched::new(pipe, limit), MAX_FRAME).map_err(Error::Io)? {
         Some((kind, payload)) => message(kind, &payload),
         None => Err(Error::Io(io::Error::new(
             io::ErrorKind::UnexpectedEof,
