@@ -886,7 +886,7 @@ const DOUBT_SLACK: u32 = 4;
 /// The most rival rules asked about each name.
 const MAX_RIVALS: usize = 6;
 
-/// [`synthesize`], and which names the examples leave in doubt: `doubt[i]` is true for a name that is no example
+/// `synthesize`, and which names the examples leave in doubt: `doubt[i]` is true for a name that is no example
 /// and that a rival rule, one as plausible as the chosen one and just as true to every example, would name
 /// differently (a token counted from the start or from the end gives the same name for the examples and another
 /// for a name with more words). The chosen rule is the one `synthesize` gives.
