@@ -10,6 +10,7 @@ use glint_model::cut::after_prefix;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -74,18 +75,22 @@ pub fn is_shadow_root(path: &str) -> bool {
     is_shadow(path) && after_devices(path).is_some_and(|rest| !rest.trim_end_matches('\\').contains('\\'))
 }
 
-/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator, within [`VSS_WAIT`]), or found
-/// by name.
+/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator, within [`VSS_WAIT`], one listing
+/// at a time), or found by name.
 #[must_use]
 pub fn snapshots() -> Vec<Snapshot> {
     if let Ok(all) = shadui_index::client::snapshots() {
         return all;
     }
-    if let Some(all) = within(VSS_WAIT, shadui_index::shadow::list) {
+    if let Some(all) = within(VSS_WAIT, &VSS_BUSY, shadui_index::shadow::list) {
         return all;
     }
     shadui_index::shadow::probe()
 }
+
+/// Whether a VSS listing is under way. While one is, the copies are found by name: a listing that never answers
+/// would otherwise be joined by another at every later ask, each stuck on a thread of its own.
+static VSS_BUSY: AtomicBool = AtomicBool::new(false);
 
 /// How long VSS may take to list the copies before they are found by name instead: as long as the app waits for the
 /// service's answer. VSS may have to start first; one that never answers would otherwise keep the asking thread, and
@@ -93,14 +98,34 @@ pub fn snapshots() -> Vec<Snapshot> {
 const VSS_WAIT: Duration = Duration::from_secs(30);
 
 /// `list`'s copies, asked on a thread of its own and given up on after `wait` (the thread is left to finish by
-/// itself); None when it fails or takes longer.
+/// itself); None when it fails or takes longer, and at once while an earlier list under the same `busy` is under way.
 fn within<E: Send + 'static>(
     wait: Duration,
+    busy: &'static AtomicBool,
     list: impl FnOnce() -> Result<Vec<Snapshot>, E> + Send + 'static,
 ) -> Option<Vec<Snapshot>> {
+    if busy.swap(true, Ordering::AcqRel) {
+        return None;
+    }
+    let ended = Ended(busy);
     let (send, answer) = mpsc::channel();
-    crate::named_thread("shadow copies", move || drop(send.send(list())));
+    crate::named_thread("shadow copies", move || {
+        let all = {
+            let _ended = ended;
+            list()
+        };
+        drop(send.send(all));
+    });
     answer.recv_timeout(wait).ok()?.ok()
+}
+
+/// Clears its flag when dropped: when the list ends, returning or panicking.
+struct Ended(&'static AtomicBool);
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 /// A file or folder in each shadow copy that has it, newest first: a file only where it differs from
@@ -312,8 +337,10 @@ mod tests {
     /// A list that takes longer than the wait is given up on at the wait, not when it ends; one that fails gives none.
     #[test]
     fn a_list_that_takes_too_long_is_given_up_on() {
+        static SLOW: AtomicBool = AtomicBool::new(false);
+        static QUICK: AtomicBool = AtomicBool::new(false);
         let started = Instant::now();
-        let slow = within(Duration::from_millis(100), || {
+        let slow = within(Duration::from_millis(100), &SLOW, || {
             std::thread::sleep(Duration::from_secs(20));
             Ok::<_, ()>(Vec::new())
         });
@@ -327,10 +354,44 @@ mod tests {
         };
         let one = copy.clone();
         assert_eq!(
-            within(Duration::from_secs(30), move || Ok::<_, ()>(vec![one])),
+            within(Duration::from_secs(30), &QUICK, move || Ok::<_, ()>(vec![one])),
             Some(vec![copy])
         );
-        assert_eq!(within(Duration::from_secs(30), || Err::<Vec<Snapshot>, _>(())), None);
+        assert_eq!(
+            within(Duration::from_secs(30), &QUICK, || Err::<Vec<Snapshot>, _>(())),
+            None
+        );
+    }
+
+    /// While a list is under way no other is started beside it (one stuck would leave a thread per ask): the other is
+    /// given up on at once. One asked after it ends is started, also after a list that panicked.
+    #[test]
+    fn a_list_under_way_isnt_joined_by_another() {
+        static BUSY: AtomicBool = AtomicBool::new(false);
+        let ended = || {
+            let until = Instant::now() + Duration::from_secs(30);
+            while BUSY.load(Ordering::Acquire) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        let (release, held) = mpsc::channel::<()>();
+        let stuck = move || held.recv().map(|()| Vec::new());
+        assert_eq!(within(Duration::from_millis(50), &BUSY, stuck), None);
+        let started = Instant::now();
+        let beside = within(Duration::from_secs(30), &BUSY, || Ok::<_, ()>(Vec::new()));
+        assert_eq!(beside, None);
+        assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+        release.send(()).unwrap();
+        ended();
+        let panicked = within(Duration::from_secs(30), &BUSY, || -> Result<Vec<Snapshot>, ()> {
+            panic!("this list fails")
+        });
+        assert_eq!(panicked, None);
+        ended();
+        assert_eq!(
+            within(Duration::from_secs(30), &BUSY, || Ok::<_, ()>(Vec::new())),
+            Some(Vec::new())
+        );
     }
 
     #[test]
