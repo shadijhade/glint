@@ -13,17 +13,6 @@ pub enum MomentSource {
     UsnActivity,
 }
 
-impl MomentSource {
-    /// Short human-readable badge text for the source.
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
-            MomentSource::VssShadow => "Windows Restore",
-            MomentSource::UsnActivity => "Journal",
-        }
-    }
-}
-
 /// One historical point in time for a folder across all available history providers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moment {

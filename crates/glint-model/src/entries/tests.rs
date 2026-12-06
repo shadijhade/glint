@@ -308,40 +308,6 @@ fn date_taken_is_when_a_photo_says_else_the_date_modified() {
 }
 
 #[test]
-fn a_list_that_grows_sorts_what_is_new_into_what_is_sorted() {
-    let shots = [
-        entry_with("a.jpg", 0, 50),
-        entry_with("b.jpg", 0, 10),
-        entry_with("c.txt", 0, 30),
-    ];
-    for sort in [
-        Sort {
-            key: SortKey::Name,
-            desc: false,
-        },
-        Sort {
-            key: SortKey::Size,
-            desc: true,
-        },
-        Sort {
-            key: SortKey::Modified,
-            desc: false,
-        },
-    ] {
-        let mut all = the_listing();
-        all.extend(shots.iter().cloned());
-        all.push(entry_with("a.txt", 30, 3));
-        all.push(entry("d/"));
-        for cut in 0..=all.len() {
-            let (first, rest) = all.split_at(cut);
-            let order = entry_order(sort, true, false, None, None, None);
-            let grown = merge_sorted(sorted(first, sort, true, false), rest.to_vec(), order);
-            assert_eq!(grown, sorted(&all, sort, true, false), "{:?} cut at {cut}", sort.key);
-        }
-    }
-}
-
-#[test]
 fn sorting_by_what_songs_and_photos_say() {
     let named = |names: &[&str]| -> Vec<FileEntry> {
         names

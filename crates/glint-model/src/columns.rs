@@ -1,7 +1,7 @@
 //! The details view's columns: which exist, their order, widths and folder kinds.
 //!
-//! `grid_tracks` gives a row's layout as data (a name track, an optional "where" track, then one track per column, for
-//! each width of the list), and `grid_templates` writes the same as CSS grid templates, the form the tests read.
+//! `grid_tracks` gives a row's layout as data (a name track, an optional "where" track, then one track per column) for
+//! each width of the list.
 
 use crate::entries::{FileEntry, Sort, SortKey};
 use crate::file_types::{TYPE_GROUPS, type_group};
@@ -47,12 +47,6 @@ impl ColumnId {
         }
     }
 
-    /// The column with this id, if there is one (one [`COLUMN_ORDER`] doesn't list yet is none).
-    #[must_use]
-    pub fn parse(id: &str) -> Option<ColumnId> {
-        COLUMN_ORDER.iter().copied().find(|c| c.as_str() == id)
-    }
-
     /// This column's definition (`COLUMNS[id]`).
     #[must_use]
     pub fn def(self) -> &'static ColumnDef {
@@ -73,7 +67,7 @@ pub enum DropAt {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColumnDef {
     pub label: &'static str,
-    /// Its width's name (`--col-<width>` in the CSS templates), dragged in the header (settings.columns).
+    /// Its width, dragged in the header (settings.columns).
     pub width: Column,
     pub sort: SortKey,
     /// Left out first in a narrow list, or only in a narrow pane.
@@ -220,15 +214,6 @@ pub static COLUMNS: [(ColumnId, ColumnDef); 11] = [
             false,
         ),
     ),
-];
-
-/// Sorts by what media files say about themselves (read before they sort).
-pub const FACT_SORTS: [SortKey; 5] = [
-    SortKey::Taken,
-    SortKey::Dimensions,
-    SortKey::Duration,
-    SortKey::Artist,
-    SortKey::Album,
 ];
 
 /// Sorts by what an item is marked with: every row's marks are read before they sort.
@@ -453,17 +438,6 @@ fn drop_of(id: ColumnId, located: bool) -> Option<DropAt> {
     }
 }
 
-/// The class that leaves a column's cells out as the list narrows: "col-optional", "col-narrow", or none.
-#[must_use]
-#[cfg(test)]
-pub fn drop_class(id: ColumnId, located: bool) -> Option<&'static str> {
-    match drop_of(id, located) {
-        Some(DropAt::Md) => Some("col-optional"),
-        Some(DropAt::Sm) => Some("col-narrow"),
-        None => None,
-    }
-}
-
 /// One track of the row's grid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GridTrack {
@@ -506,57 +480,6 @@ pub fn grid_tracks(columns: &[ColumnId], located: bool) -> GridTracks {
         full: with(&|_| true),
         md: with(&|id| drop_of(id, located) != Some(DropAt::Md)),
         sm: with(&|id| drop_of(id, located).is_none()),
-    }
-}
-
-/// The CSS name of a column's width: `--col-<name>`.
-#[must_use]
-pub fn width_name(width: Column) -> &'static str {
-    match width {
-        Column::Date => "date",
-        Column::Type => "type",
-        Column::Size => "size",
-        Column::Taken => "taken",
-        Column::Dimensions => "dimensions",
-        Column::Duration => "duration",
-        Column::Artist => "artist",
-        Column::Album => "album",
-        Column::Label => "label",
-        Column::Tags => "tags",
-        Column::Comment => "comment",
-    }
-}
-
-#[cfg(test)]
-fn template(tracks: &[GridTrack]) -> String {
-    tracks
-        .iter()
-        .map(|track| match track {
-            GridTrack::Name => "minmax(0, 1fr)".to_string(),
-            GridTrack::Where => "minmax(0, 0.9fr)".to_string(),
-            GridTrack::Column(id) => format!("var(--col-{})", width_name(id.def().width)),
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// The row's grid as CSS templates.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GridTemplates {
-    pub full: String,
-    pub md: String,
-    pub sm: String,
-}
-
-/// `grid_tracks` written as CSS grid templates.
-#[must_use]
-#[cfg(test)]
-pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
-    let tracks = grid_tracks(columns, located);
-    GridTemplates {
-        full: template(&tracks.full),
-        md: template(&tracks.md),
-        sm: template(&tracks.sm),
     }
 }
 
@@ -657,42 +580,34 @@ mod tests {
     }
 
     #[test]
-    fn grid_templates_drop_columns_as_the_list_narrows() {
-        let plain = grid_templates(&[ColumnId::Modified, ColumnId::Type, ColumnId::Size], false);
+    fn grid_tracks_drop_columns_as_the_list_narrows() {
+        use GridTrack::{Column, Name, Where};
+        let plain = grid_tracks(&[ColumnId::Modified, ColumnId::Type, ColumnId::Size], false);
         assert_eq!(
             plain.full,
-            "minmax(0, 1fr) var(--col-date) var(--col-type) var(--col-size)"
-        );
-        assert_eq!(plain.md, "minmax(0, 1fr) var(--col-date) var(--col-size)");
-        assert_eq!(plain.sm, "minmax(0, 1fr) var(--col-size)");
-        let found = grid_templates(&[ColumnId::Modified, ColumnId::Size], true);
-        // "the date goes sooner among items from many folders"
-        assert_eq!(found.md, "minmax(0, 1fr) minmax(0, 0.9fr) var(--col-size)");
-    }
-
-    #[test]
-    fn grid_tracks_hold_the_same_layout_as_data() {
-        let tracks = grid_tracks(&[ColumnId::Modified, ColumnId::Size], true);
-        assert_eq!(
-            tracks.full,
             vec![
-                GridTrack::Name,
-                GridTrack::Where,
-                GridTrack::Column(ColumnId::Modified),
-                GridTrack::Column(ColumnId::Size)
+                Name,
+                Column(ColumnId::Modified),
+                Column(ColumnId::Type),
+                Column(ColumnId::Size)
             ]
         );
+        assert_eq!(plain.md, vec![Name, Column(ColumnId::Modified), Column(ColumnId::Size)]);
+        assert_eq!(plain.sm, vec![Name, Column(ColumnId::Size)]);
+        let found = grid_tracks(&[ColumnId::Modified, ColumnId::Size], true);
         assert_eq!(
-            tracks.md,
-            vec![GridTrack::Name, GridTrack::Where, GridTrack::Column(ColumnId::Size)]
+            found.full,
+            vec![Name, Where, Column(ColumnId::Modified), Column(ColumnId::Size)]
         );
+        // The date goes sooner among items from many folders.
+        assert_eq!(found.md, vec![Name, Where, Column(ColumnId::Size)]);
     }
 
     #[test]
-    fn drop_class_names_when_a_column_goes() {
-        assert_eq!(drop_class(ColumnId::Modified, true), Some("col-optional"));
-        assert_eq!(drop_class(ColumnId::Modified, false), Some("col-narrow"));
-        assert_eq!(drop_class(ColumnId::Size, false), None);
+    fn a_column_drops_out_at_its_width() {
+        assert_eq!(drop_of(ColumnId::Modified, true), Some(DropAt::Md));
+        assert_eq!(drop_of(ColumnId::Modified, false), Some(DropAt::Sm));
+        assert_eq!(drop_of(ColumnId::Size, false), None);
     }
 
     #[test]
@@ -712,8 +627,6 @@ mod tests {
             assert_eq!(*kind as usize, i);
             assert_eq!(kind.def(), def);
         }
-        assert_eq!(ColumnId::parse("album"), Some(ColumnId::Album));
-        assert_eq!(ColumnId::parse("name"), None);
         assert_eq!(FolderKind::Gallery.def().view, Some(ViewMode::Grid));
     }
 }

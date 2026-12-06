@@ -16,8 +16,6 @@ pub use filter::{
     EntryTest, FactsTest, has_filter_or_path, has_marks_filter, has_prop_filter, matcher, matcher_at, matcher_marks,
     prop_test, terms,
 };
-#[cfg(test)]
-pub use sort::merge_sorted;
 pub use sort::{
     FactsOf, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, TakenOf, by_name, entry_order, entry_order_by,
     natural_compare, sort_entries,

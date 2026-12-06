@@ -125,31 +125,6 @@ pub fn sort_entries<'a, 'f: 'a>(
     entries
 }
 
-/// `sorted` with `more` sorted into it, both in `order`: a list that grows (a search's results, batch by batch)
-/// sorts only what's new. Ties keep `sorted`'s first, as sorting them all (stably) would.
-#[cfg(test)]
-pub fn merge_sorted(
-    sorted: Vec<FileEntry>,
-    mut more: Vec<FileEntry>,
-    order: impl Fn(&FileEntry, &FileEntry) -> Ordering,
-) -> Vec<FileEntry> {
-    more.sort_by(&order);
-    let mut out = Vec::with_capacity(sorted.len() + more.len());
-    let mut head = sorted.into_iter().peekable();
-    let mut tail = more.into_iter().peekable();
-    while let (Some(h), Some(t)) = (head.peek(), tail.peek()) {
-        let next = if order(t, h) == Ordering::Less {
-            tail.next()
-        } else {
-            head.next()
-        };
-        out.extend(next);
-    }
-    out.extend(head);
-    out.extend(tail);
-    out
-}
-
 /// How `sort_entries` orders two entries.
 pub fn entry_order<'a, 'f: 'a>(
     sort: Sort,

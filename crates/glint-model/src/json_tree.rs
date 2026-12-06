@@ -28,12 +28,6 @@ impl JsonNumber {
     }
 }
 
-impl fmt::Display for JsonNumber {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
-}
-
 /// Any JSON value. Objects keep their keys in the order JavaScript's `Object.keys` gives: whole-number
 /// keys first, ascending, then the others as they were written.
 #[derive(Debug, Clone, PartialEq)]

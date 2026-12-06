@@ -27,19 +27,6 @@ fn photos_and_videos_can_be_taken_and_songs_only_have_details() {
 }
 
 #[test]
-fn a_column_of_facts_or_a_sort_by_them_wants_every_media_file_read() {
-    let plain = [ColumnId::Modified, ColumnId::Type, ColumnId::Size];
-    let name = SortKey::Name;
-    assert_eq!(media_wanted(&plain, name), Media::None);
-    assert_eq!(
-        media_wanted(&[ColumnId::Modified, ColumnId::Duration], name),
-        Media::All
-    );
-    assert_eq!(media_wanted(&plain, SortKey::Taken), Media::All);
-    assert_eq!(media_wanted(&plain, SortKey::Size), Media::None);
-}
-
-#[test]
 fn dimensions_and_durations_read_as_the_web_wrote_them() {
     assert_eq!(dimensions_text(&facts(1920, 1080, 0.)), "1920 × 1080");
     assert_eq!(

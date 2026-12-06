@@ -37,10 +37,6 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_core::media::MediaDetails;
 use glint_model::columns::clock_time;
-#[cfg(test)]
-use glint_model::columns::{ColumnId, FACT_SORTS};
-#[cfg(test)]
-use glint_model::entries::SortKey;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
@@ -86,17 +82,6 @@ pub struct Want {
     pub tags: bool,
     /// What the files say about themselves (the Taken, Dimensions, Duration, Artist and Album columns).
     pub media: Media,
-}
-
-/// What a list needs read for its columns and sort: every media file's facts while a column of them is shown or
-/// the list is sorted by them, else nothing.
-#[cfg(test)]
-pub fn media_wanted(columns: &[ColumnId], sort: SortKey) -> Media {
-    if FACT_SORTS.contains(&sort) || columns.iter().any(|id| id.def().facts) {
-        Media::All
-    } else {
-        Media::None
-    }
 }
 
 const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw gif bmp ico jxl psd qoi";

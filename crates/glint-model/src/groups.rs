@@ -319,7 +319,7 @@ fn line_number(n: usize) -> i32 {
 
 /// `rows` (sorted) grouped `by`: group order first, the sort within each.
 ///
-/// The `rows` are copies of the caller's entries. The list itself uses [`group_order`], which copies nothing.
+/// The `rows` are copies of the caller's entries. The list itself uses [`group_order_marked`], which copies nothing.
 #[must_use]
 #[cfg(test)]
 pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Grouped {
@@ -328,7 +328,7 @@ pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&Si
         headers,
         lines,
         line_of,
-    } = group_order(rows, by, now, size_of);
+    } = group_order_marked(rows, by, now, size_of, None);
     Grouped {
         rows: order.iter().filter_map(|&at| rows.get(at).cloned()).collect(),
         headers,
@@ -337,8 +337,8 @@ pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&Si
     }
 }
 
-/// `group_rows` as an order: `order` holds indexes into `rows`, so a list of thousands is grouped without copying
-/// an entry.
+/// Rows grouped as an order. `order` holds indexes into the rows, so a list of thousands is grouped without
+/// copying an entry.
 pub struct GroupedOrder {
     pub order: Vec<usize>,
     pub headers: Vec<GroupHeader>,
@@ -346,16 +346,6 @@ pub struct GroupedOrder {
     pub lines: Vec<i32>,
     /// Each row's line, by its place in `order`.
     pub line_of: Vec<i32>,
-}
-
-/// `rows` (sorted, entries or references to them) grouped `by`, as an order ([`GroupedOrder`]).
-pub fn group_order<E: std::borrow::Borrow<FileEntry>>(
-    rows: &[E],
-    by: GroupBy,
-    now: i64,
-    size_of: Option<&SizeOf>,
-) -> GroupedOrder {
-    group_order_marked(rows, by, now, size_of, None)
 }
 
 /// The rows of one group, as their indexes and their total size.
@@ -520,7 +510,8 @@ fn order_buckets(mut buckets: Vec<Bucket>, row_count: usize) -> GroupedOrder {
     }
 }
 
-/// [`group_order`], with the rows' marks for `GroupBy::Label`.
+/// `rows` (sorted, entries or references to them) grouped `by`, as an order ([`GroupedOrder`]). `marks` gives
+/// each row's label for `GroupBy::Label`; without them the rows are one nameless group.
 pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     rows: &[E],
     by: GroupBy,
@@ -646,7 +637,7 @@ mod tests {
         let refs: Vec<&FileEntry> = rows.iter().collect();
         for by in [GroupBy::Date, GroupBy::Kind, GroupBy::Type, GroupBy::None] {
             let copied = group_rows(&rows, by, now, None);
-            let ordered = group_order(&refs, by, now, None);
+            let ordered = group_order_marked(&refs, by, now, None, None);
             let names: Vec<&str> = ordered.order.iter().map(|&at| rows[at].name.as_str()).collect();
             let copied_names: Vec<&str> = copied.rows.iter().map(|r| r.name.as_str()).collect();
             assert_eq!(names, copied_names, "{by:?}");
@@ -908,23 +899,8 @@ mod tests {
     #[test]
     fn grouping_by_label_without_marks_is_one_nameless_group() {
         let rows = [entry("a", 1), entry("b", 1)];
-        let g = group_order(&rows, GroupBy::Label, now(), None);
+        let g = group_order_marked(&rows, GroupBy::Label, now(), None, None);
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
-        for by in [
-            GroupBy::None,
-            GroupBy::Kind,
-            GroupBy::Type,
-            GroupBy::Date,
-            GroupBy::Size,
-            GroupBy::Label,
-        ] {
-            let a = group_order(&rows, by, now(), None);
-            let b = group_order_marked(&rows, by, now(), None, None);
-            assert_eq!(
-                (a.order, a.lines, a.line_of, a.headers),
-                (b.order, b.lines, b.line_of, b.headers)
-            );
-        }
     }
 }
