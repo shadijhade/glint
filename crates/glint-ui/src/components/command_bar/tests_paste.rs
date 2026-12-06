@@ -3,11 +3,11 @@
 //! The words are plain functions, tested on their own. The window tests open the bar beside an Aware entity whose
 //! clipboard is a fake the test holds.
 
+use super::tests::settle_bar;
 use super::*;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
-use glint_model::num::saturating_i32;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -190,31 +190,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
 impl Rig {
     /// Draws until the bar stops changing (it measures, folds and draws again).
     fn settle(&mut self) {
-        let mut last = None;
-        let mut stable = 0;
-        for _ in 0..40 {
-            self.cx.update(TestWindowExt::render_frame);
-            self.cx.run_until_parked();
-            let now = self.bar.read_with(&self.cx, |bar, _| {
-                let m = &bar.measured;
-                (
-                    bar.fold(),
-                    saturating_i32(m.bar.get()),
-                    saturating_i32(m.left.get()),
-                    saturating_i32(m.right.get()),
-                )
-            });
-            if last == Some(now) {
-                stable += 1;
-                if stable >= 2 {
-                    return;
-                }
-            } else {
-                stable = 0;
-            }
-            last = Some(now);
-        }
-        panic!("the bar never settled: {last:?}");
+        settle_bar(&mut self.cx, &self.bar);
     }
 
     fn go(&mut self, path: &str) {

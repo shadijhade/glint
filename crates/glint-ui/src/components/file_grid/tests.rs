@@ -7,7 +7,8 @@ use super::thumbnail::{self, ThumbSource, Thumbnails};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::testing::under;
 use crate::{drops, testing};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
@@ -982,15 +983,6 @@ impl Dragging {
     }
 }
 
-fn under(name: &str) -> Answer {
-    Answer::Accept(Under {
-        name: name.into(),
-        copy: "Copy to %1".into(),
-        moves: "Move to %1".into(),
-        always_move: false,
-    })
-}
-
 fn drop_over(env: &Env) -> Option<DropOver> {
     env.grid.read_with(&env.visual, |grid, _| grid.drop_over.clone())
 }
@@ -1676,18 +1668,11 @@ mod marked_tiles {
     use super::*;
     use crate::components::row_facts::{self, fake};
     use crate::dialogs::tags;
+    use crate::testing::marks;
     use glint_model::marks::Marks;
     use std::sync::Arc;
 
     const ARABIC: &str = "تقرير الربع.pdf";
-
-    fn marks(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
-        Marks {
-            label: label.map(str::to_string),
-            tags: tags.iter().map(ToString::to_string).collect(),
-            comment: comment.map(str::to_string),
-        }
-    }
 
     /// The grid on `C:\x` (docs, a.jpg, b.txt, the Arabic pdf) whose marks are `items`, before any is read.
     fn marked_env(cx: &mut TestAppContext, items: &[(&str, Marks)]) -> Env {
@@ -1765,7 +1750,7 @@ mod marked_tiles {
             assert_ne!(wash, t.primary);
             assert_ne!(wash, t.selected);
             // A label this PC lacks gets its name's tag color, washed as strongly.
-            let lacking = glint_model::marks::shown(&labels, &super::marked_tiles::marks(Some("Zzz"), &[], None));
+            let lacking = glint_model::marks::shown(&labels, &testing::marks(Some("Zzz"), &[], None));
             let wash = tile::pill_wash(&lacking, cx).expect("a pill");
             assert_eq!(wash.a, theme::label_wash(0x00ef_4444, cx).a);
         });

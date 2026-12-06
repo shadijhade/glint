@@ -112,16 +112,6 @@ impl Harness {
             .collect()
     }
 
-    fn operations(&self) -> Vec<OpNotice> {
-        self.events()
-            .into_iter()
-            .filter_map(|e| match e {
-                ExplorerEvent::Operation(n) => Some(n),
-                _ => None,
-            })
-            .collect()
-    }
-
     /// The newest job a view asked the archives part for, as the workspace receives it.
     fn archive_job(&self) -> Option<ArchiveJob> {
         self.events().into_iter().rev().find_map(|e| match e {

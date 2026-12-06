@@ -752,6 +752,7 @@ fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
 mod tests {
     use super::*;
     use crate::components::sidebar::tree::Subfolder;
+    use crate::testing::share;
 
     fn known(id: KnownId, path: &str) -> KnownFolder {
         KnownFolder {
@@ -769,15 +770,6 @@ mod tests {
             fs: "NTFS".into(),
             total,
             free,
-        }
-    }
-
-    fn share(id: &str, name: &str, endpoint: &str) -> RemoteConnection {
-        RemoteConnection {
-            id: id.into(),
-            name: name.into(),
-            endpoint: endpoint.into(),
-            ..Default::default()
         }
     }
 

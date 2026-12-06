@@ -9,7 +9,7 @@ use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -69,24 +69,15 @@ impl Ui {
     }
 
     fn has(&mut self, id: &'static str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find(id).is_some()
-        })
+        testing::has_id(&mut self.visual, id)
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
+        testing::role_of(&mut self.visual, label)
     }
 
     fn says(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.visual, label)
     }
 
     fn scope(&mut self) -> Option<String> {

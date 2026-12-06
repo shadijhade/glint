@@ -66,13 +66,7 @@ impl Harness {
 
     /// What the file operations told the person, in order.
     fn said(&self) -> Vec<OpNotice> {
-        self.events()
-            .into_iter()
-            .filter_map(|e| match e {
-                ExplorerEvent::Operation(n) => Some(n),
-                _ => None,
-            })
-            .collect()
+        self.operations()
     }
 
     /// The undo offered by the newest notice that offers one.

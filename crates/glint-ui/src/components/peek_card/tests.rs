@@ -134,12 +134,7 @@ impl Rig {
 
     /// The card's name for a screen reader, when it is on screen.
     fn card(&mut self) -> Option<(Option<Role>, String)> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window
-                .try_find("peek-card")
-                .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
-        })
+        testing::card(&mut self.visual)
     }
 }
 

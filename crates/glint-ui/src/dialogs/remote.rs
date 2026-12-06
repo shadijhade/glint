@@ -889,11 +889,10 @@ fn title_of(editing: Option<&RemoteConnection>) -> SharedString {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, Host, has, role_of, type_into};
+    use crate::testing::{self, Host, has, role_of, settle, share as saved, type_into};
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
-    use std::time::Duration;
 
     #[derive(Default)]
     struct Log {
@@ -976,15 +975,6 @@ mod tests {
         }
     }
 
-    fn saved(id: &str, name: &str, endpoint: &str) -> RemoteConnection {
-        RemoteConnection {
-            id: id.into(),
-            name: name.into(),
-            endpoint: endpoint.into(),
-            ..Default::default()
-        }
-    }
-
     /// An app with a saved state in a temporary folder (holding `remotes`), and a window.
     fn window(cx: &mut TestAppContext, remotes: Vec<RemoteConnection>) -> VisualTestContext {
         cx.update(|cx| {
@@ -1007,23 +997,8 @@ mod tests {
         cx.update(|_, cx| persistence::app(cx).map(|a| a.remotes.clone()).unwrap_or_default())
     }
 
-    fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-        for _ in 0..400 {
-            cx.run_until_parked();
-            if done(cx) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("{what} never happened");
-    }
-
     fn click(cx: &mut VisualTestContext, id: &'static str) {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        cx.run_until_parked();
+        crate::testing::click(cx, id);
     }
 
     fn open(

@@ -2,7 +2,7 @@ use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
 use crate::components::settings::{Backend, tests::Fake};
-use crate::testing::{self, has};
+use crate::testing::{self, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -109,13 +109,6 @@ fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContex
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("the data never arrived");
-}
-
-fn frames(visual: &mut VisualTestContext) {
-    for _ in 0..3 {
-        visual.update(TestWindowExt::render_frame);
-        visual.run_until_parked();
-    }
 }
 
 fn open_tree(

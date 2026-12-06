@@ -8,7 +8,7 @@ use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want}
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
-use crate::testing::{self, has, role_of};
+use crate::testing::{self, has, index, role_of};
 use glint_model::format::format_duration;
 use glint_model::store::ViewMode;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -41,15 +41,6 @@ fn fake_index(answer: Index, enable: Result<Index, String>) -> (Source, Answer, 
         }),
     };
     (source, shared, enables)
-}
-
-fn index(state: IndexState, volumes: Vec<Volume>) -> Index {
-    Index {
-        state,
-        version: None,
-        volumes,
-        error: None,
-    }
 }
 
 fn scanning(progress: u64, total: u64) -> Volume {
@@ -182,20 +173,12 @@ fn with_explorer<R>(setup: &mut Setup, f: impl FnOnce(&mut Explorer, &mut gpui_k
 
 /// Clicks the element `id` in the last frame (a frame is rendered first, so a change just made is there).
 fn click(setup: &mut Setup, id: impl Into<ElementId>) {
-    setup.visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.click(id, cx);
-    });
-    setup.visual.run_until_parked();
+    crate::testing::click(&mut setup.visual, id);
 }
 
 /// Presses a key where the focus is.
 fn press(setup: &mut Setup, key: &str) {
-    setup.visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.press(key, cx);
-    });
-    setup.visual.run_until_parked();
+    crate::testing::press(&mut setup.visual, key);
 }
 
 /// Lets the index's answer (on core's runtime, another thread) come back to the foreground until `done`.

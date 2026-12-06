@@ -406,7 +406,7 @@ impl Render for SheetPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has};
+    use crate::testing::{self, frames, has};
     use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -500,13 +500,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         panic!("the sheet never arrived");
-    }
-
-    fn frames(visual: &mut VisualTestContext) {
-        for _ in 0..3 {
-            visual.update(TestWindowExt::render_frame);
-            visual.run_until_parked();
-        }
     }
 
     fn ready(view: &Entity<SheetPreview>, visual: &mut VisualTestContext, sheet: usize) {

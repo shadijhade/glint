@@ -151,10 +151,7 @@ impl Rig {
     }
 
     fn role(&mut self, label: &str) -> Option<Role> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|e| e.role())
-        })
+        testing::role_of(&mut self.visual, label)
     }
 
     fn click_row(&mut self, which: Which, name: &str) {

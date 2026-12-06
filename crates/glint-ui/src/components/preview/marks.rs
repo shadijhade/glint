@@ -570,7 +570,7 @@ mod tests {
     use crate::components::preview::quick_look;
     use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
     use crate::dialogs::tags::{Backend, Fut};
-    use crate::testing;
+    use crate::testing::{self, marks as marked};
     use glint_model::marks::Outcome;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -666,14 +666,6 @@ mod tests {
     const B: &str = "C:\\x\\b.conf";
     const C: &str = "C:\\x\\c.conf";
 
-    fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
-        Marks {
-            label: label.map(str::to_string),
-            tags: tags.iter().map(ToString::to_string).collect(),
-            comment: comment.map(str::to_string),
-        }
-    }
-
     struct Env {
         visual: VisualTestContext,
         block: Entity<MarksBlock>,
@@ -682,27 +674,15 @@ mod tests {
 
     impl Env {
         fn has(&mut self, label: &str) -> bool {
-            self.visual.update(|window, cx| {
-                window.render_frame(cx);
-                window.try_find_by_label(label).is_some()
-            })
+            testing::has(&mut self.visual, label)
         }
 
         fn click(&mut self, id: impl Into<ElementId>) {
-            let id = id.into();
-            self.visual.update(|window, cx| {
-                window.render_frame(cx);
-                window.click(id, cx);
-            });
-            self.visual.run_until_parked();
+            testing::click(&mut self.visual, id);
         }
 
         fn press(&mut self, key: &str) {
-            self.visual.update(|window, cx| {
-                window.render_frame(cx);
-                window.press(key, cx);
-            });
-            self.visual.run_until_parked();
+            testing::press(&mut self.visual, key);
         }
 
         /// Focuses the comment box and types [text] after what is there.

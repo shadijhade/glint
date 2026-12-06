@@ -528,20 +528,10 @@ impl Render for MarkdownPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has};
+    use crate::testing::{self, has, read_of};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::time::Duration;
-
-    fn read_of(text: &str) -> TextRead {
-        TextRead {
-            text: text.to_string(),
-            truncated: false,
-            binary: false,
-            encoding: None,
-            guessed: false,
-        }
-    }
 
     fn fake(read: TextRead) -> TextSource {
         Arc::new(move |_, _| {

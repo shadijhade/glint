@@ -300,26 +300,15 @@ impl Env {
     }
 
     pub fn has(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.visual, label)
     }
 
     pub fn has_id(&mut self, id: &'static str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find(id).is_some()
-        })
+        testing::has_id(&mut self.visual, id)
     }
 
     pub fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        self.visual.run_until_parked();
+        testing::click(&mut self.visual, id);
     }
 
     /// The rows of the header's "…" menu for the item shown (opened, read, and closed again).
@@ -338,11 +327,7 @@ impl Env {
     }
 
     pub fn press(&mut self, key: &str) {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.press(key, cx);
-        });
-        self.visual.run_until_parked();
+        testing::press(&mut self.visual, key);
     }
 
     pub fn entry_view(&mut self) -> Option<Entity<EntryView>> {

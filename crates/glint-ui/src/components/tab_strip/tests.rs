@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::testing;
+use crate::testing::{self, bounds_of as bounds, card};
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -76,19 +76,8 @@ fn snapshot(cx: &mut VisualTestContext, label: &str) -> Option<(Option<Role>, Op
     })
 }
 
-fn bounds(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.find(id).bounds()
-    })
-}
-
 fn click(cx: &mut VisualTestContext, id: &'static str) {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.click(id, cx);
-    });
-    cx.run_until_parked();
+    testing::click(cx, id);
 }
 
 fn middle_click(cx: &mut VisualTestContext, id: &'static str) {
@@ -616,16 +605,6 @@ fn a_tab_dropped_in_the_strip_only_moves(cx: &mut TestAppContext) {
 }
 
 // ---- Peek cards on background tabs ---------------------------------------------------------------------
-
-/// The peek card's name (role and words for a screen reader), when one is on screen.
-fn card(cx: &mut VisualTestContext) -> Option<(Option<Role>, String)> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window
-            .try_find("peek-card")
-            .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
-    })
-}
 
 fn rest(cx: &mut VisualTestContext, ms: u64) {
     cx.executor().advance_clock(Duration::from_millis(ms));

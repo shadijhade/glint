@@ -212,27 +212,15 @@ fn rig(cx: &mut TestAppContext, fake: &Arc<Fake>, source: &str, with_explorer: b
 
 impl Rig {
     fn has(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        crate::testing::has(&mut self.visual, label)
     }
 
     fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        self.visual.run_until_parked();
+        crate::testing::click(&mut self.visual, id);
     }
 
     fn press(&mut self, key: &str) {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.press(key, cx);
-        });
-        self.visual.run_until_parked();
+        crate::testing::press(&mut self.visual, key);
     }
 
     /// Waits until no plan is on its way.

@@ -15,9 +15,9 @@ use crate::{actions, state, t, theme};
 use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::testing::{self, role_of};
+use crate::testing::{self, bounds_of, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
-use gpui_kit::{Bounds, TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::PoisonError;
 
 fn open(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
@@ -81,14 +81,6 @@ fn open_workspace_on(
     });
     visual.run_until_parked();
     (visual, workspace)
-}
-
-/// The bounds of an element by its id (labels change with the language), from a freshly completed frame.
-fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.find(id).bounds()
-    })
 }
 
 #[gpui_kit::test]

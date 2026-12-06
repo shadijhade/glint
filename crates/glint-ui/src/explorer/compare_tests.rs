@@ -430,16 +430,6 @@ fn compared(h: &Harness, cx: &mut TestAppContext) -> FakeDeep {
     fake
 }
 
-fn operations(h: &Harness) -> Vec<OpNotice> {
-    h.events()
-        .into_iter()
-        .filter_map(|e| match e {
-            ExplorerEvent::Operation(n) => Some(n),
-            _ => None,
-        })
-        .collect()
-}
-
 #[gpui_kit::test]
 fn the_deeper_comparison_is_asked_only_while_subfolders_or_contents_is_on(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -748,7 +738,7 @@ fn sync_deeper_copies_what_core_said_into_the_folders_it_goes_in_and_reads_both_
         other => panic!("{other:?}"),
     }
     assert!(
-        operations(&h)
+        h.operations()
             .iter()
             .any(|n| matches!(n, OpNotice::Synced { count: 2, .. }))
     );
@@ -771,7 +761,7 @@ fn a_sync_that_fails_says_so_and_still_reads_the_panes(cx: &mut TestAppContext) 
     h.task(cx, |_, cx| {
         Explorer::sync_into(vec![copy_of("C:\\left\\newer.txt", R)], cx)
     });
-    assert!(operations(&h).contains(&OpNotice::Failed {
+    assert!(h.operations().contains(&OpNotice::Failed {
         what: Failing::CopyOrMove {
             moving: false,
             count: 1

@@ -4,16 +4,23 @@
 //! threads, so every test that renders a view or flips the direction holds [`lock`] for its whole body. A test
 //! that needs another language speaks it on its own thread only (`glint_model::i18n::speaking`).
 
+use crate::components::status_bar::index::{Index, IndexState, Volume};
 use crate::kit::prelude::{Context, ElementId, InputState, IntoElement, Role, Styled as _, div};
+use crate::platform::dragdrop::{Answer as DropAnswer, Under};
 use crate::{actions, core_bridge, i18n, state, theme};
-use glint_model::store::Backdrop;
+use glint_core::aware::Answer;
+use glint_model::aware::Part;
+use glint_model::marks::Marks;
+use glint_model::store::{Backdrop, RemoteConnection};
 use gpui_kit::base::Root;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    App, AppContext as _, Bounds, Entity, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds,
-    WindowOptions, px, size,
+    App, AppContext as _, Bounds, Entity, Pixels, Point, Render, TestAppContext, VisualTestContext, Window,
+    WindowBounds, WindowOptions, px, size,
 };
+use std::cell::RefCell;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -92,6 +99,15 @@ pub(crate) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
     })
 }
 
+/// Renders a frame, then says whether an element with this id is on it.
+pub(crate) fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).is_some()
+    })
+}
+
 /// Renders a frame, then gives the role of the element with this accessible name.
 pub(crate) fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
     cx.update(|window, cx| {
@@ -129,4 +145,137 @@ pub(crate) fn press(cx: &mut VisualTestContext, key: &str) {
         window.press(key, cx);
     });
     cx.run_until_parked();
+}
+
+/// A text preview answer holding `text`, whole and in the default encoding.
+pub(crate) fn read_of(text: &str) -> glint_core::fsx::TextPreview {
+    glint_core::fsx::TextPreview {
+        text: text.to_string(),
+        truncated: false,
+        binary: false,
+        encoding: None,
+        guessed: false,
+    }
+}
+
+/// An index status with no version or error.
+pub(crate) fn index(state: IndexState, volumes: Vec<Volume>) -> Index {
+    Index {
+        state,
+        version: None,
+        volumes,
+        error: None,
+    }
+}
+
+/// Renders a frame, then gives the role and label of the peek card, if it is up.
+pub(crate) fn card(cx: &mut VisualTestContext) -> Option<(Option<Role>, String)> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .try_find("peek-card")
+            .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
+    })
+}
+
+/// Answers the `call`th probe a fake aware source was asked, as its worker would.
+pub(crate) fn send_answer(senders: &RefCell<Vec<async_channel::Sender<Answer>>>, call: usize, path: &str, part: Part) {
+    let sender = senders.borrow()[call].clone();
+    assert!(
+        sender
+            .try_send(Answer {
+                path: path.into(),
+                part
+            })
+            .is_ok()
+    );
+}
+
+/// Renders a frame, then gives the element with this accessible name, if any.
+pub(crate) fn element(cx: &mut VisualTestContext, label: &str) -> Option<gpui_kit::test::ElementSnapshot> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label)
+    })
+}
+
+/// Renders three frames, letting the app settle after each.
+pub(crate) fn frames(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        cx.update(TestWindowExt::render_frame);
+        cx.run_until_parked();
+    }
+}
+
+/// Renders a frame, then gives the bounds of the element with this id (it must be there).
+pub(crate) fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(id).bounds()
+    })
+}
+
+/// Lets the app settle (sleeping between rounds, for work on other threads) until `done`, or panics.
+pub(crate) fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    for _ in 0..400 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("{what} never happened");
+}
+
+/// A drop answer that accepts, with the copy and move words for a target called `name`.
+pub(crate) fn under(name: &str) -> DropAnswer {
+    DropAnswer::Accept(Under {
+        name: name.into(),
+        copy: "Copy to %1".into(),
+        moves: "Move to %1".into(),
+        always_move: false,
+    })
+}
+
+/// A remote connection with only an id, a name and an endpoint.
+pub(crate) fn share(id: &str, name: &str, endpoint: &str) -> RemoteConnection {
+    RemoteConnection {
+        id: id.into(),
+        name: name.into(),
+        endpoint: endpoint.into(),
+        ..Default::default()
+    }
+}
+
+/// Some marks: a label, tags and a comment.
+pub(crate) fn marks(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
+    Marks {
+        label: label.map(str::to_string),
+        tags: tags.iter().map(ToString::to_string).collect(),
+        comment: comment.map(str::to_string),
+    }
+}
+
+/// Lets what is under way finish, and the notifications that were taken down leave.
+pub(crate) fn settle_notifications(cx: &mut VisualTestContext) {
+    for _ in 0..40 {
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+}
+
+/// Renders a frame, then clicks the element with this accessible name by its own id.
+pub(crate) fn click_label(cx: &mut VisualTestContext, label: &str) {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let id = window
+            .find_by_label(label)
+            .path()
+            .last()
+            .cloned()
+            .expect("a button with an id");
+        window.click(id, cx);
+    });
 }

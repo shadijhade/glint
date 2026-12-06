@@ -45,10 +45,7 @@ fn open(cx: &mut TestAppContext, name: &str, kind: Kind) -> Env {
 impl Env {
     /// A few frames, and everything that was waiting for them.
     fn settle(&mut self) {
-        for _ in 0..3 {
-            self.visual.update(TestWindowExt::render_frame);
-            self.visual.run_until_parked();
-        }
+        testing::frames(&mut self.visual);
     }
 
     /// The engine says these, in order.
@@ -60,18 +57,11 @@ impl Env {
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.visual, label)
     }
 
     fn has_id(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find(id).is_some()
-        })
+        testing::has_id(&mut self.visual, id)
     }
 
     fn click(&mut self, id: impl Into<ElementId>) {

@@ -7,7 +7,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
 use crate::state;
-use crate::testing::{self, has, role_of};
+use crate::testing::{self, has, index, role_of};
 use glint_model::format::format_size;
 use glint_model::paths::THIS_PC;
 use glint_model::store::StartFolder;
@@ -634,15 +634,6 @@ fn fake_index(status: Index, enable: Result<Index, String>) -> (Source, Arc<Mute
         }),
     };
     (source, shared, enables)
-}
-
-fn index(state: IndexState, volumes: Vec<Volume>) -> Index {
-    Index {
-        state,
-        version: None,
-        volumes,
-        error: None,
-    }
 }
 
 fn volume(name: &str, scanning: bool, error: bool, progress: u64, total: u64) -> Volume {

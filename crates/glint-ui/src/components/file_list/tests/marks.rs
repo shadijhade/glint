@@ -4,6 +4,7 @@ use super::super::cells::{chips_fit, describe_marked, first_line, row_marks};
 use super::*;
 use crate::components::row_facts::{self, MediaCells, fake};
 use crate::dialogs::tags::{self};
+use crate::testing::marks;
 use crate::{state, theme};
 use glint_model::marks::Marks;
 use std::sync::Arc;
@@ -41,14 +42,6 @@ impl tags::Backend for Gate {
     }
 }
 
-fn marks(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
-    Marks {
-        label: label.map(str::to_string),
-        tags: tags.iter().map(ToString::to_string).collect(),
-        comment: comment.map(str::to_string),
-    }
-}
-
 /// [`open`] with the marks read from a map; the reads wait until the returned flag is set.
 fn open_marked(cx: &mut TestAppContext, disk: &FakeDisk, path: &str, items: &[(&str, Marks)]) -> (Ui, Arc<AtomicBool>) {
     let open_gate = Arc::new(AtomicBool::new(false));
@@ -64,30 +57,11 @@ fn open_marked(cx: &mut TestAppContext, disk: &FakeDisk, path: &str, items: &[(&
     (open(cx, disk, path), open_gate)
 }
 
-/// Frames until `done`, giving core's threads time between them.
-fn until(ui: &mut Ui, what: &str, mut done: impl FnMut(&mut Ui) -> bool) {
-    for _ in 0..400 {
-        ui.frame();
-        if done(ui) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    panic!("the list never reached: {what}");
-}
-
 fn has(ui: &mut Ui, id: (&'static str, usize)) -> bool {
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
         window.try_find(id).is_some()
     })
-}
-
-fn set_columns(ui: &mut Ui, columns: Vec<ColumnId>) {
-    let explorer = ui.explorer.clone();
-    ui.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.set_columns(columns, cx)));
-    ui.frame();
 }
 
 /// Row 1 of [`small_disk`] is alpha.txt, 2 is berry.png, 3 is beta.md (by name); row 0 is the folder.

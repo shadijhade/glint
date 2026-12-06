@@ -178,7 +178,7 @@ fn sync(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fake::{FakeDisk, file, folder};
+    use super::super::fake::{FakeDisk, file, folder, tab_names};
     use super::super::types::NavOptions;
     use super::super::{Explorer, ExplorerHandle};
     use super::*;
@@ -251,11 +251,7 @@ mod tests {
 
     impl World {
         fn names(&self, cx: &TestAppContext) -> Vec<String> {
-            self.explorer.read_with(cx, |e, _| {
-                e.active_tab()
-                    .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                    .unwrap_or_default()
-            })
+            tab_names(&self.explorer, cx)
         }
 
         fn held(&self, cx: &TestAppContext) -> bool {

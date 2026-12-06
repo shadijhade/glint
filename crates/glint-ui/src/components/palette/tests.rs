@@ -530,10 +530,7 @@ impl World {
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {
-        self.cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
+        testing::role_of(&mut self.cx, label)
     }
 
     fn has(&mut self, label: &str) -> bool {

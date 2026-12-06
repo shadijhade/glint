@@ -425,10 +425,7 @@ impl Backend for Fake {
 // ---- Driving the window ------------------------------------------------------------------------------------
 
 fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find(id).is_some()
-    })
+    crate::testing::has_id(cx, id)
 }
 
 fn rows_drawn(cx: &mut VisualTestContext) -> usize {

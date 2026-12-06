@@ -8,7 +8,7 @@ use super::engine::{
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::kit::prelude::*;
-use crate::testing::{role_of, window};
+use crate::testing::{role_of, settle, window};
 use crate::{explorer, testing};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
@@ -17,7 +17,6 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 fn item(dir: &str, name: &str) -> Item {
     Item {
@@ -553,17 +552,6 @@ fn next_undo(cx: &mut VisualTestContext, explorer: &Entity<explorer::Explorer>) 
 
 fn has(cx: &mut VisualTestContext, label: &str) -> bool {
     role_of(cx, label).is_some()
-}
-
-fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("{what} never happened");
 }
 
 fn is_open(cx: &mut VisualTestContext) -> bool {

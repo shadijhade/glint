@@ -7,7 +7,7 @@ use crate::components::preview::text::TextSource;
 use crate::explorer;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::kit::prelude::*;
-use crate::testing;
+use crate::testing::{self, read_of};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -34,18 +34,11 @@ impl Env {
     }
 
     fn click(&mut self, id: impl Into<ElementId>) {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        self.visual.run_until_parked();
+        testing::click(&mut self.visual, id);
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.visual, label)
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {
@@ -53,16 +46,6 @@ impl Env {
             window.render_frame(cx);
             window.try_find_by_label(label).and_then(|e| e.role())
         })
-    }
-}
-
-fn read_of(text: &str) -> TextRead {
-    TextRead {
-        text: text.to_string(),
-        truncated: false,
-        binary: false,
-        encoding: None,
-        guessed: false,
     }
 }
 

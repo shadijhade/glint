@@ -214,19 +214,12 @@ impl Rig {
         self.settle();
     }
 
-    fn element(&mut self, label: &str) -> Option<gpui_kit::test::ElementSnapshot> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label)
-        })
-    }
-
     fn role(&mut self, label: &str) -> Option<Role> {
-        self.element(label).and_then(|e| e.role())
+        testing::role_of(&mut self.visual, label)
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.element(label).is_some()
+        testing::has(&mut self.visual, label)
     }
 
     /// The names of the results, top to bottom.

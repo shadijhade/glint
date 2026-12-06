@@ -628,14 +628,6 @@ fn a_drive_path_typed_outside_the_folder_searches_that_drive(cx: &mut TestAppCon
 
 // ---- Searching as you type ------------------------------------------------------------------------------------
 
-fn indexed(drives: &[&str]) -> SearchIndex {
-    SearchIndex {
-        on: true,
-        ready: drives.iter().map(ToString::to_string).collect(),
-        ..Default::default()
-    }
-}
-
 #[gpui_kit::test]
 fn a_search_runs_as_typed_only_where_the_index_alone_answers_in_milliseconds(cx: &mut TestAppContext) {
     let _guard = testing::lock();

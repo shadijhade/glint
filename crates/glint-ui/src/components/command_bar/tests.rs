@@ -130,34 +130,39 @@ fn open_with(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -
     rig
 }
 
+/// Draws until the bar stops changing (it measures, folds and draws again).
+pub(super) fn settle_bar(cx: &mut VisualTestContext, bar: &Entity<CommandBar>) {
+    let mut last = None;
+    let mut stable = 0;
+    for _ in 0..40 {
+        cx.update(TestWindowExt::render_frame);
+        cx.run_until_parked();
+        let now = bar.read_with(cx, |bar, _| {
+            let m = &bar.measured;
+            (
+                bar.fold(),
+                saturating_i32(m.bar.get()),
+                saturating_i32(m.left.get()),
+                saturating_i32(m.right.get()),
+            )
+        });
+        if last == Some(now) {
+            stable += 1;
+            if stable >= 2 {
+                return;
+            }
+        } else {
+            stable = 0;
+        }
+        last = Some(now);
+    }
+    panic!("the bar never settled: {last:?}");
+}
+
 impl Rig {
     /// Draws until the bar stops changing (it measures, folds and draws again).
     fn settle(&mut self) {
-        let mut last = None;
-        let mut stable = 0;
-        for _ in 0..40 {
-            self.cx.update(TestWindowExt::render_frame);
-            self.cx.run_until_parked();
-            let now = self.bar.read_with(&self.cx, |bar, _| {
-                let m = &bar.measured;
-                (
-                    bar.fold(),
-                    saturating_i32(m.bar.get()),
-                    saturating_i32(m.left.get()),
-                    saturating_i32(m.right.get()),
-                )
-            });
-            if last == Some(now) {
-                stable += 1;
-                if stable >= 2 {
-                    return;
-                }
-            } else {
-                stable = 0;
-            }
-            last = Some(now);
-        }
-        panic!("the bar never settled: {last:?}");
+        settle_bar(&mut self.cx, &self.bar);
     }
 
     fn fold(&self) -> usize {

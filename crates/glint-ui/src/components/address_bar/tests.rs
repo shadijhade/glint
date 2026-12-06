@@ -162,18 +162,15 @@ impl Rig {
     }
 
     fn element(&mut self, label: &str) -> Option<gpui_kit::test::ElementSnapshot> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label)
-        })
+        testing::element(&mut self.visual, label)
     }
 
     fn role(&mut self, label: &str) -> Option<Role> {
-        self.element(label).and_then(|e| e.role())
+        testing::role_of(&mut self.visual, label)
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.element(label).is_some()
+        testing::has(&mut self.visual, label)
     }
 
     fn x(&mut self, label: &str) -> Pixels {
@@ -1255,12 +1252,7 @@ fn the_x_button_and_delete_forget_a_recent_search_and_what_is_saved(cx: &mut Tes
 
 impl Rig {
     fn card(&mut self) -> Option<(Option<Role>, String)> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window
-                .try_find("peek-card")
-                .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
-        })
+        testing::card(&mut self.visual)
     }
 
     fn hover(&mut self, id: impl Into<ElementId>) {

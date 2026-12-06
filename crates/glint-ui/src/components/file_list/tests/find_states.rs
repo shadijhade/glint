@@ -37,10 +37,7 @@ impl Ui {
     }
 
     fn has(&mut self, id: &'static str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find(id).is_some()
-        })
+        crate::testing::has_id(&mut self.visual, id)
     }
 
     fn scope(&mut self) -> Option<String> {

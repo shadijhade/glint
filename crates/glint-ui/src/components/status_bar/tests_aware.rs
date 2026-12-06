@@ -754,11 +754,7 @@ fn the_popover_lists_the_files_written_now_newest_first_with_their_size_and_how_
 }
 
 fn press(win: &mut Win, key: &str) {
-    win.visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.press(key, cx);
-    });
-    win.visual.run_until_parked();
+    testing::press(&mut win.visual, key);
 }
 
 #[gpui_kit::test]

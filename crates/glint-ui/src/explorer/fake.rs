@@ -2024,6 +2024,16 @@ pub trait EventRig: ExplorerRig {
         self.event_log().borrow().clone()
     }
 
+    fn operations(&self) -> Vec<OpNotice> {
+        self.events()
+            .into_iter()
+            .filter_map(|e| match e {
+                ExplorerEvent::Operation(n) => Some(n),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn notices(&self) -> Vec<Notice> {
         self.events()
             .into_iter()
@@ -2033,4 +2043,22 @@ pub trait EventRig: ExplorerRig {
             })
             .collect()
     }
+}
+
+/// A search index that is on and ready for these drives.
+pub fn indexed(drives: &[&str]) -> SearchIndex {
+    SearchIndex {
+        on: true,
+        ready: drives.iter().map(ToString::to_string).collect(),
+        ..Default::default()
+    }
+}
+
+/// The names of the active tab's rows.
+pub fn tab_names(explorer: &Entity<Explorer>, cx: &TestAppContext) -> Vec<String> {
+    explorer.read_with(cx, |e, _| {
+        e.active_tab()
+            .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
+            .unwrap_or_default()
+    })
 }

@@ -4,7 +4,7 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match};
 use crate::explorer::{NavOptions, OpenHow, ViewMode};
-use crate::testing;
+use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
 use glint_model::groups::GroupBy;
@@ -95,6 +95,24 @@ fn open_setting(
     ui
 }
 
+fn until(ui: &mut Ui, what: &str, mut done: impl FnMut(&mut Ui) -> bool) {
+    for _ in 0..400 {
+        ui.frame();
+        if done(ui) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the list never reached: {what}");
+}
+
+fn set_columns(ui: &mut Ui, columns: Vec<ColumnId>) {
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_columns(columns, cx)));
+    ui.frame();
+}
+
 impl Ui {
     /// Lets the explorer's work and a frame finish.
     fn frame(&mut self) {
@@ -174,10 +192,7 @@ impl Ui {
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
+        testing::role_of(&mut self.visual, label)
     }
 
     fn events(&self) -> Vec<FileListEvent> {
@@ -1306,7 +1321,7 @@ fn the_recycle_bin_says_where_each_item_was_deleted_from(cx: &mut TestAppContext
 // ---- Follow-ups: the explorer's focus and marquee, cut items, dragging, drops, thumbnails, the keyboard's menu --
 
 use crate::components::file_grid::thumbnail::{Ask, Fut, ThumbSource};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use gpui_kit::MouseButton;
 
 impl Ui {
@@ -1845,15 +1860,6 @@ impl Ui {
         );
         answers.get()
     }
-}
-
-fn under(name: &str) -> Answer {
-    Answer::Accept(Under {
-        name: name.into(),
-        copy: "Copy to %1".into(),
-        moves: "Move to %1".into(),
-        always_move: false,
-    })
 }
 
 #[gpui_kit::test]

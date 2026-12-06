@@ -7,6 +7,7 @@ use super::tests::*;
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Drive, DriveKind, Explorer};
+use crate::testing;
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, Origin, Part};
 use glint_model::entries::attr;
@@ -67,15 +68,7 @@ impl Fake {
     }
 
     fn send(&self, call: usize, path: &str, part: Part) {
-        let sender = self.senders.borrow()[call].clone();
-        assert!(
-            sender
-                .try_send(Answer {
-                    path: path.into(),
-                    part
-                })
-                .is_ok()
-        );
+        testing::send_answer(&self.senders, call, path, part);
     }
 }
 

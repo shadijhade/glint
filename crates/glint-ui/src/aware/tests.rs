@@ -76,15 +76,7 @@ impl Fake {
     }
 
     fn send(&self, call: usize, path: &str, part: Part) {
-        let sender = self.senders.borrow()[call].clone();
-        assert!(
-            sender
-                .try_send(Answer {
-                    path: path.into(),
-                    part
-                })
-                .is_ok()
-        );
+        testing::send_answer(&self.senders, call, path, part);
     }
 }
 

@@ -146,11 +146,7 @@ fn open_dialog(visual: &mut VisualTestContext, root: &str, source: Source, effec
 }
 
 fn click(visual: &mut VisualTestContext, id: impl Into<ElementId> + Clone) {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.click(id, cx);
-    });
-    visual.run_until_parked();
+    crate::testing::click(visual, id);
 }
 
 #[test]

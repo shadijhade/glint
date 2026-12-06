@@ -14,7 +14,7 @@ use crate::testing;
 use glint_model::entries::attr;
 use glint_model::paths::join_path;
 use glint_model::usage::{NO_PARENT, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -356,24 +356,15 @@ impl Env {
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.visual, label)
     }
 
     fn has_id(&mut self, id: &'static str) -> bool {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find(id).is_some()
-        })
+        testing::has_id(&mut self.visual, id)
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {
-        self.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).and_then(|element| element.role())
-        })
+        testing::role_of(&mut self.visual, label)
     }
 
     /// The middle of node `i` in the map's own pixels, mirrored if the plan is.

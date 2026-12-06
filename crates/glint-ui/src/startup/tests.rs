@@ -2,7 +2,6 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Notice, init_with};
 use crate::testing;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -84,34 +83,17 @@ impl World {
 
     /// Whether a control of that name is on screen (the notifications' buttons are).
     fn has(&mut self, label: &str) -> bool {
-        self.window.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.window, label)
     }
 
     fn press(&mut self, label: &str) {
-        self.window.update(|window, cx| {
-            window.render_frame(cx);
-            let id = window
-                .find_by_label(label)
-                .path()
-                .last()
-                .cloned()
-                .expect("a button with an id");
-            window.click(id, cx);
-        });
+        testing::click_label(&mut self.window, label);
         self.settle();
     }
 
     /// Lets what is under way finish, and the notifications that were taken down leave.
     fn settle(&mut self) {
-        for _ in 0..40 {
-            self.window.run_until_parked();
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        self.window.executor().advance_clock(Duration::from_millis(500));
-        self.window.run_until_parked();
+        testing::settle_notifications(&mut self.window);
     }
 
     /// Installs end with `answer`, and are recorded.

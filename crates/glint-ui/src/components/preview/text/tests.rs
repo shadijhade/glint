@@ -1,19 +1,9 @@
 use super::*;
-use crate::testing::{self, Host, has};
+use crate::testing::{self, Host, has, read_of};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::sync::Mutex;
-
-fn read_of(text: &str) -> TextRead {
-    TextRead {
-        text: text.to_string(),
-        truncated: false,
-        binary: false,
-        encoding: None,
-        guessed: false,
-    }
-}
 
 /// What a fake source was asked: the path and the encoding.
 type Asked = Arc<Mutex<Vec<(String, Option<String>)>>>;

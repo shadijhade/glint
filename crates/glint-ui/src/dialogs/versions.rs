@@ -871,11 +871,7 @@ mod tests {
     }
 
     fn click(cx: &mut VisualTestContext, id: (&'static str, usize)) {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        });
-        cx.run_until_parked();
+        crate::testing::click(cx, id);
     }
 
     fn row_label(v: &Version) -> String {

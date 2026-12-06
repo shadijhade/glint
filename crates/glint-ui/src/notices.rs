@@ -782,7 +782,6 @@ mod service_tests {
     use super::*;
     use crate::components::settings::IndexState;
     use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
 
@@ -847,12 +846,7 @@ mod service_tests {
         }
 
         fn settle(&mut self) {
-            for _ in 0..40 {
-                self.window.run_until_parked();
-                std::thread::sleep(Duration::from_millis(2));
-            }
-            self.window.executor().advance_clock(Duration::from_millis(500));
-            self.window.run_until_parked();
+            testing::settle_notifications(&mut self.window);
         }
 
         fn asked(&self) -> Vec<&'static str> {
@@ -864,23 +858,11 @@ mod service_tests {
         }
 
         fn has(&mut self, label: &str) -> bool {
-            self.window.update(|window, cx| {
-                window.render_frame(cx);
-                window.try_find_by_label(label).is_some()
-            })
+            testing::has(&mut self.window, label)
         }
 
         fn press(&mut self, label: &str) {
-            self.window.update(|window, cx| {
-                window.render_frame(cx);
-                let id = window
-                    .find_by_label(label)
-                    .path()
-                    .last()
-                    .cloned()
-                    .expect("a button with an id");
-                window.click(id, cx);
-            });
+            testing::click_label(&mut self.window, label);
             self.settle();
         }
     }

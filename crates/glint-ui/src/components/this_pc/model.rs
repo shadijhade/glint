@@ -259,6 +259,7 @@ pub fn card(index: Option<&Index>) -> Option<Card> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::index;
 
     fn drive(path: &str, total: u64, free: u64) -> Drive {
         Drive {
@@ -397,15 +398,6 @@ mod tests {
             error,
             progress,
             progress_total: total,
-        }
-    }
-
-    fn index(state: IndexState, volumes: Vec<crate::components::status_bar::index::Volume>) -> Index {
-        Index {
-            state,
-            version: None,
-            volumes,
-            error: None,
         }
     }
 

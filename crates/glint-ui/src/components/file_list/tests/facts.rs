@@ -10,18 +10,6 @@ use glint_model::entries::MediaFacts;
 use glint_model::format::format_date;
 use std::sync::Arc;
 
-/// Frames until `done`, giving core's threads time between them.
-fn until(ui: &mut Ui, what: &str, mut done: impl FnMut(&mut Ui) -> bool) {
-    for _ in 0..400 {
-        ui.frame();
-        if done(ui) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    panic!("the list never reached: {what}");
-}
-
 /// [`open`], with the tags and media reads going to fakes.
 fn open_faked(
     cx: &mut TestAppContext,
@@ -190,13 +178,6 @@ fn media_disk() -> (FakeDisk, Arc<fake::Media>) {
         ),
     ]);
     (disk, media)
-}
-
-fn set_columns(ui: &mut Ui, columns: Vec<ColumnId>) {
-    let explorer = ui.explorer.clone();
-    ui.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.set_columns(columns, cx)));
-    ui.frame();
 }
 
 const MEDIA_COLUMNS: [ColumnId; 7] = [

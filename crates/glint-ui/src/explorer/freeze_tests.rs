@@ -34,11 +34,7 @@ impl Harness {
     }
 
     fn names(&self, cx: &TestAppContext) -> Vec<String> {
-        self.explorer.read_with(cx, |e, _| {
-            e.active_tab()
-                .map(|t| t.rows.iter().map(|r| r.name.clone()).collect())
-                .unwrap_or_default()
-        })
+        tab_names(&self.explorer, cx)
     }
 
     fn size_of(&self, cx: &TestAppContext, name: &str) -> Option<u64> {

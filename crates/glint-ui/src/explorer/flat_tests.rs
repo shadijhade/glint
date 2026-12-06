@@ -69,14 +69,6 @@ impl Rig {
     }
 }
 
-fn indexed(drives: &[&str]) -> SearchIndex {
-    SearchIndex {
-        on: true,
-        ready: drives.iter().map(ToString::to_string).collect(),
-        ..Default::default()
-    }
-}
-
 #[gpui_kit::test]
 fn the_flat_view_lists_every_file_below_the_folder_and_no_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -314,10 +314,7 @@ impl World {
     }
 
     fn has(&mut self, label: &str) -> bool {
-        self.cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
+        testing::has(&mut self.cx, label)
     }
 
     fn id_of(&mut self, label: &str) -> ElementId {
