@@ -1,6 +1,6 @@
 //! NTFS file records ("FILE" records of the Master File Table) parsed from raw bytes: what the index
-//! needs from each (names and their folders, size, last write time, attributes), plus the boot sector
-//! and data runs that say where the $MFT itself lies.
+//! needs from each (names and their folders, size, last write time, attributes), plus the data runs
+//! that say where the $MFT itself lies.
 //!
 //! Layouts follow the NTFS on-disk format as documented by the Linux NTFS project (layout.h) and
 //! Microsoft's `FILE_RECORD_SEGMENT_HEADER` / `ATTRIBUTE_RECORD_HEADER`. Every offset is bounds-checked:
@@ -37,7 +37,7 @@ const INTERNAL_ATTRIBUTES: u32 = 0x0004_0000 | 0x1000_0000 | 0x2000_0000;
 /// Update sequence arrays protect every 512 bytes of a record, whatever the sector size.
 const FIXUP_STRIDE: usize = 512;
 
-/// A volume's layout, from its boot sector.
+/// A volume's layout, as `FSCTL_GET_NTFS_VOLUME_DATA` gives it (volume.rs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Geometry {
     pub bytes_per_sector: u32,
@@ -46,73 +46,6 @@ pub struct Geometry {
     /// First cluster of the $MFT.
     pub mft_lcn: u64,
     pub total_sectors: u64,
-}
-
-/// Why a boot sector isn't one of a volume this reads.
-#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
-pub enum BootSectorError {
-    #[error("not an NTFS boot sector")]
-    NotNtfs,
-    #[error("an NTFS boot sector cut short")]
-    CutShort,
-    #[error("unexpected NTFS geometry {0:?}")]
-    Geometry(Geometry),
-}
-
-/// Reads an NTFS boot sector.
-///
-/// # Errors
-///
-/// `NotNtfs` when `b` isn't an NTFS boot sector, `CutShort` when a field it needs is missing, and `Geometry` when its
-/// sector, cluster or record size, or where the $MFT starts, can't be right.
-pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, BootSectorError> {
-    if b.get(3..11) != Some(b"NTFS    ".as_slice()) {
-        return Err(BootSectorError::NotNtfs);
-    }
-    let (Some(bytes_per_sector), Some(&spc), Some(total_sectors), Some(mft_lcn), Some(&clusters_per_record)) = (
-        u16_at(b, 0x0B),
-        b.get(0x0D),
-        u64_at(b, 0x28),
-        u64_at(b, 0x30),
-        b.get(0x40),
-    ) else {
-        return Err(BootSectorError::CutShort);
-    };
-    let (bytes_per_sector, spc) = (u32::from(bytes_per_sector), u32::from(spc));
-    // Above 0x80 the count is a negative power of two (clusters past 64 KiB).
-    let sectors_per_cluster = if spc <= 0x80 {
-        spc
-    } else {
-        1u32.checked_shl(256 - spc).unwrap_or(0)
-    };
-    // A size too big for a u32 is 0, which the checks below refuse.
-    let bytes_per_cluster = bytes_per_sector.checked_mul(sectors_per_cluster).unwrap_or(0);
-    // A negative value means the record is 2 to the power of its absolute value, in bytes.
-    let clusters_per_record = clusters_per_record.cast_signed();
-    let size = u32::from(clusters_per_record.unsigned_abs());
-    let record_size = if clusters_per_record > 0 {
-        bytes_per_cluster.checked_mul(size).unwrap_or(0)
-    } else {
-        1u32.checked_shl(size).unwrap_or(0)
-    };
-    let geometry = Geometry {
-        bytes_per_sector,
-        bytes_per_cluster,
-        record_size,
-        mft_lcn,
-        total_sectors,
-    };
-    let sane = [512, 1024, 2048, 4096].contains(&bytes_per_sector)
-        && bytes_per_cluster.is_power_of_two()
-        && bytes_per_cluster <= 2 << 20
-        && record_size.is_power_of_two()
-        && (1024..=65536).contains(&record_size)
-        && geometry.mft_lcn > 0;
-    if sane {
-        Ok(geometry)
-    } else {
-        Err(BootSectorError::Geometry(geometry))
-    }
 }
 
 /// A run of clusters: `lcn` is None for a sparse run (no clusters on disk).
@@ -970,46 +903,6 @@ pub(crate) mod tests {
                 }]
             )]
         );
-    }
-
-    #[test]
-    fn reads_the_boot_sector() {
-        let mut boot = vec![0u8; 512];
-        boot[3..11].copy_from_slice(b"NTFS    ");
-        boot[0x0B..0x0D].copy_from_slice(&512u16.to_le_bytes());
-        boot[0x0D] = 8;
-        boot[0x28..0x30].copy_from_slice(&1_000_000u64.to_le_bytes());
-        boot[0x30..0x38].copy_from_slice(&786_432u64.to_le_bytes());
-        boot[0x40] = 0xF6; // -10: 1 KiB records
-        let g = parse_boot_sector(&boot).unwrap();
-        assert_eq!((g.bytes_per_cluster, g.record_size, g.mft_lcn), (4096, 1024, 786_432));
-        boot[0x40] = 1;
-        assert_eq!(parse_boot_sector(&boot).unwrap().record_size, 4096);
-        boot[0x40] = 0xF6;
-        boot[0x0D] = 0xF4; // 2^12 sectors: 2 MiB clusters
-        assert_eq!(parse_boot_sector(&boot).unwrap().bytes_per_cluster, 2 << 20);
-        boot[3] = b'X';
-        assert!(parse_boot_sector(&boot).is_err());
-    }
-
-    #[test]
-    fn a_boot_sector_cut_short_or_with_sizes_past_a_u32_is_refused() {
-        // Two inputs the `ntfs_parts` fuzz target found: the signature is there, the fields after it are not.
-        let cut: [&[u8]; 2] = [
-            include_bytes!("../tests/data/fuzz/boot-sector-12-bytes.bin"),
-            include_bytes!("../tests/data/fuzz/boot-sector-22-bytes.bin"),
-        ];
-        for sector in cut {
-            assert!(parse_boot_sector(sector).is_err());
-        }
-        // 65,535-byte sectors, 2^31 of them to a cluster, 127 clusters to a record.
-        let mut boot = vec![0u8; 512];
-        boot[3..11].copy_from_slice(b"NTFS    ");
-        boot[0x0B..0x0D].copy_from_slice(&u16::MAX.to_le_bytes());
-        boot[0x0D] = 0xE1;
-        boot[0x30] = 1;
-        boot[0x40] = 127;
-        assert!(parse_boot_sector(&boot).is_err());
     }
 
     #[test]

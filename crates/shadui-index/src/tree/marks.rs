@@ -26,18 +26,6 @@ impl Tree {
         self.far.remove(&n);
     }
 
-    /// Whether record `n` has, for each group, one of its tags (any case).
-    #[must_use]
-    pub fn tagged(&self, n: u32, wanted: &[Vec<String>]) -> bool {
-        let Some(marked) = self.marks.get(&n) else { return false };
-        wanted.iter().all(|any| {
-            marked
-                .tags
-                .lines()
-                .any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w)))
-        })
-    }
-
     /// Every label in the index with how many items have it, most used first.
     #[must_use]
     pub fn label_counts(&self) -> Vec<(String, u64)> {

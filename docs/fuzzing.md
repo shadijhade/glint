@@ -12,7 +12,7 @@ Each target is one line that hands its input to an entry in [`crates/shadui-inde
 | --- | --- | --- |
 | `mft_record` | one file record of the $MFT | `record::parse` with its fixups, header, attribute walk, names and marks (`apply_fixups`, `header`, `attributes`, `file_name`), `record::extension_records`, `record::data_extents` and, on Windows, `volume::byte_extents` and `volume::extends_mft` |
 | `mft_scan` | several records in a row | the same parser, then `volume::merge` and `tree::Builder` as a scan uses them, the index's paths, listings, maps and searches, and the records again as changes (`Tree::set_record`, `remove_record`) |
-| `ntfs_parts` | any bytes | `record::parse_boot_sector`, `parse_runs`, `file_name`, `extension_records`, `label_text`, `tags_text`, `comment_text` |
+| `ntfs_parts` | any bytes | `record::parse_runs`, `file_name`, `extension_records`, `label_text`, `tags_text`, `comment_text` |
 | `usn_page` | a page of the change journal | `usn::parse_page`, `usn::touched`, `history::Paths` and `History::feed`, `history::encode` and `decode` |
 | `refs_journal` | a page of a ReFS volume's journal | `refs::translate_page`, then `usn::parse_page` |
 | `refs_ids` | a ReFS volume's file of record ids | `refs::Ids::decode` |

@@ -156,12 +156,6 @@ impl<'a> Paths<'a> {
         result
     }
 
-    /// The path of folder `folder` (a file reference) as it stands, e.g. `C:\Users\me`; None when
-    /// neither the journal nor the index knows it.
-    pub fn folder(&self, folder: u64) -> Option<String> {
-        self.with_folder(folder, str::to_string)
-    }
-
     fn resolve_folder(&self, folder: u64) -> Option<String> {
         let mut names: Vec<&str> = Vec::new();
         let mut at = folder;
@@ -660,11 +654,6 @@ impl History {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
-    }
-
-    #[must_use]
-    pub fn memory(&self) -> u64 {
-        self.bytes as u64
     }
 }
 

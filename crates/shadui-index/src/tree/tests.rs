@@ -106,9 +106,6 @@ fn tags_and_labels_and_comments_are_counted_from_the_marks() {
     tree.set_record(50, &marked_file("Red", "Work\nhome\nwork", "c"));
     tree.set_record(51, &marked_file("red", "work", ""));
     tree.set_record(52, &marked_file("Blue", "WORK", "d"));
-    assert!(tree.tagged(50, &[vec!["WORK".into()]]));
-    assert!(tree.tagged(50, &[vec!["x".into(), "Home".into()], vec!["work".into()]]));
-    assert!(!tree.tagged(51, &[vec!["home".into()]]) && !tree.tagged(22, &[vec!["work".into()]]));
     assert_eq!(
         low(tree.tag_counts()),
         [("work".to_string(), 4), ("home".to_string(), 1)]

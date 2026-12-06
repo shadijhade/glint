@@ -151,17 +151,14 @@ fn walk(tree: &Tree) {
     }
 }
 
-/// The parts of the NTFS format that are read on their own: the boot sector, a run list, a $`FILE_NAME` value, an
-/// attribute list, and the three streams Glint keeps a file's marks in.
+/// The parts of the NTFS format that are read on their own: a run list, a $`FILE_NAME` value, an attribute list,
+/// and the three streams Glint keeps a file's marks in.
 ///
 /// # Panics
 ///
-/// If a part that reads breaks what the format allows: a geometry that isn't a power of two, a run with no clusters,
-/// a name past 255 units, a label, tag list or comment past its limit.
+/// If a part that reads breaks what the format allows: a run with no clusters, a name past 255 units, a label, tag
+/// list or comment past its limit.
 pub fn ntfs_parts(data: &[u8]) {
-    if let Ok(geometry) = record::parse_boot_sector(data) {
-        assert!(geometry.record_size.is_power_of_two() && geometry.bytes_per_cluster.is_power_of_two());
-    }
     if let Ok(runs) = record::parse_runs(data) {
         assert!(
             runs.iter().all(|run| run.clusters > 0),
@@ -449,16 +446,6 @@ mod tests {
     }
 
     fn parts() -> Vec<Vec<u8>> {
-        let mut boot = vec![0u8; 512];
-        boot[3..11].copy_from_slice(b"NTFS    ");
-        boot[0x0B..0x0D].copy_from_slice(&512u16.to_le_bytes());
-        boot[0x0D] = 8;
-        boot[0x28..0x30].copy_from_slice(&1_000_000u64.to_le_bytes());
-        boot[0x30..0x38].copy_from_slice(&786_432u64.to_le_bytes());
-        boot[0x40] = 0xF6;
-        let mut big_clusters = boot.clone();
-        big_clusters[0x0D] = 0xF4;
-        big_clusters[0x40] = 1;
         let mut name = vec![0u8; 0x42];
         name[0..8].copy_from_slice(&ROOT_REF.to_le_bytes());
         name[0x40] = 5;
@@ -473,8 +460,6 @@ mod tests {
             list.extend(entry);
         }
         vec![
-            boot,
-            big_clusters,
             vec![
                 0x21, 0x10, 0x00, 0x01, 0x11, 0x20, 0x80, 0x01, 0x05, 0x11, 0x01, 0x10, 0x00,
             ],
@@ -805,7 +790,7 @@ mod tests {
         for bytes in histories() {
             assert!(history::decode(&bytes).is_ok());
         }
-        assert!(record::parse_boot_sector(&parts()[0]).is_ok() && record::parse_runs(&parts()[2]).is_ok());
+        assert!(record::parse_runs(&parts()[0]).is_ok());
         #[cfg(windows)]
         {
             let scan = &scans()[0];
