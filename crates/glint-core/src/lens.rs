@@ -2,13 +2,14 @@
 //! Each asks the sources of [`crate::time_machine`] for one hit instead of the whole timeline, and none is meant
 //! for the UI thread.
 
-use std::collections::HashMap;
+use shadui_index::shadow::Snapshot;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::OnceLock;
 
-/// The shadow copies of each drive (by its letter, upper case), asked once per session: listing them can take a
-/// moment (the service, or VSS itself), and a new one a minute ago isn't worth asking again for.
-static SHADOWS: LazyLock<Mutex<HashMap<String, Vec<String>>>> = LazyLock::new(Default::default);
+/// Every drive's shadow copies, asked once per session: listing them can take a moment (the service, or VSS
+/// itself), and a new one a minute ago isn't worth asking again for. A folder asked about while the list is on its
+/// way waits for it rather than asking again.
+static SHADOWS: OnceLock<Vec<Snapshot>> = OnceLock::new();
 
 /// Whether `folder` has something for Time Machine to scrub: a shadow copy that has it. (The change journal isn't
 /// asked: it is the slowest source.)
@@ -19,26 +20,10 @@ pub fn has_history(folder: &str) -> bool {
     let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':')) else {
         return false;
     };
-    let drive = drive.to_ascii_uppercase();
     let rest = rest.trim_start_matches('\\');
-    let known = SHADOWS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&drive)
-        .cloned();
-    let roots = known.unwrap_or_else(|| {
-        let roots: Vec<String> = crate::versions::snapshots()
-            .into_iter()
-            .filter(|s| s.drive.eq_ignore_ascii_case(&drive))
-            .map(|s| s.root)
-            .collect();
-        SHADOWS
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(drive.clone(), roots.clone());
-        roots
-    });
-    roots
+    SHADOWS
+        .get_or_init(crate::versions::snapshots)
         .iter()
-        .any(|root| crate::fsx::stat(Path::new(&format!("{root}{rest}"))).is_some_and(|s| s.dir))
+        .filter(|copy| copy.drive.eq_ignore_ascii_case(drive))
+        .any(|copy| crate::fsx::stat(Path::new(&format!("{}{rest}", copy.root))).is_some_and(|s| s.dir))
 }
