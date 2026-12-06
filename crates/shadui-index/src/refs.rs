@@ -14,7 +14,7 @@ use crate::le;
 use crate::num;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle, os_error};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::{self, IntoInnerError, Read, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
@@ -216,11 +216,19 @@ pub(crate) struct Found {
 ///
 /// Any error from opening the folder or reading its entries, other than that there are no more.
 fn list(volume: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u128>) -> io::Result<()> {
-    let handle = open_dir_by_id(volume, id)?;
+    list_open(&open_dir_by_id(volume, id)?, id, out, subfolders)
+}
+
+/// Lists `folder`, an open folder whose id is `id`; the ids of its subfolders go to `subfolders`.
+///
+/// # Errors
+///
+/// Any error from reading its entries, other than that there are no more.
+fn list_open(folder: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u128>) -> io::Result<()> {
     let mut buf = AlignedBuf::new(64 << 10);
     let mut class = FileIdExtdDirectoryRestartInfo;
     loop {
-        match win::file_information(&handle, class, &mut buf) {
+        match win::file_information(folder, class, &mut buf) {
             Ok(()) => entries(&buf, id, out, subfolders),
             Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
             Err(e) => return Err(os_error(e)),
@@ -283,29 +291,56 @@ pub(crate) fn entries(raw: &[u8], parent: u128, out: &mut Vec<Found>, subfolders
 ///
 /// # Errors
 ///
-/// Any error from opening the volume's root folder or reading its id, and `Interrupted` when `progress` says to stop.
+/// As `walk`.
 pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
+    walk(&format!(r"\\?\{letter}:\"), progress)
+}
+
+/// Reads everything below the folder `root_path` (a drive's root; in tests, a folder) into an index, as `scan`.
+///
+/// # Errors
+///
+/// Any error from opening `root_path`, reading its id or listing it, and `Interrupted` when `progress` says to stop.
+fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
     struct Queue {
         folders: VecDeque<u128>,
+        /// Every folder queued so far. A folder moved during the walk, from one already listed to one not listed yet,
+        /// is found in both: listed twice, everything in it would be in the index twice.
+        queued: HashSet<u128>,
         busy: usize,
         stopped: bool,
     }
+    impl Queue {
+        fn add(&mut self, folders: Vec<u128>) {
+            for folder in folders {
+                if self.queued.insert(folder) {
+                    self.folders.push_back(folder);
+                }
+            }
+        }
+    }
     // The service has this privilege. It lets the walk open folders that belong to other users.
     let _ = win::enable_privilege("SeBackupPrivilege");
-    // The root is opened by its path; every folder below it by its id, with this handle as the volume.
-    let volume = open_dir(&format!(r"\\?\{letter}:\"))?;
+    // The root is opened by its path and listed through that handle: a root that can't be listed fails the walk,
+    // rather than leaving the drive indexed as empty. Every folder below it is opened by its id, with this handle as
+    // the volume.
+    let volume = open_dir(root_path)?;
     let root = id_of(&volume)?;
+    let (mut all, mut first) = (Vec::new(), Vec::new());
+    list_open(&volume, root, &mut all, &mut first)?;
     // Folders wait in one queue for the threads; each sends what it found to the collector here.
-    let queue = Mutex::new(Queue {
-        folders: VecDeque::from([root]),
+    let mut queue = Queue {
+        folders: VecDeque::new(),
+        queued: HashSet::from([root]),
         busy: 0,
         stopped: false,
-    });
+    };
+    queue.add(first);
+    let queue = Mutex::new(queue);
     let wake = Condvar::new();
-    let found = AtomicU64::new(0);
+    let found = AtomicU64::new(all.len() as u64);
     let interrupted = std::sync::atomic::AtomicBool::new(false);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8));
-    let mut all: Vec<Found> = Vec::new();
     std::thread::scope(|scope| {
         let (tx, rx) = mpsc::channel::<Vec<Found>>();
         for _ in 0..threads {
@@ -336,7 +371,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
                     let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
-                    q.folders.extend(subfolders);
+                    q.add(subfolders);
                     q.busy -= 1;
                     wake.notify_all();
                 }
@@ -639,6 +674,27 @@ pub(crate) mod tests {
         let names: Vec<&str> = in_g.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["real.txt"]);
         drop(volume);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The whole walk, from a folder as from a drive's root: every item in the index once, in its folder.
+    #[test]
+    fn walks_a_folder_and_indexes_each_item_once() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-walk-{}", std::process::id()));
+        fs::create_dir_all(dir.join("a").join("b")).unwrap();
+        fs::create_dir_all(dir.join("a").join("c")).unwrap();
+        fs::write(dir.join("a").join("b").join("x.txt"), b"12").unwrap();
+        fs::write(dir.join("y.txt"), b"1").unwrap();
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+
+        let (tree, _) = walk(&path, &|_, _| true).unwrap();
+        let mut cache = HashMap::new();
+        let mut paths: Vec<String> = (0..u32::try_from(tree.recs.len()).unwrap())
+            .flat_map(|n| tree.links_of(n))
+            .filter_map(|link| tree.path(link, &mut cache))
+            .collect();
+        paths.sort();
+        assert_eq!(paths, ["a", r"a\b", r"a\b\x.txt", r"a\c", "y.txt"]);
         fs::remove_dir_all(&dir).unwrap();
     }
 
