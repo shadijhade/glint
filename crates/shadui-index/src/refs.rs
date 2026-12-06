@@ -223,7 +223,8 @@ fn list(volume: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u1
 ///
 /// # Errors
 ///
-/// Any error from reading its entries, other than that there are no more.
+/// Any error from reading its entries, other than that there are no more (or, when it lists none at all, from reading
+/// its id).
 fn list_open(folder: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u128>) -> io::Result<()> {
     let mut buf = AlignedBuf::new(64 << 10);
     let mut class = FileIdExtdDirectoryRestartInfo;
@@ -231,9 +232,10 @@ fn list_open(folder: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut V
         match win::file_information(folder, class, &mut buf) {
             Ok(()) => entries(&buf, id, out, subfolders),
             Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
-            // No entries from the start: an empty drive's root, which has no "." and ".." either.
+            // No entries from the start: an empty drive's root, which has no "." and ".." either. A device that has
+            // gone answers with the same error, but then the folder's id can't be read either.
             Err(e) if class == FileIdExtdDirectoryRestartInfo && e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => {
-                return Ok(());
+                return id_of(folder).map(|_| ());
             }
             Err(e) => return Err(os_error(e)),
         }
