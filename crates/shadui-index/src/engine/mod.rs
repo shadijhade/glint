@@ -492,6 +492,9 @@ struct Slot {
     /// True while `Engine::save` holds `tree.read()` so `far_round` skips taking `tree.write()`
     /// and does not cause `SRWLock` writer-starvation against concurrent queries.
     saving: AtomicBool,
+    /// Whether a record the journal named couldn't be read and was logged: only the first is, as one that can't be
+    /// read may be named again with every change.
+    unreadable_logged: AtomicBool,
 }
 
 /// How long the tree's counts are given as they were: counting goes over every record under the tree's lock, and
@@ -509,6 +512,7 @@ impl Slot {
             history_loaded: AtomicBool::new(false),
             counted: Mutex::new(None),
             saving: AtomicBool::new(false),
+            unreadable_logged: AtomicBool::new(false),
         }
     }
 
@@ -967,7 +971,7 @@ impl Engine {
     ) -> Result<Option<usize>, Restart> {
         let mut replayed = 0;
         loop {
-            let read = match Self::apply(volume, slot, cursor, journal.id, since, page) {
+            let read = match self.apply(volume, slot, cursor, journal.id, since, page) {
                 // A busy drive's journal can drop its oldest records while the drive is read. What's
                 // left is enough if it still reaches back to where the journal was when the read
                 // began: every change the read could have missed comes after that.
@@ -1050,7 +1054,7 @@ impl Engine {
                 }
                 return Ok(());
             }
-            let read = Self::apply(volume, slot, &mut up.cursor, journal.id, None, page)?;
+            let read = self.apply(volume, slot, &mut up.cursor, journal.id, None, page)?;
             if read > 0 {
                 up.dirty = true;
                 up.recount_needed = true;
@@ -1285,6 +1289,7 @@ impl Engine {
     ///
     /// `Rescan` when the journal no longer reaches back to `cursor`, and `Retry` when it can't be read.
     fn apply(
+        &self,
         volume: &Volume,
         slot: &Slot,
         cursor: &mut i64,
@@ -1320,12 +1325,27 @@ impl Engine {
         }
         // Read what each record holds now before taking the lock, so searches don't wait on the disk.
         // A record that can't be read right now is left as it is.
+        let mut unreadable = None;
         let states = tree::parents_first(
             usn::touched(&records, since)
                 .into_iter()
-                .filter_map(|n| volume.record_state(n).ok().map(|s| (n, s)))
+                .filter_map(|n| match volume.record_state(n) {
+                    Ok(state) => Some((n, state)),
+                    Err(e) => {
+                        unreadable.get_or_insert((n, e));
+                        None
+                    }
+                })
                 .collect(),
         );
+        if let Some((number, e)) = unreadable
+            && !slot.unreadable_logged.swap(true, Ordering::Relaxed)
+        {
+            self.log.line(&format!(
+                "{}: can't read record {number}, left as it was: {e} (later ones aren't logged)",
+                slot.letter
+            ));
+        }
         if !states.is_empty() {
             let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
             for (number, state) in &states {
