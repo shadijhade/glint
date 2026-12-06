@@ -10,6 +10,8 @@ use glint_model::cut::after_prefix;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct Version {
@@ -72,16 +74,33 @@ pub fn is_shadow_root(path: &str) -> bool {
     is_shadow(path) && after_devices(path).is_some_and(|rest| !rest.trim_end_matches('\\').contains('\\'))
 }
 
-/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator), or found by name.
+/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator, within [`VSS_WAIT`]), or found
+/// by name.
 #[must_use]
 pub fn snapshots() -> Vec<Snapshot> {
     if let Ok(all) = shadui_index::client::snapshots() {
         return all;
     }
-    if let Ok(all) = shadui_index::shadow::list() {
+    if let Some(all) = within(VSS_WAIT, shadui_index::shadow::list) {
         return all;
     }
     shadui_index::shadow::probe()
+}
+
+/// How long VSS may take to list the copies before they are found by name instead: as long as the app waits for the
+/// service's answer. VSS may have to start first; one that never answers would otherwise keep the asking thread, and
+/// every folder whose history button waits on that drive's list, for good.
+const VSS_WAIT: Duration = Duration::from_secs(30);
+
+/// `list`'s copies, asked on a thread of its own and given up on after `wait` (the thread is left to finish by
+/// itself); None when it fails or takes longer.
+fn within<E: Send + 'static>(
+    wait: Duration,
+    list: impl FnOnce() -> Result<Vec<Snapshot>, E> + Send + 'static,
+) -> Option<Vec<Snapshot>> {
+    let (send, answer) = mpsc::channel();
+    crate::named_thread("shadow copies", move || drop(send.send(list())));
+    answer.recv_timeout(wait).ok()?.ok()
 }
 
 /// A file or folder in each shadow copy that has it, newest first: a file only where it differs from
@@ -288,6 +307,31 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
+
+    /// A list that takes longer than the wait is given up on at the wait, not when it ends; one that fails gives none.
+    #[test]
+    fn a_list_that_takes_too_long_is_given_up_on() {
+        let started = Instant::now();
+        let slow = within(Duration::from_millis(100), || {
+            std::thread::sleep(Duration::from_secs(20));
+            Ok::<_, ()>(Vec::new())
+        });
+        assert_eq!(slow, None);
+        assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+        let copy = Snapshot {
+            root: r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\".into(),
+            drive: "C:".into(),
+            created: 1,
+            exact: true,
+        };
+        let one = copy.clone();
+        assert_eq!(
+            within(Duration::from_secs(30), move || Ok::<_, ()>(vec![one])),
+            Some(vec![copy])
+        );
+        assert_eq!(within(Duration::from_secs(30), || Err::<Vec<Snapshot>, _>(())), None);
+    }
 
     #[test]
     fn knows_shadow_paths() {
