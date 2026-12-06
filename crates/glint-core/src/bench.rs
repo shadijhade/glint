@@ -1,8 +1,9 @@
 //! `Glint.exe bench`: times the work behind the README's benchmark table on this PC, stage by stage, so a change made
 //! for speed can say what it did (and where the time goes before one is made). It runs inside Glint's own binary, so it
 //! measures the very code the app runs: listing a folder (Windows' enumeration, the sort, and the two together), name
-//! search, typo search and folder sizes through the instant search service when it's running, and, with `--copy`,
-//! copying many small files one at a time (the copy queue's way) against several at once.
+//! search, typo search and folder sizes through the instant search service when it's running, with `--make`, the same
+//! listing and the window's filters on generated files (the same names on every PC), and, with `--copy`, copying many
+//! small files one at a time (the copy queue's way) against several at once.
 //!
 //! `npm run bench` (scripts/bench.mjs) runs it and compares the run with the one before. Each measure
 //! is run `--runs` times (after one warm-up run), and its median and best are reported, in ms.
@@ -39,10 +40,12 @@ struct Options {
     out: Option<PathBuf>,
     runs: usize,
     copy: usize,
+    make: usize,
     folders: Vec<String>,
 }
 
-/// `Glint.exe bench [--runs N] [--out file.json] [--copy N] [folder…]`: None when that isn't what was asked.
+/// `Glint.exe bench [--runs N] [--out file.json] [--copy N] [--make N] [folder…]`: None when that isn't what was
+/// asked.
 pub fn cli() -> Option<i32> {
     let mut args = crate::proc::args();
     if args.next().as_deref() != Some("bench") {
@@ -52,6 +55,7 @@ pub fn cli() -> Option<i32> {
         out: None,
         runs: 7,
         copy: 0,
+        make: 0,
         folders: Vec::new(),
     };
     while let Some(arg) = args.next() {
@@ -59,6 +63,7 @@ pub fn cli() -> Option<i32> {
             "--out" => options.out = args.next().map(PathBuf::from),
             "--runs" => options.runs = args.next().and_then(|n| n.parse().ok()).unwrap_or(7).clamp(1, 1000),
             "--copy" => options.copy = args.next().and_then(|n| n.parse().ok()).unwrap_or(5000).min(1_000_000),
+            "--make" => options.make = args.next().and_then(|n| n.parse().ok()).unwrap_or(10_000).min(1 << 20),
             _ => options.folders.push(arg),
         }
     }
@@ -120,38 +125,14 @@ fn run(options: &Options) -> Report {
         });
     };
     for folder in &options.folders {
-        let label = short(folder);
-        let path = Path::new(folder);
-        let Ok(entries) = crate::fsx::read_dir(path) else {
-            say(&format!("Couldn't list {folder}"));
-            continue;
-        };
-        add(
-            format!("list {label}: enumerate"),
-            time(options.runs, || {
-                crate::fsx::read_dir(path).map_or(0, |e| e.len() as u64)
-            }),
-        );
-        add(
-            format!("list {label}: sort"),
-            time(options.runs, || {
-                let mut copy = entries.clone();
-                crate::fsx::sort_entries(&mut copy);
-                copy.len() as u64
-            }),
-        );
-        add(
-            format!("list {label}: all"),
-            time(options.runs, || {
-                let Ok(mut entries) = crate::fsx::read_dir(path) else {
-                    return 0;
-                };
-                crate::fsx::sort_entries(&mut entries);
-                entries.len() as u64
-            }),
-        );
+        listing(options.runs, Path::new(folder), &short(folder), &mut add);
     }
     index(options.runs, &mut add);
+    // After the index's measures: removing the files puts thousands of changes in the journal, which the service then
+    // works through.
+    if options.make > 0 {
+        generated(options.runs, options.make, &mut add);
+    }
     if options.copy > 0 {
         copies(options.copy, &mut add);
     }
@@ -165,6 +146,37 @@ fn run(options: &Options) -> Report {
         runs: options.runs,
         measures,
     }
+}
+
+/// Lists, sorts, and lists and sorts `path`, as the app opens a folder: false when it can't be listed.
+fn listing(runs: usize, path: &Path, label: &str, add: &mut impl FnMut(String, (f64, f64, u64))) -> bool {
+    let Ok(entries) = crate::fsx::read_dir(path) else {
+        say(&format!("Couldn't list {}", path.display()));
+        return false;
+    };
+    add(
+        format!("list {label}: enumerate"),
+        time(runs, || crate::fsx::read_dir(path).map_or(0, |e| e.len() as u64)),
+    );
+    add(
+        format!("list {label}: sort"),
+        time(runs, || {
+            let mut copy = entries.clone();
+            crate::fsx::sort_entries(&mut copy);
+            copy.len() as u64
+        }),
+    );
+    add(
+        format!("list {label}: all"),
+        time(runs, || {
+            let Ok(mut entries) = crate::fsx::read_dir(path) else {
+                return 0;
+            };
+            crate::fsx::sort_entries(&mut entries);
+            entries.len() as u64
+        }),
+    );
+    true
 }
 
 /// A folder's name for a measure: its last two parts.
@@ -214,6 +226,121 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
         format!("index sizes {}", short(&windows)),
         time(runs, || client::sizes(&windows).map_or(0, |s| s.sizes.len() as u64)),
     );
+}
+
+/// A folder made for a run, removed when this is dropped: on every return and panic, not when the process is killed.
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The quick filters the app runs over a listed folder, tried on the generated files: a name word, an extension,
+/// a size, and two together.
+const FILTERS: [&str; 4] = ["img", "ext:pdf", "size:>1kb", "ext:txt size:>100"];
+
+/// Lists the generated folder as the named ones are, then times the window's own filter (`matcher`, as the rows
+/// are built with it) over its entries.
+fn generated(runs: usize, count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
+    use glint_model::entries::matcher;
+    let scratch = Scratch(std::env::temp_dir().join(format!("glint-bench-make-{}", std::process::id())));
+    let folder = scratch.0.join("flat");
+    if let Err(e) = make_files(&folder, count) {
+        say(&format!("Couldn't make the files to list: {e}"));
+        return;
+    }
+    let label = format!("generated {count}");
+    if !listing(runs, &folder, &label, add) {
+        return;
+    }
+    let Ok(listed) = crate::fsx::read_dir(&folder) else {
+        return;
+    };
+    let entries = file_entries(listed, &folder.to_string_lossy());
+    for query in FILTERS {
+        add(
+            format!("filter {label}: {query}"),
+            time(runs, || {
+                let test = matcher(query, None);
+                let kept = entries.iter().filter(|e| test.as_ref().is_none_or(|t| t(e))).count();
+                kept as u64
+            }),
+        );
+    }
+}
+
+/// A listing as the window holds it (`FileEntry`), which its filters read.
+fn file_entries(listed: Vec<crate::fsx::Entry>, dir: &str) -> Vec<glint_model::entries::FileEntry> {
+    use glint_model::entries::{RawEntry, with_details};
+    listed
+        .into_iter()
+        .map(|e| {
+            let raw = RawEntry {
+                name: e.name,
+                dir: e.dir,
+                size: e.size,
+                modified: e.modified,
+                attrs: e.attrs,
+                ..RawEntry::default()
+            };
+            with_details(raw, dir)
+        })
+        .collect()
+}
+
+/// The name of file `i` of a generated set: the same on every PC. Every name holds `i`, so they are all different.
+/// Numbers natural sort has to place (`file 1`, `file 10`, `IMG_0002`), mixed case, a few extensions, some names
+/// out of ASCII; every 25th is a folder (`Folder i`, made by the caller).
+fn generated_name(i: usize) -> String {
+    match i % 10 {
+        0 | 1 => format!("file {i}.txt"),
+        2 => format!("IMG_{i:04}.jpg"),
+        3 => format!("Report {i}.PDF"),
+        4 => format!("readme {i}.md"),
+        5 => match i / 10 % 3 {
+            0 => format!("caf\u{e9} {i}.txt"),
+            1 => format!("\u{65e5}\u{672c}\u{8a9e} {i}.txt"),
+            _ => format!("\u{c4}rger {i}.doc"),
+        },
+        6 => format!("Data_{i}.csv"),
+        7 => format!("Photo {i}.PNG"),
+        8 => format!("Budget {i}.xlsx"),
+        _ => format!("File {i}.bin"),
+    }
+}
+
+/// How many bytes file `i` of a generated set holds: most are empty, a few hundred bytes, now and then 2 KB.
+fn generated_size(i: usize) -> usize {
+    match i {
+        _ if i.is_multiple_of(53) => 2048 + i % 512,
+        _ if i.is_multiple_of(5) => i * 37 % 500,
+        _ if i % 5 == 1 => i * 13 % 300,
+        _ => 0,
+    }
+}
+
+/// Makes `count` entries in `folder`: files by `generated_name` and `generated_size`, every 25th a folder, and every
+/// 50th file hidden.
+///
+/// # Errors
+///
+/// When a folder or file can't be made.
+fn make_files(folder: &Path, count: usize) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    for i in 0..count {
+        if i % 25 == 24 {
+            std::fs::create_dir(folder.join(format!("Folder {i}")))?;
+            continue;
+        }
+        let path = folder.join(generated_name(i));
+        std::fs::write(&path, vec![b'x'; generated_size(i)])?;
+        if i % 50 == 7 {
+            crate::actions::hide(&path);
+        }
+    }
+    Ok(())
 }
 
 fn fixed_drives() -> Vec<String> {
@@ -312,6 +439,45 @@ mod tests {
         assert_eq!(short(r"C:\Windows\System32"), r"Windows\System32");
         assert_eq!(short(r"D:\test\100k\"), r"test\100k");
         assert_eq!(short(r"C:\"), "C:");
+    }
+
+    #[test]
+    fn makes_the_same_files_every_time() {
+        use std::collections::BTreeSet;
+        let scratch = Scratch(std::env::temp_dir().join(format!("glint-bench-make-test-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(&scratch.0);
+        let (a, b) = (scratch.0.join("a"), scratch.0.join("b"));
+        make_files(&a, 200).unwrap();
+        make_files(&b, 200).unwrap();
+        let names = |dir: &Path| -> BTreeSet<String> {
+            std::fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        let made = names(&a);
+        assert_eq!(made.len(), 200);
+        assert_eq!(made, names(&b));
+        assert!(made.contains("file 10.txt") && made.contains("IMG_0002.jpg") && made.contains("Folder 24"));
+        assert!(made.contains("Report 3.PDF") && made.contains("caf\u{e9} 5.txt"));
+        assert_eq!(made.iter().filter(|n| !n.is_ascii()).count(), 20);
+        let hidden = crate::fsx::read_dir(&a)
+            .unwrap()
+            .iter()
+            .filter(|e| e.attrs & 0x2 != 0)
+            .count();
+        assert_eq!(hidden, 4);
+        let bytes: u64 = crate::fsx::read_dir(&a).unwrap().iter().map(|e| e.size).sum();
+        assert!(bytes > 0 && bytes < 200 * 3000);
+        let entries = file_entries(crate::fsx::read_dir(&a).unwrap(), "x");
+        for query in FILTERS {
+            let test = glint_model::entries::matcher(query, None).unwrap();
+            let kept = entries.iter().filter(|e| test(e)).count();
+            assert!(kept > 0 && kept < entries.len(), "{query}: {kept}");
+        }
+        let root = scratch.0.clone();
+        drop(scratch);
+        assert!(!root.exists());
     }
 
     #[test]

@@ -1,7 +1,8 @@
 // `npm run bench [-- <Glint.exe bench options>]`: runs `Glint.exe bench` (glint-core's bench) from the
 // newest build there is (release, else debug), saves the run in bench-results/, and compares it with the
 // run before it, measure by measure. Options go through to Glint: `--copy 5000` adds the copy measures,
-// `--runs 15` runs each measure more often, and folders (a 100,000-file test folder, say) are listed too.
+// `--runs 15` runs each measure more often, `--make 10000` lists and filters 10,000 generated files and
+// folders (the same on every PC), and folders (a 100,000-file test folder, say) are listed too.
 //
 // Cold start: `npm run bench -- --start` launches Glint itself a few times and reports the time from
 // launch to the first folder painted (the app writes it when GLINT_BENCH_START names a file).
