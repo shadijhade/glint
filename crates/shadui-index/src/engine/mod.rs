@@ -492,10 +492,13 @@ struct Slot {
     /// True while `Engine::save` holds `tree.read()` so `far_round` skips taking `tree.write()`
     /// and does not cause `SRWLock` writer-starvation against concurrent queries.
     saving: AtomicBool,
-    /// Whether a record the journal named couldn't be read and was logged: only the first is, as one that can't be
-    /// read may be named again with every change.
-    unreadable_logged: AtomicBool,
+    /// When a record the journal named couldn't be read and was last logged: one is logged per
+    /// [`UNREADABLE_EVERY`] at most, as one that can't be read may be named again with every change.
+    unreadable_logged: Mutex<Option<Instant>>,
 }
+
+/// How often a drive logs a record the journal named that couldn't be read.
+const UNREADABLE_EVERY: Duration = Duration::from_secs(3600);
 
 /// How long the tree's counts are given as they were: counting goes over every record under the tree's lock, and
 /// the app asks for the status before searches with filters (and every second or so while a drive is read).
@@ -512,8 +515,18 @@ impl Slot {
             history_loaded: AtomicBool::new(false),
             counted: Mutex::new(None),
             saving: AtomicBool::new(false),
-            unreadable_logged: AtomicBool::new(false),
+            unreadable_logged: Mutex::new(None),
         }
+    }
+
+    /// Whether a record that couldn't be read is logged now: the first is, then one per `every`.
+    fn unreadable_due(&self, every: Duration) -> bool {
+        let mut last = self.unreadable_logged.lock().unwrap_or_else(PoisonError::into_inner);
+        let due = last.is_none_or(|at| at.elapsed() >= every);
+        if due {
+            *last = Some(Instant::now());
+        }
+        due
     }
 
     /// The tree's counts, worked out again once they're [`COUNTED_FOR`] old.
@@ -1339,11 +1352,12 @@ impl Engine {
                 .collect(),
         );
         if let Some((number, e)) = unreadable
-            && !slot.unreadable_logged.swap(true, Ordering::Relaxed)
+            && slot.unreadable_due(UNREADABLE_EVERY)
         {
             self.log.line(&format!(
-                "{}: can't read record {number}, left as it was: {e} (later ones aren't logged)",
-                slot.letter
+                "{}: can't read {}, left as it was: {e} (others aren't logged for an hour)",
+                slot.letter,
+                volume.record_label(number)
             ));
         }
         if !states.is_empty() {

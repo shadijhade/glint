@@ -454,6 +454,14 @@ impl Volume {
         Ok(out.get(12..(12 + size).min(len)).map(<[u8]>::to_vec))
     }
 
+    /// How a log names record `number`: by its number on NTFS, by its file id on ReFS.
+    pub fn record_label(&self, number: u32) -> String {
+        match &self.refs {
+            Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).label(number),
+            None => format!("record {number}"),
+        }
+    }
+
     /// What record `number` holds now: None for a deleted file (or one the index doesn't keep).
     ///
     /// # Errors

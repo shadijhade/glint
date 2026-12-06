@@ -88,6 +88,15 @@ impl Ids {
             .copied()
     }
 
+    /// How a log names record `number`: by its 128-bit file id as `fsutil file queryfileid` prints it, as the record
+    /// numbers are the index's own; by the number when it has no id.
+    pub(crate) fn label(&self, number: u32) -> String {
+        match self.id(number) {
+            Some(id) => format!("file id {id:#034x}"),
+            None => format!("record {number}"),
+        }
+    }
+
     fn reference(&mut self, id: u128) -> u64 {
         let n = self.number(id);
         make_ref(n, if n == ROOT { ROOT_SEQ } else { 1 })
@@ -700,6 +709,16 @@ pub(crate) mod tests {
         assert_eq!(usn_place(&record[..80]), None, "a name past the end");
         let nul: Handle = fs::File::open("NUL").unwrap().into();
         assert!(place_of(&nul, &mut Ids::with_root(1)).is_err());
+    }
+
+    /// A log names a record by its file id, as `fsutil file queryfileid` prints it, so the file can be found.
+    #[test]
+    fn a_record_is_named_by_its_file_id() {
+        let mut ids = Ids::with_root(5);
+        let number = ids.number(0x000a_0000_0000_0a8c);
+        assert_eq!(ids.label(number), "file id 0x0000000000000000000a000000000a8c");
+        assert_eq!(ids.label(ROOT), "file id 0x00000000000000000000000000000005");
+        assert_eq!(ids.label(number + 1), format!("record {}", number + 1));
     }
 
     /// A file whose folder can't be read fails, so the engine leaves its record as it is rather than take it out of

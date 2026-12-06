@@ -20,6 +20,16 @@ fn splits_drive_paths() {
 }
 
 #[test]
+fn a_drive_logs_a_record_it_cant_read_once_per_interval() {
+    let slot = Slot::new('C', Tree::default(), true, VolumeStatus::default());
+    let hour = Duration::from_secs(3600);
+    assert!(slot.unreadable_due(hour));
+    assert!(!slot.unreadable_due(hour));
+    assert!(slot.unreadable_due(Duration::ZERO));
+    assert!(!slot.unreadable_due(hour));
+}
+
+#[test]
 fn maps_what_grew_since_a_mark() {
     use crate::tree::{RecordState, make_ref};
     let dir = |parent: u32, name: &str| RecordState {
