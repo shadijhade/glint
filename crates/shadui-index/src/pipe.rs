@@ -160,8 +160,17 @@ struct OverlappedPipe<'a> {
     pipe: &'a Handle,
     event: &'a Handle,
     stop: &'a Handle,
-    read_timeout: Duration,
+    /// When what is being read (a request, or an update's executable) must be in: no read waits past it, and none
+    /// starts after it. A client sending a byte at a time gets no longer than one sending it all at once.
+    read_deadline: Instant,
+    /// How long each write may wait for a client that stopped reading. An answer as a whole has no limit: one can
+    /// stream for minutes to an app that checks each match as it reads it.
     write_timeout: Duration,
+}
+
+/// What a read that runs past `OverlappedPipe::read_deadline` fails with.
+fn request_timed_out() -> io::Error {
+    io::Error::new(io::ErrorKind::TimedOut, "timed out waiting for request")
 }
 
 impl Read for OverlappedPipe<'_> {
@@ -169,6 +178,10 @@ impl Read for OverlappedPipe<'_> {
         if buf.is_empty() {
             return Ok(0);
         }
+        let left = self
+            .read_deadline
+            .checked_duration_since(Instant::now())
+            .ok_or_else(request_timed_out)?;
         let len = buf.len().min(u32::MAX as usize);
         let mut ov = OVERLAPPED {
             hEvent: self.event.0,
@@ -192,7 +205,7 @@ impl Read for OverlappedPipe<'_> {
             Err(e) if is_pipe_eof(&e) => Ok(0),
             Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
                 let handles = [self.event.0, self.stop.0];
-                let timeout_ms = wait_ms(self.read_timeout);
+                let timeout_ms = wait_ms(left);
                 // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
@@ -219,7 +232,7 @@ impl Read for OverlappedPipe<'_> {
                     if wait == WAIT_TIMEOUT && res.is_ok() && transferred > 0 {
                         return Ok(transferred as usize);
                     }
-                    Err(io::Error::new(io::ErrorKind::TimedOut, "timed out waiting for request"))
+                    Err(request_timed_out())
                 }
             }
             Err(e) => Err(os_error(e)),
@@ -310,10 +323,12 @@ pub fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Update
 const MAX_CLIENTS: usize = 32;
 /// Above this many active connections, close after each reply instead of keeping idle connections open.
 const KEEPALIVE_SOFT_LIMIT: usize = MAX_CLIENTS / 2;
-/// How long a client has to send its first request (or update payload) once connected.
+/// How long a client has to send the whole of its first request once connected.
 const REQUEST_WAIT: Duration = Duration::from_secs(10);
-/// How long a pooled keepalive connection waits for a follow-up request before closing.
+/// How long a pooled keepalive connection waits for the whole of a follow-up request before closing.
 const IDLE_KEEPALIVE: Duration = Duration::from_secs(30);
+/// How long an update's executable, at most `update::MAX_SIZE`, has to arrive once its request has.
+const EXE_WAIT: Duration = Duration::from_secs(60);
 /// Maximum time a write may block on a client that stopped reading.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Idle worker threads exit after this long without a new connection.
@@ -557,7 +572,7 @@ pub(crate) fn serve_on(
                     pipe: &pipe,
                     event: &connect_event,
                     stop: &stop_ev,
-                    read_timeout: REQUEST_WAIT,
+                    read_deadline: Instant::now(),
                     write_timeout: Duration::from_secs(2),
                 };
                 // No FlushFileBuffers: it waits until the client reads, and a client that never does would
@@ -764,7 +779,7 @@ fn answer_connection(
         pipe: &pipe,
         event: io_event,
         stop: stop_event,
-        read_timeout: REQUEST_WAIT,
+        read_deadline: Instant::now(),
         write_timeout: WRITE_TIMEOUT,
     };
     let mut handled = 0usize;
@@ -772,11 +787,10 @@ fn answer_connection(
         if stopping.load(Ordering::Acquire) {
             break;
         }
-        io.read_timeout = if handled == 0 { REQUEST_WAIT } else { IDLE_KEEPALIVE };
+        io.read_deadline = Instant::now() + if handled == 0 { REQUEST_WAIT } else { IDLE_KEEPALIVE };
         let Ok(request) = proto::read_request(&mut io) else {
             break;
         };
-        io.read_timeout = REQUEST_WAIT;
         let mut close_after = false;
         let result = match request {
             Request::Status => proto::write_message(&mut io, &Message::Status(engine.status())),
@@ -813,6 +827,7 @@ fn answer_connection(
             ),
             Request::Update { signature, size } => {
                 close_after = true;
+                io.read_deadline = Instant::now() + EXE_WAIT;
                 answer_update(&mut io, &signature, size, engine, updater)
             }
         };
@@ -955,6 +970,77 @@ mod tests {
             thread::sleep(Duration::from_millis(3));
         }
         assert!(gone.check(), "the service sees the client has gone");
+    }
+
+    /// A request sent a byte at a time, each byte well within any one read's wait, ends at the deadline for the whole
+    /// of it; a read that starts after the deadline fails at once, though bytes are waiting.
+    #[test]
+    fn a_request_sent_a_byte_at_a_time_ends_at_its_deadline() {
+        let name = test_pipe("trickle");
+        let me = win::current_user_sid().unwrap();
+        let sd = SecurityDescriptor::from_sddl(&format!("{}(A;;GA;;;{me})", sddl(&[]))).unwrap();
+        let pipe = instance_ex(&name, &sd, true, true).unwrap();
+        let app = client::connect_to(&name, &|_: &str| true).unwrap();
+        let (event, stop) = (manual_event().unwrap(), manual_event().unwrap());
+        let mut ov = OVERLAPPED {
+            hEvent: event.0,
+            ..Default::default()
+        };
+        // SAFETY: `pipe` is the open instance made above, and `ov` a local that outlives the connect, which a client
+        // already there ends at once.
+        let connected = unsafe { ConnectNamedPipe(pipe.0, Some(&raw mut ov)) };
+        assert!(
+            matches!(&connected, Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult()),
+            "{connected:?}"
+        );
+        // About 200 bytes, one every 10 ms or more: two seconds or more for the whole.
+        let mut frame = Vec::new();
+        proto::write_request(&mut frame, &Request::List { path: "x".repeat(180) }).unwrap();
+        let whole = frame.len();
+        let sender = thread::spawn(move || {
+            for byte in frame {
+                if PipeIo(&app).write_all(&[byte]).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+        });
+
+        let mut io = OverlappedPipe {
+            pipe: &pipe,
+            event: &event,
+            stop: &stop,
+            read_deadline: Instant::now() + Duration::from_millis(500),
+            write_timeout: WRITE_TIMEOUT,
+        };
+        let started = Instant::now();
+        let mut arrived = 0;
+        let ended = loop {
+            match io.read(&mut [0; 256]) {
+                Ok(0) => break Ok(()),
+                Ok(n) => arrived += n,
+                Err(e) => break Err(e),
+            }
+        };
+        assert!(
+            matches!(&ended, Err(e) if e.kind() == io::ErrorKind::TimedOut),
+            "{ended:?}"
+        );
+        assert!(
+            started.elapsed() >= Duration::from_millis(400),
+            "{:?}",
+            started.elapsed()
+        );
+        // Bytes kept coming, and the deadline still came before the whole of it.
+        assert!(arrived > 10 && arrived < whole, "{arrived} of {whole} bytes");
+        thread::sleep(Duration::from_millis(50));
+        let late = io.read(&mut [0; 16]);
+        assert!(
+            matches!(&late, Err(e) if e.kind() == io::ErrorKind::TimedOut),
+            "{late:?}"
+        );
+        drop(pipe);
+        sender.join().unwrap();
     }
 
     /// The service answering over a pipe of its own (named for `tag`): `sample`'s drive, with a little history.
