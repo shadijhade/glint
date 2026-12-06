@@ -138,9 +138,10 @@ fn id_of(folder: &Handle) -> io::Result<u128> {
     le::u128_at(&info, 8).ok_or_else(|| io::ErrorKind::InvalidData.into())
 }
 
-/// Opens the folder `path` for listing. A junction or link at the end of `path` is opened as itself, never as what it
-/// points to: the walk runs as SYSTEM, and a user's link can point anywhere, a network share included. One put in
-/// place of a folder higher up, after the walk listed that folder, is still followed: the path is opened by its names.
+/// Opens the folder `path` for listing, by its names. A junction or link at the end of `path` is opened as itself,
+/// never as what it points to: the walk runs as SYSTEM, and a user's link can point anywhere, a network share
+/// included. One higher up in `path` is still followed, so the walk uses this for the drive's root only, and
+/// `open_dir_by_id` for every other folder.
 ///
 /// # Errors
 ///
@@ -153,6 +154,52 @@ fn open_dir(path: &str) -> io::Result<Handle> {
         .map(Handle::from)
 }
 
+/// Opens the file with id `id` on the volume of `volume`, an open handle on any file of it, with `access`. A junction
+/// or link is opened as itself, as the walk lists it (without `FILE_FLAG_OPEN_REPARSE_POINT`, a junction's open fails
+/// as if it were gone). No path is followed, so nothing renamed or replaced since the id was read can lead somewhere
+/// else.
+///
+/// # Errors
+///
+/// Any error from `OpenFileById`, such as that the file is gone.
+fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<fs::File> {
+    let descriptor = FILE_ID_DESCRIPTOR {
+        dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
+        Type: ExtendedFileIdType,
+        Anonymous: FILE_ID_DESCRIPTOR_0 {
+            ExtendedFileId: FILE_ID_128 {
+                Identifier: id.to_le_bytes(),
+            },
+        },
+    };
+    // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
+    // attributes are passed. Only the `File` owns the new handle.
+    unsafe {
+        OpenFileById(
+            volume.0,
+            &raw const descriptor,
+            access,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+        )
+        .map(|file| fs::File::from_raw_handle(file.0))
+    }
+}
+
+/// Opens the folder with id `id` for listing, on the volume of `volume`. The walk uses this for every folder but the
+/// root: the id came from the listing of the folder above, so a folder renamed, or replaced by a junction, since then
+/// is not followed.
+///
+/// # Errors
+///
+/// Any error from opening it, such as a folder that is gone.
+fn open_dir_by_id(volume: &Handle, id: u128) -> io::Result<Handle> {
+    open_by_id(volume, id, (FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
+        .map(Handle::from)
+        .map_err(os_error)
+}
+
 /// One entry of a folder, as the walk finds it.
 pub(crate) struct Found {
     parent: u128,
@@ -163,18 +210,18 @@ pub(crate) struct Found {
     modified: i64,
 }
 
-/// Lists one folder; its subfolders (path, id) go to `subfolders`.
+/// Lists the folder with id `id`, on the volume of `volume`; the ids of its subfolders go to `subfolders`.
 ///
 /// # Errors
 ///
-/// Any error from opening the folder `path` or reading its entries, other than that there are no more.
-fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(String, u128)>) -> io::Result<()> {
-    let handle = open_dir(path)?;
+/// Any error from opening the folder or reading its entries, other than that there are no more.
+fn list(volume: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u128>) -> io::Result<()> {
+    let handle = open_dir_by_id(volume, id)?;
     let mut buf = AlignedBuf::new(64 << 10);
     let mut class = FileIdExtdDirectoryRestartInfo;
     loop {
         match win::file_information(&handle, class, &mut buf) {
-            Ok(()) => entries(&buf, path, parent, out, subfolders),
+            Ok(()) => entries(&buf, id, out, subfolders),
             Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
             Err(e) => return Err(os_error(e)),
         }
@@ -186,15 +233,9 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
 /// name's length in bytes, the 128-bit id at 72, then the name).
 const ENTRY_NAME: usize = 88;
 
-/// Reads the entries of folder `path` (whose id is `parent`) from one buffer of them into `out`, and its
+/// Reads the entries of the folder with id `parent` from one buffer of them into `out`, and the ids of its
 /// subfolders into `subfolders`.
-pub(crate) fn entries(
-    raw: &[u8],
-    path: &str,
-    parent: u128,
-    out: &mut Vec<Found>,
-    subfolders: &mut Vec<(String, u128)>,
-) {
+pub(crate) fn entries(raw: &[u8], parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u128>) {
     let mut at = 0usize;
     // An entry Windows cut short ends the buffer: what came before it is kept.
     while let Some(entry) = raw.get(at..) {
@@ -217,7 +258,7 @@ pub(crate) fn entries(
         if name != "." && name != ".." {
             let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
             if dir && attrs & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
-                subfolders.push((format!("{}\\{name}", path.trim_end_matches('\\')), id));
+                subfolders.push(id);
             }
             out.push(Found {
                 parent,
@@ -245,17 +286,18 @@ pub(crate) fn entries(
 /// Any error from opening the volume's root folder or reading its id, and `Interrupted` when `progress` says to stop.
 pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
     struct Queue {
-        folders: VecDeque<(String, u128)>,
+        folders: VecDeque<u128>,
         busy: usize,
         stopped: bool,
     }
     // The service has this privilege. It lets the walk open folders that belong to other users.
     let _ = win::enable_privilege("SeBackupPrivilege");
-    let root_path = format!(r"\\?\{letter}:\");
-    let root = id_of(&open_dir(&root_path)?)?;
+    // The root is opened by its path; every folder below it by its id, with this handle as the volume.
+    let volume = open_dir(&format!(r"\\?\{letter}:\"))?;
+    let root = id_of(&volume)?;
     // Folders wait in one queue for the threads; each sends what it found to the collector here.
     let queue = Mutex::new(Queue {
-        folders: VecDeque::from([(root_path, root)]),
+        folders: VecDeque::from([root]),
         busy: 0,
         stopped: false,
     });
@@ -267,10 +309,10 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     std::thread::scope(|scope| {
         let (tx, rx) = mpsc::channel::<Vec<Found>>();
         for _ in 0..threads {
-            let (tx, queue, wake, found) = (tx.clone(), &queue, &wake, &found);
+            let (tx, queue, wake, found, volume) = (tx.clone(), &queue, &wake, &found, &volume);
             scope.spawn(move || {
                 loop {
-                    let (path, id) = {
+                    let id = {
                         let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
                         loop {
                             if q.stopped {
@@ -290,7 +332,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                     };
                     let (mut out, mut subfolders) = (Vec::new(), Vec::new());
                     // A folder that can't be listed (in use, gone since) is left out, as fd leaves it.
-                    let _ = list(&path, id, &mut out, &mut subfolders);
+                    let _ = list(volume, id, &mut out, &mut subfolders);
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
                     let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
@@ -424,29 +466,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 /// Any error from opening the file by its id, other than that it is gone, or from reading its attributes.
 pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
-    let descriptor = FILE_ID_DESCRIPTOR {
-        dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
-        Type: ExtendedFileIdType,
-        Anonymous: FILE_ID_DESCRIPTOR_0 {
-            ExtendedFileId: FILE_ID_128 {
-                Identifier: id.to_le_bytes(),
-            },
-        },
-    };
-    // A junction or link as itself, as the walk lists it: without the flag, a junction's open fails as if it were gone.
-    // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
-    // attributes are passed. Only the `File` owns the new handle.
-    let opened = unsafe {
-        OpenFileById(
-            volume.0,
-            &raw const descriptor,
-            FILE_READ_ATTRIBUTES.0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-        )
-        .map(|file| fs::File::from_raw_handle(file.0))
-    };
+    let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
     let file = match opened {
         Ok(file) => file,
         // Deleted (or never there): out of the index.
@@ -474,7 +494,8 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     }))
 }
 
-/// A file's name and folder from its own path, when the journal didn't say.
+/// A file's name and folder from its own path, when the journal didn't say. Unlike the walk, this opens the folder by
+/// its path: no id is known for it, so a junction in place of a folder higher up would be followed.
 fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, String)> {
     let mut info = AlignedBuf::new(8192);
     win::file_information(file, FileNameInfo, &mut info).ok()?;
@@ -518,13 +539,14 @@ pub(crate) mod tests {
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
         let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
         let folder = open_dir(&path).unwrap();
+        let root = id_of(&folder).unwrap();
 
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
-        list(&path, 7, &mut found, &mut subfolders).unwrap();
+        list(&folder, root, &mut found, &mut subfolders).unwrap();
         found.sort_by(|a, b| a.name.cmp(&b.name));
         let items: Vec<(&str, u64, u128)> = found.iter().map(|f| (f.name.as_str(), f.size, f.parent)).collect();
-        assert_eq!(items, [("sub", 0, 7), ("ünï.txt", 5, 7)]);
-        assert_eq!(subfolders, [(format!(r"{path}\sub"), found[0].id)]);
+        assert_eq!(items, [("sub", 0, root), ("ünï.txt", 5, root)]);
+        assert_eq!(subfolders, [found[0].id]);
 
         let mut ids = Ids::with_root(1);
         let (sub, file) = (ids.number(found[0].id), ids.number(found[1].id));
@@ -560,20 +582,17 @@ pub(crate) mod tests {
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
         let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
         let folder = open_dir(&path).unwrap();
+        let root = id_of(&folder).unwrap();
 
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
-        list(&path, 7, &mut found, &mut subfolders).unwrap();
+        list(&folder, root, &mut found, &mut subfolders).unwrap();
         let [link, target] = ["link", "target"].map(|name| found.iter().find(|f| f.name == name).unwrap());
         assert_ne!(link.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
-        assert_eq!(
-            subfolders,
-            [(format!(r"{path}\target"), target.id)],
-            "the walk doesn't go into a junction"
-        );
+        assert_eq!(subfolders, [target.id], "the walk doesn't go into a junction");
 
-        // Listed by its path (a folder turned into a junction after the walk saw it), it shows nothing of the target.
+        // Listed by its id (a folder turned into a junction after the walk saw it), it shows nothing of the target.
         let (mut inside, mut deeper) = (Vec::new(), Vec::new());
-        let listed = list(&format!(r"{path}\link"), 8, &mut inside, &mut deeper);
+        let listed = list(&folder, link.id, &mut inside, &mut deeper);
         let names: Vec<&str> = inside.iter().map(|f| f.name.as_str()).collect();
         assert!(listed.is_err() || names.is_empty(), "{names:?}");
 
@@ -584,6 +603,42 @@ pub(crate) mod tests {
         assert_ne!(state.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
         assert_eq!(state.names[0].1, "link");
         drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_swapped_for_a_junction_after_the_walk_listed_it_is_not_followed() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-swap-{}", std::process::id()));
+        let (p, t) = (dir.join("P"), dir.join("T"));
+        fs::create_dir_all(p.join("F").join("G")).unwrap();
+        fs::create_dir_all(t.join("G")).unwrap();
+        fs::write(p.join("F").join("G").join("real.txt"), b"r").unwrap();
+        fs::write(t.join("G").join("planted.txt"), b"p").unwrap();
+        let path = fs::canonicalize(&p).unwrap().to_string_lossy().into_owned();
+        let volume = open_dir(&path).unwrap();
+        let root = id_of(&volume).unwrap();
+
+        // The walk lists P, then F (its id comes from P's listing), and so learns G's id from F's listing.
+        let (mut in_p, mut in_f, mut in_g) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut sub_p, mut sub_f, mut sub_g) = (Vec::new(), Vec::new(), Vec::new());
+        list(&volume, root, &mut in_p, &mut sub_p).unwrap();
+        list(&volume, sub_p[0], &mut in_f, &mut sub_f).unwrap();
+        let g = sub_f[0];
+
+        // Then F is renamed and a junction to T takes its place.
+        fs::rename(p.join("F"), p.join("F2")).unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(p.join("F"))
+            .arg(&t)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+
+        list(&volume, g, &mut in_g, &mut sub_g).unwrap();
+        let names: Vec<&str> = in_g.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["real.txt"]);
+        drop(volume);
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -650,7 +705,7 @@ pub(crate) mod tests {
         raw[60..64].copy_from_slice(&2u32.to_le_bytes());
         raw[88] = b'a';
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
-        entries(&raw, r"\\?\R:\", 1, &mut found, &mut subfolders);
+        entries(&raw, 1, &mut found, &mut subfolders);
         // The zeroes 8 bytes on are not read as another entry, one with no name.
         assert_eq!(found.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["a"]);
     }

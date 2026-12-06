@@ -264,7 +264,7 @@ pub fn refs_ids(data: &[u8]) {
 #[cfg(windows)]
 pub fn refs_listing(data: &[u8]) {
     let (mut found, mut subfolders) = (Vec::new(), Vec::new());
-    crate::refs::entries(data, r"\\?\R:\", 1, &mut found, &mut subfolders);
+    crate::refs::entries(data, 1, &mut found, &mut subfolders);
     // Entries don't overlap, and the shortest is its fixed part: so many fit, and no more.
     assert!(found.len() <= data.len() / 88 + 1 && subfolders.len() <= found.len());
 }
@@ -826,7 +826,7 @@ mod tests {
             assert_eq!(crate::far::walk_listing(&streams()[1]), [true, false, true]);
             assert_eq!(&*crate::far::collect(&mut Streams(&streams()[0])).label, "Red");
             let (mut found, mut subfolders) = (Vec::new(), Vec::new());
-            crate::refs::entries(&listings()[0], r"\\?\R:\", 1, &mut found, &mut subfolders);
+            crate::refs::entries(&listings()[0], 1, &mut found, &mut subfolders);
             assert_eq!((found.len(), subfolders.len()), (3, 1));
         }
     }
