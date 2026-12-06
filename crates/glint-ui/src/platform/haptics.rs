@@ -62,26 +62,17 @@ pub fn trigger(cue: HapticCue, enabled: bool) {
         *last = Some(now);
     }
 
-    #[cfg(windows)]
-    {
-        let tx = SENDER.get_or_init(|| {
-            let (tx, rx) = mpsc::sync_channel::<HapticCue>(4);
-            std::thread::Builder::new()
-                .name("glint-haptics".to_string())
-                .spawn(move || win::worker(&rx))
-                .ok();
-            tx
-        });
-        let _ = tx.try_send(cue);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = cue;
-        let _ = &SENDER;
-    }
+    let tx = SENDER.get_or_init(|| {
+        let (tx, rx) = mpsc::sync_channel::<HapticCue>(4);
+        std::thread::Builder::new()
+            .name("glint-haptics".to_string())
+            .spawn(move || win::worker(&rx))
+            .ok();
+        tx
+    });
+    let _ = tx.try_send(cue);
 }
 
-#[cfg(windows)]
 mod win {
     use super::{HapticCue, WaveformKind, cue_profile};
     use std::sync::mpsc::Receiver;

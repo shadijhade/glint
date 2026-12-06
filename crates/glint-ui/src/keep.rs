@@ -19,9 +19,3 @@ impl<T> Default for Keep<T> {
         Self { held: None }
     }
 }
-
-impl<T> From<T> for Keep<T> {
-    fn from(value: T) -> Self {
-        Self { held: Some(value) }
-    }
-}

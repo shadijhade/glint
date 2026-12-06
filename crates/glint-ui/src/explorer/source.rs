@@ -916,7 +916,6 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
 
 /// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account, those that
 /// exist, without a trailing separator.
-#[cfg(windows)]
 fn known_folders() -> Vec<KnownFolder> {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{
@@ -955,11 +954,6 @@ fn known_folders() -> Vec<KnownFolder> {
             })
         })
         .collect()
-}
-
-#[cfg(not(windows))]
-fn known_folders() -> Vec<KnownFolder> {
-    Vec::new()
 }
 
 #[cfg(test)]

@@ -62,7 +62,6 @@ fn in_folder(folder: &str, item: &str) -> String {
     }
 }
 
-#[cfg(windows)]
 mod imp {
     use super::{Heard, in_folder};
     use crate::platform::on_thread::OnThread;
@@ -893,15 +892,6 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
-mod imp {
-    use super::Heard;
-    use std::rc::Rc;
-    use std::time::Duration;
-
-    pub(super) fn serve(_: &str, _: Duration, _: &Rc<dyn Fn(Heard)>) {}
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -920,7 +910,6 @@ mod tests {
         assert_eq!(in_folder(r"C:\work", r"D:\elsewhere\a.txt"), r"D:\elsewhere\a.txt");
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_first_item_of_each_call_is_said() {
         use windows::Win32::UI::Shell::{SVSI_DESELECTOTHERS, SVSI_ENSUREVISIBLE, SVSI_FOCUSED, SVSI_SELECT};
@@ -946,7 +935,6 @@ mod tests {
     /// `cargo test -p glint-ui shell_window -- --ignored`.
     ///
     /// [#13]: https://github.com/shadijhade/glint/issues/13
-    #[cfg(windows)]
     #[test]
     #[ignore = "needs File Explorer as the shell; opens a window there if the stand-in isn't found"]
     fn show_in_folder_tells_the_stand_in_which_item() {

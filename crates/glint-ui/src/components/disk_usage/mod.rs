@@ -275,12 +275,6 @@ pub struct DiskUsage {
     _subscriptions: Vec<Subscription>,
 }
 
-impl Focusable for DiskUsage {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
-    }
-}
-
 impl DiskUsage {
     /// The map for `pane`'s tab. It follows the pane's tab and the shared model; it draws nothing until the
     /// tab shows its map ([`set`]).

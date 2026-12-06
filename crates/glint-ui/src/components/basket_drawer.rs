@@ -663,12 +663,6 @@ impl BasketDrawer {
     }
 }
 
-impl Focusable for BasketDrawer {
-    fn focus_handle(&self, _cx: &App) -> FocusHandle {
-        self.focus.clone()
-    }
-}
-
 impl Render for BasketDrawer {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.open || self.paths.is_empty() {

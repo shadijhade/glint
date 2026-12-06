@@ -28,7 +28,6 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
 /// # Errors
 ///
 /// When Windows doesn't know one of the folders, or File Explorer can't open it and select the items.
-#[cfg(windows)]
 pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
@@ -83,11 +82,6 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
         }
     }
     failure.map_or(Ok(()), Err)
-}
-
-#[cfg(not(windows))]
-pub(super) fn reveal(_: &[String]) -> Result<(), String> {
-    Err("Showing in File Explorer is only available on Windows".to_string())
 }
 
 #[cfg(test)]

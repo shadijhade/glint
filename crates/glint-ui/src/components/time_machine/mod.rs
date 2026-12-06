@@ -35,9 +35,9 @@ use glint_model::time_machine::{
     EntryDelta, Moment, MomentSource, RestoreSource, TimeEntry, merge_moments, summarize_entries,
 };
 use gpui_kit::{
-    App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Global, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, UniformListScrollHandle, Window, canvas,
-    relative, uniform_list,
+    App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Global, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, UniformListScrollHandle, Window, canvas, relative,
+    uniform_list,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -779,12 +779,6 @@ pub struct TimeMachineView {
 }
 
 impl EventEmitter<TimeMachineEvent> for TimeMachineView {}
-
-impl Focusable for TimeMachineView {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus_handle.clone()
-    }
-}
 
 impl TimeMachineView {
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
