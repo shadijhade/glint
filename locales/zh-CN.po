@@ -3461,6 +3461,7 @@ msgid "Run as administrator"
 msgstr "以管理员身份运行"
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/preview/shell.rs
 msgid "Unblock"
 msgstr "解除阻止"
 
@@ -5076,6 +5077,12 @@ msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
 msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
+
+#: crates/glint-ui/src/components/preview/shell.rs
+msgid ""
+"Downloaded from the internet: like File Explorer, Glint doesn't preview "
+"these. Open it to see it."
+msgstr "来自互联网的下载：与文件资源管理器一样，Glint 不预览这些。打开以查看。"
 
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -9994,12 +10001,6 @@ msgstr "{items} 不再始终保留在此设备上"
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
 msgstr "Glint 以管理员身份运行时，Windows 的预览器不运行。"
-
-#: crates/glint-ui/src/platform/preview_host.rs
-msgid ""
-"Downloaded from the internet: like File Explorer, Glint doesn't preview "
-"these. Open it to see it."
-msgstr "来自互联网的下载：与文件资源管理器一样，Glint 不预览这些。打开以查看。"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "This kind of file's previewer stopped responding. Open it to see it."

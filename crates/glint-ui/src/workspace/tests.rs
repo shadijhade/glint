@@ -4,7 +4,7 @@ use super::chrome::dragged_preview_width;
 use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
 use crate::components::hop;
-use crate::components::menus::Node;
+use crate::components::menus::{MenuEvent, Node};
 use crate::components::preview;
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
@@ -552,6 +552,37 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
     });
     visual.run_until_parked();
     assert_eq!(*opened.borrow(), paths);
+}
+
+#[gpui_kit::test]
+fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let dir = std::env::temp_dir().join(format!("glint-unblock-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the temp folder is made");
+    let file = dir.join("report.doc");
+    std::fs::write(&file, b"report").expect("the file is written");
+    let mut mark = file.clone().into_os_string();
+    mark.push(":Zone.Identifier");
+    std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
+    assert_eq!(glint_core::xray::zone_of(&file), Some(3));
+    let path = file.to_string_lossy().into_owned();
+    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let log = told.clone();
+    let _watch = visual.update(|_, cx| {
+        let unblocks = preview::shell::unblocks(cx);
+        cx.subscribe(&unblocks, move |_, event: &preview::shell::Unblocked, _| {
+            log.borrow_mut().push(event.paths.clone());
+        })
+    });
+    let event = MenuEvent::Unblock {
+        paths: vec![path.clone()],
+    };
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+    testing::settle(&mut visual, "the previews are told", |_| !told.borrow().is_empty());
+    assert_eq!(*told.borrow(), [vec![path]]);
+    assert_eq!(glint_core::xray::zone_of(&file), None, "the mark is gone");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]

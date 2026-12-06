@@ -3586,6 +3586,7 @@ msgid "Run as administrator"
 msgstr "Als Administrator ausführen"
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/preview/shell.rs
 msgid "Unblock"
 msgstr "Blockierung aufheben"
 
@@ -5253,6 +5254,14 @@ msgid ""
 msgstr ""
 "Die ersten {count} von {total} Zeilen werden angezeigt. Öffnen Sie die "
 "Datei, um den Rest zu sehen, oder fragen Sie Query."
+
+#: crates/glint-ui/src/components/preview/shell.rs
+msgid ""
+"Downloaded from the internet: like File Explorer, Glint doesn't preview "
+"these. Open it to see it."
+msgstr ""
+"Aus dem Internet heruntergeladen: Wie der Datei-Explorer zeigt Glint davon "
+"keine Vorschau. Öffnen Sie die Datei, um sie zu sehen."
 
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -10400,14 +10409,6 @@ msgid "Windows' previewers don't run while Glint runs as administrator."
 msgstr ""
 "Die Vorschauhandler von Windows laufen nicht, solange Glint als "
 "Administrator läuft."
-
-#: crates/glint-ui/src/platform/preview_host.rs
-msgid ""
-"Downloaded from the internet: like File Explorer, Glint doesn't preview "
-"these. Open it to see it."
-msgstr ""
-"Aus dem Internet heruntergeladen: Wie der Datei-Explorer zeigt Glint davon "
-"keine Vorschau. Öffnen Sie die Datei, um sie zu sehen."
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "This kind of file's previewer stopped responding. Open it to see it."

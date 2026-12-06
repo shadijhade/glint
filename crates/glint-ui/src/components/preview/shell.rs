@@ -13,15 +13,16 @@
 //!
 //! Until the handler is up, and where there is none (or it is blocked: files from the internet, Glint running
 //! as administrator), `fallback` stays: the file's icon. Underneath the pop-up it is just covered.
-//! The host's reason for not previewing is shown under it unless `quiet`.
+//! The host's reason for not previewing is shown under it unless `quiet`. A file refused as downloaded from the
+//! internet gets an Unblock button there, and is asked for again after [`unblocked`].
 
-use super::sources::{Native, sources};
+use super::sources::{Native, UnblockFn, sources};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::platform::preview_host::Event;
-use crate::theme;
+use crate::{t, theme};
 use glint_model::entries::FileEntry;
-use gpui_kit::{Bounds, Task, canvas};
+use gpui_kit::{Bounds, Subscription, Task, canvas};
 use std::cell::Cell;
 
 /// The pane's claim on the preview host (`preview_host::show`'s claimant).
@@ -63,6 +64,41 @@ fn menu_open() -> bool {
     COVERED.with(Cell::get)
 }
 
+/// Emitted by [`unblocks`] after the workspace tried to take Windows' "downloaded from the internet" mark off
+/// files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unblocked {
+    pub paths: Vec<String>,
+}
+
+/// The emitter of [`Unblocked`]. Every [`ShellHost`] subscribes to it, so a preview refused for the mark is asked
+/// for again.
+pub struct Unblocks;
+
+impl EventEmitter<Unblocked> for Unblocks {}
+
+struct SharedUnblocks(Entity<Unblocks>);
+
+impl Global for SharedUnblocks {}
+
+/// The shared [`Unblocks`].
+pub fn unblocks(cx: &mut App) -> Entity<Unblocks> {
+    if let Some(shared) = cx.try_global::<SharedUnblocks>() {
+        return shared.0.clone();
+    }
+    let unblocks = cx.new(|_| Unblocks);
+    cx.set_global(SharedUnblocks(unblocks.clone()));
+    unblocks
+}
+
+/// Tells every [`ShellHost`] that the workspace tried to take Windows' "downloaded from the internet" mark off
+/// `paths` (`MenuEvent::Unblock`). A preview refused for the mark is asked for again, and a file that still has it
+/// is refused again.
+pub fn unblocked(paths: &[String], cx: &mut App) {
+    let paths = paths.to_vec();
+    unblocks(cx).update(cx, |_, cx| cx.emit(Unblocked { paths }));
+}
+
 /// How the host stands for this preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
@@ -72,6 +108,8 @@ pub enum State {
     Ready,
     /// No previewer, with why (empty when the type simply has none).
     Unavailable(String),
+    /// No previewer while Windows marks the file as downloaded from the internet.
+    Downloaded,
     /// Glint let the file go for a rename, move or delete.
     Released,
 }
@@ -83,6 +121,7 @@ pub struct ShellHost {
     quiet: bool,
     fallback: AnyView,
     native: Native,
+    unblock: UnblockFn,
     state: State,
     /// `show` was called and the handler wasn't unloaded since.
     shown: bool,
@@ -93,6 +132,7 @@ pub struct ShellHost {
     /// The box, as drawn last.
     bounds: Cell<Option<Bounds<Pixels>>>,
     events: Keep<Task<()>>,
+    _unblocked: Subscription,
 }
 
 impl ShellHost {
@@ -102,18 +142,25 @@ impl ShellHost {
         if claimant == QUICK_LOOK {
             QUICK_LOOKS.with(|n| n.set(n.get() + 1));
         }
+        let sources = sources(cx);
+        let unblocks = unblocks(cx);
+        let unblocked = cx.subscribe(&unblocks, |this, _, event: &Unblocked, cx| {
+            this.unblocked(&event.paths, cx);
+        });
         ShellHost {
             path: entry.path.clone(),
             claimant,
             quiet,
             fallback,
-            native: sources(cx).native,
+            native: sources.native,
+            unblock: sources.unblock,
             state: State::Starting,
             shown: false,
             hidden: false,
             taken: taken(),
             bounds: Cell::new(None),
             events: Keep::default(),
+            _unblocked: unblocked,
         }
     }
 
@@ -139,12 +186,23 @@ impl ShellHost {
         self.state = match event {
             Event::Ready => State::Ready,
             Event::Unavailable { reason } => State::Unavailable(reason),
+            Event::Downloaded => State::Downloaded,
             Event::Released => {
                 self.shown = false;
                 State::Released
             }
         };
         cx.notify();
+    }
+
+    /// Asks for the preview again on the next frame when this file was refused for its mark and is in `paths`.
+    /// Nothing was loaded for the refusal, so there is nothing to unload first.
+    fn unblocked(&mut self, paths: &[String], cx: &mut Context<Self>) {
+        if self.state == State::Downloaded && paths.iter().any(|path| path.eq_ignore_ascii_case(&self.path)) {
+            self.state = State::Starting;
+            self.shown = false;
+            cx.notify();
+        }
     }
 
     /// Asks the host for the previewer over `bounds`.
@@ -205,6 +263,49 @@ impl ShellHost {
             (self.native.reveal)(self.claimant);
         }
     }
+
+    /// Why there is no preview, under the icon. A file refused for its mark has Unblock beside the words, or under
+    /// them when the pane is too narrow for both.
+    fn note(&self, reason: SharedString, unblock: bool, t: &theme::Tokens) -> impl IntoElement {
+        // At least 12 rem for the words, so in a narrow pane the button wraps under them rather than squeezing
+        // them to two or three words a line.
+        let words = div()
+            .id("preview-shell-note")
+            .role(Role::Status)
+            .aria_label(reason.clone())
+            .test_support()
+            .flex_1()
+            .min_w(space(48.))
+            .text_center()
+            .child(reason);
+        let button = unblock.then(|| {
+            let (path, unblock) = (self.path.clone(), self.unblock.clone());
+            let id = if self.claimant == QUICK_LOOK {
+                "quick-look-unblock"
+            } else {
+                "preview-unblock"
+            };
+            Button::new(id)
+                .outline()
+                .small()
+                .icon(IconName::LockOpen)
+                .label(t!("Unblock"))
+                .accessibility_label(t!("Unblock"))
+                .on_click(move |_, window, cx| unblock(&path, window, cx))
+        });
+        row_start()
+            .w_full()
+            .flex_wrap()
+            .justify_center()
+            .items_center()
+            .gap(space(3.))
+            .px(space(6.))
+            .pb(space(6.))
+            .text_size(theme::size::SM)
+            .text_color(t.muted_foreground)
+            .child(words)
+            .children(button)
+    }
 }
 
 impl Drop for ShellHost {
@@ -230,8 +331,13 @@ impl Render for ShellHost {
         )
         .absolute()
         .size_full();
-        let note = match &self.state {
-            State::Unavailable(reason) if !self.quiet && !reason.is_empty() => Some(reason.clone()),
+        let note: Option<(SharedString, bool)> = match &self.state {
+            _ if self.quiet => None,
+            State::Unavailable(reason) if !reason.is_empty() => Some((reason.clone().into(), false)),
+            State::Downloaded => Some((
+                t!("Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."),
+                true,
+            )),
             _ => None,
         };
         col()
@@ -240,18 +346,6 @@ impl Render for ShellHost {
             .size_full()
             .child(measure)
             .child(div().flex_1().min_h_0().child(self.fallback.clone()))
-            .children(note.map(|reason| {
-                div()
-                    .id("preview-shell-note")
-                    .role(Role::Status)
-                    .aria_label(reason.clone())
-                    .test_support()
-                    .px(space(6.))
-                    .pb(space(6.))
-                    .text_center()
-                    .text_size(theme::size::SM)
-                    .text_color(t.muted_foreground)
-                    .child(reason)
-            }))
+            .children(note.map(|(reason, unblock)| self.note(reason, unblock, &t)))
     }
 }

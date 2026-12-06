@@ -3453,6 +3453,7 @@ msgid "Run as administrator"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/preview/shell.rs
 msgid "Unblock"
 msgstr ""
 
@@ -5067,6 +5068,12 @@ msgstr ""
 msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/shell.rs
+msgid ""
+"Downloaded from the internet: like File Explorer, Glint doesn't preview "
+"these. Open it to see it."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/states.rs
@@ -9965,12 +9972,6 @@ msgstr ""
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
-msgstr ""
-
-#: crates/glint-ui/src/platform/preview_host.rs
-msgid ""
-"Downloaded from the internet: like File Explorer, Glint doesn't preview "
-"these. Open it to see it."
 msgstr ""
 
 #: crates/glint-ui/src/platform/preview_host.rs

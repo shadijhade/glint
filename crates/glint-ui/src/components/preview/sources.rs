@@ -5,6 +5,7 @@
 //! [`Native`], is the preview host (Windows' own preview handlers, `platform::preview_host`), behind the same
 //! seam so a test can see what the pane asked of it.
 
+use crate::components::menus::MenuEvent;
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
@@ -25,6 +26,9 @@ pub type ThumbFn = Rc<dyn Fn(&str, i64, u64) -> Fut<Result<glint_core::thumbs::T
 pub type ShowFn = Rc<
     dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &str, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
 >;
+
+/// Takes Windows' "downloaded from the internet" mark off a file, as the menus' Unblock does.
+pub type UnblockFn = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 
 /// Why the start of a file couldn't be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,6 +142,8 @@ pub struct Sources {
     pub ocr: Ask<Result<Vec<String>, String>>,
     /// Shows a file in File Explorer, selected.
     pub reveal: Rc<dyn Fn(&str)>,
+    /// Unblocks a file Windows' previewers refused as downloaded from the internet.
+    pub unblock: UnblockFn,
     /// Windows' preview handlers.
     pub native: Native,
 }
@@ -212,6 +218,10 @@ impl Sources {
                 Box::pin(async move { flat(running.await) })
             }),
             reveal: Rc::new(reveal_in_file_explorer),
+            unblock: Rc::new(|path, window, cx| {
+                let paths = vec![path.to_string()];
+                crate::workspace::run_menu_command(&MenuEvent::Unblock { paths }, window, cx);
+            }),
             native: Native::host(),
         }
     }

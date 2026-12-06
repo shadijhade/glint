@@ -749,7 +749,8 @@ impl Workspace {
         }
     }
 
-    /// "Unblock": takes Windows' "downloaded" mark off the files, and forgets what was known about them.
+    /// "Unblock": takes Windows' "downloaded" mark off the files, forgets what was known about them, and has the
+    /// previews Windows refused for the mark asked for again.
     fn unblock(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             let mut failed = None;
@@ -766,6 +767,7 @@ impl Workspace {
                 if let Some(aware) = crate::aware::try_shared(cx) {
                     aware.update(cx, |aware, _| paths.iter().for_each(|path| aware.forget(path)));
                 }
+                preview::unblocked(&paths, cx);
                 let notice = match failed {
                     Some(reason) => Notification::error(reason).title(t!("Couldn't unblock it")),
                     None => Notification::success(t!("Unblocked")),

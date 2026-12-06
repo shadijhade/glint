@@ -82,6 +82,9 @@ pub enum Event {
     Ready,
     /// No preview, and why (empty when the type simply has no previewer).
     Unavailable { reason: String },
+    /// No preview because Windows marked the file as downloaded from the internet. Once the mark is taken off,
+    /// a new [`show`] previews it.
+    Downloaded,
     /// Glint let the file go because it is about to rename, move or recycle it; the preview is gone.
     Released,
 }
@@ -116,8 +119,8 @@ pub fn init() {
 /// keeps it hidden until [`set_rect`]) for the claimant `claimant` (the preview pane or Quick Look: the
 /// newest call wins). `dark` picks the handler's background and text colors. Call from the UI thread.
 ///
-/// Returns at once: the handler is created from a posted job. The receiver gets [`Event::Ready`] or
-/// [`Event::Unavailable`], and [`Event::Released`] later if core needs the file.
+/// Returns at once: the handler is created from a posted job. The receiver gets [`Event::Ready`],
+/// [`Event::Unavailable`] or [`Event::Downloaded`], and [`Event::Released`] later if core needs the file.
 ///
 /// # Errors
 ///
@@ -807,7 +810,25 @@ fn open_job(
             apply();
             let _ = reply.try_send(Event::Ready);
         }
-        Err(reason) => unavailable(reason),
+        Err(Refusal::Unavailable(reason)) => unavailable(reason),
+        Err(Refusal::Downloaded) => {
+            let _ = reply.try_send(Event::Downloaded);
+        }
+    }
+}
+
+/// Why [`open`] made no preview.
+enum Refusal {
+    /// Words for the person saying why; empty when the type simply has no previewer.
+    Unavailable(String),
+    /// Windows marked the file as downloaded from the internet.
+    Downloaded,
+}
+
+/// For `?` on errors already worded for the person, such as the pop-up failing to open.
+impl From<String> for Refusal {
+    fn from(reason: String) -> Self {
+        Refusal::Unavailable(reason)
     }
 }
 
@@ -830,34 +851,33 @@ fn release_job(paths: &[String]) {
     }
 }
 
-/// Why `path` gets no preview (empty when the type simply has none), or the preview made, hidden until
-/// `apply` places it.
+/// Why `path` gets no preview, or the preview made, hidden until `apply` places it.
 ///
 /// # Errors
 ///
-/// Words for the person saying why there is no preview; empty when the type simply has none.
+/// [`Refusal::Downloaded`] for a file Windows marked as downloaded from the internet; otherwise words for the
+/// person saying why there is no preview, empty when the type simply has none.
 fn open(
     claimant: u32,
     path: &str,
     owner: HWND,
     dark: bool,
     reply: &async_channel::Sender<Event>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     // SAFETY: a plain query.
     if unsafe { IsUserAnAdmin().as_bool() } {
-        return Err(t!("Windows' previewers don't run while Glint runs as administrator.").to_string());
+        let reason = t!("Windows' previewers don't run while Glint runs as administrator.");
+        return Err(Refusal::Unavailable(reason.to_string()));
     }
     if glint_core::xray::zone_of(std::path::Path::new(path)).is_some_and(|zone| zone >= 3) {
-        return Err(t!(
-            "Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."
-        )
-        .to_string());
+        return Err(Refusal::Downloaded);
     }
     let Some(clsid) = handler_for(path) else {
-        return Err(String::new());
+        return Err(Refusal::Unavailable(String::new()));
     };
     if HOST.with(|host| host.borrow().bad.contains(&clsid)) {
-        return Err(t!("This kind of file's previewer stopped responding. Open it to see it.").to_string());
+        let reason = t!("This kind of file's previewer stopped responding. Open it to see it.");
+        return Err(Refusal::Unavailable(reason.to_string()));
     }
     let wanted = HOST.with(|host| host.borrow().wanted);
     let at = wanted.rect.map_or(
@@ -891,7 +911,8 @@ fn open(
             unsafe {
                 let _ = DestroyWindow(popup);
             }
-            return Err(t!("Windows' previewer couldn't show it: {reason}", reason = e.message()).to_string());
+            let reason = t!("Windows' previewer couldn't show it: {reason}", reason = e.message());
+            return Err(Refusal::Unavailable(reason.to_string()));
         }
     };
     HOST.with(|host| {

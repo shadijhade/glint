@@ -25,7 +25,8 @@
 //!   workspace calls [`quick_look::sync`] so a Recycle Bin item the model set `quick_look` for gets looked at.
 //! - **Menus.** `MenuEvent::Shown` calls [`cover`], `MenuEvent::Closed` calls [`uncover`]: Windows' previewers
 //!   draw above GPUI, so they are hidden while a menu is open. Dialogs (the palette, questions, Quick Look
-//!   itself) are noticed on their own.
+//!   itself) are noticed on their own. `MenuEvent::Unblock` calls [`unblocked`] once it has taken the mark off,
+//!   so a preview refused for it is asked for again; the preview's own Unblock button runs that event.
 //! - **Start-up.** Nothing: [`sources::sources`] makes glint-core's on first use, and the preview host's own
 //!   `init` is called by `platform::preview_host::show`.
 //!
@@ -72,7 +73,7 @@ mod tests;
 
 pub use frame::{EntryEvent, EntryView, Place};
 pub use pane::{PreviewPane, should_show, toggle as toggle_pane};
-pub use shell::{cover, uncover};
+pub use shell::{cover, unblocked, uncover};
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
 /// previewer showing that file scrolls to the line and selects it, once.

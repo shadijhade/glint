@@ -11,7 +11,7 @@ use super::probe::{Probed, TextProbe};
 use super::quick_look;
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
-use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources, Unread};
+use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources, UnblockFn, Unread};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
@@ -195,8 +195,18 @@ impl Fake {
                 let fake = fake.clone();
                 Rc::new(move |path| fake.note(format!("reveal {path}")))
             },
+            unblock: self.unblock(),
             native: self.native(),
         }
+    }
+
+    /// Logs the unblock and tells the previews, as the workspace does after taking the mark off.
+    fn unblock(self: &Rc<Self>) -> UnblockFn {
+        let fake = self.clone();
+        Rc::new(move |path, _, cx| {
+            fake.note(format!("unblock {path}"));
+            shell::unblocked(&[path.to_string()], cx);
+        })
     }
 
     /// The preview host: it logs what it is asked and hands out channels for the host's events.
@@ -956,6 +966,114 @@ fn a_window_without_a_handle_has_no_previewer_and_says_nothing(cx: &mut TestAppC
     });
     assert!(!host.read_with(&env.visual, |h, _| h.is_shown()));
     assert!(!env.has_id("preview-shell-note"));
+}
+
+/// The text shown for a file that Windows' previewers refuse because it was downloaded from the internet.
+const DOWNLOADED: &str =
+    "Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it.";
+
+#[gpui_kit::test]
+fn a_download_windows_wont_preview_can_be_unblocked_and_is_previewed_then(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("report.doc");
+    let path = env.path("report.doc");
+    let shows = format!("show {PANE} {path}");
+    assert_eq!(env.fake.count(&shows), 1);
+    let sender = env
+        .fake
+        .senders
+        .borrow()
+        .last()
+        .cloned()
+        .expect("a preview was asked for");
+    // Another reason has no button.
+    sender
+        .try_send(Event::Unavailable {
+            reason: "Windows has no previewer for this type.".into(),
+        })
+        .expect("sent");
+    env.until("the reason shows", |env| {
+        env.has("Windows has no previewer for this type.")
+    });
+    assert!(!env.has_id("preview-unblock"));
+    sender.try_send(Event::Downloaded).expect("sent");
+    env.until("the refusal shows", |env| env.has(DOWNLOADED));
+    assert!(env.has("Unblock"), "the refusal offers to unblock the file");
+    // Another file unblocked changes nothing here.
+    env.visual
+        .update(|_, cx| shell::unblocked(&[format!("{}\\notes.txt", env.folder)], cx));
+    env.visual.update(TestWindowExt::render_frame);
+    assert_eq!(env.fake.count(&shows), 1);
+    assert!(env.has(DOWNLOADED));
+
+    env.click("preview-unblock");
+    assert_eq!(env.fake.count("unblock"), 1);
+    assert!(env.fake.logged().contains(&format!("unblock {path}")));
+    // Unblocked, the file's preview is asked for again, and the refusal goes with its button.
+    env.until("the preview is asked for again", |env| env.fake.count(&shows) == 2);
+    assert!(!env.has(DOWNLOADED) && !env.has_id("preview-unblock"));
+    let sender = env.fake.senders.borrow().last().cloned().expect("asked for again");
+    sender.try_send(Event::Ready).expect("sent");
+    let host = env.body_as::<ShellHost>().expect("the host is the body");
+    env.until("the host is ready", |env| {
+        host.read_with(&env.visual, |h, _| *h.state() == State::Ready)
+    });
+}
+
+/// A host in a box this wide, as a preview pane has it.
+struct Boxed {
+    host: Entity<ShellHost>,
+    width: f32,
+}
+
+impl Render for Boxed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        col().w(px(self.width)).h(px(480.)).child(self.host.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn the_refusal_and_its_unblock_button_fit_a_preview_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let fake = Rc::new(Fake::default());
+    cx.update(|cx| sources::init_with(cx, fake.sources()));
+    let entry = file("C:\\x", "report.doc", 4096, 3);
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        for width in [super::MIN_WIDTH, 290., 448.] {
+            let (mut visual, _) = testing::open_window(cx, |_, cx| {
+                cx.new(|cx| {
+                    let under = cx.new(|_| testing::Host).into();
+                    let host = cx.new(|cx| ShellHost::new(&entry, PANE, false, under, cx));
+                    Boxed { host, width }
+                })
+            });
+            visual.update(TestWindowExt::render_frame);
+            let sender = fake.senders.borrow().last().cloned().expect("a preview was asked for");
+            sender.try_send(Event::Downloaded).expect("sent");
+            visual.run_until_parked();
+            let [words, button] = visual.update(|window, cx| {
+                window.render_frame(cx);
+                [DOWNLOADED, "Unblock"].map(|label| window.find_by_label(label).bounds())
+            });
+            for (what, bounds) in [("the words", words), ("the button", button)] {
+                let (left, right) = (f32::from(bounds.left()), f32::from(bounds.right()));
+                assert!(
+                    left >= 0. && right <= width,
+                    "{what} at {width} px, right to left: {rtl}: {left} to {right}"
+                );
+            }
+            if width == super::MIN_WIDTH {
+                assert!(
+                    button.top() >= words.bottom(),
+                    "under the words in the narrowest pane, right to left: {rtl}: {words:?} {button:?}"
+                );
+            }
+        }
+    }
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
