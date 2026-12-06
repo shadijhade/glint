@@ -46,9 +46,7 @@ pub fn who_locks_now(paths: &[PathBuf]) -> Result<LockReport, Error> {
 mod imp {
     use super::{Error, LockReport, LockingProcess};
     use std::collections::{HashMap, VecDeque};
-    use std::ffi::OsStr;
     use std::fs;
-    use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
     use std::ptr;
     use std::time::Instant;
@@ -155,10 +153,6 @@ mod imp {
                 let _ = RmEndSession(self.0);
             }
         }
-    }
-
-    fn wide_nul(s: &OsStr) -> Vec<u16> {
-        s.encode_wide().chain(Some(0)).collect()
     }
 
     fn from_wide_nul(buf: &[u16]) -> String {
@@ -307,7 +301,7 @@ mod imp {
     ///
     /// If a batch holds more than `u32::MAX` files, which `RM_BATCH_SIZE` rules out.
     fn register_files(session: &RmSession, candidates: &[PathBuf]) -> Result<(), Error> {
-        let wide_files: Vec<Vec<u16>> = candidates.iter().map(|p| wide_nul(p.as_os_str())).collect();
+        let wide_files: Vec<Vec<u16>> = candidates.iter().map(glint_model::paths::nul_terminated).collect();
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
             let ptrs: Vec<*const u16> = chunk.iter().map(Vec::as_ptr).collect();
             // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which

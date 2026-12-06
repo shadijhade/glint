@@ -88,7 +88,7 @@ pub fn compare_base_numeric_in(locale: Option<&str>, a: &str, b: &str) -> Orderi
     let flags: COMPARE_STRING_FLAGS = LINGUISTIC_IGNORECASE | LINGUISTIC_IGNOREDIACRITIC | SORT_DIGITSASNUMBERS;
     let wide = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
     let (a16, b16) = (wide(a), wide(b));
-    let locale16: Option<Vec<u16>> = locale.map(|l| l.encode_utf16().chain(std::iter::once(0)).collect());
+    let locale16: Option<Vec<u16>> = locale.map(crate::paths::nul_terminated);
     let locale_ptr = locale16.as_ref().map_or(PCWSTR::null(), |l| PCWSTR(l.as_ptr()));
     // SAFETY: both strings are passed as slices with their lengths; the locale name, when given, is
     // NUL-terminated and outlives the call; the reserved parameters are null as documented.

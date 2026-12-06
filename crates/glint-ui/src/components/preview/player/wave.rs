@@ -132,7 +132,7 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
     // outlives the call, and each locked buffer is read up to the length the lock gives.
     unsafe {
         let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
-        let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+        let wide = glint_model::paths::nul_terminated(path);
         let reader =
             mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
         let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();

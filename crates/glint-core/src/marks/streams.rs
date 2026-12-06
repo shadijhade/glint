@@ -137,8 +137,8 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
 
 use glint_model::marks::{STREAM_COMMENT, STREAM_LABEL, STREAM_TAGS};
 
-/// The path of one of the item's streams, as `tags::stream_of` makes it.
-fn stream_of(path: &Path, stream: &str) -> PathBuf {
+/// The path of one of the item's streams: `C:\notes.txt:glint.tags`.
+pub(crate) fn stream_of(path: &Path, stream: &str) -> PathBuf {
     PathBuf::from(format!(
         "{}:{stream}",
         path.to_string_lossy().trim_end_matches(['\\', '/'])

@@ -155,7 +155,6 @@ unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames,
 /// # Safety
 /// COM and Media Foundation must be started on this thread.
 unsafe fn open_reader(path: &Path) -> Result<(IMFSourceReader, IMFMediaType), Error> {
-    use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Media::MediaFoundation::{
         MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MFMediaType_Video,
         MFVideoFormat_RGB32,
@@ -172,7 +171,7 @@ unsafe fn open_reader(path: &Path) -> Result<(IMFSourceReader, IMFMediaType), Er
         attributes
             .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
             .map_err(failed("Media Foundation"))?;
-        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let wide: Vec<u16> = glint_model::paths::nul_terminated(path);
         let reader = mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), &attributes)
             .map_err(failed("Windows can't read this video"))?;
         let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();

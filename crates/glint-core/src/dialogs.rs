@@ -421,7 +421,7 @@ mod win {
                 Some(WPARAM(kept.len())),
                 Some(LPARAM(kept.as_mut_ptr() as isize)),
             );
-            let path: Vec<u16> = folder.encode_utf16().chain([0]).collect();
+            let path: Vec<u16> = glint_model::paths::nul_terminated(folder);
             let _ = SetForegroundWindow(dialog);
             SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(path.as_ptr() as isize)));
             PostMessageW(Some(edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(0))?;

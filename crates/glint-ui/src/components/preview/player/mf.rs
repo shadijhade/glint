@@ -409,7 +409,7 @@ impl<'a> Session<'a> {
                 .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
                 .map_err(failed("Windows' media engine"))?;
             // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
-            let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+            let wide = glint_model::paths::nul_terminated(path);
             let stream = mf_create_file(
                 MF_ACCESSMODE_READ,
                 MF_OPENMODE_FAIL_IF_NOT_EXIST,

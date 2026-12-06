@@ -490,7 +490,7 @@ fn local_day(ms: i64) -> i64 {
 fn windows_text(st: &windows::Win32::Foundation::SYSTEMTIME, locale: Option<&str>, long: bool) -> Option<String> {
     use windows::Win32::Globalization::{DATE_LONGDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
     use windows::core::PCWSTR;
-    let name: Option<Vec<u16>> = locale.map(|l| l.encode_utf16().chain(std::iter::once(0)).collect());
+    let name = locale.map(glint_model::paths::nul_terminated);
     let name = name.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr()));
     let ask = |buf: Option<&mut [u16]>| -> i32 {
         // SAFETY: `st` lives across the call; the locale name is NULL or a NUL-terminated buffer kept alive by

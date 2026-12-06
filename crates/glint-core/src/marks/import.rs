@@ -384,7 +384,7 @@ fn local_drives() -> Vec<char> {
         .filter(|i| mask & (1 << i) != 0)
         .map(|i| char::from(b'A' + i))
         .filter(|letter| {
-            let root: Vec<u16> = format!("{letter}:\\").encode_utf16().chain([0]).collect();
+            let root: Vec<u16> = glint_model::paths::nul_terminated(format!("{letter}:\\"));
             // SAFETY: `root` is NUL-terminated.
             matches!(unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) }, 2 | 3 | 6)
         })

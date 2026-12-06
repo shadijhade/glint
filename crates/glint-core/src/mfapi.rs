@@ -267,7 +267,7 @@ mod tests {
             let kind = mf_create_media_type().unwrap();
             kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
             assert_eq!(kind.GetGUID(&MF_MT_MAJOR_TYPE).unwrap(), MFMediaType_Video);
-            let missing: Vec<u16> = r"C:\nowhere\at\all.mp4".encode_utf16().chain([0]).collect();
+            let missing: Vec<u16> = glint_model::paths::nul_terminated(r"C:\nowhere\at\all.mp4");
             assert!(mf_create_source_reader_from_url(PCWSTR(missing.as_ptr()), None).is_err());
             mf_shutdown().unwrap();
         }

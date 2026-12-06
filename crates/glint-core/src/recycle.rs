@@ -195,7 +195,7 @@ mod tests {
             .iter()
             .flat_map(|n| n.to_le_bytes())
             .collect::<Vec<u8>>();
-        let mut wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+        let mut wide: Vec<u16> = glint_model::paths::nul_terminated(path);
         if version == 1 {
             wide.resize(260, 0);
         } else {

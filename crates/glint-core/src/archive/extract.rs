@@ -186,10 +186,9 @@ pub fn finish() {
 
 /// Free space on the drive `dir` is on.
 pub fn free_space(dir: &Path) -> Option<u64> {
-    use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     use windows::core::PCWSTR;
-    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+    let wide: Vec<u16> = glint_model::paths::nul_terminated(dir);
     let mut free = 0u64;
     // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&raw mut free), None, None) }.ok()?;

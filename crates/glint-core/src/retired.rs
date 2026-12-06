@@ -197,7 +197,7 @@ fn is_sync_root_folder(mount_path: &str, root: &Path) -> bool {
 fn forget_sync_root(path: &str) {
     use windows::Win32::Storage::CloudFilters::CfUnregisterSyncRoot;
     use windows::core::PCWSTR;
-    let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = glint_model::paths::nul_terminated(path);
     // SAFETY: `wide` ends in a NUL and outlives the call.
     let _ = unsafe { CfUnregisterSyncRoot(PCWSTR(wide.as_ptr())) };
 }

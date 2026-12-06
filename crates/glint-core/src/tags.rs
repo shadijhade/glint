@@ -5,10 +5,11 @@
 //! file's dates as they were. FAT and exFAT drives have no streams, so nothing there can be tagged.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::marks::streams::stream_of;
 use shadui_index::client;
 use std::fs;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The stream's name, after the file's: `C:\notes.txt:glint.tags`.
 const STREAM: &str = "glint.tags";
@@ -24,17 +25,10 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-fn stream_of(path: &Path) -> PathBuf {
-    PathBuf::from(format!(
-        "{}:{STREAM}",
-        path.to_string_lossy().trim_end_matches(['\\', '/'])
-    ))
-}
-
 /// A file's tags (none when it has no tags stream, or it can't be read).
 #[must_use]
 pub fn read(path: &Path) -> Vec<String> {
-    let Ok(file) = fs::File::open(stream_of(path)) else {
+    let Ok(file) = fs::File::open(stream_of(path, STREAM)) else {
         return Vec::new();
     };
     let mut text = String::new();
@@ -64,12 +58,13 @@ fn write(path: &Path, tags: &[String]) -> std::io::Result<()> {
     use std::io::Write;
     let times = keep_times(path);
     let result = if tags.is_empty() {
-        match fs::remove_file(stream_of(path)) {
+        match fs::remove_file(stream_of(path, STREAM)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
     } else {
-        fs::File::create(stream_of(path)).and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
+        fs::File::create(stream_of(path, STREAM))
+            .and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
     };
     if let Some(restore) = times {
         restore();

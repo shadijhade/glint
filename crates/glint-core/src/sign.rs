@@ -59,9 +59,7 @@ pub fn verify(path: &Path) -> Signature {
 mod imp {
     use super::{Signature, state_of};
     use glint_model::num::size_u32;
-    use std::ffi::OsStr;
     use std::fmt::Write as _;
-    use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::AsRawHandle;
     use std::path::Path;
     use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE};
@@ -81,9 +79,7 @@ mod imp {
     };
     use windows::core::{HRESULT, PCWSTR, w};
 
-    fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
-        text.as_ref().encode_wide().chain(Some(0)).collect()
-    }
+    use glint_model::paths::nul_terminated as wide;
 
     fn ms_of(time: FILETIME) -> i64 {
         shadui_index::proto::unix_ms(i64::from(time.dwHighDateTime) << 32 | i64::from(time.dwLowDateTime))

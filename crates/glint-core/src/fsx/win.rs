@@ -1,7 +1,5 @@
 use super::Entry;
-use std::ffi::OsStr;
 use std::io;
-use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME};
 use windows::Win32::Storage::FileSystem::{
@@ -12,11 +10,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::core::PCWSTR;
 
 pub fn wide(path: &Path) -> Vec<u16> {
-    long_path(path).as_os_str().encode_wide().chain(Some(0)).collect()
-}
-
-pub fn wide_str(text: &str) -> Vec<u16> {
-    OsStr::new(text).encode_wide().chain(Some(0)).collect()
+    glint_model::paths::nul_terminated(long_path(path))
 }
 
 /// Paths past `MAX_PATH` only work with the \\?\ prefix (the app isn't long-path aware).

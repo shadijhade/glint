@@ -129,13 +129,12 @@ fn delete_ads(path: &Path, stream_name: &str) -> Result<(), Error> {
 // ---------------------------------------------------------------------------
 
 pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
-    use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::{
         FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA,
     };
     use windows::core::PCWSTR;
 
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = glint_model::paths::nul_terminated(path);
     let mut streams = Vec::new();
     let mut stream_data = WIN32_FIND_STREAM_DATA::default();
     // SAFETY: `wide` ends in a NUL and outlives the call; `stream_data` is a `WIN32_FIND_STREAM_DATA`, the structure

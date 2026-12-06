@@ -540,7 +540,7 @@ mod imp {
     ///
     /// When the command can't be started.
     fn run(command: &str, folder: &str) -> Result<(), Error> {
-        let mut line: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
+        let mut line: Vec<u16> = glint_model::paths::nul_terminated(command);
         let startup = STARTUPINFOW {
             cb: size_u32::<STARTUPINFOW>(),
             ..Default::default()

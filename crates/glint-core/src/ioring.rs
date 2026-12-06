@@ -133,7 +133,7 @@ fn open_all(batch: &[Ask]) -> Vec<Option<HANDLE>> {
     batch
         .iter()
         .map(|ask| {
-            let wide: Vec<u16> = ask.path.as_os_str().encode_wide_null();
+            let wide: Vec<u16> = glint_model::paths::nul_terminated(ask.path);
             // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
             // passed.
             unsafe {
@@ -301,17 +301,6 @@ fn ring_api() -> Option<&'static RingApi> {
         })
     });
     API.as_ref()
-}
-
-trait EncodeWideNull {
-    fn encode_wide_null(&self) -> Vec<u16>;
-}
-
-impl EncodeWideNull for std::ffi::OsStr {
-    fn encode_wide_null(&self) -> Vec<u16> {
-        use std::os::windows::ffi::OsStrExt;
-        self.encode_wide().chain([0]).collect()
-    }
 }
 
 #[cfg(test)]

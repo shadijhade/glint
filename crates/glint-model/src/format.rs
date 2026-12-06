@@ -11,6 +11,7 @@
 
 use crate::cut::Cut;
 use crate::num::{nearest_f64, saturating_u64};
+use crate::paths::nul_terminated;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -405,11 +406,6 @@ pub fn now_ms() -> i64 {
         .ok()
         .and_then(|d| i64::try_from(d.as_millis()).ok())
         .unwrap_or(0)
-}
-
-/// A wide NUL-terminated copy of `text`, for the Win32 calls.
-fn nul_terminated(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// A locale name as the Win32 calls take it: a NUL-terminated buffer, or NULL for the user's own locale.

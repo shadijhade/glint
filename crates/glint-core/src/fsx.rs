@@ -434,7 +434,7 @@ pub fn on_other_computer(path: &str) -> bool {
     }
     path.get(..3)
         // SAFETY: the wide string is NUL-terminated, and the temporary that holds it lives until the call has returned.
-        .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(win::wide_str(root).as_ptr())) } == DRIVE_REMOTE)
+        .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(nul_terminated(root).as_ptr())) } == DRIVE_REMOTE)
 }
 
 /// The server `path` names on its own (`\\nas`, as File Explorer opens it to show its shares); None
@@ -455,7 +455,7 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
     use windows::core::PCWSTR;
     const ERROR_MORE_DATA: u32 = 234;
-    let name = win::wide_str(&format!(r"\\{server}"));
+    let name = nul_terminated(format!(r"\\{server}"));
     let mut buffer: *mut SHARE_INFO_1 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
     // SAFETY: the out-parameters live through the call; what it fills in is freed below.
@@ -756,6 +756,7 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
 
 pub(crate) use glint_model::natural::natural_key;
 use glint_model::natural::{head, natural_key_into};
+use glint_model::paths::nul_terminated;
 
 /// Compares strings with digit runs compared as numbers. Byte order elsewhere is code point order.
 #[cfg(test)]
@@ -959,7 +960,7 @@ fn drive_info(letter: char) -> Drive {
     use windows::core::{PCWSTR, PWSTR};
 
     let path = format!("{letter}:\\");
-    let root = win::wide_str(&path);
+    let root = nul_terminated(&path);
     let mut label = [0u16; 261];
     let mut fs = [0u16; 261];
     let (mut free, mut total) = (0u64, 0u64);
@@ -984,7 +985,7 @@ fn drive_info(letter: char) -> Drive {
     let mut label = text(&label);
     if kind == DriveKind::Network && label.is_empty() {
         // Mapped drives are best known by their share, e.g. \\server\projects.
-        let local = win::wide_str(&format!("{letter}:"));
+        let local = nul_terminated(format!("{letter}:"));
         let mut remote = [0u16; 512];
         let mut len = u32::try_from(remote.len()).unwrap_or(u32::MAX);
         // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.

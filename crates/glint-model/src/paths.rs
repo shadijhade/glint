@@ -8,6 +8,13 @@ use crate::text::is_line_break;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+/// `text` as UTF-16 with a closing NUL, for Win32 calls.
+#[must_use]
+pub fn nul_terminated(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    text.as_ref().encode_wide().chain(Some(0)).collect()
+}
+
 /// The "This PC" view (drives and known folders) has no real path.
 pub const THIS_PC: &str = "";
 
