@@ -871,6 +871,7 @@ fn describe_atoms(atoms: &[Atom]) -> String {
 /// counts and avoid duplicate output names. Returns `None` when `examples` is empty or mutually
 /// inconsistent.
 #[must_use]
+#[cfg(test)]
 pub fn synthesize(examples: &[Example], all_inputs: &[String]) -> Option<SynthesizedRule> {
     let scored = rank(examples, all_inputs)?;
     let (_, _, _, atoms) = scored.into_iter().next()?;

@@ -444,12 +444,6 @@ pub mod ipc {
             Self(Arc::new(on_message))
         }
 
-        /// A channel nobody listens to.
-        #[must_use]
-        pub fn ignored() -> Self {
-            Self::new(|_| Ok(()))
-        }
-
         /// Hands `message` to whoever listens.
         ///
         /// # Errors

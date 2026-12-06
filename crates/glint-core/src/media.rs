@@ -7,7 +7,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
-use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
+use glint_model::num::{nearest_f64, saturating_u64};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use shadui_index::query::{Prop, Taken};
@@ -66,9 +66,10 @@ const RAW: &[&str] = &[
 ];
 
 /// Returns `(taken_ms, gps_lat_lon)` from a photo or video's EXIF/container metadata.
+#[cfg(test)]
 pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
     match picture_or_video(path) {
-        Some(d) => (d.taken.map(saturating_i64), d.place),
+        Some(d) => (d.taken.map(glint_model::num::saturating_i64), d.place),
         None => (None, None),
     }
 }

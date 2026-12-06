@@ -30,8 +30,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (PDF pages).
 image = { version = "0.25", default-features = false }
-# Markdown.
-markdown = { version = "1.0.0" }
 # Already in the build (the index service's self-update, glint-core's downloads): the updater checks the installer's
 # minisign signature with the key the releases are signed with, and downloads over rustls.
 minisign-verify = "0.3"

@@ -2688,7 +2688,6 @@ dependencies = [
  "glint-model",
  "gpui-kit",
  "image",
- "markdown",
  "minisign-verify",
  "raw-window-handle",
  "rayon",

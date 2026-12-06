@@ -381,6 +381,7 @@ pub fn unix_ms(filetime: i64) -> i64 {
 }
 
 /// Appends one hit: flags, attributes, size, modified, then the path as length-prefixed UTF-8.
+#[cfg(test)]
 pub fn encode_hit(out: &mut Vec<u8>, hit: &Hit) {
     encode_hit_raw(out, &hit.path, hit.dir, hit.attrs, hit.size, hit.modified, hit.by);
 }

@@ -202,12 +202,6 @@ pub fn named_thread<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Se
         .expect("Windows starts a thread")
 }
 
-/// Started with Windows (Settings → Quick search): in the tray, the window not shown.
-pub static IN_TRAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Started from the taskbar's Quick search task: quick search comes up once the window has painted.
-pub static QUICK_AT_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
 /// from, and instant search's state. No file names, beyond what an error may quote.
 ///

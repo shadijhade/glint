@@ -296,6 +296,7 @@ pub struct GroupHeader {
 }
 
 /// Rows grouped: the rows, ordered group by group (each group keeping its order), and the headers.
+#[cfg(test)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Grouped {
     pub rows: Vec<FileEntry>,
@@ -320,6 +321,7 @@ fn line_number(n: usize) -> i32 {
 ///
 /// The `rows` are copies of the caller's entries. The list itself uses [`group_order`], which copies nothing.
 #[must_use]
+#[cfg(test)]
 pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Grouped {
     let GroupedOrder {
         order,
