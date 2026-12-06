@@ -96,7 +96,8 @@ pub struct Inside {
     pub folders: u64,
     /// Everything below it, in bytes.
     pub bytes: u64,
-    /// The bytes of what a build left in it and can make again (`target`, `node_modules`…).
+    /// The bytes in its own subfolders that Clean up counts as developer junk (`target` beside a `Cargo.toml`,
+    /// `node_modules`…). Junk of projects nested deeper isn't counted.
     pub junk: u64,
     /// The counting has finished: the numbers won't grow.
     pub done: bool,

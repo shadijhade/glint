@@ -230,6 +230,12 @@ fn rule_for(path: &Path) -> Option<&'static Rule> {
         .find(|r| r.names.iter().any(|n| n.eq_ignore_ascii_case(&name)) && holds(r.marker, path))
 }
 
+/// Whether the folder at `path` is developer junk by the rules above. Aware counts a folder's junk with it, so
+/// a folder's menu and Clean up agree on which folders are junk.
+pub(crate) fn is_junk_folder(path: &Path) -> bool {
+    rule_for(path).is_some()
+}
+
 /// A name programs give what they leave behind.
 #[derive(Debug, Clone, Copy)]
 enum Name {

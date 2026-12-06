@@ -1,34 +1,16 @@
 //! What is in a folder, all the way down.
 //!
-//! The number of files, the folders and the bytes below a folder, and how much of it
-//! is "junk" (what a build leaves, that can be made again). The instant search index answers at once when it
-//! covers the folder; otherwise a walk on every core of the lane counts it, reporting as it grows.
+//! The number of files, the folders and the bytes below a folder, and how much of it is in the folder's own
+//! subfolders that Clean up's rules count as developer junk (`cleanup::is_junk_folder`). Junk of projects nested
+//! deeper is left to Clean up, so its total can be larger. The instant search index answers at once when it covers
+//! the folder; otherwise a walk on every core of the lane counts it, reporting as it grows.
 
 use super::{Inside, Lane, pool};
+use crate::cleanup::is_junk_folder;
 use std::path::Path;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-
-/// Folders a build leaves that can be made again (see [`is_junk`] for the ones that need a neighbour).
-pub const JUNK: &[&str] = &[
-    "target",
-    "node_modules",
-    ".next",
-    ".nuxt",
-    ".svelte-kit",
-    ".turbo",
-    ".parcel-cache",
-    ".angular",
-    ".gradle",
-    "__pycache__",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-    ".venv",
-    "venv",
-    "obj",
-];
 
 /// How often a walk reports what it has counted so far.
 const REPORT_EVERY: Duration = Duration::from_millis(150);
@@ -55,33 +37,6 @@ pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Ins
     walk(path, lane, stop, on);
 }
 
-/// Whether `name`, a folder right inside `folder`, is one a build leaves behind. Some names are only junk with
-/// the project file that makes them so beside them: a `target` with no `Cargo.toml` may be anyone's.
-fn is_junk(folder: &Path, name: &str) -> bool {
-    if !JUNK.iter().any(|j| name.eq_ignore_ascii_case(j)) {
-        return false;
-    }
-    if name.eq_ignore_ascii_case("target") {
-        folder.join("Cargo.toml").is_file()
-    } else if name.eq_ignore_ascii_case("node_modules") {
-        folder.join("package.json").is_file()
-    } else if name.eq_ignore_ascii_case("obj") {
-        std::fs::read_dir(folder).is_ok_and(|read| {
-            read.flatten().any(|entry| {
-                let n = entry.file_name();
-                let s = n.to_string_lossy();
-                let b = s.as_bytes();
-                (b.len() >= 7 && b[b.len() - 7..].eq_ignore_ascii_case(b".csproj"))
-                    || (b.len() >= 8 && b[b.len() - 8..].eq_ignore_ascii_case(b".vcxproj"))
-            })
-        })
-    } else if name.eq_ignore_ascii_case(".venv") || name.eq_ignore_ascii_case("venv") {
-        folder.join(name).join("pyvenv.cfg").is_file()
-    } else {
-        true
-    }
-}
-
 /// The index's answer for `path`, when it covers it: the sizes, with the files and folders below counted in
 /// the service (one pass over its names, nothing sent but the counts).
 fn from_index(path: &Path) -> Option<Inside> {
@@ -89,7 +44,7 @@ fn from_index(path: &Path) -> Option<Inside> {
     let junk = sizes
         .sizes
         .iter()
-        .filter(|(name, _)| is_junk(path, name))
+        .filter(|(name, _)| is_junk_folder(&path.join(name)))
         .map(|(_, bytes)| *bytes)
         .sum();
     let (files, folders) = match (sizes.files, sizes.folders) {
@@ -223,8 +178,8 @@ fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: &Path, walk: &'s Walk<'a>, i
         }
         if meta.is_dir() {
             folders += 1;
-            let child_in_junk = in_junk || (top && is_junk(dir, &entry.file_name().to_string_lossy()));
             let child = entry.path();
+            let child_in_junk = in_junk || (top && is_junk_folder(&child));
             scope.spawn(move |scope| visit(scope, &child, walk, child_in_junk, false));
         } else {
             let size = meta.len();
@@ -343,23 +298,37 @@ mod tests {
     }
 
     #[test]
-    fn junk_needs_its_project_file_where_it_has_one() {
+    fn junk_is_what_clean_up_takes_for_it() {
         let tree = Scratch::new("junk");
-        assert!(!is_junk(&tree.0, "target"));
+        let junk = |name: &str| is_junk_folder(&tree.0.join(name));
+        assert!(!junk("target"));
         tree.put("Cargo.toml", 1);
-        assert!(is_junk(&tree.0, "target"));
-        assert!(is_junk(&tree.0, "Target"));
-        assert!(!is_junk(&tree.0, "node_modules"));
+        assert!(junk("target") && junk("Target"));
+        assert!(!junk("node_modules") && !junk(".next"));
         tree.put("package.json", 1);
-        assert!(is_junk(&tree.0, "node_modules"));
-        assert!(is_junk(&tree.0, "__pycache__"));
-        assert!(!is_junk(&tree.0, "obj"));
+        assert!(junk("node_modules") && junk(".next"));
+        assert!(junk("__pycache__"));
+        assert!(!junk("bin") && !junk("obj"));
         tree.put("App.csproj", 1);
-        assert!(is_junk(&tree.0, "obj"));
-        assert!(!is_junk(&tree.0, ".venv"));
+        assert!(junk("bin") && junk("obj"));
+        assert!(!junk(".venv"));
         tree.put(".venv/pyvenv.cfg", 1);
-        assert!(is_junk(&tree.0, ".venv"));
-        assert!(!is_junk(&tree.0, "src"));
+        assert!(junk(".venv"));
+        // Gradle's folder in a profile holds its settings, which no build makes again.
+        assert!(!junk(".gradle"));
+        tree.put("settings.gradle", 1);
+        assert!(junk(".gradle"));
+        assert!(!junk("src"));
+    }
+
+    #[test]
+    fn a_dotnet_project_counts_its_bin_with_its_obj() {
+        let tree = Scratch::new("dotnet");
+        tree.put("App.csproj", 100);
+        tree.put("bin/Debug/App.dll", 400);
+        tree.put("obj/project.assets.json", 150);
+        let reports = walked(&tree.0, &AtomicBool::new(false));
+        assert_eq!(reports.last().map(|r| (r.bytes, r.junk)), Some((650, 550)));
     }
 
     #[test]
