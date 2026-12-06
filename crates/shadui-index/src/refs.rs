@@ -619,7 +619,6 @@ pub(crate) mod tests {
         let dir = std::env::temp_dir().join(format!("shadui-index-refs-{}", std::process::id()));
         fs::create_dir_all(dir.join("sub")).unwrap();
         fs::write(dir.join("ünï.txt"), b"12345").unwrap();
-        fs::write(dir.join("sub").join("deep.txt"), b"1").unwrap();
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
         let folder = open_dir(&path).unwrap();
         let root = id_of(&folder).unwrap();
@@ -642,6 +641,8 @@ pub(crate) mod tests {
         assert_eq!((sub.modified, sub.attrs), (found[0].modified, found[0].attrs));
         assert_eq!(state.names[0].0, sub.names[0].0, "both are in the same folder");
         assert_eq!(state.names[0].0, make_ref(ids.number(root), 1), "the folder listed");
+        // Made only now: a file made in `sub` changes its date, which its folder's listing shows only a little later.
+        fs::write(dir.join("sub").join("deep.txt"), b"1").unwrap();
         let (mut inside, mut deeper) = (Vec::new(), Vec::new());
         list(&folder, found[0].id, &mut inside, &mut deeper).unwrap();
         let deep = ids.number(inside[0].id);
