@@ -1010,7 +1010,7 @@ mod tests {
             pipe: &pipe,
             event: &event,
             stop: &stop,
-            read_deadline: Instant::now() + Duration::from_millis(500),
+            read_deadline: Instant::now() + Duration::from_secs(1),
             write_timeout: WRITE_TIMEOUT,
         };
         let started = Instant::now();
@@ -1027,7 +1027,7 @@ mod tests {
             "{ended:?}"
         );
         assert!(
-            started.elapsed() >= Duration::from_millis(400),
+            started.elapsed() >= Duration::from_millis(800),
             "{:?}",
             started.elapsed()
         );

@@ -517,10 +517,21 @@ mod tests {
     fn the_first_sheet_shows_as_a_table_with_its_sheets_as_tabs(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(true);
-        let (source, asked) = workbook();
+        let (workbook, asked) = workbook();
+        // The read waits for the test, so it can't have come before the test looks.
+        let (go, gate) = async_channel::bounded::<()>(1);
+        let source: SheetSource = Arc::new(move |path, sheet| {
+            let (read, gate) = (workbook(path, sheet), gate.clone());
+            Box::pin(async move {
+                let _ = gate.recv().await;
+                read.await
+            })
+        });
         let (view, mut visual) = open(cx, "C:\\data\\book.xlsx", source);
         // The read is under way: the UI thread didn't wait for it.
         assert!(view.read_with(&visual, |v, _| v.sheet_index().is_none()));
+        // Closing the gate's channel lets the read go on.
+        drop(go);
         ready(&view, &mut visual, 0);
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None]);
         assert!(has(&mut visual, "XLSX"));

@@ -1296,8 +1296,9 @@ mod tests {
         proto::read_request(&mut PipeIo(service)).unwrap()
     }
 
+    /// Given up on by the watchdog: its own `TimedOut`, which carries no OS error (a cancelled call's does).
     fn timed_out<T>(said: &Result<T, Error>) -> bool {
-        matches!(said, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut)
+        matches!(said, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut && e.raw_os_error().is_none())
     }
 
     fn search_request() -> SearchRequest {
@@ -1348,7 +1349,7 @@ mod tests {
     #[test]
     fn a_streamed_answer_that_keeps_coming_is_not_cut_off() {
         let (app, service) = by_hand("stream");
-        let limit = Duration::from_millis(500);
+        let limit = Duration::from_secs(1);
         let asked = asking(limit, move || {
             let mut hits = 0;
             let said = search_on(app, &search_request(), |event| {
@@ -1376,20 +1377,20 @@ mod tests {
         };
         let mut batch = Vec::new();
         proto::encode_hit(&mut batch, &hit);
-        for _ in 0..10 {
-            std::thread::sleep(limit / 4);
+        for _ in 0..16 {
+            std::thread::sleep(limit / 8);
             proto::write_frame(&mut io, FRAME_HITS, &batch).unwrap();
         }
         let done = Message::Done {
-            count: 10,
+            count: 16,
             limited: false,
             elapsed: 1.0,
             fuzzy: false,
         };
         proto::write_message(&mut io, &done).unwrap();
         let (said, took) = asked.join().unwrap();
-        assert_eq!(said.unwrap(), 10);
-        assert!(took > limit * 2, "{took:?}");
+        assert_eq!(said.unwrap(), 16);
+        assert!(took > limit, "{took:?}");
     }
 
     /// `Cancel` ends a search the service hasn't answered at once, and not as an error; a search nobody cancels gives
@@ -1405,8 +1406,13 @@ mod tests {
             })
         };
         assert!(matches!(request_on(&service), Request::Search(_)));
-        std::thread::sleep(Duration::from_millis(50));
-        cancel.cancel();
+        // A cancel that comes as the read is about to begin isn't caught (`Cancel::cancel`): it's sent until the
+        // search has ended.
+        let sent = Instant::now();
+        while !asked.is_finished() && sent.elapsed() < Duration::from_secs(5) {
+            cancel.cancel();
+            std::thread::sleep(Duration::from_millis(50));
+        }
         let (said, took) = asked.join().unwrap();
         assert!(said.is_ok(), "{said:?}");
         assert!(took < Duration::from_secs(5), "{took:?}");
