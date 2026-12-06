@@ -58,9 +58,7 @@ mod imp {
     use std::os::windows::fs::MetadataExt;
     use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
     use windows::Wdk::Storage::FileSystem::{NtOpenDirectoryObject, NtQueryDirectoryObject};
-    use windows::Win32::Foundation::{
-        CloseHandle, E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING,
-    };
+    use windows::Win32::Foundation::{E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING};
     use windows::Win32::Storage::FileSystem::{
         FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetVolumePathNamesForVolumeNameW,
     };
@@ -259,10 +257,10 @@ mod imp {
     /// The names in \Device that are shadow copies (`HarddiskVolumeShadowCopyN`).
     fn shadow_devices() -> Vec<String> {
         let mut out = Vec::new();
-        // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, at
-        // the end. The buffer is the 64 KB the query is told, aligned to 8 as an array of `u64`, which is what the
-        // entries (two `UNICODE_STRING`s each) need. They are read inside it only, up to the empty one Windows ends
-        // them with, and so is each name: its pointer and length are held against the buffer's ends first.
+        // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, when
+        // its `Handle` drops. The buffer is the 64 KB the query is told, aligned to 8 as an array of `u64`, which is
+        // what the entries (two `UNICODE_STRING`s each) need. They are read inside it only, up to the empty one
+        // Windows ends them with, and so is each name: its pointer and length are held against the buffer's ends first.
         unsafe {
             let mut path: Vec<u16> = r"\Device".encode_utf16().collect();
             let bytes = u16::try_from(path.len() * 2).unwrap_or(u16::MAX);
@@ -281,13 +279,14 @@ mod imp {
             if NtOpenDirectoryObject(&raw mut dir, DIRECTORY_QUERY, &raw const attributes).is_err() {
                 return out;
             }
+            let dir = win::Handle(dir);
             // 64 KB, 8-byte aligned: the entries, a zeroed one, then their names.
             let mut buffer = vec![0u64; 8192];
             let mut context = 0u32;
             let mut restart = true;
             loop {
                 let status = NtQueryDirectoryObject(
-                    dir,
+                    dir.0,
                     Some(buffer.as_mut_ptr().cast()),
                     u32::try_from(buffer.len() * 8).unwrap_or(u32::MAX),
                     u8::from(false),
@@ -320,7 +319,6 @@ mod imp {
                     break;
                 }
             }
-            let _ = CloseHandle(dir);
         }
         out
     }
