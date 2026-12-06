@@ -47,7 +47,7 @@ fn number(root: &str) -> u64 {
 }
 
 #[cfg(windows)]
-pub use imp::{ListError, list, probe};
+pub use imp::{ListError, devices, list, probe};
 
 #[cfg(windows)]
 mod imp {
@@ -225,7 +225,7 @@ mod imp {
             .filter_map(|letter| Some((serial(&format!(r"{letter}:\"))?, format!("{letter}:"))))
             .collect();
         let mut out = Vec::new();
-        for name in shadow_devices() {
+        for name in devices() {
             let root = format!("{DEVICES}{name}\\");
             let Some(serial) = serial(&root) else { continue };
             let drive = drives
@@ -254,8 +254,11 @@ mod imp {
         kind: UNICODE_STRING,
     }
 
-    /// The names in \Device that are shadow copies (`HarddiskVolumeShadowCopyN`).
-    fn shadow_devices() -> Vec<String> {
+    /// The names in \Device that are shadow copies (`HarddiskVolumeShadowCopyN`), sorted: one read that any user may
+    /// make, and a name comes or goes as a copy is made or deleted (Windows doesn't use a number again until it
+    /// restarts).
+    #[must_use]
+    pub fn devices() -> Vec<String> {
         let mut out = Vec::new();
         // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, when
         // its `Handle` drops. The buffer is the 64 KB the query is told, aligned to 8 as an array of `u64`, which is
@@ -320,6 +323,7 @@ mod imp {
                 }
             }
         }
+        out.sort();
         out
     }
 

@@ -6,26 +6,21 @@ use shadui_index::shadow::Snapshot;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
 
-/// Each drive's shadow copies and when they were listed, by drive.
+/// Each drive's shadow copies, by drive.
 type Shadows = Mutex<BTreeMap<String, Arc<OnceLock<Listed>>>>;
 
-/// A drive's copies (their tops), as listed at `at`.
+/// A drive's copies (their tops), and the shadow copy devices Windows had when they were listed.
 struct Listed {
-    at: Instant,
+    devices: Vec<String>,
     roots: Vec<String>,
 }
 
-/// A drive with copies is asked once per session: listing them can take a moment (the service, or VSS itself), and
-/// a new one a minute ago isn't worth asking again for. A drive found without any is asked again once that answer is
-/// [`EMPTY_KEPT`] old: it may have come from a source that couldn't see them (the service not running yet, VSS given
-/// up on), or a restore point may have been made since. A folder asked about while its drive's list is on its way
-/// waits for it rather than asking again; a drive first asked about later (unlocked or attached since) is asked then.
+/// A drive's copies are listed the first time it is asked about, and again once Windows' shadow copy devices aren't
+/// the ones it had then (a copy made or deleted since): listing them can take a moment (the service), while the
+/// devices are one cheap read. A folder asked about while its drive's list is on its way waits for it rather than
+/// asking again; a drive first asked about later (unlocked or attached since) is asked then.
 static SHADOWS: Shadows = Mutex::new(BTreeMap::new());
-
-/// How long a drive found without shadow copies is taken to have none.
-const EMPTY_KEPT: Duration = Duration::from_secs(60);
 
 /// Whether `folder` has something for Time Machine to scrub: a shadow copy that has it. (The change journal isn't
 /// asked: it is the slowest source.) A network drive's copies are kept by the server and aren't listed, so it has
@@ -41,23 +36,26 @@ pub fn has_history(folder: &str) -> bool {
         return false;
     }
     let rest = rest.trim_start_matches('\\');
-    roots(&SHADOWS, drive, EMPTY_KEPT, crate::versions::snapshots)
+    roots(&SHADOWS, drive, shadui_index::shadow::devices(), copies)
         .iter()
         .any(|root| crate::fsx::stat(Path::new(&format!("{root}{rest}"))).is_some_and(|s| s.dir))
 }
 
+/// Every drive's copies: the service's list, or found by name. VSS isn't asked in this process: the button needs no
+/// exact times, and Time Machine or Previous versions opened while it lists would be given copies found by name.
+fn copies() -> Vec<Snapshot> {
+    shadui_index::client::snapshots().unwrap_or_else(|_| shadui_index::shadow::probe())
+}
+
 /// The tops of `drive`'s copies, from `list` (every drive's copies) the first time the drive is asked about, and
-/// again when it had none `empty_kept` or longer ago. The drive's entry is taken under the lock and listed outside
-/// it, so a slow list holds up only that drive.
-fn roots(shadows: &Shadows, drive: &str, empty_kept: Duration, list: impl FnOnce() -> Vec<Snapshot>) -> Vec<String> {
+/// again when `devices` (Windows' shadow copy devices now) differ from those of that list. The drive's entry is taken
+/// under the lock and listed outside it, so a slow list holds up only that drive.
+fn roots(shadows: &Shadows, drive: &str, devices: Vec<String>, list: impl FnOnce() -> Vec<Snapshot>) -> Vec<String> {
     let drive = drive.to_ascii_uppercase();
     let entry = {
         let mut drives = shadows.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = drives.entry(drive.clone()).or_default();
-        if entry
-            .get()
-            .is_some_and(|listed| listed.roots.is_empty() && listed.at.elapsed() >= empty_kept)
-        {
+        if entry.get().is_some_and(|listed| listed.devices != devices) {
             *entry = Arc::default();
         }
         Arc::clone(entry)
@@ -69,10 +67,7 @@ fn roots(shadows: &Shadows, drive: &str, empty_kept: Duration, list: impl FnOnce
                 .filter(|copy| copy.drive.eq_ignore_ascii_case(&drive))
                 .map(|copy| copy.root)
                 .collect();
-            Listed {
-                at: Instant::now(),
-                roots,
-            }
+            Listed { devices, roots }
         })
         .roots
         .clone()
@@ -83,8 +78,6 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    const HOUR: Duration = Duration::from_secs(3600);
-
     fn copy(drive: &str, root: &str) -> Snapshot {
         Snapshot {
             root: root.into(),
@@ -92,6 +85,10 @@ mod tests {
             created: 0,
             exact: true,
         }
+    }
+
+    fn devices(numbers: &[u32]) -> Vec<String> {
+        numbers.iter().map(|n| format!("HarddiskVolumeShadowCopy{n}")).collect()
     }
 
     #[test]
@@ -102,37 +99,43 @@ mod tests {
             asked.set(asked.get() + 1);
             vec![copy("C:", r"\\?\c1\"), copy("D:", r"\\?\d1\"), copy("C:", r"\\?\c2\")]
         };
-        assert_eq!(roots(&shadows, "c:", HOUR, list), [r"\\?\c1\", r"\\?\c2\"]);
-        assert_eq!(roots(&shadows, "C:", HOUR, list), [r"\\?\c1\", r"\\?\c2\"]);
+        assert_eq!(
+            roots(&shadows, "c:", devices(&[1, 2, 3]), list),
+            [r"\\?\c1\", r"\\?\c2\"]
+        );
+        assert_eq!(
+            roots(&shadows, "C:", devices(&[1, 2, 3]), list),
+            [r"\\?\c1\", r"\\?\c2\"]
+        );
         assert_eq!(asked.get(), 1);
         // A drive not asked about yet is listed when it is, not taken from an older list.
-        assert_eq!(roots(&shadows, "D:", HOUR, list), [r"\\?\d1\"]);
-        assert_eq!(roots(&shadows, "E:", HOUR, list), Vec::<String>::new());
+        assert_eq!(roots(&shadows, "D:", devices(&[1, 2, 3]), list), [r"\\?\d1\"]);
+        assert_eq!(roots(&shadows, "E:", devices(&[1, 2, 3]), list), Vec::<String>::new());
+        assert_eq!(roots(&shadows, "E:", devices(&[1, 2, 3]), list), Vec::<String>::new());
         assert_eq!(asked.get(), 3);
     }
 
     #[test]
-    fn a_drive_found_without_copies_is_asked_again_once_that_answer_is_old() {
+    fn a_drive_is_listed_again_once_windows_copies_change() {
         let shadows = Shadows::default();
         let asked = Cell::new(0);
-        // E: has no copies the first time it is listed, and one from then on.
+        // C:'s copy 1 is there the first time, then copy 2 is made, then copy 1 deleted.
         let list = || {
             asked.set(asked.get() + 1);
-            let mut all = vec![copy("C:", r"\\?\c1\")];
-            if asked.get() > 1 {
-                all.push(copy("E:", r"\\?\e1\"));
+            match asked.get() {
+                1 => vec![copy("C:", r"\\?\c1\")],
+                2 => vec![copy("C:", r"\\?\c1\"), copy("C:", r"\\?\c2\")],
+                _ => vec![copy("C:", r"\\?\c2\")],
             }
-            all
         };
-        assert_eq!(roots(&shadows, "E:", HOUR, list), Vec::<String>::new());
-        assert_eq!(roots(&shadows, "E:", HOUR, list), Vec::<String>::new());
+        assert_eq!(roots(&shadows, "C:", devices(&[1]), list), [r"\\?\c1\"]);
+        assert_eq!(roots(&shadows, "C:", devices(&[1]), list), [r"\\?\c1\"]);
         assert_eq!(asked.get(), 1);
-        assert_eq!(roots(&shadows, "E:", Duration::ZERO, list), [r"\\?\e1\"]);
+        assert_eq!(roots(&shadows, "C:", devices(&[1, 2]), list), [r"\\?\c1\", r"\\?\c2\"]);
+        assert_eq!(roots(&shadows, "C:", devices(&[1, 2]), list), [r"\\?\c1\", r"\\?\c2\"]);
         assert_eq!(asked.get(), 2);
-        // Copies once found are kept, however old the answer.
-        assert_eq!(roots(&shadows, "E:", Duration::ZERO, list), [r"\\?\e1\"]);
-        assert_eq!(roots(&shadows, "C:", Duration::ZERO, list), [r"\\?\c1\"]);
-        assert_eq!(roots(&shadows, "C:", Duration::ZERO, list), [r"\\?\c1\"]);
+        // As many devices as before, but not the same ones.
+        assert_eq!(roots(&shadows, "C:", devices(&[2, 3]), list), [r"\\?\c2\"]);
         assert_eq!(asked.get(), 3);
     }
 }
