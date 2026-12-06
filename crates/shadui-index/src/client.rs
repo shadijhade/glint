@@ -198,7 +198,8 @@ fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> Result<T, E
 /// How long one read from the service, or one write to it (of up to `WRITE_STEP`), may wait before the app gives up
 /// on it (`TimedOut`): a hung service would otherwise keep the asking thread for good, and one more with each status
 /// poll. What it answers takes seconds at most, and a long answer comes a frame at a time. Listing shadow copies can
-/// take longer while VSS starts; given up on, the app finds them by their devices (`shadow::probe`).
+/// take longer while VSS starts; given up on, the app asks VSS itself when it runs as an administrator (`shadow::list`,
+/// which waits as long as VSS takes), or else finds them by their devices (`shadow::probe`).
 const STALL_LIMIT: Duration = Duration::from_secs(30);
 /// The update hand-off's: before the service answers, it writes the new executable out, flushes it and starts it,
 /// which an antivirus scanning the new file can hold up.
