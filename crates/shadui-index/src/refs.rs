@@ -26,9 +26,9 @@ use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_128, FILE_ID_DESCRIPTOR,
     FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileNameInfo, OpenFileById,
-    SYNCHRONIZE,
+    FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, OpenFileById, SYNCHRONIZE,
 };
+use windows::Win32::System::Ioctl::{FSCTL_READ_FILE_USN_DATA, READ_FILE_USN_DATA};
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -503,13 +503,13 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 }
 
 /// What record `number` holds now: its size, date and attributes from the file (opened by its id on
-/// `volume`), its name and folder from the journal (or, not told there, from the file's own path).
+/// `volume`), its name and folder from the journal (or, not told there, from the file system's record of the file).
 /// None once the file is gone.
 ///
 /// # Errors
 ///
 /// Any error from opening the file by its id, other than that it is gone, or from reading its attributes.
-pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
+pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
     let file = match opened {
@@ -523,7 +523,9 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
     let place = match ids.names.get(&number).cloned() {
         Some(place) => Some(place),
-        None => name_from_path(&file.into(), letter, ids),
+        // The root is in no folder (the walk gives it no name either).
+        None if number == ROOT => None,
+        None => place_of(&file.into(), ids),
     };
     let names = place
         .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
@@ -539,19 +541,27 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     }))
 }
 
-/// A file's name and folder from its own path, when the journal didn't say. Unlike the walk, this opens the folder by
-/// its path: no id is known for it, so a junction in place of a folder higher up would be followed.
-fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, String)> {
-    let mut info = AlignedBuf::new(8192);
-    win::file_information(file, FileNameInfo, &mut info).ok()?;
-    // `FILE_NAME_INFO` holds the name's length in bytes, in 4 bytes, and then the name.
-    let len = le::u32_at(&info, 0)? as usize;
-    let units = info.get(4..4 + len)?.as_chunks::<2>().0.iter();
-    let units: Vec<u16> = units.map(|unit| u16::from_le_bytes(*unit)).collect();
-    let path = String::from_utf16_lossy(&units);
-    let (folder, name) = path.rsplit_once('\\')?;
-    let folder = open_dir(&format!(r"\\?\{letter}:{folder}\")).ok()?;
-    Some((ids.number(id_of(&folder).ok()?), name.to_string()))
+/// A file's name and folder when the journal didn't say: from the file system's own record of the file
+/// (`FSCTL_READ_FILE_USN_DATA`, asked of the file opened by its id), so nothing is opened by its path and no folder
+/// swapped for a link can lead elsewhere.
+fn place_of(file: &Handle, ids: &mut Ids) -> Option<(u32, String)> {
+    // Version 3 only, whose ids are 128-bit as ReFS's are.
+    let ask = READ_FILE_USN_DATA {
+        MinMajorVersion: 3,
+        MaxMajorVersion: 3,
+    };
+    let mut record = AlignedBuf::new(1024);
+    let len = crate::volume::ioctl(file, FSCTL_READ_FILE_USN_DATA, Some(&ask), &mut record).ok()?;
+    let record = record.get(..len)?;
+    // `USN_RECORD_V3`: its version at 4, the folder's id at 24, the name's length and offset in bytes at 72 and 74.
+    let (version, parent) = (le::u16_at(record, 4)?, le::u128_at(record, 24)?);
+    let (size, offset) = (
+        usize::from(le::u16_at(record, 72)?),
+        usize::from(le::u16_at(record, 74)?),
+    );
+    let name = record.get(offset..offset + size).filter(|_| version == 3)?;
+    let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    Some((ids.number(parent), String::from_utf16_lossy(&units)))
 }
 
 #[cfg(test)]
@@ -581,8 +591,8 @@ pub(crate) mod tests {
         let dir = std::env::temp_dir().join(format!("shadui-index-refs-{}", std::process::id()));
         fs::create_dir_all(dir.join("sub")).unwrap();
         fs::write(dir.join("ünï.txt"), b"12345").unwrap();
+        fs::write(dir.join("sub").join("deep.txt"), b"1").unwrap();
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
-        let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
         let folder = open_dir(&path).unwrap();
         let root = id_of(&folder).unwrap();
 
@@ -595,16 +605,26 @@ pub(crate) mod tests {
 
         let mut ids = Ids::with_root(1);
         let (sub, file) = (ids.number(found[0].id), ids.number(found[1].id));
-        let sub = record_state(&folder, letter, &mut ids, sub).unwrap().unwrap();
-        let state = record_state(&folder, letter, &mut ids, file).unwrap().unwrap();
+        // The journal hasn't named them: each one's name and folder come from the file system's record of it.
+        let sub = record_state(&folder, &mut ids, sub).unwrap().unwrap();
+        let state = record_state(&folder, &mut ids, file).unwrap().unwrap();
         assert!(sub.dir && sub.size == 0 && sub.names[0].1 == "sub");
         assert!(!state.dir && state.size == 5 && state.names[0].1 == "ünï.txt");
         assert_eq!((state.modified, state.attrs), (found[1].modified, found[1].attrs));
         assert_eq!((sub.modified, sub.attrs), (found[0].modified, found[0].attrs));
         assert_eq!(state.names[0].0, sub.names[0].0, "both are in the same folder");
+        assert_eq!(state.names[0].0, make_ref(ids.number(root), 1), "the folder listed");
+        let (mut inside, mut deeper) = (Vec::new(), Vec::new());
+        list(&folder, found[0].id, &mut inside, &mut deeper).unwrap();
+        let deep = ids.number(inside[0].id);
+        let deep = record_state(&folder, &mut ids, deep).unwrap().unwrap();
+        assert_eq!(
+            deep.names,
+            [(make_ref(ids.number(found[0].id), 1), "deep.txt".to_string())]
+        );
 
         let missing = ids.number(u128::MAX >> 1);
-        assert!(record_state(&folder, letter, &mut ids, missing).unwrap().is_none());
+        assert!(record_state(&folder, &mut ids, missing).unwrap().is_none());
         let missing = open_dir(&format!(r"{path}\missing")).map(drop);
         assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
         drop(folder);
@@ -625,7 +645,6 @@ pub(crate) mod tests {
             .unwrap();
         assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
         let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
-        let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
         let folder = open_dir(&path).unwrap();
         let root = id_of(&folder).unwrap();
 
@@ -644,9 +663,9 @@ pub(crate) mod tests {
         // Read again by its id, as after a journal record: the junction's own attributes and name.
         let mut ids = Ids::with_root(1);
         let number = ids.number(link.id);
-        let state = record_state(&folder, letter, &mut ids, number).unwrap().unwrap();
+        let state = record_state(&folder, &mut ids, number).unwrap().unwrap();
         assert_ne!(state.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
-        assert_eq!(state.names[0].1, "link");
+        assert_eq!(state.names[0], (make_ref(ids.number(root), 1), "link".to_string()));
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }

@@ -463,7 +463,6 @@ impl Volume {
         if let Some(ids) = &self.refs {
             return refs::record_state(
                 &self.handle,
-                self.letter,
                 &mut ids.lock().unwrap_or_else(PoisonError::into_inner),
                 number,
             );
@@ -782,7 +781,7 @@ const NO_INPUT: Option<&()> = None;
 /// # Errors
 ///
 /// Any error from the call.
-fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
     let mut returned = 0u32;
     // SAFETY: the input is a live structure, passed by its address and its size: Windows reads it as it is, and no
     // slice of bytes is made of it here (a structure's padding isn't bytes Rust may read). The output goes with its
