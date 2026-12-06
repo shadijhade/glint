@@ -518,8 +518,14 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(true);
         let (workbook, asked) = workbook();
-        // The read waits for the test, so it can't have come before the test looks.
+        // The read waits for the test, so it can't have come before the test looks. Were opening to wait for the
+        // read, the gate opens by itself after a while and the check below fails, rather than the test hanging.
         let (go, gate) = async_channel::bounded::<()>(1);
+        let late = go.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            late.close();
+        });
         let source: SheetSource = Arc::new(move |path, sheet| {
             let (read, gate) = (workbook(path, sheet), gate.clone());
             Box::pin(async move {
@@ -531,7 +537,7 @@ mod tests {
         // The read is under way: the UI thread didn't wait for it.
         assert!(view.read_with(&visual, |v, _| v.sheet_index().is_none()));
         // Closing the gate's channel lets the read go on.
-        drop(go);
+        go.close();
         ready(&view, &mut visual, 0);
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None]);
         assert!(has(&mut visual, "XLSX"));

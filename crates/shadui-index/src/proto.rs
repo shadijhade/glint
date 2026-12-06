@@ -561,7 +561,7 @@ pub fn write_message<W: Write + ?Sized>(w: &mut W, message: &Message) -> io::Res
     write_frame(w, FRAME_JSON, &serde_json::to_vec(message).map_err(io::Error::other)?)
 }
 
-/// How much of a frame's payload gets a buffer ahead of the bytes that have arrived.
+/// The first buffer a frame's payload gets; each after it doubles, as far as the frame's length.
 const PAYLOAD_STEP: usize = 1 << 20;
 
 /// The next frame, or None once the other side has finished.

@@ -1398,9 +1398,14 @@ mod tests {
             })
         };
         assert!(matches!(request_on(&service), Request::Search(_)));
-        // A cancel that comes as the read is about to begin isn't caught (`Cancel::cancel`): it's sent until the
-        // search has ended.
+        // Cancelled only once it waits for the answer (before, it would end without reading at all), and then until
+        // it has ended: a cancel that comes as the read is about to begin isn't caught (`Cancel::cancel`).
         let sent = Instant::now();
+        let waiting = || cancel.0.lock().is_ok_and(|state| state.reader.is_some());
+        while !waiting() && sent.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(waiting(), "the search never waited for its answer");
         while !asked.is_finished() && sent.elapsed() < Duration::from_secs(5) {
             cancel.cancel();
             std::thread::sleep(Duration::from_millis(50));
