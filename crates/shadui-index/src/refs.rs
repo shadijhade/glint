@@ -512,6 +512,16 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 /// the file system which folder it is in when the journal didn't say: the record is then left as it is, rather than
 /// taken out of its folder.
 pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
+    state_with(volume, ids, number, place_of)
+}
+
+/// [`record_state`], asking `place` for a file's name and folder when the journal didn't say.
+fn state_with(
+    volume: &Handle,
+    ids: &mut Ids,
+    number: u32,
+    place: fn(&Handle, &mut Ids) -> io::Result<(u32, String)>,
+) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
     let file = match opened {
@@ -527,7 +537,7 @@ pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<O
         Some(place) => Some(place),
         // The root is in no folder (the walk gives it no name either).
         None if number == ROOT => None,
-        None => Some(place_of(&file.into(), ids)?),
+        None => Some(place(&file.into(), ids)?),
     };
     let names = place
         .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
@@ -611,6 +621,31 @@ pub(crate) mod tests {
         assert_eq!(usn_place(&record[..80]), None, "a name past the end");
         let nul: Handle = fs::File::open("NUL").unwrap().into();
         assert!(place_of(&nul, &mut Ids::with_root(1)).is_err());
+    }
+
+    /// A file whose folder can't be read fails, so the engine leaves its record as it is rather than take it out of
+    /// its folder; one the journal named isn't asked about.
+    #[test]
+    fn a_file_whose_folder_cant_be_read_fails_rather_than_lose_its_name() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-unplaced-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("f.txt"), b"x").unwrap();
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+        let folder = open_dir(&path).unwrap();
+        let root = id_of(&folder).unwrap();
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        list(&folder, root, &mut found, &mut subfolders).unwrap();
+
+        let mut ids = Ids::with_root(root);
+        let file = ids.number(found[0].id);
+        let fails: fn(&Handle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let failed = state_with(&folder, &mut ids, file, fails).map(drop);
+        assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::Other);
+        ids.names.insert(file, (ROOT, "f.txt".into()));
+        let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
+        assert_eq!(state.names, [(make_ref(ROOT, ROOT_SEQ), "f.txt".to_string())]);
+        drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
