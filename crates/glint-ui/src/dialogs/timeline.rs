@@ -3,7 +3,7 @@
 //!
 //! - [`open`]; [`Timeline::scan`] for another time window.
 //! - The model's `Drop` cancels a scan still running.
-//! - [`WINDOWS`]: the time windows.
+//! - `WINDOWS`: the time windows.
 //! - `Timeline::run`: a newer scan wins.
 //! - [`TimelineDialog`] caches its filters, redone when the query, the folder or the report changes.
 //! - The time windows and tabs are buttons (radio and tab roles), and the filter box a kit `Input`.

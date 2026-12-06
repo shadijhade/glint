@@ -69,7 +69,7 @@ pub enum MenuEvent {
     Mount { path: String },
     /// "Open with its app" on an archive, also when it is inside another archive.
     OpenWithItsApp { path: String, extract_first: bool },
-    /// "Open with <editor>"; `extract_first` for a file in an archive or on a remote.
+    /// "Open with `<editor>`"; `extract_first` for a file in an archive or on a remote.
     OpenWithEditor {
         path: String,
         editor: String,
@@ -118,7 +118,7 @@ pub enum MenuEvent {
     FolderSizes,
     /// "New > Text document".
     NewTextDocument,
-    /// "New > <kind>": the kind's extension with its dot.
+    /// "New > `<kind>`": the kind's extension with its dot.
     NewOfKind { ext: String },
     /// "Rename items in this folder…": batch rename with every row of the folder.
     BatchRenameFolder,

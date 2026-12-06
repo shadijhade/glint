@@ -9,9 +9,10 @@
 //! # How it is wired
 //!
 //! - Make it once per pane, like the pane's other views: `cx.new(|cx| FrequentFolders::new(pane, window, cx))`.
-//! - Place it above the list or grid: where the pane's tab shows Recent and has no search. [`shown_for`]`(&tab)`
-//!   says exactly that, and [`FrequentFolders::is_empty`] says there is nothing to draw (the view then draws nothing at
-//!   all, so it may be placed whenever `shown_for` is true). It is a `shrink-0` block; the list below takes the rest.
+//! - Place it above the list or grid: where the pane's tab shows Recent and has no search.
+//!   [`shown_for(&tab)`](shown_for) says exactly that, and `FrequentFolders::is_empty` says there is nothing to draw
+//!   (the view then draws nothing at all, so it may be placed whenever `shown_for` is true). It is a `shrink-0` block;
+//!   the list below takes the rest.
 //! - Subscribe to [`FrequentFoldersEvent::ContextMenu`] `{ path, position }` and open the shared place menu for the
 //!   folder at the window position (the one This PC's tiles use).
 //!

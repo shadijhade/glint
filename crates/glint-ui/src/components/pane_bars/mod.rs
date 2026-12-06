@@ -10,7 +10,7 @@
 //! # The two bars
 //!
 //! - The search bar (`find` is set): a spinner while the search runs, else the magnifier; "Results for “query”
-//!   in <folder> and its subfolders" ("Close matches" when nothing matched as typed, with a tooltip saying so; "in
+//!   in `<folder>` and its subfolders" ("Close matches" when nothing matched as typed, with a tooltip saying so; "in
 //!   all drives" for This PC); "Stopped at N" with Show all when the result limit was hit; then at the end
 //!   Save (Saved once it is in the sidebar), Stop while it runs, and Close.
 //! - The closed bar (the listing is from the index, and no search shows): "Windows keeps this folder closed to you:

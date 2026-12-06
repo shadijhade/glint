@@ -26,7 +26,7 @@ pub struct Header {
     pub title: SharedString,
     pub subtitle: Option<SharedString>,
     pub tools: Vec<AnyElement>,
-    /// The close button's accessible name and tooltip when "Close <title>" isn't what the panel has always said.
+    /// The close button's accessible name and tooltip when "Close `<title>`" isn't what the panel has always said.
     pub close_name: Option<SharedString>,
 }
 

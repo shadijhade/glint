@@ -257,7 +257,7 @@ impl Apps {
 static OPENS_WITH: LazyLock<Mutex<Apps>> = LazyLock::new(|| Mutex::new(Apps::default()));
 
 /// The name of the app that opens this kind of file ("Photos"). Windows is asked again once the last answer for
-/// the extension is [`APP_FRESH`] old.
+/// the extension is `APP_FRESH` old.
 #[must_use]
 pub fn opens_with(path: &Path) -> Option<String> {
     let ext = path.extension()?.to_string_lossy().to_lowercase();

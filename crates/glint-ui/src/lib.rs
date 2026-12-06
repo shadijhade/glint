@@ -21,9 +21,7 @@
 #![cfg_attr(test, allow(clippy::missing_panics_doc))]
 
 mod actions;
-/// Glint's own pictures: folders, pages, chips, and the light behind the window.
 mod art;
-/// What Glint knows about what the pointer rests on and what is selected, kept ready.
 mod aware;
 mod components;
 mod core_bridge;
@@ -33,29 +31,22 @@ mod explorer;
 mod i18n;
 mod keep;
 mod kit;
-/// Marking what is selected, from the keys, the menus and the palette.
 mod marking;
-/// Following XYplorer's `tag.dat` once it was brought in.
 mod marks_follow;
 mod notices;
-/// Timings for measuring, among the frame log's lines (`GLINT_FRAME_LOG`).
 mod perf;
 mod persistence;
 mod platform;
 mod selftest;
-/// A pane's view, flown into and out of: opening a folder zooms into it.
 mod stage;
 mod startup;
 mod state;
 mod theme;
-/// Glint keeping itself up to date: latest.json, the signed installer, the Update button.
 pub mod updater;
 mod workspace;
 
-/// Every reachable control named, and the bars mirrored in Arabic, across the main views.
 #[cfg(test)]
 mod a11y_tests;
-/// Wrapped right-to-left paragraphs on the real DirectWrite (the vendored GPUI's line layout).
 #[cfg(test)]
 mod rtl_wrap_tests;
 #[cfg(test)]

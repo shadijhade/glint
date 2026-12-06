@@ -1,8 +1,8 @@
 //! Rename.
 //!
 //! The file list shows the rename box while [`Tab::renaming`](super::Tab::renaming) is `Some`. F2 sets it
-//! ([`Explorer::begin_rename`]); the box asks to commit what was typed ([`Explorer::commit_rename`]) or to
-//! cancel ([`Explorer::cancel_rename`]), and both clear it. New items start renaming the same way.
+//! ([`Explorer::begin_rename`]); the box asks to commit what was typed (`Explorer::commit_rename`) or to
+//! cancel (`Explorer::cancel_rename`), and both clear it. New items start renaming the same way.
 
 use super::model::Explorer;
 use super::ops::{notify_failed, run_op};
@@ -124,7 +124,7 @@ impl Explorer {
         self.cancel_rename_in(id, cx);
     }
 
-    /// [`Explorer::cancel_rename`] for a tab (the pane the box is in may not be the active one).
+    /// `Explorer::cancel_rename` for a tab (the pane the box is in may not be the active one).
     pub fn cancel_rename_in(&mut self, tab: TabId, cx: &mut Context<Self>) {
         if self.tabs.get(&tab).is_none_or(|t| t.renaming.is_none()) {
             return;
@@ -146,7 +146,7 @@ impl Explorer {
         self.commit_rename_in(id, name, cx)
     }
 
-    /// [`Explorer::commit_rename`] for a tab. The box closes whatever comes of it; nothing is renamed when the
+    /// `Explorer::commit_rename` for a tab. The box closes whatever comes of it; nothing is renamed when the
     /// name is empty or unchanged, a name Windows can't have is told, a failure is told.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn commit_rename_in(&mut self, tab: TabId, name: &str, cx: &mut Context<Self>) -> Task<bool> {

@@ -2,7 +2,7 @@
 //!
 //! - [`DataTree`]: the values of a JSON, YAML or TOML file as a tree.
 //! - [`QuerySource`] (glint-core's `jq_query` in its own process), [`parse_answer`]: the jq filter.
-//! - glint_model::json_tree makes the rows, cached as [`Row`]s.
+//! - `glint_model::json_tree` makes the rows, cached as [`Row`]s.
 //! - [`DataTree::open_all`], [`DataTree::more`], [`DataTree::toggle`], [`DataTree::on_key_down`]: opening, paging and
 //!   the keys.
 //! - [`TableViewer`]: a virtualized table with a filter, sorting, and the raw text.

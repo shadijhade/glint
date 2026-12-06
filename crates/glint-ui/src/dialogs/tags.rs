@@ -610,7 +610,7 @@ impl TagsEdit {
         Self::start(paths, backend, None, std::collections::HashSet::default(), cx)
     }
 
-    /// [`new`], asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
+    /// `new`, asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
     pub fn with_source(
         paths: Vec<String>,
         backend: &dyn Backend,

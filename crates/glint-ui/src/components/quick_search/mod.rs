@@ -5,7 +5,8 @@
 //! offers the folders used most.
 //!
 //! - [`QuickSearch`], a GPUI view, in a window of its own.
-//! - [`window`]: [`prepare`], [`warm`], [`summon`], [`toggle`], [`hide`], [`close`].
+//! - [`window`]: [`prepare`](window::prepare), [`warm`], [`summon`](window::summon), [`toggle`],
+//!   [`hide`](window::hide), [`close`].
 //! - [`Source`] (core in the app, a fake in tests) finds, opens and drags; see [`source`].
 //! - [`search`]: the words, the ranking and the status text.
 //! - [`search::used_folders`]: the folders offered before anything is typed.
@@ -17,8 +18,8 @@
 //!    open `path` in a new tab (a folder), or its folder with the file selected (`dir == false`), through
 //!    `Explorer::open_requested`, then bring the main window forward.
 //! 2. The shortcut's callback, the tray menu's "Quick search" and a `--quick-search` launch call
-//!    [`toggle`] (shortcut, tray: it also puts the window away when it is up and in front) or [`summon`]
-//!    (always shows).
+//!    [`toggle`] (shortcut, tray: it also puts the window away when it is up and in front) or
+//!    [`summon`](window::summon) (always shows).
 //! 3. Once the main window has shown its first folder: [`warm`], which makes the hidden window a second later
 //!    if the shortcut or the tray is on, so the first press is instant.
 //! 4. Closing the main window without the tray keeping Glint running: [`close`] first, and have the "last window

@@ -19,7 +19,7 @@
 //! - Accessibility: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose `ListBoxOption` rows
 //!   have the file's name, its kind, size and date as description, their selected state, their place in the set, and
 //!   the focused one reports itself as the active descendant. The header's buttons sort and are named; each column edge
-//!   is a separator named "<column> column width".
+//!   is a separator named "`<column>` column width".
 //! - Right to left: rows, header and cells are `row_start()`; widths and edges use start and end.
 //!
 //! # Events
@@ -35,7 +35,6 @@
 //! a folder in a new tab (`crate::components::autoscroll`). `incoming.rs`: files dropped onto the list.
 //! `thumbs.rs`: pictures in the icon cell.
 
-/// What the empty places ask of the PC.
 pub(crate) mod asks;
 pub(crate) mod calm;
 mod cells;

@@ -302,7 +302,7 @@ pub enum Mode {
     Junk,
     /// Folders with nothing in them but empty folders.
     Empty,
-    /// What programs leave behind: [`LEFTOVERS`].
+    /// What programs leave behind: `LEFTOVERS`.
     Temporary,
     /// Files of `at_least` bytes or more.
     Big { at_least: u64 },
@@ -314,7 +314,7 @@ pub struct Found {
     pub path: String,
     /// In bytes; a folder's is everything in it.
     pub size: u64,
-    /// When it last changed (developer junk: when its project did, see [`last_changed`]); 0 when
+    /// When it last changed (developer junk: when its project did, see `last_changed`); 0 when
     /// that couldn't be told.
     pub date: i64,
     /// What it is: "Rust builds", "Office owner files"…; empty for empty folders and big files.
@@ -340,7 +340,7 @@ pub struct Report {
     /// Who found (and sized) them: "index", "fd + pdu", "index + fd"…
     pub engine: String,
     pub elapsed: f64,
-    /// How many more were found than [`MAX_LISTED`] (the biggest are listed).
+    /// How many more were found than `MAX_LISTED` (the biggest are listed).
     pub more: usize,
     /// Temporary files left out because a program has them open (or this account can't delete them).
     pub held: usize,

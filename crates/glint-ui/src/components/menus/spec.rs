@@ -270,7 +270,7 @@ pub enum Run {
     Nothing,
 }
 
-/// The workspace commands the menus dispatch: each is one of [`actions`]'s unit actions.
+/// The workspace commands the menus dispatch: each is one of [`mod@crate::actions`]'s unit actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Open,

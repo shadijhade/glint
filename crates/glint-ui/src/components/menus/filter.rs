@@ -1,6 +1,6 @@
 //! Finding a menu's rows by typing.
 //!
-//! Pure logic over the menu's data (`Node`s): no drawing here. The menu's view shows what [`matches`] returns.
+//! Pure logic over the menu's data (`Node`s): no drawing here. The menu's view shows what [`matches()`] returns.
 
 use super::spec::{Entry, Node, Run};
 use crate::kit::prelude::*;

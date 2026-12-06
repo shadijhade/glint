@@ -1,6 +1,6 @@
 //! What the player asks of the thing that plays, and what it hears back; the numbers it works out around that.
 //!
-//! The real engine is Media Foundation's media engine ([`super::mf`]); a test uses a fake ([`super::fake`]).
+//! The real engine is Media Foundation's media engine ([`super::mf`]); a test uses a fake (`super::fake`).
 //! Both are an [`Engine`]: the view sends it [`Command`]s (never waiting for an answer) and reads the
 //! [`Event`]s it sends back on a channel, and takes the newest picture with [`Engine::take_frame`].
 

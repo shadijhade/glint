@@ -29,7 +29,6 @@ mod backend;
 mod general;
 pub mod instant;
 pub mod integration;
-/// The labels and the marks' two rows.
 mod labels;
 mod overview;
 pub mod pages;
@@ -42,7 +41,6 @@ pub mod tools;
 pub mod transfer;
 mod widgets;
 
-/// Public to the crate so the accessibility sweep (a11y_tests) can open Settings over the same fake backend.
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

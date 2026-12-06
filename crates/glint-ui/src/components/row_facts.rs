@@ -10,7 +10,7 @@
 //!    `folder` is any string that names what the view shows (the explorer tab's `view_key()`); `want` says what
 //!    to read ([`Want`]). Asking again for what is read, or being read, costs a lookup and nothing else, and the
 //!    reads of one frame go out together (a batch of tags, a batch of media details).
-//! 3. Draw from what is kept: [`RowFacts::tags_of`], [`RowFacts::media_of`] (`MediaState::Unread` while unread: draw
+//! 3. Draw from what is kept: `RowFacts::tags_of`, [`RowFacts::media_of`] (`MediaState::Unread` while unread: draw
 //!    nothing) and, for a media column, [`media_cells`].
 //!
 //! The list uses it first; the grid will use it for its tiles' dots, and needs nothing from the list.
@@ -27,7 +27,7 @@
 //!   listing of the folder tries again.
 //!
 //! Core is called through `core_bridge::run`, never on the UI thread. Tests give the tags backend
-//! (`dialogs::tags::init_with`) and the media source ([`init_with`]) fakes.
+//! (`dialogs::tags::init_with`) and the media source (`init_with`) fakes.
 
 use crate::core_bridge;
 use crate::dialogs::tags::{self, Backend, Fut, TagsChanged};

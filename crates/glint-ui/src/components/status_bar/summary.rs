@@ -1,7 +1,7 @@
 //! What the status bar says about the active tab, worked out from the explorer's state: the counts, the selection, how
 //! the listing came and how long it took, the search run, and the folder's breakdown by kind.
 //!
-//! The view calls [`Summary::of`] when the explorer changes, not on every frame, and draws what it holds. Nothing
+//! The view calls `Summary::of` when the explorer changes, not on every frame, and draws what it holds. Nothing
 //! here touches GPUI, so the text and the numbers are tested on their own.
 
 use crate::components::file_grid::thumbnail::ThumbRun;
@@ -57,7 +57,7 @@ pub fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
     spectrum_sized(entries, None)
 }
 
-/// [`spectrum`], with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing
+/// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing
 /// (`sizes?.sizes.get(e.name) ?? 0`).
 pub fn spectrum_sized(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Vec<Category> {
     spectrum_sized_filtered(entries, sizes, false)
@@ -155,7 +155,7 @@ pub struct Rights {
     pub writable: bool,
 }
 
-/// What the bar shows about the active tab. Built by [`Summary::of`].
+/// What the bar shows about the active tab. Built by `Summary::of`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Summary {
     /// The tab the bar follows (the active one).
@@ -213,7 +213,7 @@ impl Summary {
         Summary::of_counted(tab, drives, sizes, &mut SelectedCount::default())
     }
 
-    /// [`Summary::of_sized`], the selection counted by `counted` (kept by the bar from one change to the next).
+    /// `Summary::of_sized`, the selection counted by `counted` (kept by the bar from one change to the next).
     pub fn of_counted(
         tab: Option<&Tab>,
         drives: usize,

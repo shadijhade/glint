@@ -16,7 +16,7 @@ use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
-/// What the menu actions keep in the [`Explorer`](super::Explorer): the folder sizes measured (`sizes.rs`).
+/// What the menu actions keep in the [`Explorer`]: the folder sizes measured (`sizes.rs`).
 #[derive(Default)]
 pub(super) struct ActionState {
     /// Folder sizes by the folder's path (lower case, no trailing separator).

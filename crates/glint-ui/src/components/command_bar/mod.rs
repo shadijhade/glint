@@ -57,7 +57,6 @@
 mod facts;
 mod groups;
 mod menus;
-/// What Paste would paste, in words.
 pub mod paste;
 #[cfg(test)]
 mod tests;

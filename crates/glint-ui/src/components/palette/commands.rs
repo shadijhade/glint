@@ -1363,7 +1363,7 @@ pub fn found_by_english<'a>(command: &'a Command, query: &str) -> Option<&'a Sha
         .and(command.english.as_ref())
 }
 
-/// The "Go to <text>" row for typed text that looks like a path.
+/// The "Go to `<text>`" row for typed text that looks like a path.
 pub fn go_row(text: &str) -> Command {
     Command::new(
         "go",

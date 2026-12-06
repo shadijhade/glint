@@ -14,7 +14,7 @@
 //!
 //! Views lay themselves out with the kit's start/end helpers (`row_start`, `align_start`,
 //! `ps`/`pe`…) and ask [`is_rtl`] where they must. Arabic is written right to left, and the window mirrors
-//! itself for it; the tests turn the mirror on ([`set_mirror`]) to keep the layouts direction-neutral.
+//! itself for it; the tests turn the mirror on (`set_mirror`) to keep the layouts direction-neutral.
 //!
 //! Usage:
 //! ```ignore
@@ -104,7 +104,7 @@ pub fn language() -> Language {
 }
 
 /// Whether views mirror themselves now: the language is written right to left (Arabic), or a test set the
-/// mirror ([`set_mirror`]). Two atomic loads, so views ask it every frame.
+/// mirror (`set_mirror`). Two atomic loads, so views ask it every frame.
 pub fn is_rtl() -> bool {
     MIRROR.load(Ordering::Relaxed) || model::is_rtl(language())
 }

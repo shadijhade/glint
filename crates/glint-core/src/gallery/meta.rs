@@ -45,7 +45,7 @@ pub struct Meta {
     pub modified: i64,
     /// Ms since 1970, as the file says (the camera's clock read as this PC's); 0 when it doesn't say.
     pub taken: i64,
-    /// Latitude and longitude in millionths of a degree ([`NO_COORD`] when it has no place).
+    /// Latitude and longitude in millionths of a degree (`NO_COORD` when it has no place).
     pub lat: i32,
     pub lon: i32,
     pub width: u32,

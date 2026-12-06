@@ -2,64 +2,33 @@
 //! (`crate::explorer`) and keeps no copy of what it holds. Each folder's mod.rs says what it shows and how the
 //! workspace wires it.
 
-/// Breadcrumbs, editing and completion.
 pub mod address_bar;
-/// Scrolling with the middle button, as a web browser does: the list, the grid and the columns share it.
 pub mod autoscroll;
-/// The basket's drawer: what it holds, and what to do with it.
 pub mod basket_drawer;
-/// Columns: the folders down to the one open, side by side.
 pub mod columns_view;
-/// The command bar under the address bar: New, Cut, Copy, Paste, Rename, Delete, Sort, View....
 pub mod command_bar;
-/// The compare bar over each pane while the panes are compared, with the deeper comparison.
 pub mod compare_bar;
-/// The copy queue: jobs, progress, pause, cancel, questions.
 pub mod copy_queue;
-/// The disk usage map of a folder or drive.
 pub mod disk_usage;
-/// The grid of tiles with thumbnails and tile sizes.
 pub mod file_grid;
-/// The details view: columns, sorting, groups, selection, keyboard, type-ahead.
 pub mod file_list;
-/// The folders used most.
 pub mod frequent_folders;
-/// The gallery's months, to jump through.
 pub mod gallery_months;
-/// Hop mode (Alt+J): badges of letters on everything in sight that can be jumped to, typed to go there.
 pub mod hop;
-/// The item, background and folder menus, and Windows' own menu.
 pub mod menus;
-/// Ctrl+K: commands, and folders by frecency.
 pub mod palette;
-/// The search bar and the closed-folder bar over each pane.
 pub mod pane_bars;
-/// The head of a pane: the folder's name and picture, what is in it, and a chip for each kind.
 pub mod pane_head;
-/// The header the 0.16 panels share: title, a line of what it holds, its tools, and a close button.
 pub mod panel_header;
-/// The card a tab or a breadcrumb the pointer rests on shows: what its folder holds.
 pub mod peek_card;
-/// The preview pane and Quick Look.
 pub mod preview;
-/// The Quick Search window: the shortcut's and the tray's search.
 pub mod quick_search;
-/// A folder's README above its list.
 pub mod readme;
-/// Tags and what photos, videos and songs say about themselves, read for the rows shown and kept.
 pub mod row_facts;
-/// Settings.
 pub mod settings;
-/// Places and the folder tree.
 pub mod sidebar;
-/// Counts, selection, the index and the view switches.
 pub mod status_bar;
-/// The tabs in the title bar.
 pub mod tab_strip;
-/// This PC: drives and their space.
 pub mod this_pc;
-/// Live Folder Time-Machine Scrubber: shadow copies and USN activity on a timeline.
 pub mod time_machine;
-/// What a drag of pictures or videos out of a pane delivers, chosen mid-drag (Tab, or the pointer over a chip).
-/// Small things drawn for the dock: a rolling number, a spark line, the glint's ring.
 pub mod viz;

@@ -5,7 +5,7 @@
 //!
 //! - [`set_tray`]: the tray icon and its menu (`Shell_NotifyIconW` + a hidden window).
 //! - [`parse`], [`set_hotkey`]: the global shortcut (`RegisterHotKey`).
-//! - [`configure`]: both, as Settings → Quick search has them.
+//! - `configure`: both, as Settings → Quick search has them.
 //! - [`keep_running`] / [`set_keep_running`]: whether closing the main window hides it in the tray.
 //! - [`set_start_with_windows`] (Run key or `StartupTask`).
 //!
@@ -359,7 +359,7 @@ pub fn set_tray(on: bool) -> Result<(), String> {
     }
 }
 
-/// Whether closing the main window hides it in the tray (set by [`configure`]).
+/// Whether closing the main window hides it in the tray (set by `configure`).
 pub fn keep_running() -> bool {
     !crate::platform::secondary::is_secondary() && KEEP_RUNNING.load(Ordering::SeqCst)
 }

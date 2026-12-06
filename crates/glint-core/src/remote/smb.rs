@@ -4,7 +4,7 @@
 //! letter, nothing in File Explorer, and Windows doesn't bring it back at the next logon, so Glint signs in again,
 //! once a session, the first time it lists, opens or changes something there ([`ensure`]).
 //!
-//! The user name is the connection's; the password is in Windows Credential Manager ("<app>/remote/<id>"), never in
+//! The user name is the connection's; the password is in Windows Credential Manager (`"<app>/remote/<id>"`), never in
 //! Glint's settings. With neither, Windows signs in as this account, or with what it already keeps for that server.
 //! A share's folders are `\\server\share\…`, so everything Glint does with files works there, read and write.
 //!
@@ -12,7 +12,7 @@
 //! - Another account on the same server. Windows lets a logon session reach a server with one account at a time
 //!   (`ERROR_SESSION_CREDENTIAL_CONFLICT`). Its client tells servers apart by the name they're reached by, so Glint
 //!   signs in through another name of the same server, an address its name has ([`aliases`]), and the share opens
-//!   there. A connection is for its share by any name of its server ([`connection_for`]).
+//!   there. A connection is for its share by any name of its server (`connection_for`).
 //! - A refused password isn't tried again on every listing: what Windows said is kept until the user name or
 //!   password changes, since a NAS may lock an account after a few wrong ones.
 //! - Why, said plainly ([`Trouble`]): a share that wants a user name and password, an account that's locked or
@@ -71,7 +71,7 @@ impl Refusal {
     }
 }
 
-/// Why a connection that was tried doesn't work ([`test`]).
+/// Why a connection that was tried doesn't work ([`test()`]).
 #[derive(Debug, thiserror::Error)]
 pub enum TestError {
     #[error("Which share? Its address goes in the connection, as \\\\server\\share")]

@@ -2,7 +2,7 @@
 //!
 //! The row above the files: Back, Forward, Up and Refresh, the address field (the folder as clickable
 //! breadcrumbs; a click on empty space or Ctrl+L turns it into a text box with completion), and the search
-//! box. It follows the active tab of the [`Explorer`](crate::explorer::Explorer) and keeps none of its state:
+//! box. It follows the active tab of the [`Explorer`] and keeps none of its state:
 //! the folder, history, filter and "typing a path" flag all live there.
 //!
 //! # Where things are

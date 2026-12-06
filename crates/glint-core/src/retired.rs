@@ -254,7 +254,7 @@ pub fn is_link(arg: &str) -> bool {
 /// The command lines of removed features that are still run:
 ///
 /// - `Glint.exe portals remove`, by the setup's and Scoop's uninstallers (not their updates): what's left of the live
-///   portals and the remotes shown in File Explorer leaves Windows ([`sweep_sync_roots`]), as no program would be
+///   portals and the remotes shown in File Explorer leaves Windows (`sweep_sync_roots`), as no program would be
 ///   left to fill their placeholders in.
 /// - `Glint.exe mcp`, by an AI agent still set up to start the MCP server: it ends with an error instead of opening
 ///   a window each time the agent starts.

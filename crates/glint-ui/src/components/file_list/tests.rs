@@ -13,9 +13,9 @@ use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 
-/// A window with a list on a folder of a fake disk, and the events the list raised.
 mod diff_marks;
 
+/// A window with a list on a folder of a fake disk, and the events the list raised.
 struct Ui {
     visual: VisualTestContext,
     list: Entity<FileList>,

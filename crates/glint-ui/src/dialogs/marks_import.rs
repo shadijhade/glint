@@ -1,7 +1,7 @@
 //! Import marks…: the preview of what a tag.dat, an XYplorerTag.dat or a
 //! Glint export would do, then how far it is, then what happened.
 //!
-//! [ImportDialog] asks the [Backend] for a plan (core reads the file and finds the items,
+//! [`ImportDialog`] asks the [Backend] for a plan (core reads the file and finds the items,
 //! never on the UI thread) and draws what the plan says: every number on screen comes from the plan core answered.
 //! A choice that changes the plan (a label pointed at another, the extra columns, how Glint's own marks are met, XYplorer's
 //! folder) asks again; the newest answer wins, and the Import button waits for it.
@@ -9,10 +9,10 @@
 //! Import closes the dialog; how far it is shows the way archive work does (notices.rs): a notice
 //! "Importing marks… 40%" that is pushed again as the percent changes, and the taskbar button's bar. The run goes on
 //! in a task of the window, not of the dialog. When it ends, in this order: the labels in the settings, the follow
-//! switch, [tags::TagsChanged] for the paths, one Undo step ("import of 1,190 items"), and a notice with Undo and
+//! switch, [`tags::TagsChanged`] for the paths, one Undo step ("import of 1,190 items"), and a notice with Undo and
 //! What happened.
 //!
-//! Undo takes the labels back too, as one step with the marks ([UndoAction::Labels] in a `Sequence`), but only
+//! Undo takes the labels back too, as one step with the marks ([`UndoAction::Labels`] in a `Sequence`), but only
 //! while Settings' labels are still what the import made them: the person's own changes since stay (and Undo says
 //! nothing more than its own words).
 

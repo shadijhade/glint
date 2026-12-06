@@ -230,7 +230,7 @@ impl UndoAction {
 pub type UndoFut<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T>>>;
 
 /// Where the undo steps that are not Windows' file engine get done: glint-core in the app, a fake in tests
-/// (install one with [`Explorer::set_undo_runner`](super::Explorer::set_undo_runner)).
+/// (install one with `Explorer::set_undo_runner`).
 pub trait UndoRunner: Send + Sync {
     /// Renames every pair or none (glint-core's `batch_rename`).
     fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), String>>;

@@ -31,13 +31,10 @@
 //! The bar drops the least important words first, by the window's width in rems: GPUI has no
 //! container queries, and the bar spans the window's full width.
 
-/// The popover of "Changing now": the files being written, and Freeze order.
 mod activity;
-/// What the dock's end notices about the folder shown.
 pub mod chips;
 pub mod index;
 mod pieces;
-/// What the selection weighs and holds, in the dock's words.
 pub mod sentence;
 pub(crate) mod summary;
 #[cfg(test)]

@@ -1,8 +1,8 @@
-//! Scrubbing a video over its tile: one [`player::Scrub`] over the video tile the pointer is on. The overlay is made
+//! Scrubbing a video over its tile: one `player::Scrub` over the video tile the pointer is on. The overlay is made
 //! when the pointer arrives and dropped when it leaves, so a grid of thousands of videos holds at most one.
 //!
 //! The grid owns a [`ScrubSlot`]; its tile hover handler calls [`ScrubSlot::enter`] and [`ScrubSlot::leave`], and
-//! the tile draws [`ScrubSlot::over`] inside its thumbnail square. The `Scrub` reads its own frames (as the pointer
+//! the tile draws `ScrubSlot::over` inside its thumbnail square. The `Scrub` reads its own frames (as the pointer
 //! arrives), follows the pointer across the tile and lets its pictures go of the GPU's atlas when the pointer
 //! leaves, and by `release_retired` when it is dropped.
 

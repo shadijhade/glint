@@ -17,7 +17,7 @@
 //! }).detach();
 //! ```
 //!
-//! - [`open_file`] and [`open_files`] pick existing files (one, or several); [`open_folder`] and [`open_folders`]
+//! - [`open_file`] and `open_files` pick existing files (one, or several); [`open_folder`] and `open_folders`
 //!   pick folders; [`save_file`] picks where to write, asking before it replaces a file.
 //! - Each returns a future of the choice: `Ok(None)` (or an empty list) when the person cancels, `Err` with
 //!   Windows' reason when the picker couldn't be shown. Paths are file system paths.
@@ -25,7 +25,7 @@
 //!   thread's message pump ([`core_bridge::post_to_ui`]) and the answer comes back through a channel the future
 //!   waits on. The UI thread never waits.
 //! - With several filters the first is selected when the picker opens; a save adds the first filter's extension
-//!   to a name typed without one. No filter means every file. [`Filter::all_files`] adds "All files" to a list.
+//!   to a name typed without one. No filter means every file. `Filter::all_files` adds "All files" to a list.
 
 use crate::core_bridge;
 use std::future::Future;

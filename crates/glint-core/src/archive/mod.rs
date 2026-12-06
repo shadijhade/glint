@@ -175,7 +175,7 @@ pub enum Error {
     Compress(#[from] CompressError),
 }
 
-/// Why [`tar_gz_member`] couldn't read a file from a tool's release.
+/// Why `tar_gz_member` couldn't read a file from a tool's release.
 #[derive(Debug, thiserror::Error)]
 pub enum MemberError {
     #[error("{0} isn't in the download")]

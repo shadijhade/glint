@@ -159,7 +159,7 @@ pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::
 /// within a line and line ends never change, unless the query itself spans lines.
 ///
 /// A literal search inserts the replacement verbatim. A regex search reads the replacement the JS way
-/// (`$1`, `$&`, `$$`, `` $` ``, `$'`, `$<name>`). See [`expand_js_template`].
+/// (`$1`, `$&`, `$$`, `` $` ``, `$'`, `$<name>`). See `expand_js_template`.
 ///
 /// # Errors
 ///

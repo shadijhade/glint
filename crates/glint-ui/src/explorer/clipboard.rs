@@ -305,8 +305,8 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
     let _ = source.clipboard_clear().await;
 }
 
-/// Paste with no files on the clipboard: its picture or its text as a new file in `dest` ("Pasted image <date>.png",
-/// "Pasted text <date>.txt"), selected to be named in the folder shown, and Undo recycles it.
+/// Paste with no files on the clipboard: its picture or its text as a new file in `dest` (`"Pasted image <date>.png"`,
+/// `"Pasted text <date>.txt"`), selected to be named in the folder shown, and Undo recycles it.
 async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: String, tab: TabId) {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return;

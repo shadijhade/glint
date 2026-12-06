@@ -1,7 +1,7 @@
 //! Settings → Files → Labels and Marks: the labels renamed, recolored, added,
 //! reordered and taken out; following XYplorer; taking back the last import.
 //!
-//! The edits are pure functions of the list ([rename], [recolor], [add], [move_by], [remove]), so they are tested
+//! The edits are pure functions of the list ([rename], [recolor], [add], [`move_by`], [remove]), so they are tested
 //! without a window. The two sections are views of their own (made when the Files page first draws them, one pair
 //! for each Settings window: [panels]), because a name box needs a window to be made and a section is built
 //! without one. What the PC knows about the last import comes through a [Source], which tests replace.

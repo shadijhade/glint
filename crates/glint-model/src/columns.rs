@@ -359,7 +359,7 @@ impl FolderKind {
     }
 }
 
-/// Places that decide a folder's kind by where they are (the `place` argument of [`folder_kind`]).
+/// Places that decide a folder's kind by where they are (the `place` argument of `folder_kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderPlace {
     Recent,
@@ -375,7 +375,7 @@ pub fn folder_kind(entries: &[FileEntry], place: Option<FolderPlace>) -> FolderK
     folder_kind_of(entries, place)
 }
 
-/// [`folder_kind`] of any run of entries: all of a folder's, or an even sample of a big one's (the shares decide,
+/// `folder_kind` of any run of entries: all of a folder's, or an even sample of a big one's (the shares decide,
 /// and a sample has the same shares).
 pub fn folder_kind_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>, place: Option<FolderPlace>) -> FolderKind {
     if let Some(place) = place {

@@ -5,7 +5,7 @@
 //! every paragraph inside that one run, and keep plain numbers to check. Every `#[test]` reads from
 //! the same run.
 //!
-//! What they pin down (vendor/gpui-pre-0.3.12, text_system/line_layout.rs, `layout_rtl_rows`): the
+//! What they pin down (vendor/gpui-pre-0.3.12, `text_system/line_layout.rs`, `layout_rtl_rows`): the
 //! break points of a right-to-left paragraph come in reading order, never inside a word; every row is
 //! laid out as a line of its own, so it is as wide as its words and no wider than the wrap width; the
 //! row's first word is on its right; and the hit testing (`index_for_position`,

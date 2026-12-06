@@ -8,7 +8,7 @@
 //! These are not variants of [`OpNotice`](super::OpNotice), [`Notice`](super::Notice) or
 //! [`ArchiveNotice`](super::ArchiveNotice) so that the exhaustive matches over those in notices.rs and
 //! startup.rs keep compiling. They travel in their own [`ExplorerEvent`](super::ExplorerEvent) variants
-//! ([`Action`](super::ExplorerEvent::Action), [`Export`](super::ExplorerEvent::Export),
+//! ([`Action`](super::ExplorerEvent::Action), `Export`,
 //! [`Request`](super::ExplorerEvent::Request)).
 
 use super::types::TabId;

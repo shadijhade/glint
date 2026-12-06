@@ -58,7 +58,7 @@ pub struct TextCompare {
     pub language: Option<String>,
     /// Either has a NUL in its first 8 KB, as Git tells binary files: compare the bytes instead.
     pub binary: bool,
-    /// Either is over [`TEXT_BYTES`].
+    /// Either is over `TEXT_BYTES`.
     pub too_big: bool,
     pub elapsed: f64,
 }

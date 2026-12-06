@@ -334,7 +334,7 @@ const SERVICE_OFFER_FOR: Duration = Duration::from_secs(15);
 
 /// What the service's update asks of glint-core: where it stands, the quiet update, and the update with
 /// administrator approval. The app uses [`ServiceSource::core`]; tests put their own in a global
-/// ([`init_service_with`]).
+/// (`init_service_with`).
 #[derive(Clone)]
 pub struct ServiceSource {
     /// How the service does (`index_status`).

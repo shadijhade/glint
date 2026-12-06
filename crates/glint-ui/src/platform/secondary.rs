@@ -29,7 +29,7 @@
 //!   (`launch::ask_main_for_settings`), and the main window comes forward with Settings open.
 //!
 //! The gates are small checks of [`is_secondary`] in the places that write or start something. The tests set
-//! secondary mode for their own thread ([`as_secondary`]), so the process-wide switch is never touched.
+//! secondary mode for their own thread (`as_secondary`), so the process-wide switch is never touched.
 
 use crate::kit::prelude::*;
 use crate::t;

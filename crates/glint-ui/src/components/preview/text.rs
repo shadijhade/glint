@@ -292,7 +292,7 @@ pub fn core_text_source() -> TextSource {
 }
 
 /// A conversion to UTF-8: the files and the encoding to read them as (None: as detected). The app uses core's;
-/// tests pass fakes through [`init_convert_with`].
+/// tests pass fakes through `init_convert_with`.
 pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report> + Send + Sync>;
 
 struct SharedConvert(Convert);

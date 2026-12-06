@@ -165,7 +165,7 @@ impl CommentDialog {
         self.save_text(text, window, cx);
     }
 
-    /// [`save`] of `text`, which is what the box holds.
+    /// [`Self::save`] of `text`, which is what the box holds.
     fn save_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if *self.model.read(cx).state() == State::Loading || text.len() > COMMENT_CAP {
             return;

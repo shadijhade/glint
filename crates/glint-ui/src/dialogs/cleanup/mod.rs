@@ -1,16 +1,16 @@
 //! Clean up: what can go to free space below a folder. glint-core's `cleanup.rs` does the finding.
 //!
-//! - [`open`], [`open_kind`]; the kind last picked is kept in [`LastKind`].
-//! - [`Kind`] and its methods: the kinds of look.
-//! - [`Helper`] and [`Helper::pick`]: the footer's quick choices.
-//! - [`Options`], [`request_for`], [`SIZES`]: a look's options.
-//! - [`engine_text`], [`in_root`]: words and paths.
-//! - [`Source`] (glint-core in the app, a fake in tests).
-//! - [`Cleanup`], a model entity (`scan`, `drop_items`, `recycle`).
-//! - [`groups_of`], [`Ready`]: the results in groups.
+//! - [`open`], `open_kind`; the kind last picked is kept in `LastKind`.
+//! - `Kind` and its methods: the kinds of look.
+//! - `Helper` and `Helper::pick`: the footer's quick choices.
+//! - `Options`, `request_for`, `SIZES`: a look's options.
+//! - `engine_text`, `in_root`: words and paths.
+//! - `Source` (glint-core in the app, a fake in tests).
+//! - `Cleanup`, a model entity (`scan`, `drop_items`, `recycle`).
+//! - `groups_of`, `Ready`: the results in groups.
 //! - Recycling is `Explorer::file_op`, so Undo and the Recycle Bin notice are the explorer's.
-//! - Notifications are raised by the view from [`CleanupEvent`].
-//! - [`CleanupDialog`]: the view.
+//! - Notifications are raised by the view from `CleanupEvent`.
+//! - `CleanupDialog`: the view.
 //!
 //! Four kinds of look, in a list at the start edge. Each kind is looked for
 //! the first time it is picked, in glint-core on its runtime (never the UI thread), and its answer is kept

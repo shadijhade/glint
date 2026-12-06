@@ -22,7 +22,7 @@
 //!   the window, and files dropped on a column go into its folder, or into the folder row under the pointer
 //!   (copied, or moved with Shift), as in the list. Resting the pointer on a row finds out what isn't known
 //!   about its item, so its menu opens knowing it.
-//! - Keyboard: each side column is a tab stop. Up, Down, Home, End, PageUp and PageDown move its cursor; Enter or
+//! - Keyboard: each side column is a tab stop. Up, Down, Home, End, `PageUp` and `PageDown` move its cursor; Enter or
 //!   Space opens the row under it; Left goes to the folder above; Right opens the row under the cursor if it is a
 //!   folder.
 //!

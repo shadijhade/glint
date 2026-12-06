@@ -1,4 +1,4 @@
-//! What the empty places ask of the PC, in the list (states.rs) and the grid (file_grid/empty.rs): a folder for the
+//! What the empty places ask of the PC, in the list (`states.rs`) and the grid (`file_grid/empty.rs`): a folder for the
 //! Gallery, and whether Windows keeps recently opened items.
 
 use crate::explorer::TabId;

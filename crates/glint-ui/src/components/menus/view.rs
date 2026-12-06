@@ -4,7 +4,7 @@
 //! icon buttons at the top, headings, and rows that are not mirrored by the kit for the Arabic interface. This
 //! view is those, with the kit's tokens and the same keys.
 //!
-//! A submenu opens beside the menu (toward the end of the line; toward the start when
+//! Submenus are flyouts. A submenu opens beside the menu (toward the end of the line; toward the start when
 //! there is no room), as a column of its own drawn in a deferred layer, so a menu that scrolls doesn't clip it.
 //! The pointer resting on its row for [`OPEN_AFTER`] opens it; moving toward it keeps it open (a safe triangle
 //! from where the pointer was, and a [`GRACE`] period inside it); resting on another row of the parent closes it;

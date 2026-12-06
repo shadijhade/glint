@@ -15,20 +15,20 @@
 //! The state is per tab, in [`model::Usage`], reached with plain
 //! functions that need only the app:
 //!
-//! - [`toggle`]`(cx, tab)`: the command bar's "Disk usage" button, the palette's "Disk usage" and "Back to the file
-//!   list", the Explorer action list's "Show/Hide disk usage".
-//! - [`set`]`(cx, tab, on)`. The list and grid actions (Ctrl+Shift+6, Ctrl+Shift+2), the view switch and the palette's
-//!   view commands call [`set`]`(cx, tab, false)` before changing the view.
-//! - [`shows`]`(cx, tab)`, for the buttons' pressed state and for the workspace: a pane shows its [`DiskUsage`] instead
-//!   of the list or the grid when the tab [`shows`] and its folder is a real folder ([`visible`] says both; This PC,
-//!   the Recycle Bin and search results keep their own views).
+//! - [`toggle(cx, tab)`](toggle): the command bar's "Disk usage" button, the palette's "Disk usage" and "Back to the
+//!   file list", the Explorer action list's "Show/Hide disk usage".
+//! - [`set(cx, tab, on)`](set). The list and grid actions (Ctrl+Shift+6, Ctrl+Shift+2), the view switch and the
+//!   palette's view commands call [`set(cx, tab, false)`](set) before changing the view.
+//! - [`shows(cx, tab)`](shows), for the buttons' pressed state and for the workspace: a pane shows its [`DiskUsage`]
+//!   instead of the list or the grid when the tab [`shows`] and its folder is a real folder ([`visible`] says both;
+//!   This PC, the Recycle Bin and search results keep their own views).
 //! - [`ThisPcEvent::DiskUsage { tab }`](crate::components::this_pc::ThisPcEvent::DiskUsage) (the "Map disk usage"
 //!   button on a drive tile; This PC already opened the drive in `tab`): `if !shows(cx, tab) { toggle(cx, tab) }`.
 //! - `MenuEvent::FolderSizes` is not this. The folder menu's "Folder sizes" measures the subfolders for the list's
 //!   Size column, which is the explorer's sizes part. The disk usage map has no entry in the folder menu; its triggers
 //!   are the ones above.
 //!
-//! One [`DiskUsage::new`]`(pane, window, cx)` per pane, made once like the pane's other views. It
+//! One [`DiskUsage::new(pane, window, cx)`](DiskUsage::new) per pane, made once like the pane's other views. It
 //! shows the map of `pane`'s tab, so the workspace draws it where it draws the list, and gives it the keyboard with
 //! [`DiskUsage::focus_handle`]. It makes the shared model itself on first use; calling [`init`] at start-up (after
 //! `core_bridge::init` and `explorer::init`) does the same earlier.
@@ -43,14 +43,14 @@
 //! clicking an item sets. Backspace goes up one folder and F5 maps again (an interceptor takes them while the map has
 //! the keyboard, before `Back` and `Refresh` see them); T goes round the color modes; Escape clears the selection.
 //!
-//! The status bar shows [`status`]`(cx, tab)` on its right while the tab [`shows`] its map (and has no search
+//! The status bar shows [`status(cx, tab)`](status) on its right while the tab [`shows`] its map (and has no search
 //! running): a spinner and "pdu · measuring…" or "index · mapping…" while it works, then a bolt, "index · mapped
 //! 12 GB in 3.2 ms · shown in 41 ms", with a longer tooltip. [`StatusLine::element`] draws it the way the bar's other
 //! work lines are drawn.
 //!
 //! Files dragged in (from File Explorer or the other pane) drop into the folder mapped: the map outlines itself,
-//! the drag's picture says "Copy to <folder>" (Shift: move), and the drop goes through `Explorer::drop_files`. Nothing
-//! is taken in an archive, a closed folder, or for files already in the folder.
+//! the drag's picture says "Copy to `<folder>`" (Shift: move), and the drop goes through `Explorer::drop_files`.
+//! Nothing is taken in an archive, a closed folder, or for files already in the folder.
 //!
 //! A click on the map gives it the keyboard and makes its pane the active one
 //! (`Explorer::focus_pane`), which emits `PaneFocused`; the workspace's `focus_files` must then hand the keyboard to

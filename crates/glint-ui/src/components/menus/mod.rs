@@ -8,7 +8,7 @@
 //! - [`OpenMenu`] ([`open`]): a `MenuView` that a bar or the list's header shows itself.
 //! - [`item_menu`] ([`item`]): the menu of items, and of items in the Recycle Bin.
 //! - [`folder_menu`] ([`folder`]): a folder's menu.
-//! - `folder::new_items`, [`open_in_menu`]: the New and Open in submenus.
+//! - `folder::new_items`, [`item::open_in_menu`]: the New and Open in submenus.
 //! - [`MenuHost::open_list_menu`], [`MenuHost::open_background_menu`], [`MenuHost::open_folder_menu`]: opening a menu
 //!   for a row, the empty part, or a place.
 //! - [`MenuHost::show_windows_menu`], [`shell_menu_fits`]: Windows' own menu.
@@ -52,17 +52,13 @@
 
 mod data;
 mod event;
-/// Finding a menu's rows by typing.
 pub mod filter;
 mod folder;
-/// What a menu's head says.
 pub mod head;
 mod item;
-/// What kind of item each command is offered for (also the Ctrl+K palette's conditions).
 pub(crate) mod kinds;
 mod open;
 pub mod quick;
-/// "Move or copy to": choosing a folder.
 pub mod send_to;
 mod spec;
 #[cfg(test)]
@@ -1162,7 +1158,7 @@ fn apps_changed(cx: &mut App) {
     }
 }
 
-/// An editor's name for "Open with <name>": its file's name without ".exe".
+/// An editor's name for "Open with `<name>`": its file's name without ".exe".
 fn editor_name(editor_path: &str) -> String {
     let name = base_name(editor_path.trim());
     if std::path::Path::new(name)

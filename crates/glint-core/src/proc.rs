@@ -181,7 +181,7 @@ pub enum Origin {
 ///
 /// Where each program was found is kept: finding one looks in thirty folders or so, and availability checks
 /// ask often. A copy found is looked at (one check) before it's given again; a program that wasn't found is
-/// looked for again after [`NOT_FOUND_FOR`] (one installed outside Glint turns up), and at once after Glint
+/// looked for again after `NOT_FOUND_FOR` (one installed outside Glint turns up), and at once after Glint
 /// installs or removes a tool ([`forget_locations`]).
 #[must_use]
 pub fn locate(name: &str) -> Option<(PathBuf, Origin)> {
@@ -272,7 +272,7 @@ fn find(name: &str, package: &str, downloaded: Option<&std::path::Path>) -> Opti
     in_winget_packages(&winget?.join("Packages"), package, &file).map(|p| (p, Origin::Installed))
 }
 
-/// A winget install this session hasn't seen on PATH yet: Packages\<id>\[<release>\[bin\]]rg.exe
+/// A winget install this session hasn't seen on PATH yet: `Packages\<id>\[<release>\[bin\]]rg.exe`
 /// (FFmpeg's builds keep theirs in bin).
 fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> Option<PathBuf> {
     std::fs::read_dir(packages)

@@ -5,7 +5,7 @@
 //!
 //! The keys are Glint's only while a file dialog is in front, and the Glint window used last answers them, with its
 //! own folder: every Glint (a second window is a second Glint.exe) hears which window comes to the front
-//! ([`listen`]) and holds the keys while a file dialog is, when it's its turn ([`Keys`]). Ctrl+G is also Listary's
+//! ([`listen`]) and holds the keys while a file dialog is, when it's its turn (`Keys`). Ctrl+G is also Listary's
 //! Quick Switch key, which takes the dialog to File Explorer's folder: a Glint holds it only when its window was used
 //! after every File Explorer window, and leaves it to Listary otherwise.
 
@@ -475,7 +475,7 @@ pub fn quick_jump(folder: &str) -> Result<bool, Error> {
 }
 
 /// Ctrl+Alt+G and Ctrl+G, on a thread of its own. It hears which window comes to the front and holds the keys while a
-/// file dialog is, when it's this Glint's turn ([`Keys`]); a press puts the dialog in the folder this Glint shows.
+/// file dialog is, when it's this Glint's turn (`Keys`); a press puts the dialog in the folder this Glint shows.
 /// When Windows won't say which window comes to the front, it holds Ctrl+Alt+G all along, and a press without a
 /// dialog in front does nothing. Another app may hold a key: then this Glint doesn't have it, and quick search still
 /// jumps dialogs.

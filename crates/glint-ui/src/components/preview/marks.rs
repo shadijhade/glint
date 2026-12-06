@@ -1,17 +1,17 @@
 //! The Marks block at the head of the preview pane's details and Quick Look's: the
 //! labels' dots, the tags as chips with a box to add one, the comment in a box that grows.
 //!
-//! A [MarksBlock] is made with the paths it is about (one item in an [EntryView](super::frame::EntryView), the
+//! A [`MarksBlock`] is made with the paths it is about (one item in an [`EntryView`](super::frame::EntryView), the
 //! selection in the pane's deck). What it draws comes from memory: the marks the rows already hold
-//! ([RowFacts::marks_among]), and for the paths they don't, one read through the tags hub's backend on core's
-//! runtime. Until every path is known it draws nothing. It reads again when the hub says [TagsChanged] for
+//! (`RowFacts::marks_among`), and for the paths they don't, one read through the tags hub's backend on core's
+//! runtime. Until every path is known it draws nothing. It reads again when the hub says [`TagsChanged`] for
 //! one of its paths, and leaves a box the person is typing in alone.
 //!
-//! Every change goes through [set_marks], so it is one Undo step with its notice. Where the marks are kept
-//! comes from a source the block takes ([init_home]; core's [home_of](glint_core::marks::home_of) on a blocking
+//! Every change goes through [`set_marks`], so it is one Undo step with its notice. Where the marks are kept
+//! comes from a source the block takes (`init_home`; core's [`home_of`](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!
-//! The block's context is [BOX_CONTEXT]; Space is switched off in its inputs (Quick Look closes on
+//! The block's context is [`BOX_CONTEXT`]; Space is switched off in its inputs (Quick Look closes on
 //! Space, and a space typed in a comment is a space). Escape and Ctrl+Enter are taken in the capture phase, so
 //! neither reaches Quick Look.
 
@@ -125,7 +125,7 @@ pub struct MarksBlock {
 }
 
 impl MarksBlock {
-    /// The block for [paths]; its ids start with [prefix] (so the pane's and Quick Look's can be on screen together).
+    /// The block for `paths`; its ids start with `prefix` (so the pane's and Quick Look's can be on screen together).
     pub fn new(paths: Vec<String>, prefix: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         ensure_bound(cx);
         let tag_box = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Add a tag")));
@@ -177,7 +177,7 @@ impl MarksBlock {
         block
     }
 
-    /// Takes the marks the rows hold, and reads the rest (all of them when [force]: something changed).
+    /// Takes the marks the rows hold, and reads the rest (all of them when `force`: something changed).
     fn refresh(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
         let held = if force {
             HashMap::new()
@@ -216,7 +216,7 @@ impl MarksBlock {
         }));
     }
 
-    /// The hub said marks changed on [paths]: read ours again if any is one of them.
+    /// The hub said marks changed on `paths`: read ours again if any is one of them.
     fn changed(&mut self, paths: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let own: std::collections::HashSet<String> = self.paths.iter().map(|p| p.to_lowercase()).collect();
         if paths.iter().any(|p| own.contains(&p.to_lowercase())) {

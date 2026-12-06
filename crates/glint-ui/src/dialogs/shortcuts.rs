@@ -1,10 +1,10 @@
 //! The keyboard shortcuts sheet.
 //!
-//! - [`sheet`], built from [`actions::BINDINGS`] and [`DOCUMENTED`]: the groups of key and text.
+//! - [`sheet`], built from [`crate::actions::BINDINGS`] and [`DOCUMENTED`]: the groups of key and text.
 //! - [`open`], which the `ShowShortcuts` action calls (F1, Ctrl+/, the palette).
 //! - [`Shortcuts`]: the view. [`key_cap`]: a key.
 //!
-//! There is no core call here, so there is no model and no `Source`. The sheet reads [`actions::BINDINGS`]
+//! There is no core call here, so there is no model and no `Source`. The sheet reads [`crate::actions::BINDINGS`]
 //! (the table the keys are bound from, so what is shown is what is bound) and the Quick search shortcut from
 //! the settings, and it redraws when the settings change.
 //!
@@ -268,7 +268,7 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
         .collect()
 }
 
-/// The sheet. It holds nothing but its subscription: the keys come from [`actions::BINDINGS`] and the settings.
+/// The sheet. It holds nothing but its subscription: the keys come from [`crate::actions::BINDINGS`] and the settings.
 pub struct Shortcuts {
     _redraw_with_settings: Subscription,
 }

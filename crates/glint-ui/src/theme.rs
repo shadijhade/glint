@@ -75,7 +75,7 @@ pub mod size {
 ///
 /// Rules of thumb: something the pointer causes directly (hover, press) answers within a frame and settles in
 /// about a tenth of a second; something that appears (a menu, the palette, a dialog) arrives in under a fifth of a
-/// second on a curve that starts fast ([`enter`]); something that leaves goes quicker than it came. Nothing waits
+/// second on a curve that starts fast (`enter`); something that leaves goes quicker than it came. Nothing waits
 /// for an animation: every one starts from what is already on screen and can be interrupted.
 pub mod motion {
     use gpui_kit::App;

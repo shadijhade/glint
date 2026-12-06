@@ -1,5 +1,7 @@
 //! Settings' tests: headless windows, a fake backend (so nothing touches the real service, registry or
 //! dialogs), what is drawn, what clicks and keys do to `state::settings`, and the Arabic interface.
+//!
+//! Public to the crate so the accessibility sweep (`a11y_tests`) can open Settings over the same fake backend.
 
 use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, ToolInfo, Volume};
 use super::*;

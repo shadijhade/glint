@@ -4,7 +4,7 @@
 //! looks like a path (`C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`) gets a "Go to" line first.
 //!
 //! - [`Palette`], opened with [`open`] / [`toggle`].
-//! - [`commands::Command`], [`commands::all`]: the commands.
+//! - [`commands::Command`], [`commands::all_with`]: the commands.
 //! - [`commands::results`], [`commands::rank`]: the ranking, and "Go to" for text that looks like a path.
 //! - [`commands::highlight_ranges`]: the matched letters, drawn by the view.
 //! - [`commands`] ranks the folders used. [`Sources`] finds the editors.

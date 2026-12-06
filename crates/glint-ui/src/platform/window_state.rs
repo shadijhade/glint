@@ -20,13 +20,13 @@
 //!
 //! | When | Call |
 //! |---|---|
-//! | the main window opened (hidden if starting in the tray) | [`restore_window`] |
-//! | first shown from the tray | [`show_window`] |
-//! | the main window closes, hides to the tray, or the app quits | [`save_window`] |
+//! | the main window opened (hidden if starting in the tray) | `restore_window` |
+//! | first shown from the tray | `show_window` |
+//! | the main window closes, hides to the tray, or the app quits | `save_window` |
 //! | recent / pinned folders changed, and once at start | [`sync_jump_list_in_background`] |
-//! | the folder shown or its history changed | [`set_thumb_buttons`] |
+//! | the folder shown or its history changed | `set_thumb_buttons` |
 //! | long work starts, advances, ends | [`taskbar_progress`] |
-//! | the window closes | [`remove_thumb_buttons`] |
+//! | the window closes | `remove_thumb_buttons` |
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -231,12 +231,12 @@ pub fn data_dir(app: &glint_core::host::AppHandle) -> Option<PathBuf> {
     app.path().app_local_data_dir().ok()
 }
 
-/// Where the place is kept, once [`restore_window`] has been told.
+/// Where the place is kept, once `restore_window` has been told.
 static FILE: OnceLock<PathBuf> = OnceLock::new();
 /// The window was maximized when it was put away: it is again as it first shows.
 static MAXIMIZE: AtomicBool = AtomicBool::new(false);
 
-/// [`restore_window`] for a bare handle.
+/// `restore_window` for a bare handle.
 pub fn restore_hwnd(hwnd: windows::Win32::Foundation::HWND, data: &Path) {
     // A secondary window isn't put where the main window was.
     if crate::platform::secondary::is_secondary() {
@@ -253,12 +253,12 @@ pub fn place_secondary(hwnd: windows::Win32::Foundation::HWND, size: Option<(i32
     imp::place_secondary(hwnd, size, at);
 }
 
-/// [`show_window`] for a bare handle.
+/// `show_window` for a bare handle.
 pub fn show_hwnd(hwnd: windows::Win32::Foundation::HWND) {
     imp::show(hwnd, MAXIMIZE.swap(false, Ordering::SeqCst));
 }
 
-/// [`save_window`] for a bare handle (the quit path may only have the handle).
+/// `save_window` for a bare handle (the quit path may only have the handle).
 pub fn save_hwnd(hwnd: windows::Win32::Foundation::HWND) {
     // The place is the main window's to keep.
     if crate::platform::secondary::is_secondary() {
@@ -477,7 +477,7 @@ pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, complet
     }
 }
 
-/// [`set_thumb_buttons`] for a bare handle (the start-up glue posts it, outside GPUI's callbacks).
+/// `set_thumb_buttons` for a bare handle (the start-up glue posts it, outside GPUI's callbacks).
 pub fn set_thumb_buttons_hwnd(hwnd: windows::Win32::Foundation::HWND, back: bool, forward: bool, up: bool) {
     if crate::platform::secondary::is_secondary() {
         return;

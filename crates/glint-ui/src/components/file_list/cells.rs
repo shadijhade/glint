@@ -922,7 +922,7 @@ fn describe_row(entry: &FileEntry, size: &str, date: &str, media: &MediaCells) -
     describe_marked(entry, size, date, media, None)
 }
 
-/// [`describe_row`] and then the item's label, tags and comment (its first line), when it has them.
+/// `describe_row` and then the item's label, tags and comment (its first line), when it has them.
 pub(super) fn describe_marked(
     entry: &FileEntry,
     size: &str,

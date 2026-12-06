@@ -3,7 +3,7 @@
 //! # How a search runs
 //!
 //! [`Explorer::run_find`] puts a [`FindRun`] in the tab (the file list then draws its states: searching,
-//! nothing found, failed, the results) and asks the [`Source`] to start the search. In the app that is glint-core's
+//! nothing found, failed, the results) and asks the [`Source`](super::Source) to start the search. In the app that is glint-core's
 //! `find_files`: the instant search index when its service runs and has the drives, else the bundled fd, streaming
 //! results as they come. Each tab searches in its own lane (its id), so a newer search in a tab ends that tab's
 //! older one and no other tab's.

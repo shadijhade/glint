@@ -1,16 +1,16 @@
 //! Comparing two files. glint-core's `filediff.rs` does the comparing.
 //!
 //! - [`open`]: two files, by their paths.
-//! - [`Side`]: one of them.
-//! - [`CompareDialog`]: Text, Pictures, Bytes, Swap.
-//! - [`TextModel`]: the comparison.
-//! - [`TextPane`]: the rows, the toolbar and the find bar.
-//! - [`Analysis`], [`visible_items`], [`marks`] (pure, tested): the change blocks, what the list shows, the marked
+//! - `Side`: one of them.
+//! - `CompareDialog`: Text, Pictures, Bytes, Swap.
+//! - `TextModel`: the comparison.
+//! - `TextPane`: the rows, the toolbar and the find bar.
+//! - `Analysis`, `visible_items`, `marks` (pure, tested): the change blocks, what the list shows, the marked
 //!   runs.
-//! - [`PicturesPane`] and [`BytesPane`]: the other two views.
+//! - `PicturesPane` and `BytesPane`: the other two views.
 //!
-//! The five parts of a dialog (see [`super`]): the comparing lives in a model entity ([`TextModel`]) that
-//! asks glint-core through a [`Backend`] (never the UI thread; a fake in tests); the views draw only with kit
+//! The five parts of a dialog (see [`super`]): the comparing lives in a model entity (`TextModel`) that
+//! asks glint-core through a `Backend` (never the UI thread; a fake in tests); the views draw only with kit
 //! controls, theme tokens and `t!`; every row, button and bar has a role and a name; Escape closes it (or closes
 //! the find bar first); and the tests open it with a fake backend.
 //!

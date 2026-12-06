@@ -1045,7 +1045,7 @@ pub fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
     decode_text_as(bytes, truncated, None)
 }
 
-/// [`decode_text`], read as `encoding` when one's given (and known).
+/// `decode_text`, read as `encoding` when one's given (and known).
 fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> TextPreview {
     if let Some(label) = encoding
         && let Some(text) = crate::textenc::decode_as(bytes, label)

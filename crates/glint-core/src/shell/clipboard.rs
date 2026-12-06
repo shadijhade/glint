@@ -128,8 +128,8 @@ pub enum Clip {
 }
 
 /// Paste when the clipboard holds no files: its picture or its text as a new file in `folder`,
-/// "Pasted image <date and time>.png" (a bitmap Glint can't make a PNG of, .bmp) or "Pasted text
-/// <date and time>.txt" (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
+/// `"Pasted image <date and time>.png"` (a bitmap Glint can't make a PNG of, .bmp) or `"Pasted text
+/// <date and time>.txt"` (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
 /// there's nothing to paste.
 ///
 /// # Errors

@@ -1,6 +1,6 @@
 //! Remote connections: Windows shares (`\\nas\photos`), signed in to with Windows' own SMB client (smb.rs). The app
 //! sends its connections, without their passwords, at start and whenever they change ([`remote_configure`]);
-//! Windows Credential Manager keeps the passwords ("<app>/remote/<id>").
+//! Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`).
 
 pub mod smb;
 
@@ -108,7 +108,7 @@ pub fn init(app: &str) {
     let _ = APP.set(app.to_string());
 }
 
-/// Connections' secrets, in Windows Credential Manager as generic credentials "<app>/remote/<id>".
+/// Connections' secrets, in Windows Credential Manager as generic credentials `"<app>/remote/<id>"`.
 pub(crate) mod secrets {
     use super::WindowsError;
     use windows::Win32::Foundation::E_INVALIDARG;

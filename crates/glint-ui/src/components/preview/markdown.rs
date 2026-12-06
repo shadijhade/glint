@@ -1,17 +1,17 @@
-//! Markdown rendered with the kit's TextView.
+//! Markdown rendered with the kit's `TextView`.
 //!
 //! - The kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run).
 //! - [`image_source`]: pictures beside the file, on its drive, or written in it; the web's are not fetched.
-//! - [`link_action`], run by the TextView's link handler: what a click on a link does.
+//! - [`link_action`], run by the `TextView`'s link handler: what a click on a link does.
 //! - [`headings`] and `reveal_range`: links within the file scroll to their heading.
-//! - Code blocks are highlighted by the TextView itself (syntect), by the fence's language.
+//! - Code blocks are highlighted by the `TextView` itself (syntect), by the fence's language.
 //! - A binary file gets a [`HexPreview`] in its place.
 //!
 //! Not drawn:
 //! - Diagrams and math are not drawn: a fenced `mermaid`, `dot` or `math` block shows as code, and `$…$` and
-//!   `$$…$$` as the text they are (Mermaid went with merman in 0.12, Graphviz and RaTeX in 0.14).
-//! - Raw HTML in the Markdown: the TextView's Markdown parser shows what it understands. READMEs that lean on `<div
-//!   align="center">` and `<img>` look plainer; the TextView's HTML mode (`TextView::html`) is the way to bring those
+//!   `$$…$$` as the text they are (Mermaid went with merman in 0.12, Graphviz and `RaTeX` in 0.14).
+//! - Raw HTML in the Markdown: the `TextView`'s Markdown parser shows what it understands. READMEs that lean on `<div
+//!   align="center">` and `<img>` look plainer; the `TextView`'s HTML mode (`TextView::html`) is the way to bring those
 //!   back.
 //! - Pictures inside an archive.
 //! - The repository root as the base of links that start with `/`: the drive's root is used.

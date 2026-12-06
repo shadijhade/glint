@@ -32,7 +32,6 @@ pub mod jq;
 pub mod lens;
 pub mod links;
 pub mod locks;
-/// A label, tags and a comment on files and folders, in the file where it can be (docs/marks.md).
 pub mod marks;
 pub mod media;
 pub mod media_tools;

@@ -2,7 +2,7 @@
 //!
 //! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving the
 //! box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous tile, Escape cancels, and a character no Windows name can hold is refused with the
-//! hint. Committing is the explorer's rename part ([`Explorer::commit_rename_in`]): this only says what was
+//! hint. Committing is the explorer's rename part (`Explorer::commit_rename_in`): this only says what was
 //! typed. The box is a small multi-line editor, so a long name wraps over the tile's two lines as its label
 //! does; Enter still commits, and Shift+Enter adds nothing (a name has no line breaks).
 //!

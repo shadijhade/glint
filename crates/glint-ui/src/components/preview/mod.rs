@@ -3,13 +3,13 @@
 //!
 //! - [`PreviewPane`] (`pane.rs`): the selection as an item, a deck, or the folder's card.
 //! - [`EntryView`] (`frame.rs`): header, previewer, details; [`choose`] says which previewer.
-//! - [`chosen`]: the view kept from file to file.
+//! - [`frame::chosen`]: the view kept from file to file.
 //! - [`picture::PictureView`] (`picture.rs`): pictures, also from archives.
 //! - [`shell::ShellHost`] over `platform::preview_host`: Windows' own preview handlers.
 //! - [`probe::TextProbe`] around the text previewers' views.
 //! - `cards.rs`: a folder's, an archive's and a locked file's cards.
 //! - `states.rs`: the centred messages, the big icon and the waiting state.
-//! - [`quick_look`]: [`quick_look::toggle`].
+//! - [`quick_look`], with [`quick_look::toggle`].
 //!
 //! # Wiring (for the workspace)
 //!
@@ -36,37 +36,27 @@
 //! documents and programs go to Windows' previewer, and mail, Graphviz, recordings, notebooks, contacts and
 //! calendars are text.
 
-/// JSON, YAML and TOML as a tree; CSV and TSV as a table.
 pub mod data;
-/// Bytes as hex.
 pub mod hex;
-/// Markdown, rendered.
 pub mod markdown;
-/// Text and code, highlighted.
 pub mod text;
 
 pub mod cards;
 pub mod choose;
 pub mod details;
 pub mod frame;
-/// The Marks block: label, tags and comment of what is selected.
 pub mod marks;
-/// The "…" menus: the header's rare actions, a picture's spare chips, the text's encodings.
 pub mod more;
 pub mod pane;
-/// PDF pages drawn natively with Windows.Data.Pdf.
 pub mod pdf;
 pub mod picture;
-/// Video and audio played with Media Foundation, with the waveform and scrubbing.
 pub mod player;
 pub mod probe;
 pub mod quick_look;
-/// Workbooks as tables.
 pub mod sheet;
 pub mod shell;
 pub mod sources;
 pub mod states;
-/// The table of the data and workbook previews.
 mod table;
 #[cfg(test)]
 mod tests;

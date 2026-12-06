@@ -17,39 +17,22 @@
 
 use crate::kit::prelude::*;
 
-/// What the file-action dialogs share: where results go, runs, Undo.
 pub mod action_run;
-/// Renaming several items at once.
 pub mod batch_rename;
-/// Checking the files a checksum file lists (a toast with what doesn't match).
 pub mod check_sums;
-/// Cleaning up a drive or folder.
 pub mod cleanup;
-/// Edit comment…
 pub mod comment;
-/// Comparing two files and merging their changes.
 pub mod compare_files;
-/// A file's history.
 pub mod history;
-/// Export marks…
 pub mod marks_export;
-/// Import marks…
 pub mod marks_import;
-/// Media tools for several files.
 pub mod media_tools;
-/// A password asked for or set.
 pub mod password;
-/// Adding and editing a remote connection.
 pub mod remote;
-/// The keyboard shortcuts sheet.
 pub mod shortcuts;
-/// Tags for files and folders.
 pub mod tags;
-/// Recent changes on a drive.
 pub mod timeline;
-/// Previous versions of a file or folder.
 pub mod versions;
-/// A file's X-Ray.
 pub mod xray;
 
 /// Makes F5 run `refresh` on `view` for as long as the view lives: in a dialog with a Refresh button the key does what
