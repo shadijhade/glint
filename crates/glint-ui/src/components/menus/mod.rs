@@ -99,7 +99,7 @@ use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, i18n, persistence, state, t};
-use glint_model::aware::Probed;
+use glint_model::aware::{Kind, Probed};
 use glint_model::entries::FileEntry;
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
@@ -108,9 +108,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
 const FRESH_FOR: Duration = Duration::from_secs(10);
-/// How long a menu for one item waits for what is still being found out about it (who has it open, where it
-/// came from, who signed it), so that what it suggests is there from its first frame and never moves. Two or
-/// three frames: nobody sees it, and a menu whose item is already known doesn't wait at all.
+/// How long an item menu waits for what is still being found out about its items (who has a file open, where it
+/// came from, who signed it), so that what it suggests is there from its first frame and never moves. That is two
+/// or three frames, which nobody sees, and a menu whose items are already known doesn't wait at all.
 const LOOK_FIRST: Duration = Duration::from_millis(40);
 
 /// How near the window's edge a menu comes: the transparent ring that keeps it from touching the edge.
@@ -151,21 +151,18 @@ struct Shown {
 
 /// What a waiting menu is for.
 enum Awaited {
-    /// The menu of these items (one of them).
+    /// The menu of these items.
     Items(Vec<FileEntry>),
     /// The folder's own menu: the folder that is open.
     Folder(FileEntry),
 }
 
 impl Awaited {
-    /// The one thing whose answers are waited for.
-    fn entry(&self) -> Option<&FileEntry> {
+    /// The items or the folder whose answers are waited for.
+    fn entries(&self) -> &[FileEntry] {
         match self {
-            Awaited::Items(chosen) => match chosen.as_slice() {
-                [only] => Some(only),
-                _ => None,
-            },
-            Awaited::Folder(folder) => Some(folder),
+            Awaited::Items(chosen) => chosen,
+            Awaited::Folder(folder) => std::slice::from_ref(folder),
         }
     }
 }
@@ -178,7 +175,7 @@ struct FolderHead {
     items: Option<usize>,
 }
 
-/// A menu asked for that waits its breath ([`LOOK_FIRST`]) for what is being found out about its one item.
+/// A menu asked for that waits up to [`LOOK_FIRST`] for what is being found out about its items or folder.
 struct Waiting {
     /// Which asking it is: the menu opens only if no other was asked for since.
     turn: u64,
@@ -292,6 +289,25 @@ impl MenuHost {
         aware::try_shared(cx)?.read(cx).probed(entry).cloned()
     }
 
+    /// The chosen items Windows is known to have marked as downloaded from the internet. A selection of more than
+    /// [`aware::MOST_TO_LOOK_AT`] items isn't probed, so for one that big no mark counts as known.
+    fn blocked_of(chosen: &[FileEntry], cx: &App) -> Vec<String> {
+        let Some(aware) = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT) else {
+            return Vec::new();
+        };
+        let aware = aware.read(cx);
+        chosen
+            .iter()
+            .filter(|entry| {
+                aware
+                    .probed(entry)
+                    .and_then(|probed| probed.origin.as_ref())
+                    .is_some_and(|origin| origin.blocked)
+            })
+            .map(|entry| entry.path.clone())
+            .collect()
+    }
+
     /// `nodes` with their head first, when the app has its Aware entity and the menu is more than a row or two; as
     /// they were otherwise.
     fn dressed(nodes: Vec<Node>, head: impl FnOnce() -> Head, extra: Vec<Node>, cx: &App) -> Vec<Node> {
@@ -326,6 +342,7 @@ impl MenuHost {
             aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
         }
         ctx.probed.clone_from(&probed);
+        ctx.blocked = Self::blocked_of(chosen, cx);
         // A marks file on this PC's disks offers to bring its marks in.
         let movable = chosen.iter().all(kinds::on_disk);
         let extra: Vec<Node> = match (chosen, movable) {
@@ -471,14 +488,15 @@ impl MenuHost {
             let paths = chosen.iter().map(|e| e.path.clone()).collect();
             return self.show_windows_menu(paths, at, window, cx);
         }
-        // One item about which something is still being found out: it is asked for at once, and the menu waits
-        // for it, at most [`LOOK_FIRST`]: it opens the moment the item's answers are in, or when the run that
-        // looks for them has ended. What is suggested is decided once, when the menu opens.
+        // What the menu says from what is found out and isn't known yet is asked for at once ([`Self::look`]),
+        // and the menu waits up to [`LOOK_FIRST`] for it. It opens the moment every item's answers are in, or when
+        // the run that looks for them has ended. What is suggested is decided once, when the menu opens. A
+        // selection bigger than [`aware::MOST_TO_LOOK_AT`] isn't probed, so its menu opens at once.
         self.opening = self.opening.wrapping_add(1);
         self.waiting = None;
-        if let (Some(aware), [entry]) = (aware::try_shared(cx), chosen.as_slice()) {
-            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
-            if !aware.read(cx).answered(entry) {
+        if let Some(aware) = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT) {
+            aware.update(cx, |aware, cx| Self::look(aware, &chosen, cx));
+            if !Self::answered(&aware, &chosen, cx) {
                 let turn = self.opening;
                 let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
                     this.wake(turn, aware, window, cx);
@@ -502,13 +520,31 @@ impl MenuHost {
         self.open_items(pane, chosen, at, window, cx);
     }
 
+    /// Asks at once about what a menu for `entries` says: everything about one item, and only whether Windows
+    /// marked each of several as downloaded (for Unblock).
+    fn look(aware: &mut aware::Aware, entries: &[FileEntry], cx: &mut Context<aware::Aware>) {
+        if entries.len() == 1 {
+            aware.look_now(entries, cx);
+        } else {
+            aware.look_now_for(entries, Kind::Origin, cx);
+        }
+    }
+
+    /// Whether what [`Self::look`] asks about `entries` has come in, or can't.
+    fn answered(aware: &Entity<aware::Aware>, entries: &[FileEntry], cx: &App) -> bool {
+        let aware = aware.read(cx);
+        match entries {
+            [entry] => aware.answered(entry),
+            _ => entries.iter().all(|entry| aware.answered_about(entry, Kind::Origin)),
+        }
+    }
+
     /// Aware has kept answers or finished a run: the waiting menu opens if what it waits for is all known.
     fn wake(&mut self, turn: u64, aware: &Entity<aware::Aware>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(waiting) = self.waiting.as_ref().filter(|waiting| waiting.turn == turn) else {
             return;
         };
-        let Some(entry) = waiting.what.entry() else { return };
-        if aware.read(cx).answered(entry) {
+        if Self::answered(aware, waiting.what.entries(), cx) {
             self.open_waiting(turn, window, cx);
         }
     }

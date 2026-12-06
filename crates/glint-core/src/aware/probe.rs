@@ -24,6 +24,11 @@ const HEADER: u32 = 65_536;
 /// Asks about every path at once and returns at once: each answer is sent as it is known, in no order. Setting
 /// `stop` ends what hasn't started and makes walks and hashes give up. A part that can't be known sends nothing.
 pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<Answer>) {
+    // The marks of all the paths are queued before any slower part. A menu for many files waits only a moment
+    // for them, and they would otherwise queue behind the signatures and media of earlier files.
+    for ask in asks.iter().filter(|ask| ask.want.has(Kind::Origin)) {
+        job(lane, stop, out, &ask.path, file::origin, Part::Origin);
+    }
     let mut pictures: Vec<String> = Vec::new();
     let mut maybe_open: Vec<String> = Vec::new();
     for ask in asks {
@@ -37,9 +42,6 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<A
         }
         if want.has(Kind::LockedBy) {
             maybe_open.push(path.clone());
-        }
-        if want.has(Kind::Origin) {
-            job(lane, stop, out, &path, file::origin, Part::Origin);
         }
         if want.has(Kind::Signer) {
             job(lane, stop, out, &path, file::signer, Part::Signer);

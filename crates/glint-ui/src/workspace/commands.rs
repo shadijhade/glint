@@ -753,14 +753,14 @@ impl Workspace {
     /// previews Windows refused for the mark asked for again.
     fn unblock(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
-            let mut failed = None;
+            let mut failed = Vec::new();
             for path in &paths {
                 let work = glint_core::xray::remove_ntfs_stream(path.into(), "Zone.Identifier".to_string());
                 if let Err(reason) = core_bridge::run(work)
                     .await
                     .and_then(|inner| inner.map_err(|e| e.to_string()))
                 {
-                    failed = Some(reason);
+                    failed.push((path.as_str(), reason));
                 }
             }
             let _ = cx.update(|window, cx| {
@@ -768,8 +768,8 @@ impl Workspace {
                     aware.update(cx, |aware, _| paths.iter().for_each(|path| aware.forget(path)));
                 }
                 preview::unblocked(&paths, cx);
-                let notice = match failed {
-                    Some(reason) => Notification::error(reason).title(t!("Couldn't unblock it")),
+                let notice = match unblock_failure(&failed) {
+                    Some((title, reason)) => Notification::error(reason).title(title),
                     None => Notification::success(t!("Unblocked")),
                 };
                 window.push_notification(notice, cx);
@@ -1052,6 +1052,17 @@ fn pin_state(state: menus::CloudPin) -> explorer::PinState {
         menus::CloudPin::Free => explorer::PinState::Free,
         menus::CloudPin::Auto => explorer::PinState::Auto,
     }
+}
+
+/// The title and reason of the notice for an Unblock, `failed` being the files it couldn't take the mark off and
+/// why; `None` when there were none. The reason is the first failure's.
+pub(super) fn unblock_failure(failed: &[(&str, String)]) -> Option<(SharedString, String)> {
+    let (path, reason) = failed.first()?;
+    let title = match failed.len() {
+        1 => t!("Couldn't unblock “{name}”", name = base_name(path)),
+        n => t!("Couldn't unblock {n}", n = plural(n, "file")),
+    };
+    Some((title, reason.clone()))
 }
 
 /// Folder sizes: stopped while they are being worked out, started otherwise.

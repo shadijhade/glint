@@ -2011,6 +2011,7 @@ msgstr "{state}: {files} ({size})"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} file"
 msgstr "{n} Datei"
 
@@ -2024,6 +2025,7 @@ msgstr "{n} Datei"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} files"
 msgstr "{n} Dateien"
 
@@ -3584,6 +3586,10 @@ msgstr "Den Text darin kopieren"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
 msgstr "Als Administrator ausführen"
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Unblock {n} files"
+msgstr "Blockierung von {n} Dateien aufheben"
 
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/shell.rs
@@ -10741,10 +10747,6 @@ msgstr ""
 "wiederherstellen."
 
 #: crates/glint-ui/src/workspace/commands.rs
-msgid "Couldn't unblock it"
-msgstr "Die Blockierung konnte nicht aufgehoben werden"
-
-#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "Blockierung aufgehoben"
 
@@ -10783,6 +10785,17 @@ msgstr "{count} Dateien öffnen?"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "{count} öffnen"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock “{name}”"
+msgstr "Die Blockierung von „{name}“ konnte nicht aufgehoben werden"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock {n}"
+msgstr "Die Blockierung von {n} konnte nicht aufgehoben werden"
+
+#~ msgid "Couldn't unblock it"
+#~ msgstr "Die Blockierung konnte nicht aufgehoben werden"
 
 #~ msgid "YYYY-MM-DD"
 #~ msgstr "YYYY-MM-DD"
@@ -12632,9 +12645,6 @@ msgstr "{count} öffnen"
 
 #~ msgid "Deleted the stream “:{stream}”"
 #~ msgstr "Der Stream „:{stream}“ wurde gelöscht"
-
-#~ msgid "Couldn't unblock “{name}”"
-#~ msgstr "Die Blockierung von „{name}“ konnte nicht aufgehoben werden"
 
 #~ msgid "Couldn't delete the stream"
 #~ msgstr "Der Stream konnte nicht gelöscht werden"

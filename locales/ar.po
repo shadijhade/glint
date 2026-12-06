@@ -2006,6 +2006,7 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} file"
 msgstr "ملف واحد"
 
@@ -2020,6 +2021,7 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} files"
 msgstr "{n} ملف"
 
@@ -3595,6 +3597,10 @@ msgstr "نسخ النص الذي فيها"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
 msgstr "تشغيل كمسؤول"
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Unblock {n} files"
+msgstr "إلغاء حظر {n} من الملفات"
 
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/shell.rs
@@ -10883,10 +10889,6 @@ msgid ""
 msgstr "هل تريد حذف كل ما في سلة المحذوفات نهائيًا؟ لا يمكن استعادته بعد ذلك."
 
 #: crates/glint-ui/src/workspace/commands.rs
-msgid "Couldn't unblock it"
-msgstr "تعذر إلغاء حظره"
-
-#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "تم إلغاء الحظر"
 
@@ -10925,6 +10927,17 @@ msgstr "هل تريد فتح الملفات ({count})؟"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "فتح {count}"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock “{name}”"
+msgstr "تعذر إلغاء حظر «{name}»"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock {n}"
+msgstr "تعذر إلغاء حظر الملفات ({n})"
+
+#~ msgid "Couldn't unblock it"
+#~ msgstr "تعذر إلغاء حظره"
 
 #~ msgid "YYYY-MM-DD"
 #~ msgstr "YYYY-MM-DD"
@@ -12704,9 +12717,6 @@ msgstr "فتح {count}"
 
 #~ msgid "Deleted the stream “:{stream}”"
 #~ msgstr "تم حذف الدفق «:{stream}»"
-
-#~ msgid "Couldn't unblock “{name}”"
-#~ msgstr "تعذر إلغاء حظر «{name}»"
 
 #~ msgid "Couldn't delete the stream"
 #~ msgstr "تعذر حذف الدفق"

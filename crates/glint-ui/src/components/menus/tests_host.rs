@@ -5,11 +5,11 @@
 
 use super::tests::*;
 use super::*;
-use crate::explorer::fake::{FakeDisk, file};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, DriveKind, Explorer};
 use crate::testing;
 use glint_core::aware::{Answer, Ask, Lane};
-use glint_model::aware::{Clip, Origin, Part};
+use glint_model::aware::{Clip, Origin, Part, Want};
 use glint_model::entries::attr;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
@@ -24,6 +24,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 /// One call of the fake probe.
 struct Call {
     paths: Vec<String>,
+    /// What each path was asked, in the order of `paths`.
+    wants: Vec<Want>,
     lane: Lane,
     stop: Arc<AtomicBool>,
 }
@@ -44,8 +46,10 @@ impl Fake {
         let (clip, seq) = (self.clip.clone(), self.seq.clone());
         aware::Sources {
             probe: Rc::new(move |asks: Vec<Ask>, lane, stop| {
+                let (paths, wants) = asks.into_iter().map(|ask| (ask.path, ask.want)).unzip();
                 calls.borrow_mut().push(Call {
-                    paths: asks.into_iter().map(|ask| ask.path).collect(),
+                    paths,
+                    wants,
                     lane,
                     stop,
                 });
@@ -69,6 +73,11 @@ impl Fake {
 
     fn send(&self, call: usize, path: &str, part: Part) {
         testing::send_answer(&self.senders, call, path, part);
+    }
+
+    /// Ends the run of `call`. What was sent is still taken in, and nothing more comes.
+    fn end(&self, call: usize) {
+        self.senders.borrow()[call].close();
     }
 }
 
@@ -432,22 +441,18 @@ fn a_file_the_internet_marked_has_unblock_and_one_with_no_answer_hasnt(cx: &mut 
     );
 }
 
-fn blocked_ctx() -> ItemCtx {
-    let mut c = ctx();
-    c.probed = Some(glint_model::aware::Probed {
-        origin: Some(Origin {
-            host: "example.org".into(),
-            blocked: true,
-        }),
-        ..Default::default()
-    });
-    c
+/// The menu's facts with `names` (in the test folder) known to be marked as downloaded from the internet.
+fn blocked_ctx(names: &[&str]) -> ItemCtx {
+    ItemCtx {
+        blocked: names.iter().map(|name| text(name).path).collect(),
+        ..ctx()
+    }
 }
 
 #[test]
 fn unblock_comes_right_after_run_as_administrator_and_only_for_a_blocked_file_that_can_change() {
     let _guard = english();
-    let menu = item_menu(&[text("setup.exe")], &blocked_ctx());
+    let menu = item_menu(&[text("setup.exe")], &blocked_ctx(&["setup.exe"]));
     let all = labels(&menu);
     let admin = all
         .iter()
@@ -455,15 +460,211 @@ fn unblock_comes_right_after_run_as_administrator_and_only_for_a_blocked_file_th
         .expect("the administrator row");
     assert_eq!(all[admin + 1], "Unblock");
     assert!(find(&item_menu(&[text("setup.exe")], &ctx()), "Unblock").is_none());
-    let mut c = blocked_ctx();
+    let mut c = blocked_ctx(&["setup.exe"]);
     c.archive = Some(an_archive());
     let inside = with_attrs(text("setup.exe"), attr::IN_ARCHIVE);
     assert!(
         find(&item_menu(&[inside], &c), "Unblock").is_none(),
         "nothing changes inside an archive"
     );
-    let two = item_menu(&[text("a.exe"), text("b.exe")], &blocked_ctx());
-    assert!(find(&two, "Unblock").is_none(), "one file at a time");
+}
+
+#[test]
+fn unblock_takes_every_chosen_file_known_to_be_marked_and_nothing_else() {
+    let _guard = english();
+    let chosen = [text("a.exe"), text("notes.txt"), text("b.pdf")];
+    // The label and command of each Unblock row, whatever its count.
+    let unblock = |nodes: &[Node]| {
+        let rows: Vec<(String, Run)> = nodes
+            .iter()
+            .filter_map(|node| match node {
+                Node::Item(e) if e.label.starts_with("Unblock") => Some((e.label.to_string(), e.run.clone())),
+                _ => None,
+            })
+            .collect();
+        assert!(rows.len() <= 1, "one Unblock row: {:?}", labels(nodes));
+        rows.into_iter().next()
+    };
+    let paths = |names: &[&str]| -> Vec<String> { names.iter().map(|name| text(name).path).collect() };
+    // Two of the three are marked, so one row takes off both marks and only theirs.
+    let two = item_menu(&chosen, &blocked_ctx(&["a.exe", "b.pdf"]));
+    assert_eq!(
+        unblock(&two),
+        Some((
+            "Unblock 2 files".into(),
+            Run::Ask(MenuEvent::Unblock {
+                paths: paths(&["a.exe", "b.pdf"])
+            })
+        ))
+    );
+    // One of them is.
+    let one = item_menu(&chosen, &blocked_ctx(&["notes.txt"]));
+    assert_eq!(
+        unblock(&one),
+        Some((
+            "Unblock".into(),
+            Run::Ask(MenuEvent::Unblock {
+                paths: paths(&["notes.txt"])
+            })
+        ))
+    );
+    // None is known to be, or the only one known is a folder, which Windows doesn't mark.
+    assert_eq!(unblock(&item_menu(&chosen, &ctx())), None);
+    let with_folder = [folder("C:\\x", "docs"), text("notes.txt")];
+    assert_eq!(unblock(&item_menu(&with_folder, &blocked_ctx(&["docs"]))), None);
+}
+
+#[gpui_kit::test]
+fn a_selections_menu_unblocks_the_files_known_to_be_marked(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    let marked = |blocked| {
+        Part::Origin(Origin {
+            host: "github.com".into(),
+            blocked,
+        })
+    };
+    let entries = [
+        file("C:\\x", "alpha.txt", 100, 0),
+        file("C:\\x", "beta.md", 3000, 0),
+        file("C:\\x", "pack.zip", 5000, 0),
+    ];
+    rig.ui.visual.update(|_, cx| {
+        aware::shared(cx).update(cx, |aware, cx| aware.look_ahead(&entries, cx));
+    });
+    let call = rig.fake.calls.borrow().len() - 1;
+    rig.fake.send(call, ALPHA, marked(true));
+    rig.fake.send(call, PACK, marked(true));
+    rig.fake.send(call, BETA, marked(false));
+    rig.ui.frame();
+    rig.ui.select(&[ALPHA, BETA, PACK]);
+    rig.ui.open_menu(Some(ALPHA), Some(at(100., 10.)), false);
+    let nodes = rig.ui.nodes();
+    let unblock = find(&nodes, "Unblock 2 files").unwrap_or_else(|| panic!("{:?}", labels(&nodes)));
+    assert_eq!(
+        unblock.run,
+        Run::Ask(MenuEvent::Unblock {
+            paths: vec![ALPHA.into(), PACK.into()]
+        })
+    );
+}
+
+#[gpui_kit::test]
+fn a_selections_menu_asks_about_its_files_at_once_and_waits_for_their_marks(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    let marked = Part::Origin(Origin {
+        host: "github.com".into(),
+        blocked: true,
+    });
+    rig.ui.select(&[ALPHA, BETA, PACK]);
+    // No answer comes before the wait is over, so the menu opens with no mark known.
+    rig.ui.open_menu(Some(ALPHA), Some(at(100., 10.)), false);
+    let unblocks = |nodes: &[Node]| labels(nodes).iter().any(|label| label.starts_with("Unblock"));
+    assert!(!unblocks(&rig.ui.nodes()), "{:?}", labels(&rig.ui.nodes()));
+    rig.ui.press("escape");
+    // The next menu asks again, since closing the last one ended its run, and opens once the run has answered.
+    let call = rig.fake.calls.borrow().len();
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+        });
+    });
+    rig.ui.frame();
+    assert!(!rig.ui.is_open(), "the menu waits for the marks");
+    {
+        let calls = rig.fake.calls.borrow();
+        assert_eq!(calls.len(), call + 1, "one run asks about the three");
+        assert_eq!(calls[call].lane, Lane::Now);
+        let mut asked = calls[call].paths.clone();
+        asked.sort();
+        assert_eq!(asked, [ALPHA, BETA, PACK]);
+        // Only their marks: a menu for several items says nothing else found out about them.
+        assert!(calls[call].wants.iter().all(|&want| want == Want::of(Kind::Origin)));
+    }
+    rig.fake.send(call, ALPHA, marked.clone());
+    rig.fake.send(call, PACK, marked);
+    rig.fake.end(call);
+    rig.ui.frame();
+    assert!(rig.ui.is_open(), "the run ended before the wait did");
+    let nodes = rig.ui.nodes();
+    let unblock = find(&nodes, "Unblock 2 files").unwrap_or_else(|| panic!("{:?}", labels(&nodes)));
+    assert_eq!(
+        unblock.run,
+        Run::Ask(MenuEvent::Unblock {
+            paths: vec![ALPHA.into(), PACK.into()]
+        })
+    );
+}
+
+#[gpui_kit::test]
+fn a_selections_menu_opens_once_its_marks_are_in_while_a_quiet_look_goes_on(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    let entries = [
+        file("C:\\x", "alpha.txt", 100, 0),
+        file("C:\\x", "beta.md", 3000, 0),
+        file("C:\\x", "pack.zip", 5000, 0),
+    ];
+    // The selection is still being found out quietly when the menu is asked for.
+    rig.ui.visual.update(|_, cx| {
+        aware::shared(cx).update(cx, |aware, cx| aware.look_ahead(&entries, cx));
+    });
+    let quiet = rig.fake.calls.borrow().len() - 1;
+    rig.ui.select(&[ALPHA, BETA, PACK]);
+    let call = rig.fake.calls.borrow().len();
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+        });
+    });
+    rig.ui.frame();
+    assert!(!rig.ui.is_open(), "the menu waits for the marks");
+    // None of them is marked: the run for now says so by ending, and the menu opens without waiting out the
+    // quiet look.
+    rig.fake.end(call);
+    rig.ui.frame();
+    assert!(rig.ui.is_open());
+    assert!(
+        !rig.fake.calls.borrow()[quiet].stop.load(Ordering::SeqCst),
+        "the quiet look goes on"
+    );
+}
+
+#[gpui_kit::test]
+fn a_selection_too_big_to_be_probed_offers_no_unblock(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\many");
+    let first = file("C:\\many", "f0.txt", 1, 0);
+    rig.ui.visual.update(|_, cx| {
+        aware::shared(cx).update(cx, |aware, cx| aware.look_ahead(std::slice::from_ref(&first), cx));
+    });
+    let call = rig.fake.calls.borrow().len() - 1;
+    let origin = Origin {
+        host: "github.com".into(),
+        blocked: true,
+    };
+    rig.fake.send(call, &first.path, Part::Origin(origin));
+    rig.ui.frame();
+    let paths: Vec<String> = (0..201).map(|i| format!("C:\\many\\f{i}.txt")).collect();
+    let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+    // With as many items as are probed, the file whose mark is known can be unblocked.
+    rig.ui.select(&paths[..aware::MOST_TO_LOOK_AT]);
+    rig.ui.open_menu(Some(paths[0]), Some(at(100., 10.)), false);
+    let nodes = rig.ui.nodes();
+    assert!(find(&nodes, "Unblock").is_some(), "{:?}", labels(&nodes));
+    rig.ui.press("escape");
+    // With one more, the selection isn't probed and no mark counts as known.
+    rig.ui.select(&paths);
+    rig.ui.open_menu(Some(paths[0]), Some(at(100., 10.)), false);
+    let nodes = rig.ui.nodes();
+    assert!(
+        !labels(&nodes).iter().any(|label| label.starts_with("Unblock")),
+        "{:?}",
+        labels(&nodes)
+    );
 }
 
 #[test]

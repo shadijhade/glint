@@ -55,6 +55,9 @@ pub struct ItemCtx {
     pub data: MenuData,
     /// What was found out about the one target: decides the rows that depend on it.
     pub probed: Option<glint_model::aware::Probed>,
+    /// The targets Windows is known to have marked as downloaded from the internet. A file whose mark isn't known
+    /// yet isn't in it.
+    pub blocked: Vec<String>,
 }
 
 /// What the menu's parts share: the items and what was worked out about them.
@@ -70,6 +73,8 @@ struct Facts<'a> {
     why_fixed: Option<SharedString>,
     why_no_other: Option<SharedString>,
     rotatable: Vec<&'a FileEntry>,
+    /// The files whose "downloaded from the internet" mark can be taken off.
+    blocked: Vec<&'a FileEntry>,
     /// Set when every item is a cloud-synced file on this device.
     cloud: Option<Cloud>,
     pair: Option<(&'a FileEntry, &'a FileEntry)>,
@@ -118,6 +123,15 @@ impl<'a> Facts<'a> {
         } else {
             targets.iter().filter(|e| can_rotate(e)).collect()
         };
+        // Windows marks downloaded files, not folders, and inside an archive or a closed folder the mark stays.
+        let blocked: Vec<&FileEntry> = if fixed {
+            Vec::new()
+        } else {
+            targets
+                .iter()
+                .filter(|e| !e.dir && c.blocked.contains(&e.path))
+                .collect()
+        };
         // OneDrive and other cloud-synced items: always kept on this device (or not), or freed up.
         let cloud = (!fixed && targets.iter().all(|e| on_disk(e) && is_cloud_file(e))).then(|| Cloud {
             kept: targets.iter().all(|e| e.attrs & attr::PINNED != 0),
@@ -159,6 +173,7 @@ impl<'a> Facts<'a> {
             why_fixed,
             why_no_other,
             rotatable,
+            blocked,
             cloud,
             pair,
             other_chosen,
@@ -182,15 +197,6 @@ impl<'a> Facts<'a> {
     /// The one item is pinned to the sidebar.
     fn pinned(&self) -> bool {
         self.one.is_some_and(|e| self.c.pinned.iter().any(|p| p == &e.path))
-    }
-
-    /// Windows marked the one item as downloaded from the internet.
-    fn blocked(&self) -> bool {
-        self.c
-            .probed
-            .as_ref()
-            .and_then(|p| p.origin.as_ref())
-            .is_some_and(|o| o.blocked)
     }
 }
 
@@ -589,10 +595,10 @@ impl Facts<'_> {
             fixed,
             closed,
             ref archived,
+            ref blocked,
             cloud,
             ..
         } = *self;
-        let blocked = self.blocked();
         // Programs, scripts and installers: Windows asks for administrator approval.
         let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
         let program_rows: Vec<Option<Node>> = vec![
@@ -604,16 +610,19 @@ impl Facts<'_> {
                 )
                 .node()
             }),
-            // Windows marked it as downloaded from the internet: one press takes the mark off.
-            one.filter(|e| blocked && !e.dir && !fixed).map(|e| {
-                Entry::ask(
-                    t!("Unblock"),
+            // Unblock takes the downloaded-from-the-internet mark off every file listed.
+            when(!blocked.is_empty(), || {
+                entry_node(Entry::ask(
+                    if blocked.len() > 1 {
+                        t!("Unblock {n} files", n = blocked.len())
+                    } else {
+                        t!("Unblock")
+                    },
                     IconName::LockOpen,
                     MenuEvent::Unblock {
-                        paths: vec![e.path.clone()],
+                        paths: blocked.iter().map(|e| e.path.clone()).collect(),
                     },
-                )
-                .node()
+                ))
             }),
         ];
         if program_rows.iter().any(Option::is_some) {

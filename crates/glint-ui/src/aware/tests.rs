@@ -274,6 +274,47 @@ fn a_quiet_run_that_is_about_other_files_too_goes_on_when_one_of_them_is_taken_o
 }
 
 #[gpui_kit::test]
+fn a_look_for_one_kind_takes_only_that_over_and_answers_it_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &empty_disk(), "C:\\x");
+    let chosen = [a_file("setup.exe"), a_file("notes.txt")];
+    look_ahead(cx, &world, &chosen);
+    assert!(
+        world
+            .aware
+            .update(cx, |aware, cx| aware.look_now_for(&chosen, Kind::Origin, cx))
+    );
+    {
+        let calls = fake.calls.borrow();
+        assert_eq!(calls[1].lane, Lane::Now);
+        assert!(calls[1].wants.iter().all(|&want| want == Want::of(Kind::Origin)));
+    }
+    assert!(!fake.stopped(0), "the quiet run goes on with everything else");
+    let said = |cx: &mut TestAppContext, entry: &FileEntry| {
+        world.aware.read_with(cx, |aware, _| {
+            (aware.answered_about(entry, Kind::Origin), aware.answered(entry))
+        })
+    };
+    let marked = Part::Origin(Origin {
+        host: "example.com".into(),
+        blocked: true,
+    });
+    fake.send(1, "C:\\x\\setup.exe", marked);
+    cx.run_until_parked();
+    assert_eq!(
+        said(cx, &chosen[0]),
+        (true, false),
+        "its mark is in; the rest is still being found out"
+    );
+    assert_eq!(said(cx, &chosen[1]), (false, false), "its mark may still come");
+    // The other file has no mark: the run for now says so by ending, whatever the quiet run is still doing.
+    fake.senders.borrow()[1].close();
+    cx.run_until_parked();
+    assert_eq!(said(cx, &chosen[1]), (true, false));
+}
+
+#[gpui_kit::test]
 fn a_quiet_look_that_has_finished_leaves_a_look_for_now_nothing_to_ask(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Fake::new();

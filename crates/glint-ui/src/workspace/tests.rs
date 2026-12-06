@@ -1,6 +1,7 @@
 //! Tests of the main window.
 
 use super::chrome::dragged_preview_width;
+use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
 use crate::components::hop;
@@ -518,6 +519,28 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
 fn a_dragged_preview_width_is_saved_but_never_under_the_least() {
     assert_eq!(dragged_preview_width(480.), 480.);
     assert_eq!(dragged_preview_width(100.), f64::from(preview::MIN_WIDTH));
+}
+
+#[test]
+fn an_unblock_that_failed_says_on_which_files() {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let denied = || "Access is denied.".to_string();
+    let words = |title: &'static str| Some((SharedString::from(title), denied()));
+    assert_eq!(unblock_failure(&[]), None);
+    assert_eq!(
+        unblock_failure(&[(r"C:\Downloads\setup.zip", denied())]),
+        words("Couldn't unblock “setup.zip”")
+    );
+    let both = [
+        (r"C:\Downloads\a.pdf", denied()),
+        (r"C:\Downloads\b.pdf", "The disk is full.".to_string()),
+    ];
+    assert_eq!(
+        unblock_failure(&both),
+        words("Couldn't unblock 2 files"),
+        "the first reason"
+    );
 }
 
 #[gpui_kit::test]

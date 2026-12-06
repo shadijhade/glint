@@ -1959,6 +1959,7 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} file"
 msgstr "{n} 个文件"
 
@@ -1972,6 +1973,7 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} files"
 msgstr "{n} 个文件"
 
@@ -3459,6 +3461,10 @@ msgstr "复制其中的文本"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
 msgstr "以管理员身份运行"
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Unblock {n} files"
+msgstr "解除阻止 {n} 个文件"
 
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/shell.rs
@@ -10300,10 +10306,6 @@ msgid ""
 msgstr "彻底删除回收站中的所有内容？此后无法恢复。"
 
 #: crates/glint-ui/src/workspace/commands.rs
-msgid "Couldn't unblock it"
-msgstr "无法解除阻止"
-
-#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "已解除阻止"
 
@@ -10342,6 +10344,17 @@ msgstr "打开 {count} 个文件？"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "打开 {count}"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock “{name}”"
+msgstr "无法解除阻止“{name}”"
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock {n}"
+msgstr "无法解除阻止 {n}"
+
+#~ msgid "Couldn't unblock it"
+#~ msgstr "无法解除阻止"
 
 #~ msgid "YYYY-MM-DD"
 #~ msgstr "YYYY-MM-DD"
@@ -12023,9 +12036,6 @@ msgstr "打开 {count}"
 
 #~ msgid "Deleted the stream “:{stream}”"
 #~ msgstr "已删除流“:{stream}”"
-
-#~ msgid "Couldn't unblock “{name}”"
-#~ msgstr "无法解除阻止“{name}”"
 
 #~ msgid "Couldn't delete the stream"
 #~ msgstr "无法删除流"

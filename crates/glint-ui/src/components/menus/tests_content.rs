@@ -5,7 +5,7 @@ use super::tests::{an_archive, ctx, english, find, labels, submenu, text, with_a
 use super::tests_keys::{keys, top_rows};
 use super::*;
 use crate::explorer::fake::folder;
-use glint_model::aware::{Origin, Probed};
+use glint_model::aware::Probed;
 use glint_model::entries::attr;
 
 /// The rows a menu has at its top level (not the strip's buttons, headings or lines).
@@ -136,18 +136,13 @@ fn a_program_has_its_own_section_and_a_download_can_be_unblocked() {
     assert!(labels(&exe).contains(&"# Program".to_string()));
     assert!(find(&exe, "Run as administrator").is_some());
     // Windows marked a file as downloaded: it can be unblocked.
-    let mut c = ctx();
-    c.probed = Some(Probed {
-        origin: Some(Origin {
-            host: "example.com".into(),
-            blocked: true,
-        }),
-        ..Probed::default()
-    });
-    let doc = item_menu(&[text("report.docx")], &c);
-    assert!(find(&doc, "Unblock").is_some());
-    let picture = item_menu(&[text("a.jpg")], &c);
-    assert!(find(&picture, "Unblock").is_some());
+    let (doc, picture) = (text("report.docx"), text("a.jpg"));
+    let c = ItemCtx {
+        blocked: vec![doc.path.clone(), picture.path.clone()],
+        ..ctx()
+    };
+    assert!(find(&item_menu(&[doc], &c), "Unblock").is_some());
+    assert!(find(&item_menu(&[picture], &c), "Unblock").is_some());
 }
 
 #[test]

@@ -1958,6 +1958,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} file"
 msgstr ""
 
@@ -1971,6 +1972,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} files"
 msgstr ""
 
@@ -3450,6 +3452,10 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Unblock {n} files"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
@@ -10272,10 +10278,6 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/workspace/commands.rs
-msgid "Couldn't unblock it"
-msgstr ""
-
-#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr ""
 
@@ -10313,4 +10315,12 @@ msgstr ""
 
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock “{name}”"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/commands.rs
+msgid "Couldn't unblock {n}"
 msgstr ""

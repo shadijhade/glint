@@ -149,6 +149,11 @@ pub fn try_shared(cx: &App) -> Option<Entity<Aware>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
 }
 
+/// `want` with nothing left in it but `only`, when there is an `only`.
+fn keep(want: Want, only: Option<Kind>) -> Want {
+    only.map_or(want, |kind| Want::default().set(kind, want.has(kind)))
+}
+
 impl Aware {
     /// The entity: it listens to the explorer's selection and the folder watcher, and watches the clipboard.
     /// Nothing here needs an explorer to exist.
@@ -180,14 +185,21 @@ impl Aware {
 
     /// The pointer rests on these, or they were just selected: finds out what isn't known about them, quietly.
     pub fn look_ahead(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) {
-        self.look(entries, Lane::Quiet, cx);
+        self.look(entries, Lane::Quiet, None, cx);
     }
 
     /// Something on screen shows these now: finds out what isn't known about them at once. What a quiet look
     /// (the pointer resting on the item) asked about them and hasn't had answered yet is asked again on the lane
     /// for now, where it goes first. Says whether anything is being asked for them now, so a menu knows to wait.
     pub fn look_now(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) -> bool {
-        self.look(entries, Lane::Now, cx)
+        self.look(entries, Lane::Now, None, cx)
+    }
+
+    /// [`look_now`](Self::look_now) for `kind` alone: a menu for several items says only that about them, and
+    /// two hundred of them chosen must not have their folders walked or their signatures read at once. The quiet
+    /// lane goes on with whatever else it was finding out about them.
+    pub fn look_now_for(&mut self, entries: &[FileEntry], kind: Kind, cx: &mut Context<Self>) -> bool {
+        self.look(entries, Lane::Now, Some(kind), cx)
     }
 
     /// Whether something asked about `entry` is still being found out (a look at it hasn't finished).
@@ -219,6 +231,16 @@ impl Aware {
     /// was asked has come in (a folder's inside, when it has finished counting), or the runs are over (what
     /// didn't come then can't be known). A menu waiting for the item opens as soon as this is true.
     pub fn answered(&self, entry: &FileEntry) -> bool {
+        self.answered_in(entry, None)
+    }
+
+    /// [`answered`](Self::answered) for `kind` alone: what a menu for several items waits for.
+    pub fn answered_about(&self, entry: &FileEntry, kind: Kind) -> bool {
+        self.answered_in(entry, Some(kind))
+    }
+
+    /// Whether what is asked about `entry` has come in, or can't, counting only `only` when there is one.
+    fn answered_in(&self, entry: &FileEntry, only: Option<Kind>) -> bool {
         if !self.settling(entry) {
             return true;
         }
@@ -227,6 +249,7 @@ impl Aware {
             .pending(Lane::Quiet, &entry.path)
             .and(self.pending(Lane::Now, &entry.path));
         asked.sums = SumsWant::default();
+        let asked = keep(asked, only);
         let counting = asked.has(Kind::Inside)
             && !self
                 .probed(entry)
@@ -303,6 +326,22 @@ impl Aware {
         })
     }
 
+    /// What the quiet run goes on with no longer counts what a run for now took over (`taken`, path by path) as
+    /// being found out there, so what waits for it (a menu) waits for that run alone.
+    fn hand_over(&mut self, taken: &[(&str, Want)]) {
+        let Some(quiet) = self.quiet.as_mut() else {
+            return;
+        };
+        for (path, overdue) in taken {
+            for (asked, want) in &mut quiet.asked {
+                if asked.eq_ignore_ascii_case(path) {
+                    *want = want.without(*overdue);
+                }
+            }
+        }
+        quiet.asked.retain(|(_, want)| !want.is_empty());
+    }
+
     /// Whether the run on `lane` is still going and was asked about one of `entries`.
     fn finding_out(&self, lane: Lane, entries: &[FileEntry]) -> bool {
         let run = match lane {
@@ -331,14 +370,17 @@ impl Aware {
         ))
     }
 
-    /// Asks about what isn't known of `entries` on `lane`; whether there was anything to ask.
-    fn look(&mut self, entries: &[FileEntry], lane: Lane, cx: &mut Context<Self>) -> bool {
+    /// Asks about what isn't known of `entries` on `lane`, only `only` when there is one; whether there was
+    /// anything to ask.
+    fn look(&mut self, entries: &[FileEntry], lane: Lane, only: Option<Kind>, cx: &mut Context<Self>) -> bool {
         let now = Instant::now();
         // What to ask is worked out before the last run of this lane is stopped, so a second look at what that
         // run is still finding out asks nothing; what it hadn't answered is let go of by the stop, and is asked
         // by the next look.
         let mut planned: Vec<(&FileEntry, Want)> = Vec::new();
         let mut promoted = false;
+        // What this look takes over from the quiet run, path by path.
+        let mut taken: Vec<(&str, Want)> = Vec::new();
         // Identical copies cost a question to the index service and a read of every candidate, so they are
         // looked for only when there is one item to say them about (a selected or hovered file), never for
         // each of a selection of two hundred.
@@ -372,11 +414,14 @@ impl Aware {
                     } else {
                         Want::default()
                     };
+                    let overdue = keep(overdue, only);
                     if !overdue.is_empty() {
                         promoted = true;
                         want = want.and(overdue);
+                        taken.push((entry.path.as_str(), overdue));
                     }
                 }
+                let want = keep(want, only);
                 if !want.is_empty() {
                     planned.push((entry, want));
                 }
@@ -390,10 +435,12 @@ impl Aware {
         }
         self.stop(lane);
         // The quiet run's unanswered parts are being asked on the other lane now; if it was about nothing else,
-        // it is ended, so a folder isn't walked twice.
-        if promoted && !hashing && self.quiet_is_only_about(entries) {
+        // it is ended, so a folder isn't walked twice. A look for one kind takes over only that kind, and the
+        // quiet run goes on with the rest.
+        if promoted && !hashing && only.is_none() && self.quiet_is_only_about(entries) {
             self.stop(Lane::Quiet);
         }
+        self.hand_over(&taken);
         let mut asks = Vec::new();
         for (entry, want) in planned {
             self.cache.asking(entry, want, now);
