@@ -16,7 +16,7 @@ use super::choose::{Body, View, choose, effective_view, views};
 use super::data::DataPreview;
 use super::details::{has_details, map_link, rows};
 use super::hex::HexPreview;
-use super::marks::{self, MarksBlock};
+use super::marks::MarksBlock;
 use super::more::{self, OpenMore};
 use super::pdf::PdfView;
 use super::picture::{PictureView, release_retired};
@@ -26,7 +26,8 @@ use super::sheet::SheetPreview;
 use super::shell::{PANE, QUICK_LOOK, ShellHost};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
-use crate::components::menus::Node;
+use crate::components::menus::{Node, on_disk};
+use crate::components::row_facts;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
@@ -168,7 +169,7 @@ impl EntryView {
                 .ok();
             })
         });
-        let marks = marks::applies(&entry)
+        let marks = row_facts::on_this_disk(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![entry.path.clone()], place.prefix(), window, cx)));
         let mut view = EntryView {
             entry,
@@ -382,7 +383,7 @@ impl EntryView {
     /// File X-Ray reads the file itself: not a folder, nothing in an archive or a closed folder or the bin.
     fn reads(&self) -> bool {
         let entry = &self.entry;
-        !entry.dir && !is_archived(entry) && !is_closed(entry) && !is_recycled(entry)
+        !entry.dir && on_disk(entry)
     }
 
     /// Whether File Explorer can be asked to show the item.

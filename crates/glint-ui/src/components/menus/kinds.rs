@@ -35,7 +35,7 @@ pub fn on_a_drive(path: &str) -> bool {
 
 /// There to be read: on disk, and not a cloud placeholder.
 fn readable(e: &FileEntry) -> bool {
-    !is_archived(e) && !is_closed(e) && !is_recycled(e) && !is_online_only(e)
+    on_disk(e) && !is_online_only(e)
 }
 
 /// A picture, there to be read.

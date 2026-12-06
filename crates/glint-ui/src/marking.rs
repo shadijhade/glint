@@ -13,20 +13,11 @@ use crate::{state, t};
 use glint_model::marks::{Change, Label, Marks, clip_marks, clip_text, label_of, shown};
 use glint_model::paths::base_name;
 
-/// The active tab's selection, in the order the rows show it (as `Workspace::selection`).
+/// The active tab's selection, in the order the rows show it.
 fn selection(cx: &App) -> Vec<String> {
-    let Some(explorer) = explorer::try_explorer(cx) else {
-        return Vec::new();
-    };
-    let explorer = explorer.read(cx);
-    let Some(tab) = explorer.active_tab() else {
-        return Vec::new();
-    };
-    tab.rows
-        .chosen(&tab.selection)
-        .into_iter()
-        .map(|entry| entry.path.clone())
-        .collect()
+    explorer::try_explorer(cx)
+        .map(|explorer| explorer.read(cx).selected_paths())
+        .unwrap_or_default()
 }
 
 /// The labels of this PC.

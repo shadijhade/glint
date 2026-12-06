@@ -905,16 +905,7 @@ impl Workspace {
 
     /// The active tab's selection, in the order the rows show it.
     pub(super) fn selection(cx: &App) -> Vec<String> {
-        let explorer = explorer::explorer(cx);
-        let explorer = explorer.read(cx);
-        let Some(tab) = explorer.active_tab() else {
-            return Vec::new();
-        };
-        tab.rows
-            .chosen(&tab.selection)
-            .into_iter()
-            .map(|entry| entry.path.clone())
-            .collect()
+        explorer::explorer(cx).read(cx).selected_paths()
     }
 
     /// What to select once the selection is deleted, as Explorer does: the row after it, or else before it.

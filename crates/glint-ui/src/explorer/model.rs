@@ -284,6 +284,11 @@ impl Explorer {
         self.tabs.get(&self.active_tab_id())
     }
 
+    /// The active tab's selected paths, in row order (none without a tab).
+    pub fn selected_paths(&self) -> Vec<String> {
+        self.active_tab().map(Tab::selected_paths).unwrap_or_default()
+    }
+
     /// The active pane's tab id.
     pub fn active_tab_id(&self) -> TabId {
         self.pane_tab_id(self.active_pane)

@@ -292,6 +292,15 @@ impl Tab {
         self.listing.as_ref().map_or(&[], |l| &l.entries[..])
     }
 
+    /// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
+    pub fn selected_paths(&self) -> Vec<String> {
+        self.rows
+            .chosen(&self.selection)
+            .into_iter()
+            .map(|e| e.path.clone())
+            .collect()
+    }
+
     /// The listing's entries, shared.
     pub fn shared_entries(&self) -> Option<Arc<[FileEntry]>> {
         self.listing.as_ref().map(|l| l.entries.clone())

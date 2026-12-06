@@ -352,11 +352,7 @@ impl StatusBar {
 
     /// The active tab's selected paths, in row order.
     fn selected_paths(&self, cx: &App) -> Vec<String> {
-        self.explorer
-            .read(cx)
-            .active_tab()
-            .map(summary::selected_paths)
-            .unwrap_or_default()
+        self.explorer.read(cx).selected_paths()
     }
 
     /// File X-Ray of the one selected file: what "File X-Ray" in its menu opens.

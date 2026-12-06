@@ -100,7 +100,7 @@ use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::Probed;
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use glint_model::entries::FileEntry;
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
 use open::give_back;
@@ -327,7 +327,7 @@ impl MenuHost {
         }
         ctx.probed.clone_from(&probed);
         // A marks file on this PC's disks offers to bring its marks in.
-        let movable = !chosen.iter().any(|e| is_archived(e) || is_closed(e) || is_recycled(e));
+        let movable = chosen.iter().all(kinds::on_disk);
         let extra: Vec<Node> = match (chosen, movable) {
             ([only], true) if !only.dir => item::import_marks_row(&only.path, &only.name).into_iter().collect(),
             _ => Vec::new(),

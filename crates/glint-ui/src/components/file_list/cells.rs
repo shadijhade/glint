@@ -3,6 +3,7 @@
 
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
+use crate::components::menus::on_disk;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
@@ -10,9 +11,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
-use glint_model::entries::{
-    CloudState, FileEntry, attr, cloud_state, is_archived, is_closed, is_hidden, is_locked, is_recycled,
-};
+use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_count, format_date_shared, format_full_date, format_size};
 use glint_model::groups::GroupHeader;
@@ -66,7 +65,7 @@ pub fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) -> Stri
 /// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
 /// closed, nor one in the Recycle Bin. The drag part uses it to answer a drop over a row.
 pub fn drop_path(entry: &FileEntry) -> Option<&str> {
-    (entry.dir && !is_archived(entry) && !is_closed(entry) && !is_recycled(entry)).then_some(entry.path.as_str())
+    (entry.dir && on_disk(entry)).then_some(entry.path.as_str())
 }
 
 /// Why an item in an archive can't be opened, for its lock mark.

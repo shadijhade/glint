@@ -1073,8 +1073,7 @@ pub fn closed_note() -> Node {
 pub fn shell_menu_fits(targets: &[FileEntry]) -> bool {
     let Some(first) = targets.first() else { return false };
     let folder = parent_path(&first.path);
-    !targets.iter().any(|t| is_archived(t) || is_closed(t) || is_recycled(t))
-        && targets.iter().all(|t| same_path(&parent_path(&t.path), &folder))
+    targets.iter().all(on_disk) && targets.iter().all(|t| same_path(&parent_path(&t.path), &folder))
 }
 
 /// A program or script Windows can run as administrator: `/\.(exe|bat|cmd|com|msc)$/i`.

@@ -170,7 +170,7 @@ pub struct Summary {
     pub shown: usize,
     /// Items the "Show hidden items" setting left out.
     pub hidden: usize,
-    /// Rows selected. Their paths are read when a button needs them ([`selected_paths`]): with everything in a big
+    /// Rows selected. Their paths are read when a button needs them ([`Tab::selected_paths`]): with everything in a big
     /// folder selected, copying them for every change was felt.
     pub selected: usize,
     /// Selected rows that are files, and their bytes.
@@ -299,15 +299,6 @@ fn selected_of(tab: &Tab) -> (usize, usize, u64) {
         .filter(|e| !e.dir)
         .fold((0, 0u64), |(files, bytes), e| (files + 1, bytes.saturating_add(e.size)));
     (chosen.len(), files, bytes)
-}
-
-/// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
-pub fn selected_paths(tab: &Tab) -> Vec<String> {
-    tab.rows
-        .chosen(&tab.selection)
-        .into_iter()
-        .map(|e| e.path.clone())
-        .collect()
 }
 
 /// The selection's counts last worked out, with the rows and the selection they are of (held, so the same lists
@@ -826,7 +817,7 @@ mod tests {
         let s = Summary::of(Some(&tab), 0);
         assert_eq!(s.selected, 1);
         assert_eq!(counts(&s), "3 items · 1 hidden · 1 selected · 200 B");
-        assert_eq!(selected_paths(&tab), ["C:\\a\\notes.md"]);
+        assert_eq!(tab.selected_paths(), ["C:\\a\\notes.md"]);
 
         select(&mut tab, &["C:\\a\\sub", "C:\\a\\file10.txt", "C:\\a\\nope.txt"]);
         let s = Summary::of(Some(&tab), 0);

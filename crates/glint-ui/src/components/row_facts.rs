@@ -118,7 +118,7 @@ pub fn has_details(entry: &FileEntry) -> bool {
 
 /// Whether the files behind `entry` can be asked for their tags: not an item inside an archive, not one in the
 /// Recycle Bin (its path is not where the file is).
-fn on_this_disk(entry: &FileEntry) -> bool {
+pub fn on_this_disk(entry: &FileEntry) -> bool {
     !is_archived(entry) && !is_recycled(entry)
 }
 

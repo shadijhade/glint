@@ -14,11 +14,11 @@ use super::more::{self, OpenMore};
 use super::sources::{Sources, sources};
 use super::states::{Waiting, big_icon};
 use crate::components::file_grid::thumbnail::Thumbnail;
-use crate::components::menus::Node;
+use crate::components::menus::{Node, on_disk};
 use crate::explorer;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::{
     Bounds, ClipboardItem, EntityId, Image, ImageFormat, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size,
     StyledImage as _, Task, anchored, canvas, deferred, fill, img, point, size,
@@ -281,7 +281,7 @@ impl PictureView {
     }
 
     fn local(&self) -> bool {
-        !is_archived(&self.entry) && !is_recycled(&self.entry) && !is_closed(&self.entry)
+        on_disk(&self.entry)
     }
 
     fn rotatable(&self) -> bool {

@@ -17,12 +17,13 @@ use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
+use crate::components::menus::on_disk;
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
@@ -160,7 +161,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 if many.deck.len() < DECK {
                     many.deck.push(entry.clone());
                 }
-                many.writable &= !(is_archived(entry) || is_recycled(entry) || is_closed(entry));
+                many.writable &= on_disk(entry);
                 // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
                 // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.
                 if many.count <= MARKS_FOR {
@@ -622,11 +623,7 @@ impl PreviewPane {
                         .label(t!("Rename"))
                         .accessibility_label(t!("Rename"))
                         .on_click(move |_, window, cx| {
-                            let paths = rename_explorer
-                                .read(cx)
-                                .active_tab()
-                                .map(crate::components::status_bar::summary::selected_paths)
-                                .unwrap_or_default();
+                            let paths = rename_explorer.read(cx).selected_paths();
                             if !paths.is_empty() {
                                 batch_rename::open(window, cx, &paths);
                             }
@@ -640,11 +637,7 @@ impl PreviewPane {
                         .label(t!("Zip"))
                         .accessibility_label(t!("Zip"))
                         .on_click(move |_, window, cx| {
-                            let paths = zip_explorer
-                                .read(cx)
-                                .active_tab()
-                                .map(crate::components::status_bar::summary::selected_paths)
-                                .unwrap_or_default();
+                            let paths = zip_explorer.read(cx).selected_paths();
                             if !paths.is_empty() {
                                 zip(window, cx, paths);
                             }
