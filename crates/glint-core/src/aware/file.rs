@@ -567,11 +567,28 @@ startxref
     }
 
     #[test]
-    fn a_kind_of_file_no_app_opens_has_no_app_and_one_windows_opens_has_one() {
+    fn a_kind_of_file_no_app_opens_has_no_app_and_none_is_named_after_the_app_picker() {
         assert_eq!(friendly_name("glint-no-app-opens-this"), None);
-        // Not .txt: a machine may leave text to the app picker (GitHub's Windows runners do). A console (.msc)
-        // opens in the Management Console on every Windows, and isn't a default app anyone chooses.
-        assert!(friendly_name("msc").is_some(), "the Management Console opens consoles");
+        // Which kinds have an app differs by machine (GitHub's Windows runners have none for text or consoles), so
+        // these are only checked never to be named after the picker, which is what Windows names for a kind no app
+        // opens.
+        let picker = associated(
+            &windows::core::HSTRING::from(".glint-no-app-opens-this"),
+            windows::Win32::UI::Shell::ASSOCSTR_FRIENDLYAPPNAME,
+        );
+        for ext in ["txt", "msc"] {
+            let name = friendly_name(ext);
+            assert!(
+                name.is_none() || name != picker,
+                "{ext} is named after the app picker: {name:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a machine where an app opens text; GitHub's Windows runners have none"]
+    fn a_kind_of_file_an_app_opens_is_named_after_it() {
+        assert!(friendly_name("txt").is_some(), "Notepad opens text");
     }
 
     #[test]
