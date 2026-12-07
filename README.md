@@ -64,7 +64,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.21.0** (coming soon) makes the right-click menu tell you more, fixes sorting by when a photo was taken, and makes instant search sturdier.
+**0.21.0** (December 7, 2026) makes the right-click menu tell you more, fixes sorting by when a photo was taken, and makes instant search sturdier.
 
 -   **Unblock downloaded files.** Windows doesn't preview files from the internet, so the preview has an **Unblock** button, and the menu unblocks many files at once.
 -   **Open says where:** *Open in Notepad*.
