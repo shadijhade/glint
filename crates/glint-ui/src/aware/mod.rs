@@ -284,8 +284,9 @@ impl Aware {
         self.pulses.changing(folder, Instant::now())
     }
 
-    /// Ends the run on `lane`. What it hadn't answered may be asked again, unless it had finished by itself
-    /// (then what it didn't answer can't be known, and stays unasked-about).
+    /// Ends the run on `lane`. What it hadn't answered may be asked again ([`model::Cache::unasked`]), unless it
+    /// had finished by itself: then what it didn't answer can't be known, and isn't asked again, but for a
+    /// folder's inside and a file's app, which come round once their last ask is old.
     fn stop(&mut self, lane: Lane) {
         let run = match lane {
             Lane::Quiet => self.quiet.take(),

@@ -683,6 +683,45 @@ fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
 }
 
 #[test]
+fn what_a_stopped_look_never_answered_is_asked_again_at_once() {
+    let mut cache = Cache::default();
+    let docs = folder("C:\\x", "docs");
+    let notes = file("C:\\x", "notes.txt", 100, 0);
+    let start = Instant::now();
+    let soon = start + Duration::from_secs(5);
+    for entry in [&docs, &notes] {
+        let want = cache.plan(entry, start, SumsWant::default());
+        cache.asking(entry, want, start);
+        // The look is stopped before anything about it came in.
+        cache.unasked(&entry.path, want);
+    }
+    assert!(cache.plan(&docs, soon, SumsWant::default()).has(Kind::Inside));
+    assert!(cache.plan(&notes, soon, SumsWant::default()).has(Kind::OpensWith));
+    // A folder counted before is not: its last count shows until it is due again.
+    let want = cache.plan(&docs, soon, SumsWant::default());
+    cache.asking(&docs, want, soon);
+    let counted = glint_model::aware::Inside {
+        files: 3,
+        folders: 0,
+        bytes: 300,
+        junk: 0,
+        done: true,
+        from_index: false,
+    };
+    assert!(cache.take("C:\\x\\docs", Part::Inside(counted)));
+    let later = soon + INSIDE_FRESH;
+    let again = cache.plan(&docs, later, SumsWant::default());
+    assert!(again.has(Kind::Inside));
+    cache.asking(&docs, again, later);
+    cache.unasked(&docs.path, again);
+    assert!(
+        !cache
+            .plan(&docs, later + Duration::from_secs(5), SumsWant::default())
+            .has(Kind::Inside)
+    );
+}
+
+#[test]
 fn a_files_app_is_asked_again_once_its_answer_is_old_or_every_app_is_forgotten() {
     let mut cache = Cache::default();
     let notes = file("C:\\x", "notes.txt", 100, 0);

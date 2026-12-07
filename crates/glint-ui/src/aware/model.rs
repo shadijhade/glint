@@ -16,7 +16,7 @@ const LET_GO: usize = 64;
 /// A folder's inside is asked again once its last ask is older than this. Its last count shows meanwhile, until
 /// the new one is done or has outgrown it ([`Probed::take`]).
 pub(super) const INSIDE_FRESH: Duration = Duration::from_secs(30);
-/// The app a file opens in is asked again when its answer is older than this, so a default app changed in
+/// The app a file opens in is asked again once its last ask is older than this, so a default app changed in
 /// Windows' settings is named within a minute (the old name is shown meanwhile).
 pub(super) const OPENS_WITH_FRESH: Duration = Duration::from_secs(60);
 
@@ -110,11 +110,19 @@ impl Cache {
         }
     }
 
-    /// A run that asked for `want` about `path` was stopped: what it didn't answer may be asked again.
+    /// A run that asked for `want` about `path` was stopped: what it didn't answer may be asked again. A folder's
+    /// inside and a file's app otherwise come round only once their last ask is old; with nothing at all known
+    /// about them (not even a count that isn't done), they too may be asked again at once.
     pub(super) fn unasked(&mut self, path: &str, want: Want) {
         if let Some(kept) = self.kept.get_mut(&key(path)) {
             let unanswered = want.minus(&kept.probed);
             kept.asked = kept.asked.without(unanswered);
+            if unanswered.has(Kind::Inside) {
+                kept.inside_at = None;
+            }
+            if unanswered.has(Kind::OpensWith) {
+                kept.opens_with_at = None;
+            }
         }
     }
 
