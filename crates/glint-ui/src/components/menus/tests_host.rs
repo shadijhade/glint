@@ -1186,3 +1186,166 @@ fn no_right_click_menu_is_taller_than_the_cap(cx: &mut TestAppContext) {
         .update(|window, _| window.find_all_by_role(Role::Menu)[0].bounds().size.height);
     assert!(height <= px(526.), "{height:?}");
 }
+
+/// A folder whose row in `C:\` and own menu share what Aware finds out.
+const WORK: &str = "C:\\work";
+/// `C:\work`'s date as its row in `C:\` says it.
+const WORK_DATE: i64 = 1_764_000_000_000;
+
+/// The host's disk with `C:\work` listed in `C:\`, its row there dated `date`.
+fn work_disk(date: i64) -> FakeDisk {
+    let disk = host_disk();
+    disk.set_drives(vec![drive("C:\\")]);
+    disk.folder(
+        "C:\\",
+        vec![FileEntry {
+            modified: date,
+            ..folder("C:\\", "work")
+        }],
+    );
+    disk.folder(WORK, vec![file(WORK, "notes.txt", 10, 0)]);
+    disk
+}
+
+/// What Aware found inside a folder: `mb` megabytes, counted to the end.
+fn counted(mb: u64) -> Part {
+    Part::Inside(glint_model::aware::Inside {
+        files: 1,
+        folders: 0,
+        bytes: mb * 1024 * 1024,
+        junk: 0,
+        done: true,
+        from_index: false,
+    })
+}
+
+/// Right-clicks `C:\work`'s row in `C:\`, where the tab is: its count comes in, `mb` megabytes, the menu says it,
+/// and the menu is closed.
+fn count_works_row(rig: &mut Rig, mb: u64) {
+    rig.ui.select(&[WORK]);
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(WORK), Some(at(100., 10.)), false, window, cx);
+        });
+    });
+    rig.ui.frame();
+    let call = rig.fake.call_of(WORK);
+    rig.fake.send(call, WORK, counted(mb));
+    rig.ui.frame();
+    assert!(
+        rig.head().line.contains(&format!("{mb}.0 MB")),
+        "the row's menu says the count: {:?}",
+        rig.head().line
+    );
+    rig.ui.visual.update(|_, cx| menus.update(cx, MenuHost::close));
+    rig.ui.frame();
+}
+
+/// Opens `path` in the tab, as a double-click on its row does.
+fn go_to(rig: &mut Rig, path: &str) {
+    let explorer = rig.ui.explorer.clone();
+    rig.ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
+    });
+    rig.ui.frame();
+}
+
+/// Asks for the folder's own menu as a right-click on the empty part of the list does, and runs what is ready,
+/// without the breath going by.
+fn right_click_background(rig: &mut Rig) {
+    let menus = rig.ui.menus.clone();
+    rig.ui.visual.update(|window, cx| {
+        menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
+    });
+    rig.ui.frame();
+}
+
+#[gpui_kit::test]
+fn a_folders_row_and_its_own_menu_share_one_count(cx: &mut TestAppContext) {
+    let _guard = english();
+    let disk = work_disk(WORK_DATE);
+    let mut rig = rig_on(cx, &disk, "C:\\");
+    count_works_row(&mut rig, 5);
+    go_to(&mut rig, WORK);
+    let asked = rig.fake.calls.borrow().len();
+    right_click_background(&mut rig);
+    assert!(
+        rig.ui.is_open(),
+        "nothing is left to find out, so the menu doesn't wait out the breath"
+    );
+    assert_eq!(rig.fake.calls.borrow().len(), asked, "the folder isn't counted again");
+    assert!(
+        rig.head().line.contains("5.0 MB"),
+        "the row's count is in the folder's own head: {:?}",
+        rig.head().line
+    );
+}
+
+#[gpui_kit::test]
+fn a_folder_that_changed_since_its_row_was_counted_is_counted_again_for_its_own_menu(cx: &mut TestAppContext) {
+    let _guard = english();
+    let disk = work_disk(WORK_DATE);
+    let mut rig = rig_on(cx, &disk, "C:\\");
+    count_works_row(&mut rig, 5);
+    go_to(&mut rig, WORK);
+    // A file pasted into the folder moves its date.
+    disk.folder(
+        "C:\\",
+        vec![FileEntry {
+            modified: WORK_DATE + 60_000,
+            ..folder("C:\\", "work")
+        }],
+    );
+    let asked = rig.fake.calls.borrow().len();
+    right_click_background(&mut rig);
+    assert!(!rig.ui.is_open(), "it waits for the new count");
+    assert_eq!(rig.fake.calls.borrow().len(), asked + 1, "the folder is counted again");
+    let call = asked;
+    assert_eq!(rig.fake.calls.borrow()[call].paths, [WORK]);
+    assert_eq!(rig.fake.calls.borrow()[call].lane, Lane::Now);
+    // The breath ends before the new count does: the count from before the change isn't said.
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+    rig.ui.frame();
+    assert!(rig.ui.is_open());
+    assert!(!rig.head().line.contains("MB"), "{:?}", rig.head().line);
+    rig.fake.send(call, WORK, counted(7));
+    rig.ui.frame();
+    assert!(rig.head().line.contains("7.0 MB"), "{:?}", rig.head().line);
+}
+
+#[gpui_kit::test]
+fn a_folders_date_read_after_the_breath_still_brings_its_rows_count_into_the_head(cx: &mut TestAppContext) {
+    let _guard = english();
+    let disk = work_disk(WORK_DATE);
+    let mut rig = rig_on(cx, &disk, "C:\\");
+    count_works_row(&mut rig, 5);
+    go_to(&mut rig, WORK);
+    // The folder's date is slow to read, as on a disk that is waking up.
+    let read = disk.hold_row(WORK);
+    let asked = rig.fake.calls.borrow().len();
+    right_click_background(&mut rig);
+    assert!(!rig.ui.is_open(), "it waits a breath for the date");
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+    rig.ui.frame();
+    assert!(rig.ui.is_open(), "the breath is over");
+    assert!(
+        !rig.head().line.contains("MB"),
+        "nothing is known before the date: {:?}",
+        rig.head().line
+    );
+    drop(read);
+    rig.ui.frame();
+    assert!(
+        rig.head().line.contains("5.0 MB"),
+        "the row's count comes in with the date: {:?}",
+        rig.head().line
+    );
+    assert_eq!(rig.fake.calls.borrow().len(), asked, "and nothing is asked again");
+}

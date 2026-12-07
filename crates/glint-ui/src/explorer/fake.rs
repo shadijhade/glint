@@ -85,6 +85,8 @@ struct State {
     folders: HashMap<String, Folder>,
     /// Listings held back until released: path (lower case) to the gate's receiver.
     gates: HashMap<String, async_channel::Receiver<()>>,
+    /// Reads of a path as a row (`entries_of`) held back the same way.
+    row_gates: HashMap<String, async_channel::Receiver<()>>,
     drives: Vec<Drive>,
     known: Vec<KnownFolder>,
     resolves: HashMap<String, Resolved>,
@@ -375,6 +377,13 @@ impl FakeDisk {
     pub fn hold(&self, path: &str) -> async_channel::Sender<()> {
         let (gate, wait) = async_channel::bounded(1);
         self.state.borrow_mut().gates.insert(key(path), wait);
+        gate
+    }
+
+    /// Holds reads of `path` as a row ([`Source::entries_of`]) back until the returned sender sends (or is dropped).
+    pub fn hold_row(&self, path: &str) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().row_gates.insert(key(path), wait);
         gate
     }
 
@@ -1713,6 +1722,16 @@ impl Source for FakeDisk {
     fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<FileEntry>> {
         let state = self.state.clone();
         Box::pin(async move {
+            let gates: Vec<_> = {
+                let state = state.borrow();
+                paths
+                    .iter()
+                    .filter_map(|path| state.row_gates.get(&key(path)).cloned())
+                    .collect()
+            };
+            for gate in gates {
+                let _ = gate.recv().await;
+            }
             let state = state.borrow();
             paths
                 .iter()

@@ -1070,6 +1070,14 @@ impl Explorer {
         })
     }
 
+    /// The folder's own date, read now in the background: milliseconds since 1970, as its row in its parent's list
+    /// has them, or 0 when it can't be read. Every add, delete and rename in the folder moves it at once; the row
+    /// catches up a moment later, and then the two agree.
+    pub fn folder_date(&self, path: &str) -> super::source::Fut<i64> {
+        let reading = self.source.entries_of(vec![path.to_string()]);
+        Box::pin(async move { reading.await.first().map_or(0, |entry| entry.modified) })
+    }
+
     /// Reads a folder ahead: the one under the pointer (after a moment, or at once on the first click of a
     /// double-click) and the one the arrow keys land on. Opening it then shows that listing at once, as long
     /// as it's fresh: under two seconds old, and the folder's own date (which every add, delete and rename

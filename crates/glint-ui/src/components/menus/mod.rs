@@ -97,7 +97,7 @@ use crate::notices::report;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::{Kind, Probed};
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, is_folder_path};
+use glint_model::paths::{base_name, is_folder_path, same_path};
 use gpui_kit::{Anchor, anchored, deferred};
 use open::give_back;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -149,24 +149,26 @@ struct Shown {
 enum Awaited {
     /// The menu of these items.
     Items(Vec<FileEntry>),
-    /// The folder's own menu: the folder that is open.
-    Folder(FileEntry),
+    /// The folder's own menu: the folder that is open, once its date has been read.
+    Folder(Option<FileEntry>),
 }
 
 impl Awaited {
-    /// The items or the folder whose answers are waited for.
-    fn entries(&self) -> &[FileEntry] {
+    /// The items or the folder whose answers are waited for: none yet while the folder's date is being read.
+    fn entries(&self) -> Option<&[FileEntry]> {
         match self {
-            Awaited::Items(chosen) => chosen,
-            Awaited::Folder(folder) => std::slice::from_ref(folder),
+            Awaited::Items(chosen) => Some(chosen),
+            Awaited::Folder(folder) => folder.as_ref().map(std::slice::from_ref),
         }
     }
 }
 
 /// What the head of the folder's own menu follows while the menu is open.
 struct FolderHead {
-    /// The open folder, as Aware keeps what it finds out about it.
-    entry: FileEntry,
+    /// The open folder's path.
+    path: String,
+    /// The open folder as Aware keeps what it finds out about it, once its date has been read.
+    entry: Option<FileEntry>,
     title: SharedString,
     items: Option<usize>,
 }
@@ -237,9 +239,10 @@ pub struct MenuHost {
     pub(crate) shell_calls: std::rc::Rc<std::cell::RefCell<Vec<ShellCall>>>,
 }
 
-/// The folder at `path` as Aware keeps what it finds out about a folder that no list has an entry for: Aware
-/// asks about a folder by its path, and so need not know its modified time.
-fn folder_entry(path: &str) -> FileEntry {
+/// The folder at `path` as Aware keeps what it finds out about it: like its row in its parent's list, with no size
+/// and the folder's date (`modified`, [`Explorer::folder_date`]), so the row and the folder's own menu share what is
+/// found out. Another date is another folder to Aware: one that changed is asked about again.
+fn folder_entry(path: &str, modified: i64) -> FileEntry {
     let name = base_name(path).to_string();
     FileEntry {
         lower: name.to_lowercase(),
@@ -247,7 +250,7 @@ fn folder_entry(path: &str) -> FileEntry {
         path: path.to_string(),
         dir: true,
         size: 0,
-        modified: 0,
+        modified,
         attrs: glint_model::entries::attr::DIRECTORY,
         ext_at: glint_model::entries::NO_EXT,
         origin: None,
@@ -384,7 +387,10 @@ impl MenuHost {
     fn follow_answers(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &self.open else { return };
         if let Some(folder) = &open.folder {
-            let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(&folder.entry).cloned());
+            let probed = folder
+                .entry
+                .as_ref()
+                .and_then(|entry| aware::try_shared(cx)?.read(cx).probed(entry).cloned());
             let head = head::folder_head_with(folder.title.clone(), folder.items, probed.as_ref());
             open.view.update(cx, |view, cx| view.set_head(head, cx));
             return;
@@ -538,7 +544,11 @@ impl MenuHost {
         let Some(waiting) = self.waiting.as_ref().filter(|waiting| waiting.turn == turn) else {
             return;
         };
-        if Self::answered(aware, waiting.what.entries(), cx) {
+        if waiting
+            .what
+            .entries()
+            .is_some_and(|entries| Self::answered(aware, entries, cx))
+        {
             self.open_waiting(turn, window, cx);
         }
     }
@@ -559,10 +569,10 @@ impl MenuHost {
             }
             Some(Waiting {
                 pane,
-                what: Awaited::Folder(_),
+                what: Awaited::Folder(folder),
                 at,
                 ..
-            }) => self.show_background(pane, at, window, cx),
+            }) => self.show_background(pane, at, folder, window, cx),
             None => {}
         }
     }
@@ -628,9 +638,11 @@ impl MenuHost {
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
     /// selected for the keyboard.
     ///
-    /// For a real folder on a drive, what isn't known about it yet (its size, what a build left in it) is asked
-    /// for at once, and the menu waits for it as the item menus do ([`LOOK_FIRST`]), so that its Suggested rows
-    /// can offer "Clean up…" in a project folder; what comes in later still goes into its head.
+    /// For a real folder on a drive, its date is read off the UI thread first ([`Explorer::folder_date`]): with
+    /// it, the folder's own menu and its row in the parent's list share what Aware finds out until the folder
+    /// changes. Then what isn't known about it yet (its size, what a build left in it) is asked for at once, and
+    /// the menu waits for it as the item menus do ([`LOOK_FIRST`], the read included), so that its Suggested rows
+    /// can offer "Clean up…" in a project folder; what comes in later, the date too, still goes into its head.
     pub fn open_background_menu(
         &mut self,
         pane: usize,
@@ -641,44 +653,85 @@ impl MenuHost {
         let at = Self::anchor(at, window);
         self.opening = self.opening.wrapping_add(1);
         self.waiting = None;
-        if let (Some(aware), Some(folder)) = (aware::try_shared(cx), Self::folder_shown(pane, cx)) {
-            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
-            if !aware.read(cx).answered(&folder) {
-                let turn = self.opening;
-                let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
-                    this.wake(turn, aware, window, cx);
-                });
-                self.waiting = Some(Waiting {
-                    turn,
-                    pane,
-                    what: Awaited::Folder(folder),
-                    at,
-                    _wake: wake,
-                });
-                cx.spawn_in(window, async move |this, cx| {
-                    cx.background_executor().timer(LOOK_FIRST).await;
-                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
-                        .ok();
-                })
-                .detach();
-                return;
-            }
+        if let (Some(aware), Some(explorer), Some(path)) =
+            (aware::try_shared(cx), try_explorer(cx), Self::folder_shown(pane, cx))
+        {
+            let turn = self.opening;
+            let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
+                this.wake(turn, aware, window, cx);
+            });
+            self.waiting = Some(Waiting {
+                turn,
+                pane,
+                what: Awaited::Folder(None),
+                at,
+                _wake: wake,
+            });
+            let date = explorer.read(cx).folder_date(&path);
+            cx.spawn_in(window, async move |this, cx| {
+                let folder = folder_entry(&path, date.await);
+                this.update_in(cx, |this, window, cx| this.dated(turn, folder, window, cx))
+                    .ok();
+            })
+            .detach();
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(LOOK_FIRST).await;
+                this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                    .ok();
+            })
+            .detach();
+            return;
         }
-        self.show_background(pane, at, window, cx);
+        self.show_background(pane, at, None, window, cx);
     }
 
-    /// The folder `pane` shows, as Aware keeps what it finds out about it; None when it isn't a plain folder on
-    /// a drive (search results, an archive, a folder with no access, the Recycle Bin, This PC).
-    fn folder_shown(pane: usize, cx: &App) -> Option<FileEntry> {
+    /// The open folder's date was read ([`Self::open_background_menu`]): what isn't known about the folder is
+    /// asked for at once. The menu that waits for it opens when that is known, at once if nothing is left to ask;
+    /// a menu that opened before the date came in follows what is found out from now on.
+    fn dated(&mut self, turn: u64, folder: FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(aware) = aware::try_shared(cx) else { return };
+        if let Some(waiting) = self.waiting.as_mut().filter(|waiting| waiting.turn == turn) {
+            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
+            let answered = aware.read(cx).answered(&folder);
+            waiting.what = Awaited::Folder(Some(folder));
+            if answered {
+                self.open_waiting(turn, window, cx);
+            }
+            return;
+        }
+        let Some(head) = self
+            .open
+            .as_mut()
+            .and_then(|open| open.folder.as_mut())
+            .filter(|head| head.entry.is_none() && same_path(&head.path, &folder.path))
+        else {
+            return;
+        };
+        aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
+        head.entry = Some(folder);
+        self.follow_answers(cx);
+    }
+
+    /// The folder `pane` shows, when Aware can find out about it; None when it isn't a plain folder on a drive
+    /// (search results, an archive, a folder with no access, the Recycle Bin, This PC).
+    fn folder_shown(pane: usize, cx: &App) -> Option<String> {
         let explorer = try_explorer(cx)?;
         let ex = explorer.read(cx);
         let tab = ex.pane_tab(pane)?;
         let plain = tab.find.is_none() && tab.archive().is_none() && tab.no_access().is_none();
-        (plain && !tab.is_recycle_bin() && is_folder_path(&tab.path)).then(|| folder_entry(&tab.path))
+        (plain && !tab.is_recycle_bin() && is_folder_path(&tab.path)).then(|| tab.path.clone())
     }
 
-    /// Shows the folder's own menu at `at`, with what is known about the folder now.
-    fn show_background(&mut self, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the folder's own menu at `at`, with what is known about the folder now. `dated` is the open folder as
+    /// Aware keeps what it finds out about it, once its date has been read.
+    fn show_background(
+        &mut self,
+        pane: usize,
+        at: Point<Pixels>,
+        dated: Option<FileEntry>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(explorer) = try_explorer(cx) else { return };
         let (folder, view, title, rows) = {
             let ex = explorer.read(cx);
@@ -721,15 +774,17 @@ impl MenuHost {
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
         let nodes = folder_menu(&folder, true, &ctx);
-        let entry = Self::folder_shown(pane, cx);
-        let probed = entry
-            .as_ref()
-            .and_then(|entry| aware::try_shared(cx)?.read(cx).probed(entry).cloned());
-        let follow = entry.map(|entry| FolderHead {
-            entry,
+        // The tab may have gone to another folder while the menu waited.
+        let follow = Self::folder_shown(pane, cx).map(|path| FolderHead {
+            entry: dated.filter(|entry| same_path(&entry.path, &path)),
+            path,
             title: title.clone(),
             items: Some(rows),
         });
+        let probed = follow
+            .as_ref()
+            .and_then(|head| head.entry.as_ref())
+            .and_then(|entry| aware::try_shared(cx)?.read(cx).probed(entry).cloned());
         let nodes = Self::folder_nodes(nodes, title, Some(rows), probed.as_ref(), cx);
         let label = t!("Folder menu");
         self.show(
