@@ -113,7 +113,7 @@ pub struct Aware {
     settle: Option<Task<()>>,
     /// The wait that tells the views "changing now" is over; replaced by the next change.
     changing_ends: Option<Task<()>>,
-    /// When the views were last told of answers.
+    /// When the views were last told of answers, by the executor's clock.
     noticed_at: Option<Instant>,
     /// The notice of answers that came in within a frame of the last one, due at the end of that frame.
     notice_owed: Option<Task<()>>,
@@ -568,12 +568,13 @@ impl Aware {
     }
 
     /// Tells the views answers were kept: at once when the last notice is a frame old or more, otherwise at the
-    /// end of that frame, once for everything that came in meanwhile.
+    /// end of that frame, once for everything that came in meanwhile. The frame is timed by the executor's clock,
+    /// which a test moves itself.
     fn noticed(&mut self, cx: &mut Context<Self>) {
         if self.notice_owed.is_some() {
             return;
         }
-        let now = Instant::now();
+        let now = cx.background_executor().now();
         let since = self.noticed_at.map(|at| now.saturating_duration_since(at));
         match since {
             Some(since) if since < FRAME => {
@@ -582,7 +583,7 @@ impl Aware {
                     cx.background_executor().timer(wait).await;
                     this.update(cx, |this, cx| {
                         this.notice_owed = None;
-                        this.noticed_at = Some(Instant::now());
+                        this.noticed_at = Some(cx.background_executor().now());
                         cx.notify();
                     })
                     .ok();

@@ -426,7 +426,6 @@ fn an_answer_is_kept_and_announced_at_once_and_only_the_redraw_waits_for_the_fra
     );
     // After a quiet while the next answer is told at once again.
     cx.executor().advance_clock(Duration::from_millis(100));
-    std::thread::sleep(FRAME);
     fake.send(0, "C:\\x\\a.bin", Part::Target("C:\\t".into()));
     cx.run_until_parked();
     assert_eq!(heard.get(), 3);
