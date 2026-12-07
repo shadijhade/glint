@@ -652,20 +652,34 @@ fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
     let first = cache.plan(&docs, start, SumsWant::default());
     assert!(first.has(Kind::Inside));
     cache.asking(&docs, first, start);
-    assert!(cache.take("C:\\x\\docs", Part::Pages(1)));
+    let counted = |files, done| {
+        Part::Inside(glint_model::aware::Inside {
+            files,
+            folders: 0,
+            bytes: files * 100,
+            junk: 0,
+            done,
+            from_index: false,
+        })
+    };
+    assert!(cache.take("C:\\x\\docs", counted(9, true)));
     assert!(
         !cache
             .plan(&docs, start + Duration::from_secs(5), SumsWant::default())
             .has(Kind::Inside),
         "asked a moment ago"
     );
+    let again = cache.plan(&docs, start + INSIDE_FRESH, SumsWant::default());
+    assert!(again.has(Kind::Inside), "old enough to ask again");
+    cache.asking(&docs, again, start + INSIDE_FRESH);
+    let known = |cache: &Cache| cache.probed(&docs).and_then(|p| p.inside).map(|i| (i.files, i.done));
     assert!(
-        cache
-            .plan(&docs, start + INSIDE_FRESH, SumsWant::default())
-            .has(Kind::Inside),
-        "old enough to ask again"
+        !cache.take("C:\\x\\docs", counted(2, false)),
+        "a count behind the last one changes nothing"
     );
-    assert!(cache.probed(&docs).is_some(), "the old answer stays meanwhile");
+    assert_eq!(known(&cache), Some((9, true)), "the old answer stays meanwhile");
+    assert!(cache.take("C:\\x\\docs", counted(7, true)));
+    assert_eq!(known(&cache), Some((7, true)), "until the new count is done");
 }
 
 #[test]

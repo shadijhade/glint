@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 pub(super) const MOST_KEPT: usize = 512;
 /// How many are let go at once when [`MOST_KEPT`] is passed.
 const LET_GO: usize = 64;
-/// A folder's inside is asked again when its answer is older than this (the old one is shown meanwhile).
+/// A folder's inside is asked again once its last ask is older than this. Its last count shows meanwhile, until
+/// the new one is done or has outgrown it ([`Probed::take`]).
 pub(super) const INSIDE_FRESH: Duration = Duration::from_secs(30);
 /// The app a file opens in is asked again when its answer is older than this, so a default app changed in
 /// Windows' settings is named within a minute (the old name is shown meanwhile).
@@ -124,15 +125,10 @@ impl Cache {
             .map_or_else(Want::default, |probed| asked.minus(probed))
     }
 
-    /// Takes in one answer; false when nothing is kept for the path any more (it was forgotten meanwhile).
+    /// Takes in one answer, and says whether it was kept: not when nothing is kept for the path any more (it was
+    /// forgotten meanwhile), nor when [`Probed::take`] passed it over.
     pub(super) fn take(&mut self, path: &str, part: Part) -> bool {
-        match self.kept.get_mut(&key(path)) {
-            Some(kept) => {
-                kept.probed.take(part);
-                true
-            }
-            None => false,
-        }
+        self.kept.get_mut(&key(path)).is_some_and(|kept| kept.probed.take(part))
     }
 
     /// What is known about `entry`, if it is the file that was asked about.

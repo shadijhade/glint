@@ -167,8 +167,12 @@ impl Probed {
         }
     }
 
-    /// Takes in one answer. An `Inside` replaces the one before it: a walk reports as it goes.
-    pub fn take(&mut self, part: Part) {
+    /// Takes in one answer, and says whether it kept it. A count that isn't done (a walk reports as it goes, and
+    /// one that runs out of time ends that way) says only that the folder holds at least that much, so it is kept
+    /// only once it has counted more files, folders or bytes than the count before it. A folder counted again
+    /// shows its last count until the new one is done or has outgrown it, so a recount that runs out of time
+    /// short of the last count leaves that count shown, even if the folder has changed since.
+    pub fn take(&mut self, part: Part) -> bool {
         match part {
             Part::LockedBy(names) => self.locked_by = Some(names),
             Part::Origin(origin) => self.origin = Some(origin),
@@ -176,13 +180,26 @@ impl Probed {
             Part::Media(media) => self.media = Some(media),
             Part::Text(text) => self.text = Some(text),
             Part::Pages(pages) => self.pages = Some(pages),
-            Part::Inside(inside) => self.inside = Some(inside),
+            Part::Inside(inside) => {
+                if !inside.done && self.inside.is_some_and(|had| !inside.outgrows(&had)) {
+                    return false;
+                }
+                self.inside = Some(inside);
+            }
             Part::Twins(paths) => self.twins = Some(paths),
             Part::Target(target) => self.target = Some(target),
             Part::OpensWith(app) => self.opens_with = Some(app),
             Part::Extracted(folder) => self.extracted = Some(folder),
             Part::Sums(made) => self.sums.get_or_insert_with(Sums::default).merge(made),
         }
+        true
+    }
+}
+
+impl Inside {
+    /// Whether this count has counted more files, folders or bytes than `other` says there are.
+    fn outgrows(&self, other: &Inside) -> bool {
+        self.files > other.files || self.folders > other.folders || self.bytes > other.bytes
     }
 }
 
@@ -282,25 +299,76 @@ mod tests {
         Want { sums, ..kinds }
     }
 
-    #[test]
-    fn an_answer_is_kept_and_a_later_inside_replaces_the_one_before() {
-        let mut probed = Probed::default();
-        probed.take(Part::LockedBy(vec!["Word".into()]));
-        probed.take(Part::Pages(3));
-        let inside = |files, done| Inside {
+    fn counted(files: u64, bytes: u64, done: bool) -> Inside {
+        Inside {
             files,
             folders: 1,
-            bytes: 10,
+            bytes,
             junk: 0,
             done,
             from_index: false,
-        };
-        probed.take(Part::Inside(inside(5, false)));
-        probed.take(Part::Inside(inside(9, true)));
+        }
+    }
+
+    #[test]
+    fn an_answer_is_kept_and_a_later_inside_replaces_the_one_before() {
+        let mut probed = Probed::default();
+        assert!(probed.take(Part::LockedBy(vec!["Word".into()])));
+        assert!(probed.take(Part::Pages(3)));
+        assert!(probed.take(Part::Inside(counted(5, 50, false))));
+        assert!(probed.take(Part::Inside(counted(6, 60, false))));
+        assert!(probed.take(Part::Inside(counted(9, 90, true))));
         assert_eq!(probed.locked_by.as_deref(), Some(&["Word".to_string()][..]));
         assert_eq!(probed.pages, Some(3));
-        assert_eq!(probed.inside, Some(inside(9, true)));
+        assert_eq!(probed.inside, Some(counted(9, 90, true)));
         assert!(probed.origin.is_none(), "what wasn't answered stays unknown");
+    }
+
+    #[test]
+    fn a_count_not_done_replaces_the_one_before_only_once_it_has_counted_more() {
+        let mut probed = Probed::default();
+        assert!(probed.take(Part::Inside(counted(9, 900, true))));
+        // The folder is counted again: until that count has caught up, the last one stays.
+        assert!(!probed.take(Part::Inside(counted(2, 200, false))));
+        assert!(!probed.take(Part::Inside(counted(9, 900, false))));
+        assert_eq!(probed.inside, Some(counted(9, 900, true)));
+        // Past it, the folder has grown since: the count going on replaces it, and goes on replacing itself.
+        assert!(probed.take(Part::Inside(counted(9, 1000, false))));
+        assert!(probed.take(Part::Inside(counted(12, 1200, false))));
+        assert_eq!(probed.inside, Some(counted(12, 1200, false)));
+        // That count ran out of time, so it stays not done; a later one behind it doesn't take its place.
+        assert!(!probed.take(Part::Inside(counted(3, 300, false))));
+        assert_eq!(probed.inside, Some(counted(12, 1200, false)));
+        // A finished count always does, smaller or not.
+        assert!(probed.take(Part::Inside(counted(7, 700, true))));
+        assert_eq!(probed.inside, Some(counted(7, 700, true)));
+    }
+
+    #[test]
+    fn a_count_outgrows_another_with_more_files_folders_or_bytes() {
+        let last = Inside {
+            files: 10,
+            folders: 2,
+            bytes: 1000,
+            junk: 400,
+            done: true,
+            from_index: false,
+        };
+        let going = Inside { done: false, ..last };
+        assert!(!going.outgrows(&last), "the same count");
+        assert!(Inside { files: 11, ..going }.outgrows(&last));
+        assert!(Inside { folders: 3, ..going }.outgrows(&last));
+        assert!(Inside { bytes: 1001, ..going }.outgrows(&last));
+        let more_files_fewer_bytes = Inside {
+            files: 11,
+            bytes: 10,
+            ..going
+        };
+        assert!(more_files_fewer_bytes.outgrows(&last), "more of one is enough");
+        assert!(
+            !Inside { junk: 900, ..going }.outgrows(&last),
+            "junk is bytes already counted"
+        );
     }
 
     #[test]

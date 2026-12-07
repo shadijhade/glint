@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 /// How often a walk reports what it has counted so far.
 const REPORT_EVERY: Duration = Duration::from_millis(150);
 
-/// A walk that has run this long gives up as if stopped: a folder this big is not "free" to count.
+/// A walk that has run this long stops, its last report not done: a folder this big is not "free" to count.
 const LONGEST: Duration = Duration::from_secs(3);
 
 /// A service from before counts files by a search; more than this and the count isn't said (it is never guessed).
@@ -225,7 +225,7 @@ fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut (dyn FnMut(Inside) 
     if stop.load(Ordering::Relaxed) {
         return;
     }
-    // A walk that ran out of time has said what it counted, and says nothing more.
+    // A walk that ran out of time ends with what it counted, not done.
     on(counts.report(!counts.timed_out.load(Ordering::Relaxed)));
 }
 

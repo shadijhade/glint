@@ -495,7 +495,7 @@ impl Aware {
         true
     }
 
-    /// Keeps a batch of answers, and tells the views when any of them was news.
+    /// Keeps a batch of answers, and tells the views when any of them was kept ([`model::Cache::take`]).
     fn apply(&mut self, batch: Vec<Answer>, cx: &mut Context<Self>) {
         let mut any = false;
         let mut matched_sum = false;
