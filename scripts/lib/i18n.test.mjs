@@ -207,6 +207,33 @@ msgstr ""
 }
 
 {
+    // A text the code dropped and uses again gets back the translation kept among the obsolete ones, not a guess
+    // from a text much like it. It comes back fuzzy: an obsolete entry doesn't say whether it had been checked.
+    const old = parsePo(`msgid "Open"
+msgstr "Öffnen"
+
+#~ msgid "Couldn't unblock “{name}”"
+#~ msgstr "Die Blockierung von „{name}“ konnte nicht aufgehoben werden"
+
+#~ msgid "Couldn't clone “{name}”"
+#~ msgstr "„{name}“ konnte nicht geklont werden"
+`);
+    const tmpl = template([
+        { msgid: "Open", refs: ["a.rs"], notes: [] },
+        { msgid: "Couldn't unblock “{name}”", refs: ["a.rs"], notes: [] },
+    ]);
+    const merged = merge(tmpl, old, "de");
+    assert.deepEqual(
+        merged.entries.map((e) => [e.msgid, e.msgstr, e.flags.join(",")]),
+        [
+            ["Open", "Öffnen", ""],
+            ["Couldn't unblock “{name}”", "Die Blockierung von „{name}“ konnte nicht aufgehoben werden", "fuzzy"],
+        ],
+    );
+    assert.deepEqual(merged.obsolete.map((e) => e.msgid), ["Couldn't clone “{name}”"]);
+}
+
+{
     // A language with more forms for a count (Arabic): update gives each count's "other" text its forms, as
     // entries with the form as msgctxt, keeping what was translated; status counts them and checks them.
     const tmpl = template([

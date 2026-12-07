@@ -7,7 +7,9 @@
 //   update [code ...]  extract, then bring locales/<code>.po up to date: new texts come in empty, a text whose
 //                      English changed keeps its old translation as a fuzzy guess (Glint doesn't use it until
 //                      someone checks it and takes the mark off), a text the code dropped goes to the end as
-//                      obsolete (#~). Every catalog when no code is given; a new code starts a catalog.
+//                      obsolete (#~), and its translation comes back from there, fuzzy, if the code uses it
+//                      again.
+//                      Every catalog when no code is given; a new code starts a catalog.
 //   status [code ...]  how much of each catalog is translated, and the translations Glint can't use. Exits 1
 //                      when there are any (the build leaves them out, and a test fails on them).
 //   --verbose          with extract or update: the calls that translate a text from a variable, whose text

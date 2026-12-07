@@ -684,23 +684,28 @@ export function likeness(a, b) {
 
 /**
  * A catalog brought up to date with the template: each text the code has, with the translation the catalog
- * had for it; a new text empty, or, where the catalog translated one much like it that the code no longer has
- * (an English that changed), that translation marked fuzzy (a guess Glint doesn't use until someone checks it);
- * the translations of texts the code dropped, at the end as obsolete (`#~`).
+ * had for it; a text the code dropped and uses again, the translation kept among the obsolete ones, marked
+ * fuzzy (a guess Glint doesn't use until someone checks it), since an obsolete entry doesn't say whether it was
+ * checked; a new text empty, or, where the catalog translated one much like it that the code no longer has (an
+ * English that changed), that translation marked fuzzy; the translations of texts the code dropped, at the end
+ * as obsolete (`#~`).
  */
 export function merge(tmpl, catalog, code) {
     const old = new Map((catalog?.entries ?? []).filter((e) => e.context === null && e.plural === null).map((e) => [e.msgid, e]));
+    const dropped = new Map((catalog?.obsolete ?? []).filter((e) => e.context === null && e.plural === null && e.msgstr).map((e) => [e.msgid, e]));
     const forms = countForms(code);
     const oldForms = new Map((catalog?.entries ?? []).filter((e) => forms.includes(e.context)).map((e) => [`${e.context}\u0004${e.msgid}`, e]));
     const wanted = new Set(tmpl.entries.map((e) => e.msgid));
-    const keep = (had, entry) => {
-        const fuzzy = had?.flags.includes("fuzzy") ?? false;
-        return { ...entry, msgstr: had?.msgstr ?? "", comments: had?.comments ?? [], flags: fuzzy ? ["fuzzy"] : [], previous: fuzzy ? (had.previous ?? null) : null };
+    const keep = (had, entry, guess = false) => {
+        const fuzzy = guess || (had?.flags.includes("fuzzy") ?? false);
+        return { ...entry, msgstr: had?.msgstr ?? "", comments: had?.comments ?? [], flags: fuzzy ? ["fuzzy"] : [], previous: fuzzy ? (had?.previous ?? null) : null };
     };
     const entries = tmpl.entries.flatMap((t) => {
         const count = forms.length > 0 && (t.notes ?? []).includes(COUNT_OTHER_NOTE);
         const notes = count ? [...t.notes, `and in this language 100 to 102, 200 to 202…, and any of the next ${forms.length} forms left empty`] : (t.notes ?? []);
-        const base = keep(old.get(t.msgid), { msgid: t.msgid, context: null, notes, refs: t.refs ?? [] });
+        const live = old.get(t.msgid);
+        const back = live?.msgstr ? undefined : dropped.get(t.msgid);
+        const base = keep(back ?? live, { msgid: t.msgid, context: null, notes, refs: t.refs ?? [] }, back !== undefined);
         if (!count) return [base];
         // The language's other forms of this count, each an entry of the "other" text with the form as context.
         return [base, ...forms.map((form) => keep(oldForms.get(`${form}\u0004${t.msgid}`), { msgid: t.msgid, context: form, notes: [FORM_NOTES[form]], refs: [] }))];
