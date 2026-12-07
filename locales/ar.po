@@ -8931,7 +8931,7 @@ msgstr "التغيير التالي (Alt+Down)"
 
 #: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} of {matches}"
-msgstr "{n} من {matches}"
+msgstr "{n} من الصفوف المطابقة ({matches})"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/compare_files/text.rs
@@ -9226,7 +9226,7 @@ msgstr "لا شيء تحت «{name}» عليه علامات"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Exported the marks of {n}"
-msgstr "تم تصدير علامات {n}"
+msgstr "تم تصدير علامات العناصر ({n})"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Import marks"
@@ -9446,7 +9446,7 @@ msgstr "استيراد التصنيفات"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "import of {what}"
-msgstr "استيراد {what}"
+msgstr "استيراد العناصر ({what})"
 
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Couldn't import the marks"
@@ -9763,7 +9763,7 @@ msgstr "تعذر وضع وسوم على «{name}»"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Couldn't tag {n}"
-msgstr "تعذر وضع وسوم على {n}"
+msgstr "تعذر وضع وسوم على العناصر ({n})"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Couldn't mark “{name}”"
@@ -9771,7 +9771,7 @@ msgstr "تعذر وضع علامات على «{name}»"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Couldn't mark {n}"
-msgstr "تعذر وضع علامات على {n}"
+msgstr "تعذر وضع علامات على العناصر ({n})"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "Work, Taxes 2026, Red"
@@ -9870,7 +9870,7 @@ msgstr "تغير {files} ({size})"
 
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Looked at {files} in {ms} ms"
-msgstr "تم فحص {files} في {ms} ms"
+msgstr "تم فحص الملفات ({files}) في {ms} ms"
 
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "stopped there: the folder has more"
@@ -10528,7 +10528,7 @@ msgstr "تعذر حساب أحجام المجلدات"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
-msgstr "تعذر تدوير {what}"
+msgstr "تعذر تدوير الصور ({what})"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/notices.rs
