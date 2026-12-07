@@ -1191,6 +1191,9 @@ fn no_right_click_menu_is_taller_than_the_cap(cx: &mut TestAppContext) {
 const WORK: &str = "C:\\work";
 /// `C:\work`'s date as its row in `C:\` says it.
 const WORK_DATE: i64 = 1_764_000_000_000;
+/// Aware tells the views about answers at most once a frame (16 ms, by the real clock): an answer that comes
+/// sooner after the last one is drawn when the frame ends, which a test reaches by moving its own clock.
+const A_FRAME: std::time::Duration = std::time::Duration::from_millis(16);
 
 /// The host's disk with `C:\work` listed in `C:\`, its row there dated `date`.
 fn work_disk(date: i64) -> FakeDisk {
@@ -1313,6 +1316,9 @@ fn a_folder_that_changed_since_its_row_was_counted_is_counted_again_for_its_own_
     assert!(rig.ui.is_open());
     assert!(!rig.head().line.contains("MB"), "{:?}", rig.head().line);
     rig.fake.send(call, WORK, counted(7));
+    rig.ui.frame();
+    // The row's count may have come in less than a frame ago.
+    rig.ui.visual.executor().advance_clock(A_FRAME);
     rig.ui.frame();
     assert!(rig.head().line.contains("7.0 MB"), "{:?}", rig.head().line);
 }
