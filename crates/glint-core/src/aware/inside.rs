@@ -23,8 +23,9 @@ const MOST_FILES_FROM_INDEX: usize = 20_000;
 
 /// What is in the folder at `path`, all the way down. From the instant search index when it covers the folder
 /// (one report, `done`); else a walk on the lane's threads that reports about every 150 ms (`done: false`) and
-/// once at the end. `stop` makes it give up without a last report.
-pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
+/// once at the end. `stop` makes it give up without a last report. The reports made while a walk counts come
+/// from a thread of its own, hence `Send`.
+pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut (dyn FnMut(Inside) + Send)) {
     if stop.load(Ordering::Relaxed) {
         return;
     }
@@ -144,7 +145,7 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// Signals the waiter condvar when dropped, so the caller wakes immediately (even if a walk panics).
+/// Signals the condvar when dropped, so the thread that reports wakes at once (even if the count panics).
 struct NotifyOnDrop<'a>(&'a (std::sync::Mutex<bool>, std::sync::Condvar));
 
 impl Drop for NotifyOnDrop<'_> {
@@ -204,47 +205,55 @@ fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: &Path, walk: &'s Walk<'a>, i
     }
 }
 
-/// Counts the folder on the lane's threads. `on` is called from this thread only.
-fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
+/// Counts the folder on the lane's threads, the calling thread among them when it is one of the lane's. While it
+/// counts, a thread of the walk's own gives `on` a report about every 150 ms; the last report comes from here.
+fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut (dyn FnMut(Inside) + Send)) {
     if stop.load(Ordering::Relaxed) || !root.is_dir() {
         return;
     }
     let counts = Walk::new(stop);
     let done = (std::sync::Mutex::new(false), std::sync::Condvar::new());
     std::thread::scope(|threads| {
-        threads.spawn(|| {
-            let _notify = NotifyOnDrop(&done);
-            pool::install(lane, || {
-                rayon::scope(|scope| visit(scope, root, &counts, false, true));
-            });
-        });
-        let mut last = Instant::now();
-        let mut guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
-        while !*guard {
-            let wait = REPORT_EVERY
-                .saturating_sub(last.elapsed())
-                .min(Duration::from_millis(50));
-            let (next, _) = done.1.wait_timeout(guard, wait).unwrap_or_else(PoisonError::into_inner);
-            guard = next;
-            if *guard {
-                break;
-            }
-            if stop.load(Ordering::Relaxed) {
-                break;
-            }
-            if last.elapsed() >= REPORT_EVERY {
-                drop(guard);
-                on(counts.report(false));
-                last = Instant::now();
-                guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
-            }
-        }
+        threads.spawn(|| report_while_counting(&counts, &done, stop, on));
+        // The count runs on this thread. Where the probe starts a walk, on one of the lane's threads, `install`
+        // runs it in place, and rayon's scope keeps this thread taking the lane's jobs while it waits. Waiting
+        // here for a job queued to the lane instead held the lane up for good once each of its threads was a
+        // walk doing that: a menu on more folders than the lane has threads.
+        let _notify = NotifyOnDrop(&done);
+        pool::install(lane, || rayon::scope(|scope| visit(scope, root, &counts, false, true)));
     });
     if stop.load(Ordering::Relaxed) {
         return;
     }
     // A walk that ran out of time has said what it counted, and says nothing more.
     on(counts.report(!counts.timed_out.load(Ordering::Relaxed)));
+}
+
+/// Gives `on` what `counts` has counted about every 150 ms, until `done` says the count ended or `stop` is set.
+fn report_while_counting(
+    counts: &Walk<'_>,
+    done: &(std::sync::Mutex<bool>, std::sync::Condvar),
+    stop: &AtomicBool,
+    on: &mut (dyn FnMut(Inside) + Send),
+) {
+    let mut last = Instant::now();
+    let mut guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
+    while !*guard {
+        let wait = REPORT_EVERY
+            .saturating_sub(last.elapsed())
+            .min(Duration::from_millis(50));
+        let (next, _) = done.1.wait_timeout(guard, wait).unwrap_or_else(PoisonError::into_inner);
+        guard = next;
+        if *guard || stop.load(Ordering::Relaxed) {
+            break;
+        }
+        if last.elapsed() >= REPORT_EVERY {
+            drop(guard);
+            on(counts.report(false));
+            last = Instant::now();
+            guard = done.0.lock().unwrap_or_else(PoisonError::into_inner);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -368,6 +377,29 @@ mod tests {
         let tree = small_tree("stopped");
         let reports = walked(&tree.0, &AtomicBool::new(true));
         assert!(reports.iter().all(|r| !r.done));
+    }
+
+    #[test]
+    fn more_walks_than_the_lane_has_threads_all_end() {
+        // The probe starts each walk as a job on the lane. A walk once waited for its count queued behind the
+        // others, so as many walks as the lane has threads held the lane up for good.
+        let tree = small_tree("many");
+        let walks = pool::threads(Lane::Quiet) + 2;
+        let (sent, ended) = std::sync::mpsc::channel();
+        for _ in 0..walks {
+            let (root, sent) = (tree.0.clone(), sent.clone());
+            pool::spawn(Lane::Quiet, move || {
+                let mut last = None;
+                let mut keep = |inside: Inside| last = Some(inside);
+                walk(&root, Lane::Quiet, &AtomicBool::new(false), &mut keep);
+                let _ = sent.send(last.is_some_and(|inside| inside.done && inside.files == 6));
+            });
+        }
+        let counted = (0..walks)
+            .map_while(|_| ended.recv_timeout(Duration::from_secs(30)).ok())
+            .filter(|&counted| counted)
+            .count();
+        assert_eq!(counted, walks);
     }
 
     #[test]
