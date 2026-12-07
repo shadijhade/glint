@@ -9,6 +9,85 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
+## In 0.21.0: Unblock in the preview and for many files, Open in an app, developer junk in a folder's menu, Recent changes from the index, a sturdier instant search (built 2026-12-07)
+
+The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.21.0) say what changed for the people who use
+Glint. Behind each:
+
+### New
+
+- **Unblock in the preview** (`7ec98abe`). The preview host reports a file refused as downloaded as an event of its
+  own (`platform/preview_host.rs`) instead of a sentence, so the preview (`preview/shell.rs`) puts **Unblock** under
+  its message. It runs the menus' Unblock, then asks again for every preview refused for that file, so the file shows
+  without being selected again.
+- **Unblock for several files** (`af283bf3`). The item menu's Unblock takes the mark off every chosen file Windows
+  marked as downloaded and says how many. A menu on several items asks at once only for their marks, taking them over
+  from a quiet look still going, and waits up to `LOOK_FIRST`; the probe asks for marks before the slower checks. A
+  selection over `MOST_TO_LOOK_AT` (200) isn't probed and gets no Unblock. Files that keep their mark are named, or
+  counted, with the first reason.
+- **Open in an app** (`f5031a58`). "Open in Notepad" once the probe has the app's name. Folders, archives and disk
+  images (which Glint opens itself), programs, shortcuts and files whose app isn't known keep "Open". The name is asked
+  for again after Glint's app picker closes.
+- **Developer junk in a folder's menu** (`c0f91ec2`, `387a684d`). `Inside.junk`, now counted by Clean up's rules, goes
+  after the size in the heads of a folder's item menu and of its own menu, from 100 MB: less frees too little to be
+  worth the room, and a share of the folder isn't the test, since a small project's caches can be most of it.
+- **Recent changes from the index** (`54483b9a`). When the running service is the app's version and indexes the
+  folder, one search below it (`file: dm:<hours>h`) replaces the walk, tallied by the walk's rules (the same cutoff,
+  the same skipped folders, links as `fsx::read_dir` reports them, so cloud placeholders still count). The walk still
+  answers shares, `\\?\` paths, Glint's own places, folders in archives and folders that are links, and any time the
+  service is off, another version, doesn't cover the folder or fails part way. Ties are broken by path, so both list
+  the same files in the same order. Closing the dialog cancels the search.
+- **The bench** makes its own folder: `--make N` lists and filters N generated files and folders, the same on every PC
+  (`424c427b`).
+
+### Fixed: bugs 0.20.0 had
+
+- **Media sorts** (`0a9934ea`). The rows handed the sort no media facts, so Date taken sorted by date modified and
+  Dimensions, Duration, Artist and Album kept the names' order. A tab sorted by one of them reads what every photo,
+  video and song says, each file once until it changes, and sorts when all of it is in (off the UI thread past 5,000
+  rows). The Gallery's listing already has each item's date taken.
+- **Aware's folder counts** (`1595ee4f`, `11a086c7`, `537f1618`, `578f4b91`, `e8f0e727`). A walk queued its count on
+  its own lane and waited for it, so a menu on more folders than the lane has threads stopped the lane for good; the
+  count now runs on the walking thread. A recount's first partial report replaced the finished count; a count that
+  isn't done is kept only once it passes the one before. A folder's own menu asked about the folder dated 0, so it
+  never matched its row. A look with nothing new to ask stopped the quiet run, and what a stop let go of was never
+  asked again. A look stopped before its answer now resets the clock that holds back a second ask.
+- **ReFS in the index** (`abfd532a`, `e63f4c1a`, `eab36964`, `95b8bfc8`, `3c78b84c`). The walk opens a junction as
+  itself and each folder by its ID, lists each folder once, and fails when it can't list the drive's root; a file's
+  folder comes from the file system's record of it, never from a path; a file that loses a hard link keeps the name it
+  has left. Follow-ups written after 0.20.0: `aab146e9`, `e0c320a2`, `7deb5e43`, `137ea830`, `d9ef3c65`, `cc1415bc`.
+- **Shadow copies** (`6690de2d`). An elevated Glint asked VSS with no limit before probing the copies itself, so a
+  stuck VSS held up Previous versions, Time Machine and the history button for good; it gives up after 30 seconds.
+  The history button's follow-ups (`dea247ec`, `e494e519`, `eed77796`, `982c6efc`, `2f542470`): one VSS listing at a
+  time, network drives skipped, a drive without copies asked again only when Windows' copies change.
+- **Arabic counts** (`9c412a19`). Count phrases are nominative, so a count right after a noun or a preposition read
+  wrong for two, where the dual needs the genitive. Seven texts now name what is counted and give the count in
+  brackets, as the catalog's other counts do.
+
+### Safer
+
+- **The service** gives a connection 10 seconds to send its whole request, however slowly it sends it (`6985fd74`);
+  scans a drive or folder named twice in one search once, and at most 64 of them (`58363872`); holds only the best hits
+  so far in a ranked search over several drives, merged outside the drive's lock (`5ae4e79a`, `073b8215`).
+- **The app** gives up on a service that stops answering and reads its frames as they arrive (`0108111f`, `5f975ddb`).
+- **The threat model** of the search service is in [docs/instant-search.md](docs/instant-search.md), with the limits
+  its security model had wrong (`3f69aec1`, `a1b3eb78`).
+- **serde_json 1.0.157** (`a9321e51`): deserializing a `RawValue` from a map skipped JSON validation in 1.0.154 and
+  earlier (RUSTSEC-2026-0649).
+
+### Besides
+
+- **The code:** test helpers the files copied are shared, code and a dependency nothing used are gone, Win32 handles,
+  bitmaps and global blocks are owned by guards, the public types implement `Debug`, more lints are on, and text
+  files are stored with LF.
+- **The website** shows the 0.19 clip and no removed features (`c5788e82`, deployed 2026-12-07).
+
+Checked before the release: 3,477 tests, clippy and rustfmt clean, the release build and the Windows 10 import
+check on it, the three translations complete, and the 22 end-to-end checks on a build numbered 0.21.0. A first run
+failed `keyboard-list` once, when *Instant search has an update* came up as it pressed Down; it passed on its own
+twice and in a second full run. Not exercised by these checks: Unblock on a real downloaded file, *Open in* with
+real apps, Recent changes from a running service of the same version, the ReFS fixes on a Dev Drive, and a stuck VSS.
+
 ## In 0.20.0: scrollbars and the middle button (#14), quick names, the status bar and Ctrl+G (#15), Show in folder in the profile's folders (#13) (released 2026-12-05)
 
 The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.20.0) say what changed for the people who use

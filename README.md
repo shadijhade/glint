@@ -64,22 +64,21 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.20.0** (December 5, 2026) is about everyday moves: scrolling, renaming, making folders, and getting from another app to the folder you're working in.
+**0.21.0** (coming soon) makes the right-click menu tell you more, fixes sorting by when a photo was taken, and makes instant search sturdier.
 
--   **Scrollbars are back,** and the middle button scrolls: hold it and move the mouse, as in a web browser ([#14](https://github.com/shadijhade/glint/issues/14)).
--   **Quick renames and quick folders.** Save the names you use often in Settings. **Rename as** then renames what you selected in one press, and **New** makes the folder ([#15](https://github.com/shadijhade/glint/issues/15)).
--   **Ctrl+G in file dialogs.** Any app's Open or Save dialog goes to the folder you have open in Glint.
--   **Move the window from the status bar.** Drag its empty part.
--   **Show in folder** selects the file in Documents, Downloads and Desktop too ([#13](https://github.com/shadijhade/glint/issues/13)), and more apps open folders in Glint.
--   **In Chinese, German and Arabic,** `Ctrl+K` finds commands by their English names too, and a photo's, video's or song's details are translated.
+-   **Unblock downloaded files.** Windows doesn't preview files from the internet, so the preview has an **Unblock** button, and the menu unblocks many files at once.
+-   **Open says where:** *Open in Notepad*.
+-   **Developer junk at a glance.** A folder's menu says how much of it is build output and package caches.
+-   **Recent changes** answers from the index when instant search is on.
+-   **Sorting by Date taken, Dimensions, Duration, Artist or Album** works, and folder sizes in menus and the status bar no longer go missing.
 
-**0.19** made Glint smaller and simpler: many extra tools are gone, so the main features are easier to keep fast and reliable. [What went, and what to use instead](https://github.com/shadijhade/glint/releases/tag/v0.19.0).
+**0.20** brought back the scrollbars and added quick renames, quick folders and `Ctrl+G` in file dialogs ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.20.0)).
 
 **0.18** added **Chinese** (translated by Helius), **German** and **Arabic**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
-Release notes: [0.20.0](https://github.com/shadijhade/glint/releases/tag/v0.20.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.21.0](https://github.com/shadijhade/glint/releases/tag/v0.21.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
