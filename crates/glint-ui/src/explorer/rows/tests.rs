@@ -462,6 +462,96 @@ fn a_filter_a_sort_or_a_group_by_a_mark_reads_marks_and_nothing_else_does() {
     ));
 }
 
+/// A folder, three photos and a text file: each photo's date taken, pixels and artist put them in another order
+/// than their names and dates modified do.
+fn media_listing() -> Arc<[FileEntry]> {
+    Arc::from(vec![
+        folder("album"),
+        file("a.jpg", 1, 30),
+        file("b.jpg", 1, 20),
+        file("c.jpg", 1, 500),
+        file("notes.txt", 1, 400),
+    ])
+}
+
+/// What the photos of [`media_listing`] say. c.jpg's date taken is 0, which says nothing.
+fn sample_media() -> RowFileMedia {
+    let said = |taken, side, artist: &str| MediaFacts {
+        taken: Some(taken),
+        width: Some(side),
+        height: Some(side),
+        artist: Some(artist.into()),
+        ..MediaFacts::default()
+    };
+    let map = [
+        ("a.jpg", said(50, 100, "Zed")),
+        ("b.jpg", said(300, 400, "Muse")),
+        ("c.jpg", said(0, 200, "abba")),
+    ]
+    .into_iter()
+    .map(|(name, facts)| (format!("C:\\x\\{name}"), facts))
+    .collect();
+    RowFileMedia(Arc::new(map))
+}
+
+#[test]
+fn a_sort_by_what_files_say_goes_by_the_map_handed_in_and_without_it_by_dates_modified_or_names() {
+    let entries = media_listing();
+    let by = |key, media: Option<RowFileMedia>| {
+        let spec = RowSpec {
+            sort: Sort { key, desc: false },
+            media,
+            ..Default::default()
+        };
+        names(&build_rows(&entries, &spec, 0))
+    };
+    let said = || Some(sample_media());
+    // c.jpg says 0, so its date modified counts, as the Date taken column shows it.
+    assert_eq!(
+        by(SortKey::Taken, said()),
+        ["album", "a.jpg", "b.jpg", "notes.txt", "c.jpg"]
+    );
+    assert_eq!(
+        by(SortKey::Dimensions, said()),
+        ["album", "notes.txt", "a.jpg", "c.jpg", "b.jpg"]
+    );
+    assert_eq!(
+        by(SortKey::Artist, said()),
+        ["album", "notes.txt", "c.jpg", "b.jpg", "a.jpg"]
+    );
+    // Nothing handed in yet: when each was modified, and the names' order.
+    assert_eq!(
+        by(SortKey::Taken, None),
+        ["album", "b.jpg", "a.jpg", "notes.txt", "c.jpg"]
+    );
+    assert_eq!(
+        by(SortKey::Dimensions, None),
+        ["album", "a.jpg", "b.jpg", "c.jpg", "notes.txt"]
+    );
+}
+
+#[test]
+fn specs_with_the_very_same_media_map_are_equal_and_only_the_media_sorts_read_one() {
+    let one = sample_media();
+    let spec = |media| RowSpec {
+        media,
+        ..Default::default()
+    };
+    assert_eq!(spec(Some(one.clone())), spec(Some(one.clone())));
+    assert_ne!(
+        spec(Some(one)),
+        spec(Some(sample_media())),
+        "another map, though it says the same"
+    );
+    let sort = |key| Sort { key, desc: true };
+    for key in glint_model::columns::MEDIA_SORTS {
+        assert!(reads_media(sort(key)), "{key:?}");
+    }
+    for key in [SortKey::Name, SortKey::Modified, SortKey::Size, SortKey::Label] {
+        assert!(!reads_media(sort(key)), "{key:?}");
+    }
+}
+
 #[test]
 fn rows_no_longer_wanted_are_not_finished_and_wanted_ones_are_the_same_rows() {
     let entries = tricky_listing(20_000);

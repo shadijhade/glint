@@ -11,8 +11,8 @@
 
 use super::types::{Hit, Hits};
 use glint_model::entries::{
-    DiffStatus, EntryTest, FileEntry, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, by_name, entry_order_by,
-    is_hidden, matcher, matcher_marks,
+    DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey, TakenOf,
+    by_name, entry_order_by, is_hidden, matcher, matcher_marks,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
@@ -55,6 +55,24 @@ pub struct RowFileMarks {
 impl PartialEq for RowFileMarks {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.marks, &other.marks) && Arc::ptr_eq(&self.labels, &other.labels)
+    }
+}
+
+/// What the tab's photos, videos and songs say of themselves (by the path the listing gave; a file that says nothing
+/// isn't in it), which a sort by date taken, dimensions, duration, artist or album reads. Equal when it is the very
+/// same map, so a spec compare walks nothing.
+#[derive(Clone)]
+pub struct RowFileMedia(pub Arc<HashMap<String, MediaFacts>>);
+
+impl PartialEq for RowFileMedia {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for RowFileMedia {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RowFileMedia").field("files", &self.0.len()).finish()
     }
 }
 
@@ -104,6 +122,9 @@ pub struct RowSpec {
     /// The entries' marks, set only while the filter holds a marks key or the sort or the group is by a mark, and
     /// once every row's marks are read (`explorer::marked`).
     pub marked: Option<RowFileMarks>,
+    /// What the files say of themselves, set only while the sort is by it ([`reads_media`]), and once every row's
+    /// is read (`explorer::marked`). Until then those sorts go by the date modified, or keep the names' order.
+    pub media: Option<RowFileMedia>,
 }
 
 impl Default for RowSpec {
@@ -122,6 +143,7 @@ impl Default for RowSpec {
             diffs: None,
             inside: None,
             marked: None,
+            media: None,
         }
     }
 }
@@ -401,6 +423,12 @@ pub fn reads_marks(filter: &str, sort: Sort, group: GroupBy) -> bool {
         || glint_model::entries::has_marks_filter(filter)
 }
 
+/// Whether a sort goes by what files say of themselves (date taken, dimensions, duration, artist, album): only then
+/// is every row's read and handed to the rows.
+pub fn reads_media(sort: Sort) -> bool {
+    glint_model::columns::MEDIA_SORTS.contains(&sort.key)
+}
+
 /// An entry's marks out of the map handed in (by its path); one not in it has none known.
 fn marks_reader(map: &std::collections::HashMap<String, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |entry| map.get(&entry.path))
@@ -586,12 +614,12 @@ fn kept_positions(
 /// A sort that compares names (by name, or any sort whose ties go by name) makes every name's natural-order key
 /// once and compares those: reading each name's digit runs again at every comparison cost most of the time of
 /// sorting a big folder.
-fn sort_order(
+fn sort_order<'s>(
     entries: &[FileEntry],
     order: &mut Vec<u32>,
-    spec: &RowSpec,
+    spec: &'s RowSpec,
     size_of: Option<&SizeOf>,
-    marks: Option<MarkReads>,
+    marks: Option<MarkReads<'_, 's>>,
 ) {
     /// A row on its way into place: its entry, where it is in `entries`, and where it started in the sort.
     struct Slot<'e> {
@@ -617,10 +645,15 @@ fn sort_order(
             .then_with(|| a.entry.name.cmp(&b.entry.name)),
         None => by_name(a.entry, b.entry),
     };
+    // What the files say, once handed in. A date taken of 0 says nothing, as in the Date taken column: that photo
+    // goes by its date modified.
+    let said = spec.media.as_ref().map(|media| &*media.0);
+    let facts_of = said.map(|said| move |e: &FileEntry| said.get(&e.path));
+    let taken_of = said.map(|said| move |e: &FileEntry| said.get(&e.path).and_then(|f| f.taken).filter(|&ms| ms != 0));
     let reads = Reads {
         size_of,
-        taken_of: None,
-        facts_of: None,
+        taken_of: taken_of.as_ref().map(|f| -> &TakenOf { f }),
+        facts_of: facts_of.as_ref().map(|f| -> &FactsOf { f }),
         marks,
     };
     let compare = entry_order_by(

@@ -5,7 +5,7 @@
 //! through an `Explorer` method, which keeps the rows, the watches and the events right.
 
 use super::history::Visit;
-use super::rows::{RowFileMarks, RowSpec, Rows};
+use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows};
 use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, Sort, SortKey};
@@ -219,6 +219,8 @@ pub struct Tab {
 
     /// The marks of the entries, handed in by `explorer::marked` while the filter, sort or grouping reads them.
     pub(super) marked: Option<RowFileMarks>,
+    /// What the entries say of themselves, handed in by `explorer::marked` while the sort reads it.
+    pub(super) media: Option<RowFileMedia>,
     pub(super) rows_spec: Option<RowSpec>,
     /// The entries `rows` were built from, to tell a new listing from a new sort.
     pub(super) rows_for: Option<Arc<[FileEntry]>>,
@@ -269,6 +271,7 @@ impl Tab {
             kind: FolderKind::General,
             rows: Rows::empty(),
             marked: None,
+            media: None,
             rows_spec: None,
             rows_for: None,
             rows_seq: Arc::default(),

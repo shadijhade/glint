@@ -219,6 +219,16 @@ pub static COLUMNS: [(ColumnId, ColumnDef); 11] = [
 /// Sorts by what an item is marked with: every row's marks are read before they sort.
 pub const MARK_SORTS: [SortKey; 3] = [SortKey::Label, SortKey::Tags, SortKey::Comment];
 
+/// Sorts by what a file says of itself (when a photo or video was taken, how many pixels, how long a video or song
+/// lasts, a song's artist and album): every row's media facts are read before they sort.
+pub const MEDIA_SORTS: [SortKey; 5] = [
+    SortKey::Taken,
+    SortKey::Dimensions,
+    SortKey::Duration,
+    SortKey::Artist,
+    SortKey::Album,
+];
+
 /// Sorts whose first click puts the biggest, longest or newest first.
 pub const DESCENDING: [SortKey; 5] = [
     SortKey::Modified,

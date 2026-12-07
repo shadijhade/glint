@@ -1,7 +1,7 @@
 //! Sort orders: the sort keys, natural comparison, and ordering a list of entries.
 
 use super::{FileEntry, MediaFacts};
-use crate::collate::{compare_base_numeric, sort_key};
+use crate::collate::sort_key;
 use crate::marks::{Label, Marks, shown};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -159,7 +159,10 @@ pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
 #[derive(Clone, Copy)]
 pub struct Reads<'a, 'f> {
     pub size_of: Option<&'a SizeOf<'a>>,
+    /// For a sort by date taken; without it, and for a row it says nothing of, the date modified counts.
     pub taken_of: Option<&'a TakenOf<'a>>,
+    /// For a sort by dimensions, duration, artist or album; without it every row sorts as one that says nothing,
+    /// which keeps the name's order.
     pub facts_of: Option<&'a FactsOf<'f>>,
     /// For a sort by label, tags or comment; without it those keep the name's order.
     pub marks: Option<MarkReads<'a, 'f>>,
@@ -177,6 +180,31 @@ impl std::fmt::Debug for Reads<'_, '_> {
 /// by (the label's name, the tags in a line, or the comment's first line) as its sort key (`collate::sort_key`);
 /// None for a row that has no such mark.
 type MarkKey = (Option<usize>, Option<Vec<u8>>);
+
+/// What a sort works out about each row, worked out the first time a comparison asks for it and kept for the rest of
+/// the sort. Text is put in order by Windows once, as a sort key, and every comparison after that is of bytes. (Each
+/// comparison asked Windows about two texts, and made the tags' line or copied the comment's again to ask.) A row is
+/// known by where its entry's path is in memory: a sort moves its entries, but never the text of their paths, and
+/// looking a whole path up twice a comparison was most of what was left.
+struct PerRow<K>(RefCell<HashMap<(usize, usize), Rc<K>>>);
+
+impl<K> PerRow<K> {
+    fn new() -> Self {
+        PerRow(RefCell::new(HashMap::new()))
+    }
+
+    /// What is kept for `e`, made by `make` the first time it is asked for.
+    fn get(&self, e: &FileEntry, make: impl FnOnce() -> K) -> Rc<K> {
+        // (Empty paths share an address: there are none, and they would only share a key.)
+        let at = (e.path.as_ptr() as usize, e.path.len());
+        if let Some(found) = self.0.borrow().get(&at) {
+            return found.clone();
+        }
+        let new = Rc::new(make());
+        self.0.borrow_mut().insert(at, new.clone());
+        new
+    }
+}
 
 /// [`entry_order`] over any items that stand for entries: `entry` says which, and `name_order` compares two
 /// items by name (natural order, ties by the name as written, as `by_name` does), so that a caller that has made
@@ -199,33 +227,23 @@ where
         facts_of,
         marks,
     } = reads;
-    // What a row sorts by is worked out the first time a comparison asks for it and kept for the rest of the sort:
-    // its text is put in order by Windows once, as a sort key, and every comparison after that is of bytes. (Each
-    // comparison asked Windows about two texts, and made the tags' line or copied the comment's again to ask.) It
-    // is kept by where the entry's path is in memory: a sort moves its entries, but never the text of their paths,
-    // and looking a whole path up twice a comparison was most of what was left.
-    let kept: RefCell<HashMap<(usize, usize), Rc<MarkKey>>> = RefCell::new(HashMap::new());
+    let mark_keys: PerRow<MarkKey> = PerRow::new();
     let key_of = move |e: &FileEntry| -> Option<Rc<MarkKey>> {
         let m = marks?;
-        // (Empty paths share an address: there are none, and they would only share a key.)
-        let at = (e.path.as_ptr() as usize, e.path.len());
-        if let Some(found) = kept.borrow().get(&at) {
-            return Some(found.clone());
-        }
-        let own = (m.of)(e);
-        let shown = own.map_or_else(|| shown(m.labels, &Marks::default()), |own| shown(m.labels, own));
-        let text = match sort.key {
-            SortKey::Label => shown.label,
-            SortKey::Tags => (!shown.tags.is_empty()).then(|| shown.tags.join(", ")),
-            _ => own
-                .and_then(|o| o.comment.as_deref())
-                .and_then(|c| c.lines().next())
-                .filter(|l| !l.is_empty())
-                .map(String::from),
-        };
-        let made = Rc::new((shown.place, text.map(|text| sort_key(&text))));
-        kept.borrow_mut().insert(at, made.clone());
-        Some(made)
+        Some(mark_keys.get(e, || {
+            let own = (m.of)(e);
+            let shown = own.map_or_else(|| shown(m.labels, &Marks::default()), |own| shown(m.labels, own));
+            let text = match sort.key {
+                SortKey::Label => shown.label,
+                SortKey::Tags => (!shown.tags.is_empty()).then(|| shown.tags.join(", ")),
+                _ => own
+                    .and_then(|o| o.comment.as_deref())
+                    .and_then(|c| c.lines().next())
+                    .filter(|l| !l.is_empty())
+                    .map(String::from),
+            };
+            (shown.place, text.map(|text| sort_key(&text)))
+        }))
     };
     let by_mark = move |key: SortKey, a: &FileEntry, b: &FileEntry| -> Ordering {
         let (Some(x), Some(y)) = (key_of(a), key_of(b)) else {
@@ -249,16 +267,16 @@ where
         let f = facts(e);
         u64::from(f.and_then(|f| f.width).unwrap_or(0)) * u64::from(f.and_then(|f| f.height).unwrap_or(0))
     };
-    let text = move |e: &FileEntry, artist: bool| -> &'f str {
-        facts(e)
-            .and_then(|f| {
-                if artist {
-                    f.artist.as_deref()
-                } else {
-                    f.album.as_deref()
-                }
-            })
-            .unwrap_or("")
+    // The artist's or the album's sort key; a file that names none sorts as empty text, before every other.
+    let text_keys: PerRow<Vec<u8>> = PerRow::new();
+    let text_key = move |e: &FileEntry| -> Rc<Vec<u8>> {
+        text_keys.get(e, || {
+            let said = facts(e).and_then(|f| match sort.key {
+                SortKey::Artist => f.artist.as_deref(),
+                _ => f.album.as_deref(),
+            });
+            said.map(sort_key).unwrap_or_default()
+        })
     };
     let duration = move |e: &FileEntry| facts(e).and_then(|f| f.duration).unwrap_or(-1.0);
     move |item_a, item_b| {
@@ -277,8 +295,8 @@ where
                     SortKey::Dimensions => pixels(a).cmp(&pixels(b)),
                     // A NaN duration compares as "equal".
                     SortKey::Duration => duration(a).partial_cmp(&duration(b)).unwrap_or(Ordering::Equal),
-                    SortKey::Artist => compare_base_numeric(text(a, true), text(b, true)),
-                    SortKey::Album => compare_base_numeric(text(a, false), text(b, false)),
+                    // As `collate::compare_base_numeric` compares them: case and accents ignored, digits as numbers.
+                    SortKey::Artist | SortKey::Album => text_key(a).cmp(&text_key(b)),
                     // Without `reads.marks` these keep the name's order.
                     SortKey::Label | SortKey::Tags | SortKey::Comment => by_mark(sort.key, a, b),
                 };

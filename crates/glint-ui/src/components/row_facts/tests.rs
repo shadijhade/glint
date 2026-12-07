@@ -592,6 +592,90 @@ fn marks_among_gives_the_marks_read_by_path_in_lower_case_and_leaves_out_the_unr
     assert_eq!(got.get("c:\\x\\nope.jpg"), None);
 }
 
+/// `count` photos of a folder, and what has no details or is not read where it is listed: a text file, a folder named
+/// like a photo, a photo inside an archive and one in the Recycle Bin.
+fn photos_and_others(count: usize) -> Vec<FileEntry> {
+    let mut list = entries(count);
+    let mut inside = file("C:\\z.zip", "x.jpg", 1, 0);
+    inside.attrs |= attr::IN_ARCHIVE;
+    let mut gone = file("C:\\x", "gone.jpg", 1, 0);
+    gone.attrs |= attr::RECYCLED;
+    list.extend([
+        file("C:\\x", "notes.txt", 1, 0),
+        folder("C:\\x", "trip.jpg"),
+        inside,
+        gone,
+    ]);
+    list
+}
+
+fn has_all_media(facts: &Entity<RowFacts>, cx: &mut TestAppContext) -> bool {
+    facts.read_with(cx, |f, _| f.has_all_media(DIR))
+}
+
+#[gpui_kit::test]
+fn ask_all_media_reads_every_photo_once_says_when_all_landed_and_reads_a_file_again_only_when_it_changed(
+    cx: &mut TestAppContext,
+) {
+    let wide = facts(4000, 3000, 0.);
+    let media = fake::Media::with(vec![("C:\\x\\f0699.jpg", wide.clone())]);
+    let facts = app(cx, &fake::Tags::with(&[]), &media);
+    let mut list = photos_and_others(700);
+    let photos: Vec<String> = list.iter().take(700).map(|e| e.path.clone()).collect();
+    let on_screen = Want {
+        tags: false,
+        media: Media::All,
+    };
+    facts.update(cx, |f, cx| {
+        // The rows on screen asked for theirs in the same moment: they are not read twice.
+        f.ask(DIR, list.iter().take(20), on_screen, cx);
+        f.ask_all_media(DIR, &list, cx);
+    });
+    assert!(!has_all_media(&facts, cx), "not before it lands");
+    // Asking again while it is on its way puts nothing more in line.
+    facts.update(cx, |f, cx| f.ask_all_media(DIR, &list, cx));
+    fake::settle(cx, |cx| has_all_media(&facts, cx));
+    assert_eq!(media.calls().concat(), photos, "every photo once, and nothing else");
+    assert!(media.calls().iter().all(|batch| batch.len() <= MEDIA_BATCH));
+    // What they say, by path; the photos that say nothing are left out.
+    let said = facts.read_with(cx, |f, _| f.media_among(DIR, &list));
+    assert_eq!(said.len(), 1);
+    assert_eq!(said.get("C:\\x\\f0699.jpg"), Some(&wide));
+    // Every version is read: nothing more is read.
+    let reads = media.calls().len();
+    facts.update(cx, |f, cx| f.ask_all_media(DIR, &list, cx));
+    cx.run_until_parked();
+    assert_eq!(media.calls().len(), reads);
+    // The folder listed again: not whole until asked, then whole at once, every file's version being read.
+    facts.update(cx, |f, cx| f.listed_again(DIR, cx));
+    assert!(!has_all_media(&facts, cx));
+    facts.update(cx, |f, cx| f.ask_all_media(DIR, &list, cx));
+    assert!(has_all_media(&facts, cx));
+    assert_eq!(media.calls().len(), reads);
+    // A photo saved again (and so listed again): it alone is read, and the folder isn't whole until it is.
+    list[3].modified += 5;
+    facts.update(cx, |f, cx| {
+        f.listed_again(DIR, cx);
+        f.ask_all_media(DIR, &list, cx);
+    });
+    assert!(!has_all_media(&facts, cx));
+    fake::settle(cx, |cx| has_all_media(&facts, cx));
+    assert_eq!(media.calls().last(), Some(&vec!["C:\\x\\f0003.jpg".to_string()]));
+}
+
+#[gpui_kit::test]
+fn a_folder_read_whole_for_its_media_keeps_more_than_most_per_folder_reads(cx: &mut TestAppContext) {
+    let (first, last) = ("C:\\x\\f0000.jpg", format!("C:\\x\\f{:04}.jpg", MOST_PER_FOLDER + 99));
+    let media = fake::Media::with(vec![(first, facts(1, 1, 0.)), (&last, facts(2, 2, 0.))]);
+    let facts = app(cx, &fake::Tags::with(&[]), &media);
+    let all = entries(MOST_PER_FOLDER + 100);
+    facts.update(cx, |f, cx| f.ask_all_media(DIR, &all, cx));
+    fake::settle(cx, |cx| has_all_media(&facts, cx));
+    let said = facts.read_with(cx, |f, _| f.media_among(DIR, &all));
+    assert_eq!(said.get(first).and_then(|f| f.width), Some(1));
+    assert_eq!(said.get(&last).and_then(|f| f.width), Some(2));
+}
+
 fn in_index(name: &str, label: Option<&str>, tags: &[&str], comment: bool) -> glint_core::marks::MarkedIn {
     glint_core::marks::MarkedIn {
         name: name.to_string(),

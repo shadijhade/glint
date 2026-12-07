@@ -11,7 +11,7 @@ use super::find::Searching;
 use super::freeze::Freezes;
 use super::memory::Memory;
 use super::ops_state::OpsState;
-use super::rows::{RowFileMarks, RowSpec, Rows, build_rows, build_rows_while};
+use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
 use super::source::Source;
 use super::tab::Tab;
 use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
@@ -701,19 +701,21 @@ impl Explorer {
         folder_kind_of(entries.iter().step_by(step), place)
     }
 
-    /// The row spec for a tab under the current settings.
-    fn row_spec(&self, id: TabId, prefs: &Prefs) -> Option<RowSpec> {
-        let tab = self.tabs.get(&id)?;
-        // Only the list has headers: the grid and the columns view show items plain.
+    /// Whether a tab is frozen: its listing is in the order to show, and the rows take it as it is (what the engine's
+    /// own order gets), whatever the sort says.
+    fn held(&self, tab: &Tab) -> bool {
+        self.freezes.holds(tab.id) && tab.find.is_none()
+    }
+
+    /// The sort and the grouping a tab's rows follow: a frozen tab's rows keep the listing's order, and only the list
+    /// has headers (the grid and the columns view show items plain).
+    fn rows_order(&self, tab: &Tab) -> (Sort, GroupBy) {
         let group = if tab.view == ViewMode::List {
             tab.group
         } else {
             GroupBy::None
         };
-        // A frozen tab's listing is in the order to show: the rows take it as it is (what the engine's own order
-        // gets), whatever the sort says.
-        let held = self.freezes.holds(id) && tab.find.is_none();
-        let sort = if held {
+        let sort = if self.held(tab) {
             Sort {
                 key: glint_model::entries::SortKey::Name,
                 desc: false,
@@ -721,6 +723,14 @@ impl Explorer {
         } else {
             tab.sort
         };
+        (sort, group)
+    }
+
+    /// The row spec for a tab under the current settings.
+    fn row_spec(&self, id: TabId, prefs: &Prefs) -> Option<RowSpec> {
+        let tab = self.tabs.get(&id)?;
+        let held = self.held(tab);
+        let (sort, group) = self.rows_order(tab);
         Some(RowSpec {
             sort,
             folders_first: held || prefs.list.folders_first,
@@ -748,26 +758,41 @@ impl Explorer {
                 .marked
                 .clone()
                 .filter(|_| super::rows::reads_marks(&tab.filter, sort, group)),
+            media: tab.media.clone().filter(|_| super::rows::reads_media(sort)),
         })
     }
 
     /// Whether the tab's filter, sort or grouping reads its entries' marks now (`explorer::marked` reads them for it).
     pub fn wants_row_marks(&self, id: TabId) -> bool {
-        let Some(tab) = self.tabs.get(&id) else {
-            return false;
+        self.tabs.get(&id).is_some_and(|tab| {
+            let (sort, group) = self.rows_order(tab);
+            super::rows::reads_marks(&tab.filter, sort, group)
+        })
+    }
+
+    /// Whether the tab's sort reads what its files say of themselves now (`explorer::marked` reads it for it). The
+    /// Gallery's own listing dates each item when it was taken, so a sort by that reads nothing there.
+    pub fn wants_row_media(&self, id: TabId) -> bool {
+        self.tabs.get(&id).is_some_and(|tab| {
+            let (sort, _) = self.rows_order(tab);
+            let dated = sort.key == glint_model::entries::SortKey::Taken && is_gallery(&tab.path) && tab.find.is_none();
+            super::rows::reads_media(sort) && !dated
+        })
+    }
+
+    /// Hands a tab what its files say of themselves, for a sort by it (`explorer::marked` does, once every row's is
+    /// read). The same map again changes nothing; another rebuilds the tab's rows (only if the sort reads it). `None`
+    /// lets the map go.
+    pub fn set_row_media(&mut self, id: TabId, media: Option<RowFileMedia>, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
         };
-        let group = if tab.view == ViewMode::List {
-            tab.group
-        } else {
-            GroupBy::None
-        };
-        let held = self.freezes.holds(id) && tab.find.is_none();
-        let key = if held {
-            glint_model::entries::SortKey::Name
-        } else {
-            tab.sort.key
-        };
-        super::rows::reads_marks(&tab.filter, Sort { key, desc: false }, group)
+        if tab.media == media {
+            return;
+        }
+        tab.media = media;
+        self.rebuild_rows(id, cx);
+        cx.notify();
     }
 
     /// Hands a tab the marks of its entries (and this PC's labels), for the filter, sort and grouping that read them

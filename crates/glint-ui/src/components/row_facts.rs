@@ -15,6 +15,10 @@
 //!
 //! The list uses it first; the grid will use it for its tiles' dots, and needs nothing from the list.
 //!
+//! A sort, a group or a filter by what rows hold needs every row's, not only the ones on screen: `explorer::marked`
+//! reads a whole folder's marks ([`RowFacts::ask_all`]) or media facts ([`RowFacts::ask_all_media`]) and hands
+//! them to the tab's rows once all of them are in.
+//!
 //! # What is kept, and for how long
 //!
 //! - Per folder (a few at a time: panes and tabs), least recently asked for let go first. A folder keeps at
@@ -198,13 +202,20 @@ struct Store {
     media: HashMap<String, MediaRead>,
     /// Paths being read, and the modified time they were asked for.
     media_inflight: HashMap<String, i64>,
-    /// A whole read of the folder has landed (`ask_all`): a sort needs every row, so `trim` leaves it be.
+    /// A whole read of the folder's marks has landed (`ask_all`): a sort needs every row, so `trim` leaves it be.
     whole: bool,
     /// The ticket of the whole read on its way.
     whole_inflight: Option<u64>,
     /// How many entries the last whole read was asked with: a list that has more since (a search's results come in
     /// batches under one view) isn't whole until what came after is read too.
     whole_count: usize,
+    /// Every entry's media facts were asked for in one go (`ask_all_media`) and have landed, for the version of each
+    /// that was asked: a sort by them needs every row, so `trim` leaves it be.
+    media_whole: bool,
+    /// A whole read of the media facts is on its way: it lands when nothing is left in `media_inflight`.
+    media_whole_inflight: bool,
+    /// How many entries the last whole read of the media facts was asked with (as `whole_count`).
+    media_whole_count: usize,
     /// Counts the times the folder was listed again; starts at 1 so that 0 can mean "stale".
     epoch: u64,
 }
@@ -219,13 +230,16 @@ impl Store {
             whole: false,
             whole_inflight: None,
             whole_count: 0,
+            media_whole: false,
+            media_whole_inflight: false,
+            media_whole_count: 0,
             epoch: 1,
         }
     }
 
     /// The folder holds too many reads: it starts over, and the rows on screen are asked for again.
     fn trim(&mut self) {
-        if self.whole || self.whole_inflight.is_some() {
+        if self.whole || self.whole_inflight.is_some() || self.media_whole || self.media_whole_inflight {
             return;
         }
         if self.tags.len() + self.media.len() > MOST_PER_FOLDER {
@@ -509,6 +523,11 @@ impl RowFacts {
                     facts,
                 },
             );
+            // The last one a whole read waited for: every row's facts are in.
+            if store.media_whole_inflight && store.media_inflight.is_empty() {
+                store.media_whole_inflight = false;
+                store.media_whole = true;
+            }
             changed = true;
         }
         if changed {
@@ -517,7 +536,7 @@ impl RowFacts {
     }
 
     /// The folder was listed again: its tags are read again for the rows shown, keeping what was read on screen
-    /// meanwhile.
+    /// meanwhile, and its media facts are whole again only once the next whole read finds each file's version read.
     fn listed_again(&mut self, folder: &str, cx: &mut Context<Self>) {
         let Some(store) = self.stores.get_mut(folder) else {
             return;
@@ -527,6 +546,9 @@ impl RowFacts {
         store.tags_inflight.clear();
         store.whole = false;
         store.whole_inflight = None;
+        // (A media read is of one version of a file, so one under way still counts for a file that kept it.)
+        store.media_whole = false;
+        store.media_whole_inflight = false;
         cx.notify();
     }
 
@@ -640,6 +662,59 @@ impl RowFacts {
             return MediaState::Unread;
         }
         read.facts.as_ref().map_or(MediaState::Silent, MediaState::Said)
+    }
+
+    /// Reads what every photo, video and song among the entries of `folder` says of itself, for a list sorted by
+    /// what they say; the rows are sorted again once all of it is in.
+    ///
+    /// Every file `ask` would read whose version is neither read nor on its way is put in line, in `ask`'s
+    /// batches. Asking again while those are on their way, or when every version is read, puts nothing in line.
+    pub fn ask_all_media(&mut self, folder: &str, entries: &[FileEntry], cx: &mut Context<Self>) {
+        let store = Self::store_for(&mut self.stores, &mut self.order, folder);
+        if store.media_whole_inflight || (store.media_whole && store.media_whole_count == entries.len()) {
+            return;
+        }
+        store.media_whole = false;
+        store.media_whole_count = entries.len();
+        let mut media = Vec::new();
+        for entry in entries {
+            if Media::All.reads(entry) && on_this_disk(entry) {
+                ask_media(store, folder, entry, &mut media);
+            }
+        }
+        if store.media_inflight.is_empty() {
+            // Every version is read already.
+            store.media_whole = true;
+            cx.notify();
+            return;
+        }
+        // Whole once nothing is on its way: what was just put in line, and what the rows on screen asked before.
+        store.media_whole_inflight = true;
+        self.queue(Vec::new(), Vec::new(), media, cx);
+    }
+
+    /// Whether what every entry of `folder` says of itself was read (`ask_all_media`) and still counts: false again
+    /// once the folder is listed again, until the next `ask_all_media` finds every file's version read.
+    pub fn has_all_media(&self, folder: &str) -> bool {
+        self.stores.get(folder).is_some_and(|store| store.media_whole)
+    }
+
+    /// What these entries of `folder` say of themselves, as read for their versions now, by the path the listing gave.
+    /// A file that says nothing or isn't read is left out.
+    pub fn media_among(&self, folder: &str, entries: &[FileEntry]) -> HashMap<String, MediaFacts> {
+        let Some(store) = self.stores.get(folder) else {
+            return HashMap::new();
+        };
+        entries
+            .iter()
+            .filter_map(|entry| {
+                let read = store
+                    .media
+                    .get(&entry.path)
+                    .filter(|read| read.modified == entry.modified)?;
+                Some((entry.path.clone(), read.facts.clone()?))
+            })
+            .collect()
     }
 
     /// The marks read for these paths in any folder, by path in lower case. Paths not read are left out.

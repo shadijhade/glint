@@ -391,6 +391,205 @@ fn sorting_by_dimensions_and_missing_facts() {
     assert_eq!(by(SortKey::Duration, false), "big.png,small.png,unread.png");
 }
 
+/// Every sort key. (The match makes a key added to `SortKey` fail to build here until it is listed, so that the test
+/// of which sorts go by what files say asks it too.)
+fn every_sort_key() -> [SortKey; 12] {
+    use SortKey as K;
+    let listed = |key: K| match key {
+        K::Name
+        | K::Modified
+        | K::Taken
+        | K::Type
+        | K::Size
+        | K::Dimensions
+        | K::Duration
+        | K::Artist
+        | K::Album
+        | K::Label
+        | K::Tags
+        | K::Comment => key,
+    };
+    [
+        K::Name,
+        K::Modified,
+        K::Taken,
+        K::Type,
+        K::Size,
+        K::Dimensions,
+        K::Duration,
+        K::Artist,
+        K::Album,
+        K::Label,
+        K::Tags,
+        K::Comment,
+    ]
+    .map(listed)
+}
+
+/// Three photos whose dates taken, pixels, lengths, artists and albums each put them in another order than their
+/// names and dates modified do, and what each says (by name).
+fn three_said() -> (Vec<FileEntry>, HashMap<String, MediaFacts>) {
+    let said = |taken, side, duration, artist: &str, album: &str| MediaFacts {
+        taken: Some(taken),
+        width: Some(side),
+        height: Some(side),
+        duration: Some(duration),
+        artist: Some(artist.into()),
+        album: Some(album.into()),
+        ..MediaFacts::default()
+    };
+    let list = vec![
+        entry_with("a.jpg", 1, 30),
+        entry_with("b.jpg", 2, 20),
+        entry_with("c.jpg", 3, 10),
+    ];
+    let facts = [
+        ("a.jpg", said(300, 100, 30.0, "Zed", "Zulu")),
+        ("b.jpg", said(100, 400, 10.0, "Muse", "alpha")),
+        ("c.jpg", said(200, 200, 20.0, "abba", "Mid")),
+    ]
+    .into_iter()
+    .map(|(name, facts)| (name.to_string(), facts))
+    .collect();
+    (list, facts)
+}
+
+/// The names of `list` in the order of `sort`, reading what each file says out of `said` the way the rows do.
+fn order_reading(list: &[FileEntry], sort: Sort, said: Option<&HashMap<String, MediaFacts>>) -> String {
+    let facts_of = said.map(|said| move |e: &FileEntry| said.get(&e.name));
+    let taken_of = said.map(|said| move |e: &FileEntry| said.get(&e.name).and_then(|f| f.taken));
+    let reads = Reads {
+        size_of: None,
+        taken_of: taken_of.as_ref().map(|f| -> &TakenOf { f }),
+        facts_of: facts_of.as_ref().map(|f| -> &FactsOf { f }),
+        marks: None,
+    };
+    let mut sorted = list.to_vec();
+    sorted.sort_by(entry_order_by(sort, true, false, reads, entry_itself, by_name));
+    names(&sorted)
+}
+
+#[test]
+fn the_media_sorts_go_by_what_files_say_and_no_other_sort_does() {
+    let (list, said) = three_said();
+    // When each was taken (not modified), then the pixels, the length, the artist and the album (case ignored).
+    let wanted = |key| match key {
+        SortKey::Taken | SortKey::Duration | SortKey::Album => Some("b.jpg,c.jpg,a.jpg"),
+        SortKey::Dimensions => Some("a.jpg,c.jpg,b.jpg"),
+        SortKey::Artist => Some("c.jpg,b.jpg,a.jpg"),
+        _ => None,
+    };
+    for key in every_sort_key() {
+        let up = Sort { key, desc: false };
+        let (read, unread) = (order_reading(&list, up, Some(&said)), order_reading(&list, up, None));
+        assert_eq!(
+            read != unread,
+            crate::columns::MEDIA_SORTS.contains(&key),
+            "{key:?}: {read} with what the files say, {unread} without"
+        );
+        if let Some(order) = wanted(key) {
+            assert_eq!(read, order, "{key:?}");
+            let down = order_reading(&list, Sort { key, desc: true }, Some(&said));
+            assert_eq!(
+                down,
+                order.rsplit(',').collect::<Vec<_>>().join(","),
+                "{key:?} descending"
+            );
+        }
+    }
+}
+
+/// `n` songs whose artists and albums mix case, accents and numbers (every fifth names none), and what each says.
+fn many_songs(n: usize) -> (Vec<FileEntry>, HashMap<String, MediaFacts>) {
+    let artists = ["Zed", "abba", "Muse", "Élan", "muse", "Track 7", "Track 13", "elan"];
+    let list: Vec<FileEntry> = (0..n).map(|i| entry(&format!("s{:05}.mp3", (i * 7919) % n))).collect();
+    let said = list
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let facts = MediaFacts {
+                artist: (i % 5 != 0).then(|| artists[i % artists.len()].to_string()),
+                album: (i % 5 != 0).then(|| format!("Album {}", i % 17)),
+                ..song()
+            };
+            (e.name.clone(), facts)
+        })
+        .collect();
+    (list, said)
+}
+
+#[test]
+fn a_sort_by_artist_or_album_reads_a_rows_facts_once_a_row_not_once_a_comparison() {
+    let (list, said) = many_songs(1_000);
+    for key in [SortKey::Artist, SortKey::Album] {
+        let asked = std::cell::Cell::new(0usize);
+        let of = |e: &FileEntry| {
+            asked.set(asked.get() + 1);
+            said.get(&e.name)
+        };
+        let reads = Reads {
+            size_of: None,
+            taken_of: None,
+            facts_of: Some(&of),
+            marks: None,
+        };
+        let mut sorted = list.clone();
+        sorted.sort_by(entry_order_by(
+            Sort { key, desc: false },
+            false,
+            false,
+            reads,
+            entry_itself,
+            by_name,
+        ));
+        assert_eq!(asked.get(), 1_000, "{key:?}: once a row");
+        // In the order Windows compares the texts in, a song that names none first.
+        let text = |e: &FileEntry| {
+            let facts = said.get(&e.name);
+            let named = facts.and_then(|f| match key {
+                SortKey::Artist => f.artist.clone(),
+                _ => f.album.clone(),
+            });
+            named.unwrap_or_default()
+        };
+        assert!(
+            sorted.windows(2).all(
+                |pair| crate::collate::compare_base_numeric(&text(&pair[0]), &text(&pair[1])) != Ordering::Greater
+            ),
+            "{key:?}"
+        );
+        assert_eq!(text(&sorted[0]), "", "{key:?}");
+    }
+}
+
+/// Prints the milliseconds of 10,000 songs sorted by artist.
+#[test]
+#[ignore = "a measurement"]
+fn how_long_ten_thousand_songs_take_to_sort_by_artist() {
+    let (mut list, said) = many_songs(10_000);
+    let of = |e: &FileEntry| said.get(&e.name);
+    let reads = Reads {
+        size_of: None,
+        taken_of: None,
+        facts_of: Some(&of),
+        marks: None,
+    };
+    let cmp = entry_order_by(
+        Sort {
+            key: SortKey::Artist,
+            desc: false,
+        },
+        false,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    );
+    let start = std::time::Instant::now();
+    list.sort_by(&cmp);
+    println!("10,000 songs by artist: {} ms", start.elapsed().as_millis());
+}
+
 fn named_files(list: &[&str]) -> Vec<FileEntry> {
     list.iter().map(|n| entry_with(n, 1, 0)).collect()
 }
