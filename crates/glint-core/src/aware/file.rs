@@ -285,18 +285,19 @@ fn friendly_name(ext: &str) -> Option<String> {
     use windows::Win32::UI::Shell::{ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME};
 
     let dotted = windows::core::HSTRING::from(format!(".{ext}"));
-    // Windows answers a kind no app opens with its app picker ("Pick an app"), which is OpenWith.exe. Asking it to
-    // ignore unknown kinds instead (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which
-    // opening such a file doesn't run.
-    let program = associated(&dotted, ASSOCSTR_EXECUTABLE);
-    let picker = program
-        .as_deref()
-        .and_then(|program| Path::new(program).file_name())
-        .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"));
-    if picker {
+    // Windows answers a kind no app opens with its app picker. Asking it to ignore unknown kinds instead
+    // (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which opening such a file doesn't run.
+    if associated(&dotted, ASSOCSTR_EXECUTABLE).is_some_and(|program| is_app_picker(&program)) {
         return None;
     }
     associated(&dotted, ASSOCSTR_FRIENDLYAPPNAME)
+}
+
+/// Whether `program` is Windows' app picker ("Pick an app"), OpenWith.exe.
+fn is_app_picker(program: &str) -> bool {
+    Path::new(program)
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"))
 }
 
 /// What Windows associates with `dotted` (".txt") for `what`, as opening a file of the kind uses it; `None` when
@@ -566,9 +567,20 @@ startxref
     }
 
     #[test]
-    fn a_kind_of_file_no_app_opens_has_no_app_and_not_the_app_picker() {
+    fn a_kind_of_file_no_app_opens_has_no_app_and_one_windows_opens_has_one() {
         assert_eq!(friendly_name("glint-no-app-opens-this"), None);
-        assert!(friendly_name("txt").is_some(), "Notepad opens text");
+        // Not .txt: a machine may leave text to the app picker (GitHub's Windows runners do). A console (.msc)
+        // opens in the Management Console on every Windows, and isn't a default app anyone chooses.
+        assert!(friendly_name("msc").is_some(), "the Management Console opens consoles");
+    }
+
+    #[test]
+    fn only_the_app_picker_is_the_app_picker() {
+        assert!(is_app_picker(r"C:\Windows\System32\OpenWith.exe"));
+        assert!(is_app_picker(r"c:\windows\system32\openwith.EXE"));
+        assert!(!is_app_picker(r"C:\Windows\System32\notepad.exe"));
+        assert!(!is_app_picker(r"C:\Tools\NotOpenWith.exe"));
+        assert!(!is_app_picker(""));
     }
 
     #[test]
