@@ -132,6 +132,51 @@ fn look_now(cx: &mut TestAppContext, world: &World, entries: &[FileEntry]) -> bo
     world.aware.update(cx, |aware, cx| aware.look_now(entries, cx))
 }
 
+/// A folder's count of `files` files, finished or still going.
+fn count(files: u64, done: bool) -> Part {
+    Part::Inside(glint_model::aware::Inside {
+        files,
+        folders: 0,
+        bytes: files * 100,
+        junk: 0,
+        done,
+        from_index: false,
+    })
+}
+
+/// How many files the count kept for `entry` says it holds, and whether that count is finished.
+fn files_in(cx: &mut TestAppContext, world: &World, entry: &FileEntry) -> Option<(u64, bool)> {
+    world
+        .aware
+        .read_with(cx, |aware, _| aware.probed(entry).and_then(|probed| probed.inside))
+        .map(|inside| (inside.files, inside.done))
+}
+
+/// A disk whose folder C:\x holds the folders one, two and three, and the file a.bin.
+fn folders_disk() -> FakeDisk {
+    let disk = FakeDisk::new();
+    disk.folder(
+        "C:\\x",
+        vec![
+            folder("C:\\x", "one"),
+            folder("C:\\x", "two"),
+            folder("C:\\x", "three"),
+            a_file("a.bin"),
+        ],
+    );
+    disk
+}
+
+/// Selects `paths` in the active tab and waits for the selection to settle, so it is looked at.
+fn select(cx: &mut TestAppContext, world: &World, paths: &[&str]) {
+    world.explorer.update(cx, |e, cx| {
+        e.set_selection(paths.iter().copied(), paths.first().copied(), paths.last().copied(), cx);
+    });
+    cx.executor()
+        .advance_clock(SELECTION_SETTLES + Duration::from_millis(10));
+    cx.run_until_parked();
+}
+
 /// Counts how often the entity says it changed.
 fn count_notices(cx: &mut TestAppContext, aware: &Entity<Aware>) -> Rc<Cell<u32>> {
     let seen = Rc::new(Cell::new(0));
@@ -521,7 +566,7 @@ fn a_file_that_changed_is_asked_about_again_and_the_old_answer_is_gone(cx: &mut 
 }
 
 #[gpui_kit::test]
-fn looking_ahead_again_stops_the_quiet_run_but_not_the_one_for_now_and_rest_stops_both(cx: &mut TestAppContext) {
+fn looking_ahead_again_stops_the_quiet_run_and_rest_only_the_one_for_now(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Fake::new();
     let world = world(cx, &fake, &empty_disk(), "C:\\x");
@@ -534,8 +579,8 @@ fn looking_ahead_again_stops_the_quiet_run_but_not_the_one_for_now_and_rest_stop
         (fake.stopped(0), fake.stopped(1), fake.stopped(2)),
         (true, false, false)
     );
-    world.aware.update(cx, |aware, _| aware.rest());
-    assert_eq!((fake.stopped(1), fake.stopped(2)), (true, true));
+    world.aware.update(cx, Aware::rest);
+    assert_eq!((fake.stopped(1), fake.stopped(2)), (true, false));
 }
 
 #[gpui_kit::test]
@@ -961,6 +1006,9 @@ fn a_checksum_on_the_clipboard_has_the_one_selected_file_checked_on_the_quiet_la
             .all(|call| call.wants.iter().all(|w| w.sums.is_empty())),
         "nothing to compare with"
     );
+    // The look at the selection has ended long before anything is copied.
+    fake.senders.borrow()[first - 1].close();
+    visual.run_until_parked();
 
     // The person copies the checksum from the download page: the selected file is looked at again for it.
     copy_text(&mut visual, &fake, &format!("  {}\r\n", SHA256_ABC.to_uppercase()));
@@ -1163,4 +1211,184 @@ fn resting_asks_nothing_when_the_app_has_no_entity(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
     assert!(cx.update(|cx| rest_on(a_file("a.bin"), cx)).is_none());
+}
+
+#[gpui_kit::test]
+fn a_look_that_asks_nothing_leaves_the_selection_being_counted_and_keeps_its_answers(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &empty_disk(), "C:\\x");
+    // A file looked at before, whose run has ended: nothing about it is left to ask.
+    let known = a_file("a.bin");
+    look_ahead(cx, &world, std::slice::from_ref(&known));
+    fake.senders.borrow()[0].close();
+    cx.run_until_parked();
+    // Two folders are selected, and the quiet lane counts them for the status bar.
+    let chosen = [folder("C:\\x", "one"), folder("C:\\x", "two")];
+    look_ahead(cx, &world, &chosen);
+    assert_eq!(fake.asked(), 2);
+    fake.send(1, "C:\\x\\one", count(3, true));
+    cx.run_until_parked();
+    // The pointer rests on rows that need nothing: the file known already, and a file on a network drive.
+    look_ahead(cx, &world, std::slice::from_ref(&known));
+    look_ahead(cx, &world, &[file("Z:\\n", "far.bin", 5000, 0)]);
+    assert_eq!(fake.asked(), 2, "nothing is asked about them");
+    assert!(!fake.stopped(1), "the selection is still being counted");
+    assert!(world.aware.read_with(cx, |aware, _| aware.settling(&chosen[1])));
+    // The second folder's count comes in on the run that went on, and is kept with the first.
+    fake.send(1, "C:\\x\\two", count(4, true));
+    cx.run_until_parked();
+    assert_eq!(files_in(cx, &world, &chosen[0]), Some((3, true)));
+    assert_eq!(files_in(cx, &world, &chosen[1]), Some((4, true)));
+}
+
+#[gpui_kit::test]
+fn closing_a_menu_leaves_the_selection_being_counted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &folders_disk(), "C:\\x");
+    select(cx, &world, &["C:\\x\\one", "C:\\x\\two"]);
+    assert_eq!(fake.asked(), 1);
+    let chosen = [folder("C:\\x", "one"), folder("C:\\x", "two")];
+    // The right-click's menu for the two asks only whether Windows marked them as downloaded (folders have no
+    // mark), and closes.
+    assert!(
+        !world
+            .aware
+            .update(cx, |aware, cx| aware.look_now_for(&chosen, Kind::Origin, cx))
+    );
+    world.aware.update(cx, Aware::rest);
+    assert!(!fake.stopped(0), "the status bar still waits for their size");
+    fake.send(0, "C:\\x\\two", count(4, true));
+    cx.run_until_parked();
+    assert_eq!(files_in(cx, &world, &chosen[1]), Some((4, true)));
+}
+
+#[gpui_kit::test]
+fn a_count_a_closed_menu_left_unfinished_is_taken_up_again_for_the_selection(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &folders_disk(), "C:\\x");
+    select(cx, &world, &["C:\\x\\one"]);
+    assert_eq!(fake.asked(), 1);
+    let one = folder("C:\\x", "one");
+    // The right-click takes the count over on the lane for now, and the quiet run, about nothing else, ends.
+    assert!(look_now(cx, &world, std::slice::from_ref(&one)));
+    assert_eq!(fake.calls.borrow()[1].lane, Lane::Now);
+    assert!(fake.stopped(0));
+    // Part of the count comes in, and the menu closes before the rest.
+    fake.send(1, "C:\\x\\one", count(2, false));
+    cx.run_until_parked();
+    world.aware.update(cx, Aware::rest);
+    assert!(fake.stopped(1));
+    // The folder is still selected: it is counted again, quietly.
+    assert_eq!(fake.asked(), 3, "the count is asked for again");
+    {
+        let calls = fake.calls.borrow();
+        assert_eq!(calls[2].lane, Lane::Quiet);
+        assert_eq!(calls[2].paths, vec!["C:\\x\\one".to_string()]);
+        assert!(calls[2].wants[0].has(Kind::Inside));
+    }
+    assert_eq!(
+        files_in(cx, &world, &one),
+        Some((2, false)),
+        "what was counted shows meanwhile"
+    );
+    fake.send(2, "C:\\x\\one", count(5, true));
+    cx.run_until_parked();
+    assert_eq!(files_in(cx, &world, &one), Some((5, true)));
+}
+
+#[gpui_kit::test]
+fn a_look_at_another_row_asks_after_it_what_the_selection_was_still_counting(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &folders_disk(), "C:\\x");
+    select(cx, &world, &["C:\\x\\one", "C:\\x\\two"]);
+    fake.send(0, "C:\\x\\one", count(3, true));
+    cx.run_until_parked();
+    // The pointer rests on a file nothing is known about: the quiet run makes way for it.
+    look_ahead(cx, &world, &[a_file("a.bin")]);
+    assert!(fake.stopped(0));
+    assert_eq!(fake.asked(), 2);
+    assert_eq!(
+        fake.calls.borrow()[1].paths,
+        vec!["C:\\x\\a.bin".to_string(), "C:\\x\\two".to_string()],
+        "the row first, then the folder whose count was let go (the other one was counted)"
+    );
+    fake.send(1, "C:\\x\\two", count(4, true));
+    cx.run_until_parked();
+    assert_eq!(files_in(cx, &world, &folder("C:\\x", "one")), Some((3, true)));
+    assert_eq!(files_in(cx, &world, &folder("C:\\x", "two")), Some((4, true)));
+}
+
+#[gpui_kit::test]
+fn a_folder_added_to_the_selection_leaves_the_others_being_counted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &folders_disk(), "C:\\x");
+    select(cx, &world, &["C:\\x\\one", "C:\\x\\two"]);
+    assert_eq!(fake.asked(), 1);
+    // Ctrl+click adds a third folder while the first two are still being counted.
+    select(cx, &world, &["C:\\x\\one", "C:\\x\\two", "C:\\x\\three"]);
+    assert_eq!(fake.asked(), 2);
+    assert!(fake.stopped(0));
+    let mut asked = fake.calls.borrow()[1].paths.clone();
+    asked.sort();
+    assert_eq!(
+        asked,
+        vec![
+            "C:\\x\\one".to_string(),
+            "C:\\x\\three".to_string(),
+            "C:\\x\\two".to_string()
+        ],
+        "the folders the stopped run was counting are asked again with the new one"
+    );
+}
+
+#[gpui_kit::test]
+fn a_look_for_now_that_ends_the_selections_count_has_it_asked_again_quietly(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &folders_disk(), "C:\\x");
+    select(cx, &world, &["C:\\x\\one"]);
+    // The right-click takes the count over on the lane for now.
+    assert!(look_now(cx, &world, &[folder("C:\\x", "one")]));
+    assert_eq!(fake.asked(), 2);
+    // Before it is done, something else on screen wants a file's facts at once; the folder stays selected.
+    assert!(look_now(cx, &world, &[a_file("a.bin")]));
+    assert!(fake.stopped(1));
+    assert_eq!(fake.asked(), 4);
+    let calls = fake.calls.borrow();
+    assert_eq!(
+        (calls[2].lane, calls[2].paths.clone()),
+        (Lane::Now, vec!["C:\\x\\a.bin".to_string()])
+    );
+    assert_eq!(
+        (calls[3].lane, calls[3].paths.clone()),
+        (Lane::Quiet, vec!["C:\\x\\one".to_string()]),
+        "the folder is counted again, quietly"
+    );
+}
+
+#[test]
+fn a_count_that_was_not_done_when_its_look_stopped_is_asked_again_at_once() {
+    let mut cache = Cache::default();
+    let docs = folder("C:\\x", "docs");
+    let start = Instant::now();
+    let want = cache.plan(&docs, start, SumsWant::default());
+    cache.asking(&docs, want, start);
+    assert!(cache.take("C:\\x\\docs", count(2, false)));
+    // The look is stopped while the walk is going: the folder holds at least two files, and nothing will say more.
+    assert!(cache.unasked(&docs.path, want).has(Kind::Inside));
+    let soon = start + Duration::from_secs(5);
+    assert!(cache.plan(&docs, soon, SumsWant::default()).has(Kind::Inside));
+    assert_eq!(
+        cache
+            .probed(&docs)
+            .and_then(|probed| probed.inside)
+            .map(|inside| inside.files),
+        Some(2),
+        "what was counted shows until the new count passes it"
+    );
 }

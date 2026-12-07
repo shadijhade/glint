@@ -110,20 +110,26 @@ impl Cache {
         }
     }
 
-    /// A run that asked for `want` about `path` was stopped: what it didn't answer may be asked again. A folder's
-    /// inside and a file's app otherwise come round only once their last ask is old; with nothing at all known
-    /// about them (not even a count that isn't done), they too may be asked again at once.
-    pub(super) fn unasked(&mut self, path: &str, want: Want) {
-        if let Some(kept) = self.kept.get_mut(&key(path)) {
-            let unanswered = want.minus(&kept.probed);
-            kept.asked = kept.asked.without(unanswered);
-            if unanswered.has(Kind::Inside) {
-                kept.inside_at = None;
-            }
-            if unanswered.has(Kind::OpensWith) {
-                kept.opens_with_at = None;
-            }
+    /// A run that asked for `want` about `path` was stopped: what it didn't answer may be asked again, and is
+    /// returned. A count that isn't done is unanswered too: it says only that the folder holds at least that
+    /// much, and the walk that was to finish it was stopped. A folder's inside and a file's app otherwise come
+    /// round only once their last ask is old; unanswered, they too may be asked again at once.
+    pub(super) fn unasked(&mut self, path: &str, want: Want) -> Want {
+        let Some(kept) = self.kept.get_mut(&key(path)) else {
+            return Want::default();
+        };
+        let mut unanswered = want.minus(&kept.probed);
+        if want.has(Kind::Inside) && kept.probed.inside.is_some_and(|inside| !inside.done) {
+            unanswered = unanswered.set(Kind::Inside, true);
         }
+        kept.asked = kept.asked.without(unanswered);
+        if unanswered.has(Kind::Inside) {
+            kept.inside_at = None;
+        }
+        if unanswered.has(Kind::OpensWith) {
+            kept.opens_with_at = None;
+        }
+        unanswered
     }
 
     /// What of `asked` hasn't been answered about `entry`. Nothing when nothing is kept for it, or what is kept

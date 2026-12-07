@@ -154,6 +154,29 @@ fn keep(want: Want, only: Option<Kind>) -> Want {
     only.map_or(want, |kind| Want::default().set(kind, want.has(kind)))
 }
 
+/// The entries of `selection` a stop let go of something about (`dropped`, by path), but for those in `asked`.
+fn left_unasked(selection: &[FileEntry], dropped: &[String], asked: &[FileEntry]) -> Vec<FileEntry> {
+    selection
+        .iter()
+        .filter(|chosen| {
+            dropped.iter().any(|path| path.eq_ignore_ascii_case(&chosen.path))
+                && !asked.iter().any(|entry| entry.path.eq_ignore_ascii_case(&chosen.path))
+        })
+        .cloned()
+        .collect()
+}
+
+/// What a look asks ([`Aware::plan`]).
+#[derive(Default)]
+struct Plan<'a> {
+    /// Each entry with what to ask about it.
+    asks: Vec<(&'a FileEntry, Want)>,
+    /// What a look for now takes over from the quiet run, path by path.
+    taken: Vec<(&'a str, Want)>,
+    /// Whether the quiet run is reading checksums of any of the entries: it goes on reading them.
+    hashing: bool,
+}
+
 impl Aware {
     /// The entity: it listens to the explorer's selection and the folder watcher, and watches the clipboard.
     /// Nothing here needs an explorer to exist.
@@ -211,10 +234,17 @@ impl Aware {
         })
     }
 
-    /// What was being found out is no longer wanted (a menu closed): stops asking.
-    pub fn rest(&mut self) {
-        self.stop(Lane::Quiet);
-        self.stop(Lane::Now);
+    /// What was being found out at once is no longer wanted (a menu closed): stops asking it. The quiet lane goes
+    /// on, and asks again what the stop let go of about the selection.
+    pub fn rest(&mut self, cx: &mut Context<Self>) {
+        let dropped = self.stop(Lane::Now);
+        if dropped.is_empty() {
+            return;
+        }
+        let selection = Self::selection(cx);
+        if !left_unasked(&selection, &dropped, &[]).is_empty() {
+            self.look_ahead(&selection, cx);
+        }
     }
 
     /// What has been found out about `entry`, if anything has and the file hasn't changed since.
@@ -284,23 +314,29 @@ impl Aware {
         self.pulses.changing(folder, Instant::now())
     }
 
-    /// Ends the run on `lane`. What it hadn't answered may be asked again ([`model::Cache::unasked`]), unless it
-    /// had finished by itself: then what it didn't answer can't be known, and isn't asked again, but for a
-    /// folder's inside and a file's app, which come round once their last ask is old.
-    fn stop(&mut self, lane: Lane) {
+    /// Ends the run on `lane`, and returns the paths it let go of something about. What it hadn't answered may be
+    /// asked again ([`model::Cache::unasked`]), unless it had finished by itself: then what it didn't answer can't
+    /// be known, and isn't asked again, but for a folder's inside and a file's app, which come round once their
+    /// last ask is old.
+    fn stop(&mut self, lane: Lane) -> Vec<String> {
         let run = match lane {
             Lane::Quiet => self.quiet.take(),
             Lane::Now => self.now.take(),
         };
         let Some(run) = run else {
-            return;
+            return Vec::new();
         };
         run.stop.store(true, Ordering::SeqCst);
-        if !run.done.load(Ordering::SeqCst) {
-            for (path, want) in run.asked {
-                self.cache.unasked(&path, want);
+        if run.done.load(Ordering::SeqCst) {
+            return Vec::new();
+        }
+        let mut dropped = Vec::new();
+        for (path, want) in run.asked {
+            if !self.cache.unasked(&path, want).is_empty() {
+                dropped.push(path);
             }
         }
+        dropped
     }
 
     /// What the run on `lane`, if it is still going, was asked about `path`.
@@ -348,22 +384,6 @@ impl Aware {
         quiet.asked.retain(|(_, want)| !want.is_empty());
     }
 
-    /// Whether the run on `lane` is still going and was asked about one of `entries`.
-    fn finding_out(&self, lane: Lane, entries: &[FileEntry]) -> bool {
-        let run = match lane {
-            Lane::Quiet => &self.quiet,
-            Lane::Now => &self.now,
-        };
-        run.as_ref().is_some_and(|run| {
-            !run.done.load(Ordering::SeqCst)
-                && !run.stop.load(Ordering::SeqCst)
-                && entries
-                    .iter()
-                    .take(MOST_TO_LOOK_AT)
-                    .any(|entry| run.asked.iter().any(|(path, _)| path.eq_ignore_ascii_case(&entry.path)))
-        })
-    }
-
     /// The drives a look may ask about.
     fn roots(cx: &App) -> Option<Roots> {
         let explorer = explorer::try_explorer(cx)?;
@@ -376,79 +396,105 @@ impl Aware {
         ))
     }
 
-    /// Asks about what isn't known of `entries` on `lane`, only `only` when there is one; whether there was
-    /// anything to ask.
-    fn look(&mut self, entries: &[FileEntry], lane: Lane, only: Option<Kind>, cx: &mut Context<Self>) -> bool {
-        let now = Instant::now();
-        // What to ask is worked out before the last run of this lane is stopped, so a second look at what that
-        // run is still finding out asks nothing; what it hadn't answered is let go of by the stop, and is asked
-        // by the next look.
-        let mut planned: Vec<(&FileEntry, Want)> = Vec::new();
-        let mut promoted = false;
-        // What this look takes over from the quiet run, path by path.
-        let mut taken: Vec<(&str, Want)> = Vec::new();
-        // Identical copies cost a question to the index service and a read of every candidate, so they are
-        // looked for only when there is one item to say them about (a selected or hovered file), never for
-        // each of a selection of two hundred.
-        let one = entries.len() == 1;
+    /// What a look on `lane` asks about `entries`: what isn't known about each and isn't being asked already, only
+    /// `only` when there is one; `one` says the look is about one item. A look for now also takes over what the
+    /// quiet run was asked about them and hasn't answered yet.
+    fn plan<'a>(
+        &mut self,
+        entries: &'a [FileEntry],
+        lane: Lane,
+        only: Option<Kind>,
+        one: bool,
+        roots: &Roots,
+        now: Instant,
+    ) -> Plan<'a> {
         // A file is compared with a checksum on the clipboard on the quiet lane, and only for one item of a
         // size worth reading for it ([`HASH_CAP`]).
         let sums = match (&self.copied, one, lane) {
             (Some(copied), true, Lane::Quiet) => copied.sums_wanted(),
             _ => SumsWant::default(),
         };
-        let mut hashing = false;
-        if let Some(roots) = Self::roots(cx) {
-            for entry in entries.iter().take(MOST_TO_LOOK_AT) {
-                if !roots.fixed(&entry.path) {
-                    continue;
-                }
-                let readable = !entry.dir && entry.size <= HASH_CAP;
-                let mut want = self
-                    .cache
-                    .plan(entry, now, if readable { sums } else { SumsWant::default() });
-                want = want.set(Kind::Twins, want.has(Kind::Twins) && one);
-                if lane == Lane::Now {
-                    // What the quiet lane was asked and hasn't answered yet is wanted now: asked again here, it
-                    // goes first. A run for now that is going on about the item has it all already.
-                    let quiet = self.pending(Lane::Quiet, &entry.path);
-                    // Checksums stay with the quiet lane, which goes on reading while the menu opens.
-                    hashing |= !quiet.sums.is_empty();
-                    let overdue = self.cache.unanswered(entry, quiet.without_sums());
-                    let overdue = if self.pending(Lane::Now, &entry.path).is_empty() {
-                        overdue
-                    } else {
-                        Want::default()
-                    };
-                    let overdue = keep(overdue, only);
-                    if !overdue.is_empty() {
-                        promoted = true;
-                        want = want.and(overdue);
-                        taken.push((entry.path.as_str(), overdue));
-                    }
-                }
-                let want = keep(want, only);
-                if !want.is_empty() {
-                    planned.push((entry, want));
+        let mut plan = Plan::default();
+        for entry in entries.iter().take(MOST_TO_LOOK_AT) {
+            if !roots.fixed(&entry.path) {
+                continue;
+            }
+            let readable = !entry.dir && entry.size <= HASH_CAP;
+            let mut want = self
+                .cache
+                .plan(entry, now, if readable { sums } else { SumsWant::default() });
+            // Identical copies cost a question to the index service and a read of every candidate, so they are
+            // looked for only when there is one item to say them about (a selected or hovered file), never for
+            // each of a selection of two hundred.
+            want = want.set(Kind::Twins, want.has(Kind::Twins) && one);
+            if lane == Lane::Now {
+                // What the quiet lane was asked and hasn't answered yet is wanted now: asked again here, it
+                // goes first. A run for now that is going on about the item has it all already.
+                let quiet = self.pending(Lane::Quiet, &entry.path);
+                // Checksums stay with the quiet lane, which goes on reading while the menu opens.
+                plan.hashing |= !quiet.sums.is_empty();
+                let overdue = self.cache.unanswered(entry, quiet.without_sums());
+                let overdue = if self.pending(Lane::Now, &entry.path).is_empty() {
+                    overdue
+                } else {
+                    Want::default()
+                };
+                let overdue = keep(overdue, only);
+                if !overdue.is_empty() {
+                    want = want.and(overdue);
+                    plan.taken.push((entry.path.as_str(), overdue));
                 }
             }
+            let want = keep(want, only);
+            if !want.is_empty() {
+                plan.asks.push((entry, want));
+            }
         }
-        // A look at what this lane is already finding out leaves that run alone: stopping it would throw away
-        // what it was about to answer (the pointer came back to the same row; a menu opened on the row it was
-        // resting on).
-        if planned.is_empty() && self.finding_out(lane, entries) {
+        plan
+    }
+
+    /// Asks about what isn't known of `entries` on `lane`, only `only` when there is one; whether there was
+    /// anything to ask.
+    fn look(&mut self, entries: &[FileEntry], lane: Lane, only: Option<Kind>, cx: &mut Context<Self>) -> bool {
+        let now = Instant::now();
+        let Some(roots) = Self::roots(cx) else {
+            return false;
+        };
+        let one = entries.len() == 1;
+        // What to ask is worked out before the lane's run is stopped, so a second look at what that run is still
+        // finding out asks nothing. A look with nothing to ask leaves the run alone, whatever it is about: there is
+        // no new work for it to make way for, and a stopped walk starts again from the top.
+        let mut plan = self.plan(entries, lane, only, one, &roots, now);
+        if plan.asks.is_empty() {
             return false;
         }
-        self.stop(lane);
+        let dropped = self.stop(lane);
+        // What the stop let go of is asked again: about these entries with the rest of this look, and about the
+        // selection after it, as the selection is looked at only when it changes (the status bar waits for the
+        // selected folders' sizes). A look for now asks about its own entries alone, and leaves the selection to a
+        // quiet look once its run has started.
+        if !dropped.is_empty() {
+            plan = self.plan(entries, lane, only, one, &roots, now);
+        }
+        let selection = if dropped.is_empty() {
+            Vec::new()
+        } else {
+            Self::selection(cx)
+        };
+        let owed = left_unasked(&selection, &dropped, entries);
+        let carried = match lane {
+            Lane::Quiet => self.plan(&owed, lane, None, selection.len() == 1, &roots, now).asks,
+            Lane::Now => Vec::new(),
+        };
         // The quiet run's unanswered parts are being asked on the other lane now; if it was about nothing else,
         // it is ended, so a folder isn't walked twice. A look for one kind takes over only that kind, and the
         // quiet run goes on with the rest.
-        if promoted && !hashing && only.is_none() && self.quiet_is_only_about(entries) {
+        if !plan.taken.is_empty() && !plan.hashing && only.is_none() && self.quiet_is_only_about(entries) {
             self.stop(Lane::Quiet);
         }
-        self.hand_over(&taken);
+        self.hand_over(&plan.taken);
         let mut asks = Vec::new();
-        for (entry, want) in planned {
+        for (entry, want) in plan.asks.into_iter().chain(carried) {
             self.cache.asking(entry, want, now);
             asks.push(Ask {
                 path: entry.path.clone(),
@@ -456,9 +502,6 @@ impl Aware {
                 size: entry.size,
                 want,
             });
-        }
-        if asks.is_empty() {
-            return false;
         }
         let run = Run {
             stop: Arc::new(AtomicBool::new(false)),
@@ -493,6 +536,9 @@ impl Aware {
             this.update(cx, |_, cx| cx.emit(Answered)).ok();
         })
         .detach();
+        if lane == Lane::Now && !owed.is_empty() {
+            self.look_ahead(&selection, cx);
+        }
         true
     }
 
@@ -568,21 +614,27 @@ impl Aware {
 
     /// Looks ahead at what the active tab has selected: from one item to [`MOST_TO_LOOK_AT`] of them.
     fn look_at_selection(&mut self, cx: &mut Context<Self>) {
+        let entries = Self::selection(cx);
+        if !entries.is_empty() {
+            self.look_ahead(&entries, cx);
+        }
+    }
+
+    /// What the active tab has selected, when that is from one item to [`MOST_TO_LOOK_AT`] of them; nothing
+    /// otherwise.
+    fn selection(cx: &App) -> Vec<FileEntry> {
         let Some(explorer) = explorer::try_explorer(cx) else {
-            return;
+            return Vec::new();
         };
-        let entries: Vec<FileEntry> = {
-            let explorer = explorer.read(cx);
-            let Some(tab) = explorer.active_tab() else {
-                return;
-            };
-            let chosen = tab.selection.len();
-            if chosen == 0 || chosen > MOST_TO_LOOK_AT {
-                return;
-            }
-            tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
+        let explorer = explorer.read(cx);
+        let Some(tab) = explorer.active_tab() else {
+            return Vec::new();
         };
-        self.look_ahead(&entries, cx);
+        let chosen = tab.selection.len();
+        if chosen == 0 || chosen > MOST_TO_LOOK_AT {
+            return Vec::new();
+        }
+        tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
     }
 
     /// The folder watcher reported a change.

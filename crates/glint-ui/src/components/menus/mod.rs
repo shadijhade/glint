@@ -379,7 +379,7 @@ impl MenuHost {
     /// The menu closed: what was being found out for it is no longer wanted.
     fn rest_aware(cx: &mut Context<Self>) {
         if let Some(aware) = aware::try_shared(cx) {
-            aware.update(cx, |aware, _| aware.rest());
+            aware.update(cx, aware::Aware::rest);
         }
     }
 
