@@ -4,51 +4,35 @@
 use super::super::{Done, Error, FileOp, Performed, inner};
 use super::track::Track;
 use super::{hwnd, in_sta};
+use glint_win::window::{self, Hwnd};
 use std::collections::HashSet;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_CANCELLED, HWND, LPARAM};
+use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, IBindCtx};
 use windows::Win32::UI::Shell::{
     FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION,
     FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IFileOperationProgressSink, IShellItem,
     SHCreateItemFromParsingName,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow,
-};
-use windows::core::{BOOL, ComObject, HSTRING, PCWSTR};
+use windows::core::{ComObject, HSTRING, PCWSTR};
 
 /// HRESULT for "cancelled" from the copy engine's progress dialog.
 const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000u32.cast_signed();
 
 /// Visible top-level windows of this process.
-fn visible_windows() -> HashSet<isize> {
-    /// What `EnumWindows` calls for each top-level window: the visible ones of this process are kept.
-    ///
-    /// # Safety
-    /// `state` must be the address of a `(u32, HashSet<isize>)` that is alive and that nothing else uses while this
-    /// runs.
-    unsafe extern "system" fn collect(window: HWND, state: LPARAM) -> BOOL {
-        // SAFETY: this function's contract: `state` is the pair `visible_windows` lends for the enumeration.
-        let (pid, found) = unsafe { &mut *(state.0 as *mut (u32, HashSet<isize>)) };
-        let mut owner = 0;
-        // SAFETY: the window handle goes by value, and `owner` is a local the call writes.
-        unsafe { GetWindowThreadProcessId(window, Some(&raw mut owner)) };
-        // SAFETY: the call takes a window handle by value; one whose window is gone answers false.
-        if owner == *pid && unsafe { IsWindowVisible(window) }.as_bool() {
-            found.insert(window.0 as isize);
+fn visible_windows() -> HashSet<Hwnd> {
+    let me = std::process::id();
+    let mut found = HashSet::new();
+    window::each_top_level(|window| {
+        if window.process_id() == me && window.is_visible() {
+            found.insert(window);
         }
-        true.into()
-    }
-    let mut state = (std::process::id(), HashSet::new());
-    // SAFETY: `state` outlives the call, and `collect` runs only during it, on this thread: the pointer it gets is
-    // the only use of `state` meanwhile.
-    unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&raw mut state as isize));
-    }
-    state.1
+        ControlFlow::Continue(())
+    });
+    found
 }
 
 /// The copy engine shows its progress, "Replace or Skip Files" and confirmation dialogs from a
@@ -71,11 +55,8 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
             }
             drop(finished);
             let now = visible_windows();
-            for &window in now.difference(&shown) {
-                // SAFETY: the handle goes by value; one whose window is gone makes the call fail.
-                unsafe {
-                    let _ = SetForegroundWindow(HWND(window as *mut _));
-                }
+            for window in now.difference(&shown) {
+                window.bring_to_front();
             }
             // A dialog that closes and opens again (the next conflict) is raised again.
             shown = now.union(&ours).copied().collect();

@@ -1,9 +1,10 @@
-//! Windows: a handle to any window, its place and how it shows, the monitors' work areas, and the classes of windows
-//! of our own.
+//! Windows: a handle to any window, its place and how it shows, the top-level windows in order, the monitors' work
+//! areas, and the classes of windows of our own.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use std::ffi::c_void;
+use std::ops::ControlFlow;
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HMODULE, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
@@ -14,10 +15,11 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible,
-    LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW,
-    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    EnumWindows, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow,
+    IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE,
+    SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW,
+    WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -236,6 +238,22 @@ impl Hwnd {
         // be none, so it doesn't say whether the call worked.
         let _ = unsafe { SetFocus(Some(self.get())) };
     }
+
+    /// Brings the window to the front. Windows may refuse, as when another program is in front, and then flashes the
+    /// window's taskbar button instead.
+    pub fn bring_to_front(self) {
+        // SAFETY: Windows checks the handle, the only argument. A refusal leaves the window where it is.
+        let _ = unsafe { SetForegroundWindow(self.get()) };
+    }
+
+    /// The id of the process that made the window. Zero for a handle with no window.
+    #[must_use]
+    pub fn process_id(self) -> u32 {
+        let mut process = 0;
+        // SAFETY: Windows checks the handle, and `process` is a local the call writes.
+        unsafe { GetWindowThreadProcessId(self.get(), Some(&raw mut process)) };
+        process
+    }
 }
 
 impl From<HWND> for Hwnd {
@@ -397,6 +415,24 @@ unsafe extern "system" fn collect(monitor: HMONITOR, _: HDC, _: *mut RECT, data:
     true.into()
 }
 
+/// Calls `each` with every top-level window, the highest first, until it breaks.
+pub fn each_top_level<F: FnMut(Hwnd) -> ControlFlow<()>>(mut each: F) {
+    // The call also fails when `each` breaks, so its result isn't a failure to report.
+    // SAFETY: `visit::<F>` is given the address of `each`, which outlives the call, and nothing else uses it meanwhile.
+    let _ = unsafe { EnumWindows(Some(visit::<F>), LPARAM(&raw mut each as isize)) };
+}
+
+/// Calls the `F` at `each` with `window`, and goes on to the next window while it continues.
+///
+/// # Safety
+///
+/// `each` must be the address of a live `F` that nothing else uses while this runs.
+unsafe extern "system" fn visit<F: FnMut(Hwnd) -> ControlFlow<()>>(window: HWND, each: LPARAM) -> BOOL {
+    // SAFETY: the caller vouches for `each` (see above).
+    let each = unsafe { &mut *(each.0 as *mut F) };
+    each(window.into()).is_continue().into()
+}
+
 /// A monitor's rectangle, work area and flags.
 ///
 /// # Errors
@@ -513,6 +549,24 @@ mod tests {
             .expect("the other thread");
         assert!(!elsewhere);
         assert!(window.0.dpi() >= 96);
+        assert_eq!(window.0.process_id(), std::process::id());
+    }
+
+    #[test]
+    fn top_level_windows_are_walked_until_the_walk_breaks() {
+        let window = Hidden::new();
+        let mut found = false;
+        each_top_level(|each| {
+            found |= each == window.0;
+            ControlFlow::Continue(())
+        });
+        assert!(found, "a hidden window is a top-level window too");
+        let mut seen = 0;
+        each_top_level(|_| {
+            seen += 1;
+            ControlFlow::Break(())
+        });
+        assert_eq!(seen, 1);
     }
 
     #[test]
@@ -523,6 +577,7 @@ mod tests {
         assert!(!nothing.is_minimized());
         assert!(!nothing.is_on_this_thread());
         assert_eq!(nothing.dpi(), 0);
+        assert_eq!(nothing.process_id(), 0);
         assert!(nothing.rect().is_err());
         assert!(nothing.client_to_screen(Point::default()).is_err());
         assert!(nothing.placement().is_err());
@@ -531,6 +586,7 @@ mod tests {
         assert!(nothing.show_at(Point::default()).is_err());
         nothing.show(Show::Hidden);
         nothing.focus();
+        nothing.bring_to_front();
     }
 
     #[test]

@@ -5,8 +5,8 @@ use crate::message::Window;
 use crate::window::Point;
 use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, GetCursorPos, HMENU, MF_STRING, PostMessageW, SetForegroundWindow, TPM_LAYOUTRTL,
-    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
+    AppendMenuW, CreatePopupMenu, GetCursorPos, HMENU, MF_STRING, PostMessageW, TPM_LAYOUTRTL, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
 };
 use windows::core::{HSTRING, Owned};
 
@@ -47,9 +47,8 @@ impl PopupMenu {
     #[must_use]
     pub fn choose(&self, owner: &Window, at: Option<Point>, right_to_left: bool) -> Option<usize> {
         let at = at.unwrap_or_else(pointer);
+        owner.handle().bring_to_front();
         let owner = owner.handle().get();
-        // SAFETY: Windows checks the handle. Windows may refuse, and then the window stays where it is.
-        let _ = unsafe { SetForegroundWindow(owner) };
         let mut flags = TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY;
         if right_to_left {
             flags |= TPM_LAYOUTRTL;
