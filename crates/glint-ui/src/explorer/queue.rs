@@ -10,7 +10,6 @@ use super::model::{Explorer, Prefs};
 use super::ops::notify_failed;
 use super::ops_types::{Failing, JobKind, MoveItem, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
-use crate::components::copy_queue::finished;
 use glint_core::queue::JobView;
 use glint_model::format::plural;
 use glint_model::paths::{base_name, parent_path, same_path};
@@ -61,7 +60,7 @@ impl Explorer {
         let before = std::mem::take(&mut self.ops.queue_seen);
         let mut newly_finished = Vec::new();
         for job in jobs {
-            let done = finished(job);
+            let done = job.state.finished();
             self.ops.queue_seen.insert(job.id, done);
             if done && before.get(&job.id) == Some(&false) {
                 newly_finished.push(job.clone());
