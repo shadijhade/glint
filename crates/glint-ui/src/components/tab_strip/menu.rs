@@ -146,22 +146,8 @@ pub(crate) fn init(cx: &mut App) {
     }
 }
 
-/// A tooltip that draws nothing.
-struct Quiet;
-
-impl Render for Quiet {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
-}
-
 /// The tooltip of a row that a menu opens over: the kit's, and nothing while any menu is on screen or about to be
 /// (the pointer rests where the right-click was, so the row's name would open over the menu's rows).
 pub(crate) fn tip(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    move |window, cx| {
-        if is_open(cx) {
-            return cx.new(|_| Quiet).into();
-        }
-        tooltip_under(text.clone(), window, cx)
-    }
+    move |window, cx| tooltip_under(text.clone(), window, cx)
 }
