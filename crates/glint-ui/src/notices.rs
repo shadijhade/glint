@@ -16,7 +16,8 @@ use crate::platform::window_state::{self, ProgressState};
 use crate::{dialogs, t};
 use glint_model::format::{format_count, plural};
 use glint_model::num::usize_from_u64;
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
+use std::ffi::OsStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -33,9 +34,10 @@ struct BusyToast;
 const UNDO_FOR: Duration = Duration::from_secs(8);
 
 /// A folder's or file's name for a notice: its last part, or the whole path when it has none (a drive).
-pub(crate) fn name_of(path: &str) -> String {
-    match base_name(path) {
-        "" => path.to_string(),
+pub(crate) fn name_of(path: impl AsRef<OsStr>) -> String {
+    let path = into_text(path.as_ref());
+    match base_name(&path) {
+        "" => path,
         name => name.to_string(),
     }
 }

@@ -450,7 +450,7 @@ fn files_dropped_on_a_folder_tile_are_copied_into_it_and_the_drag_says_so(cx: &m
     }
     let copied = disk.ops().iter().any(|op| {
         matches!(op, FileOp::Copy { sources, dest }
-            if dest == DOWNLOADS && sources.len() == 1 && sources[0] == source)
+            if dest == std::path::Path::new(DOWNLOADS) && sources.len() == 1 && sources[0] == std::path::Path::new(source))
     });
     assert!(copied, "the file was copied into Downloads: {:?}", disk.ops());
 }

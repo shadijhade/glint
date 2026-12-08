@@ -11,6 +11,7 @@ use glint_model::entries::DiffStatus;
 use gpui_kit::TestAppContext;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -393,7 +394,7 @@ fn copy_of(path: &str, folder: &str) -> MoveItem {
     MoveItem {
         path: path.into(),
         folder: folder.into(),
-        name: glint_model::paths::base_name(path).to_string(),
+        name: glint_model::paths::base_name(path).into(),
     }
 }
 
@@ -614,16 +615,20 @@ fn the_rows_and_sync_come_from_the_deeper_answer(cx: &mut TestAppContext) {
     assert_eq!(
         to_right
             .iter()
-            .map(|i| (i.path.as_str(), i.folder.as_str(), i.name.as_str()))
+            .map(|i| (i.path.as_path(), i.folder.as_path(), i.name.as_os_str()))
             .collect::<Vec<_>>(),
         [
-            ("C:\\left\\تقرير.txt", R, "تقرير.txt"),
-            ("C:\\left\\sub\\deep.txt", "C:\\right\\sub", "deep.txt")
+            (Path::new("C:\\left\\تقرير.txt"), Path::new(R), OsStr::new("تقرير.txt")),
+            (
+                Path::new("C:\\left\\sub\\deep.txt"),
+                Path::new("C:\\right\\sub"),
+                OsStr::new("deep.txt")
+            )
         ]
     );
     let to_left = h.read(cx, |e| e.deep_sync_items(1)).expect("the right pane's sync");
     assert_eq!(to_left.len(), 1);
-    assert_eq!(to_left[0].folder, L);
+    assert_eq!(to_left[0].folder, Path::new(L));
 }
 
 #[gpui_kit::test]
@@ -883,7 +888,7 @@ fn the_real_core_compares_inside_subfolders_and_by_contents(cx: &mut TestAppCont
             .iter()
             .map(|i| (i.path.clone(), i.folder.clone()))
             .collect::<Vec<_>>(),
-        [(in_left("sub\\inner\\new.txt"), in_right("sub\\inner"))]
+        [(in_left("sub\\inner\\new.txt").into(), in_right("sub\\inner").into())]
     );
 
     // Sync copies it into the subfolder it goes in.

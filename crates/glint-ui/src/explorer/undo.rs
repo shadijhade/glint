@@ -176,7 +176,7 @@ mod tests {
 
     fn item(name: &str) -> MoveItem {
         MoveItem {
-            path: format!("C:\\bin\\{name}"),
+            path: format!("C:\\bin\\{name}").into(),
             folder: "C:\\a".into(),
             name: name.into(),
         }

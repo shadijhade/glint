@@ -11,8 +11,8 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::actions::Report;
 use glint_core::host::Manager as _;
-use glint_model::paths::{base_name, parent_path};
 use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -249,23 +249,20 @@ fn record_undo(report: &Report, what: &str, cx: &mut App) -> Option<UndoSteps> {
         return None;
     }
     let explorer = explorer::try_explorer(cx)?;
+    // The report names its files as text.
     let back: Vec<explorer::MoveItem> = report
         .recycled
         .iter()
-        .map(|r| explorer::MoveItem {
-            path: r.bin.clone(),
-            folder: parent_path(&r.path),
-            name: base_name(&r.path).to_string(),
-        })
+        .filter_map(|r| explorer::MoveItem::back(Path::new(&r.path), PathBuf::from(&r.bin)))
         .collect();
-    let action = undo_action(report.made.clone(), back);
+    let action = undo_action(report.made.iter().map(PathBuf::from).collect(), back);
     let step = explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx));
     Some(UndoSteps { explorer, step })
 }
 
 /// What takes a run back: recycle what it made; and when it replaced files, bring them back after (a
 /// `Sequence` undoes its last action first).
-fn undo_action(made: Vec<String>, replaced: Vec<explorer::MoveItem>) -> explorer::UndoAction {
+fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>) -> explorer::UndoAction {
     if replaced.is_empty() {
         explorer::UndoAction::Recycle(made)
     } else {
@@ -435,8 +432,9 @@ mod undo_tests {
         assert!(!disk.exists("C:\\a\\x.min.png") && disk.exists("C:\\a\\x.png"));
         match &ops[1] {
             explorer::FileOp::Restore { items } => {
-                assert_eq!(items[0].path, "C:\\bin\\x.png");
-                assert_eq!((items[0].folder.as_str(), items[0].name.as_str()), ("C:\\a", "x.png"));
+                assert_eq!(items[0].path, Path::new("C:\\bin\\x.png"));
+                assert_eq!(items[0].folder, Path::new("C:\\a"));
+                assert_eq!(items[0].name, "x.png");
             }
             other => panic!("{other:?}"),
         }

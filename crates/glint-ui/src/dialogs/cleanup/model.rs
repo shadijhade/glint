@@ -6,6 +6,7 @@ use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, Explorer, FileOp};
 use crate::kit::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// Where one kind's look stands (`Outcome`).
@@ -307,8 +308,9 @@ impl Cleanup {
         };
         self.busy = true;
         cx.notify();
+        // The scan names its items as text.
         let op = FileOp::Delete {
-            paths: going.clone(),
+            paths: going.iter().map(PathBuf::from).collect(),
             permanent: false,
             confirm: true,
         };

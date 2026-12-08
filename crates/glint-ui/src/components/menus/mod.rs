@@ -756,8 +756,7 @@ impl MenuHost {
                         n = glint_model::format::format_count(tab.rows.len())
                     )
                 };
-                // The events carry paths as text.
-                (label, tab.rows.iter().map(|e| into_text(e.path.clone())).collect())
+                (label, tab.rows.iter().map(|e| e.path.clone()).collect())
             });
             let look = folder::Look {
                 view: tab.view,

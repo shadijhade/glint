@@ -9,7 +9,6 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Working};
 use super::types::ExplorerEvent;
 use glint_model::entries::{FileEntry, is_recycled};
-use glint_model::paths::into_text;
 use gpui_kit::{Context, Task};
 use std::path::Path;
 
@@ -32,11 +31,12 @@ impl Explorer {
             .iter()
             .filter(|e| is_recycled(e))
             .filter_map(|e| {
-                // File operations take paths as text.
+                // The listing keeps an item's name as it was before deletion only as text, so a name that isn't
+                // Unicode comes back with U+FFFD in it.
                 e.origin.as_ref().map(|folder| MoveItem {
-                    path: into_text(e.path.clone()),
-                    folder: into_text(folder.clone()),
-                    name: e.name.clone(),
+                    path: e.path.clone(),
+                    folder: folder.clone(),
+                    name: e.name.clone().into(),
                 })
             })
             .collect();
@@ -61,8 +61,7 @@ impl Explorer {
         }
         cx.emit(ExplorerEvent::Ask(Ask::Purge(PurgeAsk {
             tab: self.active_tab_id(),
-            // File operations take paths as text.
-            paths: items.iter().map(|e| into_text(e.path.clone())).collect(),
+            paths: items.iter().map(|e| e.path.clone()).collect(),
             names: items.iter().map(|e| e.name.clone()).collect(),
             next: next.map(Path::to_path_buf),
         })));

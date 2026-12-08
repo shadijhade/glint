@@ -49,7 +49,7 @@ use super::tab::{PathSet, Selection};
 use super::types::TabId;
 use crate::core_bridge::{self, CallError};
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
-use glint_model::paths::{base_name, into_text, is_folder_path, same_path};
+use glint_model::paths::{base_name, is_folder_path, same_path};
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -591,13 +591,13 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
                     .collect(),
             )
         };
-        // Each copy goes into its folder under the name it has.
+        // Each copy goes into its folder under the name it has. The comparison names them as text.
         let copies = |list: Vec<glint_core::compare::Copy>| -> Arc<[MoveItem]> {
             list.into_iter()
                 .map(|c| MoveItem {
-                    name: base_name(&c.path).to_string(),
-                    path: c.path,
-                    folder: c.folder,
+                    name: base_name(&c.path).into(),
+                    path: c.path.into(),
+                    folder: c.folder.into(),
                 })
                 .collect()
         };
@@ -740,10 +740,9 @@ impl Explorer {
         if let Some(items) = self.deep_sync_items(pane) {
             return Self::sync_into(items.to_vec(), cx);
         }
-        // Copying to the other pane takes the paths as text.
-        let paths: Vec<String> = self
+        let paths: Vec<PathBuf> = self
             .comparison_of(self.pane_tab_id(pane))
-            .map(|c| c.sync_paths.iter().map(into_text).collect())
+            .map(|c| c.sync_paths.clone())
             .unwrap_or_default();
         if paths.is_empty() {
             return Task::ready(());

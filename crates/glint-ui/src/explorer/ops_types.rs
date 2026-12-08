@@ -7,18 +7,31 @@
 
 use super::types::TabId;
 use glint_model::marks::{Label, Marks};
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
 /// One item to put somewhere under a name (`{ path, folder, name }`): Undo's way back for a move or a delete,
 /// Restore's, and Sync's copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MoveItem {
     /// Where the item is now (a Recycle Bin entry's `$R` path, the moved item's path…).
-    pub path: String,
+    pub path: PathBuf,
     /// The folder it goes into (made again if it's gone).
-    pub folder: String,
+    pub folder: PathBuf,
     /// The name it gets there.
-    pub name: String,
+    pub name: OsString,
+}
+
+impl MoveItem {
+    /// The way back for an item that went from `from` to `to`: into the folder of `from`, under the name it had
+    /// there. `None` for a path with no folder above it (a drive).
+    pub fn back(from: &Path, to: PathBuf) -> Option<Self> {
+        Some(MoveItem {
+            path: to,
+            folder: from.parent()?.to_path_buf(),
+            name: from.file_name()?.to_os_string(),
+        })
+    }
 }
 
 /// A copy, move, rename, delete or restore through Windows' own file engine (progress, conflicts, Recycle Bin,
@@ -26,22 +39,22 @@ pub struct MoveItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileOp {
     Copy {
-        sources: Vec<String>,
-        dest: String,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
     },
     Move {
-        sources: Vec<String>,
-        dest: String,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
     },
     /// To the Recycle Bin, or for good when `permanent`; `confirm` lets Windows ask first.
     Delete {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         permanent: bool,
         confirm: bool,
     },
     Rename {
-        path: String,
-        name: String,
+        path: PathBuf,
+        name: OsString,
     },
     /// Undoing a move: each item back into its folder as its name.
     MoveBack {
@@ -54,7 +67,7 @@ pub enum FileOp {
     },
     /// Delete for good in the Recycle Bin: its items by their paths there (asked first, by their names).
     Purge {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
     },
     /// Sync in compare panes: each item copied into its folder as its name.
     CopyInto {
@@ -65,10 +78,10 @@ pub enum FileOp {
 /// What became of one item asked for (`Performed.items`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemResult {
-    pub from: String,
+    pub from: PathBuf,
     /// Where it is now (the copy, the item moved or renamed, its Recycle Bin entry); `None` when it's gone for
     /// good or was skipped.
-    pub to: Option<String>,
+    pub to: Option<PathBuf>,
 }
 
 /// What a file operation came to (`Performed`).
@@ -109,13 +122,13 @@ pub struct BatchPair {
 pub enum UndoAction {
     /// To the Recycle Bin without asking: taking back a copy, a new item, a paste (a copy is recycled rather
     /// than deleted for good).
-    Recycle(Vec<String>),
+    Recycle(Vec<PathBuf>),
     /// A move taken back.
     MoveBack(Vec<MoveItem>),
     /// A deletion taken back (or a restore, which recycles).
     Restore(Vec<MoveItem>),
     /// A rename taken back: the item at `path` gets `name` again.
-    Rename { path: String, name: String },
+    Rename { path: PathBuf, name: OsString },
     /// A batch rename taken back (Batch rename's, and Cleanup's "give the real extension"): these are the pairs that
     /// put every name back (`to` being the name the item has now), run by glint-core's all-or-nothing renamer, which
     /// can swap names that a plain rename cannot. Not a file operation of Windows' file engine: see
@@ -395,15 +408,15 @@ pub enum OpNotice {
     /// `Copied {what} to “{dest name}”`. A drop that has no undo (`undo: None`) says the same without a button.
     Copied {
         count: usize,
-        dest: String,
+        dest: PathBuf,
         undo: Option<UndoId>,
     },
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
     Synced { count: usize, undo: UndoId },
     /// The same, `Moved {what} to “{dest name}”`.
-    Moved { count: usize, dest: String, undo: UndoId },
+    Moved { count: usize, dest: PathBuf, undo: UndoId },
     /// The same, `Renamed to “{name of to}”`.
-    Renamed { to: String, undo: UndoId },
+    Renamed { to: PathBuf, undo: UndoId },
     /// The same, `Moved {what} to the Recycle Bin`.
     Recycled { count: usize, undo: UndoId },
     /// The same, `Restored {what}`.
@@ -470,7 +483,7 @@ pub struct PurgeAsk {
     /// The tab the Recycle Bin is shown in.
     pub tab: TabId,
     /// Their paths in the bin.
-    pub paths: Vec<String>,
+    pub paths: Vec<PathBuf>,
     /// Their names as they were (the bin's paths say `$R…`).
     pub names: Vec<String>,
     /// The item to select afterwards, like Explorer does.

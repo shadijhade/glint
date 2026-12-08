@@ -8,8 +8,9 @@ use super::model::Explorer;
 use super::ops::notify_failed;
 use super::ops_types::{Failing, NewKind, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
-use glint_model::paths::{base_name, is_folder_path};
+use glint_model::paths::{base_name, into_text, is_folder_path};
 use gpui_kit::{Context, Task};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -117,7 +118,7 @@ impl Explorer {
         let Some((tab, path)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let creating = self.source.create_entry(&path, name, dir);
+        let creating = self.source.create_entry(Path::new(&path), name, dir);
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
                 Ok(created) => created,
@@ -126,12 +127,16 @@ impl Explorer {
             let navigation = this
                 .update(cx, |this, cx| {
                     this.remember_undo(
-                        format!("new {} “{}”", if dir { "folder" } else { "file" }, base_name(&created)),
+                        format!(
+                            "new {} “{}”",
+                            if dir { "folder" } else { "file" },
+                            base_name(&into_text(&created))
+                        ),
                         UndoAction::Recycle(vec![created.clone()]),
                         cx,
                     );
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, Some(vec![created.into()]), cx)
+                    this.show_in(tab, &path, Some(vec![created]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {
@@ -150,7 +155,7 @@ impl Explorer {
         let Some((tab, path)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let making = self.source.new_file(&path, &kind.ext);
+        let making = self.source.new_file(Path::new(&path), &kind.ext);
         cx.spawn(async move |this, cx| {
             let created = match making.await {
                 Ok(created) => created,
@@ -170,7 +175,7 @@ impl Explorer {
                     match &created {
                         Some(created) => {
                             this.remember_undo(
-                                format!("new file “{}”", base_name(created)),
+                                format!("new file “{}”", base_name(&into_text(created))),
                                 UndoAction::Recycle(vec![created.clone()]),
                                 cx,
                             );
@@ -180,7 +185,7 @@ impl Explorer {
                         })),
                     }
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, created.clone().map(|c| vec![c.into()]), cx)
+                    this.show_in(tab, &path, created.clone().map(|c| vec![c]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {

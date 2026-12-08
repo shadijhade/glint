@@ -14,6 +14,7 @@ use glint_core::queue::JobView;
 use glint_model::format::plural;
 use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, WeakEntity};
+use std::path::{Path, PathBuf};
 
 /// Adds a copy or move to the queue and says the panel should show.
 ///
@@ -24,8 +25,8 @@ pub(super) async fn queue_take(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     kind: JobKind,
-    sources: Vec<String>,
-    dest: String,
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
 ) -> Result<(), String> {
     let Ok((source, verify)) = this.update(cx, |this, cx| {
         (this.source.clone(), Prefs::one(cx, |s| s.file_ops.verify_copies))
@@ -43,8 +44,8 @@ pub(super) async fn queue_in(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     kind: JobKind,
-    sources: Vec<String>,
-    dest: String,
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
 ) {
     if let Err(message) = queue_take(this, cx, kind, sources, dest).await {
         notify_failed(this, cx, Failing::Queue(kind), message);
@@ -77,28 +78,22 @@ impl Explorer {
         let count = job.made.len();
         if count > 0 {
             let what = plural(count, "item");
+            // The queue reports its jobs' paths as text.
+            let dest = PathBuf::from(&job.dest);
             if moving {
                 let items = job
                     .made
                     .iter()
-                    .map(|m| MoveItem {
-                        path: m.to.clone(),
-                        folder: parent_path(&m.from),
-                        name: base_name(&m.from).to_string(),
-                    })
+                    .filter_map(|m| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to)))
                     .collect();
                 let undo = self.remember_undo(format!("move of {what}"), UndoAction::MoveBack(items), cx);
-                cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
-                    count,
-                    dest: job.dest.clone(),
-                    undo,
-                }));
+                cx.emit(ExplorerEvent::Operation(OpNotice::Moved { count, dest, undo }));
             } else {
-                let made = job.made.iter().map(|m| m.to.clone()).collect();
+                let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
                 let undo = self.remember_undo(format!("copy of {what}"), UndoAction::Recycle(made), cx);
                 cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                     count,
-                    dest: job.dest.clone(),
+                    dest,
                     undo: Some(undo),
                 }));
             }

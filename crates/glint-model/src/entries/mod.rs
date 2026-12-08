@@ -130,7 +130,7 @@ pub struct RawEntry {
 /// result, and a name that is valid Unicode becomes the text without a copy.
 #[must_use]
 pub fn with_details(raw: RawEntry, dir: impl AsRef<Path>) -> FileEntry {
-    let path = raw.path.unwrap_or_else(|| joined(dir.as_ref(), &raw.name));
+    let path = raw.path.unwrap_or_else(|| child_path(dir.as_ref(), &raw.name));
     let name = into_text(raw.name);
     let lower = name.to_lowercase();
     // A dot at 0 (".gitignore") starts the name, it doesn't start an extension.
@@ -148,9 +148,10 @@ pub fn with_details(raw: RawEntry, dir: impl AsRef<Path>) -> FileEntry {
     }
 }
 
-/// `dir` and `name` joined with the separator `paths::join_path` puts between them, in one allocation, with the
-/// units of both as they are.
-fn joined(dir: &Path, name: &OsStr) -> PathBuf {
+/// The path of the item `name` in the folder `dir`, as a listing makes it: joined with the separator
+/// `paths::join_path` puts between them, with the units of both as they are.
+#[must_use]
+pub fn child_path(dir: &Path, name: &OsStr) -> PathBuf {
     // An ASCII byte stands only for itself in an `OsStr`, so the separators are found by their bytes.
     let units = dir.as_os_str().as_encoded_bytes();
     let separator = if matches!(units.last(), Some(b'\\' | b'/')) {

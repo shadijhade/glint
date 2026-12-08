@@ -26,6 +26,7 @@ use glint_model::store::{RemoteConnection, SavedSearch, Theme};
 use glint_model::text::trim;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::PathBuf;
 
 /// How many folders the list shows before anything is typed.
 pub const FOLDERS_WHEN_EMPTY: usize = 6;
@@ -327,9 +328,8 @@ pub struct Inputs {
     pub now: i64,
     /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
-    /// The selected paths, in the order they were selected (`[...t.selection]`), as text: the commands' events
-    /// carry paths as text.
-    pub selected: Vec<String>,
+    /// The selected paths, in the order they were selected (`[...t.selection]`).
+    pub selected: Vec<PathBuf>,
     /// The item the keyboard is on (`t.focus`), as text.
     pub focus_path: Option<String>,
     /// The folder open in the other pane, when things can be copied or moved into it.
@@ -1067,8 +1067,9 @@ fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &
             t!("Add to basket: gather the selection to move, copy, zip or rename together"),
             I::Package,
             Kind::Action,
+            // The basket holds its items as text.
             Run::Menu(MenuEvent::BasketAdd {
-                paths: inputs.selected.clone(),
+                paths: inputs.selected.iter().map(into_text).collect(),
             }),
         ),
     );

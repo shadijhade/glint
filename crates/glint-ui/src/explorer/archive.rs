@@ -25,6 +25,7 @@ use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// One archive job in progress.
 struct Run {
@@ -352,7 +353,8 @@ impl Explorer {
                 .update(cx, |this, cx| {
                     this.remember_undo(
                         format!("compression into “{}”", base_name(&zip)),
-                        UndoAction::Recycle(vec![zip.clone()]),
+                        // The archive made is named as text.
+                        UndoAction::Recycle(vec![PathBuf::from(&zip)]),
                         cx,
                     );
                     let shown = this
@@ -406,7 +408,8 @@ impl Explorer {
                 .update(cx, |this, cx| {
                     this.remember_undo(
                         format!("extraction of “{name}”"),
-                        UndoAction::Recycle(vec![staged.folder.clone()]),
+                        // The folder extracted into is named as text.
+                        UndoAction::Recycle(vec![PathBuf::from(&staged.folder)]),
                         cx,
                     );
                     // One file out of a .gz is shown where it is; a folder is opened.
@@ -472,7 +475,9 @@ impl Explorer {
                 let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
                     return;
                 };
-                let copying = this.update(cx, |this, cx| this.copy_staged(staged.paths, target_tab, target, cx));
+                // The staged copies are named as text.
+                let copies = staged.paths.iter().map(PathBuf::from).collect();
+                let copying = this.update(cx, |this, cx| this.copy_staged(copies, target_tab, target, cx));
                 if let Ok(copying) = copying {
                     copying.await;
                 }

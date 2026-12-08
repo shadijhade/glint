@@ -128,19 +128,21 @@ impl Explorer {
                 return paste_as_file(&this, cx, dest, tab).await;
             };
             let count = files.paths.len();
+            // The clipboard's files are read as text.
+            let sources: Vec<PathBuf> = files.paths.iter().map(PathBuf::from).collect();
             let (op, working) = if files.cut {
                 (
                     FileOp::Move {
-                        sources: files.paths.clone(),
-                        dest: dest.clone(),
+                        sources,
+                        dest: dest.clone().into(),
                     },
                     Working::Moving(count),
                 )
             } else {
                 (
                     FileOp::Copy {
-                        sources: files.paths.clone(),
-                        dest: dest.clone(),
+                        sources,
+                        dest: dest.clone().into(),
                     },
                     Working::Copying(count),
                 )
@@ -214,7 +216,9 @@ impl Explorer {
                 return;
             };
             let kind = if files.cut { JobKind::Move } else { JobKind::Copy };
-            queue_in(&this, cx, kind, files.paths, dest).await;
+            // The clipboard's files are read as text.
+            let sources = files.paths.iter().map(PathBuf::from).collect();
+            queue_in(&this, cx, kind, sources, dest.into()).await;
             if files.cut {
                 forget_cut(&this, cx).await;
             }
@@ -258,8 +262,9 @@ impl Explorer {
                     for made in &report.made {
                         // A clone is a file of its own that may have been changed since: back to the Recycle Bin, as
                         // a pasted copy goes. A link is only taken away (see glint_core::links).
+                        // The links are named as text.
                         let undo = match made.kind {
-                            glint_core::links::Kind::Clone => UndoAction::Recycle(vec![made.path.clone()]),
+                            glint_core::links::Kind::Clone => UndoAction::Recycle(vec![PathBuf::from(&made.path)]),
                             _ => UndoAction::RemoveLinks(vec![made.path.clone()]),
                         };
                         last = Some(this.remember_undo(format!("link “{}”", base_name(&made.path)), undo, cx));
@@ -334,7 +339,8 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Str
         .update(cx, |this, cx| {
             this.remember_undo(
                 format!("paste of “{}”", base_name(&made)),
-                UndoAction::Recycle(vec![made.clone()]),
+                // The pasted file is named as text.
+                UndoAction::Recycle(vec![PathBuf::from(&made)]),
                 cx,
             );
             let shows = this

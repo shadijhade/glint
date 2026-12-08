@@ -8,12 +8,14 @@
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
 use super::model::{Explorer, Prefs};
+use super::nav::same_item;
 use super::ops_types::{
     ArchiveJob, BusyEvent, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, TabId};
+use glint_model::entries::child_path;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin, join_path, parent_path, same_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin, join_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -99,13 +101,13 @@ pub(super) async fn run_op_busy(
 /// The copy or move of `op` that the copy queue does: one into another folder. With an item already in `dest` it is
 /// Windows' own: a copy there gets Windows' "… - Copy" name (the queue would ask about every name, each taken by
 /// the item itself), and a move there has nothing to do.
-fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<String>, String)> {
+fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
     let (kind, sources, dest) = match op {
         FileOp::Copy { sources, dest } => (JobKind::Copy, sources, dest),
         FileOp::Move { sources, dest } => (JobKind::Move, sources, dest),
         _ => return None,
     };
-    let in_place = sources.iter().any(|source| same_path(&parent_path(source), dest));
+    let in_place = sources.iter().any(|source| in_folder(source, dest));
     (!in_place).then(|| (kind, sources.clone(), dest.clone()))
 }
 
@@ -146,24 +148,19 @@ impl Explorer {
     /// What was done is remembered for Undo and said with an Undo button, and what is in the Recycle Bin may have
     /// changed.
     pub(super) fn after_file_op(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
-        let done: Vec<(&str, &str)> = performed
+        let done: Vec<(&Path, &Path)> = performed
             .items
             .iter()
-            .filter_map(|item| item.to.as_deref().map(|to| (item.from.as_str(), to)))
+            .filter_map(|item| item.to.as_deref().map(|to| (item.from.as_path(), to)))
             .collect();
         let count = done.len();
         if let Some(&(first_from, first_to)) = done.first() {
             let what = plural(count, "item");
             // Taking back a copy recycles it rather than deleting it for good.
-            let recycle = || UndoAction::Recycle(done.iter().map(|(_, to)| (*to).to_string()).collect());
-            // Where each item goes back to: its folder, under its name.
+            let recycle = || UndoAction::Recycle(done.iter().map(|(_, to)| to.to_path_buf()).collect());
             let back = || -> Vec<MoveItem> {
                 done.iter()
-                    .map(|(from, to)| MoveItem {
-                        path: (*to).to_string(),
-                        folder: parent_path(from),
-                        name: base_name(from).to_string(),
-                    })
+                    .filter_map(|(from, to)| MoveItem::back(from, to.to_path_buf()))
                     .collect()
             };
             match op {
@@ -190,15 +187,15 @@ impl Explorer {
                 }
                 FileOp::Rename { .. } => {
                     let undo = self.remember_undo(
-                        format!("rename to “{}”", base_name(first_to)),
+                        format!("rename to “{}”", base_name(&into_text(first_to))),
                         UndoAction::Rename {
-                            path: first_to.to_string(),
-                            name: base_name(first_from).to_string(),
+                            path: first_to.to_path_buf(),
+                            name: first_from.file_name().unwrap_or_default().to_os_string(),
                         },
                         cx,
                     );
                     cx.emit(ExplorerEvent::Operation(OpNotice::Renamed {
-                        to: first_to.to_string(),
+                        to: first_to.to_path_buf(),
                         undo,
                     }));
                 }
@@ -261,13 +258,12 @@ impl Explorer {
     /// Windows' file engine. From an archive the archive part extracts them first
     /// ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<String>>, cx: &mut Context<Self>) -> Task<()> {
+    pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<PathBuf>>, cx: &mut Context<Self>) -> Task<()> {
         let tab_id = self.active_tab_id();
-        // File operations take paths as text.
         let paths = paths.unwrap_or_else(|| {
             self.tabs
                 .get(&tab_id)
-                .map(|t| t.selection.iter().map(into_text).collect())
+                .map(|t| t.selection.iter().map(Path::to_path_buf).collect())
                 .unwrap_or_default()
         });
         let Some((target_tab, target)) = self.other_pane_folder() else {
@@ -297,16 +293,18 @@ impl Explorer {
                 Self::read_only_notice(cx);
             } else if !paths.is_empty() {
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::CopyTo {
-                    paths,
+                    // Paths inside an archive are text.
+                    paths: paths.iter().map(into_text).collect(),
                     target_tab,
                     target,
                 }));
             }
             return Task::ready(());
         }
-        let sources: Vec<String> = paths
+        let dest = Path::new(&target);
+        let sources: Vec<PathBuf> = paths
             .into_iter()
-            .filter(|p| !same_path(&parent_path(p), &target) && !same_path(p, &target))
+            .filter(|p| !in_folder(p, dest) && !same_item(p, dest))
             .collect();
         if sources.is_empty() {
             return Task::ready(());
@@ -329,7 +327,7 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_staged(
         &mut self,
-        staged: Vec<String>,
+        staged: Vec<PathBuf>,
         target_tab: TabId,
         target: String,
         cx: &mut Context<Self>,
@@ -361,8 +359,9 @@ impl Explorer {
             let count = paths.len();
             let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
             return cx.spawn(async move |this, cx| {
+                // A drop names its items as text.
                 let op = FileOp::Delete {
-                    paths,
+                    paths: paths.into_iter().map(PathBuf::from).collect(),
                     permanent: false,
                     confirm,
                 };
@@ -377,15 +376,18 @@ impl Explorer {
         }
         let count = sources.len();
         cx.spawn(async move |this, cx| {
+            // A drop names its items and its folder as text.
+            let (items, folder): (Vec<PathBuf>, PathBuf) =
+                (sources.iter().map(PathBuf::from).collect(), dest.clone().into());
             let op = if move_ {
                 FileOp::Move {
-                    sources: sources.clone(),
-                    dest: dest.clone(),
+                    sources: items,
+                    dest: folder,
                 }
             } else {
                 FileOp::Copy {
-                    sources: sources.clone(),
-                    dest: dest.clone(),
+                    sources: items,
+                    dest: folder,
                 }
             };
             let working = if move_ {
@@ -411,7 +413,7 @@ impl Explorer {
                                 if !move_ {
                                     cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                                         count,
-                                        dest: dest.clone(),
+                                        dest: PathBuf::from(&dest),
                                         undo: None,
                                     }));
                                 }
@@ -454,9 +456,8 @@ impl Explorer {
         let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
         let count = paths.len();
         cx.spawn(async move |this, cx| {
-            // File operations take paths as text.
             let op = FileOp::Delete {
-                paths: paths.iter().map(into_text).collect(),
+                paths: paths.clone(),
                 permanent,
                 confirm,
             };
@@ -532,7 +533,7 @@ impl Explorer {
 struct CopyInto {
     /// Move instead of copy.
     moving: bool,
-    sources: Vec<String>,
+    sources: Vec<PathBuf>,
     /// The tab that shows `target`.
     target_tab: TabId,
     target: String,
@@ -553,16 +554,16 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         reload_after_move,
     } = job;
     let count = sources.len();
+    let dest = PathBuf::from(&target);
+    let select: Vec<PathBuf> = sources
+        .iter()
+        .filter_map(|p| p.file_name())
+        .map(|name| child_path(&dest, name))
+        .collect();
     let op = if move_ {
-        FileOp::Move {
-            sources: sources.clone(),
-            dest: target.clone(),
-        }
+        FileOp::Move { sources, dest }
     } else {
-        FileOp::Copy {
-            sources: sources.clone(),
-            dest: target.clone(),
-        }
+        FileOp::Copy { sources, dest }
     };
     let working = if move_ {
         Working::Moving(count)
@@ -572,10 +573,6 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
     match run_op_busy(this, cx, op, working).await {
         Ok(false) => {}
         Ok(true) => {
-            let select = sources
-                .iter()
-                .map(|p| join_path(&target, base_name(p)).into())
-                .collect();
             let navigation = this
                 .update(cx, |this, cx| this.show_in(target_tab, &target, Some(select), cx))
                 .ok();
@@ -593,6 +590,11 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         }
         Err(message) => notify_failed(this, cx, Failing::CopyOrMove { moving: move_, count }, message),
     }
+}
+
+/// Whether `path` is an item right in `folder`.
+fn in_folder(path: &Path, folder: &Path) -> bool {
+    path.parent().is_some_and(|parent| same_item(parent, folder))
 }
 
 /// Says an operation failed.

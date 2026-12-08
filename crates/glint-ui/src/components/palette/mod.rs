@@ -663,10 +663,10 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .filter(|t| !t.selection.is_empty())
             .map(|t| t.rows.chosen(&t.selection).into_iter().cloned().collect())
             .unwrap_or_default(),
-        // The commands' events carry paths as text.
         selected: tab
-            .map(|t| t.selection.iter().map(into_text).collect())
+            .map(|t| t.selection.iter().map(std::path::Path::to_path_buf).collect())
             .unwrap_or_default(),
+        // The commands' events carry the focused item's path as text.
         focus_path: tab.and_then(|t| t.selection.focus().map(into_text)),
         other_pane: e.other_pane_folder().map(|(_, path)| path),
         undo: e.next_undo().map(|(_, label)| label.to_string()),

@@ -563,12 +563,12 @@ impl Workspace {
     }
 
     /// Restores the items at `paths` from the Recycle Bin shown in the active tab.
-    fn restore_paths(e: &mut Explorer, paths: &[String], cx: &mut Context<Explorer>) {
+    fn restore_paths(e: &mut Explorer, paths: &[PathBuf], cx: &mut Context<Explorer>) {
         let entries: Vec<_> = e
             .active_tab()
             .map(|tab| {
                 // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                let wanted: HashSet<&OsStr> = paths.iter().map(OsStr::new).collect();
+                let wanted: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
                 tab.rows
                     .iter()
                     .filter(|entry| wanted.contains(entry.path.as_os_str()))

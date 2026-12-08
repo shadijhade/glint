@@ -381,11 +381,11 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
         [(
             JobKind::Copy,
             vec![
-                "C:\\a\\one.txt".to_string(),
-                "C:\\a\\two.txt".to_string(),
-                "C:\\b\\b1.txt".to_string()
+                PathBuf::from("C:\\a\\one.txt"),
+                PathBuf::from("C:\\a\\two.txt"),
+                PathBuf::from("C:\\b\\b1.txt")
             ],
-            "C:\\c".to_string(),
+            PathBuf::from("C:\\c"),
             true
         )]
     );
@@ -401,11 +401,8 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
     let queued = h.disk.queued();
     assert_eq!(queued.len(), 2);
     assert_eq!(queued[1].0, JobKind::Move);
-    assert_eq!(
-        queued[1].1,
-        ["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()]
-    );
-    assert_eq!(queued[1].2, "C:\\b");
+    assert_eq!(queued[1].1, [Path::new("C:\\a\\one.txt"), Path::new("C:\\a\\two.txt")]);
+    assert_eq!(queued[1].2, Path::new("C:\\b"));
     assert_eq!(
         h.read(cx, |e| e.basket().len()),
         1,
@@ -533,8 +530,8 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
         h.disk.queued(),
         [(
             JobKind::Copy,
-            vec!["C:\\a\\one.txt".to_string()],
-            "C:\\b".to_string(),
+            vec![PathBuf::from("C:\\a\\one.txt")],
+            PathBuf::from("C:\\b"),
             true
         )]
     );
@@ -545,7 +542,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
     h.task(cx, |e, cx| e.paste_queued(Some("C:\\c"), cx));
     assert_eq!(h.disk.queued()[1].0, JobKind::Move);
-    assert_eq!(h.disk.queued()[1].2, "C:\\c");
+    assert_eq!(h.disk.queued()[1].2, Path::new("C:\\c"));
     assert_eq!(h.disk.clipboard(), None);
 
     // Settings → verify copies is passed on.
@@ -730,7 +727,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("move of 1 item"));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(matches!(h.disk.ops().last(), Some(FileOp::MoveBack { items })
-        if items.len() == 1 && items[0].folder == "C:\\a" && items[0].name == "two.txt"));
+        if items.len() == 1 && items[0].folder == Path::new("C:\\a") && items[0].name == "two.txt"));
 }
 
 #[gpui_kit::test]
@@ -1831,7 +1828,7 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
         Explorer::file_op(
             FileOp::CopyInto {
                 items: vec![MoveItem {
-                    path: path_of("C:\\a", "one.txt"),
+                    path: path_of("C:\\a", "one.txt").into(),
                     folder: "C:\\b".into(),
                     name: "synced.txt".into(),
                 }],

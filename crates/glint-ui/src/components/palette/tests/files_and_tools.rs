@@ -8,6 +8,7 @@ use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
 use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
+use std::path::PathBuf;
 
 const HERE: &str = "C:\\work";
 
@@ -27,7 +28,7 @@ fn with_selected(names: &[&str]) -> Inputs {
             chosen: !entries.is_empty(),
             ..Selection::default()
         },
-        selected: entries.iter().map(|e| into_text(e.path.clone())).collect(),
+        selected: entries.iter().map(|e| e.path.clone()).collect(),
         chosen_entries: entries,
         ..Inputs::default()
     }
@@ -140,7 +141,7 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
     inputs.panes.dual = true;
     inputs.other_pane = Some("D:\\Elsewhere".into());
     let commands = actions(&inputs);
-    let both = vec![path("a.txt"), path("b.txt")];
+    let both: Vec<PathBuf> = vec![path("a.txt").into(), path("b.txt").into()];
     assert_eq!(
         menu_event(find(&commands, "copy-other").unwrap()),
         MenuEvent::CopyToOtherPane {
@@ -352,7 +353,7 @@ fn converting_to_utf8_is_offered_for_a_selection_of_text_files_only() {
     let mut inside = with_selected(&[]);
     let mut entry = file(r"C:\work\bundle.zip", "a.txt", 10, 0);
     entry.attrs |= glint_model::entries::attr::IN_ARCHIVE;
-    inside.selected = vec![into_text(entry.path.clone())];
+    inside.selected = vec![entry.path.clone()];
     inside.chosen_entries = vec![entry];
     inside.selection.chosen = true;
     assert!(find(&actions(&inside), "to-utf8").is_none());
@@ -367,7 +368,7 @@ fn add_to_basket_is_listed_for_a_selection_and_carries_its_paths() {
     assert_eq!(
         menu_event(command),
         MenuEvent::BasketAdd {
-            paths: inputs.selected.clone()
+            paths: inputs.selected.iter().map(into_text).collect()
         }
     );
     let archive = Inputs {

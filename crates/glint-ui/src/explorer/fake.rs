@@ -5,17 +5,19 @@ use super::actions_types::*;
 use super::archive_types::*;
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
+use super::nav::same_item;
 use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
 use crate::core_bridge::CallError;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
-use glint_model::paths::{RECYCLE_BIN, into_text, parent_path, same_path};
+use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -107,7 +109,7 @@ struct State {
     link_kind: Option<glint_core::links::Kind>,
     new_kinds: Vec<NewKind>,
     ops: Vec<FileOp>,
-    queued: Vec<(JobKind, Vec<String>, String, bool)>,
+    queued: Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)>,
     queue_error: Option<String>,
     ejected: Vec<String>,
     fail: Option<String>,
@@ -237,8 +239,10 @@ pub struct FakeDisk {
     state: Rc<RefCell<State>>,
 }
 
-fn key(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
+/// The fake's key for a folder: its path as lowercase text without a closing separator. A test's paths are Unicode,
+/// so the text stands for the path.
+fn key(path: impl AsRef<Path>) -> String {
+    into_text(path.as_ref()).trim_end_matches(['\\', '/']).to_lowercase()
 }
 
 fn empty_folder() -> Folder {
@@ -520,7 +524,7 @@ impl FakeDisk {
     }
 
     /// Every job added to the copy queue: kind, sources, destination, verify.
-    pub fn queued(&self) -> Vec<(JobKind, Vec<String>, String, bool)> {
+    pub fn queued(&self) -> Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)> {
         self.state.borrow().queued.clone()
     }
 
@@ -818,29 +822,34 @@ pub fn inside_event(id: &str, said: glint_core::TextSaid) -> glint_core::SearchE
 
 // ---- A disk that file operations change ----------------------------------------------------------------------
 
-fn entry_of(state: &State, path: &str) -> Option<FileEntry> {
-    let parent = parent_path(path);
+fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntry> {
+    let path = path.as_ref();
     state
         .folders
-        .get(&key(&parent))?
+        .get(&key(path.parent()?))?
         .entries
         .iter()
-        .find(|e| same_path(&e.path.to_string_lossy(), path))
+        .find(|e| same_item(&e.path, path))
         .cloned()
 }
 
-fn taken(state: &State, folder: &str, name: &str) -> bool {
+/// The last part of the entry's path: its name with every unit (a recycled item's path is its `$R` copy).
+fn own_name(entry: &FileEntry) -> &OsStr {
+    entry.path.file_name().unwrap_or_default()
+}
+
+fn taken(state: &State, folder: &Path, name: &OsStr) -> bool {
     state
         .folders
         .get(&key(folder))
-        .is_some_and(|f| f.entries.iter().any(|e| e.name.eq_ignore_ascii_case(name)))
+        .is_some_and(|f| f.entries.iter().any(|e| own_name(e).eq_ignore_ascii_case(name)))
 }
 
 /// Puts a copy of `source` (and everything below it, for a folder) into `folder` under `name`.
-fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) -> String {
+fn copy_tree(state: &mut State, source: &FileEntry, folder: &Path, name: &OsStr) -> PathBuf {
     let made = with_details(
         RawEntry {
-            name: name.into(),
+            name: name.to_os_string(),
             dir: source.dir,
             size: source.size,
             modified: source.modified,
@@ -849,7 +858,7 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
         },
         folder,
     );
-    let path = into_text(made.path.clone());
+    let path = made.path.clone();
     let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
     target.entries.push(made);
     target.entries = sorted(std::mem::take(&mut target.entries));
@@ -857,26 +866,25 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
     if source.dir {
         let children = state
             .folders
-            .get(&key(&source.path.to_string_lossy()))
+            .get(&key(&source.path))
             .map(|f| f.entries.clone())
             .unwrap_or_default();
         state.folders.insert(key(&path), empty_folder());
         for child in children {
-            copy_tree(state, &child, &path, &child.name);
+            copy_tree(state, &child, &path, own_name(&child));
         }
     }
     path
 }
 
 /// Takes the item at `path` off the disk, and everything below it.
-fn remove_tree(state: &mut State, path: &str) {
-    let parent = parent_path(path);
-    if let Some(folder) = state.folders.get_mut(&key(&parent)) {
-        folder.entries.retain(|e| !same_path(&e.path.to_string_lossy(), path));
+fn remove_tree(state: &mut State, path: &Path) {
+    if let Some(folder) = path.parent().and_then(|parent| state.folders.get_mut(&key(parent))) {
+        folder.entries.retain(|e| !same_item(&e.path, path));
         folder.stamp += 1.0;
     }
-    let below = format!("{}\\", key(path));
     let own = key(path);
+    let below = format!("{own}\\");
     state.folders.retain(|k, _| *k != own && !k.starts_with(&below));
 }
 
@@ -896,13 +904,14 @@ fn numbered(name: &str, dir: bool, n: u32) -> String {
 /// # Errors
 ///
 /// When `folder` isn't on the fake disk, or no free name is found.
-fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Result<String, String> {
+fn make_numbered(state: &mut State, folder: impl AsRef<Path>, name: &str, dir: bool) -> Result<PathBuf, String> {
+    let folder = folder.as_ref();
     if !state.folders.contains_key(&key(folder)) {
         return Err("The system cannot find the path specified".to_string());
     }
     let free = (1..10_000)
         .map(|n| numbered(name, dir, n))
-        .find(|candidate| !taken(state, folder, candidate))
+        .find(|candidate| !taken(state, folder, OsStr::new(candidate)))
         .ok_or("Couldn't find a free name")?;
     let made = with_details(
         RawEntry {
@@ -914,7 +923,7 @@ fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Resu
         },
         folder,
     );
-    let path = into_text(made.path.clone());
+    let path = made.path.clone();
     let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
     target.entries.push(made);
     target.entries = sorted(std::mem::take(&mut target.entries));
@@ -953,8 +962,8 @@ fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
     Ok(Performed { completed: true, items })
 }
 
-fn missing(path: &str) -> String {
-    format!("Can't find “{path}”")
+fn missing(path: &Path) -> String {
+    format!("Can't find “{}”", path.display())
 }
 
 /// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
@@ -962,18 +971,18 @@ fn missing(path: &str) -> String {
 /// # Errors
 ///
 /// When a source isn't on the fake disk.
-fn transfer(state: &mut State, sources: &[String], dest: &str, moving: bool) -> Result<Vec<ItemResult>, String> {
+fn transfer(state: &mut State, sources: &[PathBuf], dest: &Path, moving: bool) -> Result<Vec<ItemResult>, String> {
     let mut items = Vec::new();
     for from in sources {
         let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
-        if taken(state, dest, &entry.name) {
+        if taken(state, dest, own_name(&entry)) {
             items.push(ItemResult {
                 from: from.clone(),
                 to: None,
             });
             continue;
         }
-        let to = copy_tree(state, &entry, dest, &entry.name);
+        let to = copy_tree(state, &entry, dest, own_name(&entry));
         if moving {
             remove_tree(state, from);
         }
@@ -990,7 +999,7 @@ fn transfer(state: &mut State, sources: &[String], dest: &str, moving: bool) -> 
 /// # Errors
 ///
 /// When a path isn't on the fake disk.
-fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<ItemResult>, String> {
+fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<ItemResult>, String> {
     let mut items = Vec::new();
     for from in paths {
         let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
@@ -1003,18 +1012,20 @@ fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<It
             continue;
         }
         state.bin_seq += 1;
-        let staged = format!("$R{}{}", state.bin_seq, entry.name);
-        let stored = copy_tree(state, &entry, BIN_STORE, &staged);
+        let name = own_name(&entry).to_os_string();
+        let mut staged = OsString::from(format!("$R{}", state.bin_seq));
+        staged.push(&name);
+        let stored = copy_tree(state, &entry, Path::new(BIN_STORE), &staged);
         remove_tree(state, from);
         let listed = with_details(
             RawEntry {
-                name: entry.name.clone().into(),
-                path: Some(stored.clone().into()),
+                name,
+                path: Some(stored.clone()),
                 dir: entry.dir,
                 size: entry.size,
                 modified: 500,
                 attrs: attr::RECYCLED | if entry.dir { attr::DIRECTORY } else { 0 },
-                origin: Some(parent_path(from).into()),
+                origin: from.parent().map(Path::to_path_buf),
             },
             BIN_STORE,
         );
@@ -1035,16 +1046,16 @@ fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<It
 /// # Errors
 ///
 /// When `path` isn't on the fake disk, or its folder already has an item named `name`.
-fn rename(state: &mut State, path: &str, name: &str) -> Result<Vec<ItemResult>, String> {
+fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec<ItemResult>, String> {
     let entry = entry_of(state, path).ok_or_else(|| missing(path))?;
-    let folder = parent_path(path);
-    if taken(state, &folder, name) {
+    let folder = path.parent().ok_or_else(|| missing(path))?;
+    if taken(state, folder, name) {
         return Err("A file with that name already exists".to_string());
     }
-    let to = copy_tree(state, &entry, &folder, name);
+    let to = copy_tree(state, &entry, folder, name);
     remove_tree(state, path);
     Ok(vec![ItemResult {
-        from: path.to_string(),
+        from: path.to_path_buf(),
         to: Some(to),
     }])
 }
@@ -1080,8 +1091,7 @@ fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<
         if placing == Placing::Restore {
             remove_tree(state, &item.path);
             let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-            bin.entries
-                .retain(|e| !same_path(&e.path.to_string_lossy(), &item.path));
+            bin.entries.retain(|e| !same_item(&e.path, &item.path));
             bin.stamp += 1.0;
         } else if placing == Placing::Move {
             remove_tree(state, &item.path);
@@ -1095,12 +1105,12 @@ fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<
 }
 
 /// Removes `paths` from the fake Recycle Bin for good.
-fn purge(state: &mut State, paths: &[String]) -> Vec<ItemResult> {
+fn purge(state: &mut State, paths: &[PathBuf]) -> Vec<ItemResult> {
     let mut items = Vec::new();
     for from in paths {
         remove_tree(state, from);
         let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-        bin.entries.retain(|e| !same_path(&e.path.to_string_lossy(), from));
+        bin.entries.retain(|e| !same_item(&e.path, from));
         bin.stamp += 1.0;
         items.push(ItemResult {
             from: from.clone(),
@@ -1286,7 +1296,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
@@ -1337,7 +1347,7 @@ impl Source for FakeDisk {
             let Some(name) = state.paste_file.take() else {
                 return Ok(None);
             };
-            make_numbered(&mut state, &folder, &name, false).map(Some)
+            make_numbered(&mut state, &folder, &name, false).map(|made| Some(into_text(made)))
         })
     }
 
@@ -1355,7 +1365,7 @@ impl Source for FakeDisk {
                 let name = glint_model::paths::base_name(&source).to_string();
                 match make_numbered(&mut state, &dest, &name, false) {
                     Ok(path) => report.made.push(glint_core::links::Made {
-                        path,
+                        path: into_text(path),
                         target: source,
                         kind,
                     }),
@@ -1382,9 +1392,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>> {
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>> {
         let state = self.state.clone();
-        let (parent, name) = (parent.to_string(), name.to_string());
+        let (parent, name) = (parent.to_path_buf(), name.to_string());
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {
@@ -1405,9 +1415,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>> {
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>> {
         let state = self.state.clone();
-        let (folder, ext) = (folder.to_string(), ext.to_string());
+        let (folder, ext) = (folder.to_path_buf(), ext.to_string());
         Box::pin(async move {
             let mut state = state.borrow_mut();
             let kind = state
@@ -1465,7 +1475,12 @@ impl Source for FakeDisk {
                 match entry_of(&state, path) {
                     Some(entry) => {
                         bytes += entry.size;
-                        made.push(copy_tree(&mut state, &entry, &folder, &entry.name));
+                        made.push(into_text(copy_tree(
+                            &mut state,
+                            &entry,
+                            Path::new(&folder),
+                            own_name(&entry),
+                        )));
                     }
                     None => skipped.push(Skipped {
                         path: path.clone(),
@@ -1507,7 +1522,7 @@ impl Source for FakeDisk {
             let archive = make_numbered(&mut state, &request.folder, &request.name, false)?;
             Ok(Staged {
                 folder: request.folder,
-                paths: vec![archive],
+                paths: vec![into_text(archive)],
                 skipped,
                 bytes: 1,
             })
@@ -1527,7 +1542,7 @@ impl Source for FakeDisk {
             }
             let parent = parent_path(&path);
             if let Some(inner) = state.arch.single.get(&key(&path)).cloned() {
-                let file = make_numbered(&mut state, &parent, &inner, false)?;
+                let file = into_text(make_numbered(&mut state, &parent, &inner, false)?);
                 return Ok(Staged {
                     folder: file.clone(),
                     paths: vec![file],
@@ -1537,7 +1552,7 @@ impl Source for FakeDisk {
             }
             let name = path.rsplit('\\').next().unwrap_or(&path);
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_string();
-            let folder = make_numbered(&mut state, &parent, &stem, true)?;
+            let folder = into_text(make_numbered(&mut state, &parent, &stem, true)?);
             let files = state
                 .arch
                 .contents
@@ -1547,14 +1562,14 @@ impl Source for FakeDisk {
             let mut made = Vec::new();
             for (name, size) in files {
                 let made_path = make_numbered(&mut state, &folder, &name, false)?;
-                if let Some(entry) = state.folders.get_mut(&key(&folder)).and_then(|f| {
-                    f.entries
-                        .iter_mut()
-                        .find(|e| same_path(&e.path.to_string_lossy(), &made_path))
-                }) {
+                if let Some(entry) = state
+                    .folders
+                    .get_mut(&key(&folder))
+                    .and_then(|f| f.entries.iter_mut().find(|e| same_item(&e.path, &made_path)))
+                {
                     entry.size = size;
                 }
-                made.push(made_path);
+                made.push(into_text(made_path));
             }
             Ok(Staged {
                 folder,
@@ -1574,8 +1589,8 @@ impl Source for FakeDisk {
         let folder = folder.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            state.arch.unstaged.push(folder.clone());
-            remove_tree(&mut state, &folder);
+            remove_tree(&mut state, Path::new(&folder));
+            state.arch.unstaged.push(folder);
             Ok(())
         })
     }
@@ -1591,10 +1606,15 @@ impl Source for FakeDisk {
             let entry = entry_of(&state, &path).ok_or_else(|| "That isn't in an archive".to_string())?;
             state.arch.extracted_files.push(path);
             // Made once and reused.
-            if taken(&state, OPEN_ROOT, &entry.name) {
+            if taken(&state, Path::new(OPEN_ROOT), own_name(&entry)) {
                 return Ok(format!("{OPEN_ROOT}\\{}", entry.name));
             }
-            Ok(copy_tree(&mut state, &entry, OPEN_ROOT, &entry.name))
+            Ok(into_text(copy_tree(
+                &mut state,
+                &entry,
+                Path::new(OPEN_ROOT),
+                own_name(&entry),
+            )))
         })
     }
 
@@ -1666,10 +1686,7 @@ impl Source for FakeDisk {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
-            paths
-                .into_iter()
-                .filter(|p| entry_of(&state, &p.to_string_lossy()).is_none())
-                .collect()
+            paths.into_iter().filter(|p| entry_of(&state, p).is_none()).collect()
         })
     }
 

@@ -85,7 +85,8 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
     if !inputs.selection.chosen || inputs.listing.in_archive || place.bin {
         return Vec::new();
     }
-    let paths = inputs.selected.clone();
+    // These commands' events carry paths as text.
+    let paths: Vec<String> = inputs.selected.iter().map(into_text).collect();
     let with_key = |mut command: Command, key: Option<SharedString>| {
         command.shortcut = key;
         command
@@ -302,7 +303,10 @@ pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> 
             out.push(command);
         }
     };
-    let xray = inputs.focus_path.clone().or_else(|| inputs.selected.first().cloned());
+    let xray = inputs
+        .focus_path
+        .clone()
+        .or_else(|| inputs.selected.first().map(into_text));
     add(
         on_disk_only && !place.closed_items && xray.is_some(),
         menu(

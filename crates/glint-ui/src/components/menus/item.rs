@@ -191,6 +191,11 @@ impl<'a> Facts<'a> {
         self.c.other_folder.is_some()
     }
 
+    /// The items' paths, for the events that act on the items themselves.
+    fn target_paths(&self) -> Vec<PathBuf> {
+        self.targets.iter().map(|e| e.path.clone()).collect()
+    }
+
     /// The one item is a folder or an archive, which open in place.
     fn browses(&self) -> bool {
         self.one.is_some_and(|e| e.dir || is_archive_file(e))
@@ -707,7 +712,7 @@ impl Facts<'_> {
                     },
                     IconName::CopyPlus,
                     MenuEvent::CopyToOtherPane {
-                        paths: paths.clone(),
+                        paths: self.target_paths(),
                         moving: false,
                     },
                 )
@@ -722,7 +727,7 @@ impl Facts<'_> {
                     },
                     IconName::FolderOutput,
                     MenuEvent::CopyToOtherPane {
-                        paths: paths.clone(),
+                        paths: self.target_paths(),
                         moving: true,
                     },
                 )
@@ -1144,7 +1149,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
                 },
                 IconName::RotateCcw,
                 MenuEvent::Restore {
-                    paths: targets.iter().map(path_text).collect(),
+                    paths: targets.iter().map(|e| e.path.clone()).collect(),
                 },
             )
             .node(),

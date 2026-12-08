@@ -273,10 +273,9 @@ impl Explorer {
             }
         };
         cx.spawn(async move |this, cx| {
-            // File operations take paths as text.
             let op = FileOp::Rename {
-                path: into_text(entry.path.clone()),
-                name: trimmed.clone(),
+                path: entry.path.clone(),
+                name: trimmed.clone().into(),
             };
             let failed = |this: &gpui_kit::WeakEntity<Self>, cx: &mut gpui_kit::AsyncApp| {
                 if matches!(then, AfterRename::Step(_)) {

@@ -6,6 +6,7 @@
 //! done by the menus themselves.
 
 use crate::dialogs::batch_rename::Item;
+use std::path::PathBuf;
 
 /// How `Compress to` packs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,7 @@ pub enum MenuEvent {
     Closed,
 
     /// "Restore": these entries go back where they were deleted from.
-    Restore { paths: Vec<String> },
+    Restore { paths: Vec<PathBuf> },
     /// "Empty the Recycle Bin"; the window confirms.
     EmptyRecycleBin,
 
@@ -93,7 +94,7 @@ pub enum MenuEvent {
     SearchText { folder: String },
 
     /// "Copy to the other pane" / "Move to the other pane".
-    CopyToOtherPane { paths: Vec<String>, moving: bool },
+    CopyToOtherPane { paths: Vec<PathBuf>, moving: bool },
     /// "Compare…" two files: left then right as the panes have them.
     Compare { left: String, right: String },
 

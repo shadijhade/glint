@@ -112,8 +112,10 @@ impl Explorer {
             if items.is_empty() {
                 return;
             }
-            let moved = items.clone();
-            queue_in(&this, cx, kind, items, dest).await;
+            // The basket holds its items as text.
+            let sources = items.iter().map(PathBuf::from).collect();
+            queue_in(&this, cx, kind, sources, dest.into()).await;
+            let moved = items;
             if kind == JobKind::Move {
                 this.update(cx, |this, cx| {
                     this.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));

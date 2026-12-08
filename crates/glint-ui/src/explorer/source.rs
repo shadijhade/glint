@@ -14,8 +14,9 @@ use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
+use glint_model::paths::into_text;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -79,7 +80,7 @@ pub trait Source {
     fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
-    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>>;
+    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>>;
     /// Puts files on the clipboard the way File Explorer does.
     fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
@@ -94,12 +95,12 @@ pub trait Source {
     /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
     fn recycle_empty(&self) -> Fut<Result<bool, String>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
-    fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>>;
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>>;
     /// The kinds of file File Explorer's New menu has on this PC (`new_kinds`).
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>>;
     /// Makes a file of the kind with extension `ext` in `folder`: its path, or `None` when its app hasn't made
     /// it within a few seconds.
-    fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>>;
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>>;
     /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
     fn eject(&self, path: &str) -> Fut<Result<(), String>>;
 
@@ -317,7 +318,7 @@ impl Source for CoreSource {
         let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
         Box::pin(async move {
             let folder = running.await?.map_err(|e| e.to_string())?;
-            Ok(folder.map(glint_model::paths::into_text))
+            Ok(folder.map(into_text))
         })
     }
 
@@ -362,20 +363,21 @@ impl Source for CoreSource {
                     .items
                     .into_iter()
                     .map(|item| ItemResult {
-                        from: glint_model::paths::into_text(item.from),
-                        to: item.to.map(glint_model::paths::into_text),
+                        from: item.from,
+                        to: item.to,
                     })
                     .collect(),
             })
         })
     }
 
-    fn queue_add(&self, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>> {
+        // The copy queue takes its paths as text.
         let running = core_bridge::run(glint_core::queue::queue_add(
             self.app.clone(),
             kind,
-            sources,
-            dest,
+            sources.into_iter().map(into_text).collect(),
+            into_text(dest),
             verify,
         ));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
@@ -401,7 +403,7 @@ impl Source for CoreSource {
         Box::pin(async move {
             let files = running.await?.map_err(|e| e.to_string())?;
             Ok(files.map(|files| ClipboardFiles {
-                paths: files.paths.into_iter().map(glint_model::paths::into_text).collect(),
+                paths: files.paths.into_iter().map(into_text).collect(),
                 cut: files.cut,
             }))
         })
@@ -439,9 +441,10 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>> {
-        let running = core_bridge::run(glint_core::fsx::create_entry(parent.to_string(), name.to_string(), dir));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>> {
+        // glint-core makes the item in a folder given as text.
+        let running = core_bridge::run(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
+        Box::pin(async move { running.await?.map(PathBuf::from).map_err(|e| e.to_string()) })
     }
 
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>> {
@@ -449,9 +452,15 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>> {
-        let running = core_bridge::run(glint_core::newmenu::new_file(folder.to_string(), ext.to_string()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>> {
+        // The New menu's files are made in a folder given as text.
+        let running = core_bridge::run(glint_core::newmenu::new_file(into_text(folder), ext.to_string()));
+        Box::pin(async move {
+            running
+                .await?
+                .map(|made| made.map(PathBuf::from))
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn eject(&self, path: &str) -> Fut<Result<(), String>> {
@@ -881,38 +890,28 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
         items
             .into_iter()
             .map(|item| Back {
-                path: item.path.into(),
-                folder: item.folder.into(),
-                name: item.name.into(),
+                path: item.path,
+                folder: item.folder,
+                name: item.name,
             })
             .collect()
     };
-    let paths = |paths: Vec<String>| -> Vec<PathBuf> { paths.into_iter().map(PathBuf::from).collect() };
     match op {
-        FileOp::Copy { sources, dest } => Core::Copy {
-            sources: paths(sources),
-            dest: dest.into(),
-        },
-        FileOp::Move { sources, dest } => Core::Move {
-            sources: paths(sources),
-            dest: dest.into(),
-        },
+        FileOp::Copy { sources, dest } => Core::Copy { sources, dest },
+        FileOp::Move { sources, dest } => Core::Move { sources, dest },
         FileOp::Delete {
-            paths: items,
+            paths,
             permanent,
             confirm,
         } => Core::Delete {
-            paths: paths(items),
+            paths,
             permanent,
             confirm,
         },
-        FileOp::Rename { path, name } => Core::Rename {
-            path: path.into(),
-            name: name.into(),
-        },
+        FileOp::Rename { path, name } => Core::Rename { path, name },
         FileOp::MoveBack { items } => Core::MoveBack { items: back(items) },
         FileOp::Restore { items } => Core::Restore { items: back(items) },
-        FileOp::Purge { paths: items } => Core::Purge { paths: paths(items) },
+        FileOp::Purge { paths } => Core::Purge { paths },
         FileOp::CopyInto { items } => Core::CopyInto { items: back(items) },
     }
 }

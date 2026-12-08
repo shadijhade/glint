@@ -19,7 +19,7 @@ use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin};
 use glint_model::store::ViewMode;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What is known of the folder when it is the one open in a pane.
 #[derive(Clone, Debug, Default)]
@@ -35,7 +35,7 @@ pub struct FolderView {
     /// The tab, for Get access.
     pub tab: Option<TabId>,
     /// In the Recycle Bin: "Restore all items" or "Restore the N items shown", and the paths it restores.
-    pub restore_shown: Option<(SharedString, Vec<String>)>,
+    pub restore_shown: Option<(SharedString, Vec<PathBuf>)>,
     /// How the folder is shown now: what View, Sort by and Group by tick.
     pub look: Look,
 }

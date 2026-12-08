@@ -530,7 +530,9 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     h.two_panes(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     let paths = vec![format!("{ARCHIVE_DIR}\\inner.txt"), format!("{ARCHIVE_DIR}\\ملف.txt")];
-    h.task(cx, |e, cx| e.copy_to_other_pane(false, Some(paths.clone()), cx));
+    h.task(cx, |e, cx| {
+        e.copy_to_other_pane(false, Some(paths.iter().map(PathBuf::from).collect()), cx)
+    });
     let job = h.archive_job().expect("the explorer hands the job over");
     let ArchiveJob::CopyTo { target, .. } = &job else {
         panic!("a copy to the other pane");
@@ -552,7 +554,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert!(matches!(
         &h.disk.ops()[..],
         [FileOp::Copy { sources, dest }]
-            if dest == "C:\\b" && sources.len() == 2 && sources[0].starts_with(STAGE_ROOT)
+            if dest == "C:\\b" && sources.len() == 2 && sources[0].to_string_lossy().starts_with(STAGE_ROOT)
     ));
     assert!(h.disk.exists("C:\\b\\inner.txt") && h.disk.exists("C:\\b\\ملف.txt"));
     h.read(cx, |e| {
@@ -575,7 +577,7 @@ fn a_folder_in_an_archive_is_copied_out_with_what_is_in_it(cx: &mut TestAppConte
     h.two_panes(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec![format!("{ARCHIVE_DIR}\\docs")]), cx)
+        e.copy_to_other_pane(false, Some(vec![format!("{ARCHIVE_DIR}\\docs").into()]), cx)
     });
     let job = h.archive_job().expect("the job");
     h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
