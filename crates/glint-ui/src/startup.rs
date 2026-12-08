@@ -1,22 +1,10 @@
 //! What [`crate::run`] starts once the shared services are up, and the glue between the app's services.
 //!
-//! Each service is a module that knows nothing of the others: one Glint per session ([`launch`]), the saved
-//! state ([`persistence`]), the explorer model ([`explorer`]), the tray and the shortcut ([`tray`]), the main
-//! window's place and the taskbar's buttons and Jump List ([`window_state`]) and the preview host
-//! ([`preview_host`]); drops belong to the window, so the workspace owns its drop target. This file is where
-//! they meet: a service exposes calls and events, and the wiring between them lives here and nowhere else.
-//!
-//! A secondary window (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
-//! only what [`services`] says: no tray, shortcut, Jump List, taskbar buttons, later launches, hidden
-//! Quick Search window, self-test or service update, only the file dialog jump to its own folder; the window is
-//! placed where its command line says instead of where the main window was, and it closes when the main process
-//! ends. What it keeps is nothing: see
-//! `platform::secondary` and `persistence`.
-//!
-//! Win32 calls on the main window go through [`core_bridge::post_to_ui`]. `ShowWindow`, `SetWindowPlacement`
-//! and `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app,
-//! which every GPUI callback and entity update already holds: called from one of those, they panic. A posted
-//! job runs from the message pump, outside them. (The tray's callbacks already run there.)
+//! Each service knows nothing of the others: it exposes calls and events, and the wiring between them lives here.
+//! A secondary window (a second Glint.exe) goes through the same [`start`] and brings up what [`services`] says.
+//! Win32 calls on the main window go through [`core_bridge::post_to_ui`]: `ShowWindow`, `SetWindowPlacement` and
+//! `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app, which every
+//! GPUI callback already holds, so called from one they panic. A posted job runs from the message pump, outside them.
 
 use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;

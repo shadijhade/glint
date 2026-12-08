@@ -1,61 +1,11 @@
-//! The grid of tiles with thumbnails and tile sizes.
+//! The grid of tiles: [`FileGrid`] shows the pane's active tab as rows of tiles with Windows' thumbnails.
 //!
-//! # What it is
+//! It keeps no copy of what the explorer holds: it reads the tab's rows and selection each frame, acts through the
+//! explorer's methods and redraws when the explorer, the thumbnail service or the settings change. Give it the pane's
+//! whole body; it has its own "Sort by" header.
 //!
-//! [`FileGrid`] is a GPUI entity that shows `explorer.pane_tab(pane)` as tiles in rows: Windows' thumbnail of each
-//! file (its kind icon until the picture is in, or when it has none), the name under it, and its size. It
-//! keeps no copy of what the explorer holds: it reads the active tab's rows and selection each frame, acts
-//! through the explorer's methods, and redraws when the explorer, the thumbnail service or the settings change.
-//!
-//! - [`FileGrid`]: a `uniform_list` of rows of tiles.
-//! - `glint_model::grid`: the columns and a tile's layout, from the window's rem and the tile-size setting.
-//! - A per-pane memory of the last width gives the first frame its columns.
-//! - `scroll_to_item` when the focus moves; `keep_place` when the layout changes.
-//! - `Explorer::saved_scroll` / `save_scroll` keep the scroll, as a place in tiles (`place_of`).
-//! - Ctrl+wheel: a capture-phase wheel listener, `Explorer::zoom_grid`.
-//! - [`keys`] and `glint_model::grid::grid_move`: the keys that move the cursor, and type-ahead.
-//! - [`FileGrid`]'s tile handlers: select, range, toggle, open.
-//! - [`thumbnail`]: the thumbnails.
-//! - [`rename`]: a box in place of the name (F2), following `Tab::renaming`.
-//!
-//! # Placing it
-//!
-//! ```ignore
-//! let grid = cx.new(|cx| FileGrid::new(pane, window, cx));       // one per pane
-//! cx.subscribe(&grid, |this, _, event: &FileGridEvent, cx| match event { ... }).detach();
-//! ```
-//!
-//! Give it the pane's whole body (it has its own "Sort by" header). It is a flex column of `size_full()`. Its root has
-//! the `FileList` key context and handles the actions listed on [`FileGrid`].
-//!
-//! # Marquee, drops, drag out
-//!
-//! - Marquee: a press on the empty part draws a rectangle that selects the tiles it covers
-//!   (`glint_model::grid::marquee_hits`, applied with `Explorer::set_selection`), added to the selection with Ctrl, and
-//!   scrolls while the pointer is held near the top or bottom of the body.
-//! - Middle button: it scrolls, as in a web browser, and its click opens a folder or an archive in a new tab
-//!   (`crate::components::autoscroll`).
-//! - Files dropped in (from File Explorer, the desktop, the other pane): GPUI's own file drops, answered through
-//!   [`crate::drops`]. A folder tile takes them into it (not one in an archive, one Windows keeps closed or one in the
-//!   Recycle Bin); anywhere else they go into the folder shown, unless that is This PC, search results, an archive or a
-//!   closed folder. A drop that would do nothing (the files are already there, or it is one of them) is refused. The
-//!   drag's words are "Copy to %1" / "Move to %1" (the Recycle Bin always moves). The folder tile (or the whole grid)
-//!   under the pointer is lit. The drop is `Explorer::drop_files`; a link (Alt) copies.
-//! - Dragging out: [`FileGridEvent::DragStart`]; the dragged tiles are dimmed until the drag is over (the first
-//!   pointer move with no button down, or [`FileGrid::end_drag`]).
-//! - Cut tiles are dimmed from `Explorer::cut_paths`.
-//!
-//! # Right to left
-//!
-//! Tiles run from the right in Arabic. Left and Right move to the tile at the left or right *of the screen* (not
-//! the next or previous one in reading order): this is kept on purpose, as File Explorer does it in a mirrored
-//! window, and the tests pin it.
-//!
-//! # Not here yet
-//!
-//! The empty states (a search running, failed or finding nothing, the Gallery, Recent) are `empty.rs`'s. A
-//! folder's tile says its size once "Folder sizes" measured it, and "…" while that runs (`Explorer::size_run`).
-//! The context menu's content is the workspace's: the grid only emits [`FileGridEvent::ContextMenu`] (from the keyboard at the focused tile's bottom-start corner).
+//! Left and Right move to the tile on the left or right of the screen, in Arabic too, as File Explorer does in a
+//! mirrored window. The tests pin it.
 
 mod ahead;
 mod body;

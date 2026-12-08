@@ -1,18 +1,10 @@
-//! Live Folder Time-Machine Scrubber: unifies Windows shadow copies (VSS) and NTFS USN journal activity into a
-//! single chronological scrubber inside any pane.
+//! Live Folder Time-Machine Scrubber: Windows shadow copies (VSS) and NTFS USN journal activity in one scrubber.
 //!
-//! State is per tab in [`TimeMachineModel`] (mirroring `disk_usage`), initialized lazily and doing zero
-//! background work while hidden. Closing the view clears cached moments and diff entries immediately.
-//!
-//! The sources are asked at the same time and each one's stops arrive as soon as it has them.
-//! The rail grows as they come; the merged order depends only on the stops, so it never reshuffles, and the stop
-//! the person is on stays selected.
-//!
-//! Each tab keeps the last stops it read ([`cache::ScrubCache`]) and reads the stops
-//! either side of the one shown ahead of time, so stepping with the arrows shows a kept result in the same frame.
-//!
-//! The rail ([`rail`]) is the timeline: ticks colored by source at their time, a sparkline of how crowded the
-//! history is above it, and a playhead that snaps to stops and ticks a haptic detent at each one it crosses.
+//! State is per tab in [`TimeMachineModel`], made lazily, with no background work while hidden; closing the view
+//! clears the cached moments and diff entries. The sources are asked at once and each one's stops arrive as found,
+//! so the rail grows without reshuffling and the selected stop stays. A tab keeps the last stops it read
+//! ([`cache::ScrubCache`]) and reads the ones either side ahead of time. The rail ([`rail`]) is the timeline: ticks
+//! by source, a sparkline of how crowded the history is, and a playhead that snaps to stops.
 
 mod cache;
 mod draw;

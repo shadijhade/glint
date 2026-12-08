@@ -34,6 +34,7 @@ const STROKE: f32 = 2.;
 /// across a dense list still drops into the folder.
 const DWELL: Duration = Duration::from_millis(250);
 
+// One counter for the whole process: a turn number only has to differ from the last one, whichever list asks.
 static TURNS: AtomicU64 = AtomicU64::new(1);
 
 /// A number for a new dwell: keys the ring's animation, so it plays once for each.

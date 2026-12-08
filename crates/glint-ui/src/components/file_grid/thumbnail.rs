@@ -1,40 +1,10 @@
-//! Thumbnails for tiles and rows: the service that asks glint-core for them, keeps the decoded pictures, and
-//! the little pieces a tile draws with.
+//! Thumbnails for tiles and rows: the service that asks glint-core for them and keeps the decoded pictures.
 //!
-//! # What it does
-//!
-//! - [`Thumbnails::show`]: a view says which thumbnails it shows now.
-//! - The diff inside `show`: new asks go out, dropped ones are cancelled.
-//! - The held pictures are an LRU by decoded bytes (48 MB).
-//! - `latest` is an LRU by file (5,000); a stand-in must still be held.
-//! - [`ThumbSource`]: where the thumbnails come from (glint-core in the app, a fake in tests).
-//! - [`Thumbnails::forget_lane`] drops a tab's thumbnails (also on the explorer's `TabClosed`).
-//! - [`Thumbnails::time`] and [`Thumbnails::run`] ([`ThumbRun`]) time a tab's thumbnails.
-//! - [`Thumbnails::look`] says what to draw, [`thumbnail_square`] draws it.
-//!
-//! # Using it from a view (the file list reuses this)
-//!
-//! ```ignore
-//! let thumbs = thumbnail::thumbnails(cx);                       // Entity<Thumbnails>, made on first use
-//! cx.observe(&thumbs, |_, _, cx| cx.notify()).detach();         // redraw when a picture arrives
-//! // As the visible items change (not every frame: when the range or the rows change):
-//! let wants: Vec<Want> = visible.filter_map(|e| Want::for_entry(e, box_px, window.scale_factor())).collect();
-//! thumbs.update(cx, |t, cx| t.show(cx.entity_id_of_this_view, "tab3", wants, cx));
-//! // While drawing each item:
-//! let look = thumbs.read(cx).look(entry, box_px, window.scale_factor());
-//! thumbnail_square(&look, kind_of(entry), box_px, icon_px, true, cx)
-//! // Once per frame, somewhere with a window: free what was let go of from the GPU's atlas.
-//! for image in thumbs.update(cx, |t, _| t.take_evicted()) { window.drop_image(image).ok(); }
-//! // And when the view goes away: thumbs.update(cx, |t, cx| t.release(view_id, cx));
-//! ```
-//!
-//! Why `show` takes the whole set. A GPUI view re-renders its visible range every frame, so it hands over the set
-//! it shows and this module works out what is new (ask), what is gone (cancel, unless another view still shows it) and
-//! what stays (touch, so it is the last to be evicted). A thumbnail that came back empty but may come later (a handler
-//! that timed out, an online-only file) is asked again only when it leaves the set and comes back.
-//!
-//! The answer is the picture's straight-alpha BGRA pixels, what GPUI draws: they become a
-//! `RenderImage` as they are (nothing to decode), shared by every tile that shows it.
+//! A view gives [`Thumbnails::show`] the whole set it shows whenever its range or rows change. The service asks for
+//! what is new, cancels what is gone unless another view shows it, and touches what stays, so it is evicted last.
+//! Pictures are held by decoded bytes, and a thumbnail that came back empty but may come later is asked again only
+//! after it leaves the set and returns. The pixels are straight-alpha BGRA, as GPUI draws them, shared by every tile
+//! that shows them. Each frame the view frees what was evicted ([`Thumbnails::take_evicted`]).
 
 use crate::core_bridge::CallError;
 use crate::explorer::{self, ExplorerEvent};

@@ -1,39 +1,10 @@
-//! Columns: the folder above, the list, and what is in the focused folder, side by side.
+//! Columns: the folder above, the pane's list, and what is in the focused folder, side by side.
 //!
-//! - [`Side`]'s `load` lists a side column's folder in the background, hidden items left out unless shown.
-//! - The rows [`ColumnsView`] draws are virtualized, one `uniform_list` a column.
-//! - The first column is the tab's parent folder; the last is what the list's focused item holds.
-//! - [`ColumnsView`] itself is the two columns around a slot for the pane's list.
-//!
-//! # How it is wired
-//!
-//! - Make it once per pane: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
-//!   with `ColumnsView::set_center(file_list.clone().into())`. Place the `ColumnsView` where the pane draws its
-//!   list while the tab's view is `ViewMode::Columns`; it draws the three side by side and sizes the middle one to the
-//!   rest. The list keeps its own key handling, which already does Left (`go_up`) and Right (into the focused folder)
-//!   in this view.
-//! - It needs nothing else: it reads the pane's tab (path, rows, focus) and the show-hidden setting, lists the
-//!   two folders itself through glint-core (a second [`CoreSource`], made from the `Core` global), and opens
-//!   things through the explorer in the pane's tab. It emits no events.
-//! - Pointer: a right-click on a row opens the item menu for it (`MenuHost::open_entries_menu`, which takes
-//!   items the tab's rows don't hold), and on the empty part of a column the menu of its folder; the middle button
-//!   scrolls a column and its click opens a folder or an archive in a new tab, as in the list
-//!   (`crate::components::autoscroll`); a press that moves 6 px drags the item out of
-//!   the window, and files dropped on a column go into its folder, or into the folder row under the pointer
-//!   (copied, or moved with Shift), as in the list. Resting the pointer on a row finds out what isn't known
-//!   about its item, so its menu opens knowing it.
-//! - Keyboard: each side column is a tab stop. Up, Down, Home, End, `PageUp` and `PageDown` move its cursor; Enter or
-//!   Space opens the row under it; Left goes to the folder above; Right opens the row under the cursor if it is a
-//!   folder.
-//!
-//! # Details
-//!
-//! - The folder above is scrolled to the open folder when it arrives.
-//! - The side columns' rows are named with their column ("name, in the folder above") so a name that appears in
-//!   two columns, or in the list, can be told apart; the full path is the description.
-//! - The listing is filtered again when "show hidden" changes rather than listed again.
-//! - The last column, for a file, is its inspector: the thumbnail, the facts the menu's head says (type, size,
-//!   size in pixels, length, lines, pages) as they are found out, and the badges the menu would show.
+//! One per pane: give it the pane's file list with `ColumnsView::set_center` and place it where the pane draws its
+//! list while the tab's view is `ViewMode::Columns`. It reads the pane's tab, lists the two side folders itself
+//! through glint-core (filtering again, not listing again, when "show hidden" changes), opens things through the
+//! explorer, and emits no events. Each side column is a tab stop, and its rows are named with their column
+//! ("name, in the folder above") so a name in two columns can be told apart. For a file, the last column is its inspector.
 
 mod columns;
 mod drag;

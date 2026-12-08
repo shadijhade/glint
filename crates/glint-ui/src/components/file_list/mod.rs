@@ -1,39 +1,10 @@
-//! The details view: columns, sorting, groups, selection, keyboard, type-ahead.
+//! The details view: [`FileList`] shows one pane's tab as rows under a header of columns.
 //!
-//! # What this is
-//!
-//! [`FileList`] is a GPUI entity that shows one pane's tab as a list of rows with a header of columns. It
-//! keeps no copy of what the explorer holds: the rows, the selection, the focus, the sort, the columns and the
-//! rename are read from [`crate::explorer`] every frame (`Rows` and `Selection` clone cheaply), and every
-//! change goes through an `Explorer` method. What it does keep is view state: the scroll, a column being
-//! dragged, the rename box, what was typed for type-ahead, the width the list was laid out for.
-//!
-//! # How it is built
-//!
-//! - Virtualised with `uniform_list`, not the kit's `DataTable`. A row here is not a table row: it has
-//!   group headers between rows, a rename box in the name cell, columns that come and go with the list's width
-//!   (see `layout.rs`), a size bar, and the explorer's own selection and focus rather than a
-//!   table's. `uniform_list` draws only the lines on screen, measures one, and scrolls a million lines as
-//!   cheaply as ten, with the kit's scroll bar on its handle. Everything that could be computed once per set of
-//!   rows (the biggest size, the focused row's position) is computed when the rows change.
-//! - Accessibility: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose `ListBoxOption` rows
-//!   have the file's name, its kind, size and date as description, their selected state, their place in the set, and
-//!   the focused one reports itself as the active descendant. The header's buttons sort and are named; each column edge
-//!   is a separator named "`<column>` column width".
-//! - Right to left: rows, header and cells are `row_start()`; widths and edges use start and end.
-//!
-//! # Events
-//!
-//! The view emits [`FileListEvent`] for what belongs to another part (renaming, menus, dialogs); the
-//! workspace wires them. See each variant. Dragging a selection that is in an archive out of the window
-//! emits [`DragFromArchive`].
-//!
-//! # What the pointer does
-//!
-//! `pointer.rs`: a press that moves 6 px is a drag out of the window (`drag_out`); a press on the empty part is
-//! a marquee that selects the rows it crosses; the middle button scrolls, as in a web browser, and its click opens
-//! a folder in a new tab (`crate::components::autoscroll`). `incoming.rs`: files dropped onto the list.
-//! `thumbs.rs`: pictures in the icon cell.
+//! It keeps no copy of what the explorer holds. The rows, selection, focus, sort, columns and rename are read from
+//! [`crate::explorer`] every frame, and every change goes through an `Explorer` method. What it keeps is view state:
+//! the scroll, a column being dragged, the rename box, type-ahead and the width the list was laid out for.
+//! The rows are a `uniform_list`, not the kit's `DataTable`: group headers, a rename box in the name cell and
+//! columns that follow the width do not fit a table's row. What belongs to other parts is a [`FileListEvent`].
 
 pub(crate) mod asks;
 pub(crate) mod calm;

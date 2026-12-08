@@ -1,37 +1,12 @@
 //! Tags and media facts for the rows a view shows, read in batches through core and kept per folder.
 //!
-//! It reads only the rows a view says it shows (and a little ahead), so a folder of 10,000 files scrolls as smoothly as
-//! one of ten.
-//!
-//! # How a view uses it
-//!
-//! 1. Get the shared model once: `let facts = row_facts::shared(cx);` and observe it to redraw when reads land.
-//! 2. While drawing, say which entries are on screen: `facts.update(cx, |f, cx| f.ask(folder, entries, want, cx))`.
-//!    `folder` is any string that names what the view shows (the explorer tab's `view_key()`); `want` says what
-//!    to read ([`Want`]). Asking again for what is read, or being read, costs a lookup and nothing else, and the
-//!    reads of one frame go out together (a batch of tags, a batch of media details).
-//! 3. Draw from what is kept: `RowFacts::tags_of`, [`RowFacts::media_of`] (`MediaState::Unread` while unread: draw
-//!    nothing) and, for a media column, [`media_cells`].
-//!
-//! The list uses it first; the grid will use it for its tiles' dots, and needs nothing from the list.
-//!
-//! A sort, a group or a filter by what rows hold needs every row's, not only the ones on screen: `explorer::marked`
-//! reads a whole folder's marks ([`RowFacts::ask_all`]) or media facts ([`RowFacts::ask_all_media`]) and hands
-//! them to the tab's rows once all of them are in.
-//!
-//! # What is kept, and for how long
-//!
-//! - Per folder (a few at a time: panes and tabs), least recently asked for let go first. A folder keeps at
-//!   most [`MOST_PER_FOLDER`] reads.
-//! - Tags come back when the folder is listed again (the listing's `ListingChanged`): what was read keeps
-//!   showing meanwhile and the rows on screen read again, so a dot never blinks. They come back for the paths a
-//!   tag change names too ([`TagsChanged`] from `dialogs::tags`).
-//! - Media is read once per version of a file (its path and modified time).
-//! - A failed read is kept as "says nothing" (no dots, empty cells) rather than asked for again every frame; the next
-//!   listing of the folder tries again.
-//!
-//! Core is called through `core_bridge::run`, never on the UI thread. Tests give the tags backend
-//! (`dialogs::tags::init_with`) and the media source (`init_with`) fakes.
+//! A view asks for the entries it draws (`RowFacts::ask`, once a frame) and draws from what is kept
+//! ([`RowFacts::tags_of`], [`RowFacts::media_of`], [`media_cells`]). Asking again for what is read, or being read,
+//! costs a lookup. Only the rows shown and a few ahead are read, so a folder of 10,000 files scrolls like one of ten;
+//! a sort, group or filter by what rows hold needs every row's, which `explorer::marked` reads whole.
+//! A few folders are kept, each up to [`MOST_PER_FOLDER`] reads. A listing or a tag change reads the rows on screen
+//! again while the old dots keep showing, and a failed read says nothing until the folder is listed again.
+//! Core is called through `core_bridge::run`, never on the UI thread. Tests give `init_with` fakes.
 
 use crate::core_bridge;
 use crate::dialogs::tags::{self, Backend, Fut, TagsChanged};
@@ -123,6 +98,7 @@ fn on_network(path: &str) -> bool {
     else {
         return false;
     };
+    // Per UI thread on purpose: drive letters are probed from the UI thread only, and the answer is cached briefly.
     thread_local! {
         static DRIVES: std::cell::RefCell<[Option<(bool, std::time::Instant)>; 26]> =
             const { std::cell::RefCell::new([None; 26]) };
