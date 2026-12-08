@@ -4,12 +4,13 @@ use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
 use crate::gdi::Bitmap;
 use std::ffi::OsString;
+use std::ops::BitOr;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
     IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY,
-    SIIGBF_INCACHEONLY,
+    SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
 };
 use windows::core::{HSTRING, Interface as _};
 
@@ -67,6 +68,17 @@ impl PictureKind {
     pub const IN_CACHE_ONLY: Self = Self(SIIGBF_INCACHEONLY);
     /// The item's icon, never a thumbnail.
     pub const ICON_ONLY: Self = Self(SIIGBF_ICONONLY);
+    /// A thumbnail, never the item's icon.
+    pub const THUMBNAIL_ONLY: Self = Self(SIIGBF_THUMBNAILONLY);
+}
+
+impl BitOr for PictureKind {
+    type Output = Self;
+
+    /// The picture that both kinds describe.
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
 }
 
 /// The name of kind `kind` that `item` has, with every unit of it, even an unpaired surrogate. `None` when the item has

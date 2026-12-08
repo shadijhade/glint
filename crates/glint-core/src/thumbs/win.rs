@@ -2,25 +2,17 @@
 //! Windows' PDF renderer.
 
 use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
-use glint_model::num::{nearest_f32, saturating_u32, size_u32};
-use glint_win::shell::associations;
+use glint_model::num::{nearest_f32, saturating_u32};
+use glint_win::CallError;
+use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
+use std::cell::OnceCell;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Instant;
-use windows::Win32::Foundation::{E_FAIL, SIZE};
-use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits, GetObjectW,
-    HBITMAP, HDC, HGDIOBJ,
-};
-use windows::Win32::System::Com::IBindCtx;
+use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Registry::KEY_QUERY_VALUE;
-use windows::Win32::UI::Shell::{
-    ISharedBitmap, IShellItem, IShellItemImageFactory, IThumbnailCache, LocalThumbnailCache,
-    SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY, WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE,
-    WTSAT_RGB,
-};
-use windows::core::{HRESULT, HSTRING, Owned, create_instance};
+use windows::core::{HRESULT, HSTRING};
 use windows_registry::{CURRENT_USER, Type};
 
 /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
@@ -105,6 +97,28 @@ pub fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
     }
 }
 
+/// The longest side of a thumbnail that is read back, in pixels.
+const MAX_SIDE: u32 = 4096;
+
+/// Why Windows gave no thumbnail.
+#[derive(Debug, thiserror::Error)]
+pub enum Failed {
+    #[error(transparent)]
+    Call(#[from] CallError),
+    #[error("Windows gave no pixels that could be read")]
+    NoPixels,
+}
+
+impl Failed {
+    /// Windows' error code, and `E_FAIL` for no pixels.
+    fn code(&self) -> HRESULT {
+        match self {
+            Self::Call(error) => error.code(),
+            Self::NoPixels => E_FAIL,
+        }
+    }
+}
+
 /// The item's thumbnail through `IShellItemImageFactory`, at most `size` pixels on each side: only
 /// from Windows' thumbnail cache with `cached_only` (a millisecond or two, at a smaller size when
 /// that's all the cache has), otherwise made by the file type's thumbnail handler where Windows runs
@@ -114,21 +128,16 @@ pub fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
 /// # Errors
 ///
 /// When Windows can't open the item or make or read its thumbnail.
-pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> windows::core::Result<Pixels> {
-    // SAFETY: COM is initialized on the threads that call this (`init_thread`). The path is a NUL-terminated
-    // `HSTRING` that lives until the item is made; the bitmap `GetImage` returns is ours: read, then deleted once.
-    unsafe {
-        let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None::<&IBindCtx>)?;
-        let flags = if cached_only {
-            SIIGBF_THUMBNAILONLY | SIIGBF_INCACHEONLY
-        } else {
-            SIIGBF_THUMBNAILONLY
-        };
-        let edge = size.cast_signed();
-        let bitmap = Owned::new(factory.GetImage(SIZE { cx: edge, cy: edge }, flags)?);
-        read(*bitmap, false).ok_or_else(|| E_FAIL.into())
-    }
+pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pixels, Failed> {
+    let kind = if cached_only {
+        PictureKind::THUMBNAIL_ONLY | PictureKind::IN_CACHE_ONLY
+    } else {
+        PictureKind::THUMBNAIL_ONLY
+    };
+    // Thumbnails are asked for at 1024 pixels at most.
+    let edge = u16::try_from(size).unwrap_or(u16::MAX);
+    let bitmap = ShellItem::from_path(path)?.picture(edge, kind)?;
+    finish(bitmap.pixels(MAX_SIDE), false)
 }
 
 /// A photo's thumbnail made on this thread by Windows' own photo provider (`WTS_EXTRACTINPROC`), and
@@ -138,32 +147,18 @@ pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> windows::core::R
 /// # Errors
 ///
 /// When Windows can't open the item or its photo provider can't make a thumbnail.
-pub fn made_here(path: &Path, size: u32) -> windows::core::Result<Pixels> {
+pub fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
     thread_local! {
-        static CACHE: std::cell::OnceCell<Option<IThumbnailCache>> = const { std::cell::OnceCell::new() };
+        /// Each thread's own, as COM objects stay on the thread that made them; `None` where COM can't make one.
+        static CACHE: OnceCell<Option<ThumbnailCache>> = const { OnceCell::new() };
     }
-    // SAFETY: COM is initialized on the threads that call this (`init_thread`), and the cache is each thread's own.
-    // `shared` is a local the call writes; the bitmap it shares stays its own, and it is alive while `read` reads
-    // it.
-    unsafe {
-        let Some(cache) = CACHE.with(|c| c.get_or_init(|| create_instance(&LocalThumbnailCache).ok()).clone()) else {
-            return from_shell(path, size, false);
-        };
-        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None::<&IBindCtx>)?;
-        let mut shared: Option<ISharedBitmap> = None;
-        cache.GetThumbnail(
-            &item,
-            size,
-            WTS_EXTRACTINPROC | WTS_SCALETOREQUESTEDSIZE,
-            Some(&raw mut shared),
-            None,
-            None,
-        )?;
-        let shared = shared.ok_or_else(|| windows::core::Error::from(E_FAIL))?;
-        // The bitmap stays the shared bitmap's.
-        let opaque = shared.GetFormat().is_ok_and(|format| format == WTSAT_RGB);
-        read(shared.GetSharedBitmap()?, opaque).ok_or_else(|| E_FAIL.into())
-    }
+    let Some(cache) = CACHE.with(|c| c.get_or_init(|| ThumbnailCache::new().ok()).clone()) else {
+        return from_shell(path, size, false);
+    };
+    let item = ShellItem::from_path(path)?;
+    let thumbnail = cache.thumbnail(&item, size)?.ok_or(Failed::NoPixels)?;
+    let opaque = thumbnail.opaque();
+    finish(thumbnail.pixels(MAX_SIDE), opaque)
 }
 
 /// Whether files like `path` get their thumbnails from Windows' photo provider and its built-in
@@ -304,80 +299,24 @@ fn user_choice(ext: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// The bitmap's pixels as straight-alpha BGRA (`opaque` when it's known to have no alpha).
+/// Pixels read from a bitmap Windows gave, as straight-alpha BGRA (`opaque` when they're known to have no alpha).
 ///
-/// # Safety
-/// `bitmap` must be a bitmap that stays valid for the call.
-unsafe fn read(bitmap: HBITMAP, opaque: bool) -> Option<Pixels> {
-    // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` is sized from the bitmap's own width and height,
-    // which is what `header` asks GetDIBits for.
-    unsafe {
-        struct MemDc(HDC);
-        impl Drop for MemDc {
-            fn drop(&mut self) {
-                if !self.0.is_invalid() {
-                    // SAFETY: the DC is this thread's own from `CreateCompatibleDC`, not invalid (checked), and
-                    // deleted once, here.
-                    unsafe {
-                        let _ = DeleteDC(self.0);
-                    }
-                }
-            }
-        }
-        // Made once for each thread and kept, rather than made and deleted for every bitmap read.
-        thread_local! {
-            static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
-        }
-        let mut info = BITMAP::default();
-        if GetObjectW(
-            HGDIOBJ(bitmap.0),
-            size_u32::<BITMAP>().cast_signed(),
-            Some((&raw mut info).cast()),
-        ) == 0
-        {
-            return None;
-        }
-        let (width, height) = (info.bmWidth, info.bmHeight.abs());
-        if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
-            return None;
-        }
-        let mut header = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_u32::<BITMAPINFOHEADER>(),
-                biWidth: width,
-                biHeight: -height,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bgra = vec![0u8; width.cast_unsigned() as usize * height.cast_unsigned() as usize * 4];
-        let lines = DC.with(|cell| {
-            let dc = cell.get_or_init(|| MemDc(CreateCompatibleDC(None))).0;
-            GetDIBits(
-                dc,
-                bitmap,
-                0,
-                height.cast_unsigned(),
-                Some(bgra.as_mut_ptr().cast()),
-                &raw mut header,
-                DIB_RGB_COLORS,
-            )
-        });
-        if lines != height {
-            return None;
-        }
-        if opaque {
-            bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
-        } else {
-            straighten_alpha(&mut bgra);
-        }
-        Some(Pixels {
-            width: width.cast_unsigned(),
-            height: height.cast_unsigned(),
-            bgra,
-        })
+/// # Errors
+///
+/// When there are none.
+fn finish(read: Option<glint_win::gdi::Pixels>, opaque: bool) -> Result<Pixels, Failed> {
+    let mut read = read.ok_or(Failed::NoPixels)?;
+    let (Ok(width), Ok(height)) = (u32::try_from(read.width), u32::try_from(read.height)) else {
+        return Err(Failed::NoPixels);
+    };
+    if opaque {
+        read.bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+    } else {
+        straighten_alpha(&mut read.bgra);
     }
+    Ok(Pixels {
+        width,
+        height,
+        bgra: read.bgra,
+    })
 }

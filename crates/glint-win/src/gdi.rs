@@ -3,6 +3,7 @@
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use std::cell::OnceCell;
 use std::ffi::c_void;
 use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::Graphics::Gdi::{
@@ -258,59 +259,76 @@ impl Bitmap {
         Self(unsafe { Owned::new(bitmap) })
     }
 
-    /// Its pixels as 32 bits each. `None` when GDI can't read them, or a side is zero or longer than `max_side`.
+    /// Its pixels as 32 bits each. `None` when GDI can't read them all, or a side is zero or longer than `max_side`.
     #[must_use]
     pub fn pixels(&self, max_side: u32) -> Option<Pixels> {
-        let mut bitmap = BITMAP::default();
-        // SAFETY: the bitmap is alive, and `bitmap` is a local as large as the call is told.
-        let read = unsafe {
-            GetObjectW(
-                HGDIOBJ::from(*self.0),
-                size_u32::<BITMAP>().cast_signed(),
-                Some((&raw mut bitmap).cast()),
-            )
-        };
-        if read == 0 {
-            return None;
-        }
-        let (width, height) = (bitmap.bmWidth.unsigned_abs(), bitmap.bmHeight.unsigned_abs());
-        if width == 0 || height == 0 || width > max_side || height > max_side {
-            return None;
-        }
-        let mut info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_u32::<BITMAPINFOHEADER>(),
-                biWidth: width.cast_signed(),
-                biHeight: -height.cast_signed(),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
+        // SAFETY: the bitmap is this value's, alive while it is borrowed.
+        unsafe { read(*self.0, max_side) }
+    }
+}
+
+/// The pixels of `bitmap` as 32 bits each, read with a memory DC that each thread keeps. `None` when GDI can't read
+/// them all, or a side is zero or longer than `max_side`.
+///
+/// # Safety
+///
+/// `bitmap` must be a live bitmap, which nothing deletes during the call.
+pub(crate) unsafe fn read(bitmap: HBITMAP, max_side: u32) -> Option<Pixels> {
+    thread_local! {
+        /// Made the first time a thread reads a bitmap and kept, rather than made and deleted for every read.
+        static DC: OnceCell<Option<MemoryDc>> = const { OnceCell::new() };
+    }
+    let mut info = BITMAP::default();
+    // SAFETY: the caller vouches for the bitmap, and `info` is a local as large as the call is told.
+    let got = unsafe {
+        GetObjectW(
+            HGDIOBJ::from(bitmap),
+            size_u32::<BITMAP>().cast_signed(),
+            Some((&raw mut info).cast()),
+        )
+    };
+    if got == 0 {
+        return None;
+    }
+    let (width, height) = (info.bmWidth.unsigned_abs(), info.bmHeight.unsigned_abs());
+    if width == 0 || height == 0 || width > max_side || height > max_side {
+        return None;
+    }
+    let mut header = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_u32::<BITMAPINFOHEADER>(),
+            biWidth: width.cast_signed(),
+            biHeight: -height.cast_signed(),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
             ..Default::default()
-        };
-        let (columns, rows) = (width as usize, height as usize);
-        let mut bgra = vec![0u8; columns * rows * 4];
-        let dc = MemoryDc::new().ok()?;
-        // SAFETY: the DC and the bitmap are alive, and `bgra` has room for the 32-bit pixels of the lines `info` asks
-        // for.
-        let lines = unsafe {
+        },
+        ..Default::default()
+    };
+    let (columns, rows) = (width as usize, height as usize);
+    let mut bgra = vec![0u8; columns * rows * 4];
+    let lines = DC.with(|dc| {
+        let dc = dc.get_or_init(|| MemoryDc::new().ok()).as_ref()?;
+        // SAFETY: the DC and the bitmap are alive, and `bgra` has room for the 32-bit pixels of the lines `header`
+        // asks for.
+        Some(unsafe {
             GetDIBits(
                 dc.0,
-                *self.0,
+                bitmap,
                 0,
                 height,
                 Some(bgra.as_mut_ptr().cast()),
-                &raw mut info,
+                &raw mut header,
                 DIB_RGB_COLORS,
             )
-        };
-        (lines != 0).then_some(Pixels {
-            width: columns,
-            height: rows,
-            bgra,
         })
-    }
+    })?;
+    (lines == height.cast_signed()).then_some(Pixels {
+        width: columns,
+        height: rows,
+        bgra,
+    })
 }
 
 /// A picture's pixels.
