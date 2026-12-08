@@ -1,7 +1,6 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::*;
-use glint_core::host::Manager as _;
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
@@ -120,22 +119,16 @@ impl MenuHost {
             }
             Task::OpenWith(path) => match main_window(cx) {
                 Some(main) => Self::pick_app(main, path, window, cx),
-                None => Self::unanswered(t!("Couldn't open the app picker"), window, cx),
+                None => unanswered(t!("Couldn't open the app picker"), window, cx),
             },
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
                     let work = glint_core::shell::run_as_admin(main, path.into());
                     report(t!("Couldn't run it as administrator"), work, window, cx);
                 }
-                None => Self::unanswered(t!("Couldn't run it as administrator"), window, cx),
+                None => unanswered(t!("Couldn't run it as administrator"), window, cx),
             },
-            Task::ShowProperties(path) => match main_window(cx) {
-                Some(main) => {
-                    let work = glint_core::shell::show_properties(main, path);
-                    report(t!("Couldn't show the properties"), work, window, cx);
-                }
-                None => Self::unanswered(t!("Couldn't show the properties"), window, cx),
-            },
+            Task::ShowProperties(path) => show_properties(path, window, cx),
             Task::OpenIn { opener, name, path } => {
                 let work = glint_core::openers::open_in(opener, path.into());
                 report(t!("Couldn't open it in {name}", name = name), work, window, cx);
@@ -192,11 +185,6 @@ impl MenuHost {
         });
     }
 
-    /// Windows' window isn't there to be the owner of a shell dialog.
-    fn unanswered(what: SharedString, window: &mut Window, cx: &mut Context<Self>) {
-        window.push_notification(Notification::error(t!("Windows didn't answer")).title(what), cx);
-    }
-
     /// Windows' app picker for the file at `path`, owned by `main`. Its "Always use this app" can change what
     /// opens every file of the kind, so the apps named before are forgotten once it closes ([`apps_changed`]).
     fn pick_app(main: glint_core::host::Window, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
@@ -219,19 +207,20 @@ impl MenuHost {
     }
 }
 
-/// "Properties" on an item: Windows' own dialog, which runs beside the window.
-pub fn show_properties(path: String, cx: &mut App) {
-    let Some(main) = cx
-        .try_global::<core_bridge::Core>()
-        .and_then(|core| core.app.window(core_bridge::MAIN))
-    else {
-        return;
-    };
-    let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
-    cx.spawn(async move |_| {
-        if let Ok(Err(error)) = shown.await {
-            glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
-        }
-    })
-    .detach();
+/// "Properties" on an item: Windows' own dialog, which runs beside the window. A failure is shown in `window`.
+pub fn show_properties(path: String, window: &mut Window, cx: &mut App) {
+    match main_window(cx) {
+        Some(main) => report(
+            t!("Couldn't show the properties"),
+            glint_core::shell::show_properties(main, path),
+            window,
+            cx,
+        ),
+        None => unanswered(t!("Couldn't show the properties"), window, cx),
+    }
+}
+
+/// Windows' window isn't there to be the owner of a shell dialog.
+fn unanswered(what: SharedString, window: &mut Window, cx: &mut App) {
+    window.push_notification(Notification::error(t!("Windows didn't answer")).title(what), cx);
 }

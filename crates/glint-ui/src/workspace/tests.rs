@@ -939,14 +939,15 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
 }
 
 #[gpui_kit::test]
-fn properties_say_nothing_on_disk_and_point_at_the_preview_pane_inside_an_archive(cx: &mut TestAppContext) {
+fn properties_open_windows_dialog_on_disk_and_point_at_the_preview_pane_inside_an_archive(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _workspace) = open_workspace(cx, false);
-    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| !window.notifications(cx).is_empty());
-    // On disk Windows' own dialog opens; nothing is said here.
+    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    // On disk Windows' own dialog opens. The test window has no host window to own it, so the one notice is
+    // that failure, and none points at the preview pane.
     visual.dispatch_action(actions::Properties);
     settle(&mut visual);
-    assert!(!said(&mut visual));
+    assert_eq!(said(&mut visual), 1);
     // Inside an archive: File Explorer has none, the preview pane has the details.
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
@@ -956,7 +957,7 @@ fn properties_say_nothing_on_disk_and_point_at_the_preview_pane_inside_an_archiv
     settle(&mut visual);
     visual.dispatch_action(actions::Properties);
     settle(&mut visual);
-    assert!(said(&mut visual), "a notice points at the preview pane");
+    assert_eq!(said(&mut visual), 2, "a notice points at the preview pane");
 }
 
 #[gpui_kit::test]

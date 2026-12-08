@@ -1757,3 +1757,17 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
     ui.click("Undo the copy of 2 items");
     assert_eq!(ui.logged(), ["Undo"], "Ctrl+Z's own command does it, with its notice");
 }
+
+#[gpui_kit::test]
+fn properties_without_a_window_to_own_them_say_so_from_every_caller(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    assert_eq!(ui.visual.update(|window, cx| window.notifications(cx).len()), 0);
+    ui.visual
+        .update(|window, cx| show_properties(ALPHA.to_string(), window, cx));
+    assert_eq!(
+        ui.visual.update(|window, cx| window.notifications(cx).len()),
+        1,
+        "the notice is shown, not only logged"
+    );
+}

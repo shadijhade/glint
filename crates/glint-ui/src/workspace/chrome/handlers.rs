@@ -190,7 +190,7 @@ impl Workspace {
                 .into_iter()
                 .next()
                 .map_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string(), into_text);
-            menus::show_properties(path, cx);
+            menus::show_properties(path, window, cx);
         }
     }
 }
