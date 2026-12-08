@@ -1,12 +1,11 @@
-//! The copy queue's events, new files, deleting, copying paths, Settings, Properties and opening.
+//! The copy queue's events, new files, deleting, copying paths, Settings and opening.
 
 use crate::components::copy_queue::{CopyQueue, CopyQueueEvent};
 use crate::components::settings;
 use crate::explorer::Tab;
 use crate::kit::prelude::*;
-use crate::workspace::{MAIN, Workspace};
-use crate::{core_bridge, dialogs, explorer, t};
-use glint_core::host::Manager as _;
+use crate::workspace::Workspace;
+use crate::{dialogs, explorer, t};
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -160,23 +159,6 @@ impl Workspace {
             return;
         }
         settings::open_at(window, cx, section);
-    }
-
-    /// "Properties" on an item: Windows' own dialog, which runs beside the window.
-    pub(crate) fn show_properties(path: String, cx: &mut App) {
-        let Some(main) = cx
-            .try_global::<core_bridge::Core>()
-            .and_then(|core| core.app.window(MAIN))
-        else {
-            return;
-        };
-        let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
-        cx.spawn(async move |_| {
-            if let Ok(Err(error)) = shown.await {
-                glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
-            }
-        })
-        .detach();
     }
 
     /// Opening more than ten files at once asks first: "Open N files?" with Open N and Cancel. The lists emit this only

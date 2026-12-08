@@ -6,6 +6,7 @@ use crate::components::disk_usage;
 use crate::components::disk_usage::DiskUsageEvent;
 use crate::components::file_grid::{FileGrid, FileGridEvent};
 use crate::components::file_list::FileListEvent;
+use crate::components::menus;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
@@ -175,7 +176,7 @@ impl Workspace {
             FileListEvent::OpenInFileExplorer { path } => {
                 crate::platform::launch::hand_to_explorer(std::slice::from_ref(path));
             }
-            FileListEvent::ShowProperties { path } => Self::show_properties(path.clone(), cx),
+            FileListEvent::ShowProperties { path } => menus::show_properties(path.clone(), cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path),
             FileListEvent::WakeServer { path } => Self::wake_server(path, window, cx),
             FileListEvent::CommitRename { name, .. } => {

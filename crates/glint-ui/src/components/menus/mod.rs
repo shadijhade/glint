@@ -47,6 +47,7 @@ pub use folder::{Connection, FolderCtx, FolderView, folder_menu};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
 pub use open::OpenMenu;
+pub use running::show_properties;
 pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 

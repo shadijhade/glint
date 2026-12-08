@@ -1,6 +1,7 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::*;
+use glint_core::host::Manager as _;
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
@@ -216,4 +217,21 @@ impl MenuHost {
         })
         .detach();
     }
+}
+
+/// "Properties" on an item: Windows' own dialog, which runs beside the window.
+pub fn show_properties(path: String, cx: &mut App) {
+    let Some(main) = cx
+        .try_global::<core_bridge::Core>()
+        .and_then(|core| core.app.window(core_bridge::MAIN))
+    else {
+        return;
+    };
+    let shown = core_bridge::run(glint_core::shell::show_properties(main, path));
+    cx.spawn(async move |_| {
+        if let Ok(Err(error)) = shown.await {
+            glint_core::crash::note(format_args!("couldn't show the properties: {error}"));
+        }
+    })
+    .detach();
 }

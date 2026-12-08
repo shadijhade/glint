@@ -529,7 +529,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder]) })
                 .detach();
         }
-        Run::Properties(path) => crate::workspace::Workspace::show_properties(path, cx),
+        Run::Properties(path) => crate::components::menus::show_properties(path, cx),
         Run::AddRemote => window.defer(cx, crate::dialogs::remote::open_add),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {
             use crate::components::sidebar::workspaces as ws;
