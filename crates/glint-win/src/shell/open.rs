@@ -1,4 +1,5 @@
-//! Opening items as File Explorer does: by their default action, as administrator, or with an app the user picks.
+//! Opening items as File Explorer does: by their default action, with their "open" verb, as administrator, or with an
+//! app the user picks.
 //! Also an item's Properties window, and Windows' recent items.
 //!
 //! COM should be initialized on the calling thread first, as a single-threaded apartment for the verbs and windows
@@ -7,6 +8,7 @@
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
+use std::ffi::OsStr;
 use std::path::Path;
 use windows::Win32::UI::Shell::{
     OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
@@ -35,6 +37,29 @@ pub fn by_default(owner: Option<Hwnd>, path: &Path) -> Result<(), CallError> {
         ..Default::default()
     };
     // SAFETY: `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives the call.
+    unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
+}
+
+/// Opens `place` with its "open" verb and returns once it has started. That verb stays File Explorer's for folders and
+/// for shell places such as `shell:Libraries` or a `search-ms:` query, even when another app opens folders by default.
+/// Windows tells the user itself when it can't open the place.
+///
+/// # Errors
+///
+/// When Windows can't open it.
+pub fn with_open_verb(place: &OsStr) -> Result<(), CallError> {
+    let file = HSTRING::from(place);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_u32::<SHELLEXECUTEINFOW>(),
+        // Finished before it returns, since the calling process may end right after.
+        fMask: SEE_MASK_NOASYNC,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(file.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: `info` has its size set and points to a NUL-terminated literal and to `file`, a NUL-terminated `HSTRING`
+    // that outlives the call.
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 

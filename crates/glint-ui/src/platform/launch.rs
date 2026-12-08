@@ -30,6 +30,7 @@ use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
+use glint_win::shell;
 use glint_win::shell_windows::{self, KnownFolder};
 use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
@@ -340,7 +341,7 @@ pub fn hand_to_explorer(items: &[String]) {
     let _apartment = Sta::enter().ok();
     for item in items {
         // Windows tells the user itself what it can't open.
-        let _ = shell_windows::open(OsStr::new(item));
+        let _ = shell::open::with_open_verb(OsStr::new(item));
     }
 }
 

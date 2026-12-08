@@ -9,7 +9,7 @@ mod explorer;
 mod known;
 mod stand;
 
-pub use explorer::{SelectError, open, open_and_select};
+pub use explorer::{SelectError, open_and_select};
 pub use known::{KnownFolder, known_folder};
 
 use crate::abi::size_u32;
