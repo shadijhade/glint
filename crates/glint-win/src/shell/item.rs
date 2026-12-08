@@ -4,11 +4,12 @@ use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
 use crate::gdi::Bitmap;
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
+    IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY,
+    SIIGBF_INCACHEONLY,
 };
 use windows::core::{HSTRING, Interface as _};
 
@@ -27,6 +28,13 @@ impl ShellItem {
         unsafe { SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>) }
             .map(Self)
             .named("SHCreateItemFromParsingName")
+    }
+
+    /// The item's path in the file system, with each folder's long name even when the item was made from a path with
+    /// 8.3 names. `None` for an item outside the file system.
+    #[must_use]
+    pub fn file_system_path(&self) -> Option<PathBuf> {
+        display_name(&self.0, SIGDN_FILESYSPATH).map(PathBuf::from)
     }
 
     /// A picture of the item, at most `size` pixels on each side.
@@ -74,7 +82,15 @@ pub(crate) fn display_name(item: &IShellItem, kind: SIGDN) -> Option<OsString> {
 mod tests {
     use super::*;
     use crate::com::Sta;
-    use std::path::PathBuf;
+
+    #[test]
+    fn an_item_made_from_a_short_path_has_the_long_one() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        // Windows' setup names Program Files PROGRA~1 too, and the name stays where new files get no 8.3 names.
+        let item = ShellItem::from_path(Path::new(r"C:\PROGRA~1")).expect("an item for Program Files");
+        let path = item.file_system_path().expect("Program Files is in the file system");
+        assert!(path.as_os_str().eq_ignore_ascii_case(r"C:\Program Files"), "{path:?}");
+    }
 
     #[test]
     fn a_folder_gives_its_icon() {

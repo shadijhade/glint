@@ -4,9 +4,9 @@
 use super::super::{Done, Error, FileOp, Performed, inner};
 use super::in_sta;
 use glint_win::shell::ShellItem;
-use glint_win::shell::copy_engine::{CopyEngine, Flags};
+use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
 use glint_win::window::{self, Hwnd};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -80,6 +80,47 @@ fn trimmed(path: &Path) -> &[u8] {
 fn parent_is(path: &Path, dir: &Path) -> bool {
     path.parent()
         .is_some_and(|parent| trimmed(parent).eq_ignore_ascii_case(trimmed(dir)))
+}
+
+/// The items an operation asks for, each by the path the shell has for it and as the caller gave it. The engine reports
+/// an item by the shell's path, which has each folder's long name where the caller's may have an 8.3 one
+/// (`C:\PROGRA~1`), and it reports every item inside the folders too.
+#[derive(Debug, Default)]
+struct Asked(HashMap<Vec<u8>, PathBuf>);
+
+impl Asked {
+    /// A path's key: the same path in any ASCII case, with or without a trailing backslash, is one key.
+    fn key(path: &Path) -> Vec<u8> {
+        trimmed(path).to_ascii_lowercase()
+    }
+
+    /// The shell item for `path`, which the operation asks for.
+    ///
+    /// # Errors
+    ///
+    /// `Error::Item` when Windows can't make an item of `path`.
+    fn item(&mut self, path: &Path) -> Result<ShellItem, Error> {
+        let made = item(path)?;
+        self.note(path, made.file_system_path().as_deref());
+        Ok(made)
+    }
+
+    /// Notes `path` as asked for, by `shell`, the path the shell has for it, or by `path` itself when it has none.
+    fn note(&mut self, path: &Path, shell: Option<&Path>) {
+        self.0
+            .entry(Self::key(shell.unwrap_or(path)))
+            .or_insert_with(|| path.to_path_buf());
+    }
+
+    /// The engine's reports on the items asked for, each from the path the caller gave.
+    fn reported(&self, done: Vec<copy_engine::Done>) -> Vec<Done> {
+        done.into_iter()
+            .filter_map(|d| {
+                let from = self.0.get(&Self::key(&d.from))?.clone();
+                Some(Done { from, to: d.to })
+            })
+            .collect()
+    }
 }
 
 /// Does the operation `op` with Windows' copy engine on a thread of its own, and carries the marks kept apart from the
@@ -177,13 +218,13 @@ fn forget_recycled(recycled: &Path) {
     }
 }
 
-/// Queues what `op` does on `engine`, and says whether there is anything to do (moving files into the
-/// folder they're in is nothing).
+/// Queues what `op` does on `engine`, notes in `asked` the items it asks for, and says whether there is anything to do
+/// (moving files into the folder they're in is nothing).
 ///
 /// # Errors
 ///
 /// When an item can't be found, a folder can't be made, or the copy engine refuses an item.
-fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
+fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Error> {
     let restoring = matches!(op, FileOp::Restore { .. });
     match op {
         FileOp::MoveBack { items } | FileOp::Restore { items } => {
@@ -196,19 +237,19 @@ fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
                         error,
                     })?;
                 }
-                engine.move_item(&item(&back.path)?, &item(&back.folder)?, Some(&back.name))?;
+                engine.move_item(&asked.item(&back.path)?, &item(&back.folder)?, Some(&back.name))?;
             }
         }
         FileOp::Purge { paths } => {
             engine.set_flags(Flags::NO_CONFIRMATION)?;
             for path in &paths {
-                engine.delete_item(&item(path)?)?;
+                engine.delete_item(&asked.item(path)?)?;
             }
         }
         FileOp::CopyInto { items } => {
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             for each in &items {
-                engine.copy_item(&item(&each.path)?, &item(&each.folder)?, Some(&each.name))?;
+                engine.copy_item(&asked.item(&each.path)?, &item(&each.folder)?, Some(&each.name))?;
             }
         }
         FileOp::Copy { sources, dest } => {
@@ -222,7 +263,7 @@ fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR | rename)?;
             let folder = item(&dest)?;
             for source in &sources {
-                engine.copy_item(&item(source)?, &folder, None)?;
+                engine.copy_item(&asked.item(source)?, &folder, None)?;
             }
         }
         FileOp::Move { sources, dest } => {
@@ -233,7 +274,7 @@ fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             let folder = item(&dest)?;
             for source in &sources {
-                engine.move_item(&item(source)?, &folder, None)?;
+                engine.move_item(&asked.item(source)?, &folder, None)?;
             }
         }
         FileOp::Delete {
@@ -251,12 +292,12 @@ fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
             };
             engine.set_flags(flags)?;
             for path in &paths {
-                engine.delete_item(&item(path)?)?;
+                engine.delete_item(&asked.item(path)?)?;
             }
         }
         FileOp::Rename { path, name } => {
             engine.set_flags(Flags::ALLOW_UNDO)?;
-            engine.rename_item(&item(&path)?, &name)?;
+            engine.rename_item(&asked.item(&path)?, &name)?;
         }
     }
     Ok(true)
@@ -274,16 +315,8 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     let restoring = matches!(op, FileOp::Restore { .. });
     let purging = matches!(op, FileOp::Purge { .. });
     let engine = CopyEngine::new((owner != 0).then_some(Hwnd::from_raw(owner)))?;
-    // The items asked for: the engine reports what's inside folders too.
-    let asked: Vec<PathBuf> = match &op {
-        FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
-        FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
-        FileOp::Rename { path, .. } => vec![path.clone()],
-        FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
-            items.iter().map(|b| b.path.clone()).collect()
-        }
-    };
-    if !queue(&engine, op)? {
+    let mut asked = Asked::default();
+    if !queue(&engine, op, &mut asked)? {
         return Ok(Performed {
             completed: true,
             items: Vec::new(),
@@ -296,16 +329,7 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     done.1.notify_one();
     let _ = raiser.join();
     let outcome = performed?;
-    // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
-    // engine reports every item inside the folders too, and a big delete compared each with every one asked.
-    let key = |path: &Path| trimmed(path).to_ascii_lowercase();
-    let wanted: HashSet<Vec<u8>> = asked.iter().map(|a| key(a)).collect();
-    let items: Vec<Done> = outcome
-        .done
-        .into_iter()
-        .filter(|d| wanted.contains(&key(&d.from)))
-        .map(|d| Done { from: d.from, to: d.to })
-        .collect();
+    let items = asked.reported(outcome.done);
     if restoring {
         items
             .iter()
@@ -320,4 +344,53 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         completed: outcome.completed,
         items,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The engine's report that an item went to `D:\copies`.
+    fn copied(from: &str) -> copy_engine::Done {
+        copy_engine::Done {
+            from: PathBuf::from(from),
+            to: Some(PathBuf::from(r"D:\copies\item")),
+        }
+    }
+
+    #[test]
+    fn reports_are_matched_by_the_shells_path_and_given_back_from_the_path_asked_for() {
+        let mut asked = Asked::default();
+        asked.note(
+            Path::new(r"C:\PROGRA~1\Glint\"),
+            Some(Path::new(r"C:\Program Files\Glint")),
+        );
+        asked.note(Path::new(r"c:\temp\notes.txt"), None);
+        let reported = asked.reported(vec![
+            copied(r"C:\Program Files\Glint"),
+            copied(r"C:\Program Files\Glint\Glint.exe"),
+            copied(r"C:\Temp\Notes.txt"),
+        ]);
+        let from: Vec<&Path> = reported.iter().map(|done| done.from.as_path()).collect();
+        assert_eq!(
+            from,
+            [Path::new(r"C:\PROGRA~1\Glint\"), Path::new(r"c:\temp\notes.txt")],
+            "an item inside a folder asked for is left out"
+        );
+    }
+
+    #[test]
+    fn an_item_asked_for_by_its_8_3_path_is_matched_by_its_long_one() {
+        // Windows' setup names Program Files PROGRA~1 too, and the name stays where new files get no 8.3 names.
+        let short = Path::new(r"C:\PROGRA~1");
+        let asked = in_sta(move || {
+            let mut asked = Asked::default();
+            asked.item(short).map(|_| asked)
+        })
+        .expect("a thread in an apartment")
+        .expect("an item for Program Files");
+        let reported = asked.reported(vec![copied(r"C:\Program Files")]);
+        assert_eq!(reported.len(), 1, "{reported:?}");
+        assert_eq!(reported[0].from, short);
+    }
 }
