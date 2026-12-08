@@ -1198,6 +1198,59 @@ pub(crate) mod fake {
         }
         panic!("the rows' facts never reached the state the test waits for");
     }
+
+    /// Runs the app until `done` is true, sleeping between checks until `facts` changes, so the wait ends with
+    /// the read and not with a clock.
+    pub(crate) fn settle_on(
+        cx: &mut gpui_kit::TestAppContext,
+        facts: &Entity<RowFacts>,
+        mut done: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
+    ) {
+        use std::cell::{Cell, RefCell};
+        use std::rc::Rc;
+        use std::task::{Poll, Waker};
+        use std::time::Duration;
+
+        /// A change of `facts` not yet waited for, and the task that waits.
+        #[derive(Default)]
+        struct Change {
+            happened: Cell<bool>,
+            waiting: RefCell<Option<Waker>>,
+        }
+
+        // A read that never lands is a hang, so a wait with no change in this long fails instead.
+        const PATIENCE: Duration = Duration::from_secs(60);
+
+        cx.executor().allow_parking();
+        let change = Rc::new(Change::default());
+        let _watch = cx.update(|cx| {
+            let change = change.clone();
+            cx.observe(facts, move |_, _| {
+                change.happened.set(true);
+                if let Some(task) = change.waiting.borrow_mut().take() {
+                    task.wake();
+                }
+            })
+        });
+        loop {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            let next = std::future::poll_fn(|task| {
+                if change.happened.replace(false) {
+                    Poll::Ready(())
+                } else {
+                    *change.waiting.borrow_mut() = Some(task.waker().clone());
+                    Poll::Pending
+                }
+            });
+            assert!(
+                cx.foreground_executor().block_with_timeout(PATIENCE, next).is_ok(),
+                "the rows' facts did not change for {PATIENCE:?} and never reached the state the test waits for"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
