@@ -1,11 +1,19 @@
-//! Network shares: the folders a server shares, and the share a drive letter is mapped to.
+//! Network shares: the folders a server shares, the share a drive letter is mapped to, and signing in to a share and
+//! out of it. Also the network card that answers for an address on this PC's network.
 
+use crate::abi::size_u32;
 use crate::text::{until_zero, wide};
 use std::ffi::OsString;
 use std::io;
+use std::net::Ipv4Addr;
 use std::os::windows::ffi::OsStringExt;
+use windows::Win32::Foundation::WIN32_ERROR;
+use windows::Win32::NetworkManagement::IpHelper::SendARP;
 use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
-use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
+use windows::Win32::NetworkManagement::WNet::{
+    CONNECT_TEMPORARY, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK, WNetAddConnection2W, WNetCancelConnection2W,
+    WNetGetConnectionW,
+};
 use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
 use windows::core::{PCWSTR, PWSTR};
 
@@ -98,9 +106,93 @@ pub fn mapped_share(letter: char) -> Option<OsString> {
     status.is_ok().then(|| OsString::from_wide(until_zero(&remote)))
 }
 
+/// Signs in to `share` (`\\server\share`) for this session, deviceless and not remembered at the next logon. A `user`
+/// or `password` that is `None` is Windows' own: this account's, or what Windows keeps for the server.
+///
+/// # Errors
+///
+/// When Windows doesn't sign in. The error's code is the one `WNetAddConnection2W` gave.
+pub fn connect(share: &str, user: Option<&str>, password: Option<&str>) -> io::Result<()> {
+    let remote = wide(share);
+    let resource = NETRESOURCEW {
+        dwType: RESOURCETYPE_DISK,
+        lpRemoteName: PWSTR(remote.as_ptr().cast_mut()),
+        ..Default::default()
+    };
+    let (user, password) = (user.map(wide), password.map(wide));
+    let pointer = |text: &Option<Vec<u16>>| text.as_ref().map_or(PCWSTR::null(), |text| PCWSTR(text.as_ptr()));
+    // SAFETY: the strings end in a zero and outlive the call, and the structure is read only during it.
+    let status = unsafe {
+        WNetAddConnection2W(
+            &raw const resource,
+            pointer(&password),
+            pointer(&user),
+            CONNECT_TEMPORARY,
+        )
+    };
+    win32_result(status)
+}
+
+/// Signs out of the deviceless connections to `share` in this session. A drive letter mapped to it stays, and so does
+/// anything open there, which Windows keeps the connection for until it's closed.
+///
+/// # Errors
+///
+/// When there is no such connection, or Windows can't end it. The error's code is the one `WNetCancelConnection2W`
+/// gave.
+pub fn disconnect(share: &str) -> io::Result<()> {
+    let remote = wide(share);
+    // SAFETY: the name ends in a zero and outlives the call.
+    let status = unsafe { WNetCancelConnection2W(PCWSTR(remote.as_ptr()), NET_CONNECT_FLAGS(0), false) };
+    win32_result(status)
+}
+
+/// The address of the network card that answers for `ip` on this PC's network, by ARP. `None` when the address it gives
+/// is shorter than six bytes, or all zeros.
+///
+/// # Errors
+///
+/// When nothing answers for `ip`, or it isn't on this PC's network. The error's code is the one `SendARP` gave.
+pub fn mac_address(ip: Ipv4Addr) -> io::Result<Option<[u8; 6]>> {
+    let mut mac = [0u8; 8];
+    let mut length = size_u32::<[u8; 8]>();
+    // SAFETY: the buffer and its length live through the call, which writes at most `length` bytes.
+    let status = unsafe {
+        SendARP(
+            u32::from_ne_bytes(ip.octets()),
+            0,
+            mac.as_mut_ptr().cast(),
+            &raw mut length,
+        )
+    };
+    win32_result(WIN32_ERROR(status))?;
+    Ok(card(mac, length))
+}
+
+/// The six bytes of a network card's address, of the `length` bytes of `mac` that ARP gave. `None` when it gave fewer,
+/// or only zeros.
+fn card(mac: [u8; 8], length: u32) -> Option<[u8; 6]> {
+    let [card @ .., _, _] = mac;
+    (length >= 6 && card != [0; 6]).then_some(card)
+}
+
+/// A network call's answer as a result.
+///
+/// # Errors
+///
+/// When `status` is a failure, with its code.
+fn win32_result(status: WIN32_ERROR) -> io::Result<()> {
+    if status.is_ok() {
+        Ok(())
+    } else {
+        Err(io::Error::from_raw_os_error(status.0.cast_signed()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::Foundation::ERROR_NOT_CONNECTED;
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
@@ -128,5 +220,22 @@ mod tests {
         let windows = std::env::var_os("SystemDrive").expect("SystemDrive is set");
         let letter = windows.to_string_lossy().chars().next().expect("a letter");
         assert_eq!(mapped_share(letter), None);
+    }
+
+    #[test]
+    fn a_share_that_isnt_there_is_refused_and_one_not_signed_in_to_cant_be_left() {
+        let share = r"\\localhost\glint-win-no-such-share";
+        let refused = connect(share, None, None).expect_err("no such share");
+        assert!(refused.raw_os_error().is_some(), "{refused:?}");
+        let left = disconnect(share).expect_err("not signed in");
+        assert_eq!(left.raw_os_error(), Some(ERROR_NOT_CONNECTED.0.cast_signed()));
+    }
+
+    #[test]
+    fn a_network_card_has_six_bytes_that_are_not_all_zeros() {
+        let mac = [0x00, 0x11, 0x32, 0xAB, 0xCD, 0xEF, 0, 0];
+        assert_eq!(card(mac, 6), Some([0x00, 0x11, 0x32, 0xAB, 0xCD, 0xEF]));
+        assert_eq!(card(mac, 4), None, "too short");
+        assert_eq!(card([0; 8], 6), None, "only zeros");
     }
 }

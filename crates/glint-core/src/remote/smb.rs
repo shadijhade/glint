@@ -467,38 +467,20 @@ pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusa
 
 /// `WNetAddConnection2` for `share`, deviceless and not remembered: Windows' answer.
 fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
-    use windows::Win32::NetworkManagement::WNet::{
-        CONNECT_TEMPORARY, NETRESOURCEW, RESOURCETYPE_DISK, WNetAddConnection2W,
-    };
-    use windows::core::{HSTRING, PCWSTR, PWSTR};
-    let remote = HSTRING::from(share);
-    let resource = NETRESOURCEW {
-        dwType: RESOURCETYPE_DISK,
-        lpRemoteName: PWSTR(remote.as_ptr().cast_mut()),
-        ..Default::default()
-    };
-    let (user_w, password_w) = (HSTRING::from(user), HSTRING::from(password));
-    let user_arg = if user.is_empty() {
-        PCWSTR::null()
-    } else {
-        PCWSTR(user_w.as_ptr())
-    };
-    // Null asks Windows for its own; a user name with an empty password is an empty one.
-    let password_arg = if own {
-        PCWSTR::null()
-    } else {
-        PCWSTR(password_w.as_ptr())
-    };
-    // SAFETY: the strings live through the call, and the structure is read only during it.
-    unsafe { WNetAddConnection2W(&raw const resource, password_arg, user_arg, CONNECT_TEMPORARY) }.0
+    let user = (!user.is_empty()).then_some(user);
+    // None asks Windows for its own; a user name with an empty password is an empty one.
+    let password = (!own).then_some(password);
+    match glint_win::network::connect(share, user, password) {
+        Ok(()) => 0,
+        // Each error `connect` gives has Windows' code.
+        Err(error) => error.raw_os_error().map_or(u32::MAX, i32::cast_unsigned),
+    }
 }
 
 /// Signs out of `share`'s deviceless connections in this session; a drive letter mapped to it stays, and so does
 /// anything open there (Windows then keeps the connection until it's closed).
 pub fn disconnect(share: &str) {
-    use windows::Win32::NetworkManagement::WNet::{NET_CONNECT_FLAGS, WNetCancelConnection2W};
-    // SAFETY: the string lives through the call.
-    let _ = unsafe { WNetCancelConnection2W(&windows::core::HSTRING::from(share), NET_CONNECT_FLAGS(0), false) };
+    let _ = glint_win::network::disconnect(share);
 }
 
 /// The addresses names resolved to this session (with their IPv6 zones), and when: a name that doesn't resolve can
@@ -684,7 +666,11 @@ fn learn(server: &str) {
     if !probe(&[IpAddr::V4(ip)], KNOCK_WAIT) {
         return;
     }
-    let mac = mac_of(ip).map(|m| mac_text(&m)).unwrap_or_default();
+    let mac = glint_win::network::mac_address(ip)
+        .ok()
+        .flatten()
+        .map(|m| mac_text(&m))
+        .unwrap_or_default();
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -870,24 +856,6 @@ fn probe(targets: &[IpAddr], wait: Duration) -> bool {
         }
     }
     false
-}
-
-/// The network card of `ip` on this PC's network, by ARP; None off it, or when nothing answers.
-fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
-    use windows::Win32::NetworkManagement::IpHelper::SendARP;
-    let mut mac = [0u8; 8];
-    let mut length = u32::try_from(mac.len()).unwrap_or(u32::MAX);
-    // SAFETY: the buffer and its length live through the call, which writes at most `length` bytes.
-    let status = unsafe {
-        SendARP(
-            u32::from_ne_bytes(ip.octets()),
-            0,
-            mac.as_mut_ptr().cast(),
-            &raw mut length,
-        )
-    };
-    let card: [u8; 6] = mac[..6].try_into().ok()?;
-    (status == 0 && length >= 6 && card != [0; 6]).then_some(card)
 }
 
 /// A network card's address as the usual colon-separated text.

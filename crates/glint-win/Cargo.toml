@@ -62,6 +62,8 @@ windows = { workspace = true, features = [
     "Win32_Security_Cryptography",
     # Connections' passwords in Credential Manager (security/credentials.rs), which glint-core kept there before.
     "Win32_Security_Credentials",
+    # A NAS's network card, for waking it (network.rs: SendARP), which glint-core asked before.
+    "Win32_NetworkManagement_IpHelper",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true
