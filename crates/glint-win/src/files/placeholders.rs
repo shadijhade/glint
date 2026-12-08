@@ -1,12 +1,17 @@
-//! Cloud files' placeholders (OneDrive's, Dropbox's) and their states. Windows 10 1709 brought the two functions, so
-//! they are looked up when first needed rather than linked.
+//! Cloud files: their placeholders (OneDrive's, Dropbox's) and the placeholders' states, and the folders cloud
+//! providers register as sync roots. Windows 10 1709 brought the two placeholder functions, so they are looked up when
+//! first needed rather than linked.
 
+use crate::error::{CallError, Named};
+use crate::text::wide;
 use std::marker::PhantomData;
+use std::path::Path;
 use std::sync::LazyLock;
+use windows::Win32::Storage::CloudFilters::CfUnregisterSyncRoot;
 use windows::Win32::System::LibraryLoader::{
     GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
-use windows::core::{s, w};
+use windows::core::{PCWSTR, s, w};
 
 /// `RtlSetThreadPlaceholderCompatibilityMode` and `CfGetPlaceholderStateFromAttributeTag`.
 struct Functions {
@@ -104,9 +109,28 @@ pub fn placeholder_state(attributes: u32, reparse_tag: u32) -> Option<Placeholde
     Some(PlaceholderState(unsafe { (functions.state)(attributes, reparse_tag) }))
 }
 
+/// Unregisters the folder at `path` as a cloud provider's sync root. The path goes as it is, without the `\\?\` prefix.
+///
+/// # Errors
+///
+/// When Windows won't unregister it, as when no provider registered that folder.
+pub fn unregister_sync_root(path: &Path) -> Result<(), CallError> {
+    let path = wide(path);
+    // SAFETY: `path` ends in a zero and outlives the call.
+    unsafe { CfUnregisterSyncRoot(PCWSTR(path.as_ptr())) }.named("CfUnregisterSyncRoot")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_no_provider_registered_isnt_unregistered() {
+        let folder = std::env::temp_dir().join(format!("glint-win-not-a-sync-root-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a test folder");
+        assert!(unregister_sync_root(&folder).is_err());
+        let _ = std::fs::remove_dir(&folder);
+    }
 
     #[test]
     fn this_windows_has_the_placeholder_functions() {

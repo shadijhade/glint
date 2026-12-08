@@ -132,8 +132,6 @@ windows = { version = "0.101", features = [
     # A video's frames for scrubbing its tile in the grid (scrub.rs).
     "Win32_Media_MediaFoundation",
     "Win32_Graphics_Gdi",
-    # The sync roots the live portals and the remotes shown in File Explorer left, forgotten (retired.rs).
-    "Win32_Storage_CloudFilters",
     "Win32_System_CorrelationVector",
     "Win32_NetworkManagement_WNet",
     # A NAS's network card, for waking it (remote/smb.rs: SendARP).

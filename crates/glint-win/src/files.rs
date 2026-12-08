@@ -12,7 +12,7 @@ mod scan;
 
 pub use attributes::{Identity, Metadata, attributes, identity, metadata, set_attributes};
 pub use copy::{copy, copy_reporting, move_no_replace, replace};
-pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state};
+pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
 
 use crate::error::{CallError, Named};
