@@ -215,10 +215,12 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
     Ok(Some(document.PageCount()?))
 }
 
-/// Where a shortcut points.
+/// Where a shortcut points, as text for the window.
 #[must_use]
 pub fn target(path: &Path) -> Option<String> {
-    crate::recent::link_target(path).filter(|t| !t.is_empty())
+    crate::recent::link_target(path)
+        .filter(|t| !t.as_os_str().is_empty())
+        .map(glint_model::paths::into_text)
 }
 
 /// How long the app Windows named for an extension is reused for other files of that kind. A whole selection costs

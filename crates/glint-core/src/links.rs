@@ -417,6 +417,36 @@ mod tests {
     }
 
     #[test]
+    fn a_shortcut_to_a_name_that_is_not_unicode_leads_to_it() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        let dir = scratch("lnk-surrogates");
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let file = dir.join(OsString::from_wide(
+            &[units("a"), vec![0xD800], units("b.txt")].concat(),
+        ));
+        let folder = dir.join(OsString::from_wide(&[units("dir"), vec![0xDC00], units("x")].concat()));
+        std::fs::write(&file, "kept").unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        let (to_file, to_folder) = (dir.join("file.lnk"), dir.join("folder.lnk"));
+        shortcut(&file, &to_file).unwrap();
+        shortcut(&folder, &to_folder).unwrap();
+        // The same item, not the same spelling (see above).
+        let same = |a: &Path, b: &Path| std::fs::canonicalize(a).unwrap() == std::fs::canonicalize(b).unwrap();
+        let target = crate::recent::link_target(&to_file).expect("the shortcut has a target");
+        assert!(same(&target, &file), "{target:?}");
+        // Opening a shortcut to a folder opens nothing: it gives the folder, for a tab to open.
+        let app = crate::host::AppHandle::new(|_| {}, |task| task(), |_| {});
+        let window = crate::host::Window::new(app, "test", 0, || 1.0);
+        let opened = crate::host::async_runtime::block_on(crate::shell::open_item(window, to_folder)).unwrap();
+        assert!(
+            opened.as_deref().is_some_and(|opened| same(opened, &folder)),
+            "{opened:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_missing_source_is_reported_and_the_rest_are_still_linked() {
         let dir = scratch("missing");
         let source = dir.join("c.txt");

@@ -72,7 +72,12 @@ pub(super) fn read(cx: &mut App) -> Task<Clip> {
         if let Some(main) = main {
             let files = core_bridge::run(glint_core::shell::clipboard_get_files(main)).await;
             if let Ok(Ok(Some(files))) = files
-                && let Some(clip) = files_clip(&files.paths, files.cut)
+                && let paths = files
+                    .paths
+                    .into_iter()
+                    .map(glint_model::paths::into_text)
+                    .collect::<Vec<_>>()
+                && let Some(clip) = files_clip(&paths, files.cut)
             {
                 return clip;
             }

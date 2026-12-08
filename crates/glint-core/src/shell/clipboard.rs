@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 #[derive(Debug)]
 pub struct ClipboardFiles {
-    pub paths: Vec<String>,
+    pub paths: Vec<PathBuf>,
     pub cut: bool,
 }
 
@@ -94,7 +94,11 @@ pub fn clipboard_paths() -> Vec<String> {
                 tries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            read => return read.ok().flatten().map(|files| files.paths).unwrap_or_default(),
+            read => {
+                let paths = read.ok().flatten().map(|files| files.paths).unwrap_or_default();
+                // As text: they are only compared with the paths of Glint's own extracted copies (`archive::sweep`).
+                return paths.into_iter().map(glint_model::paths::into_text).collect();
+            }
         }
     }
 }

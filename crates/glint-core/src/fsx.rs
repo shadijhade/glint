@@ -6,8 +6,9 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::remote::smb::{Refusal, Trouble};
 #[cfg(test)]
 use std::cmp::Ordering;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read};
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU32;
 use std::time::Instant;
@@ -168,7 +169,7 @@ pub enum Listing {
         location: String,
         entries: Vec<Entry>,
         /// Where each item came from, one per entry, or none: the folder each was deleted from (the Recycle Bin).
-        origins: Vec<String>,
+        origins: Vec<PathBuf>,
         elapsed: f64,
     },
 }
@@ -671,6 +672,33 @@ pub(crate) fn expand_vars(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// [`expand_vars`] for a path from the disk (a shortcut's target), with every unit of it kept.
+pub(crate) fn expand_vars_os(path: &OsStr) -> OsString {
+    /// `units` split at their first `%`, which neither part holds.
+    fn split(units: &[u16]) -> Option<(&[u16], &[u16])> {
+        let at = units.iter().position(|&unit| unit == u16::from(b'%'))?;
+        Some((units.get(..at)?, units.get(at + 1..)?))
+    }
+    let units: Vec<u16> = path.encode_wide().collect();
+    let mut out = Vec::with_capacity(units.len());
+    let mut rest = units.as_slice();
+    while let Some((before, after)) = split(rest)
+        && let Some((name, beyond)) = split(after)
+    {
+        out.extend_from_slice(before);
+        let name = String::from_utf16(name).ok().filter(|name| !name.is_empty());
+        if let Some(value) = name.and_then(std::env::var_os) {
+            out.extend(value.encode_wide());
+            rest = beyond;
+        } else {
+            out.push(u16::from(b'%'));
+            rest = after;
+        }
+    }
+    out.extend_from_slice(rest);
+    OsString::from_wide(&out)
 }
 
 /// Folders first, then names in natural order ("file2" before "file10"), ignoring case like Explorer.

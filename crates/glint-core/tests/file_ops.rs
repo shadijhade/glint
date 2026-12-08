@@ -342,7 +342,7 @@ fn deletes_recycled_items_for_good() {
         .filter(|(_, origin)| Path::new(origin) == folder.0)
         .map(|(entry, origin)| {
             let path = entry.path.map(|path| path.display().to_string());
-            (format!(r"{origin}\{}", entry.name.display()), path)
+            (origin.join(&entry.name).display().to_string(), path)
         })
         .collect();
     listed.sort();

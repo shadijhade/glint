@@ -256,7 +256,7 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
             let mut origins = origins.into_iter();
             let rows: Vec<glint_model::entries::FileEntry> = entries
                 .into_iter()
-                .map(|entry| core_bridge::file_entry(entry, "", origins.next()))
+                .map(|entry| core_bridge::file_entry(entry, "", origins.next().map(glint_model::paths::into_text)))
                 .collect();
             Listed {
                 entries: Arc::from(rows),
@@ -315,7 +315,10 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to open it from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move {
+            let folder = running.await?.map_err(|e| e.to_string())?;
+            Ok(folder.map(glint_model::paths::into_text))
+        })
     }
 
     fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
@@ -398,7 +401,7 @@ impl Source for CoreSource {
         Box::pin(async move {
             let files = running.await?.map_err(|e| e.to_string())?;
             Ok(files.map(|files| ClipboardFiles {
-                paths: files.paths,
+                paths: files.paths.into_iter().map(glint_model::paths::into_text).collect(),
                 cut: files.cut,
             }))
         })

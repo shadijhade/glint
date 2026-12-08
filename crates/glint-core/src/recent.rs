@@ -5,9 +5,10 @@
 //! recently opened items, there are none. Forgetting one deletes its shortcut, as File Explorer's Remove
 //! from Recent does.
 
-use crate::fsx::{self, Entry, expand_vars};
+use crate::fsx::{self, Entry, expand_vars_os};
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -65,7 +66,7 @@ pub fn recent_kept() -> bool {
 /// multithreaded apartment, which Windows' shortcut object takes), so a selection of shortcuts starts no thread and
 /// no apartment for each.
 #[must_use]
-pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
+pub fn link_target(shortcut: &std::path::Path) -> Option<PathBuf> {
     if crate::aware::pool::in_mta() {
         return imp::target(shortcut);
     }
@@ -109,8 +110,9 @@ pub async fn recent_forget(paths: Vec<String>) -> Result<(), shell::Error> {
 }
 
 mod imp {
-    use super::{Entry, MOST};
+    use super::{Entry, MOST, OsString};
     use std::collections::HashSet;
+    use std::os::windows::ffi::OsStringExt;
     use std::path::{Path, PathBuf};
     use windows::Win32::System::Com::{IPersistFile, STGM_READ};
     use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
@@ -121,7 +123,7 @@ mod imp {
     /// # Safety
     /// Must be called on the thread that made `link` and `persist` (COM is initialized there), and `persist` must be
     /// `link`'s own `IPersistFile`.
-    unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<String> {
+    unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<PathBuf> {
         // SAFETY: COM calls on interfaces the caller made on this thread; `path` is a local buffer and GetPath is
         // given its length.
         unsafe {
@@ -130,16 +132,15 @@ mod imp {
             link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)
                 .ok()?;
             let len = path.iter().position(|&c| c == 0).unwrap_or(0);
-            let text = String::from_utf16_lossy(&path[..len]);
-            let expanded = super::expand_vars(&text);
-            (expanded.len() > 3 && (expanded.as_bytes().get(1) == Some(&b':') || expanded.starts_with(r"\\")))
-                .then_some(expanded)
+            let expanded = super::expand_vars_os(&OsString::from_wide(&path[..len]));
+            let bytes = expanded.as_encoded_bytes();
+            (bytes.len() > 3 && (bytes.get(1) == Some(&b':') || bytes.starts_with(br"\\"))).then(|| expanded.into())
         }
     }
 
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
     /// control panel or a web page).
-    pub fn target(shortcut: &Path) -> Option<String> {
+    pub fn target(shortcut: &Path) -> Option<PathBuf> {
         let link: IShellLinkW = create_instance(&ShellLink).ok()?;
         let persist: IPersistFile = link.cast().ok()?;
         // SAFETY: the two interfaces are made here, on this thread, and `persist` is `link`'s own `IPersistFile`.
@@ -159,7 +160,9 @@ mod imp {
         for (shortcut, _) in shortcuts {
             // SAFETY: `link` and `persist` were made above on this thread, and `persist` is `link`'s own
             // `IPersistFile`.
-            if unsafe { target_with(&link, &persist, shortcut) }.is_some_and(|t| wanted.contains(&t.to_lowercase())) {
+            let target = unsafe { target_with(&link, &persist, shortcut) };
+            // The paths wanted come as text.
+            if target.is_some_and(|t| wanted.contains(&t.to_string_lossy().to_lowercase())) {
                 let _ = std::fs::remove_file(shortcut);
             }
         }
@@ -185,12 +188,16 @@ mod imp {
             let Some(path) = (unsafe { target_with(&link, &persist, shortcut) }) else {
                 continue;
             };
-            if !seen.insert(path.to_lowercase()) {
+            // Each once, in any case: by its text in lower case, or as it is when it holds what a String can't.
+            let key: OsString = path
+                .to_str()
+                .map_or_else(|| path.as_os_str().to_owned(), |text| text.to_lowercase().into());
+            if !seen.insert(key) {
                 continue;
             }
             // A share or a drive that isn't there now isn't waited for: its items are left out.
             // Cache per drive letter so we probe each drive at most once across the shortcut list.
-            let is_reachable = match path.as_bytes() {
+            let is_reachable = match path.as_os_str().as_encoded_bytes() {
                 [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic() => {
                     let idx = (letter.to_ascii_uppercase() - b'A') as usize;
                     *drive_ok[idx].get_or_insert_with(|| super::reachable(&path))
@@ -200,15 +207,12 @@ mod imp {
             if !is_reachable {
                 continue;
             }
-            let Some(found) = crate::fsx::stat(Path::new(&path)) else {
+            let Some(found) = crate::fsx::stat(&path) else {
                 continue;
             };
-            let name = Path::new(&path)
-                .file_name()
-                .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
             items.push(Entry {
-                name: name.into(),
-                path: Some(path.into()),
+                name: path.file_name().unwrap_or(path.as_os_str()).to_os_string(),
+                path: Some(path),
                 dir: found.dir,
                 size: found.size,
                 modified: *opened,
@@ -222,8 +226,10 @@ mod imp {
 /// Whether a path's drive is one that answers now: a local drive that's there; a share is taken as
 /// reachable only while its computer answers File Explorer's own check (`fsx::on_other_computer`'s
 /// shares are left out, as asking one that's gone can take half a minute).
-fn reachable(path: &str) -> bool {
-    if path.starts_with(r"\\") || fsx::on_other_computer(path) {
+fn reachable(path: &Path) -> bool {
+    // Only its drive or its share is read as text.
+    let path = path.to_string_lossy();
+    if path.starts_with(r"\\") || fsx::on_other_computer(&path) {
         return false;
     }
     path.get(..3).is_some_and(|root| Path::new(root).exists())
@@ -239,9 +245,10 @@ mod tests {
         // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
         // test on another thread may read it meanwhile.
         unsafe { std::env::set_var("GLINT_RECENT_TEST", r"D:\Data") };
-        assert_eq!(expand_vars(r"%GLINT_RECENT_TEST%\a.txt"), r"D:\Data\a.txt");
-        assert!(!reachable(r"\\server\share\a.txt"));
-        assert!(reachable(r"C:\Windows"));
+        let expanded = expand_vars_os(std::ffi::OsStr::new(r"%GLINT_RECENT_TEST%\a.txt"));
+        assert_eq!(expanded, r"D:\Data\a.txt");
+        assert!(!reachable(Path::new(r"\\server\share\a.txt")));
+        assert!(reachable(Path::new(r"C:\Windows")));
     }
 
     #[test]

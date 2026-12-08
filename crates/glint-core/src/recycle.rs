@@ -7,7 +7,9 @@
 use crate::fsx::{self, Entry};
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell;
-use std::path::Path;
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// The Recycle Bin's path in Glint, as File Explorer's address bar takes it.
@@ -25,7 +27,7 @@ pub fn is_place(path: &str) -> bool {
 /// What a `$I` record says of its item: its size (a folder's is everything in it), when it was
 /// deleted (ms since 1970) and the path it was deleted from. Version 1 (Windows Vista to 8.1) keeps
 /// the path in 260 characters; version 2 (Windows 10 on) gives its length first.
-fn read_info(bytes: &[u8]) -> Option<(u64, i64, String)> {
+fn read_info(bytes: &[u8]) -> Option<(u64, i64, PathBuf)> {
     let number = |at: usize| Some(u64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?));
     let (version, size, deleted) = (number(0)?, number(8)?, number(16)?);
     let units = match version {
@@ -43,30 +45,38 @@ fn read_info(bytes: &[u8]) -> Option<(u64, i64, String)> {
         .map(|&pair| u16::from_le_bytes(pair))
         .take_while(|&u| u != 0)
         .collect();
-    let path = String::from_utf16(&wide).ok()?;
+    let path = PathBuf::from(OsString::from_wide(&wide));
     // A FILETIME: 100 ns since 1601.
     let ms = deleted.cast_signed().saturating_sub(116_444_736_000_000_000) / 10_000;
-    (!path.is_empty()).then_some((size, ms.max(0), path))
+    (!path.as_os_str().is_empty()).then_some((size, ms.max(0), path))
+}
+
+/// The `$I` record of a `$R` item: the same name with `$I` for `$R`. The rest is the original's extension, which can
+/// hold what a String can't.
+pub(crate) fn record_of(recycled: &Path) -> Option<PathBuf> {
+    let mut name: Vec<u16> = recycled.file_name()?.encode_wide().collect();
+    if !name.starts_with(&[u16::from(b'$'), u16::from(b'R')]) {
+        return None;
+    }
+    name[1] = u16::from(b'I');
+    Some(recycled.with_file_name(OsString::from_wide(&name)))
 }
 
 /// The item a `$R` file (or folder) stands for: its entry, named as it was, with its `$R` path, the
 /// date it was deleted as its date and Glint's mark among its attributes; and the folder it was
 /// deleted from. None without a readable `$I` record, which File Explorer leaves out too.
-fn item(recycled: &str) -> Option<(Entry, String)> {
-    let path = Path::new(recycled);
-    let info = path.with_file_name(format!("$I{}", path.file_name()?.to_str()?.strip_prefix("$R")?));
-    let (size, deleted, original) = read_info(&std::fs::read(info).ok()?)?;
-    let found = fsx::stat(path)?;
-    let original = Path::new(&original);
+fn item(recycled: &Path) -> Option<(Entry, PathBuf)> {
+    let (size, deleted, original) = read_info(&std::fs::read(record_of(recycled)?).ok()?)?;
+    let found = fsx::stat(recycled)?;
     let entry = Entry {
         name: original.file_name()?.to_os_string(),
-        path: Some(recycled.into()),
+        path: Some(recycled.to_path_buf()),
         dir: found.dir,
         size: if found.dir { size } else { found.size },
         modified: deleted,
         attrs: found.attrs | RECYCLED,
     };
-    Some((entry, original.parent()?.to_string_lossy().into_owned()))
+    Some((entry, original.parent()?.to_path_buf()))
 }
 
 /// The Recycle Bin as a listing: each item at its own path, with its name and the folder it was deleted from,
@@ -76,7 +86,7 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
 ///
 /// When the shell can't list the Recycle Bin.
 pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
-    let mut items: Vec<(Entry, String)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
+    let mut items: Vec<(Entry, PathBuf)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
     items.sort_by_cached_key(|(e, _)| {
         (
             !e.dir,
@@ -84,7 +94,7 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
             e.name.clone(),
         )
     });
-    let (entries, origins): (Vec<Entry>, Vec<String>) = items.into_iter().unzip();
+    let (entries, origins): (Vec<Entry>, Vec<PathBuf>) = items.into_iter().unzip();
     Ok(fsx::Listing::Items {
         location: PLACE.into(),
         entries,
@@ -107,6 +117,9 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::E
 mod imp {
     use crate::shell::{Error, in_sta};
     use glint_model::num::size_u32;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use std::path::PathBuf;
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
     use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
     use windows::Win32::UI::Shell::{
@@ -124,7 +137,7 @@ mod imp {
     /// # Errors
     ///
     /// When the shell can't list the Recycle Bin.
-    pub fn recycled() -> Result<Vec<String>, Error> {
+    pub fn recycled() -> Result<Vec<PathBuf>, Error> {
         // SAFETY: this runs on `in_sta`'s thread, where COM is initialized. `batch` goes as a slice, so `Next` fills no
         // more than it holds; each name is a NUL-terminated string Windows allocated, copied and then freed once with
         // `CoTaskMemFree`.
@@ -141,7 +154,7 @@ mod imp {
                 }
                 for item in batch.iter().take(fetched as usize).flatten() {
                     if let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) {
-                        paths.extend(name.to_string().ok());
+                        paths.push(PathBuf::from(OsString::from_wide(name.as_wide())));
                         CoTaskMemFree(Some(name.0 as *const _));
                     }
                 }
@@ -193,15 +206,21 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::OsStr;
 
     /// A `$I` record as Windows writes it: version 1 with 260 characters for the path, version 2 with
     /// its length (NUL included) first.
     fn info(version: u64, size: u64, filetime: u64, path: &str) -> Vec<u8> {
+        record(version, size, filetime, OsStr::new(path))
+    }
+
+    /// [`info`] for a path that may hold what a String can't.
+    fn record(version: u64, size: u64, filetime: u64, path: &OsStr) -> Vec<u8> {
         let mut bytes = [version, size, filetime]
             .iter()
             .flat_map(|n| n.to_le_bytes())
             .collect::<Vec<u8>>();
-        let mut wide: Vec<u16> = glint_model::paths::nul_terminated(path);
+        let mut wide: Vec<u16> = path.encode_wide().chain([0]).collect();
         if version == 1 {
             wide.resize(260, 0);
         } else {
@@ -258,7 +277,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(dir.join("$RLONELY.txt"), "no record").unwrap();
-        let at = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let at = |name: &str| dir.join(name);
 
         let (file, from) = item(&at("$RAB12CD.txt")).unwrap();
         assert_eq!(
@@ -271,23 +290,47 @@ mod tests {
             ),
             (
                 Some("notes.txt"),
-                Some(Path::new(&at("$RAB12CD.txt"))),
+                Some(at("$RAB12CD.txt").as_path()),
                 false,
                 5,
                 1_717_243_200_000
             )
         );
         assert!(file.attrs & RECYCLED != 0);
-        assert_eq!(from, r"C:\Users\me\Desktop");
+        assert_eq!(from, Path::new(r"C:\Users\me\Desktop"));
         // A folder's size is its record's: everything in it.
         let (folder, from) = item(&at("$RFOLDER")).unwrap();
         assert_eq!(
-            (folder.name.to_str(), folder.dir, folder.size, from.as_str()),
-            (Some("old"), true, 4096, r"C:\Projects")
+            (folder.name.to_str(), folder.dir, folder.size, from.as_path()),
+            (Some("old"), true, 4096, Path::new(r"C:\Projects"))
         );
         // Without its record, or not a `$R` name: not an item.
         assert!(item(&at("$RLONELY.txt")).is_none());
         assert!(item(&at("$IAB12CD.txt")).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn names_an_item_whose_name_is_not_unicode() {
+        let dir = std::env::temp_dir().join(format!("glint-recycle-surrogates-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let wide = |parts: &[&[u16]]| OsString::from_wide(&parts.concat());
+        // The `$R` and `$I` names keep the original's extension.
+        let extension = [units(".t"), vec![0xD800], units("t")].concat();
+        std::fs::write(dir.join(wide(&[&units("$RAB12CD"), &extension])), "hello").unwrap();
+        let folder = wide(&[&units(r"C:\Users\me\dir"), &[0xDC00], &units("x")]);
+        let original = Path::new(&folder).join(wide(&[&units("a"), &extension]));
+        std::fs::write(
+            dir.join(wide(&[&units("$IAB12CD"), &extension])),
+            record(2, 5, 133_617_168_000_000_000, original.as_os_str()),
+        )
+        .unwrap();
+        let (file, from) = item(&dir.join(wide(&[&units("$RAB12CD"), &extension]))).unwrap();
+        assert_eq!(
+            (Some(file.name.as_os_str()), from.as_path()),
+            (original.file_name(), Path::new(&folder))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

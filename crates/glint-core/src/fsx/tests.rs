@@ -128,6 +128,19 @@ fn paths_past_max_path_keep_their_names() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn variables_in_a_path_are_expanded_and_every_unit_kept() {
+    // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
+    // test on another thread may read it meanwhile.
+    unsafe { std::env::set_var("GLINT_EXPAND_TEST", r"D:\Data") };
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let path =
+        OsString::from_wide(&[units(r"%GLINT_EXPAND_TEST%\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
+    let expanded = OsString::from_wide(&[units(r"D:\Data\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
+    assert_eq!(expand_vars_os(&path), expanded);
+    assert_eq!(expand_vars_os(OsStr::new("100% done %%")), "100% done %%");
+}
+
 /// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
 #[test]
 #[ignore = "times real folders, which FOLDERS names"]

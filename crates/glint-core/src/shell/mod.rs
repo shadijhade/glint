@@ -64,7 +64,7 @@ pub async fn show_properties(window: Window, path: String) -> Result<(), Error> 
 /// # Errors
 ///
 /// When Windows can't open the file, or the task fails.
-pub async fn open_item(window: Window, path: PathBuf) -> Result<Option<String>, Error> {
+pub async fn open_item(window: Window, path: PathBuf) -> Result<Option<PathBuf>, Error> {
     let owner = owner(&window);
     spawn_blocking(move || imp::open_item(owner, path)).await?
 }

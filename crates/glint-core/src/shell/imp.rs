@@ -8,7 +8,8 @@ pub use drag::start_drag;
 use glint_model::cut::after_prefix;
 use glint_model::num::size_u32;
 use std::collections::HashSet;
-use std::os::windows::ffi::OsStrExt;
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -458,13 +459,9 @@ unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
     }
 }
 
-/// Puts the files `paths` on the clipboard, as cut when `cut` is set, the way Explorer does.
-///
-/// # Errors
-///
-/// When the clipboard is busy or can't be written, or memory runs out.
-pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
-    // CF_HDROP is a DROPFILES header followed by double-NUL-terminated UTF-16 paths.
+/// The files `paths` as the clipboard carries them (`CF_HDROP`): a `DROPFILES` header followed by double-NUL-terminated
+/// UTF-16 paths.
+pub(super) fn drop_files(paths: &[PathBuf]) -> Vec<u8> {
     let header = DROPFILES {
         pFiles: size_u32::<DROPFILES>(),
         pt: POINT::default(),
@@ -482,6 +479,36 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
         }
     }
     data.extend([0, 0]);
+    data
+}
+
+/// The paths in a `CF_HDROP` block, with every unit of their names.
+///
+/// # Safety
+/// `block` must be a live `CF_HDROP` block.
+pub(super) unsafe fn dropped(block: HDROP) -> Vec<PathBuf> {
+    // SAFETY: the block is live, which is the caller's part; each buffer is as long as DragQueryFileW said the path
+    // is, plus its NUL.
+    unsafe {
+        let count = DragQueryFileW(block, u32::MAX, None);
+        (0..count)
+            .map(|i| {
+                let mut units = vec![0u16; DragQueryFileW(block, i, None) as usize + 1];
+                let len = DragQueryFileW(block, i, Some(&mut units)) as usize;
+                units.truncate(len);
+                PathBuf::from(OsString::from_wide(&units))
+            })
+            .collect()
+    }
+}
+
+/// Puts the files `paths` on the clipboard, as cut when `cut` is set, the way Explorer does.
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be written, or memory runs out.
+pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
+    let data = drop_files(paths);
     // Explorer reads "Preferred DropEffect" to tell cut (move) from copy.
     let effect = if cut {
         DROPEFFECT_MOVE.0
@@ -630,17 +657,10 @@ unsafe fn read_clip(png: u32) -> Option<Clip> {
 ///
 /// When the clipboard's file list can't be read.
 unsafe fn read_clipboard_files() -> Result<ClipboardFiles, Error> {
-    // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
-    // path is, plus its NUL.
+    // SAFETY: the clipboard is open, which is the caller's part, so the blocks it gives are live until it closes, and
+    // the drop effect is read only from a block that holds one.
     unsafe {
-        let drop = HDROP(GetClipboardData(u32::from(CF_HDROP.0))?.0);
-        let count = DragQueryFileW(drop, u32::MAX, None);
-        let mut paths = Vec::with_capacity(count as usize);
-        for i in 0..count {
-            let mut buf = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
-            let len = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
-            paths.push(String::from_utf16_lossy(&buf[..len]));
-        }
+        let paths = dropped(HDROP(GetClipboardData(u32::from(CF_HDROP.0))?.0));
         let effect = match GetClipboardData(RegisterClipboardFormatW(w!("Preferred DropEffect"))) {
             Ok(handle) if !handle.is_invalid() => {
                 let global = HGLOBAL(handle.0);
@@ -736,12 +756,14 @@ unsafe fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the thread for it can't be made, or Windows can't open the file.
-pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<String>, Error> {
+pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, Error> {
     // SAFETY: this is `in_sta`'s thread, a single-threaded apartment, as `shortcut_folder`, the shell's verbs and
     // `pick_app` need. `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives both
     // calls it is given to.
     in_sta(move || unsafe {
-        if path.to_string_lossy().to_ascii_lowercase().ends_with(".lnk")
+        if path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("lnk"))
             && let Some(folder) = shortcut_folder(&path)
         {
             return Ok(Some(folder));
@@ -812,7 +834,7 @@ pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
 ///
 /// # Safety
 /// Must be called on a thread where COM is initialized.
-unsafe fn shortcut_folder(path: &Path) -> Option<String> {
+unsafe fn shortcut_folder(path: &Path) -> Option<PathBuf> {
     // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
     // given its length.
     unsafe {
@@ -823,8 +845,9 @@ unsafe fn shortcut_folder(path: &Path) -> Option<String> {
             .ok()?;
         let mut target = vec![0u16; 32_768];
         link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
-        let target = String::from_utf16_lossy(&target[..target.iter().position(|&c| c == 0)?]);
-        (!target.is_empty() && crate::fsx::stat(Path::new(&target)).is_some_and(|e| e.dir)).then_some(target)
+        target.truncate(target.iter().position(|&c| c == 0)?);
+        let target = PathBuf::from(OsString::from_wide(&target));
+        (!target.as_os_str().is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
     }
 }
 
