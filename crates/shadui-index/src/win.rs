@@ -55,16 +55,22 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
-/// A windows-rs error as an `io::Error`, keeping the Win32 code when there is one.
+/// A windows-rs error as an `io::Error`. A Win32 code stays the OS error it is. Any other error, such as an
+/// NTSTATUS, reads as its message and keeps the windows-rs error as its source.
 pub fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
     let e = e.borrow();
     let code = e.code().0.cast_unsigned();
     if code & 0xFFFF_0000 == 0x8007_0000 {
         io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())
     } else {
-        io::Error::other(e.message())
+        io::Error::other(WindowsError(e.clone()))
     }
 }
+
+/// A windows-rs error with no Win32 code, shown as its message, with the error itself as its source.
+#[derive(Debug, thiserror::Error)]
+#[error("{}", .0.message())]
+struct WindowsError(#[source] windows::core::Error);
 
 /// An owned kernel handle, closed when dropped.
 pub struct Handle(pub HANDLE);
@@ -184,6 +190,22 @@ impl Drop for LocalMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_error_with_no_win32_code_reads_as_its_message_and_keeps_the_error_as_its_source() {
+        use std::error::Error as _;
+        use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, STATUS_OBJECT_NAME_NOT_FOUND};
+        let status = windows::core::Error::from(STATUS_OBJECT_NAME_NOT_FOUND);
+        let error = os_error(&status);
+        assert_eq!(error.to_string(), status.message());
+        let source = error
+            .source()
+            .and_then(|source| source.downcast_ref::<windows::core::Error>());
+        assert_eq!(source.map(windows::core::Error::code), Some(status.code()));
+        // A Win32 code stays the OS error it is.
+        let denied = windows::core::Error::from(ERROR_ACCESS_DENIED.to_hresult());
+        assert_eq!(os_error(denied).raw_os_error(), Some(5));
+    }
 
     #[test]
     fn buffers_are_aligned_and_zeroed() {
