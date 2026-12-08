@@ -11,6 +11,7 @@
 
 #![deny(clippy::indexing_slicing)]
 
+use crate::le;
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Rec, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle};
@@ -94,14 +95,6 @@ fn listing(file: &Handle) -> Option<[bool; 3]> {
     None
 }
 
-fn le32(bytes: &[u8], at: usize) -> Option<u32> {
-    bytes
-        .get(at..at.checked_add(4)?)?
-        .try_into()
-        .ok()
-        .map(u32::from_le_bytes)
-}
-
 /// The name of a stream from its UTF-16LE bytes (a stray byte or a lone surrogate is a replacement character).
 fn stream_name(raw: &[u8]) -> String {
     let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
@@ -118,7 +111,10 @@ fn mark_of(name: &str) -> Option<usize> {
 pub(crate) fn walk_listing(bytes: &[u8]) -> [bool; 3] {
     let mut found = [false; 3];
     let mut off = 0usize;
-    while let (Some(next), Some(len)) = (le32(bytes, off), off.checked_add(4).and_then(|at| le32(bytes, at))) {
+    while let (Some(next), Some(len)) = (
+        le::u32_at(bytes, off),
+        off.checked_add(4).and_then(|at| le::u32_at(bytes, at)),
+    ) {
         let name = off
             .checked_add(24)
             .and_then(|start| bytes.get(start..start.checked_add(usize::try_from(len).ok()?)?));
@@ -159,9 +155,11 @@ struct Header {
 /// The header at the start of `bytes`; `None` when it is cut short, its size is negative or its name is longer
 /// than any name can be.
 fn header(bytes: &[u8]) -> Option<Header> {
-    let id = le32(bytes, 0)?;
-    let size = i64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?);
-    let name = usize::try_from(le32(bytes, 16)?).ok().filter(|&n| n <= NAME_MAX)?;
+    let id = le::u32_at(bytes, 0)?;
+    let size = le::i64_at(bytes, 8)?;
+    let name = usize::try_from(le::u32_at(bytes, 16)?)
+        .ok()
+        .filter(|&n| n <= NAME_MAX)?;
     Some(Header {
         id,
         size: u64::try_from(size).ok()?,
