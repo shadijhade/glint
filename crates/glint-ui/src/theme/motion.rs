@@ -75,20 +75,7 @@ fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 /// Whether Windows' "Animation effects" setting (Settings → Accessibility → Visual effects) is on. On when
 /// Windows can't say.
 pub fn windows_animations_on() -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
-    };
-    let mut on = windows::core::BOOL(1);
-    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through the pointer, which points at `on`.
-    let read = unsafe {
-        SystemParametersInfoW(
-            SPI_GETCLIENTAREAANIMATION,
-            0,
-            Some(std::ptr::from_mut(&mut on).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
-    };
-    read.is_err() || on.as_bool()
+    glint_win::window::animation_effects().unwrap_or(true)
 }
 
 /// Follows Windows' "Animation effects" switch: with it off, nothing in Glint animates (GPUI's reduced

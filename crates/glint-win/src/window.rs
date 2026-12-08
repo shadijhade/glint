@@ -1,5 +1,5 @@
 //! Windows: a handle to any window, its place and how it shows, the top-level windows in order, the monitors' work
-//! areas, and the classes of windows of our own.
+//! areas, the classes of windows of our own, and whether what is inside windows animates.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -16,10 +16,11 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow,
-    IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE,
-    SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW,
-    WNDPROC, WPF_RESTORETOMAXIMIZED,
+    IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
+    SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow,
+    SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WNDCLASSW, WNDPROC,
+    WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -433,6 +434,26 @@ unsafe extern "system" fn visit<F: FnMut(Hwnd) -> ControlFlow<()>>(window: HWND,
     each(window.into()).is_continue().into()
 }
 
+/// Whether Windows' "Animation effects" setting is on, which asks programs to animate what is inside their windows.
+///
+/// # Errors
+///
+/// When Windows can't say.
+pub fn animation_effects() -> Result<bool, CallError> {
+    let mut on = BOOL(1);
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through the pointer, which points at `on`.
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    }
+    .named("SystemParametersInfoW")?;
+    Ok(on.as_bool())
+}
+
 /// A monitor's rectangle, work area and flags.
 ///
 /// # Errors
@@ -587,6 +608,11 @@ mod tests {
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();
+    }
+
+    #[test]
+    fn windows_says_whether_animation_effects_are_on() {
+        assert!(animation_effects().is_ok());
     }
 
     #[test]
