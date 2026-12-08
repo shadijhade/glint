@@ -73,11 +73,12 @@ pub fn stand_in(path: &Path, name: &str, hold: Duration, heard: impl Fn(Heard) +
         return Ok(());
     }
     // Left once `stand` has released everything COM made on this thread.
-    let _apartment = Sta::enter()?;
-    HEARD.with(|slot| *slot.borrow_mut() = Some(Rc::new(heard)));
-    let stood = stand(path, name, hold);
-    HEARD.with(|slot| slot.borrow_mut().take());
-    stood
+    Sta::run(|| {
+        HEARD.with(|slot| *slot.borrow_mut() = Some(Rc::new(heard)));
+        let stood = stand(path, name, hold);
+        HEARD.with(|slot| slot.borrow_mut().take());
+        stood
+    })
 }
 
 /// Where a stand-in says what it heard.
