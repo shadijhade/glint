@@ -1,18 +1,18 @@
-//! A gettext catalog (`.po`) read into English and its translation: what build.rs compiles into Glint from
-//! `locales/`, and what `GLINT_LANGUAGE=D:\zh-CN.po` reads at start (a translator's latest work, without
-//! building Glint). Std only, so build.rs can take this file as it is (`#[path = "src/po.rs"]`).
+//! Reads a gettext catalog (`.po`) into English texts and their translations. build.rs compiles `locales/` with
+//! it, and `GLINT_LANGUAGE=D:\zh-CN.po` reads a catalog with it at start so a translator can try the latest work
+//! without building Glint. It uses only std, so build.rs can include this file as is (`#[path = "src/po.rs"]`).
 //!
-//! Only what Glint's catalogs use is understood: `msgid`, `msgstr`, strings that go on over several lines, the
-//! `fuzzy` flag, comments and obsolete (`#~`) entries. A count is two texts, "{n} file" and "{n} files"; a
-//! language with more forms than those two (Arabic: zero, two, few, many) gives each as an entry of the "other"
-//! text with the form as its `msgctxt` ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms,
-//! are read so they can be reported, not used.
+//! Only the syntax Glint's catalogs use is supported: `msgid`, `msgstr`, strings continued over several lines,
+//! the `fuzzy` flag, comments and obsolete (`#~`) entries. A count has two texts, "{n} file" and "{n} files". A
+//! language with more forms (Arabic: zero, two, few, many) gives each as an entry of the "other" text with the
+//! form as its `msgctxt` ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms, are read so
+//! they can be reported, but are not used.
 
 use std::fmt;
 
-/// The forms a count takes besides "one" and "other", by CLDR's names: a catalog gives them as entries of the
-/// "other" text ("{n} files") with the form as the `msgctxt`. Glint asks for one when its language's rules say
-/// so (`i18n::count_form`), and a form the catalog lacks shows the "other" text.
+/// The count forms besides "one" and "other", by CLDR's names. A catalog gives them as entries of the "other"
+/// text ("{n} files") with the form as the `msgctxt`. Glint requests one when the language's rules call for it
+/// (`i18n::count_form`), and a form the catalog lacks shows the "other" text.
 pub const COUNT_FORMS: &[&str] = &["zero", "two", "few", "many"];
 
 /// What separates a count's form from its English in a table's key ("few\u{4}{n} files"), as gettext keys a
@@ -27,7 +27,7 @@ pub struct Entry {
     pub english: String,
     /// The translation; empty until someone translates it.
     pub translation: String,
-    /// Marked `#, fuzzy`: a guess (an older English's translation) that a person hasn't checked. Not used.
+    /// Marked `#, fuzzy`, an unchecked guess such as the translation of an older English text. Not used.
     pub fuzzy: bool,
     /// The entry's `msgctxt`, if it has one: a count's form ("few"), or something Glint doesn't use.
     pub context: Option<String>,
@@ -297,10 +297,10 @@ pub struct Rejected {
     pub why: String,
 }
 
-/// The translations a catalog can use, sorted by their key with each key once, and the entries it can't, with
-/// why: placeholders that differ from the English's, a context that isn't a count's form, gettext's plural
-/// forms, the same English twice. An entry no one has translated, or marked `fuzzy` (a guess no one has
-/// checked), is neither: its English shows, which is no mistake.
+/// The translations a catalog can use, sorted by key with each key once, and the entries it can't use with the
+/// reason. Unusable entries have placeholders that differ from the English, a context that isn't a count form,
+/// gettext plural forms, or a duplicate English text. An untranslated entry, or one marked `fuzzy`, is neither
+/// usable nor rejected. Its English shows, which is correct.
 ///
 /// The key is the English, and a count's form is keyed "few\u{4}{n} files" ([`FORM_SEPARATOR`]). A count of
 /// one ("{n} file", beside "{n} files") and the forms "zero" and "two" may leave `{n}` out ("ملفان" is "two
@@ -374,8 +374,8 @@ pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
     (kept, rejected)
 }
 
-/// Why a translation can't stand in for its English, if it can't: it must keep every `{name}` and `%1` the
-/// English has and add none, or the code that fills them would leave a hole or show the braces.
+/// Why a translation can't replace its English text, if it can't. It must keep every `{name}` and `%1` the
+/// English has and add none, or the code that fills them would leave a gap or show the braces.
 pub fn placeholders_differ(english: &str, translation: &str) -> Option<String> {
     let (want, have) = (placeholders(english), placeholders(translation));
     let missing: Vec<&str> = want.iter().filter(|p| !have.contains(p)).map(String::as_str).collect();

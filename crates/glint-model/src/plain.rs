@@ -1,4 +1,5 @@
-//! Plain words into the search box's filters: "pdfs from last week over 5 mb" is `ext:pdf dm:7d size:>5mb`.
+//! Turns plain words in the search box into filters, so "pdfs from last week over 5 mb" becomes
+//! `ext:pdf dm:7d size:>5mb`.
 //! A small lexicon, read as you type and in microseconds, nothing leaving the PC. The box offers what it
 //! read under it, and Tab puts the filters in the box, so the syntax is learned by using it.
 //!
@@ -11,7 +12,7 @@ use crate::text::{is_space, trim};
 /// What the box would search for, and what each part means, in words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plain {
-    /// The text to put in the box: the leftover name words, then the filters.
+    /// The text to put in the box, with the leftover name words first and then the filters.
     pub query: String,
     /// One short phrase per recognized part, for the line shown under the box.
     pub chips: Vec<String>,
@@ -30,7 +31,7 @@ const VIDEOS: &str = "mp4;mkv;mov;avi;wmv;webm;m4v;mpg;mpeg;3gp;m2ts";
 const MUSIC: &str = "mp3;flac;wav;m4a;aac;ogg;opus;wma;aiff";
 const OTHER_EXTS: &str = "pdf;doc;docx;odt;rtf;txt;md;xls;xlsx;csv;ppt;pptx;zip;7z;rar;tar;gz;exe;msi;iso;vhd;vhdx;epub;json;log;svg;psd;dll;lnk;ttf;otf";
 
-/// One kind of file: the words for it, its extensions, how the chip names it, and the media it implies.
+/// One kind of file, with its words, its extensions, the name shown on its chip, and the media it implies.
 struct Kind {
     forms: &'static [&'static str],
     exts: &'static str,
@@ -115,7 +116,8 @@ const FILLER: &[&str] = &[
     "in", "on", "at", "since", "changed", "modified", "edited", "updated", "saved", "made", "created",
 ];
 
-// Only the listed words are units and comparisons: any other word, "constructor" and "toString" included, is neither.
+// Only the listed words are units and comparisons. Any other word, including "constructor" and "toString", is
+// neither.
 
 /// Size units: the word to (filter unit, how the chip writes it).
 fn size_unit(word: &str) -> Option<(&'static str, &'static str)> {
@@ -208,7 +210,8 @@ fn is_year(word: &str) -> bool {
     b.len() == 4 && (word.starts_with("19") || word.starts_with("20")) && b[2].is_ascii_digit() && b[3].is_ascii_digit()
 }
 
-/// `"5"`, `"1.5"` or `"5mb"`: the number and what's stuck to it (`/^(\d+(?:\.\d+)?)([a-z]*)$/`).
+/// `"5"`, `"1.5"` or `"5mb"`, split into the number and the text attached to it
+/// (`/^(\d+(?:\.\d+)?)([a-z]*)$/`).
 fn number_at(word: Option<&str>) -> Option<(&str, &str)> {
     let w = word?;
     let b = w.as_bytes();
@@ -284,7 +287,7 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
 
     let mut i = 0;
     while i < src.lower.len() {
-        // How many more words this step used up, beyond the one at `i`.
+        // The number of words this step consumed beyond the one at `i`.
         let skip = state.step(&src, i);
         i += 1 + skip;
     }
@@ -386,7 +389,7 @@ struct Around<'w> {
     prev: Option<&'w str>,
 }
 
-/// What reading has found so far: the leftover names, the filters and the kind of media named.
+/// The parse state so far: the leftover names, the filters and the kind of media named.
 struct State<'a> {
     names: Vec<&'a str>,
     found: Found,
@@ -394,7 +397,7 @@ struct State<'a> {
 }
 
 impl<'a> State<'a> {
-    /// Reads the word at `i`: how many more words it used up.
+    /// Reads the word at `i` and returns how many further words it consumed.
     fn step(&mut self, src: &Words<'a>, i: usize) -> usize {
         let a = Around {
             i,

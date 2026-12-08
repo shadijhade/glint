@@ -17,8 +17,8 @@ pub struct Visit {
     pub last: i64,
 }
 
-/// Reads a saved visit field by field: a value of the wrong type costs only that field, which keeps its
-/// default, and a missing field does too.
+/// Reads a saved visit field by field. A field of the wrong type, or a missing one, keeps its default and
+/// doesn't affect the others.
 impl<'de> serde::Deserialize<'de> for Visit {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(deserializer)?;
@@ -59,8 +59,8 @@ fn clean_query(query: &str) -> Vec<char> {
     query.to_lowercase().chars().filter(|c| !is_space(*c)).collect()
 }
 
-/// A text prepared for matching: its characters, the lowercase form to search in, and where each
-/// lowercase character came from in the original.
+/// A text prepared for matching: its characters, the lowercase form to search in, and the original position of
+/// each lowercase character.
 struct Folded {
     orig: Vec<char>,
     lower: Vec<char>,
@@ -132,7 +132,7 @@ fn is_same_lower(c: char) -> bool {
     lower.next() == Some(c) && lower.next().is_none()
 }
 
-/// What one in-order run of the query's letters, starting at `start`, found.
+/// The result of matching the query's letters in order from `start`.
 struct Run {
     score: f64,
     /// One past the last matched position (in lowercase characters).
@@ -141,7 +141,7 @@ struct Run {
     found: Vec<usize>,
 }
 
-/// The letters in order from `start`, each as early as it comes: the score, and where it ended.
+/// Matches the letters in order from `start`, each as early as possible. Returns the score and where it ended.
 fn run_from(folded: &Folded, q: &[char], start: usize) -> Option<Run> {
     let mut score = 0.0f64;
     let mut at = start;
@@ -207,8 +207,8 @@ fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> 
 /// Scores `text` for `query` typed as an in-order subsequence ("dl" finds "Downloads"), or `None` when
 /// it doesn't match. Letters at word starts and runs of consecutive letters score higher, so the best
 /// match comes first. Typed with a typo ("stetings"), it's a close match (`typo_distance`), below them all.
-/// `tight` (for a path, where letters typed turn up anywhere): only letters close together match, as
-/// zf matches a path.
+/// `tight` is for paths, where typed letters can occur anywhere. Only letters close together match, as zf
+/// matches a path.
 // Gaps are counted in characters, so two emoji in a row count as a run.
 #[must_use]
 pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
@@ -317,8 +317,8 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
     )
 }
 
-/// How many edits a word may be off by in a close match: one from 4 letters, two from 8. A shorter
-/// word, or a number, must be there as typed.
+/// How many edits a word may differ by in a close match. One edit from 4 letters and two from 8. A shorter word,
+/// or a number, must match as typed.
 pub fn edits_allowed(word: &str) -> usize {
     let letters = word.chars().count();
     if letters < 4 || word.chars().all(char::is_numeric) {
@@ -434,10 +434,10 @@ fn prefix_distance(word: &[char], text: &[char]) -> usize {
     best
 }
 
-/// How many typos `query` is from `name`: each word of it within an edit of the start of a word of the
-/// name (two from 8 letters; two letters swapped are one edit, and the first letter must be right or
-/// swapped with the second), and shorter words and numbers in it as typed. The edits in all, or `None`
-/// when it isn't close. As the instant search service finds close matches (query.rs).
+/// The number of typos separating `query` from `name`, or `None` if it isn't close. Each query word must be
+/// within an edit of the start of a name word. Two edits are allowed from 8 letters, two swapped letters count as
+/// one edit, and the first letter must be correct or swapped with the second. Shorter words and numbers must
+/// match as typed. The instant search service finds close matches the same way (query.rs).
 pub fn typo_distance(query: &str, name: &str) -> Option<usize> {
     let chars: Vec<char> = name.chars().collect();
     // One character each (a lowercase form can be longer), so positions stay the name's.

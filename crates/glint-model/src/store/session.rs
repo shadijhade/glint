@@ -17,7 +17,7 @@ pub enum ViewMode {
 pub struct SessionPane {
     pub paths: Vec<String>,
     pub active: usize,
-    /// Each tab's view (`views` came later: missing means lists).
+    /// Each tab's view. The field was added later, so a missing one means lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub views: Option<Vec<ViewMode>>,
 }
@@ -31,7 +31,8 @@ pub struct Session {
     pub panes: Vec<SessionPane>,
 }
 
-/// Where a tab's list was scrolled: `key` names the folder or search it was for (`Tab::view_key`), `top` is how far.
+/// A tab's list scroll position. `key` names the folder or search it applies to (`Tab::view_key`), and `top` is
+/// the offset.
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct TabScroll {
     pub key: String,
@@ -44,13 +45,13 @@ pub const MOST_WORKSPACES: usize = 40;
 /// The longest name a workspace has, in characters.
 pub const LONGEST_WORKSPACE_NAME: usize = 60;
 
-/// A layout of the window kept under a name (`Work`, `Photos`, `Release`): the session's panes with their tabs,
-/// folders and views, the split between two panes, and where each tab's list was scrolled. Built from the
-/// [`Session`] the window already keeps between runs, so older saved states have none and load as before.
+/// A window layout kept under a name, such as `Work`, `Photos` or `Release`. It holds the session's panes with
+/// their tabs, folders and views, the split between two panes, and each tab's scroll position. It is built from
+/// the [`Session`] saved between runs, so older saved states have none and load as before.
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Workspace {
-    /// Made when it is first saved ("ws-1"), kept when it is saved again or renamed.
+    /// Assigned on first save, for example "ws-1", and kept when saved again or renamed.
     pub id: String,
     pub name: String,
     pub session: Session,

@@ -1,11 +1,11 @@
 //! Glint's settings and saved state: their types, defaults, JSON shape and the pure update rules.
 //!
-//! The UI layer owns the live state. Here is everything that decides what ends up on disk or is read back from it:
-//! the types with their field names, the defaults, the `{"state": {...}, "version": 0}` wrapper, and the merge that
+//! The UI layer owns the live state. This module decides what is written to disk and read back. That covers the
+//! types with their field names, the defaults, the `{"state": {...}, "version": 0}` wrapper, and the merge that
 //! gives fields missing from an older file their defaults ([`load_persisted`], [`persisted_json`]).
 //!
-//! Loading is tolerant: a file from an older or a newer Glint always loads. A value this version does not understand
-//! costs only its field, which gets its default.
+//! Loading is tolerant, so a file from an older or newer Glint always loads. A value this version doesn't
+//! understand affects only its own field, which gets its default.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
@@ -34,7 +34,7 @@ pub use settings::{
     PreviewSettings, Settings, SidebarSettings, StartFolder, StartupSettings, TextSearchSettings, Theme,
 };
 
-/// The saved wrapper's version: always 0, and a file of another version is not read.
+/// The saved wrapper's version, always 0. A file of another version is not read.
 pub const PERSIST_VERSION: i64 = 0;
 
 /// The most folders whose own views are kept.
@@ -47,8 +47,8 @@ use crate::columns::ColumnId;
 use crate::entries::Sort;
 use crate::rank::{Visit, frecency};
 
-/// A folder's own view, as last set there: its columns, its sort, list or grid, and when (the least lately
-/// set are forgotten first).
+/// A folder's own view as last set there: its columns, sort, list or grid, and when it was set. The least
+/// recently set views are forgotten first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderView {
@@ -62,7 +62,7 @@ pub struct FolderView {
     pub at: i64,
 }
 
-/// A change to a folder's view: fields that are `None` are left as they are (`Omit<Partial<FolderView>, 'at'>`).
+/// A change to a folder's view. Fields that are `None` are left unchanged (`Omit<Partial<FolderView>, 'at'>`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FolderViewPatch {
     pub columns: Option<Vec<ColumnId>>,
@@ -89,8 +89,8 @@ pub struct AppState {
     pub settings: Settings,
     pub mode: Mode,
     pub pinned: Vec<String>,
-    /// The names pinned places were given in the sidebar ("nShare" for `\\192.168.1.6\share`), by their path as it
-    /// is in `pinned`; the rest go by their own. Not written while empty.
+    /// Sidebar names given to pinned places, such as "nShare" for `\\192.168.1.6\share`, keyed by their path as in
+    /// `pinned`. Other places use their own name. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
     pub saved_searches: Vec<SavedSearch>,
@@ -107,7 +107,7 @@ pub struct AppState {
     /// The tags used lately, most recent first. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub recent_tags: Vec<String>,
-    /// The notices already shown, by key, and the value each was shown for. Not written while empty.
+    /// The notices already shown, by key, with the value each was shown for. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
 }
@@ -159,8 +159,8 @@ lenient_deserialize!(AppState {
 });
 
 impl AppState {
-    /// Whether `value` (a version, say) is new for the notice `key`, and remembers it: a notice shown once per
-    /// value. `"offer-instant-search"` with `"1"` is once ever.
+    /// Whether `value`, such as a version, is new for the notice `key`, and records it. A notice is shown once per
+    /// value, so `"offer-instant-search"` with `"1"` is shown once ever.
     pub fn first_notice(&mut self, key: &str, value: &str) -> bool {
         if self.notices.get(key).is_some_and(|seen| seen == value) {
             return false;
@@ -186,7 +186,7 @@ impl AppState {
                 .filter(|h| h.query != query || h.path != path)
                 .cloned(),
         );
-        // Never let a bad value wipe history: at least 10 are kept.
+        // A bad value must not wipe history, so at least 10 searches are kept.
         let keep = (self.settings.max_history_items as usize).max(10);
         history.truncate(keep);
         self.history = history;
@@ -209,7 +209,7 @@ impl AppState {
         }
     }
 
-    /// Pins a folder, or unpins it if it's pinned (and forgets the name it was given in the sidebar).
+    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given.
     pub fn toggle_pin(&mut self, path: &str) {
         if self.pinned.iter().any(|p| p == path) {
             self.pinned.retain(|p| p != path);
@@ -224,8 +224,8 @@ impl AppState {
         self.pin_names.get(path).map(String::as_str)
     }
 
-    /// Gives a pinned place a name of its own in the sidebar: its words with single spaces between, at most
-    /// [`LONGEST_PIN_NAME`] characters. A name with nothing in it gives the place back its own. `false` for a path
+    /// Gives a pinned place its own sidebar name, with words separated by single spaces and at most
+    /// [`LONGEST_PIN_NAME`] characters. An empty name restores the place's own name. Returns `false` for a path
     /// that isn't pinned.
     pub fn name_pin(&mut self, path: &str, name: &str) -> bool {
         if !self.pinned.iter().any(|p| p == path) {
@@ -256,7 +256,7 @@ impl AppState {
             return None;
         }
         layout.name.clone_from(&name);
-        // What an older or hand-edited file left without an id or a name is not a workspace.
+        // An entry from an older or hand-edited file without an id or a name is not a workspace.
         self.workspaces.retain(|w| !w.id.is_empty() && !w.name.is_empty());
         let lower = name.to_lowercase();
         if let Some(kept) = self.workspaces.iter_mut().find(|w| w.name.to_lowercase() == lower) {

@@ -1,6 +1,6 @@
-//! Markdown helpers: a document's title (for the folded README card) and which links a preview may follow. The patterns
-//! are written out by hand, with JavaScript's meaning of `\s`, `.` and `trim` where Rust's differ. No function here
-//! returns an index: everything takes and returns whole strings.
+//! Markdown helpers for a document's title, used by the folded README card, and for deciding which links a preview
+//! may follow. The patterns are written by hand and use JavaScript's meaning of `\s`, `.` and `trim` where Rust's
+//! differ. No function returns an index. Everything takes and returns whole strings.
 
 use crate::text::trim;
 use regex::Regex;

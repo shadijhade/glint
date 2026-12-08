@@ -373,10 +373,10 @@ fn matching_cases(raw: &str, target: &str) -> Vec<CaseTransform> {
     out
 }
 
-/// A step of the stem search: the boundary index it reaches, the atom that gets there, and its cost.
+/// A step of the stem search: the boundary index it reaches, the atom that reaches it, and its cost.
 type Transition = (usize, DraftAtom, u32);
 
-/// What the stem search knows about one example while it looks for ways to write the target stem.
+/// State of the stem search for one example.
 struct StemSearch<'a> {
     parsed_from: ParsedName<'a>,
     to_stem: &'a str,
@@ -386,7 +386,7 @@ struct StemSearch<'a> {
 }
 
 impl StemSearch<'_> {
-    /// The boundary index that ends `len` bytes after boundary `pos_idx`, if one does.
+    /// The boundary index `len` bytes after boundary `pos_idx`, if there is one.
     fn boundary_after(&self, pos_idx: usize, len: usize) -> Option<usize> {
         let target_end = self.boundaries[pos_idx] + len;
         self.boundaries[pos_idx + 1..]
@@ -647,7 +647,7 @@ fn infer_extension_atom(examples: &[Example]) -> Option<Atom> {
         }
     }
 
-    // Every example ends in the same extension (`.webp`): it is that text, whatever the file had.
+    // Every example ends in the same extension, such as `.webp`. The result uses that text whatever the file had.
     if let Some((_, first_to)) = pairs.first()
         && !first_to.is_empty()
         && pairs.iter().all(|(_, t)| *t == *first_to)
@@ -732,7 +732,7 @@ fn instantiate_candidate(cand: &Candidate, examples: &[Example], ext_atom: Optio
     Some((rule.atoms, cand.cost))
 }
 
-/// The sequence slot of a candidate: where it stands among the atoms, and the number and padding its example has.
+/// The sequence slot of a candidate: its position among the atoms, and the number and padding in its example.
 struct SeqSlot {
     at: usize,
     val0: i64,
@@ -750,8 +750,8 @@ fn fixed_atoms(drafts: &[DraftAtom]) -> Vec<Atom> {
         .collect()
 }
 
-/// The candidate's atoms with its sequence slot made a counter (or, when the examples all have the same number,
-/// that number); `first` and `second` are the examples that say how it counts.
+/// The candidate's atoms with its sequence slot turned into a counter, or into a literal when all examples have
+/// the same number. `first` and `second` are the examples that define the count.
 fn numbered_atoms(
     cand: &Candidate,
     slot: &SeqSlot,
@@ -772,7 +772,7 @@ fn numbered_atoms(
 }
 
 /// The first number, the step and the padding of the counter in `slot`. With one example the rows count up from
-/// that example's number; a second one gives the step, from the number it has where the counter stands.
+/// that example's number. A second example gives the step, from its number at the counter's position.
 fn resolve_counter(
     cand: &Candidate,
     slot: &SeqSlot,
@@ -884,11 +884,11 @@ pub fn synthesize(examples: &[Example], all_inputs: &[String]) -> Option<Synthes
     Some(SynthesizedRule { atoms, description })
 }
 
-/// How much worse than the best rule another may score and still count as a reading of the examples that could be
-/// meant: the cost of one token counted from the end instead of the start is 1, a literal letter is 6 to 8.
+/// How much worse than the best rule another may score and still be a plausible reading of the examples.
+/// A token counted from the end instead of the start costs 1, and a literal letter costs 6 to 8.
 const DOUBT_SLACK: u32 = 4;
 
-/// The most rival rules asked about each name.
+/// The most rival rules considered for each name.
 const MAX_RIVALS: usize = 6;
 
 /// `synthesize`, and which names the examples leave in doubt: `doubt[i]` is true for a name that is no example
@@ -928,12 +928,12 @@ pub fn synthesize_with_doubt(examples: &[Example], all_inputs: &[String]) -> Opt
     Some((best, doubt))
 }
 
-/// A rule's atoms with what they cost: the penalty (its own cost, plus a large one for each name it collapses onto
-/// another's or empties), the names it collapses, and how many atoms it has.
+/// A rule's atoms with their cost. The penalty is the rule's own cost plus a large one for each name it
+/// collapses onto another's or empties. It also records the names it collapses and the number of atoms.
 type Scored = (u32, usize, usize, Vec<Atom>);
 
-/// Every rule that holds for all the examples, best first (the first is the one `synthesize` picks: ties go to the
-/// one found first). `None` when there are no examples to infer from.
+/// Every rule that holds for all the examples, best first. The first is the one `synthesize` picks, and ties go
+/// to the rule found first. `None` when there are no examples to infer from.
 fn rank(examples: &[Example], all_inputs: &[String]) -> Option<Vec<Scored>> {
     let first = examples.first()?;
     if first.from.is_empty() || first.to.is_empty() {

@@ -1,6 +1,6 @@
 //! What the engine finds out about one file or folder, a part at a time (`glint_core::aware::probe`).
 //!
-//! Every field of [`Probed`] is an `Option`: `None` means "not known yet", and what isn't known is never shown.
+//! Every field of [`Probed`] is an `Option`. `None` means not known yet, and unknown values are never shown.
 //! [`Want`] names the parts to ask for; [`Part`] is one answer.
 
 use super::bits::Bits;
@@ -167,11 +167,11 @@ impl Probed {
         }
     }
 
-    /// Takes in one answer, and says whether it kept it. A count that isn't done (a walk reports as it goes, and
-    /// one that runs out of time ends that way) says only that the folder holds at least that much, so it is kept
-    /// only once it has counted more files, folders or bytes than the count before it. A folder counted again
-    /// shows its last count until the new one is done or has outgrown it, so a recount that runs out of time
-    /// short of the last count leaves that count shown, even if the folder has changed since.
+    /// Takes in one answer and returns whether it was kept. A count that isn't done, such as a walk still
+    /// reporting or one that ran out of time, only says the folder holds at least that much. It is kept only once
+    /// it exceeds the previous count in files, folders or bytes. A folder counted again shows its last count until
+    /// the new one is done or has outgrown it. A recount that runs out of time below the last count therefore
+    /// leaves the last count shown, even if the folder has changed since.
     pub fn take(&mut self, part: Part) -> bool {
         match part {
             Part::LockedBy(names) => self.locked_by = Some(names),
@@ -261,7 +261,7 @@ impl Want {
         }
     }
 
-    /// What this asks for that `asked` doesn't: what has been asked already isn't asked again.
+    /// What this asks for that `asked` doesn't, so nothing already asked for is asked again.
     #[must_use]
     pub fn without(self, asked: Want) -> Want {
         Want {

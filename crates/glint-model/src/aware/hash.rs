@@ -1,13 +1,13 @@
 //! A checksum copied from a download page, and whether a file matches it.
 //!
 //! The clipboard may hold the checksum a site gives for a download. [`copied_hash`] recognises one by its length,
-//! [`Sums`] holds what Glint worked out about a file, and [`verdict`] says whether the two agree.
-//! Pure: the file is read by `glint_core::checksums`.
+//! [`Sums`] holds the checksums computed for a file, and [`verdict`] says whether the two agree.
+//! Pure: `glint_core::checksums` reads the file.
 
 use super::bits::Bits;
 
-/// How big a file may be before Glint won't read it only because the pointer rests on it or it is selected:
-/// 512 MiB. Past this, reading it for a checksum takes seconds of the disk's time that nobody asked for.
+/// The largest file, 512 MiB, that Glint reads for a checksum only because the pointer rests on it or it is
+/// selected. Reading a larger file costs seconds of disk time that nobody asked for.
 pub const HASH_CAP: u64 = 512 * 1024 * 1024;
 
 /// A way of making a checksum.
@@ -57,8 +57,8 @@ pub struct CopiedHash {
 }
 
 impl CopiedHash {
-    /// The ways it could have been made, from its length: 32 characters is MD5, 40 SHA-1, 128 SHA-512, and 64
-    /// SHA-256 or BLAKE3 (a file that matches either is said to match it).
+    /// The algorithms that could have made it, from its length. 32 characters is MD5, 40 SHA-1, 128 SHA-512, and
+    /// 64 SHA-256 or BLAKE3. A file that matches either is reported as a match.
     #[must_use]
     pub fn candidates(&self) -> &'static [Algo] {
         match self.hex.len() {
@@ -70,7 +70,7 @@ impl CopiedHash {
         }
     }
 
-    /// The checksums of a file worth making to compare it with this one: none when no candidate can be made.
+    /// The checksums worth computing to compare a file with this one. None when no candidate can be made.
     #[must_use]
     pub fn sums_wanted(&self) -> SumsWant {
         self.candidates()

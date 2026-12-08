@@ -29,7 +29,7 @@ fn narrow(ch: char) -> Option<char> {
         .flatten()
 }
 
-/// Whether anything in `text` could need reading: a character these rules know. One pass, no allocation.
+/// Whether `text` contains any character these rules convert. One pass, no allocation.
 fn may_need(text: &str) -> bool {
     text.chars()
         .any(|ch| matches!(ch, '\u{3000}' | '“' | '”' | '》' | '《') || narrow(ch).is_some())
@@ -44,7 +44,8 @@ fn key_of(key: &str) -> Option<&'static str> {
     KEYS.iter().copied().find(|known| *known == folded)
 }
 
-/// A filter's value with the signs the syntax uses as ASCII; in a counted key's, digits and letters too.
+/// A filter's value with the syntax's signs converted to ASCII. For a numeric key, digits and letters are
+/// converted too.
 fn value_of(key: &str, value: &str) -> String {
     let counted = COUNTED.contains(&key);
     value
@@ -61,7 +62,8 @@ fn value_of(key: &str, value: &str) -> String {
         .collect()
 }
 
-/// One term (no spaces outside quotes): a filter with its key, colon and value read as ASCII, or the term as typed.
+/// One term, with no spaces outside quotes. A filter gets its key, colon and value converted to ASCII, and any
+/// other term is returned as typed.
 fn term_of(term: &str) -> Cow<'_, str> {
     let (not, rest) = match term.strip_prefix(['!', '！']) {
         Some(rest) => (true, rest),
@@ -168,7 +170,7 @@ pub fn label_names<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
                 let names: Vec<String> = value
                     .split(';')
                     .map(|name| match by_color(name, labels) {
-                        // A color's word is one word: the name needs no quotes.
+                        // A color is a single word, so the name needs no quotes.
                         Some(label) => {
                             changed = true;
                             label.to_string()

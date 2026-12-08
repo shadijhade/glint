@@ -1,13 +1,13 @@
 //! Sizes, dates, times and durations as people read them, in their own locale.
 //!
-//! Dates and times come from Windows' own formatting (`GetDateFormatEx` and `GetTimeFormatEx`) for the user's locale. Whole
-//! numbers are grouped here, with the separator and the grouping Windows gives the locale: they are drawn for every row
-//! of every frame, and asking Windows each time cost eight calls into it. The public functions use the user's locale.
-//! The `_in` functions take a locale name such as "en-US" (or `None` for the user's locale), so the tests do not depend
-//! on this PC's settings.
+//! Dates and times use Windows' own formatting (`GetDateFormatEx` and `GetTimeFormatEx`) for the user's locale.
+//! Whole numbers are grouped here with the separator and grouping Windows gives the locale, because they are drawn
+//! for every row of every frame and asking Windows each time cost eight calls. The public functions use the
+//! user's locale. The `_in` functions take a locale name such as "en-US", or `None` for the user's locale, so tests
+//! don't depend on this PC's settings.
 //!
-//! Dates are local time: "Today" and "Yesterday" are judged against the local midnight. Those two words go through the
-//! i18n catalog for the given `Language`, and so do [`plural`]'s counts.
+//! Dates are local time. "Today" and "Yesterday" are judged against local midnight. Those two words and
+//! [`plural`]'s counts come from the i18n catalog for the given `Language`.
 
 use crate::cut::Cut;
 use crate::num::{nearest_f64, saturating_u64};
@@ -30,7 +30,7 @@ use windows::core::PCWSTR;
 const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
 const DAY: i64 = 86_400_000;
 const MINUTE: i64 = 60_000;
-/// How many formatted dates the caches hold before they start over.
+/// How many formatted dates a cache holds before it is cleared.
 const MAX_CACHE_SIZE: usize = 4096;
 
 /// 1536 becomes "1.5 KB", and 12345678 becomes "12 MB". Plain bytes stay whole: "512 B".
@@ -40,15 +40,14 @@ pub fn format_size(bytes: u64) -> String {
     format_size_in(bytes, None)
 }
 
-// The cells of every visible row and tile ask for this on every frame, so it costs one allocation (the text) and no
-// call into Windows: the rounding is worked out on integers, and the digits are grouped from the locale's style, read
-// once.
+// Every visible row and tile calls this on every frame, so it makes one allocation (the text) and no call into
+// Windows. The rounding uses integers, and the digits are grouped using the locale's style, read once.
 fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     if bytes < 1024 {
         return format!("{bytes} B");
     }
-    // The size as a float would hold it (whole, and exact below 2^53). Its value in a unit is that over a power of two,
-    // which a float divides exactly, so integers give the same answers without rounding errors.
+    // The size as a float holds it, whole and exact below 2^53. Dividing by a power of two is exact in a float, so
+    // the integer arithmetic gives the same answers without rounding errors.
     let held = nearest_f64(bytes);
     // Only the largest sizes round up to 2^64, which a `u64` can't hold.
     let whole = u128::from(saturating_u64(held)) + u128::from(held >= nearest_f64(u64::MAX));
@@ -61,7 +60,7 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     let half = 1u128 << (shift - 1);
     let mut text = String::with_capacity(16);
     if whole < 10 << shift {
-        // The tenths closest to the exact value, the larger of two as close.
+        // The nearest tenth, taking the larger when two are equally near.
         let tenths = u64::try_from((whole * 10 + half) >> shift).unwrap_or(u64::MAX);
         let _ = write!(text, "{}.{}", tenths / 10, tenths % 10);
     } else {
@@ -101,10 +100,10 @@ fn ascii_digits(mut n: u64, buf: &mut [u8; 20]) -> &str {
     std::str::from_utf8(&buf[at..]).unwrap_or_default()
 }
 
-/// 1 becomes "1 item", 3 becomes "3 items", in the interface's language: a catalog translates the count's two
-/// texts, "{n} item" for one and "{n} items" for any other count (Chinese: "{n} 项" for both).
-/// `node scripts/i18n.mjs` lists the two for each noun written here as text, as in `plural(n, "file")`; where
-/// a catalog has neither, the English shows.
+/// 1 becomes "1 item" and 3 becomes "3 items", in the interface's language. A catalog translates the two
+/// texts, "{n} item" for one and "{n} items" for any other count (Chinese uses "{n} 项" for both).
+/// `node scripts/i18n.mjs` lists the two texts for each noun written as a literal, as in `plural(n, "file")`.
+/// Where a catalog has neither, the English text is used.
 #[must_use]
 pub fn plural(n: usize, word: &str) -> String {
     plural_in(n, word, None, crate::i18n::current())
@@ -114,7 +113,7 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
     let count = format_count_in(n, locale);
     let s = if n == 1 { "" } else { "s" };
     if language != Language::En {
-        // Arabic's two, few, many…: entries of the "other" text with the form as their context.
+        // Arabic's two, few and many forms are entries of the "other" text, with the form as context.
         if let Some(form) = crate::i18n::count_form(language, n)
             && let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s"))
         {
@@ -122,7 +121,7 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
         }
         let english = format!("{{n}} {word}{s}");
         let said = translate(language, &english);
-        // The catalog's own text, even where it reads as the English does ("{n} PDF").
+        // The catalog's text is used even where it equals the English, as in "{n} PDF".
         if !std::ptr::eq(said, english.as_str()) {
             return said.replace("{n}", &count);
         }
@@ -156,8 +155,8 @@ pub fn fixed(x: f64, digits: usize) -> String {
     format!("{x:.digits$}")
 }
 
-/// The shortest digits that read back as `x`, as JavaScript writes them: with an exponent from 1e21 up ("1e+21")
-/// and below 1e-6 ("5e-7"), and -0 as "0".
+/// The shortest digits that read back as `x`, formatted as JavaScript does. An exponent is used from 1e21 up
+/// ("1e+21") and below 1e-6 ("5e-7"), and -0 is "0".
 pub(crate) fn number_text(x: f64) -> String {
     let size = x.abs();
     if x == 0.0 {
@@ -193,9 +192,9 @@ fn format_date_in(ms: i64, now: Option<i64>, locale: Option<&str>, language: Lan
     }
 }
 
-/// The same label as `format_date(ms, None, language)`, for the caller that already knows the time (`now`, Unix
-/// milliseconds): a list reads the clock once a frame instead of once a row. The text is shared with the cache, so
-/// asking again for a date costs a hash lookup and a reference count, and no allocation.
+/// The same label as `format_date(ms, None, language)`, for a caller that already has the time (`now`, Unix
+/// milliseconds). A list reads the clock once a frame instead of once a row. The text is shared with the cache,
+/// so a repeated date costs a hash lookup and a reference count, with no allocation.
 #[must_use]
 pub fn format_date_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
     if ms == 0 {
@@ -209,13 +208,13 @@ fn empty_text() -> Arc<str> {
     EMPTY.get_or_init(|| Arc::from("")).clone()
 }
 
-/// The cached label of `ms`, made when it is not there. `now` decides which day is "Today".
+/// The cached label of `ms`, built if missing. `now` determines which day is "Today".
 fn cached_date(ms: i64, now: i64, locale: Option<&str>, language: Language) -> Arc<str> {
     with_cache(|cache| {
         let today = today_start_cached(cache, now);
-        // The label has no seconds, so every moment of a minute reads the same: a folder of files written a few
-        // milliseconds apart (a camera's burst, a build's output) makes one label a minute, not one a file. Midnight,
-        // where "Today" turns into "Yesterday", is always on a minute.
+        // The label has no seconds, so every moment of a minute reads the same. A folder of files written
+        // milliseconds apart, such as a camera burst or build output, makes one label per minute, not one per file.
+        // Midnight, where "Today" turns into "Yesterday", is always on a minute.
         let key = (ms.div_euclid(MINUTE), language);
         if let Some(hit) = cache.short_cur.get(&key) {
             return hit.clone();
@@ -268,8 +267,9 @@ fn format_full_date_in(ms: i64, locale: Option<&str>) -> String {
 }
 
 /// The day's start and the labels built for it.
-/// Uses 2-generation rotation (`*_cur` / `*_prev`) so overflow evicts the older half smoothly instead of
-/// dropping all 4,096 cached entries at once, and caches user-locale day + minute-of-day parts separately.
+///
+/// Two generations (`*_cur` and `*_prev`) rotate, so an overflow evicts the older half instead of all 4,096
+/// entries at once. The user-locale date and minute-of-day parts are cached separately.
 #[derive(Default)]
 struct DateCache {
     today_start: i64,
@@ -286,8 +286,8 @@ struct DateCache {
 }
 
 thread_local! {
-    /// Each thread keeps its own cache, so a row asking for its date takes no lock. The window's thread is the one
-    /// that draws dates by the hundred; the others ask now and then and fill a small cache of their own.
+    /// Each thread has its own cache, so a row asking for its date takes no lock. The window thread draws
+    /// hundreds of dates. Other threads ask rarely and fill a small cache.
     static DATE_CACHE: RefCell<DateCache> = RefCell::new(DateCache::default());
 }
 
@@ -295,8 +295,8 @@ fn with_cache<R>(f: impl FnOnce(&mut DateCache) -> R) -> R {
     DATE_CACHE.with(|cache| f(&mut cache.borrow_mut()))
 }
 
-/// The start of the local day that `now` falls in. The cache is kept for that day; when `now` leaves it,
-/// the short labels built for the old day are dropped, since "Today" has moved on.
+/// The start of the local day containing `now`. The cache belongs to that day. When `now` leaves it, the short
+/// labels built for the old day are dropped, because "Today" has moved on.
 fn today_start_cached(cache: &mut DateCache, now: i64) -> i64 {
     if now >= cache.today_start && now < cache.today_end {
         return cache.today_start;
@@ -424,9 +424,9 @@ impl LocaleName {
     }
 }
 
-/// Runs a Win32 call that writes text into a buffer: first into one on the stack, which holds any date, time or
-/// locale string in practice; only when that is too small, a call for the length and one to fill a buffer that
-/// size. Returns None when Windows writes nothing, so the caller can fall back.
+/// Runs a Win32 call that writes text into a buffer. It first uses a stack buffer, large enough for any date,
+/// time or locale string in practice. Only if that is too small does it call for the length and again to fill a
+/// buffer of that size. Returns `None` when Windows writes nothing, so the caller can fall back.
 fn read_wide(call: impl Fn(Option<&mut [u16]>) -> i32) -> Option<String> {
     let mut stack = [0u16; 128];
     if let Ok(written @ 1..) = usize::try_from(call(Some(&mut stack))) {
@@ -454,10 +454,10 @@ fn locale_string(name: &LocaleName, lctype: u32) -> Option<String> {
     })
 }
 
-/// Windows' digit grouping string ("3;2;0", as the locale gives it) in NUMBERFMT's own form: "32". The sizes of
-/// the groups from the right, with the 0 that ends the list left out; the last size goes on repeating. A list
-/// that starts with 0 is no grouping at all (Region settings' "123456789"), which is 0. An empty or broken
-/// string means groups of three, which is what nearly every locale uses.
+/// Converts Windows' digit grouping string ("3;2;0" as the locale gives it) to NUMBERFMT's form, "32". These are
+/// the group sizes from the right, without the terminating 0, and the last size repeats. A list that starts with
+/// 0 means no grouping (Region settings' "123456789"), giving 0. An empty or malformed string means groups of
+/// three, which nearly every locale uses.
 fn grouping_code(spec: &str) -> u32 {
     let mut code = 0u32;
     for (i, part) in spec.split(';').enumerate() {
@@ -470,8 +470,8 @@ fn grouping_code(spec: &str) -> u32 {
     if code == 0 { 3 } else { code }
 }
 
-/// How a locale groups the digits of whole numbers: the separator between groups, and the pre-parsed group sizes
-/// (nearest the end first).
+/// How a locale groups the digits of whole numbers: the separator and the parsed group sizes, nearest the end
+/// first.
 struct DigitGroups {
     separator: String,
     #[cfg(test)]
@@ -508,15 +508,15 @@ impl DigitGroups {
         DigitGroups::from_code(separator, grouping)
     }
 
-    /// The user's own, read once a run: a change to Windows' region settings shows from Glint's next start.
+    /// The user's grouping, read once per run. A change to the region settings shows from Glint's next start.
     fn user() -> &'static DigitGroups {
         static USER: OnceLock<DigitGroups> = OnceLock::new();
         USER.get_or_init(|| DigitGroups::read(None))
     }
 
-    /// Writes `digits` (plain ASCII digits) onto `out` with the separator between groups, as NUMBERFMT groups
-    /// them: the first size is the group nearest the end, each size after it the next group left, and the last
-    /// size repeats. A number no longer than the first group (any under 1,000, in every locale) is copied as is.
+    /// Writes `digits` (plain ASCII digits) onto `out` with the separator between groups, as NUMBERFMT does. The
+    /// first size is the group nearest the end, each later size the next group to the left, and the last size
+    /// repeats. A number no longer than the first group, which includes any under 1,000, is copied as is.
     fn push(&self, out: &mut String, digits: &str) {
         // Where separators go, counted from the start, the last one first.
         let mut cuts = [0usize; 40];
@@ -610,20 +610,20 @@ fn short_picture_of(name: &LocaleName) -> Vec<u16> {
     nul_terminated(&picture)
 }
 
-/// The user's own short-date picture, worked out once a run (like their digit grouping): it took a call into
-/// Windows and a pass over the picture for every date that was not cached, and a change to Region settings shows
-/// from Glint's next start.
+/// The user's short-date picture, computed once per run like the digit grouping. Computing it costs a Windows
+/// call and a pass over the picture for every uncached date. A change to the region settings shows from Glint's
+/// next start.
 fn user_short_picture() -> &'static [u16] {
     static USER: OnceLock<Vec<u16>> = OnceLock::new();
     USER.get_or_init(|| short_picture_of(&LocaleName::new(None)))
 }
 
-/// Turns a long-date picture ("dddd, MMMM d, yyyy") into the short one ("MMM d, yyyy"): the weekday (a run of
-/// three or more `d`) goes with the separator that belongs to it, and a full month name (`MMMM`) becomes `MMM`.
-/// Text in single quotes is literal and left alone.
+/// Turns a long-date picture ("dddd, MMMM d, yyyy") into the short one ("MMM d, yyyy"). The weekday, a run of
+/// three or more `d`, is removed with its separator, and a full month name (`MMMM`) becomes `MMM`.
+/// Text in single quotes is literal and unchanged.
 fn short_picture(long: &str) -> String {
     let mut chars: Vec<char> = long.chars().collect();
-    // A pattern letter stands for something; anything else (and quotes) is a separator or literal text.
+    // A pattern letter is a date field. Anything else, including quotes, is a separator or literal text.
     let is_separator = |c: char| !c.is_alphabetic() && c != '\'';
     // Weekday: find the first run of d's outside quotes that is three or longer.
     let mut in_quote = false;
@@ -937,8 +937,8 @@ mod tests {
         assert_eq!(grouped(3, "0"), "0");
     }
 
-    /// What Windows' `GetNumberFormatEx` makes of `digits` with the locale's separator and grouping, as Glint asked
-    /// it until the grouping was done here: what `DigitGroups::push` is checked against.
+    /// The result of Windows' `GetNumberFormatEx` for `digits` with the locale's separator and grouping, which is
+    /// how Glint formatted numbers before grouping moved here. `DigitGroups::push` is checked against it.
     fn windows_grouped(digits: &str, locale: Option<&str>) -> String {
         use windows::Win32::Globalization::{GetNumberFormatEx, NUMBERFMTW};
         use windows::core::PWSTR;
@@ -994,8 +994,8 @@ mod tests {
         }
     }
 
-    /// What a size costs to write, as every visible row and tile asks for one on every frame, against the way it
-    /// was written before (rounded as text, and the locale read and the digits grouped by Windows on every call).
+    /// Cost of formatting a size, which every visible row and tile does on every frame, compared with the
+    /// earlier implementation (rounding as text, reading the locale and grouping digits by Windows on every call).
     /// Run with --ignored --nocapture, in release.
     #[test]
     #[ignore = "a timing measurement: run it with --ignored in release"]
@@ -1065,8 +1065,8 @@ mod tests {
         ALLOCATIONS.with(Cell::get)
     }
 
-    /// What the dates of one visible row cost, as the list asks on every frame: the short date for the cell and
-    /// the full one for its tooltip (before, both were made for every row; now only the short one is).
+    /// Cost of the dates of one visible row on every frame, a short date for the cell and a full one for its
+    /// tooltip. Before, both were built for every row. Now only the short one is.
     /// Run with --ignored --nocapture, in release.
     #[test]
     #[ignore = "a timing measurement: run it with --ignored in release"]

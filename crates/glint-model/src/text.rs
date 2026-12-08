@@ -1,17 +1,16 @@
-//! Find and replace in text: the search's regular expression (`to_reg_exp`), Replace All in a file's text
-//! (`replace_text`), and the split of a match line into plain and hit parts for the results list
-//! (`segments`).
+//! Find and replace in text. `to_reg_exp` builds the search's regular expression, `replace_text` does Replace All
+//! in a file's text, and `segments` splits a match line into plain and hit parts for the results list.
 //!
-//! Byte offsets: rg reports where each hit sits as UTF-8 byte offsets, so `segments` works on bytes. The text it
-//! returns is split on char boundaries, so the UI can use it directly.
+//! rg reports hits as UTF-8 byte offsets, so `segments` works on bytes. The text it returns is split on char
+//! boundaries, so the UI can use it directly.
 
 use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
 use crate::store::SearchOptions;
 
-/// Whether `c` is white space, as [`char::is_whitespace`] says, except that the byte order mark (U+FEFF) is and the
-/// next line character (U+0085) isn't.
+/// Whether `c` is white space as [`char::is_whitespace`] defines it, except that the byte order mark (U+FEFF)
+/// counts and the next line character (U+0085) doesn't.
 #[must_use]
 pub fn is_space(c: char) -> bool {
     c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace())
@@ -28,8 +27,8 @@ pub fn is_line_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-// RgMatch has only the fields segments() reads. Offsets are usize: whoever builds it from rg's JSON must convert the
-// numbers without `as` truncation, and reject values that do not fit.
+// RgMatch has only the fields `segments()` reads. Offsets are `usize`, so a caller building it from rg's JSON
+// must convert the numbers without `as` truncation and reject values that do not fit.
 
 /// One hit inside a match line: the byte range rg reported for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +83,7 @@ const JS_DOT: &str = "[^\\n\\r\\u{2028}\\u{2029}]";
 fn js_dot(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len() + 16);
     let mut chars = pattern.chars();
-    // How many character classes are open: a `.` counts only outside every class.
+    // Number of open character classes. A `.` is rewritten only outside every class.
     let mut depth = 0usize;
     while let Some(c) = chars.next() {
         match c {
@@ -137,7 +136,7 @@ pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::
     // Over several lines, ^ and $ still mean a line's start and end, as they do in rg.
     let multi_line = query.contains('\n');
     let mut source = if options.matching.regex {
-        // The regex crate's `.` skips only `\n`, so a single-line pattern gets JavaScript's exclusions.
+        // The regex crate's `.` excludes only `\n`, so a single-line pattern gets JavaScript's exclusions.
         if multi_line { query.to_string() } else { js_dot(query) }
     } else {
         // A multi-line literal also matches CRLF files, as rg does.
@@ -181,7 +180,7 @@ pub fn replace_text(
     if query.contains('\n') {
         return Ok(replace(content));
     }
-    // Same split as JS's content.split(/(\r?\n)/): every line is replaced, separators are kept as they are.
+    // Same split as JS's `content.split(/(\r?\n)/)`. Every line is replaced and separators are kept.
     let mut out = String::with_capacity(content.len());
     let mut rest = content;
     while let Some(nl) = rest.find('\n') {
@@ -212,8 +211,8 @@ fn replace_all_expanded(pattern: &Regex, text: &str, template: &str) -> String {
     out
 }
 
-/// JS's replacement-string rules (GetSubstitution): `$$`, `$&`, `` $` ``, `$'`, `$n` and `$nn` for groups,
-/// `$<name>` for named groups. Anything else after a `$` stays as written.
+/// JS's replacement-string rules (`GetSubstitution`): `$$`, `$&`, `` $` ``, `$'`, `$n` and `$nn` for groups, and
+/// `$<name>` for named groups. Anything else after a `$` is kept as written.
 fn expand_js_template(template: &str, input: &str, caps: &regex::Captures<'_>, pattern: &Regex) -> String {
     let Some(whole) = caps.get(0) else { return String::new() };
     let groups = caps.len().saturating_sub(1);

@@ -1,9 +1,9 @@
-//! JSON (and YAML and TOML, once converted to the same values) as a tree for the preview: the values,
-//! their rows a page at a time, jq paths, and one-line previews.
+//! JSON, and YAML and TOML once converted to the same values, as a tree for the preview. Provides the values,
+//! their rows a page at a time, jq paths and one-line previews.
 //!
-//! A small parser of its own keeps numbers as they are written (`123456789012345678901234567890`, `1.50`, `1e400`),
-//! which `serde_json` without `arbitrary_precision` would round. It never panics and refuses nesting deeper than
-//! [`MAX_DEPTH`].
+//! The module has its own parser so numbers stay as written (`123456789012345678901234567890`, `1.50`,
+//! `1e400`), which `serde_json` without `arbitrary_precision` would round. It never panics and rejects nesting
+//! deeper than [`MAX_DEPTH`].
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
@@ -11,7 +11,7 @@ use std::hash::BuildHasher;
 
 use crate::format::number_text;
 
-/// How deep the parser follows arrays and objects before giving up with an error (not a crash).
+/// How deep the parser follows arrays and objects before it fails with an error instead of crashing.
 pub const MAX_DEPTH: usize = 512;
 
 /// A number as written, where a JavaScript number would change it: a big integer, 1.50, 1e400.
@@ -48,10 +48,10 @@ pub enum JsonValue {
     Object(Vec<(String, JsonValue)>),
 }
 
-/// Why a document did not parse, and where (a byte offset).
+/// Why a document did not parse, and the byte offset where it failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseError {
-    /// What was wrong, in plain words.
+    /// What was wrong, as a message for the user.
     pub message: String,
     /// Byte offset into the text where it went wrong.
     pub offset: usize,
