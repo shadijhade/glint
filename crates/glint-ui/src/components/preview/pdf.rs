@@ -369,9 +369,12 @@ impl Session {
         let (requests, wanted) = async_channel::unbounded();
         let (reply, replies) = async_channel::unbounded();
         // If the thread can't start, `replies` closes unanswered: the view says the PDF can't be read.
-        let _ = std::thread::Builder::new().name("glint-pdf".into()).spawn(move || {
+        let started = std::thread::Builder::new().name("glint-pdf".into()).spawn(move || {
             work(engine.as_ref(), &path, password.as_deref(), &wanted, &reply);
         });
+        if let Err(error) = started {
+            glint_core::crash::note(format_args!("couldn't start the PDF reader's thread: {error}"));
+        }
         (Session { requests }, replies)
     }
 

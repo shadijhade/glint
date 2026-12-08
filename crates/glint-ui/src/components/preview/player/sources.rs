@@ -7,9 +7,9 @@
 use super::engine::{Kind, Opened};
 use super::mf;
 use super::scrub::{Frames, frames_of};
+use crate::components::preview::on_core::{self, TaskError};
 use crate::components::preview::picture::sniff;
 use crate::components::preview::sources::{Ask, Fut, sources};
-use crate::core_bridge;
 use gpui_kit::{App, Global, Image, RenderImage};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -46,10 +46,16 @@ fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> F
         .spawn(move || {
             let _ = answer.send_blocking(work());
         });
-    Box::pin(async move {
-        started.ok()?;
-        heard.recv().await.ok()
-    })
+    if let Err(error) = started {
+        return Box::pin(std::future::ready(noted("start a thread for the player", &error)));
+    }
+    Box::pin(async move { heard.recv().await.ok() })
+}
+
+/// Logs why the player's `work` gave nothing, and gives nothing.
+fn noted<T>(work: &str, error: &dyn std::fmt::Display) -> Option<T> {
+    glint_core::crash::note(format_args!("couldn't {work}: {error}"));
+    None
 }
 
 impl PlayerSources {
@@ -65,26 +71,37 @@ impl PlayerSources {
             open: Rc::new(mf::open),
             peaks: Rc::new(|path| {
                 let path = path.to_path_buf();
-                let running = off_thread(move || super::wave::peaks_of(&path).ok());
+                let running = off_thread(move || match super::wave::peaks_of(&path) {
+                    Ok(bars) => Some(bars),
+                    Err(why) => noted("read a recording's waveform", &why),
+                });
                 Box::pin(async move { running.await.flatten() })
             }),
             cover: Rc::new(move |path| {
-                let running = core_bridge::run(glint_core::media::media_details(path.to_path_buf()));
+                let running = on_core::try_run::<_, _, TaskError>(glint_core::media::media_details(path.to_path_buf()));
                 let renderer = renderer.clone();
                 Box::pin(async move {
-                    let cover = running.await.ok()?.ok()??.cover?;
+                    let details = match running.await {
+                        Ok(details) => details?,
+                        Err(error) => return noted("read a song's cover", &error),
+                    };
+                    let cover = details.cover?;
                     off_thread(move || decode_cover(cover, renderer)).await.flatten()
                 })
             }),
             extract,
             frames: Rc::new(|path, width| {
-                let running = core_bridge::run(glint_core::scrub::video_frames(
+                let running = on_core::run(glint_core::scrub::video_frames(
                     path.to_path_buf(),
                     u32::try_from(super::scrub::COUNT).unwrap_or(u32::MAX),
                     width,
                 ));
                 Box::pin(async move {
-                    let video = running.await.ok()?.ok()?;
+                    let video = match running.await {
+                        Ok(Ok(video)) => video,
+                        Ok(Err(error)) => return noted("read a video's frames", &error),
+                        Err(error) => return noted("read a video's frames", &error),
+                    };
                     off_thread(move || frames_of(video)).await.flatten().map(Arc::new)
                 })
             }),
@@ -115,5 +132,8 @@ pub fn player_sources(cx: &mut App) -> PlayerSources {
 /// A song's cover (a JPEG, a PNG… as the file holds it) as a picture; `None` for anything else.
 fn decode_cover(bytes: Vec<u8>, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
     let format = sniff(&bytes, "")?;
-    Image::from_bytes(format, bytes).to_image_data(renderer).ok()
+    match Image::from_bytes(format, bytes).to_image_data(renderer) {
+        Ok(image) => Some(image),
+        Err(error) => noted("decode a song's cover", &error),
+    }
 }

@@ -15,6 +15,7 @@
 //! Space, and a space typed in a comment is a space). Escape and Ctrl+Enter are taken in the capture phase, so
 //! neither reaches Quick Look.
 
+use super::on_core::{self, TaskError};
 use crate::components::row_facts;
 use crate::dialogs::tags::{self, TagsChanged, set_marks, shared_tags, tag_color};
 use crate::keep::Keep;
@@ -58,12 +59,17 @@ pub fn init_home(cx: &mut App, source: HomeSource) {
 fn core_home() -> HomeSource {
     Rc::new(|path| {
         let path = path.to_string();
-        let running = core_bridge::run(async move {
-            glint_core::host::async_runtime::spawn_blocking(move || glint_core::marks::home_of(&path))
-                .await
-                .ok()
+        let running = on_core::try_run::<_, _, TaskError>(async move {
+            glint_core::host::async_runtime::spawn_blocking(move || glint_core::marks::home_of(&path)).await
         });
-        Box::pin(async move { running.await.ok().flatten() })
+        Box::pin(async move {
+            running
+                .await
+                .inspect_err(|error| {
+                    glint_core::crash::note(format_args!("couldn't tell where marks are kept: {error}"));
+                })
+                .ok()
+        })
     })
 }
 
@@ -205,10 +211,13 @@ impl MarksBlock {
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::run(call).await.and_then(|inner| inner);
             this.update_in(cx, |this, window, cx| {
-                if let Ok(list) = result {
-                    for (path, marks) in missing.iter().zip(list) {
-                        this.known.insert(path.to_lowercase(), marks);
+                match result {
+                    Ok(list) => {
+                        for (path, marks) in missing.iter().zip(list) {
+                            this.known.insert(path.to_lowercase(), marks);
+                        }
                     }
+                    Err(reason) => glint_core::crash::note(format_args!("couldn't read the marks: {reason}")),
                 }
                 this.settled(window, cx);
             })

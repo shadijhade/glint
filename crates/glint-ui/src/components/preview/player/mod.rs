@@ -451,13 +451,14 @@ impl PlayerView {
                     retire(old.image);
                 }
             }
-            Event::Failed(why) => self.failed(why, window, cx),
+            Event::Failed(why) => self.failed(&why, window, cx),
         }
     }
 
     /// Windows can't play it: a local video gets the card that makes a copy that it can (once); anything else
     /// says so.
-    fn failed(&mut self, _why: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn failed(&mut self, why: &str, window: &mut Window, cx: &mut Context<Self>) {
+        glint_core::crash::note(format_args!("Windows couldn't play a file: {why}"));
         self.engine = None;
         self.pause_state();
         self.retire_frame();

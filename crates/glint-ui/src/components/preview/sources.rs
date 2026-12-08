@@ -239,7 +239,13 @@ impl Sources {
                 Box::pin(async move {
                     match running.await {
                         Ok(Err(error)) => Some(error),
-                        _ => None,
+                        Ok(Ok(_)) => None,
+                        Err(error) => {
+                            glint_core::crash::note(format_args!(
+                                "couldn't ask why a file in an archive can't be read: {error}"
+                            ));
+                            None
+                        }
                     }
                 })
             }),
@@ -325,9 +331,12 @@ fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, ArchiveError>> {
 
 /// A photo's, video's or song's details.
 fn read_media(path: &Path) -> Fut<Option<Media>> {
-    let running = on_core::run(glint_core::media::media_details(path.to_path_buf()));
+    let running = on_core::try_run::<_, _, TaskError>(glint_core::media::media_details(path.to_path_buf()));
     Box::pin(async move {
-        let details = running.await.ok()?.ok()??;
+        let details = running.await.unwrap_or_else(|error| {
+            glint_core::crash::note(format_args!("couldn't read a file's details: {error}"));
+            None
+        })?;
         Some(Media {
             rows: details.rows,
             place: details.place,
@@ -341,7 +350,9 @@ fn reveal_in_file_explorer(path: &Path) {
     select.push(path);
     // Explorer is a separate process; starting it waits for nothing, but still not on the UI thread.
     glint_core::named_thread("glint-reveal", move || {
-        let _ = std::process::Command::new("explorer.exe").arg(select).spawn();
+        if let Err(error) = std::process::Command::new("explorer.exe").arg(select).spawn() {
+            glint_core::crash::note(format_args!("couldn't start File Explorer: {error}"));
+        }
     });
 }
 
