@@ -17,11 +17,15 @@
 //! - The repository root as the base of links that start with `/`: the drive's root is used.
 
 use super::hex::HexPreview;
-use super::text::{TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, waiting};
+use super::on_core;
+use super::text::{
+    TextError, TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, typed_source,
+    waiting,
+};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
-use crate::{actions, core_bridge, t, theme};
+use crate::{actions, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut;
 use glint_model::markdown::safe_href;
@@ -312,7 +316,7 @@ fn image_source(folder: String, root: String) -> impl Fn(&SharedUri) -> ImageSou
 /// What the previewer is showing.
 enum Load {
     Waiting,
-    Failed(SharedString),
+    Failed(TextError),
     /// Not text: its bytes.
     Binary(Entity<HexPreview>),
     /// "This file is empty."
@@ -331,7 +335,7 @@ struct Shown {
 /// Markdown rendered with the kit's `TextView`.
 pub struct MarkdownPreview {
     path: String,
-    source: TextSource,
+    source: TextSource<TextError>,
     load: Load,
     started: Instant,
     generation: u64,
@@ -345,11 +349,16 @@ impl MarkdownPreview {
         Self::with_source(path, core_text_source(), window, cx)
     }
 
-    /// [`MarkdownPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: TextSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// [`MarkdownPreview::new`] reading through `source` (tests pass fakes, the README card what it read).
+    pub fn with_source<E: Into<TextError> + Send + 'static>(
+        path: String,
+        source: TextSource<E>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut this = Self {
             path,
-            source,
+            source: typed_source(source),
             load: Load::Waiting,
             started: Instant::now(),
             generation: 0,
@@ -389,7 +398,7 @@ impl MarkdownPreview {
         self.started = Instant::now();
         let read = (self.source)(self.path.clone(), None);
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = on_core::try_run(read).await;
             this.update_in(cx, |this, window, cx| {
                 if this.generation == generation {
                     this.arrived(result, window, cx);
@@ -401,9 +410,9 @@ impl MarkdownPreview {
         cx.notify();
     }
 
-    fn arrived(&mut self, result: Result<TextRead, String>, window: &mut Window, cx: &mut Context<Self>) {
+    fn arrived(&mut self, result: Result<TextRead, TextError>, window: &mut Window, cx: &mut Context<Self>) {
         self.load = match result {
-            Err(reason) => Load::Failed(reason.into()),
+            Err(error) => Load::Failed(error),
             Ok(read) if read.binary => {
                 let path = self.path.clone();
                 Load::Binary(cx.new(|cx| HexPreview::new(path, window, cx)))
@@ -466,7 +475,7 @@ impl Render for MarkdownPreview {
         let t = theme::tokens(cx).clone();
         let body = match &self.load {
             Load::Waiting => waiting(self.started, None, cx),
-            Load::Failed(reason) => big_icon(&self.path, Some(reason.clone()), cx),
+            Load::Failed(error) => big_icon(&self.path, Some(error.to_string().into()), cx),
             Load::Binary(hex) => hex.clone().into_any_element(),
             Load::Empty => note_centered("markdown-empty", t!("This file is empty."), cx),
             Load::Shown(shown) => {
@@ -525,7 +534,7 @@ mod tests {
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::time::Duration;
 
-    fn fake(read: TextRead) -> TextSource {
+    fn fake(read: TextRead) -> TextSource<glint_core::fsx::Error> {
         Arc::new(move |_, _| {
             let answer = Ok(TextRead {
                 text: read.text.clone(),
@@ -538,7 +547,11 @@ mod tests {
         })
     }
 
-    fn open(cx: &mut TestAppContext, path: &str, source: TextSource) -> (Entity<MarkdownPreview>, VisualTestContext) {
+    fn open(
+        cx: &mut TestAppContext,
+        path: &str,
+        source: TextSource<glint_core::fsx::Error>,
+    ) -> (Entity<MarkdownPreview>, VisualTestContext) {
         cx.update(testing::init);
         let path = path.to_string();
         let (visual, view) = testing::open_window(cx, move |window, cx| {
@@ -772,8 +785,13 @@ mod tests {
         });
         assert!(has(&mut visual, "This file is empty."));
 
-        let failing: TextSource =
-            Arc::new(|_, _| Box::pin(async { Err("The system cannot find the file specified.".to_string()) }));
+        let failing: TextSource<glint_core::fsx::Error> = Arc::new(|_, _| {
+            let gone = std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "The system cannot find the file specified.",
+            );
+            Box::pin(async { Err(gone.into()) })
+        });
         let (view, mut visual) = open(cx, "C:\\docs\\gone.md", failing);
         settle(&mut visual, |cx| {
             view.read_with(cx, |v, _| matches!(v.load, Load::Failed(_)))

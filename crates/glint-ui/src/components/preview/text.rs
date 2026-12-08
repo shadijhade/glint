@@ -19,6 +19,7 @@
 
 use super::hex::HexPreview;
 use super::more::{self, OpenMore};
+use super::on_core::{self, TaskError};
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, Fut};
 use crate::keep::Keep;
@@ -276,19 +277,40 @@ pub(super) fn big_icon(path: &str, note: Option<SharedString>, cx: &App) -> AnyE
         .into_any_element()
 }
 
-/// A read of a file's start as text: the path and the encoding to read it as (None: as detected).
-pub type TextSource =
-    Arc<dyn Fn(String, Option<String>) -> Pin<Box<dyn Future<Output = Result<TextRead, String>> + Send>> + Send + Sync>;
+/// A read of a file's start as text: the path and the encoding to read it as (None: as detected). `E` is why a read
+/// failed: glint-core's error, or words (the README card's sources).
+pub type TextSource<E = String> =
+    Arc<dyn Fn(String, Option<String>) -> Pin<Box<dyn Future<Output = Result<TextRead, E>> + Send>> + Send + Sync>;
+
+/// Why a file's text couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum TextError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Read(#[from] glint_core::fsx::Error),
+    /// A source that says why in words.
+    #[error("{0}")]
+    Told(String),
+}
+
+impl From<String> for TextError {
+    fn from(reason: String) -> Self {
+        TextError::Told(reason)
+    }
+}
+
+/// `source` with its failures as [`TextError`]s.
+pub(super) fn typed_source<E: Into<TextError> + Send + 'static>(source: TextSource<E>) -> TextSource<TextError> {
+    Arc::new(move |path, encoding| {
+        let read = source(path, encoding);
+        Box::pin(async move { read.await.map_err(Into::into) })
+    })
+}
 
 /// glint-core's `read_text_preview`, as a [`TextSource`] (the first [`TEXT_BYTES`] of the file).
-pub fn core_text_source() -> TextSource {
-    Arc::new(|path, encoding| {
-        Box::pin(async move {
-            glint_core::fsx::read_text_preview(path, TEXT_BYTES, encoding)
-                .await
-                .map_err(|e| e.to_string())
-        })
-    })
+pub fn core_text_source() -> TextSource<glint_core::fsx::Error> {
+    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, TEXT_BYTES, encoding)))
 }
 
 /// A conversion to UTF-8: the files and the encoding to read them as (None: as detected). The app uses core's;
@@ -424,7 +446,7 @@ enum Load {
     /// Still reading.
     Waiting,
     /// The read failed, with why.
-    Failed(SharedString),
+    Failed(TextError),
     /// Not text: its bytes (Windows' previewer for it is the frame's to offer).
     Binary(Entity<HexPreview>),
     /// "This file is empty."
@@ -451,7 +473,7 @@ struct Shown {
 /// Text and code, highlighted with the kit's Editor (read-only).
 pub struct TextPreview {
     path: String,
-    source: TextSource,
+    source: TextSource<TextError>,
     state: Load,
     started: Instant,
     /// The encoding picked from the menu (None: as detected).
@@ -478,12 +500,17 @@ impl TextPreview {
     }
 
     /// [`TextPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: TextSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source<E: Into<TextError> + Send + 'static>(
+        path: String,
+        source: TextSource<E>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let settings = cx.observe_global_in::<state::UiState>(window, TextPreview::apply_settings);
         let spot = cx.observe_global::<super::Spot>(TextPreview::show_spot);
         let mut this = Self {
             path,
-            source,
+            source: typed_source(source),
             state: Load::Waiting,
             started: Instant::now(),
             encoding: None,
@@ -604,8 +631,7 @@ impl TextPreview {
         self.started = Instant::now();
         let read = (self.source)(self.path.clone(), self.encoding.clone());
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            // Two layers: the core task may panic (outer Err), the file may not read (inner Err).
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = on_core::try_run(read).await;
             this.update_in(cx, |this, window, cx| {
                 if this.generation == generation {
                     this.arrived(result, window, cx);
@@ -618,9 +644,9 @@ impl TextPreview {
     }
 
     /// The read has an answer.
-    fn arrived(&mut self, result: Result<TextRead, String>, window: &mut Window, cx: &mut Context<Self>) {
+    fn arrived(&mut self, result: Result<TextRead, TextError>, window: &mut Window, cx: &mut Context<Self>) {
         self.state = match result {
-            Err(reason) => Load::Failed(reason.into()),
+            Err(error) => Load::Failed(error),
             Ok(read) if read.binary => {
                 let path = self.path.clone();
                 Load::Binary(cx.new(|cx| HexPreview::new(path, window, cx)))
@@ -833,7 +859,7 @@ impl Render for TextPreview {
         let root = col().id("text-preview").size_full().min_h_0();
         let body = match &self.state {
             Load::Waiting => waiting(self.started, None, cx),
-            Load::Failed(reason) => big_icon(&self.path, Some(reason.clone()), cx),
+            Load::Failed(error) => big_icon(&self.path, Some(error.to_string().into()), cx),
             Load::Binary(hex) => hex.clone().into_any_element(),
             Load::Empty => note_centered("text-empty", t!("This file is empty."), cx),
             Load::Shown(shown) => {

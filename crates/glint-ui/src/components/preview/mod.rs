@@ -47,6 +47,7 @@ pub mod details;
 pub mod frame;
 pub mod marks;
 pub mod more;
+pub mod on_core;
 pub mod pane;
 pub mod pdf;
 pub mod picture;

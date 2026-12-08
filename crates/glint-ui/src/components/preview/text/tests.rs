@@ -8,11 +8,16 @@ use std::sync::Mutex;
 /// What a fake source was asked: the path and the encoding.
 type Asked = Arc<Mutex<Vec<(String, Option<String>)>>>;
 
-/// A source answering with `answer`, remembering what it was asked.
-fn fake(answer: Result<TextRead, String>) -> (TextSource, Asked) {
+/// The error a read of a file this account may not open gives.
+fn denied() -> glint_core::fsx::Error {
+    std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (os error 5)").into()
+}
+
+/// A source answering with `answer` (a failure made afresh for each read), remembering what it was asked.
+fn fake(answer: Result<TextRead, fn() -> glint_core::fsx::Error>) -> (TextSource<glint_core::fsx::Error>, Asked) {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let log = asked.clone();
-    let source: TextSource = Arc::new(move |path, encoding| {
+    let source: TextSource<glint_core::fsx::Error> = Arc::new(move |path, encoding| {
         if let Ok(mut log) = log.lock() {
             log.push((path, encoding));
         }
@@ -24,7 +29,7 @@ fn fake(answer: Result<TextRead, String>) -> (TextSource, Asked) {
                 encoding: read.encoding.clone(),
                 guessed: read.guessed,
             }),
-            Err(reason) => Err(reason.clone()),
+            Err(failure) => Err(failure()),
         };
         Box::pin(async move { answer })
     });
@@ -32,7 +37,11 @@ fn fake(answer: Result<TextRead, String>) -> (TextSource, Asked) {
 }
 
 /// Opens a previewer for `path` reading through `source`, in a window of its own.
-fn preview(cx: &mut TestAppContext, path: &str, source: TextSource) -> (Entity<TextPreview>, VisualTestContext) {
+fn preview(
+    cx: &mut TestAppContext,
+    path: &str,
+    source: TextSource<glint_core::fsx::Error>,
+) -> (Entity<TextPreview>, VisualTestContext) {
     cx.update(testing::init);
     let path = path.to_string();
     let (visual, view) = testing::open_window(cx, move |window, cx| {
@@ -246,7 +255,7 @@ fn a_failed_read_a_binary_file_and_an_empty_one_each_say_what_they_are(cx: &mut 
     let _guard = testing::lock();
     testing::set_rtl(false);
     // Failed: the kind's icon and why.
-    let (source, _) = fake(Err("Access is denied. (os error 5)".into()));
+    let (source, _) = fake(Err(denied));
     let (view, mut visual) = preview(cx, "C:\\locked\\a.txt", source);
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.state, Load::Failed(_)))
