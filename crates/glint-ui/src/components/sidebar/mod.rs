@@ -21,38 +21,28 @@ pub mod workspaces;
 
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
-use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags;
-use crate::explorer::{Explorer, NavOptions, explorer};
+use crate::explorer::{Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;
-use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::state::UiState;
-use crate::{drops, persistence, state, t, theme};
+use crate::{persistence, state, t, theme};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
-use glint_model::format::{format_size, plural};
 use glint_model::marks::Label as MarkLabel;
-use glint_model::paths::{RECYCLE_BIN, THIS_PC};
 use glint_model::store::{RemoteConnection, SavedSearch};
-use rows::{
-    Glyph, Inputs, Label, LabelRow, Line, Place, Row, build_rows, count_key, is_label, lines as lay_out, reads_files,
-    shown_labels, shown_tags,
-};
-/// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
-pub(crate) use rows::{label_search, tag_search};
+use rows::{Inputs, Label, LabelRow, Line, Row, build_rows, is_label, lines as lay_out, shown_labels, shown_tags};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
-use std::future::Future;
-use std::path::Path;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use tag_dialogs::{open_rename_tag, open_take_off_tag};
 use theme::{KindTone, Tokens};
 
+/// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
+#[cfg(test)]
+pub(crate) use rows::{label_search, tag_search};
 pub use sources::Sources;
-pub use tree::{SubfolderSource, Tree, core_subfolders, reveal_chain};
+pub use tree::{Tree, reveal_chain};
 
 /// Rows the list draws beyond the visible ones, so scrolling doesn't show blanks.
 const OVERDRAW: Pixels = px(300.);

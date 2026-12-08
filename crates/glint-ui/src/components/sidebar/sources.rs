@@ -1,6 +1,11 @@
 //! Where the sidebar reads what is not in the explorer or the saved state: glint-core in the app, fakes in tests.
 
-use super::*;
+use super::rows::tag_search;
+use super::tree::{SubfolderSource, core_subfolders};
+use crate::core_bridge;
+use crate::dialogs::action_run::CoreError;
+use std::pin::Pin;
+use std::sync::Arc;
 
 /// How many items a saved search finds now, as text ("1,000+"), from instant search: the query and the folders
 /// searched. `None` where the index cannot say.

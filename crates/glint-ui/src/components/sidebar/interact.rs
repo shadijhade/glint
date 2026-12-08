@@ -1,6 +1,16 @@
 //! What the sidebar does for a row: activate it, its menus, ejecting a drive, and files dropped on it.
 
-use super::*;
+use super::rows::{Line, Row, label_search, tag_search};
+use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
+use super::{Sidebar, SidebarEvent, SidebarRequest, drop, row_name};
+use crate::components::tab_strip::menu as tab_menu;
+use crate::explorer::{Explorer, NavOptions};
+use crate::kit::prelude::*;
+use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::{core_bridge, drops, persistence, t};
+use glint_model::paths::RECYCLE_BIN;
+use glint_model::store::SavedSearch;
+use std::path::Path;
 
 impl Sidebar {
     /// What a click, Enter or Space on a row does.

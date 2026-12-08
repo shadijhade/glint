@@ -3,10 +3,12 @@
 
 use super::tree::{Subfolder, key_of};
 use super::*;
+use crate::dialogs::action_run::CoreError;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, init_with};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
+use glint_model::paths::THIS_PC;
 use glint_model::store::RemoteConnection;
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};

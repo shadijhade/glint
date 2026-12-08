@@ -5,9 +5,12 @@
 //! that already show a wanted folder ([`Explorer::apply_workspace`]). The Workspaces button at the top of the sidebar
 //! and Ctrl+K call the functions here.
 
-use super::*;
+use super::Sidebar;
 use crate::components::menus::{Entry, Node};
 use crate::components::tab_strip::menu as tab_menu;
+use crate::explorer::explorer;
+use crate::kit::prelude::*;
+use crate::{persistence, state, t, theme};
 use glint_model::store::Workspace;
 use std::rc::Rc;
 

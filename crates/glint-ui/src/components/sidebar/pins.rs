@@ -5,7 +5,9 @@
 //!
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
 
-use super::*;
+use super::rows;
+use crate::kit::prelude::*;
+use crate::{persistence, t, theme};
 
 /// "Rename in sidebar…": asks what the pinned place `path` is called in the sidebar. Nothing, or the place's own
 /// name, gives it back its own.

@@ -1,6 +1,10 @@
 //! The reads the sidebar starts on core's runtime: a folder's subfolders, the saved searches' counts and the tags.
 
-use super::*;
+use super::Sidebar;
+use super::rows::{count_key, reads_files};
+use crate::kit::prelude::*;
+use crate::{core_bridge, persistence, state};
+use glint_model::paths::THIS_PC;
 
 impl Sidebar {
     /// Reads (again) the folders in `path`, on core's runtime (`load`).

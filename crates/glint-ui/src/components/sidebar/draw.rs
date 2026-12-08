@@ -1,6 +1,13 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
-use super::*;
+use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row};
+use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, ring};
+use crate::dialogs::tags;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::{format_size, plural};
+use glint_model::paths::THIS_PC;
+use theme::Tokens;
 
 impl Sidebar {
     /// One line of the list: a row across the rail, two tiles, the labels' dots or the tags' chips.

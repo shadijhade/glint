@@ -1,6 +1,9 @@
 //! The two dialogs a tag's menu opens: renaming it everywhere, and taking it off every file.
 
-use super::*;
+use crate::dialogs::tags;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::plural;
 
 /// *Rename everywhere…*: a small dialog over the items that have the tag (`None` while they are being found).
 pub(super) struct RenameTag {
