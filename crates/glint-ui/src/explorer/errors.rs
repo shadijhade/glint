@@ -1,9 +1,10 @@
 //! Why a call through the [`Source`](super::Source) failed, with one type for each kind of call. Each holds the
 //! error glint-core gave, and only the notice that shows it turns it into text.
 
+use glint_core::cancel::Cancellable as _;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
-use glint_core::{fsx, newmenu, queue, shell};
+use glint_core::{archive, fsx, newmenu, queue, shell, versions};
 use std::io;
 use std::path::PathBuf;
 
@@ -103,6 +104,54 @@ pub enum RevealError {
     /// File Explorer didn't open the folder and select the items.
     #[error(transparent)]
     NotShown(WindowsError),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why files weren't extracted from an archive or downloaded from a remote connection, an archive wasn't made, or a
+/// staging folder wasn't deleted.
+#[derive(Debug, thiserror::Error)]
+pub enum ArchiveError {
+    /// The work was stopped, or newer work replaced it, and nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Archive(archive::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// A stopped job comes back from core as one of its errors, and becomes [`ArchiveError::Cancelled`].
+impl From<archive::Error> for ArchiveError {
+    fn from(error: archive::Error) -> Self {
+        if error.is_cancelled() {
+            Self::Cancelled
+        } else {
+            Self::Archive(error)
+        }
+    }
+}
+
+/// Why a disc or disk image wasn't mounted.
+#[derive(Debug, thiserror::Error)]
+pub enum MountError {
+    /// Windows mounts an image from a window, and Glint had none yet.
+    #[error("Glint has no window to mount from")]
+    NoWindow,
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why a previous version of a file wasn't copied out to open.
+#[derive(Debug, thiserror::Error)]
+pub enum VersionError {
+    #[error(transparent)]
+    Version(#[from] versions::Error),
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
     Task(#[from] JoinError),

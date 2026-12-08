@@ -4,7 +4,8 @@
 use super::actions_types::*;
 use super::archive_types::*;
 use super::errors::{
-    ClipboardError, CreateError, FileOpError, NewMenuError, OpenError, OpenWithError, QueueError, RevealError,
+    ArchiveError, ClipboardError, CreateError, FileOpError, MountError, NewMenuError, OpenError, OpenWithError,
+    QueueError, RevealError, VersionError,
 };
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
@@ -654,6 +655,7 @@ impl FakeDisk {
     }
 
     /// The next archive call (staging, compressing, extracting, mounting, a version's copy) fails with this.
+    /// Mounting and a version's copy can't be stopped.
     pub fn fail_archive_next(&self, error: CallError) {
         self.state.borrow_mut().arch.fail = Some(error);
     }
@@ -1155,8 +1157,8 @@ fn purge(state: &mut State, paths: &[PathBuf]) -> Vec<ItemResult> {
 ///
 /// # Errors
 ///
-/// [`CallError::Cancelled`] when the lane was asked to stop; otherwise the error a test set for staging.
-async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), CallError> {
+/// [`ArchiveError::Cancelled`] when the lane was asked to stop; otherwise the error a test set for staging.
+async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), ArchiveError> {
     let gate = state.borrow().arch.gate.clone();
     if let Some(gate) = gate {
         let _ = gate.recv().await;
@@ -1164,10 +1166,10 @@ async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), CallEr
     let mut state = state.borrow_mut();
     if let Some(at) = state.arch.stopped.iter().position(|l| l == lane) {
         state.arch.stopped.remove(at);
-        return Err(CallError::Cancelled);
+        return Err(ArchiveError::Cancelled);
     }
     if let Some(error) = state.arch.fail.take() {
-        return Err(error);
+        return Err(archive_error(error));
     }
     Ok(())
 }
@@ -1206,6 +1208,27 @@ fn failure(state: &Rc<RefCell<State>>, kind: &'static str) -> Option<String> {
 /// One of core's errors that says `message`, for a call a test asked to fail.
 fn core_error<E: From<std::io::Error>>(message: String) -> E {
     std::io::Error::other(message).into()
+}
+
+/// An archive call's failure that says `message`.
+fn archive_failure(message: String) -> ArchiveError {
+    ArchiveError::Archive(glint_core::archive::Error::Fsx(core_error(message)))
+}
+
+/// What an archive call that a test stopped or failed comes back with.
+fn archive_error(error: CallError) -> ArchiveError {
+    match error {
+        CallError::Cancelled => ArchiveError::Cancelled,
+        CallError::Failed(message) => archive_failure(message),
+    }
+}
+
+/// The words of a failure a test asked for, for a call that can't be stopped.
+fn failure_words(error: CallError) -> String {
+    match error {
+        CallError::Failed(message) => message,
+        CallError::Cancelled => panic!("only archive work can be stopped"),
+    }
 }
 
 /// Waits while the gate is held; true when the lane was asked to stop meanwhile (the ask is used up).
@@ -1503,7 +1526,7 @@ impl Source for FakeDisk {
         purpose: StagePurpose,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, CallError>> {
+    ) -> Fut<Result<Staged, ArchiveError>> {
         let state = self.state.clone();
         let lane = lane.to_string();
         state.borrow_mut().arch.stages.push(StageCall {
@@ -1544,7 +1567,7 @@ impl Source for FakeDisk {
                 }
             }
             if made.is_empty() {
-                return Err(CallError::Failed("Nothing could be extracted".to_string()));
+                return Err(archive_failure("Nothing could be extracted".to_string()));
             }
             Ok(Staged {
                 folder,
@@ -1555,7 +1578,12 @@ impl Source for FakeDisk {
         })
     }
 
-    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
+    fn compress(
+        &self,
+        request: CompressRequest,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>> {
         let state = self.state.clone();
         let lane = lane.to_string();
         Box::pin(async move {
@@ -1571,10 +1599,10 @@ impl Source for FakeDisk {
                         reason: reason.clone(),
                     });
                 } else if entry_of(&state, path).is_none() {
-                    return Err(CallError::Failed(format!("Can't find “{path}”")));
+                    return Err(archive_failure(format!("Can't find “{path}”")));
                 }
             }
-            let archive = make_numbered(&mut state, &request.folder, &request.name, false)?;
+            let archive = make_numbered(&mut state, &request.folder, &request.name, false).map_err(archive_failure)?;
             Ok(Staged {
                 folder: request.folder,
                 paths: vec![into_text(archive)],
@@ -1584,7 +1612,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
+    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
         let state = self.state.clone();
         let (archive, lane) = (path.to_path_buf(), lane.to_string());
         Box::pin(async move {
@@ -1595,11 +1623,11 @@ impl Source for FakeDisk {
             let path = into_text(archive.as_path());
             state.arch.extractions.push((archive, lane));
             if entry_of(&state, &path).is_none() {
-                return Err(CallError::Failed(format!("Can't find “{path}”")));
+                return Err(archive_failure(format!("Can't find “{path}”")));
             }
             let parent = parent_path(&path);
             if let Some(inner) = state.arch.single.get(&key(&path)).cloned() {
-                let file = into_text(make_numbered(&mut state, &parent, &inner, false)?);
+                let file = into_text(make_numbered(&mut state, &parent, &inner, false).map_err(archive_failure)?);
                 return Ok(Staged {
                     folder: file.clone(),
                     paths: vec![file],
@@ -1609,7 +1637,7 @@ impl Source for FakeDisk {
             }
             let name = path.rsplit('\\').next().unwrap_or(&path);
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_string();
-            let folder = into_text(make_numbered(&mut state, &parent, &stem, true)?);
+            let folder = into_text(make_numbered(&mut state, &parent, &stem, true).map_err(archive_failure)?);
             let files = state
                 .arch
                 .contents
@@ -1618,7 +1646,7 @@ impl Source for FakeDisk {
                 .unwrap_or_else(|| vec![("readme.txt".to_string(), 10)]);
             let mut made = Vec::new();
             for (name, size) in files {
-                let made_path = make_numbered(&mut state, &folder, &name, false)?;
+                let made_path = make_numbered(&mut state, &folder, &name, false).map_err(archive_failure)?;
                 if let Some(entry) = state
                     .folders
                     .get_mut(&key(&folder))
@@ -1641,7 +1669,7 @@ impl Source for FakeDisk {
         self.state.borrow_mut().arch.stopped.push(lane.to_string());
     }
 
-    fn unstage(&self, folder: &Path) -> Fut<Result<(), String>> {
+    fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>> {
         let state = self.state.clone();
         let folder = folder.to_path_buf();
         Box::pin(async move {
@@ -1652,15 +1680,15 @@ impl Source for FakeDisk {
         })
     }
 
-    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, CallError>> {
+    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, ArchiveError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(error) = state.arch.fail.take() {
-                return Err(error);
+                return Err(archive_error(error));
             }
-            let entry = entry_of(&state, &path).ok_or_else(|| "That isn't in an archive".to_string())?;
+            let entry = entry_of(&state, &path).ok_or(glint_core::archive::Error::NotInArchive)?;
             state.arch.extracted_files.push(path);
             // Made once and reused.
             if taken(&state, Path::new(OPEN_ROOT), own_name(&entry)) {
@@ -1670,13 +1698,13 @@ impl Source for FakeDisk {
         })
     }
 
-    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, CallError>> {
+    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, MountError>> {
         let state = self.state.clone();
         let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(error) = state.arch.fail.take() {
-                return Err(error);
+                return Err(MountError::Shell(core_error(failure_words(error))));
             }
             state.arch.mounted.push(path);
             let drive = state.arch.mount_drive.clone();
@@ -1699,13 +1727,13 @@ impl Source for FakeDisk {
         Box::pin(async move { yes })
     }
 
-    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, CallError>> {
+    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, VersionError>> {
         let state = self.state.clone();
         let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(error) = state.arch.fail.take() {
-                return Err(error);
+                return Err(VersionError::Version(core_error(failure_words(error))));
             }
             let copy = Path::new(VERSION_ROOT).join(path.file_name().unwrap_or_default());
             state.arch.version_copies.push(path);

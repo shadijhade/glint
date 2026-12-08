@@ -2,6 +2,7 @@
 //! clipboard, a drag), opening a file from an archive, mounting an image and opening a previous version. They run
 //! on the fake disk behind the same `Source` the app uses for glint-core, with Arabic names where a name is shown.
 
+use super::errors::ArchiveError;
 use super::fake::*;
 use super::*;
 use crate::core_bridge::CallError;
@@ -751,13 +752,13 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
     let result = h.task(cx, |e, cx| {
         e.drag_from_archive(vec![format!("{ARCHIVE_DIR}\\inner.txt")], cx)
     });
-    assert_eq!(result, Err(CallError::Failed("Not enough memory".to_string())));
+    assert!(matches!(result, Err(ArchiveError::Archive(_))), "{result:?}");
     assert!(h.said().iter().any(|n| matches!(
         n,
         ArchiveNotice::Failed {
             what: ArchiveFailure::Extract(_),
-            ..
-        }
+            message,
+        } if message == "Not enough memory"
     )));
 
     h.run(cx, |_, cx| Explorer::drag_failed("The drag was refused".into(), cx));
@@ -775,7 +776,7 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
     let result = h.task(cx, |e, cx| {
         e.drag_from_archive(vec![format!("{ARCHIVE_DIR}\\inner.txt")], cx)
     });
-    assert_eq!(result, Err(CallError::Cancelled));
+    assert!(matches!(result, Err(ArchiveError::Cancelled)));
     assert!(
         !h.said()[before..]
             .iter()

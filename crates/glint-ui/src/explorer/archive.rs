@@ -16,14 +16,13 @@ use super::archive_types::{
     ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,
     StagePurpose, Staged, Subject,
 };
-use super::errors::OpenWithError;
+use super::errors::{ArchiveError, OpenWithError};
 use super::model::Explorer;
 use super::nav::same_item;
 use super::open::could_not_open;
 use super::ops_types::{ArchiveJob, UndoAction};
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
-use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -157,26 +156,26 @@ impl Explorer {
 }
 
 /// Runs `work` as a job with a notice, progress and Stop (`staging`): afterwards says which files had to be left
-/// out and, on failure, why. Resolves the result: `Err(CallError::Cancelled)` when stopped (said by nothing), the
+/// out and, on failure, why. Resolves the result: `Err(ArchiveError::Cancelled)` when stopped (said by nothing), the
 /// reason when it failed (said as `failure`).
 ///
 /// # Errors
 ///
-/// [`CallError::Cancelled`] when the job was stopped or the explorer is gone; otherwise what `work` failed with.
+/// [`ArchiveError::Cancelled`] when the job was stopped or the explorer is gone; otherwise what `work` failed with.
 async fn staging(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
     verb: SkippedVerb,
     failure: ArchiveFailure,
-    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, CallError>>,
-) -> Result<Staged, CallError> {
+    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, ArchiveError>>,
+) -> Result<Staged, ArchiveError> {
     let begun = this.update(cx, |this, cx| {
         let (id, lane, sink) = this.begin_archive_work(doing, cx);
         (this.source.clone(), id, lane, sink)
     });
     let Ok((source, id, lane, sink)) = begun else {
-        return Err(CallError::Cancelled);
+        return Err(ArchiveError::Cancelled);
     };
     let result = work(&*source, &lane, sink).await;
     this.update(cx, |this, cx| {
@@ -185,11 +184,11 @@ async fn staging(
             Ok(staged) if !staged.skipped.is_empty() => {
                 cx.emit(ExplorerEvent::Archive(skipped_notice(&staged.skipped, verb)));
             }
-            Err(CallError::Failed(message)) => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
+            Ok(_) | Err(ArchiveError::Cancelled) => {}
+            Err(error) => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                 what: failure,
-                message: message.clone(),
+                message: error.to_string(),
             })),
-            _ => {}
         }
     })
     .ok();
@@ -197,27 +196,21 @@ async fn staging(
 }
 
 /// A small job with a notice but no progress or Stop (`busy`): opening a file from an archive, mounting, copying
-/// out a version. Resolves what the work did; its failure is the caller's to say.
-///
-/// # Errors
-///
-/// [`CallError::Cancelled`] when the explorer is gone; otherwise what `work` failed with.
-async fn busy_work<T>(
+/// out a version. Resolves what the work did, or `None` when the explorer is gone; a failure is the caller's to say.
+async fn busy_work<T, E>(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
-    work: impl FnOnce(&dyn Source) -> Fut<Result<T, CallError>>,
-) -> Result<T, CallError> {
+    work: impl FnOnce(&dyn Source) -> Fut<Result<T, E>>,
+) -> Option<Result<T, E>> {
     let begun = this.update(cx, |this, cx| {
         let (id, _, _) = this.begin_archive_work(doing, cx);
         (this.source.clone(), id)
     });
-    let Ok((source, id)) = begun else {
-        return Err(CallError::Cancelled);
-    };
+    let (source, id) = begun.ok()?;
     let result = work(&*source).await;
     this.update(cx, |this, cx| this.end_archive_work(id, cx)).ok();
-    result
+    Some(result)
 }
 
 /// The warning for files core left out: the first three by name, how many more, and the first one's reason.
@@ -236,13 +229,13 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
 ///
 /// # Errors
 ///
-/// [`CallError::Cancelled`] when the extraction was stopped; otherwise why it failed.
+/// [`ArchiveError::Cancelled`] when the extraction was stopped; otherwise why it failed.
 async fn extracting(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     paths: Vec<String>,
     purpose: StagePurpose,
-) -> Result<Staged, CallError> {
+) -> Result<Staged, ArchiveError> {
     let subject = Subject::of(&paths);
     let (doing, verb, failure) = (
         Doing::ExtractingFromArchive(subject.clone()),
@@ -522,7 +515,7 @@ impl Explorer {
         &mut self,
         paths: Vec<String>,
         cx: &mut Context<Self>,
-    ) -> Task<Result<Vec<String>, CallError>> {
+    ) -> Task<Result<Vec<String>, ArchiveError>> {
         let key = drag_key(&paths);
         let ready = self
             .archives
@@ -580,14 +573,14 @@ impl Explorer {
             })
             .await;
             match copy {
-                Ok(copy) => {
+                Some(Ok(copy)) => {
                     if let Err(error) = open_copy(&this, cx, &copy, &how).await {
                         could_not_open(&this, cx, Path::new(&path), error);
                     }
                 }
-                // Reading the archive was stopped: nothing to report.
-                Err(CallError::Cancelled) => {}
-                Err(CallError::Failed(message)) => could_not_open(&this, cx, Path::new(&path), message),
+                // Nothing is said when reading the archive was stopped or the explorer is gone.
+                Some(Err(ArchiveError::Cancelled)) | None => {}
+                Some(Err(error)) => could_not_open(&this, cx, Path::new(&path), error),
             }
         })
     }
@@ -605,13 +598,13 @@ impl Explorer {
             })
             .await;
             match copy {
-                Ok(copy) => {
+                Some(Ok(copy)) => {
                     if let Err(error) = open_copy(&this, cx, &copy, &OpenHow::Default).await {
                         could_not_open(&this, cx, &path, error);
                     }
                 }
-                Err(CallError::Cancelled) => {}
-                Err(CallError::Failed(message)) => could_not_open(&this, cx, &path, message),
+                Some(Err(error)) => could_not_open(&this, cx, &path, error),
+                None => {}
             }
         })
     }
@@ -631,7 +624,7 @@ impl Explorer {
             })
             .await;
             match mounted {
-                Ok(drive) => {
+                Some(Ok(drive)) => {
                     // The new drive shows up in This PC and the sidebar.
                     if let Ok(reading) = this.update(cx, Explorer::refresh_drives) {
                         reading.await;
@@ -647,16 +640,16 @@ impl Explorer {
                         navigation.await;
                     }
                 }
-                Err(CallError::Cancelled) => {}
-                Err(CallError::Failed(message)) => {
+                Some(Err(error)) => {
                     this.update(cx, |_, cx| {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                             what: ArchiveFailure::Mount(name),
-                            message,
+                            message: error.to_string(),
                         }));
                     })
                     .ok();
                 }
+                None => {}
             }
         })
     }
