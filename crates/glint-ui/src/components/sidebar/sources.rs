@@ -1,0 +1,142 @@
+//! Where the sidebar reads what is not in the explorer or the saved state: glint-core in the app, fakes in tests.
+
+use super::*;
+
+/// How many items a saved search finds now, as text ("1,000+"), from instant search: the query and the folders
+/// searched. `None` where the index cannot say.
+pub type SavedCountSource = Arc<
+    dyn Fn(String, Vec<String>) -> Pin<Box<dyn Future<Output = Result<Option<String>, CoreError>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// Every tag on the drives instant search covers, with how many items have it, most used first (`tags_all`); an
+/// error where instant search is off or from before tags.
+pub type TagsSource =
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<(String, u64)>, CoreError>> + Send>> + Send + Sync>;
+
+/// Every label and every tag in use, each with how many items have it (glint-core's `marks_all`: the index's counts
+/// with the ledger's), most used first: `(labels, tags)`. An error where marks can't be counted; the tags are asked
+/// of [`TagsSource`] then.
+pub type MarksSource = Arc<
+    dyn Fn() -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), CoreError>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// The paths that have a tag, on every drive that can be searched (at most [`MOST_TAGGED`]).
+pub type TaggedSource =
+    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, CoreError>> + Send>> + Send + Sync>;
+
+/// What a tag's menu says when core's search state isn't made yet.
+const SEARCH_NOT_READY: &str = "Glint's search isn't ready yet";
+
+/// The most paths a tag's menu works on.
+pub const MOST_TAGGED: usize = 100_000;
+
+/// Where the sidebar reads what is not in the explorer or the saved state: glint-core in the app, fakes in tests.
+#[derive(Clone)]
+pub struct Sources {
+    /// The folders in a folder, for the tree.
+    pub subfolders: SubfolderSource,
+    /// What a saved search finds.
+    pub saved_count: SavedCountSource,
+    /// The tags on the drives instant search covers.
+    pub tags: TagsSource,
+    /// The labels and tags in use, with their counts: asked first, `tags` only when this fails.
+    pub marks: MarksSource,
+    /// What has a tag (its menu's *Rename everywhere…* and *Take off every file…*).
+    pub tagged: TaggedSource,
+}
+
+impl Sources {
+    /// glint-core.
+    pub fn core() -> Sources {
+        Sources {
+            subfolders: core_subfolders(),
+            saved_count: Arc::new(|query, roots| {
+                Box::pin(async move {
+                    let found = glint_core::index::index_count(query, roots, 1000)
+                        .await
+                        .map_err(|e| CoreError::Lost(e.to_string()))?;
+                    Ok(found.map(|(n, more)| {
+                        let n = glint_model::format::format_count(usize::try_from(n).unwrap_or(usize::MAX));
+                        if more { format!("{n}+") } else { n }
+                    }))
+                })
+            }),
+            tags: Arc::new(|| Box::pin(async { glint_core::tags::tags_all().await.map_err(CoreError::failed) })),
+            marks: Arc::new(|| {
+                Box::pin(async {
+                    glint_core::marks::marks_all()
+                        .await
+                        .map(|counts| (counts.labels, counts.tags))
+                        .map_err(|e| CoreError::Lost(e.to_string()))
+                })
+            }),
+            // Needs the app handle, which `Sidebar::new` gives it ([`Sources::core_tagged`]).
+            tagged: Arc::new(|_| Box::pin(async { Err(CoreError::failed(SEARCH_NOT_READY)) })),
+        }
+    }
+
+    /// What has a tag, from glint-core's search (`find_files`, as the address bar's): `tag:"name"` on every fixed and
+    /// removable drive, at most [`MOST_TAGGED`] paths. An error where the search fails.
+    pub fn core_tagged(app: glint_core::host::AppHandle) -> TaggedSource {
+        use glint_core::find::{FindEvent, FindOptions, IndexOptions, find_files};
+        Arc::new(move |tag| {
+            let app = app.clone();
+            let (sender, receiver) = async_channel::unbounded::<FindEvent>();
+            // Runs on core's search thread; the paths are collected below, off the UI thread.
+            let channel = glint_core::host::ipc::Channel::new(move |event| {
+                sender
+                    .try_send(event)
+                    .map_err(|_| glint_core::host::Error::from("the search was left"))
+            });
+            let running = core_bridge::call(async move {
+                use glint_core::host::Manager as _;
+                let state = app
+                    .try_state::<glint_core::AppState>()
+                    .ok_or_else(|| CoreError::failed(SEARCH_NOT_READY))?;
+                let roots: Vec<String> = glint_core::fsx::list_drives()
+                    .await
+                    .map_err(|e| CoreError::Lost(e.to_string()))?
+                    .into_iter()
+                    .filter(|d| {
+                        matches!(
+                            d.kind,
+                            glint_core::fsx::DriveKind::Fixed | glint_core::fsx::DriveKind::Removable
+                        )
+                    })
+                    .map(|d| d.path)
+                    .collect();
+                let options = FindOptions {
+                    hidden: true,
+                    respect_ignore: false,
+                    exclude: Vec::new(),
+                    max_results: Some(MOST_TAGGED),
+                    index: IndexOptions::default(),
+                };
+                let query = tag_search(&tag).query;
+                find_files(&state, roots, query, options, channel, "sidebar-tag".to_string()).map_err(CoreError::failed)
+            });
+            Box::pin(async move {
+                running.await?;
+                let mut paths = Vec::new();
+                while let Ok(event) = receiver.recv().await {
+                    match event {
+                        FindEvent::Found(entries) => paths.extend(
+                            entries
+                                .into_iter()
+                                .filter_map(|e| e.path.map(glint_model::paths::into_text)),
+                        ),
+                        FindEvent::Error { message } => return Err(CoreError::Failed(message)),
+                        FindEvent::Finished { .. } => break,
+                        FindEvent::Started { .. } | FindEvent::Marked(_) => {}
+                    }
+                }
+                paths.truncate(MOST_TAGGED);
+                Ok(paths)
+            })
+        })
+    }
+}

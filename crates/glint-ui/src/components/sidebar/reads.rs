@@ -1,0 +1,86 @@
+//! The reads the sidebar starts on core's runtime: a folder's subfolders, the saved searches' counts and the tags.
+
+use super::*;
+
+impl Sidebar {
+    /// Reads (again) the folders in `path`, on core's runtime (`load`).
+    pub(super) fn load(&mut self, path: String, cx: &mut Context<Self>) {
+        let read = self.tree.begin_read(&path);
+        let hidden = state::settings(cx).show_hidden;
+        let reading = (self.sources.subfolders)(path.clone(), hidden);
+        cx.spawn(async move |this, cx| {
+            let found = core_bridge::call(reading).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.tree.finish_read(&path, read, found) {
+                    this.refresh(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Asks instant search how many items each saved search finds now. Searches whose filters read the files can't be
+    /// counted by the index and show nothing.
+    pub(super) fn recount(&mut self, cx: &mut Context<Self>) {
+        let drives: Vec<String> = self.explorer.read(cx).drives().iter().map(|d| d.path.clone()).collect();
+        let saved = persistence::app(cx)
+            .map(|a| a.saved_searches.clone())
+            .unwrap_or_default();
+        for search in saved {
+            if reads_files(&search.query) {
+                continue;
+            }
+            let roots = if search.folder == THIS_PC {
+                drives.clone()
+            } else {
+                vec![search.folder.clone()]
+            };
+            if roots.is_empty() {
+                continue;
+            }
+            let key = count_key(&search);
+            let reading = (self.sources.saved_count)(search.query.clone(), roots);
+            cx.spawn(async move |this, cx| {
+                let found = core_bridge::call(reading).await;
+                let _ = this.update(cx, |this, cx| {
+                    let changed = match found {
+                        Ok(Some(text)) => this.counts.insert(key, text.clone()).as_ref() != Some(&text),
+                        _ => this.counts.remove(&key).is_some(),
+                    };
+                    if changed {
+                        this.refresh(cx);
+                    }
+                });
+            })
+            .detach();
+        }
+    }
+
+    /// Asks for every label and tag in use, with its count (`marks_all`, asked again whenever the recent tags change).
+    /// Where marks can't be counted the tags are asked of instant search as before, and where it can't either (it is
+    /// off, or from before tags) the recent tags show instead.
+    pub(super) fn read_tags(&mut self, cx: &mut Context<Self>) {
+        self.tags_asked += 1;
+        let asked = self.tags_asked;
+        let marks = (self.sources.marks)();
+        let tags = (self.sources.tags)();
+        cx.spawn(async move |this, cx| {
+            let found = match core_bridge::call(marks).await {
+                Ok(counted) => counted,
+                Err(_) => (Vec::new(), core_bridge::call(tags).await.unwrap_or_default()),
+            };
+            let _ = this.update(cx, |this, cx| {
+                if this.tags_asked != asked {
+                    return;
+                }
+                let (labels, tags) = found;
+                if this.indexed_tags != tags || this.indexed_labels != labels {
+                    this.indexed_tags = tags;
+                    this.indexed_labels = labels;
+                    this.refresh(cx);
+                }
+            });
+        })
+        .detach();
+    }
+}

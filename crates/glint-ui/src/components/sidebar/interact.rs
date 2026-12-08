@@ -1,0 +1,280 @@
+//! What the sidebar does for a row: activate it, its menus, ejecting a drive, and files dropped on it.
+
+use super::*;
+
+impl Sidebar {
+    /// What a click, Enter or Space on a row does.
+    pub(super) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.rows.get(ix).cloned() else {
+            return;
+        };
+        match row {
+            Row::Place(_) | Row::Folder(_) | Row::Heading { link: Some(_), .. } => {
+                if let Some(target) = row.target() {
+                    self.explorer
+                        .update(cx, |e, cx| e.navigate(target.to_string(), NavOptions::default(), cx));
+                }
+            }
+            Row::Search(s) => cx.emit(SidebarEvent::RunSavedSearch(SavedSearch {
+                query: s.query,
+                folder: s.folder,
+            })),
+            Row::Label(label) => cx.emit(SidebarEvent::RunSavedSearch(label_search(&label.name))),
+            Row::Tag(tag) => cx.emit(SidebarEvent::RunSavedSearch(tag_search(&tag.name))),
+            Row::AddConnection => cx.emit(SidebarEvent::AddConnection),
+            // A title that opens nothing folds its section, where it folds.
+            Row::Heading {
+                title, folded: Some(_), ..
+            } => Self::toggle_fold(title, cx),
+            Row::Heading { .. } | Row::Note { .. } => {}
+        }
+        let _ = window;
+    }
+
+    /// A click: the keyboard moves there, and the row does its thing.
+    pub(super) fn click(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.cursor = Some(ix);
+        window.focus(&self.focus, cx);
+        self.activate(ix, window, cx);
+        cx.notify();
+    }
+
+    /// Hop mode (Alt+J): row `ix` is a target on show, and a hint on it is a click on it.
+    pub(super) fn hop<E: ParentElement>(el: E, ix: usize, name: impl Into<SharedString>, cx: &mut Context<Self>) -> E {
+        crate::components::hop::mark(el, || {
+            let me = cx.entity().downgrade();
+            crate::components::hop::Mark::new(
+                crate::components::hop::Kind::Place,
+                cx.entity_id().as_u64(),
+                name,
+                move |window, cx| {
+                    me.update(cx, |this, cx| this.click(ix, window, cx)).ok();
+                },
+            )
+        })
+    }
+
+    /// Middle-click on a folder: a new tab for it, as in a browser.
+    pub(super) fn open_in_new_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if let Some(target) = self
+            .rows
+            .get(ix)
+            .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
+            .and_then(Row::target)
+        {
+            let target = target.to_string();
+            self.explorer.update(cx, |e, cx| e.open_in_new_tab(&target, cx));
+        }
+    }
+
+    /// Takes a saved search out of the sidebar.
+    pub(super) fn remove_search(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if let Some(Row::Search(s)) = self.rows.get(ix) {
+            let search = SavedSearch {
+                query: s.query.clone(),
+                folder: s.folder.clone(),
+            };
+            persistence::update_app(cx, |app| app.toggle_saved_search(search));
+        }
+    }
+
+    /// Ejects a drive (a USB drive made safe to remove, a disc) through the explorer, says how it went, and reads
+    /// the drives again.
+    pub(super) fn eject(&mut self, path: &str, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        let ejecting = self.explorer.update(cx, |e, cx| e.eject(path, cx));
+        cx.spawn_in(window, async move |this, cx| {
+            let result = ejecting.await;
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(()) => {
+                    window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx);
+                    this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
+                }
+                Err(reason) => window.push_notification(
+                    Notification::error(reason).title(t!("Couldn't eject {name}", name = name)),
+                    cx,
+                ),
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for the shared folder menu on row `ix` (a place or a tree folder) at `position`.
+    fn open_menu(&mut self, ix: usize, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open_tag_menu(ix, position, window, cx) {
+            return;
+        }
+        if let Some(path) = self
+            .rows
+            .get(ix)
+            .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
+            .and_then(Row::target)
+        {
+            cx.emit(SidebarRequest::ContextMenu {
+                path: path.to_string(),
+                position,
+            });
+        }
+    }
+
+    /// Opens row `ix`'s menu at `at`, when it is a tag: *Rename everywhere…* and *Take off every file…*.
+    fn open_tag_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(Row::Tag(tag)) = self.rows.get(ix) else {
+            return false;
+        };
+        let name = tag.name.clone();
+        let nodes = vec![
+            Some(tab_menu::row(t!("Rename everywhere…"), IconName::Tag, "rename", name.clone()).node()),
+            Some(tab_menu::row(t!("Take off every file…"), IconName::Eraser, "take-off", name).node()),
+        ];
+        self.workspace_menu = None;
+        self.tag_menu = tab_menu::Popup::open(
+            nodes.into_iter().flatten().collect(),
+            t!("Tag"),
+            at,
+            window,
+            cx,
+            |this, chose, window, cx| {
+                this.tag_menu = None;
+                // The keyboard comes back to the row it was on.
+                window.focus(&this.focus, cx);
+                if let Some(chose) = chose {
+                    this.tag_chose(&chose.tag, chose.arg, window, cx);
+                }
+                cx.notify();
+            },
+        );
+        cx.notify();
+        true
+    }
+
+    /// A row of a tag's menu was chosen: finds what has the tag (off the UI thread), and asks, or says that nothing
+    /// is found.
+    fn tag_chose(&mut self, what: &str, tag: String, window: &mut Window, cx: &mut Context<Self>) {
+        let rename = match what {
+            "rename" => true,
+            "take-off" => false,
+            _ => return,
+        };
+        let finding = (self.sources.tagged)(tag.clone());
+        // The dialog opens at once and says it is finding what has the tag (long where the index doesn't cover a
+        // drive); what is found fills it in, or closes it with a notice when nothing is.
+        let (rename_view, take_off_view) = if rename {
+            (Some(open_rename_tag(tag.clone(), window, cx).downgrade()), None)
+        } else {
+            (None, Some(open_take_off_tag(tag.clone(), window, cx).downgrade()))
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let found = core_bridge::call(finding).await;
+            let _ = this.update_in(cx, |_, window, cx| {
+                let found = found.ok().filter(|paths| !paths.is_empty());
+                // A dialog the person already closed is left alone, and so is whatever opened since.
+                let alive = rename_view.as_ref().is_some_and(|v| v.upgrade().is_some())
+                    || take_off_view.as_ref().is_some_and(|v| v.upgrade().is_some());
+                if !alive {
+                    return;
+                }
+                if let Some(paths) = found {
+                    if let Some(view) = rename_view.and_then(|v| v.upgrade()) {
+                        view.update(cx, |view, cx| view.found(paths, cx));
+                    } else if let Some(view) = take_off_view.and_then(|v| v.upgrade()) {
+                        view.update(cx, |view, cx| view.found(paths, cx));
+                    }
+                } else {
+                    window.close_dialog(cx);
+                    window.push_notification(
+                        Notification::info(t!("Nothing has the tag “{tag}” where Glint can search", tag = tag)),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// A right-click on row `ix`: the keyboard moves there and the menu is asked for at the pointer.
+    pub(super) fn right_click(
+        &mut self,
+        ix: usize,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cursor = Some(ix);
+        window.focus(&self.focus, cx);
+        self.open_menu(ix, position, window, cx);
+        cx.notify();
+    }
+
+    /// The menu key or Shift+F10 on the row the keyboard is on: the menu opens at the row's bottom-start corner.
+    pub(super) fn keyboard_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(ix) = self.cursor else {
+            return false;
+        };
+        let at = self.line_of(ix);
+        let bounds = self
+            .list
+            .bounds_for_item(at)
+            .unwrap_or_else(|| self.list.viewport_bounds());
+        // The second tile of a line starts at the line's middle.
+        let second = matches!(self.lines.get(at), Some(Line::Pair(_, Some(second))) if *second == ix);
+        let x = if second {
+            bounds.center().x
+        } else if crate::i18n::is_rtl() {
+            bounds.right()
+        } else {
+            bounds.left()
+        };
+        self.open_menu(ix, point(x, bounds.bottom()), window, cx);
+        true
+    }
+
+    /// A drag of files moved over row `ix`: when the pointer is on it, says what a drop here would do (or that it would
+    /// do nothing), and lights the row when it would take them.
+    pub(super) fn drag_over(&mut self, ix: usize, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
+        let Some(row) = self.rows.get(ix) else {
+            return;
+        };
+        let key = row.key();
+        if !event.bounds.contains(&event.event.position) {
+            if self.drop_hover.as_deref() == Some(&key) {
+                self.drop_hover = None;
+                cx.notify();
+            }
+            return;
+        }
+        let name = row_name(row);
+        let accepted = drop::under(row, &name, drops::dragged(event));
+        let hover = accepted.is_some().then_some(key);
+        if let Some(under) = accepted {
+            drops::answer(cx, Answer::Accept(under));
+        }
+        if self.drop_hover != hover {
+            self.drop_hover = hover;
+            cx.notify();
+        }
+    }
+
+    /// Files dropped on row `ix`: copied or moved into the folder (the Recycle Bin recycles them), or sent to a
+    /// paired PC. Done by the explorer.
+    pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, cx: &mut Context<Self>) {
+        self.drop_hover = None;
+        cx.notify();
+        let Some(target) = self.rows.get(ix).and_then(drop::target_of) else {
+            return;
+        };
+        let paths = files.paths().to_vec();
+        if paths.is_empty() {
+            return;
+        }
+        // A link (Alt) is copied: the explorer makes no shortcuts.
+        let moving = drops::effect(cx) == DropEffect::Move;
+        match target {
+            drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
+                Explorer::drop_files(paths, Path::new(&dest), moving, cx).detach();
+            }),
+            drop::Target::Bin => self.explorer.update(cx, |_, cx| {
+                Explorer::drop_files(paths, Path::new(RECYCLE_BIN), true, cx).detach();
+            }),
+        }
+    }
+}
