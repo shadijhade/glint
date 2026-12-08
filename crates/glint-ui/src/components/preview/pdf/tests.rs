@@ -1,9 +1,11 @@
+use super::worker::{Bitmap, PageError, pages_of};
 use super::*;
 use crate::explorer::fake::file;
 use crate::testing::{self, has};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 /// A fake renderer: pages of the sizes given, a password if one is set, and a log of what was drawn.
