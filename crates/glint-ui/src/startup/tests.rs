@@ -1,3 +1,4 @@
+use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Notice, init_with};
