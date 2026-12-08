@@ -436,17 +436,7 @@ impl Tone {
 /// The material Windows can draw: Mica Alt (as File Explorer has) from Windows 11 22H2, Mica on the first
 /// Windows 11, nothing before.
 fn supported_material() -> Option<WindowBackgroundAppearance> {
-    use windows::Wdk::System::SystemServices::RtlGetVersion;
-    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-    let mut info = OSVERSIONINFOW {
-        dwOSVersionInfoSize: glint_model::num::size_u32::<OSVERSIONINFOW>(),
-        ..Default::default()
-    };
-    // SAFETY: `info` is a valid OSVERSIONINFOW with its size field set, as RtlGetVersion requires.
-    if unsafe { RtlGetVersion(&raw mut info) }.is_err() {
-        return None;
-    }
-    match info.dwBuildNumber {
+    match glint_win::process::windows_build().ok()? {
         build if build >= 22523 => Some(WindowBackgroundAppearance::MicaAltBackdrop),
         build if build >= 22000 => Some(WindowBackgroundAppearance::MicaBackdrop),
         _ => None,

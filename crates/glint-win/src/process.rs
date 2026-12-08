@@ -1,10 +1,13 @@
-//! Processes: whether this one runs as administrator, and waiting for another to end.
+//! Processes: whether this one runs as administrator, the Windows build it runs on, and waiting for another to end.
 
+use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::sync::wait;
 use std::os::windows::io::{AsHandle, FromRawHandle, OwnedHandle};
 use std::time::Duration;
+use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::Foundation::ERROR_INVALID_PARAMETER;
+use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::Shell::IsUserAnAdmin;
 
@@ -13,6 +16,21 @@ use windows::Win32::UI::Shell::IsUserAnAdmin;
 pub fn is_admin() -> bool {
     // SAFETY: no arguments.
     unsafe { IsUserAnAdmin() }.as_bool()
+}
+
+/// The build number of the Windows this process runs on, whatever compatibility mode the process is in.
+///
+/// # Errors
+///
+/// When Windows can't say.
+pub fn windows_build() -> Result<u32, CallError> {
+    let mut info = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_u32::<OSVERSIONINFOW>(),
+        ..Default::default()
+    };
+    // SAFETY: `info` is a local OSVERSIONINFOW with its size set, as RtlGetVersion requires, which the call writes.
+    unsafe { RtlGetVersion(&raw mut info) }.ok().named("RtlGetVersion")?;
+    Ok(info.dwBuildNumber)
 }
 
 /// Why a process couldn't be opened.
@@ -63,6 +81,12 @@ impl Process {
 mod tests {
     use super::*;
     use std::process::{Command, Stdio};
+
+    #[test]
+    fn the_build_is_one_of_windows_10_or_later() {
+        // 10240 is the first build of Windows 10.
+        assert!(windows_build().is_ok_and(|build| build >= 10240));
+    }
 
     #[test]
     fn a_process_is_waited_for_until_it_ends() {
