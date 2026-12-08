@@ -1,11 +1,13 @@
 //! Files and folders: a folder's entries, what Windows knows of a file without opening it, cloud files' placeholders,
-//! copies, moves and replacements by Windows' own calls, and Windows' notice that a folder's files changed.
+//! copies, moves and replacements by Windows' own calls, many small reads at once through an I/O ring, and Windows'
+//! notice that a folder's files changed.
 //!
 //! A call on a file fails with an `io::Error`, as std's own do, so callers match its kind and Windows' code.
 
 mod attributes;
 mod copy;
 mod placeholders;
+pub mod ring;
 mod scan;
 
 pub use attributes::{Identity, Metadata, attributes, identity, metadata, set_attributes};

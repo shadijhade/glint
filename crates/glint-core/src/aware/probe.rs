@@ -6,8 +6,8 @@
 
 use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
-use crate::ioring;
 use glint_model::aware::Kind;
+use glint_win::files::ring;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -179,14 +179,14 @@ fn picture_sizes(paths: &[String], stop: &AtomicBool, out: &Channel<Answer>) {
             return;
         }
         let got = if ring_ok {
-            let asks: Vec<ioring::Ask<'_>> = chunk
+            let asks: Vec<ring::Ask<'_>> = chunk
                 .iter()
-                .map(|path| ioring::Ask {
+                .map(|path| ring::Ask {
                     path: Path::new(path),
                     slices: vec![(0, HEADER)],
                 })
                 .collect();
-            let res = ioring::read_many_opts(&asks, false);
+            let res = ring::read_many_opts(&asks, false);
             if res.is_none() {
                 ring_ok = false;
             }

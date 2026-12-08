@@ -8,17 +8,20 @@
 //! at all (issue #6). The installer and MSIX scripts refuse to pack a Glint.exe that imports anything
 //! Windows 10 lacks (scripts/lib/windows-imports.mjs), so the next function like these is caught before it ships.
 
+use super::{Identity, identity};
+use crate::text::wide;
 use std::cell::RefCell;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
-
+use std::sync::LazyLock;
 use windows::Win32::Foundation::{GENERIC_READ, HANDLE, S_OK};
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, GetFileInformationByHandle, HIORING, IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE,
-    IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF,
-    IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
+    CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, HIORING,
+    IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE, IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS,
+    IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF, IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3,
+    IOSQE_FLAGS_NONE, OPEN_EXISTING,
 };
-use windows::core::{Owned, PCWSTR};
+use windows::core::PCWSTR;
 
 /// One file's slices: (offset, length) each.
 #[derive(Debug)]
@@ -30,7 +33,7 @@ pub struct Ask<'a> {
 /// What came back for one file: its identity (volume serial, file index, for telling hard links apart)
 /// and each slice's bytes (shorter at the end of the file); None when it couldn't be opened.
 pub struct Got {
-    pub id: Option<(u32, u64)>,
+    pub id: Option<Identity>,
     pub slices: Vec<Vec<u8>>,
 }
 
@@ -79,7 +82,7 @@ pub fn read_many_opts(asks: &[Ask<'_>], want_id: bool) -> Option<Vec<Option<Got>
             return None;
         }
         for (file, handle) in handles.into_iter().enumerate() {
-            let got = handle.as_deref().filter(|_| !failed[file]).map(|&handle| Got {
+            let got = handle.as_ref().filter(|_| !failed[file]).map(|handle| Got {
                 id: if want_id { file_id(handle) } else { None },
                 slices: std::mem::take(&mut buffers[file]),
             });
@@ -131,15 +134,16 @@ impl Drop for CachedRing {
 }
 
 thread_local! {
+    /// This thread's ring, kept for its next call, so that the batches of a scan share one.
     static RING: RefCell<Option<CachedRing>> = const { RefCell::new(None) };
 }
 
 /// Opens every file of `batch` for overlapped reading; None for one that can't be opened.
-fn open_all(batch: &[Ask<'_>]) -> Vec<Option<Owned<HANDLE>>> {
+fn open_all(batch: &[Ask<'_>]) -> Vec<Option<OwnedHandle>> {
     batch
         .iter()
         .map(|ask| {
-            let wide: Vec<u16> = glint_win::text::wide(ask.path);
+            let wide: Vec<u16> = wide(ask.path);
             // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
             // passed.
             unsafe {
@@ -155,7 +159,7 @@ fn open_all(batch: &[Ask<'_>]) -> Vec<Option<Owned<HANDLE>>> {
             }
             .ok()
             // SAFETY: `CreateFileW` just returned this handle, which nothing else owns or closes.
-            .map(|handle| unsafe { Owned::new(handle) })
+            .map(|handle| unsafe { OwnedHandle::from_raw_handle(handle.0) })
         })
         .collect()
 }
@@ -166,16 +170,17 @@ fn read_batch(
     api: &RingApi,
     cached: &CachedRing,
     batch: &[Ask<'_>],
-    handles: &[Option<Owned<HANDLE>>],
+    handles: &[Option<OwnedHandle>],
     buffers: &mut [Vec<Vec<u8>>],
     failed: &mut [bool],
 ) -> u32 {
     let ring = cached.ring;
     let mut queued = 0u32;
     for (file, ask) in batch.iter().enumerate() {
-        let Some(&handle) = handles[file].as_deref() else {
+        let Some(handle) = &handles[file] else {
             continue;
         };
+        let handle = HANDLE(handle.as_raw_handle());
         for (slice, &(offset, len)) in ask.slices.iter().enumerate() {
             let target = IORING_HANDLE_REF {
                 Kind: IORING_REF_RAW,
@@ -235,18 +240,8 @@ fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mu
 }
 
 /// A file's identity: its volume serial and file index; None when it has none.
-fn file_id(handle: HANDLE) -> Option<(u32, u64)> {
-    let mut info = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: `handle` was opened by `open_all` and is closed only after this; `info` is a local the call fills.
-    unsafe { GetFileInformationByHandle(handle, &raw mut info) }
-        .ok()
-        .map(|()| {
-            (
-                info.dwVolumeSerialNumber,
-                (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
-            )
-        })
-        .filter(|&(_, index)| index != 0)
+fn file_id(file: &OwnedHandle) -> Option<Identity> {
+    identity(file).ok().filter(|id| id.file_index != 0)
 }
 
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.
@@ -282,7 +277,8 @@ struct RingApi {
 
 /// The I/O ring's functions, found once; None on Windows 10, which has none.
 fn ring_api() -> Option<&'static RingApi> {
-    static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| {
+    /// The functions, looked up once for the process: the DLL that holds them stays loaded for its life.
+    static API: LazyLock<Option<RingApi>> = LazyLock::new(|| {
         // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
         // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
         unsafe {
@@ -314,7 +310,7 @@ mod tests {
 
     #[test]
     fn reads_many_files_slices_at_once() {
-        let dir = std::env::temp_dir().join(format!("glint-ioring-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-win-ring-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut paths = Vec::new();
         for i in 0..300u32 {

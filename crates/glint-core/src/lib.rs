@@ -27,7 +27,6 @@ pub mod fsx;
 pub mod gallery;
 pub mod host;
 pub mod index;
-pub mod ioring;
 pub mod jq;
 pub mod lens;
 pub mod links;

@@ -140,7 +140,7 @@ fn details_kept(path: &Path) -> Option<MediaDetails> {
 pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaDetails>>, JoinError> {
     spawn_blocking(move || {
         // JPEGs keep what's asked of them in their first bytes: with many, those are read all at once
-        // through an I/O ring (ioring.rs) and parsed from memory; a header longer than that, and every
+        // through an I/O ring (glint_win::files::ring) and parsed from memory; a header longer than that, and every
         // other kind, is read from its file.
         let jpeg = |p: &Path| {
             p.extension()
@@ -151,14 +151,14 @@ pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaD
         let jpegs: Vec<usize> = (0..paths.len()).filter(|&i| jpeg(&paths[i])).collect();
         if jpegs.len() >= 16 {
             for chunk in jpegs.chunks(64) {
-                let asks: Vec<crate::ioring::Ask<'_>> = chunk
+                let asks: Vec<glint_win::files::ring::Ask<'_>> = chunk
                     .iter()
-                    .map(|&i| crate::ioring::Ask {
+                    .map(|&i| glint_win::files::ring::Ask {
                         path: &paths[i],
                         slices: vec![(0, HEADER_BYTES)],
                     })
                     .collect();
-                let Some(got) = crate::ioring::read_many_opts(&asks, false) else {
+                let Some(got) = glint_win::files::ring::read_many_opts(&asks, false) else {
                     break;
                 };
                 for (&i, got) in chunk.iter().zip(got) {

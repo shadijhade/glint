@@ -3,7 +3,7 @@
 //! path with the size and date the file had, so a changed file is noticed and read again. It replaces
 //! `gallery-dates.json` and `gallery-geo.json`, which held the same photos twice and were rewritten whole as JSON.
 //!
-//! A cold scan reads the first 64 KB of each JPEG in batches through the I/O ring (`ioring.rs`) and parses the
+//! A cold scan reads the first 64 KB of each JPEG in batches through the I/O ring (`glint_win::files::ring`) and parses the
 //! EXIF from those bytes; a file the ring can't read, whose EXIF is longer than that, or that is not a JPEG
 //! is read the plain way. Results are handed on every ~100 ms while the scan runs.
 
@@ -468,14 +468,14 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
                     let mut headers: Vec<Option<Vec<u8>>> = (0..chunk.len()).map(|_| None).collect();
                     let jpegs: Vec<usize> = (0..chunk.len()).filter(|&k| is_jpeg(&chunk[k].path)).collect();
                     if !jpegs.is_empty() && ring.load(Ordering::Relaxed) {
-                        let asks: Vec<crate::ioring::Ask<'_>> = jpegs
+                        let asks: Vec<glint_win::files::ring::Ask<'_>> = jpegs
                             .iter()
-                            .map(|&k| crate::ioring::Ask {
+                            .map(|&k| glint_win::files::ring::Ask {
                                 path: Path::new(&chunk[k].path),
                                 slices: vec![(0, HEADER)],
                             })
                             .collect();
-                        match crate::ioring::read_many(&asks) {
+                        match glint_win::files::ring::read_many(&asks) {
                             Some(got) => {
                                 for (&k, got) in jpegs.iter().zip(got) {
                                     headers[k] = got.and_then(|g| g.slices.into_iter().next());
@@ -896,15 +896,15 @@ pub(crate) mod tests {
 
         // The parts, one thread, files in memory: reading the headers (ring against one open and read each) and
         // parsing them (from the bytes against from the file).
-        let asks: Vec<crate::ioring::Ask<'_>> = jobs
+        let asks: Vec<glint_win::files::ring::Ask<'_>> = jobs
             .iter()
-            .map(|j| crate::ioring::Ask {
+            .map(|j| glint_win::files::ring::Ask {
                 path: Path::new(&j.path),
                 slices: vec![(0, HEADER)],
             })
             .collect();
         let t = Instant::now();
-        let ringed = crate::ioring::read_many(&asks);
+        let ringed = glint_win::files::ring::read_many(&asks);
         let ring_read = t.elapsed();
         let t = Instant::now();
         let plain: Vec<Vec<u8>> = jobs
