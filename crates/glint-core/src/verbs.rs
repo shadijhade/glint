@@ -197,7 +197,7 @@ mod imp {
                 }
             }
             if self.classes == CLASSES {
-                notify();
+                glint_win::shell::associations_changed();
             }
             Ok(())
         }
@@ -384,7 +384,7 @@ mod imp {
                 return Ok(());
             }
             if self.classes == CLASSES {
-                notify();
+                glint_win::shell::associations_changed();
             }
             Ok(())
         }
@@ -442,7 +442,7 @@ mod imp {
         let installed = installed_exe().is_some();
         if verbs.exes().iter().all(|exe| Path::new(exe).exists()) {
             if verbs.settle_explore(installed).unwrap_or(false) {
-                notify();
+                glint_win::shell::associations_changed();
             }
             return;
         }
@@ -508,13 +508,6 @@ mod imp {
             && ["scoop-install.json", "install.json"].iter().any(|record| version.join(record).is_file())
             && std::fs::canonicalize(&current).ok()? == std::fs::canonicalize(version).ok()?;
         scoops.then(|| current.join(name))
-    }
-
-    /// Tells File Explorer the associations changed.
-    fn notify() {
-        use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-        // SAFETY: with `SHCNE_ASSOCCHANGED` the call takes no items: both are null.
-        unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
 
     #[cfg(test)]
