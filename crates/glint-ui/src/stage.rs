@@ -312,6 +312,16 @@ impl IntoElement for Stage {
     }
 }
 
+/// The layout of a stage or a flown pane: its child's box.
+fn child_layout(child: &mut AnyElement, window: &mut Window, cx: &mut App) -> LayoutId {
+    child.request_layout(window, cx)
+}
+
+/// Prepaints the child of a stage or a flown pane.
+fn prepaint_child(child: &mut AnyElement, window: &mut Window, cx: &mut App) {
+    child.prepaint(window, cx);
+}
+
 impl Element for Stage {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -331,8 +341,7 @@ impl Element for Stage {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        // The stage is its child's box.
-        (self.child.request_layout(window, cx), ())
+        (child_layout(&mut self.child, window, cx), ())
     }
 
     fn prepaint(
@@ -344,7 +353,7 @@ impl Element for Stage {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        self.child.prepaint(window, cx);
+        prepaint_child(&mut self.child, window, cx);
     }
 
     fn paint(
@@ -556,8 +565,7 @@ impl Element for Flown {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        // It is its child's box.
-        (self.child.request_layout(window, cx), ())
+        (child_layout(&mut self.child, window, cx), ())
     }
 
     fn prepaint(
@@ -569,7 +577,7 @@ impl Element for Flown {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        self.child.prepaint(window, cx);
+        prepaint_child(&mut self.child, window, cx);
     }
 
     fn paint(
