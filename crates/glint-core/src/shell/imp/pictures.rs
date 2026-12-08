@@ -1,9 +1,9 @@
 //! Pictures set as the desktop wallpaper or turned a quarter in place.
 
 use super::super::Error;
+use glint_win::shell::{Properties, PropertyKey};
 use std::path::Path;
-use windows::Win32::System::Com::IBindCtx;
-use windows::core::{GUID, HSTRING};
+use windows::core::HSTRING;
 
 /// Sets `path` as the desktop wallpaper.
 ///
@@ -11,21 +11,7 @@ use windows::core::{GUID, HSTRING};
 ///
 /// When Windows doesn't take it.
 pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
-    };
-    let wide: Vec<u16> = glint_win::text::wide(path);
-    // SAFETY: `wide` ends in a NUL and outlives the call, which only reads it for this action (the `*mut` is the
-    // parameter's type).
-    unsafe {
-        SystemParametersInfoW(
-            SPI_SETDESKWALLPAPER,
-            0,
-            Some(wide.as_ptr().cast_mut().cast()),
-            SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
-        )?;
-    }
-    Ok(())
+    Ok(glint_win::desktop::set_wallpaper(path)?)
 }
 
 /// Turns a picture a quarter in place. A JPEG turns by its EXIF orientation, which Windows,
@@ -83,27 +69,13 @@ pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     Ok(crate::replace_contents(path, &bytes)?)
 }
 
-/// A photo's EXIF orientation, as Windows' property system reads it: 1 (as taken) when it has none.
+/// A photo's EXIF orientation, as Windows' property system reads it: 0 when the photo has none, 1 (as taken) when it
+/// can't be read.
 fn orientation(path: &Path) -> u16 {
-    use windows::Win32::Foundation::PROPERTYKEY;
-    use windows::Win32::UI::Shell::PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName};
-    const PKEY_PHOTO_ORIENTATION: PROPERTYKEY = PROPERTYKEY {
-        fmtid: GUID::from_u128(0x14b81da1_0135_4d31_96d9_6cbfc9671a99),
-        pid: 274,
-    };
-    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; this runs on
-    // `rotate_image`'s thread, where COM is initialized (elsewhere the call fails).
-    unsafe {
-        SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(
-            &HSTRING::from(path.as_os_str()),
-            None::<&IBindCtx>,
-            GPS_DEFAULT,
-        )
-    }
-    // SAFETY: `store` is the live interface just made, on this thread, and the key is a constant.
-    .and_then(|store| unsafe { store.GetValue(&PKEY_PHOTO_ORIENTATION) })
-    .and_then(|value| u16::try_from(&value))
-    .unwrap_or(1)
+    Properties::of(path)
+        .ok()
+        .and_then(|properties| properties.u16(PropertyKey::PHOTO_ORIENTATION))
+        .unwrap_or(1)
 }
 
 /// An EXIF orientation (1–4 turned, 5–8 mirrored and turned) after another quarter turn.

@@ -12,6 +12,7 @@
 mod abi;
 pub mod clipboard;
 pub mod com;
+pub mod desktop;
 pub mod dialogs;
 mod error;
 pub mod files;
