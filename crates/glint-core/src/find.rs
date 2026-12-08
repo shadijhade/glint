@@ -684,6 +684,7 @@ fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(S
 }
 
 /// What the threads that read properties and marks share while a search runs.
+#[derive(Clone, Copy)]
 struct Checker<'a> {
     checks: &'a Mutex<mpsc::Receiver<(Entry, bool)>>,
     held: &'a AtomicUsize,
@@ -779,6 +780,37 @@ struct Pass<'a> {
 }
 
 impl Pass<'_> {
+    /// Searches the archive's list, or the index then fd, with four threads reading what is found when `checkers`
+    /// is given: the count, whether the limit was hit, and whether the index looked again with typos allowed.
+    fn find(
+        &self,
+        options: FindOptions,
+        index_reads: bool,
+        marks: bool,
+        checkers: Option<(Checker<'_>, mpsc::SyncSender<(Entry, bool)>)>,
+    ) -> (usize, bool, bool) {
+        let checking = !self.props.is_empty();
+        thread::scope(|scope| {
+            let to_check = checkers.map(|(checker, to_check)| {
+                for _ in 0..4 {
+                    let channel = self.on_event.clone();
+                    scope.spawn(move || checker.run(&channel));
+                }
+                to_check
+            });
+            let mut out = Out::new(self.on_event, to_check);
+            // A folder in an archive: searched in the archive's own list of entries.
+            if let [root] = self.roots
+                && let Some(limited) = self.archive(root, &options, checking, &mut out)
+            {
+                return (out.count, limited, false);
+            }
+            let (limited, fuzzy) = self.index_then_fd(options, index_reads, marks, &mut out);
+            out.flush();
+            (out.count, limited, fuzzy)
+        })
+    }
+
     /// Searches a folder in an archive. Whether it hit the limit; None when `root` isn't in an archive.
     fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out<'_>) -> Option<bool> {
         let on_event = self.on_event;
@@ -898,6 +930,138 @@ fn run_search(run: &Run, on_event: &Channel<FindEvent>, search: impl FnOnce()) {
     }
 }
 
+/// A query as the index and fd are given it, with what is read here of the files they find.
+struct Search {
+    roots: Vec<String>,
+    query: String,
+    terms: Vec<String>,
+    filters: Filters,
+    props: Vec<Prop>,
+    wanted_marks: Wanted,
+    marks_only: bool,
+    options: FindOptions,
+}
+
+impl Search {
+    /// Parses `query`, narrowed to the files that can say what its property filters ask.
+    ///
+    /// # Errors
+    ///
+    /// When the query is empty or can't be parsed, or no file can say what its property filters ask.
+    fn new(roots: Vec<String>, query: String, options: FindOptions) -> Result<Self, Error> {
+        let (terms, filters) = parse(&query)?;
+        if terms.is_empty() && filters.is_empty() {
+            return Err(Error::NoQuery);
+        }
+        // What photos, videos and songs say of themselves (width:, taken:, artist:…) is read here: the
+        // index and fd get the query without it, narrowed to the files that can say it.
+        let props = filters.props.clone();
+        // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
+        let marks_only = Filters {
+            marks: MarksFilter::default(),
+            props: Vec::new(),
+            ..filters.clone()
+        } == Filters::default();
+        let (query, filters) = narrow_to_props(query, filters, &props)?;
+        // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index
+        // reads them itself, fd is given the query without them.
+        let (_, wanted_marks) = fd_side(&query);
+        Ok(Search {
+            roots,
+            query,
+            terms,
+            filters,
+            props,
+            wanted_marks,
+            marks_only,
+            options,
+        })
+    }
+
+    /// Runs the search on this thread, then adds what only this PC knows of and sends `Finished`.
+    fn run(self, run: &Run, on_event: &Channel<FindEvent>) {
+        let Search {
+            roots,
+            query,
+            terms,
+            filters,
+            props,
+            wanted_marks,
+            marks_only,
+            options,
+        } = self;
+        // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
+        // on its pipe, so it's asked here.
+        let index_reads = service_reads(&terms, &filters);
+        let started = Instant::now();
+        // With properties to check, the index and fd find every candidate, which four threads read
+        // (each file once a session): the limit is on what holds them.
+        let wanted = options.max_results.filter(|&m| m > 0);
+        let checking = !props.is_empty();
+        // Properties and marks are read by four threads (each file once a session) after the index and fd.
+        let marked = (!wanted_marks.is_empty()).then(|| MarkedBy::new(wanted_marks));
+        let threaded = checking || marked.is_some();
+        let seen: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
+        let options = if threaded {
+            FindOptions {
+                max_results: None,
+                ..options
+            }
+        } else {
+            options
+        };
+        let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
+        let checks = Mutex::new(checks);
+        let held = AtomicUsize::new(0);
+        let pass = Pass {
+            roots: &roots,
+            query: &query,
+            terms: &terms,
+            props: &props,
+            wanted,
+            run,
+            on_event,
+        };
+        let checker = Checker {
+            checks: &checks,
+            held: &held,
+            props: &props,
+            marked: &marked,
+            seen: &seen,
+            stop: &run.stop,
+            slot: &run.fd,
+            index_cancel: &run.index,
+            wanted,
+            marks_only,
+        };
+        let checkers = threaded.then_some((checker, to_check));
+        let (count, limited, fuzzy) = pass.find(options, index_reads, marked.is_some(), checkers);
+        // Checked: as many as held, up to the limit.
+        let (mut count, mut limited) = if threaded {
+            let held = held.into_inner();
+            (wanted.map_or(held, |w| held.min(w)), wanted.is_some_and(|w| held > w))
+        } else {
+            (count, limited)
+        };
+        // What only this PC knows of (marks in the ledger: inside an archive, on a remote) joins what was found.
+        if let Some(marked) = marked
+            .as_ref()
+            .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
+        {
+            (count, limited) = pass.join_ledger(marked, seen, count, limited);
+        }
+        tell(
+            on_event,
+            FindEvent::Finished {
+                count,
+                elapsed: ms_since(started),
+                limited,
+                fuzzy,
+            },
+        );
+    }
+}
+
 /// Searches `roots` by name for the tab `lane`, stopping that tab's previous search (another tab's
 /// keeps going).
 ///
@@ -912,113 +1076,11 @@ pub fn find_files(
     on_event: Channel<FindEvent>,
     lane: String,
 ) -> Result<(), Error> {
-    let (terms, filters) = parse(&query)?;
-    if terms.is_empty() && filters.is_empty() {
-        return Err(Error::NoQuery);
-    }
-    // What photos, videos and songs say of themselves (width:, taken:, artist:…) is read here: the
-    // index and fd get the query without it, narrowed to the files that can say it.
-    let props = filters.props.clone();
-    // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
-    let marks_only = Filters {
-        marks: MarksFilter::default(),
-        props: Vec::new(),
-        ..filters.clone()
-    } == Filters::default();
-    let (query, filters) = narrow_to_props(query, filters, &props)?;
-    // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index
-    // reads them itself, fd is given the query without them.
-    let (_, wanted_marks) = fd_side(&query);
+    let search = Search::new(roots, query, options)?;
     let run = state.finds.start(&lane);
     let finds = state.finds.clone();
     crate::named_thread("find", move || {
-        run_search(&run, &on_event, || {
-            // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
-            // on its pipe, so it's asked here.
-            let index_reads = service_reads(&terms, &filters);
-            let (stop, slot) = (&run.stop, &run.fd);
-            let started = Instant::now();
-            // With properties to check, the index and fd find every candidate, which four threads read
-            // (each file once a session): the limit is on what holds them.
-            let wanted = options.max_results.filter(|&m| m > 0);
-            let checking = !props.is_empty();
-            // Properties and marks are read by four threads (each file once a session) after the index and fd.
-            let marked = (!wanted_marks.is_empty()).then(|| MarkedBy::new(wanted_marks));
-            let threaded = checking || marked.is_some();
-            let seen: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
-            let options = if threaded {
-                FindOptions {
-                    max_results: None,
-                    ..options
-                }
-            } else {
-                options
-            };
-            let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
-            let checks = Mutex::new(checks);
-            let held = AtomicUsize::new(0);
-            let pass = Pass {
-                roots: &roots,
-                query: &query,
-                terms: &terms,
-                props: &props,
-                wanted,
-                run: &run,
-                on_event: &on_event,
-            };
-            let (count, limited, fuzzy) = thread::scope(|scope| {
-                let index_cancel = &run.index;
-                for _ in 0..if threaded { 4 } else { 0 } {
-                    let channel = on_event.clone();
-                    let checker = Checker {
-                        checks: &checks,
-                        held: &held,
-                        props: &props,
-                        marked: &marked,
-                        seen: &seen,
-                        stop,
-                        slot,
-                        index_cancel,
-                        wanted,
-                        marks_only,
-                    };
-                    scope.spawn(move || checker.run(&channel));
-                }
-                let mut out = Out::new(&on_event, threaded.then_some(to_check));
-                // A folder in an archive: searched in the archive's own list of entries.
-                if let [root] = roots.as_slice()
-                    && let Some(limited) = pass.archive(root, &options, checking, &mut out)
-                {
-                    return (out.count, limited, false);
-                }
-                let (limited, fuzzy) = pass.index_then_fd(options, index_reads, marked.is_some(), &mut out);
-                out.flush();
-                (out.count, limited, fuzzy)
-            });
-            // Checked: as many as held, up to the limit.
-            let (mut count, mut limited) = if threaded {
-                let held = held.into_inner();
-                (wanted.map_or(held, |w| held.min(w)), wanted.is_some_and(|w| held > w))
-            } else {
-                (count, limited)
-            };
-            // What only this PC knows of (marks in the ledger: inside an archive, on a remote) joins what was found.
-            if let Some(marked) = marked
-                .as_ref()
-                .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
-            {
-                (count, limited) = pass.join_ledger(marked, seen, count, limited);
-            }
-            tell(
-                &on_event,
-                FindEvent::Finished {
-                    count,
-                    elapsed: ms_since(started),
-                    limited,
-                    fuzzy,
-                },
-            );
-        });
+        run_search(&run, &on_event, || search.run(&run, &on_event));
         finds.finished(&lane, &run);
     });
     Ok(())

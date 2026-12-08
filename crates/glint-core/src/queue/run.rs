@@ -10,7 +10,7 @@ use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 pub(super) fn run(job: &Job) {
@@ -155,91 +155,20 @@ impl Work<'_> {
 
     /// Copies the small files, several at a time. False when the job was stopped.
     fn copy_small(&mut self, small: &[(usize, PathBuf)]) -> bool {
-        let (job, verify) = (self.job, self.verify);
-        let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
+        let progress = SmallProgress::new(self.job, &self.done);
         let stopped = AtomicBool::new(false);
-        let started = Instant::now();
-        let next = std::sync::atomic::AtomicUsize::new(0);
+        let next = AtomicUsize::new(0);
         let workers = small_workers(small.len());
-        // The workers count what they do with atomics and keep what they made in a list of their own; the job's view is
-        // brought up to date every `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
-        let (small_done, small_checked) = (AtomicU64::new(0), AtomicU64::new(0));
-        let reported = Mutex::new((0u64, 0u64));
-        let last_tell = AtomicU64::new(0);
-        let tell_view = |current: Option<&Path>| {
-            let mut reported = reported.lock().unwrap_or_else(PoisonError::into_inner);
-            let (files, checked) = (
-                small_done.load(Ordering::Relaxed),
-                small_checked.load(Ordering::Relaxed),
-            );
-            let (new_files, new_checked) = (files - reported.0, checked - reported.1);
-            *reported = (files, checked);
-            let bytes = done.load(Ordering::Relaxed);
-            let speed = nearest_f64(bytes) / started.elapsed().as_secs_f64().max(0.001);
-            job.set(|v| {
-                v.files_done += new_files;
-                v.verified += new_checked;
-                v.bytes_done = bytes;
-                v.speed = speed;
-                if let Some(current) = current {
-                    v.current = Some(current.to_string_lossy().into_owned());
-                }
-            });
-        };
         // Per worker: which small files it copied (their place in `small`), and whether each is good to take the
         // original of (copied, and checked when asked).
         let made: Vec<Vec<(usize, bool)>> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for _ in 0..workers {
-                handles.push(scope.spawn(|| {
-                    let mut mine: Vec<(usize, bool)> = Vec::new();
-                    loop {
-                        let at = next.fetch_add(1, Ordering::Relaxed);
-                        let Some((index, to)) = small.get(at) else { break };
-                        if stopped.load(Ordering::SeqCst) || !job.hold() {
-                            stopped.store(true, Ordering::SeqCst);
-                            break;
-                        }
-                        let step = &steps[*index];
-                        match copy_plain(&step.from, to) {
-                            Ok(()) => {
-                                copies.add(&step.from, to);
-                                let good = !verify || match same(&step.from, to, job) {
-                                    Ok(true) => {
-                                        small_checked.fetch_add(1, Ordering::Relaxed);
-                                        true
-                                    }
-                                    Ok(false) => {
-                                        job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: "It differs from its original after copying: the copy is kept, to look at".into() }));
-                                        false
-                                    }
-                                    Err(FileError::Cancelled) => {
-                                        stopped.store(true, Ordering::SeqCst);
-                                        break;
-                                    }
-                                    Err(e) => {
-                                        job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: format!("Couldn't check it: {e}") }));
-                                        false
-                                    }
-                                };
-                                mine.push((at, good));
-                            }
-                            Err(e) => job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: crate::fsx::file_error(&e) })),
-                        }
-                        done.fetch_add(step.size, Ordering::Relaxed);
-                        small_done.fetch_add(1, Ordering::Relaxed);
-                        let at_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-                        let last = last_tell.load(Ordering::Relaxed);
-                        if at_ms >= last + TELL_EVERY_MS && last_tell.compare_exchange(last, at_ms, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
-                            tell_view(Some(&step.from));
-                        }
-                    }
-                    mine
-                }));
+                handles.push(scope.spawn(|| self.copy_small_files(small, &next, &stopped, &progress)));
             }
             handles.into_iter().filter_map(|h| h.join().ok()).collect()
         });
-        tell_view(None);
+        progress.tell(None);
         if stopped.load(Ordering::SeqCst) {
             return false;
         }
@@ -247,13 +176,82 @@ impl Work<'_> {
         ordered.sort_unstable_by_key(|(at, _)| *at);
         for (at, good) in ordered {
             let (index, to) = &small[at];
-            let step = &steps[*index];
+            let step = &self.steps[*index];
             self.created[step.item].push((step.from.clone(), to.clone()));
             if good {
                 self.copied_from[step.item].push((step.from.clone(), to.clone()));
             }
         }
         true
+    }
+
+    /// One of the small files' workers: copies the next file of `small` until none is left or the job stops. Returns
+    /// the files it copied (their place in `small`), each with whether it is good to take the original of.
+    fn copy_small_files(
+        &self,
+        small: &[(usize, PathBuf)],
+        next: &AtomicUsize,
+        stopped: &AtomicBool,
+        progress: &SmallProgress<'_>,
+    ) -> Vec<(usize, bool)> {
+        let (job, verify) = (self.job, self.verify);
+        let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
+        let mut mine: Vec<(usize, bool)> = Vec::new();
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some((index, to)) = small.get(at) else { break };
+            if stopped.load(Ordering::SeqCst) || !job.hold() {
+                stopped.store(true, Ordering::SeqCst);
+                break;
+            }
+            let step = &steps[*index];
+            match copy_plain(&step.from, to) {
+                Ok(()) => {
+                    copies.add(&step.from, to);
+                    let good = !verify
+                        || match same(&step.from, to, job) {
+                            Ok(true) => {
+                                progress.checked.fetch_add(1, Ordering::Relaxed);
+                                true
+                            }
+                            Ok(false) => {
+                                job.set(|v| {
+                                    v.errors.push(Failure {
+                                        path: to.to_string_lossy().into_owned(),
+                                        error:
+                                            "It differs from its original after copying: the copy is kept, to look at"
+                                                .into(),
+                                    });
+                                });
+                                false
+                            }
+                            Err(FileError::Cancelled) => {
+                                stopped.store(true, Ordering::SeqCst);
+                                break;
+                            }
+                            Err(e) => {
+                                job.set(|v| {
+                                    v.errors.push(Failure {
+                                        path: to.to_string_lossy().into_owned(),
+                                        error: format!("Couldn't check it: {e}"),
+                                    });
+                                });
+                                false
+                            }
+                        };
+                    mine.push((at, good));
+                }
+                Err(e) => job.set(|v| {
+                    v.errors.push(Failure {
+                        path: step.from.to_string_lossy().into_owned(),
+                        error: crate::fsx::file_error(&e),
+                    });
+                }),
+            }
+            done.fetch_add(step.size, Ordering::Relaxed);
+            progress.file_done(&step.from);
+        }
+        mine
     }
 
     /// Copies the big files, one at a time. False when the job was stopped.
@@ -397,6 +395,67 @@ impl Work<'_> {
                     remove_empty(Path::new(source));
                 }
             }
+        }
+    }
+}
+
+/// What the small files' workers have done, counted with atomics. The job's view is brought up to date every
+/// `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
+struct SmallProgress<'a> {
+    job: &'a Job,
+    done: &'a AtomicU64,
+    started: Instant,
+    files: AtomicU64,
+    checked: AtomicU64,
+    /// The files done and checked that the job's view has been told of.
+    reported: Mutex<(u64, u64)>,
+    last_tell: AtomicU64,
+}
+
+impl<'a> SmallProgress<'a> {
+    fn new(job: &'a Job, done: &'a AtomicU64) -> Self {
+        SmallProgress {
+            job,
+            done,
+            started: Instant::now(),
+            files: AtomicU64::new(0),
+            checked: AtomicU64::new(0),
+            reported: Mutex::new((0, 0)),
+            last_tell: AtomicU64::new(0),
+        }
+    }
+
+    /// Brings the job's view up to date, with `current` as the file being copied when given.
+    fn tell(&self, current: Option<&Path>) {
+        let mut reported = self.reported.lock().unwrap_or_else(PoisonError::into_inner);
+        let (files, checked) = (self.files.load(Ordering::Relaxed), self.checked.load(Ordering::Relaxed));
+        let (new_files, new_checked) = (files - reported.0, checked - reported.1);
+        *reported = (files, checked);
+        let bytes = self.done.load(Ordering::Relaxed);
+        let speed = nearest_f64(bytes) / self.started.elapsed().as_secs_f64().max(0.001);
+        self.job.set(|v| {
+            v.files_done += new_files;
+            v.verified += new_checked;
+            v.bytes_done = bytes;
+            v.speed = speed;
+            if let Some(current) = current {
+                v.current = Some(current.to_string_lossy().into_owned());
+            }
+        });
+    }
+
+    /// Counts the file copied from `from` as done, and tells the job's view when it's time.
+    fn file_done(&self, from: &Path) {
+        self.files.fetch_add(1, Ordering::Relaxed);
+        let at_ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let last = self.last_tell.load(Ordering::Relaxed);
+        if at_ms >= last + TELL_EVERY_MS
+            && self
+                .last_tell
+                .compare_exchange(last, at_ms, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+        {
+            self.tell(Some(from));
         }
     }
 }

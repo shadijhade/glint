@@ -208,6 +208,18 @@ pub fn compress_as(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<(u64, Vec<Skipped>), Error> {
+    let (items, skipped) = items_of(paths);
+    let total: u64 = items.iter().map(|i| i.size).sum();
+    let password = password.filter(|p| !p.is_empty());
+    match format {
+        Format::Zip => zip(&items, skipped, total, dest, password, cancel, progress),
+        Format::SevenZ => seven_z(&items, skipped, total, dest, password, cancel, progress),
+        Format::TarZst => tar_zst(&items, skipped, total, dest, cancel, progress),
+    }
+}
+
+/// What goes into the archive: each of `paths` with everything under it, and what was left out of it.
+fn items_of(paths: &[PathBuf]) -> (Vec<Item>, Vec<Skipped>) {
     let mut items = Vec::new();
     let mut skipped = Vec::new();
     for path in paths {
@@ -226,17 +238,28 @@ pub fn compress_as(
                 .next()
                 .is_some_and(|n| n.eq_ignore_ascii_case(BESIDE_NAME))
     });
-    let total: u64 = items.iter().map(|i| i.size).sum();
-    let password = password.filter(|p| !p.is_empty());
-    match format {
-        Format::Zip => {}
-        Format::SevenZ => return seven_z(&items, skipped, total, dest, password, cancel, progress),
-        Format::TarZst => return tar_zst(&items, skipped, total, dest, cancel, progress),
-    }
+    (items, skipped)
+}
+
+/// A zip (Deflate), its files encrypted with AES-256 when there's a password.
+///
+/// # Errors
+///
+/// When the archive can't be created or written, a file can't be read to its end, no file could be read, or `cancel` is
+/// set.
+fn zip(
+    items: &[Item],
+    mut skipped: Vec<Skipped>,
+    total: u64,
+    dest: &Path,
+    password: Option<&str>,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(u64, Vec<Skipped>), Error> {
     let mut zip = ZipWriter::new(BufWriter::new(File::create(dest)?));
     let (mut done, mut written, mut reported) = (0u64, 0usize, Instant::now());
     let mut buf = vec![0u8; 1 << 20];
-    for item in &items {
+    for item in items {
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .large_file(item.size >= u64::from(u32::MAX));
@@ -287,8 +310,8 @@ pub fn compress_as(
         }
         written += 1;
     }
-    check_read(written, &items, &skipped)?;
-    for (name, bytes) in marks_entries(&items) {
+    check_read(written, items, &skipped)?;
+    for (name, bytes) in marks_entries(items) {
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .system(zip::System::Dos)

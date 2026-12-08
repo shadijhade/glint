@@ -252,11 +252,35 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
             elapsed_ms: 0.0,
         });
     }
+    check(&active)?;
+    let staged = stage(&active)?;
+    let renamed = rename_staged(&staged)?;
+    let undo_ops = staged
+        .into_iter()
+        .map(|(orig, _, dst)| RenamePair {
+            from: dst.to_string_lossy().into_owned(),
+            to: orig.to_string_lossy().into_owned(),
+        })
+        .collect();
 
+    Ok(BatchRenameResult {
+        renamed,
+        undo_ops,
+        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+/// Checks every pair before anything is renamed.
+///
+/// # Errors
+///
+/// When a source is missing or named twice, a destination isn't a valid name or is in another folder, or a name is
+/// taken by an item the batch doesn't move away.
+fn check(active: &[RenamePair]) -> Result<(), Error> {
     let mut source_keys = HashSet::with_capacity(active.len());
     let mut target_keys = HashSet::with_capacity(active.len());
 
-    for pair in &active {
+    for pair in active {
         let from_path = Path::new(&pair.from);
         let to_path = Path::new(&pair.to);
         if !from_path.exists() {
@@ -284,7 +308,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
     }
 
     // A name that is taken may only be taken by a file this batch moves away.
-    for pair in &active {
+    for pair in active {
         let dst_key = pair.to.to_lowercase();
         if !source_keys.contains(&dst_key) && Path::new(&pair.to).exists() {
             let to_name = Path::new(&pair.to)
@@ -293,12 +317,21 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
             return Err(Error::NameTaken(to_name.into()));
         }
     }
+    Ok(())
+}
 
+/// Moves every source to a temporary sibling name (the first phase), returning each item's own, temporary and new
+/// names.
+///
+/// # Errors
+///
+/// When an item has no folder, or Windows won't move one ([`Error::InUse`] when a program holds it open); what was
+/// moved is put back.
+fn stage(active: &[RenamePair]) -> Result<Vec<(PathBuf, PathBuf, PathBuf)>, Error> {
     let batch_id = BATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::with_capacity(active.len());
 
-    // Phase 1: Move all sources to temporary sibling names.
     for (idx, pair) in active.iter().enumerate() {
         let from_path = PathBuf::from(&pair.from);
         let to_path = PathBuf::from(&pair.to);
@@ -331,33 +364,27 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
         }
         staged.push((from_path, temp_path, to_path));
     }
+    Ok(staged)
+}
 
-    // Phase 2: Move all temporary sibling names to their final destinations.
+/// Moves every temporary sibling name to its final destination (the second phase), returning how many were renamed.
+///
+/// # Errors
+///
+/// When Windows refuses a rename; the whole batch is put back.
+fn rename_staged(staged: &[(PathBuf, PathBuf, PathBuf)]) -> Result<usize, Error> {
     let mut completed = 0usize;
-    for (_, temp_path, to_path) in &staged {
+    for (_, temp_path, to_path) in staged {
         if let Err(error) = move_no_replace(temp_path, to_path) {
             return Err(Error::Rename {
                 path: to_path.clone(),
                 error,
-                left: put_back(&staged, completed),
+                left: put_back(staged, completed),
             });
         }
         completed += 1;
     }
-
-    let undo_ops = staged
-        .into_iter()
-        .map(|(orig, _, dst)| RenamePair {
-            from: dst.to_string_lossy().into_owned(),
-            to: orig.to_string_lossy().into_owned(),
-        })
-        .collect();
-
-    Ok(BatchRenameResult {
-        renamed: completed,
-        undo_ops,
-        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
-    })
+    Ok(completed)
 }
 
 #[cfg(test)]

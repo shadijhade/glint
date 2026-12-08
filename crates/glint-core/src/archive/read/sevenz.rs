@@ -444,21 +444,7 @@ impl SevenZSource {
         skipped: &mut dyn FnMut(u64) -> bool,
     ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
-        let mut by_block: BTreeMap<usize, Vec<ItemIndex>> = BTreeMap::new();
-        for &item in items {
-            match self.place.get(item).copied().flatten() {
-                Some((block, _)) => match self.block_problem(block) {
-                    Some(problem) => failed.push((item, problem)),
-                    None => by_block.entry(block).or_default().push(item),
-                },
-                // No data: an empty file.
-                None => {
-                    if !each(item, &mut io::empty()) {
-                        failed.push((item, Failure::Cancelled));
-                    }
-                }
-            }
-        }
+        let by_block = self.by_block(items, each, &mut failed);
         let mut source = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => {
@@ -474,69 +460,111 @@ impl SevenZSource {
                 continue;
             }
             wanted.sort_unstable();
-            let first = self.archive.stream_map.block_first_file_index[block];
-            let last = *wanted.last().unwrap_or(&first);
-            let mut next = first;
-            let mut done = Vec::new();
-            let mut on_entry = |entry: &ArchiveEntry, reader: &mut dyn Read| -> Result<bool, sevenz_rust2::Error> {
-                let index = next;
-                next += 1;
-                if wanted.binary_search(&index).is_ok() {
-                    done.push(index);
-                    // Damage stops the block here: lzma-rust2 can loop forever when read on after an error.
-                    let mut fused = Fused::new(reader);
-                    let go = each(index, &mut fused);
-                    if let Some(e) = fused.error() {
-                        return Err(e.into());
-                    }
-                    if !go {
-                        stopped = true;
-                        return Ok(false);
-                    }
-                } else {
-                    // Read through what's not wanted: what comes after it in the block depends on it.
-                    let mut sink = stream::Progress {
-                        skipped: &mut *skipped,
-                        stop: false,
-                    };
-                    let copied = io::copy(&mut reader.take(entry.size), &mut sink);
-                    // Checked before the error, because a stop is also an error but isn't damage or a wrong password.
-                    if sink.stop {
-                        stopped = true;
-                        return Ok(false);
-                    }
-                    copied?;
-                }
-                Ok(index < last)
-            };
-            let decoded = if self.blocks[block].here {
-                block_entries_here(&self.archive, block, &mut source, &mut on_entry)
-            } else {
-                BlockDecoder::new(1, block, &self.archive, &password, &mut source).for_each_entries(&mut on_entry)
-            };
-            if let Err(e) = decoded {
-                // A wrong password decrypts to noise, which fails however it fails.
-                let failure = if self.blocks[block].encrypted {
-                    Failure::WrongPassword(String::new())
-                } else {
-                    sevenz_failure(e)
-                };
-                failed.extend(
-                    wanted
-                        .iter()
-                        .filter(|i| !done.contains(i))
-                        .map(|&i| (i, failure.clone())),
-                );
-            } else {
-                failed.extend(
-                    wanted
-                        .iter()
-                        .filter(|i| !done.contains(i))
-                        .map(|&i| (i, Failure::Cancelled)),
-                );
-            }
+            let (unread, stop) = self.read_block(block, &wanted, &mut source, &password, each, skipped);
+            failed.extend(unread);
+            stopped = stop;
         }
         failed
+    }
+
+    /// `items` by the block each is in. An item whose block can't be read goes to `failed` at once, and an empty file
+    /// (no data) goes to `each` at once.
+    fn by_block(
+        &self,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        failed: &mut Vec<(ItemIndex, Failure)>,
+    ) -> BTreeMap<usize, Vec<ItemIndex>> {
+        let mut by_block: BTreeMap<usize, Vec<ItemIndex>> = BTreeMap::new();
+        for &item in items {
+            match self.place.get(item).copied().flatten() {
+                Some((block, _)) => match self.block_problem(block) {
+                    Some(problem) => failed.push((item, problem)),
+                    None => by_block.entry(block).or_default().push(item),
+                },
+                // No data: an empty file.
+                None => {
+                    if !each(item, &mut io::empty()) {
+                        failed.push((item, Failure::Cancelled));
+                    }
+                }
+            }
+        }
+        by_block
+    }
+
+    /// Reads `wanted` (sorted) out of `block`, reading through the entries between them. Returns the items that weren't
+    /// read, each with why, and whether `each` or `skipped` stopped the reading.
+    fn read_block(
+        &self,
+        block: usize,
+        wanted: &[ItemIndex],
+        source: &mut BufReader<File>,
+        password: &Password,
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> (Vec<(ItemIndex, Failure)>, bool) {
+        let mut stopped = false;
+        let first = self.archive.stream_map.block_first_file_index[block];
+        let last = *wanted.last().unwrap_or(&first);
+        let mut next = first;
+        let mut done = Vec::new();
+        let mut on_entry = |entry: &ArchiveEntry, reader: &mut dyn Read| -> Result<bool, sevenz_rust2::Error> {
+            let index = next;
+            next += 1;
+            if wanted.binary_search(&index).is_ok() {
+                done.push(index);
+                // Damage stops the block here: lzma-rust2 can loop forever when read on after an error.
+                let mut fused = Fused::new(reader);
+                let go = each(index, &mut fused);
+                if let Some(e) = fused.error() {
+                    return Err(e.into());
+                }
+                if !go {
+                    stopped = true;
+                    return Ok(false);
+                }
+            } else {
+                // Read through what's not wanted: what comes after it in the block depends on it.
+                let mut sink = stream::Progress {
+                    skipped: &mut *skipped,
+                    stop: false,
+                };
+                let copied = io::copy(&mut reader.take(entry.size), &mut sink);
+                // Checked before the error, because a stop is also an error but isn't damage or a wrong password.
+                if sink.stop {
+                    stopped = true;
+                    return Ok(false);
+                }
+                copied?;
+            }
+            Ok(index < last)
+        };
+        let decoded = if self.blocks[block].here {
+            block_entries_here(&self.archive, block, source, &mut on_entry)
+        } else {
+            BlockDecoder::new(1, block, &self.archive, password, source).for_each_entries(&mut on_entry)
+        };
+        let unread = if let Err(e) = decoded {
+            // A wrong password decrypts to noise, which fails however it fails.
+            let failure = if self.blocks[block].encrypted {
+                Failure::WrongPassword(String::new())
+            } else {
+                sevenz_failure(e)
+            };
+            wanted
+                .iter()
+                .filter(|i| !done.contains(i))
+                .map(|&i| (i, failure.clone()))
+                .collect()
+        } else {
+            wanted
+                .iter()
+                .filter(|i| !done.contains(i))
+                .map(|&i| (i, Failure::Cancelled))
+                .collect()
+        };
+        (unread, stopped)
     }
 }
 
