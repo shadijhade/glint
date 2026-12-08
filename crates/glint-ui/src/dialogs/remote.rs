@@ -3,7 +3,7 @@
 //! [`open_add`], [`open_edit`] (by id), [`remove_remote`] and [`sign_in_to_share`] open the dialogs. [`Form`] is the
 //! form's model, [`RemoteDialog`] its view, and [`Backend`] the test and the secrets in Credential Manager.
 //!
-//! The connections are kept by `persistence::update_app`. [`push_to_core`] tells core of them after every change
+//! The connections are kept by `persistence::update_app`. [`push_to_core`] sends them to core after every change
 //! made here, at start, and whenever `AppState.remotes` changes elsewhere. A removed connection's tabs leave
 //! through `Explorer::leave_place`.
 
@@ -170,7 +170,7 @@ fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, 
         .spawn(cx, async move |cx| {
             let forgotten = backend.secret_delete(remote.id.clone()).await;
             let _ = cx.update(|window, cx| {
-                // The connection goes all the same. Its secret is still in Credential Manager, which the person is told.
+                // The connection goes all the same. Its secret is still in Credential Manager, and the person is warned.
                 if let Err(error) = forgotten {
                     window.push_notification(
                         Notification::warning(error.to_string())
@@ -215,7 +215,7 @@ pub enum Test {
     Failed(CoreError),
 }
 
-/// What the form tells the view.
+/// What the form emits to the view.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormEvent {
     /// Saved (its secret kept): store the connection, close, and (for a new one) open it.
@@ -536,7 +536,7 @@ impl RemoteDialog {
         &self.boxes[field as usize]
     }
 
-    /// Stores a saved connection, tells core, closes the dialog, and opens a new one's folder (the share's own path).
+    /// Stores a saved connection, sends the connections to core, closes the dialog, and opens a new one's folder (the share's own path).
     fn store(&mut self, window: &mut Window, cx: &mut Context<Self>, made: RemoteConnection, new: bool) {
         let path = made.endpoint.clone();
         persistence::update_app(cx, |app| app.save_remote(made));
@@ -782,7 +782,7 @@ fn share_connection(cx: &App, path: &str) -> Option<RemoteConnection> {
         .cloned()
 }
 
-/// "Sign in…" on a share that wants a user name and password (or another one): the dialog of the connection it has,
+/// "Sign in…" on a share that needs a user name and password (or another one): the dialog of the connection it has,
 /// to type them again, or of a new one made for it. Saved, the share opens.
 pub fn sign_in_to_share(window: &mut Window, cx: &mut App, path: &str) {
     let editing = share_connection(cx, path);
@@ -1056,7 +1056,7 @@ mod tests {
             role_of(&mut visual, "Connected: 3 items at its top"),
             Some(Role::Status)
         );
-        // Editing anything forgets the result.
+        // Editing any field clears the result.
         type_into(&mut visual, &user, r"NAS\ali");
         assert!(form.read_with(&visual, |f, _| f.test().is_none()));
         // Add and open: the password is kept first; the connection opens at the share's own path.
@@ -1133,7 +1133,7 @@ mod tests {
         let (form, view) = open(&mut visual, &fake, Some(nas));
         settle(&mut visual, "the kept secret", |cx| form.read_with(cx, |f, _| f.kept()));
         assert_eq!(role_of(&mut visual, "Edit “My NAS”"), Some(Role::Group));
-        // The secret box says so in its placeholder (set from the form once it knows).
+        // The secret box says so in its placeholder (set from the form once the secret is known to be kept).
         assert_eq!(
             form.read_with(&visual, |f, _| RemoteDialog::placeholder(Field::Secret, f)),
             "Kept in Credential Manager: type to change it"

@@ -94,7 +94,7 @@ impl HistoryDialog {
         }
     }
 
-    /// Turns instant search on, then reads the history. A failure is told in a notification.
+    /// Turns instant search on, then reads the history. A failure shows in a notification.
     fn enable(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let turned_on = self.history.update(cx, History::enable);
         cx.spawn_in(window, async move |_, cx| {

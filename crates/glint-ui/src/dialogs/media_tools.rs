@@ -75,7 +75,7 @@ fn backend_of(cx: &App) -> Arc<dyn Backend> {
     }
 }
 
-/// What the card tells the preview pane.
+/// What the card reports to the preview pane.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CantPlayEvent {
     /// The copy is made: play the file at this path.

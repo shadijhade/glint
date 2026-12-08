@@ -26,7 +26,7 @@ pub struct Words {
     pub message: SharedString,
 }
 
-/// Checks the files the checksum file at `path` lists, off the UI thread, and tells the window how it went.
+/// Checks the files the checksum file at `path` lists, off the UI thread, and shows how it went in the window.
 pub fn open(window: &mut Window, cx: &mut App, path: String) {
     let name = base_name(&path).to_string();
     window.push_notification(

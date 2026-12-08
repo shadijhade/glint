@@ -60,7 +60,7 @@ pub enum Run {
     Failed(CoreError),
 }
 
-/// The file's name for a format: the folder's own for Glint's lines, the name XYplorer's tagload is told for its.
+/// The file's name for a format: the folder's own for Glint's lines, the fixed name XYplorer's tagload reads.
 fn file_name(name: &str, format: Format) -> String {
     match format {
         Format::Glint => format!("{name}.glint-marks.jsonl"),

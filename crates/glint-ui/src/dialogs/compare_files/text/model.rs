@@ -1,4 +1,4 @@
-//! The comparison's model: where it stands, what it asks of the backend, and what it tells the panes.
+//! The comparison's model: where it stands, what it asks of the backend, and what it emits to the panes.
 
 use super::*;
 
@@ -13,7 +13,7 @@ pub enum State {
     Ready,
 }
 
-/// What the model tells the pane that it can't show by being drawn.
+/// What the model emits to the pane, for what drawing can't show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextEvent {
     /// A new comparison arrived: the blocks, the rows and the matches of the find box are new.

@@ -258,7 +258,7 @@ impl TextPane {
         cx.notify();
     }
 
-    /// Closes the find box and forgets its query.
+    /// Closes the find box and clears its query.
     pub fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = false;
         self.find.query.clear();
