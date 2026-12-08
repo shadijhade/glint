@@ -8,9 +8,9 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
 use glint_model::num::{nearest_f64, saturating_u64};
+use glint_query::{Prop, Taken};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
-use shadui_index::query::{Prop, Taken};
 use std::collections::HashMap;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
@@ -537,7 +537,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
     Some(out)
 }
 
-// Property filters: width:, height:, duration:, taken:, camera:, artist: and album: (shadui_index::query::Prop).
+// Property filters: width:, height:, duration:, taken:, camera:, artist: and album: (glint_query::Prop).
 
 /// The extensions of the files that can satisfy all of `props`: photos and videos have a size, a date
 /// taken and a camera; songs an artist and an album; videos and songs a length. Empty when none can.
@@ -611,7 +611,7 @@ fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
 }
 
 /// Midnight of a day, here, in ms.
-fn midnight((year, month, day): shadui_index::query::Day) -> Option<f64> {
+fn midnight((year, month, day): glint_query::Day) -> Option<f64> {
     Local
         .with_ymd_and_hms(year, month, day, 0, 0, 0)
         .earliest()
@@ -726,7 +726,7 @@ mod tests {
 
     #[test]
     fn property_filters_hold_as_they_read() {
-        let props = |query: &str| shadui_index::query::parse(query).unwrap().1.props;
+        let props = |query: &str| glint_query::parse(query).unwrap().1.props;
         let photo = Facts {
             width: Some(4032),
             height: Some(3024),
@@ -786,7 +786,7 @@ mod tests {
             png.to_str().unwrap(),
             33,
             1,
-            &shadui_index::query::parse("width:3 height:<3").unwrap().1.props
+            &glint_query::parse("width:3 height:<3").unwrap().1.props
         ));
         let _ = std::fs::remove_dir_all(&dir);
     }

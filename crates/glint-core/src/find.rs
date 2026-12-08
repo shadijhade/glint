@@ -10,9 +10,8 @@ use crate::host::ipc::Channel;
 use crate::proc::{self, Slot};
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
-use shadui_index::query::{
-    Filters, Kind, MarksFilter, NameMatcher, Prop, QueryError, parse, without_marks, without_props,
-};
+use glint_query::{Filters, Kind, MarksFilter, Prop, QueryError, parse, without_marks, without_props};
+use shadui_index::query::NameMatcher;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
@@ -214,7 +213,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     if terms.is_empty() && filters.is_empty() {
         return Err(Error::NoQuery);
     }
-    let full_path = terms.iter().any(|t| shadui_index::query::is_path_term(t));
+    let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
     // Filters alone search every name.
     let glob = !full_path && (terms.is_empty() || terms.iter().any(|t| t.contains(['*', '?'])));
     let mut patterns = terms.into_iter().map(|t| {
@@ -271,9 +270,9 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
 /// matches it: a path term anywhere in the path, a name term in its last part. `*` is any run of
 /// characters (within the name, for a name term), `?` one.
 fn full_path_regex(term: &str) -> String {
-    let path = shadui_index::query::is_path_term(term);
+    let path = glint_query::is_path_term(term);
     let (any, one) = if path { (".*", ".") } else { (r"[^\\/]*", r"[^\\/]") };
-    let body: String = shadui_index::query::clean_term(term)
+    let body: String = glint_query::clean_term(term)
         .chars()
         .map(|c| match c {
             '*' => any.into(),
@@ -609,7 +608,7 @@ pub(crate) fn service_reads(terms: &[String], filters: &Filters) -> bool {
 
 /// A query of names alone, which every version of the service reads.
 fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
-    filters.is_empty() && !terms.iter().any(|t| shadui_index::query::is_path_term(t))
+    filters.is_empty() && !terms.iter().any(|t| glint_query::is_path_term(t))
 }
 
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
