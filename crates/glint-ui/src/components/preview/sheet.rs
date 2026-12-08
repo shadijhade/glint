@@ -20,11 +20,12 @@
 //! - The Previewer view of a workbook (Excel's own, with Office) is the frame's: it is `Body::Shell` in choose.rs.
 //! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
+use super::on_core::{self, TaskError};
 use super::table::{Grid, filter_rows, page_rows};
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, core_bridge, t, theme};
+use crate::{actions, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
 use glint_model::format::format_count;
 use gpui_kit::Task;
@@ -34,18 +35,24 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// Reads a sheet: the path and which sheet (None: the first one that isn't hidden).
-pub type SheetSource =
-    Arc<dyn Fn(String, Option<usize>) -> Pin<Box<dyn Future<Output = Result<Sheet, String>> + Send>> + Send + Sync>;
+pub type SheetSource = Arc<
+    dyn Fn(String, Option<usize>) -> Pin<Box<dyn Future<Output = Result<Sheet, glint_core::sheet::Error>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// Why a sheet couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum SheetError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Read(#[from] glint_core::sheet::Error),
+}
 
 /// glint-core's `inspect_sheet`.
 pub fn core_sheet_source() -> SheetSource {
-    Arc::new(|path, sheet| {
-        Box::pin(async move {
-            glint_core::sheet::inspect_sheet(path.into(), sheet)
-                .await
-                .map_err(|e| e.to_string())
-        })
-    })
+    Arc::new(|path, sheet| Box::pin(glint_core::sheet::inspect_sheet(path.into(), sheet)))
 }
 
 /// The rows line of the header: `{cols} cols · {shown} of {total} rows` while a filter is on, else without
@@ -76,7 +83,7 @@ enum Load {
     /// Nothing read yet.
     Waiting,
     /// The read failed, with why.
-    Failed(SharedString),
+    Failed(SheetError),
     /// A sheet read, and its grid.
     Ready {
         sheet: Arc<Sheet>,
@@ -178,13 +185,13 @@ impl SheetPreview {
         }
         let read = (self.source)(self.path.clone(), self.wanted);
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = on_core::try_run(read).await;
             this.update_in(cx, |this, window, cx| {
                 if this.generation != generation {
                     return;
                 }
                 this.load = match result {
-                    Err(reason) => Load::Failed(reason.into()),
+                    Err(error) => Load::Failed(error),
                     Ok(sheet) => {
                         // A new sheet starts the filter and the sort over.
                         this.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
@@ -359,7 +366,7 @@ impl Render for SheetPreview {
             }));
         let (sheet, grid) = match &self.load {
             Load::Waiting => return root.child(waiting(self.started, Some(t!("Reading the table…")), cx)),
-            Load::Failed(reason) => return root.child(big_icon(&self.path, Some(reason.clone()), cx)),
+            Load::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
             Load::Ready { sheet, grid } => (sheet.clone(), grid.clone()),
         };
         let shown = grid.read(cx).delegate().order.len();
@@ -599,8 +606,10 @@ mod tests {
         let (view, mut visual) = open(cx, "C:\\data\\blank.xlsx", empty);
         ready(&view, &mut visual, 0);
         assert!(has(&mut visual, "This file is empty."));
-        let failing: SheetSource =
-            Arc::new(|_, _| Box::pin(async { Err("The workbook is password-protected".to_string()) }));
+        let failing: SheetSource = Arc::new(|_, _| {
+            let locked = std::io::Error::other("The workbook is password-protected");
+            Box::pin(async { Err(locked.into()) })
+        });
         let (view, mut visual) = open(cx, "C:\\data\\locked.xlsx", failing);
         settle(&mut visual, |cx| {
             view.read_with(cx, |v, _| matches!(v.load, Load::Failed(_)))
