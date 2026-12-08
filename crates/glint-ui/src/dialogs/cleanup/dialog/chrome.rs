@@ -1,0 +1,341 @@
+//! The dialog's frame: the header, the kind list, the options bar and the footer.
+
+use super::*;
+
+impl CleanupDialog {
+    /// The path, the badge for what was found, and Refresh.
+    pub(super) fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
+        let badge = match &snap.outcome {
+            Some(Outcome::Ready(ready))
+                if !ready.scan.items.is_empty() && (snap.kind == Kind::Empty || ready.scan.total > 0) =>
+            {
+                Some(snap.kind.badge(&ready.scan))
+            }
+            _ => None,
+        };
+        let refreshing = matches!(snap.outcome, Some(Outcome::Loading)) || snap.busy;
+        row_start()
+            .gap(space(2.))
+            .child(
+                icon(IconName::BrushCleaning)
+                    .size_4()
+                    .flex_none()
+                    .text_color(t.muted_foreground),
+            )
+            .child(
+                div()
+                    .id("cleanup-root")
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_start()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .font_family(mono.clone())
+                    .child(snap.root.clone()),
+            )
+            .children(badge.map(|badge| {
+                div()
+                    .id("cleanup-badge")
+                    .role(Role::Status)
+                    .aria_label(badge.clone())
+                    .test_support()
+                    .flex_none()
+                    .rounded(theme::size::RADIUS)
+                    .bg(t.warning.opacity(0.15))
+                    .px(space(2.))
+                    .py(space(0.5))
+                    .text_size(theme::size::XS)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.warning)
+                    .child(badge)
+            }))
+            .child(
+                Button::new("cleanup-refresh")
+                    .ghost()
+                    .small()
+                    .icon(IconName::RefreshCw)
+                    .accessibility_label(t!("Refresh"))
+                    .tooltip(t!("Refresh (F5)"))
+                    .loading(refreshing)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.park_focus(window, cx);
+                        this.model.update(cx, Cleanup::refresh);
+                    })),
+            )
+    }
+
+    /// The kinds, under their section's title.
+    pub(super) fn nav(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let model = self.model.read(cx);
+        let mut nav = col()
+            .id("cleanup-nav")
+            .role(Role::Navigation)
+            .aria_label(t!("What to look for"))
+            .test_support()
+            .w(rems(12.))
+            .flex_none()
+            .gap(space(3.))
+            .p(space(2.))
+            .bg(t.chrome.opacity(0.6))
+            .overflow_y_scrollbar();
+        nav = if i18n::is_rtl() {
+            nav.border_l_1()
+        } else {
+            nav.border_r_1()
+        };
+        nav = nav.border_color(t.border);
+        for (s, (title, kinds)) in Kind::section_list().into_iter().enumerate() {
+            let mut section = col()
+                .id(("cleanup-section", s))
+                .role(Role::TabList)
+                .aria_label(title.clone())
+                .aria_orientation(Orientation::Vertical)
+                .test_support()
+                .gap(space(0.5))
+                .child(
+                    div()
+                        .px(space(2.))
+                        .pb(space(0.5))
+                        .text_size(theme::size::XXS)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(t.muted_foreground)
+                        .child(title.to_uppercase()),
+                );
+            for kind in kinds {
+                let label = kind.label();
+                let count = model.found_count(kind).filter(|&n| n > 0);
+                let ix = Kind::ALL.iter().position(|&k| k == kind).unwrap_or(0);
+                let model = self.model.clone();
+                let on = kind == snap.kind;
+                section = section.child(
+                    pick_item(
+                        ("cleanup-kind", ix),
+                        Pick::Tab,
+                        label.clone(),
+                        on,
+                        ix,
+                        Group {
+                            handles: self.tab_focus.clone(),
+                            on_pick: Rc::new(move |to, _, cx| {
+                                if let Some(&kind) = Kind::ALL.get(to) {
+                                    model.update(cx, |model, cx| model.select_kind(kind, cx));
+                                }
+                            }),
+                        },
+                        t,
+                    )
+                    .child(icon(kind.icon()).size_3p5().flex_none())
+                    .child(div().flex_1().min_w_0().truncate().text_start().child(label))
+                    .children(count.map(|n| {
+                        div()
+                            .flex_none()
+                            .text_size(theme::size::XXS)
+                            .text_color(t.muted_foreground)
+                            .child(format_count(n))
+                    })),
+                );
+            }
+            nav = nav.child(section);
+        }
+        nav
+    }
+
+    /// A choice: its label, then the drop-down.
+    pub(super) fn select_row(
+        id: &'static str,
+        label: SharedString,
+        state: &Entity<SelectState<Vec<SharedString>>>,
+        t: &theme::Tokens,
+    ) -> impl IntoElement {
+        row_start()
+            .id(id)
+            .test_support()
+            .flex_none()
+            .items_center()
+            .gap(space(1.5))
+            .text_size(theme::size::XS)
+            .child(div().text_color(t.muted_foreground).child(label.clone()))
+            .child(
+                div()
+                    .w(space(44.))
+                    .child(Select::new(state).id((id, 0usize)).small().accessibility_label(label)),
+            )
+    }
+
+    /// "At least" was picked: the scan looks again with the new size.
+    pub(super) fn pick_size(&mut self, title: &SharedString, cx: &mut Context<Self>) {
+        let Some(&size) = size_titles().iter().position(|t| t == title).and_then(|i| SIZES.get(i)) else {
+            return;
+        };
+        if self.model.read(cx).options().at_least != size {
+            self.model
+                .update(cx, |model, cx| model.change_options(|o| o.at_least = size, cx));
+        }
+    }
+
+    /// Shows the box's choice as the options in force are (the model is the truth; a language change also
+    /// re-words the titles).
+    pub(super) fn sync_selects(&mut self, options: Options, window: &mut Window, cx: &mut Context<Self>) {
+        fn show(
+            state: &Entity<SelectState<Vec<SharedString>>>,
+            titles: Vec<SharedString>,
+            wanted: Option<IndexPath>,
+            window: &mut Window,
+            cx: &mut Context<CleanupDialog>,
+        ) {
+            let (words_changed, shown) = {
+                let read = state.read(cx);
+                let same = read
+                    .selected_value()
+                    .is_none_or(|title| titles.iter().any(|t| t == title));
+                (!same, read.selected_index(cx))
+            };
+            if words_changed {
+                state.update(cx, |state, cx| state.set_items(titles, window, cx));
+            }
+            if words_changed || shown != wanted {
+                state.update(cx, |state, cx| state.set_selected_index(wanted, window, cx));
+            }
+        }
+        show(&self.at_least, size_titles(), size_at(options.at_least), window, cx);
+    }
+
+    /// What the kind looks for, and the options that shape it.
+    pub(super) fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let picker = (snap.kind == Kind::Big)
+            .then(|| Self::select_row("cleanup-at-least", t!("At least"), &self.at_least, t).into_any_element());
+        row_start()
+            .gap(space(3.))
+            .px(space(3.5))
+            .py(space(2.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_start()
+                    .text_size(theme::size::XXS)
+                    .text_color(t.muted_foreground)
+                    .child(snap.kind.about()),
+            )
+            .children(picker)
+    }
+
+    /// A centred message with an icon, for the states that are not a list.
+    pub(super) fn notice(
+        id: &'static str,
+        role: Role,
+        label: SharedString,
+    ) -> impl ParentElement + Styled + IntoElement {
+        col()
+            .id(id)
+            .role(role)
+            .aria_label(label)
+            .test_support()
+            .w_full()
+            .items_center()
+            .justify_center()
+            .gap(space(2.))
+            .py(space(12.))
+            .text_center()
+            .text_size(theme::size::SM)
+    }
+
+    /// The summary, the quick ways to choose, None, and the big button.
+    pub(super) fn footer(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let ready = match &snap.outcome {
+            Some(Outcome::Ready(ready)) if !ready.scan.items.is_empty() => Some(ready.clone()),
+            _ => None,
+        };
+        let summary_text = ready
+            .as_ref()
+            .map(|ready| summary(snap.kind, &ready.scan))
+            .unwrap_or_default();
+        let chosen: Vec<&Item> = ready
+            .as_ref()
+            .map(|ready| {
+                ready
+                    .scan
+                    .items
+                    .iter()
+                    .filter(|item| snap.chosen.contains(&item.path))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let chosen_count = chosen.len();
+        let chosen_bytes: u64 = chosen.iter().map(|item| item.size).sum();
+        let actions = ready.is_some().then(|| {
+            let helpers = snap.kind.helpers().iter().enumerate().map(|(i, &helper)| {
+                Button::new(("cleanup-helper", i))
+                    .ghost()
+                    .small()
+                    .label(helper.label())
+                    .tooltip(helper.title())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model
+                            .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx));
+                    }))
+            });
+                let label = if chosen_count == 0 {
+                    t!("Recycle")
+                } else if chosen_bytes > 0 {
+                    t!(
+                        "Recycle {count} · {size}",
+                        count = format_count(chosen_count),
+                        size = format_size(chosen_bytes)
+                    )
+                } else {
+                    t!("Recycle {what}", what = snap.kind.count(chosen_count))
+                };
+                let main = Button::new("cleanup-recycle")
+                    .danger()
+                    .small()
+                    .icon(IconName::Trash)
+                    .label(label)
+                    .tooltip(t!(
+                        "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin."
+                    ))
+                    .loading(snap.busy)
+                    .disabled(snap.busy || chosen_count == 0)
+                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::recycle); }));
+            align_row(1.5)
+                .flex_none()
+                .children(helpers)
+                .child(
+                    Button::new("cleanup-none")
+                        .ghost()
+                        .small()
+                        .label(t!("None"))
+                        .disabled(snap.chosen.is_empty())
+                        .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::choose_none); })),
+                )
+                .child(main)
+        });
+        row_start()
+            .h(rems(2.5))
+            .flex_none()
+            .gap(space(2.))
+            .px(space(3.5))
+            .border_t_1()
+            .border_color(t.border)
+            .bg(t.chrome)
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(
+                div()
+                    .id("cleanup-summary")
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_start()
+                    .when(!summary_text.is_empty(), |line| {
+                        let full = SharedString::from(summary_text.clone());
+                        line.tooltip(move |window, cx| tooltip(full.clone(), window, cx))
+                    })
+                    .child(summary_text),
+            )
+            .children(actions)
+    }
+}
