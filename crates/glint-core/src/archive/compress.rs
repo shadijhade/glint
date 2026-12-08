@@ -107,21 +107,8 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
 
 /// The zip's date for a file: local time, as the format keeps it (1980 to 2107).
 fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    let nanos = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos();
-    let ticks = u64::try_from(nanos).ok()? / 100 + 116_444_736_000_000_000;
-    let filetime = FILETIME {
-        dwLowDateTime: (ticks & 0xFFFF_FFFF) as u32,
-        dwHighDateTime: (ticks >> 32) as u32,
-    };
-    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-    // SAFETY: each call reads one local structure and writes another; all three are alive and of the types the
-    // calls take.
-    unsafe {
-        FileTimeToSystemTime(&raw const filetime, &raw mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
-    }
+    let since = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?;
+    let local = glint_win::time::local_time(i64::try_from(since.as_millis()).ok()?).ok()?;
     zip::DateTime::from_date_and_time(
         local.wYear,
         u8::try_from(local.wMonth).ok()?,
@@ -978,5 +965,27 @@ mod tests {
             assert!(matches!(stopped, Err(Error::Cancelled)), "{format:?}: {stopped:?}");
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_files_time_goes_in_a_zip_as_this_pcs_local_time_from_1980() {
+        use chrono::{Datelike, Timelike};
+        // 2023-11-14 22:13:20.250 UTC: an even second, as a zip keeps them.
+        let modified = SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(1_700_000_000_250);
+        let local = chrono::DateTime::<chrono::Local>::from(modified);
+        let time = zip_time(modified).expect("a time a zip keeps");
+        let date = (
+            u16::try_from(local.year()).unwrap(),
+            u8::try_from(local.month()).unwrap(),
+            u8::try_from(local.day()).unwrap(),
+        );
+        assert_eq!((time.year(), time.month(), time.day()), date);
+        let clock = (
+            u8::try_from(local.hour()).unwrap(),
+            u8::try_from(local.minute()).unwrap(),
+            u8::try_from(local.second()).unwrap(),
+        );
+        assert_eq!((time.hour(), time.minute(), time.second()), clock);
+        assert!(zip_time(SystemTime::UNIX_EPOCH).is_none(), "before 1980");
     }
 }
