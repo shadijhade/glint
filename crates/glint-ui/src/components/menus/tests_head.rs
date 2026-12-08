@@ -133,7 +133,7 @@ fn locked(names: &[&str]) -> Probed {
 fn each_badge_alone_has_its_label_tone_and_run() {
     let _guard = english();
     let entry = file("C:\\x", "setup.exe", 10, 0);
-    let path = entry.path.clone();
+    let path = into_text(entry.path.clone());
     let badge_of = |entry: &FileEntry, probed: Probed| -> Vec<Badge> {
         let extras = Extras { now: 0, checksum: None };
         head_of(std::slice::from_ref(entry), Some(&probed), &extras).badges

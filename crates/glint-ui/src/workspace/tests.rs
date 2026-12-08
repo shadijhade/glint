@@ -19,6 +19,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing::{self, bounds_of, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 fn open(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
@@ -558,7 +559,7 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
             }
         })
     });
-    let paths: Vec<String> = (0..12).map(|i| format!("C:\\Work\\f{i}.txt")).collect();
+    let paths: Vec<PathBuf> = (0..12).map(|i| PathBuf::from(format!("C:\\Work\\f{i}.txt"))).collect();
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::open_many(paths.clone(), window, cx)));
     visual.run_until_parked();
     // Asked, nothing opened yet.
@@ -574,7 +575,10 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
         window.click("confirm-ok", cx);
     });
     visual.run_until_parked();
-    assert_eq!(*opened.borrow(), paths);
+    assert_eq!(
+        *opened.borrow(),
+        paths.iter().map(|p| p.to_str().unwrap()).collect::<Vec<_>>()
+    );
 }
 
 #[gpui_kit::test]
@@ -667,7 +671,9 @@ fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
     let mut visual = open(cx, false);
     let pair = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::compare_pair(cx));
     assert_eq!(pair(&mut visual), None, "nothing selected");
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some("C:\\Work\\notes.txt"), cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(Path::new("C:\\Work\\notes.txt")), cx));
+    });
     assert_eq!(pair(&mut visual), None, "one file and one pane");
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
@@ -680,8 +686,8 @@ fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
     assert_eq!(pair(&mut visual), None, "three items aren't a pair");
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.select_only(Some("C:\\Work\\notes.txt"), cx);
-            e.toggle_selected("C:\\Work\\todo.txt", cx);
+            e.select_only(Some(Path::new("C:\\Work\\notes.txt")), cx);
+            e.toggle_selected(Path::new("C:\\Work\\todo.txt"), cx);
         });
     });
     assert_eq!(
@@ -841,9 +847,9 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
         explorer
             .read(cx)
             .active_tab()
-            .and_then(|t| t.selection.focus().map(str::to_string))
+            .and_then(|t| t.selection.focus().map(Path::to_path_buf))
     });
-    assert_eq!(focused.as_deref(), Some("C:\\Work\\src"));
+    assert_eq!(focused.as_deref(), Some(Path::new("C:\\Work\\src")));
     assert_eq!(role_of(&mut visual, "Back to Work (Alt+Left)"), Some(Role::Button));
     assert_eq!(role_of(&mut visual, "Forward to src (Alt+Right)"), Some(Role::Button));
     // Mouse 4: the folder the search began in. Mouse 5: the results once more.
@@ -908,7 +914,9 @@ fn copy_path_with_nothing_selected_copies_the_folders_own_path(cx: &mut TestAppC
     let copied = visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("C:\\Work"));
     // With items selected, theirs.
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some("C:\\Work\\notes.txt"), cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(Path::new("C:\\Work\\notes.txt")), cx));
+    });
     visual.dispatch_action(actions::CopyPath);
     settle(&mut visual);
     let copied = visual.read_from_clipboard().and_then(|item| item.text());

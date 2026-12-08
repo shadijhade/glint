@@ -33,6 +33,7 @@ use crate::{t, theme};
 use glint_model::format::format_count;
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::ops::Range;
+use std::path::PathBuf;
 
 /// Rows above this many are grouped into months on a background thread.
 const BACKGROUND_ABOVE: usize = 5_000;
@@ -51,7 +52,7 @@ pub struct Month {
     pub index: u32,
     pub count: usize,
     /// Its first photo or video, in the order shown (the path).
-    pub first: String,
+    pub first: PathBuf,
 }
 
 /// The months photos and videos were taken in, in the order shown (newest first), each with how many: runs of
@@ -255,7 +256,7 @@ impl GalleryMonths {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            explorer.set_selection([first.as_str()], Some(&first), Some(&first), cx);
+            explorer.set_selection([&first], Some(&first), Some(&first), cx);
         });
     }
 

@@ -13,10 +13,13 @@ use super::types::{
 };
 use crate::startup::ReadingNote;
 use glint_model::columns::FolderKind;
-use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, parent_path, same_path};
+use glint_model::paths::{THIS_PC, in_archive_path, into_text, is_folder_path, parent_path, same_path};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::os::windows::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -167,7 +170,7 @@ pub(super) fn failure_notice(
     message: &str,
     target: &str,
     tab: TabId,
-    select: Option<&Vec<String>>,
+    select: Option<&Vec<PathBuf>>,
 ) -> Option<Notice> {
     if kind == ListKind::Cancelled {
         // Stopped reading an archive: nothing to report.
@@ -197,72 +200,115 @@ pub(super) fn failure_notice(
 }
 
 /// The entries of `entries` whose paths match `wanted`, ignoring case and a trailing separator, with the
-/// path as the listing spells it.
-///
-/// Only entries as long as something asked for are lowercased: a big folder read again (a change on disk)
-/// with a few items selected doesn't lowercase every path in it.
-pub(super) fn match_selection(entries: &[glint_model::entries::FileEntry], wanted: &[String]) -> Vec<String> {
+/// path as the listing spells it, in the order asked. Case is ignored in text only: a path that isn't valid
+/// Unicode matches only as the listing spells it.
+pub(super) fn match_selection(entries: &[glint_model::entries::FileEntry], wanted: &[PathBuf]) -> Vec<PathBuf> {
     if wanted.is_empty() || entries.is_empty() {
         return Vec::new();
     }
-    let asked: Vec<&str> = wanted.iter().map(|p| p.trim_end_matches(['\\', '/'])).collect();
+    let mut found: Vec<Option<&Path>> = vec![None; wanted.len()];
+    let mut asked: Vec<(usize, &str)> = Vec::with_capacity(wanted.len());
+    for (at, path) in wanted.iter().enumerate() {
+        match path.to_str() {
+            Some(text) => asked.push((at, text.trim_end_matches(['\\', '/']))),
+            None => {
+                found[at] = entries
+                    .iter()
+                    .find(|e| e.path.as_os_str() == path.as_os_str())
+                    .map(|e| e.path.as_path());
+            }
+        }
+    }
+    match_text(entries, &asked, &mut found);
+    found.into_iter().flatten().map(Path::to_path_buf).collect()
+}
+
+/// Puts in `found` the entry each of `asked` names: `asked` holds a place in `found` and a path as text, without a
+/// closing separator, to match in any case.
+///
+/// Only entries as long as something asked for are lowercased: a big folder read again (a change on disk)
+/// with a few items selected doesn't lowercase every path in it.
+fn match_text<'a>(
+    entries: &'a [glint_model::entries::FileEntry],
+    asked: &[(usize, &str)],
+    found: &mut [Option<&'a Path>],
+) {
+    if asked.is_empty() {
+        return;
+    }
     // Fast path for small selections: avoid building a huge HashMap (up to 100k lowercased Strings in
     // uniform-length folders like `IMG_000001.JPG`).
     if asked.len() <= 32 {
-        let mut found: Vec<Option<&str>> = vec![None; asked.len()];
-        if asked.iter().all(|p| p.is_ascii()) {
+        if asked.iter().all(|(_, p)| p.is_ascii()) {
             let mut min_len = usize::MAX;
             let mut max_len = 0usize;
-            for p in &asked {
+            for (_, p) in asked {
                 min_len = min_len.min(p.len());
                 max_len = max_len.max(p.len());
             }
             for e in entries {
-                let len = e.path.len();
-                if len < min_len || len > max_len || !e.path.is_ascii() {
+                // An ASCII byte stands for itself in an `OsStr`, so ASCII paths compare as bytes.
+                let bytes = e.path.as_os_str().as_encoded_bytes();
+                if bytes.len() < min_len || bytes.len() > max_len || !bytes.is_ascii() {
                     continue;
                 }
-                for (slot, &p) in found.iter_mut().zip(&asked) {
-                    if p.len() == len && e.path.eq_ignore_ascii_case(p) {
-                        *slot = Some(e.path.as_str());
+                for &(at, p) in asked {
+                    if p.len() == bytes.len() && bytes.eq_ignore_ascii_case(p.as_bytes()) {
+                        found[at] = Some(&e.path);
                     }
                 }
             }
         } else {
-            let lowered: Vec<(usize, String)> = asked.iter().map(|p| (utf16_len(p), p.to_lowercase())).collect();
+            let lowered: Vec<(usize, usize, String)> = asked
+                .iter()
+                .map(|&(at, p)| (at, utf16_len(OsStr::new(p)), p.to_lowercase()))
+                .collect();
             for e in entries {
-                let len = utf16_len(&e.path);
-                if !lowered.iter().any(|(l, _)| *l == len) {
+                let len = utf16_len(e.path.as_os_str());
+                if !lowered.iter().any(|(_, l, _)| *l == len) {
                     continue;
                 }
-                let el = e.path.to_lowercase();
-                for (slot, (l, p)) in found.iter_mut().zip(&lowered) {
-                    if *l == len && el == *p {
-                        *slot = Some(e.path.as_str());
+                let Some(text) = e.path.to_str() else {
+                    continue;
+                };
+                let lower = text.to_lowercase();
+                for (at, l, p) in &lowered {
+                    if *l == len && lower == *p {
+                        found[*at] = Some(&e.path);
                     }
                 }
             }
         }
-        return found.into_iter().flatten().map(str::to_string).collect();
+        return;
     }
-    let lengths: HashSet<usize> = asked.iter().map(|p| utf16_len(p)).collect();
-    let by_lower: HashMap<String, &str> = entries
+    let lengths: HashSet<usize> = asked.iter().map(|(_, p)| utf16_len(OsStr::new(p))).collect();
+    let by_lower: HashMap<String, &Path> = entries
         .iter()
-        .filter(|e| lengths.contains(&utf16_len(&e.path)))
-        .map(|e| (e.path.to_lowercase(), e.path.as_str()))
+        .filter(|e| lengths.contains(&utf16_len(e.path.as_os_str())))
+        .filter_map(|e| Some((e.path.to_str()?.to_lowercase(), e.path.as_path())))
         .collect();
-    asked
-        .iter()
-        .filter_map(|p| by_lower.get(&p.to_lowercase()).map(|s| (*s).to_string()))
-        .collect()
+    for &(at, p) in asked {
+        found[at] = by_lower.get(&p.to_lowercase()).copied();
+    }
 }
 
-/// A string's length in UTF-16 units, how JavaScript counts it. Most paths are ASCII, one unit a byte: told at once.
-fn utf16_len(text: &str) -> usize {
-    if text.is_ascii() {
-        text.len()
+/// Whether `a` and `b` name the same item: as text, in any case and with or without a closing separator, or unit
+/// by unit when either isn't valid Unicode.
+pub(crate) fn same_item(a: &Path, b: &Path) -> bool {
+    match (a.to_str(), b.to_str()) {
+        (Some(a), Some(b)) => same_path(a, b),
+        _ => a.as_os_str() == b.as_os_str(),
+    }
+}
+
+/// A name's or a path's length in UTF-16 units, how JavaScript counts it. Most paths are ASCII, one unit a byte:
+/// told at once.
+fn utf16_len(text: &OsStr) -> usize {
+    let bytes = text.as_encoded_bytes();
+    if bytes.is_ascii() {
+        bytes.len()
     } else {
-        text.chars().map(char::len_utf16).sum()
+        text.encode_wide().count()
     }
 }
 
@@ -292,7 +338,7 @@ struct Arrival {
     listing: Option<Listed>,
     load: LoadState,
     selection: super::tab::Selection,
-    selected: Vec<String>,
+    selected: Vec<PathBuf>,
     restored_run: Option<FindRun>,
     rerun: Option<(String, String)>,
     asleep: bool,
@@ -321,13 +367,13 @@ fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<No
 
 /// What to select once the folder at `path` is open: what was asked for; on a refresh the selection kept; a new
 /// tab selects what it was opened with; going up selects where we came from.
-fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<String>>, same: bool, path: &str) -> Vec<String> {
+fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<PathBuf>>, same: bool, path: &str) -> Vec<PathBuf> {
     if let Some(select) = select {
         select.clone()
     } else if same || (!state.ready && !state.selection.is_empty()) {
         state.selection.to_vec()
     } else if state.path != THIS_PC && same_path(&parent_path(&state.path), path) {
-        vec![state.path.clone()]
+        vec![PathBuf::from(&state.path)]
     } else {
         Vec::new()
     }
@@ -601,16 +647,16 @@ impl Explorer {
         let asleep =
             no_access.is_some_and(|n| matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. })));
         let wanted = wanted_selection(state, options.select.as_ref(), same, &path);
-        let selected: Vec<String> = match &listing {
+        let selected: Vec<PathBuf> = match &listing {
             Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
             _ => Vec::new(),
         };
         let focus = match state.selection.focus() {
-            Some(old) if same && selected.iter().any(|p| p == old) => Some(old.to_string()),
+            Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
             _ => selected.last().cloned(),
         };
         let mut selection = super::tab::Selection {
-            paths: std::sync::Arc::new(selected.iter().map(String::as_str).collect()),
+            paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
             anchor: focus.clone(),
             focus,
         };
@@ -1082,7 +1128,10 @@ impl Explorer {
     /// double-click) and the one the arrow keys land on. Opening it then shows that listing at once, as long
     /// as it's fresh: under two seconds old, and the folder's own date (which every add, delete and rename
     /// in it changes) as it was.
-    pub fn prefetch_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+    pub fn prefetch_folder(&mut self, folder: impl AsRef<Path>, cx: &mut Context<Self>) {
+        // A folder read ahead is listed as a tab's folder is, by its path as text.
+        let text = into_text(folder.as_ref());
+        let path = text.as_str();
         if !is_folder_path(path) || in_archive_path(path) {
             return;
         }
@@ -1217,8 +1266,8 @@ impl Explorer {
     }
 
     /// The pointer rests on a folder: read it ahead after a moment.
-    pub fn hover_folder(&mut self, path: &str, cx: &mut Context<Self>) {
-        let path = path.to_string();
+    pub fn hover_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let path = path.to_path_buf();
         // Replacing the task cancels the older wait, as clearTimeout did.
         self.hover_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOVER_FOR).await;

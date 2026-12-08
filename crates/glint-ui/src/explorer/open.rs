@@ -9,8 +9,8 @@ use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId}
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path,
-    same_path,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path,
+    parent_path, same_path,
 };
 use gpui_kit::{Context, Task};
 
@@ -100,22 +100,25 @@ impl Explorer {
         }
         // An archive opens like a folder.
         if entry.dir || is_archive_file(entry) {
-            return self.navigate_task(entry.path.clone(), NavOptions::default(), cx);
+            // A tab's folder is text.
+            return self.navigate_task(into_text(entry.path.clone()), NavOptions::default(), cx);
         }
+        // Files are opened, and versions and disk images handed on, by their paths as text.
+        let path = into_text(entry.path.clone());
         // A previous version opens as a read-only copy: apps can't open it where it is.
-        if is_shadow_path(&entry.path) {
-            cx.emit(ExplorerEvent::Handoff(Handoff::VersionFile(entry.path.clone())));
+        if is_shadow_path(&path) {
+            cx.emit(ExplorerEvent::Handoff(Handoff::VersionFile(path)));
             return Task::ready(true);
         }
         if is_disk_image(entry) {
-            cx.emit(ExplorerEvent::Handoff(Handoff::DiskImage(entry.path.clone())));
+            cx.emit(ExplorerEvent::Handoff(Handoff::DiskImage(path)));
             return Task::ready(true);
         }
         if is_archived(entry) {
             cx.emit(ExplorerEvent::Handoff(Handoff::ArchivedFile(Box::new(entry.clone()))));
             return Task::ready(true);
         }
-        self.open_file(&entry.path, None, cx)
+        self.open_file(&path, None, cx)
     }
 
     /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). The task

@@ -11,6 +11,7 @@ use super::queue::queue_in;
 use super::types::ExplorerEvent;
 use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
 use gpui_kit::{Context, Task};
+use std::path::PathBuf;
 
 impl Explorer {
     /// What the basket holds, in the order it was filled.
@@ -72,14 +73,17 @@ impl Explorer {
         if self.ops.basket.is_empty() {
             return Task::ready(());
         }
-        let looking = self.source.missing(self.ops.basket.clone());
+        let looking = self.source.missing(self.ops.basket.iter().map(PathBuf::from).collect());
         cx.spawn(async move |this, cx| {
             let gone = looking.await;
             if gone.is_empty() {
                 return;
             }
             this.update(cx, |this, cx| {
-                this.ops.basket.retain(|held| !gone.iter().any(|g| same_path(g, held)));
+                // The basket names its items by text.
+                this.ops
+                    .basket
+                    .retain(|held| !gone.iter().any(|g| g.to_str().is_some_and(|g| same_path(g, held))));
                 cx.notify();
             })
             .ok();

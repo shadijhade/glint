@@ -9,7 +9,9 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Working};
 use super::types::ExplorerEvent;
 use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::paths::into_text;
 use gpui_kit::{Context, Task};
+use std::path::Path;
 
 impl Explorer {
     /// Re-reads the Recycle Bin in the tabs on screen that show it: nothing watches it, so after what's done here
@@ -30,9 +32,10 @@ impl Explorer {
             .iter()
             .filter(|e| is_recycled(e))
             .filter_map(|e| {
+                // File operations take paths as text.
                 e.origin.as_ref().map(|folder| MoveItem {
-                    path: e.path.clone(),
-                    folder: folder.clone(),
+                    path: into_text(e.path.clone()),
+                    folder: into_text(folder.clone()),
                     name: e.name.clone(),
                 })
             })
@@ -51,16 +54,17 @@ impl Explorer {
 
     /// Delete for good in the Recycle Bin: asks first, naming the items as they were ([`Ask::Purge`]); the answer
     /// yes calls [`Explorer::confirm_purge`]. `next` is selected afterwards.
-    pub fn purge_recycled(&mut self, entries: &[FileEntry], next: Option<&str>, cx: &mut Context<Self>) {
+    pub fn purge_recycled(&mut self, entries: &[FileEntry], next: Option<&Path>, cx: &mut Context<Self>) {
         let items: Vec<&FileEntry> = entries.iter().filter(|e| is_recycled(e)).collect();
         if items.is_empty() {
             return;
         }
         cx.emit(ExplorerEvent::Ask(Ask::Purge(PurgeAsk {
             tab: self.active_tab_id(),
-            paths: items.iter().map(|e| e.path.clone()).collect(),
+            // File operations take paths as text.
+            paths: items.iter().map(|e| into_text(e.path.clone())).collect(),
             names: items.iter().map(|e| e.name.clone()).collect(),
-            next: next.map(str::to_string),
+            next: next.map(Path::to_path_buf),
         })));
     }
 
@@ -82,8 +86,8 @@ impl Explorer {
                         if let (Some(next), true) = (ask.next.as_deref(), in_bin) {
                             this.update_tab(ask.tab, |t| {
                                 t.selection = super::tab::Selection::of([next]);
-                                t.selection.anchor = Some(next.to_string());
-                                t.selection.focus = Some(next.to_string());
+                                t.selection.anchor = Some(next.to_path_buf());
+                                t.selection.focus = Some(next.to_path_buf());
                             });
                             cx.emit(ExplorerEvent::SelectionChanged(ask.tab));
                             this.tab_changed(ask.tab, cx);

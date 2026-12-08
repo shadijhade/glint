@@ -15,9 +15,11 @@ use crate::t;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::grid::{Point as ContentPoint, marquee_lines};
 use glint_model::num::nearest_f32;
+use glint_model::paths::into_text;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -54,7 +56,7 @@ pub(super) struct Marquee {
     /// Where the pointer is now, in window pixels.
     pointer: Point<Pixels>,
     /// What was selected when the button went down with Ctrl held: it stays selected.
-    base: Vec<String>,
+    base: Vec<PathBuf>,
     /// The pointer has moved far enough for the rectangle to show.
     drawn: bool,
     /// What the rectangle covered last: a move that changes neither of its lines changes nothing.
@@ -198,7 +200,7 @@ impl FileList {
     }
 
     /// A press on an item may turn into a drag: remembered with where it began (`press.current`).
-    pub(super) fn begin_press(&mut self, narrow_to: Option<String>, at: Point<Pixels>) {
+    pub(super) fn begin_press(&mut self, narrow_to: Option<PathBuf>, at: Point<Pixels>) {
         self.press = Some(Press { narrow_to, at });
         self.tracking.set(true);
     }
@@ -273,12 +275,13 @@ impl FileList {
         if chosen.is_empty() || chosen.iter().any(|entry| is_recycled(entry)) {
             return;
         }
-        let paths: Vec<String> = chosen.iter().map(|entry| entry.path.clone()).collect();
+        // Paths inside an archive are text, and so are the paths a drag hands to Windows.
+        let paths: Vec<String> = chosen.iter().map(|entry| into_text(entry.path.clone())).collect();
         if chosen.iter().any(|entry| is_archived(entry)) {
             cx.emit(DragFromArchive { paths });
             return;
         }
-        self.dragging = Arc::new(paths.iter().cloned().collect::<HashSet<_>>());
+        self.dragging = Arc::new(chosen.iter().map(|entry| entry.path.clone()).collect::<HashSet<_>>());
         cx.notify();
         let ended = start_drag(cx, paths, false);
         cx.spawn_in(window, async move |this, cx| {
@@ -309,7 +312,7 @@ impl FileList {
     /// what was selected stays selected.
     pub(super) fn begin_marquee(&mut self, at: Point<Pixels>, additive: bool, cx: &mut Context<Self>) {
         let base = match (additive, self.explorer.read(cx).pane_tab(self.pane)) {
-            (true, Some(tab)) => tab.selection.iter().map(str::to_string).collect(),
+            (true, Some(tab)) => tab.selection.iter().map(Path::to_path_buf).collect(),
             _ => Vec::new(),
         };
         self.marquee = Some(Marquee {
@@ -414,11 +417,11 @@ impl FileList {
             .filter_map(|line| layout_rows::row_of_line(&rows, line))
             .collect();
         let (first, last) = (hits.first().copied(), hits.last().copied());
-        let path_at = |i: Option<usize>| i.and_then(|i| rows.get(i)).map(|entry| entry.path.as_str());
+        let path_at = |i: Option<usize>| i.and_then(|i| rows.get(i)).map(|entry| entry.path.as_path());
         let paths = marquee
             .base
             .iter()
-            .map(String::as_str)
+            .map(PathBuf::as_path)
             .chain(hits.iter().filter_map(|&i| path_at(Some(i))));
         let (anchor, focus) = (path_at(first), path_at(last));
         self.explorer

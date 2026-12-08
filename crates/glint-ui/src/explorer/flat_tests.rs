@@ -99,7 +99,7 @@ fn the_flat_view_lists_every_file_below_the_folder_and_no_folder(cx: &mut TestAp
             .iter()
             .find(|row| row.name == "huge.bin")
             .expect("a file two levels down");
-        assert_eq!(glint_model::paths::parent_path(&deep.path), "C:\\a\\deep");
+        assert_eq!(deep.path.parent().unwrap().to_str(), Some("C:\\a\\deep"));
     });
 }
 

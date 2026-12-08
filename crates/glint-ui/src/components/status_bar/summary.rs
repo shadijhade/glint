@@ -733,6 +733,7 @@ mod tests {
     use crate::explorer::{Listed, RowSpec, Selection, build_rows};
     use crate::testing;
     use glint_model::store::ViewMode;
+    use std::path::Path;
     use std::sync::Arc;
 
     fn tab_with(entries: Vec<FileEntry>) -> Tab {
@@ -750,7 +751,7 @@ mod tests {
     }
 
     fn select(tab: &mut Tab, paths: &[&str]) {
-        tab.selection = Selection::of(paths.iter().copied());
+        tab.selection = Selection::of(paths.iter().map(Path::new));
     }
 
     #[test]
@@ -811,7 +812,7 @@ mod tests {
         let s = Summary::of(Some(&tab), 0);
         assert_eq!(s.selected, 1);
         assert_eq!(counts(&s), "3 items · 1 hidden · 1 selected · 200 B");
-        assert_eq!(tab.selected_paths(), ["C:\\a\\notes.md"]);
+        assert_eq!(tab.selected_paths(), [Path::new("C:\\a\\notes.md")]);
 
         select(&mut tab, &["C:\\a\\sub", "C:\\a\\file10.txt", "C:\\a\\nope.txt"]);
         let s = Summary::of(Some(&tab), 0);

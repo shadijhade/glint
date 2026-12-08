@@ -11,14 +11,15 @@ use crate::components::preview::picture::sniff;
 use crate::components::preview::sources::{Ask, Fut, sources};
 use crate::core_bridge;
 use gpui_kit::{App, Global, Image, RenderImage};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// Opens a file in an engine.
-pub type Open = Rc<dyn Fn(&str, Kind) -> Opened>;
+pub type Open = Rc<dyn Fn(&Path, Kind) -> Opened>;
 
 /// A video's scrub frames, for a path and a width in device pixels.
-pub type FramesFn = Rc<dyn Fn(&str, u32) -> Fut<Option<Arc<Frames>>>>;
+pub type FramesFn = Rc<dyn Fn(&Path, u32) -> Fut<Option<Arc<Frames>>>>;
 
 /// Everything the player asks of the outside world.
 #[derive(Clone)]
@@ -30,7 +31,7 @@ pub struct PlayerSources {
     /// A song's cover, decoded.
     pub cover: Ask<Option<Arc<RenderImage>>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be played: its path.
-    pub extract: Ask<Result<String, String>>,
+    pub extract: Ask<Result<PathBuf, String>>,
     /// A video's scrub frames at a width in device pixels (`video_frames`).
     pub frames: FramesFn,
 }
@@ -58,12 +59,12 @@ impl PlayerSources {
         PlayerSources {
             open: Rc::new(mf::open),
             peaks: Rc::new(|path| {
-                let path = path.to_string();
+                let path = path.to_path_buf();
                 let running = off_thread(move || super::wave::peaks_of(&path).ok());
                 Box::pin(async move { running.await.flatten() })
             }),
             cover: Rc::new(move |path| {
-                let running = core_bridge::run(glint_core::media::media_details(path.into()));
+                let running = core_bridge::run(glint_core::media::media_details(path.to_path_buf()));
                 let renderer = renderer.clone();
                 Box::pin(async move {
                     let cover = running.await.ok()?.ok()??.cover?;
@@ -73,7 +74,7 @@ impl PlayerSources {
             extract,
             frames: Rc::new(|path, width| {
                 let running = core_bridge::run(glint_core::scrub::video_frames(
-                    path.into(),
+                    path.to_path_buf(),
                     u32::try_from(super::scrub::COUNT).unwrap_or(u32::MAX),
                     width,
                 ));

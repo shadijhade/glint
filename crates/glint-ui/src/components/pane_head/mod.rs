@@ -24,6 +24,7 @@ use crate::{t, theme};
 use glint_core::marks::MarkedIn;
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::marks::{Label, Marks, shown};
+use glint_model::paths::into_text;
 use lenses::Lens;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -570,7 +571,8 @@ impl PaneHead {
             .read(cx)
             .tab(tab)
             .and_then(Tab::shared_entries)
-            .map(|entries| entries.iter().map(|entry| entry.path.clone()).collect())
+            // Marks are kept by the path as text.
+            .map(|entries| entries.iter().map(|entry| into_text(entry.path.clone())).collect())
             .unwrap_or_default();
         self.moving = true;
         cx.notify();

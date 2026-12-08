@@ -12,7 +12,8 @@ use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::num::usize_from_u64;
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
+use std::path::Path;
 
 /// What the head needs that isn't in the entries or the answers.
 #[derive(Clone, Debug, Default)]
@@ -211,7 +212,7 @@ fn badge(label: SharedString, icon: IconName, tone: Tone, tip: Option<SharedStri
 
 /// What a file's probe says of whether to trust it: who has it open, where it came from, who signed it, and
 /// whether it is the one whose checksum was copied.
-fn trust_badges(path: &str, probed: &Probed, extras: &Extras, all: &mut Vec<Badge>) {
+fn trust_badges(path: &Path, probed: &Probed, extras: &Extras, all: &mut Vec<Badge>) {
     if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
         let names = probed
             .locked_by
@@ -228,7 +229,8 @@ fn trust_badges(path: &str, probed: &Probed, extras: &Extras, all: &mut Vec<Badg
             Run::Nothing,
         ));
     }
-    let x_ray = || Run::Ask(MenuEvent::XRay { path: path.to_owned() });
+    // The menus' events carry paths as text.
+    let x_ray = || Run::Ask(MenuEvent::XRay { path: into_text(path) });
     if let Some(origin) = probed.origin.as_ref().filter(|origin| origin.blocked) {
         let label = if origin.host.is_empty() {
             t!("From the internet")

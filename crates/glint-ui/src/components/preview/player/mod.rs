@@ -59,11 +59,13 @@ use crate::{i18n, t, theme};
 use engine::{across, clock, next_speed, speed_label};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::file_types::{kind_of, type_label};
+use glint_model::paths::into_text;
 use gpui_kit::{
     ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, RenderImage, Size,
     StyledImage as _, Task, actions, canvas, img,
 };
 use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -371,7 +373,7 @@ impl PlayerView {
     }
 
     /// Opens `path` in the engine and listens to it.
-    fn start(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn start(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         self.reset();
         let Opened { engine, events } = (self.sources.open)(path, self.kind);
         self.engine = Some(engine);
@@ -460,13 +462,14 @@ impl PlayerView {
         self.pause_state();
         self.retire_frame();
         if self.kind == Kind::Video && self.local && self.copy.is_none() {
-            let card = media_tools::cant_play(cx, self.entry.path.clone(), self.entry.size);
+            // The copy is made by a tool that takes the path as text.
+            let card = media_tools::cant_play(cx, into_text(self.entry.path.clone()), self.entry.size);
             self.card_watch.hold(
                 cx.subscribe_in(&card, window, |this, _, event: &CantPlayEvent, window, cx| {
                     let CantPlayEvent::Ready(path) = event;
                     this.copy = Some(path.clone());
                     this.card_watch.hold(None);
-                    this.start(path, window, cx);
+                    this.start(Path::new(path), window, cx);
                     cx.notify();
                 }),
             );

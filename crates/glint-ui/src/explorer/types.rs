@@ -7,6 +7,7 @@ use glint_model::paths::{
     THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path, shadow_name,
 };
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use glint_model::store::ViewMode;
@@ -267,7 +268,8 @@ pub struct Hit {
 pub type Hits = std::collections::HashMap<String, Arc<[Hit]>>;
 
 /// What a search found inside files (`inside.rs`). The files whose lines matched are rows like any other result:
-/// the ones the name search didn't list are added to [`FindRun::entries`] and named in `only`.
+/// the ones the name search didn't list are added to [`FindRun::entries`] and named in `only`. The search names
+/// files by their paths as text, so an entry whose path isn't valid Unicode is never among them.
 #[derive(Clone, Debug, Default)]
 pub struct Inside {
     /// The words looked for inside files ("" when the search has none: only filters, a path, a wildcard).
@@ -300,7 +302,7 @@ impl Inside {
 #[derive(Clone, Debug, Default)]
 pub struct NavOptions {
     /// Paths to select once the folder is open.
-    pub select: Option<Vec<String>>,
+    pub select: Option<Vec<PathBuf>>,
     /// Don't record in Back/Forward history.
     pub no_history: bool,
     /// Keep the current list on screen while loading, as a refresh does.
@@ -324,7 +326,7 @@ impl NavOptions {
     }
 
     /// Selecting one item.
-    pub fn selecting(mut self, path: impl Into<String>) -> Self {
+    pub fn selecting(mut self, path: impl Into<PathBuf>) -> Self {
         self.select = Some(vec![path.into()]);
         self
     }
@@ -341,14 +343,14 @@ pub enum Notice {
     ArchivePassword {
         path: String,
         tab: TabId,
-        select: Option<Vec<String>>,
+        select: Option<Vec<PathBuf>>,
         message: String,
     },
     /// `“{name}” opens with 7-Zip`: offers to install it, then to open `path` again.
     NeedsSevenZip {
         path: String,
         tab: TabId,
-        select: Option<Vec<String>>,
+        select: Option<Vec<PathBuf>>,
     },
     /// `“{name}” is no longer available`: a refresh found the folder gone; the tab went to its parent.
     NoLongerAvailable { path: String },

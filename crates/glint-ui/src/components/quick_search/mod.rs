@@ -37,11 +37,12 @@ use crate::{core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
-use glint_model::paths::parent_path;
+use glint_model::paths::{into_text, parent_path};
 use glint_model::plain::{Plain, plain_query_with};
 use glint_model::rank::Visit;
 use search::{USED_FOLDERS, folder_entry, mark_range, used_folders, words_of};
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -135,7 +136,7 @@ pub enum QuickSearchEvent {
 /// A press on a result that may become a drag out of the window.
 struct Drag {
     origin: Point<Pixels>,
-    path: String,
+    path: PathBuf,
     started: bool,
 }
 
@@ -465,15 +466,17 @@ impl QuickSearch {
     /// Folders open in Glint (or, summoned over an Open or Save As dialog, in that dialog); files with their app,
     /// or in Glint with Alt.
     fn open(&mut self, entry: FileEntry, in_glint: bool, cx: &mut Context<Self>) {
+        // Each place the item goes (the dialog, Windows, a tab of Glint) takes its path as text.
+        let path = into_text(entry.path);
         if entry.dir && !in_glint && self.over_dialog {
-            let jumping = self.source.jump(entry.path.clone());
+            let jumping = self.source.jump(path.clone());
             cx.spawn(async move |this, cx| {
                 let jumped = jumping.await;
                 this.update(cx, |this, cx| {
                     if jumped {
                         this.hide(cx);
                     } else {
-                        this.reveal(entry.path, true, cx);
+                        this.reveal(path, true, cx);
                     }
                 })
                 .ok();
@@ -482,11 +485,11 @@ impl QuickSearch {
             return;
         }
         if in_glint || entry.dir {
-            self.reveal(entry.path, entry.dir, cx);
+            self.reveal(path, entry.dir, cx);
             return;
         }
         self.hide(cx);
-        let opening = self.source.open(entry.path.clone());
+        let opening = self.source.open(path.clone());
         cx.spawn(async move |this, cx| match opening.await {
             // A shortcut to a folder opens the folder in Glint.
             Ok(Some(folder)) => {
@@ -495,7 +498,7 @@ impl QuickSearch {
             Ok(None) => {}
             // It wouldn't open: show where it is.
             Err(_) => {
-                this.update(cx, |this, cx| this.reveal(entry.path, false, cx)).ok();
+                this.update(cx, |this, cx| this.reveal(path, false, cx)).ok();
             }
         })
         .detach();
@@ -523,7 +526,7 @@ impl QuickSearch {
             cx.propagate();
             return;
         };
-        cx.write_to_clipboard(ClipboardItem::new_string(entry.path.clone()));
+        cx.write_to_clipboard(ClipboardItem::new_string(into_text(entry.path.clone())));
         self.copied = true;
         self.copied_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FOR).await;
@@ -555,7 +558,8 @@ impl QuickSearch {
         }
         drag.started = true;
         // The drag's loop runs from the message pump (core posts it); this resolves when it ends.
-        let dragging = self.source.drag(cx, vec![drag.path.clone()]);
+        // The paths a drag hands to Windows are text.
+        let dragging = self.source.drag(cx, vec![into_text(drag.path.clone())]);
         cx.spawn(async move |this, cx| {
             let _ = dragging.await;
             this.update(cx, |this, _| this.drag = None).ok();
@@ -601,7 +605,8 @@ impl QuickSearch {
                 },
             )
         });
-        let folder = parent_path(&entry.path);
+        // Where it is, as text to show.
+        let folder = parent_path(&into_text(entry.path.clone()));
         let (path, down_path) = (entry.clone(), entry.path.clone());
         row_start()
             .id(("quick-search-row", row))

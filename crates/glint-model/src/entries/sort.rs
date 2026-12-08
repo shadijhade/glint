@@ -184,7 +184,7 @@ type MarkKey = (Option<usize>, Option<Vec<u8>>);
 /// What a sort works out about each row, worked out the first time a comparison asks for it and kept for the rest of
 /// the sort. Text is put in order by Windows once, as a sort key, and every comparison after that is of bytes. (Each
 /// comparison asked Windows about two texts, and made the tags' line or copied the comment's again to ask.) A row is
-/// known by where its entry's path is in memory: a sort moves its entries, but never the text of their paths, and
+/// known by where its entry's path is in memory: a sort moves its entries, but never the buffers of their paths, and
 /// looking a whole path up twice a comparison was most of what was left.
 struct PerRow<K>(RefCell<HashMap<(usize, usize), Rc<K>>>);
 
@@ -196,7 +196,8 @@ impl<K> PerRow<K> {
     /// What is kept for `e`, made by `make` the first time it is asked for.
     fn get(&self, e: &FileEntry, make: impl FnOnce() -> K) -> Rc<K> {
         // (Empty paths share an address: there are none, and they would only share a key.)
-        let at = (e.path.as_ptr() as usize, e.path.len());
+        let bytes = e.path.as_os_str().as_encoded_bytes();
+        let at = (bytes.as_ptr() as usize, bytes.len());
         if let Some(found) = self.0.borrow().get(&at) {
             return found.clone();
         }

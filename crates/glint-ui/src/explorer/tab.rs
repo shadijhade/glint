@@ -12,15 +12,18 @@ use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::groups::GroupBy;
 use glint_model::paths::{THIS_PC, is_folder_path};
 use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 /// The selected paths in the order they were selected, with fast lookup (a row asks "am I selected?" every frame).
-/// Opening several files uses the order.
+/// Opening several files uses the order. Paths match by their exact units, as the listing spells them, so two
+/// names that differ only in case or in an unpaired surrogate are two items.
 #[derive(Clone, Debug, Default)]
 pub struct PathSet {
-    order: Vec<Arc<str>>,
-    set: HashSet<Arc<str>>,
+    order: Vec<Arc<OsStr>>,
+    set: HashSet<Arc<OsStr>>,
 }
 
 impl PathSet {
@@ -32,29 +35,29 @@ impl PathSet {
         self.order.is_empty()
     }
 
-    pub fn contains(&self, path: &str) -> bool {
-        self.set.contains(path)
+    pub fn contains(&self, path: &Path) -> bool {
+        self.set.contains(path.as_os_str())
     }
 
     /// In the order they were selected.
-    pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
-        self.order.iter().map(|p| &**p)
+    pub fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
+        self.order.iter().map(Path::new)
     }
 
     /// Adds a path (nothing if it's there already). Returns whether it was new.
-    pub fn insert(&mut self, path: &str) -> bool {
-        if self.set.contains(path) {
+    pub fn insert(&mut self, path: &Path) -> bool {
+        if self.contains(path) {
             return false;
         }
-        let path: Arc<str> = Arc::from(path);
+        let path: Arc<OsStr> = Arc::from(path.as_os_str());
         self.order.push(path.clone());
         self.set.insert(path);
         true
     }
 
     /// Removes a path. Returns whether it was there.
-    pub fn remove(&mut self, path: &str) -> bool {
-        let Some(gone) = self.set.take(path) else {
+    pub fn remove(&mut self, path: &Path) -> bool {
+        let Some(gone) = self.set.take(path.as_os_str()) else {
             return false;
         };
         // Both hold the same allocation: found by its address, from the end (what is taken off is mostly what was
@@ -67,13 +70,13 @@ impl PathSet {
 
     /// The last path added.
     #[cfg(test)]
-    pub fn last(&self) -> Option<&str> {
-        self.order.last().map(|p| &**p)
+    pub fn last(&self) -> Option<&Path> {
+        self.order.last().map(Path::new)
     }
 }
 
-impl<'a> FromIterator<&'a str> for PathSet {
-    fn from_iter<I: IntoIterator<Item = &'a str>>(paths: I) -> Self {
+impl<'a> FromIterator<&'a Path> for PathSet {
+    fn from_iter<I: IntoIterator<Item = &'a Path>>(paths: I) -> Self {
         let paths = paths.into_iter();
         let mut set = PathSet::default();
         // Room for all of them at once: Select all of a big folder grew both a dozen times over.
@@ -92,13 +95,13 @@ impl<'a> FromIterator<&'a str> for PathSet {
 #[derive(Clone, Debug, Default)]
 pub struct Selection {
     pub(super) paths: Arc<PathSet>,
-    pub(super) anchor: Option<String>,
-    pub(super) focus: Option<String>,
+    pub(super) anchor: Option<PathBuf>,
+    pub(super) focus: Option<PathBuf>,
 }
 
 impl Selection {
     /// A selection of these paths, with no anchor or focus.
-    pub fn of<'a>(paths: impl IntoIterator<Item = &'a str>) -> Self {
+    pub fn of<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Self {
         Selection {
             paths: Arc::new(paths.into_iter().collect()),
             anchor: None,
@@ -114,7 +117,7 @@ impl Selection {
         self.paths.is_empty()
     }
 
-    pub fn contains(&self, path: &str) -> bool {
+    pub fn contains(&self, path: &Path) -> bool {
         self.paths.contains(path)
     }
 
@@ -124,22 +127,22 @@ impl Selection {
     }
 
     /// The selected paths, in the order they were selected.
-    pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
         self.paths.iter()
     }
 
-    /// The selected paths as owned strings (what an operation on the selection takes).
-    pub fn to_vec(&self) -> Vec<String> {
-        self.iter().map(str::to_string).collect()
+    /// The selected paths, owned (what an operation on the selection takes).
+    pub fn to_vec(&self) -> Vec<PathBuf> {
+        self.iter().map(Path::to_path_buf).collect()
     }
 
     /// The item Shift-selection grows from.
-    pub fn anchor(&self) -> Option<&str> {
+    pub fn anchor(&self) -> Option<&Path> {
         self.anchor.as_deref()
     }
 
     /// The item the keyboard is on.
-    pub fn focus(&self) -> Option<&str> {
+    pub fn focus(&self) -> Option<&Path> {
         self.focus.as_deref()
     }
 }
@@ -201,7 +204,7 @@ pub struct Tab {
     pub find: Option<FindRun>,
     pub selection: Selection,
     /// The item being renamed (the rename part sets it; navigating to another folder clears it).
-    pub renaming: Option<String>,
+    pub renaming: Option<PathBuf>,
     /// A rename started with Tab is being done (the box stays open until it is known whether it worked).
     pub rename_busy: bool,
     /// A list with columns, or a grid of thumbnails.
@@ -241,7 +244,7 @@ impl Tab {
     }
 
     /// A tab that opens `path` when it's first shown, as `view`, with `select` selected.
-    pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&str>) -> Tab {
+    pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&Path>) -> Tab {
         Tab {
             id,
             ready: false,
@@ -296,7 +299,7 @@ impl Tab {
     }
 
     /// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
-    pub fn selected_paths(&self) -> Vec<String> {
+    pub fn selected_paths(&self) -> Vec<PathBuf> {
         self.rows
             .chosen(&self.selection)
             .into_iter()
@@ -376,24 +379,47 @@ mod tests {
 
     #[test]
     fn a_path_set_keeps_the_order_selected_and_looks_up_fast() {
+        let (a, b) = (Path::new("C:\\a"), Path::new("C:\\b"));
         let mut set = PathSet::default();
-        assert!(set.insert("C:\\b"));
-        assert!(set.insert("C:\\a"));
-        assert!(!set.insert("C:\\b"), "already there");
-        assert_eq!(set.iter().collect::<Vec<_>>(), ["C:\\b", "C:\\a"]);
-        assert!(set.contains("C:\\a"));
-        assert!(set.remove("C:\\b"));
-        assert!(!set.remove("C:\\b"));
-        assert_eq!(set.last(), Some("C:\\a"));
+        assert!(set.insert(b));
+        assert!(set.insert(a));
+        assert!(!set.insert(b), "already there");
+        assert_eq!(set.iter().collect::<Vec<_>>(), [b, a]);
+        assert!(set.contains(a));
+        assert!(set.remove(b));
+        assert!(!set.remove(b));
+        assert_eq!(set.last(), Some(a));
         assert_eq!(set.len(), 1);
     }
 
     #[test]
+    fn names_that_look_the_same_are_two_items() {
+        use std::os::windows::ffi::OsStringExt;
+        let lone: Vec<u16> = "C:\\x\\a"
+            .encode_utf16()
+            .chain([0xD800])
+            .chain("b.txt".encode_utf16())
+            .collect();
+        let lone = PathBuf::from(std::ffi::OsString::from_wide(&lone));
+        let shown = PathBuf::from(glint_model::paths::into_text(lone.clone()));
+        let other_case = Path::new("C:\\x\\A\u{FFFD}b.txt");
+        let set: PathSet = [lone.as_path(), shown.as_path(), other_case].into_iter().collect();
+        assert_eq!(set.len(), 3);
+        assert!(set.contains(&lone) && set.contains(&shown) && set.contains(other_case));
+        let mut set = set;
+        assert!(set.remove(&shown));
+        assert!(
+            set.contains(&lone),
+            "{lone:?} stays when the one shown the same way goes"
+        );
+    }
+
+    #[test]
     fn a_blank_tab_opens_with_the_asked_for_item_selected_and_no_history() {
-        let tab = Tab::blank(TabId(3), "C:\\x", ViewMode::List, Some("C:\\x\\a.txt"));
+        let tab = Tab::blank(TabId(3), "C:\\x", ViewMode::List, Some(Path::new("C:\\x\\a.txt")));
         assert_eq!(tab.id.to_string(), "tab3");
         assert!(!tab.ready);
-        assert!(tab.selection.contains("C:\\x\\a.txt"));
+        assert!(tab.selection.contains(Path::new("C:\\x\\a.txt")));
         assert!(tab.back.is_empty() && tab.forward.is_empty());
         assert_eq!(tab.view_key(), "dir:C:\\x");
         assert_eq!(tab.saved_scroll("dir:C:\\x"), 0.0);

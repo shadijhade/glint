@@ -4,7 +4,8 @@ use super::{FileList, FileListEvent};
 use crate::explorer::OpenHow;
 use crate::kit::prelude::*;
 use glint_model::entries::{is_archive_file, is_recycled};
-use glint_model::paths::in_archive_path;
+use glint_model::paths::{in_archive_path, into_text};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 impl FileList {
@@ -21,13 +22,13 @@ impl FileList {
     /// the folder `path`, or left it. Its row says what the folder holds (read ahead) only while the pointer is on it,
     /// so the row is drawn again when there is something to say, and not otherwise: moving over the plain rows draws
     /// nothing.
-    pub(super) fn hover_folder_row(&mut self, path: &str, hovered: bool, cx: &mut Context<Self>) {
+    pub(super) fn hover_folder_row(&mut self, path: &Path, hovered: bool, cx: &mut Context<Self>) {
         let on = self.hovered_folder.as_deref() == Some(path);
         if hovered == on {
             return;
         }
         if hovered {
-            self.hovered_folder = Some(path.to_string());
+            self.hovered_folder = Some(path.to_path_buf());
         } else {
             self.hovered_folder = None;
         }
@@ -122,13 +123,15 @@ impl FileList {
         let additive = event.modifiers.control || event.modifiers.platform;
         match event.button {
             MouseButton::Middle => {
-                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
+                // What a middle press opens becomes a tab's folder, which is text.
+                let opens =
+                    ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then(|| into_text(entry.path));
                 self.middle_down(opens, event.position, window, cx);
             }
             MouseButton::Right => {
                 if !selection.contains(&entry.path) {
                     self.explorer
-                        .update(cx, |explorer, cx| explorer.select_only(Some(&entry.path), cx));
+                        .update(cx, |explorer, cx| explorer.select_only(Some(entry.path.as_path()), cx));
                 }
                 cx.emit(FileListEvent::ContextMenu {
                     target: Some(entry.path),
@@ -152,9 +155,9 @@ impl FileList {
                     } else if keep {
                         // The pressed item takes the focus and the anchor while the selection stays, so all of it can
                         // be dragged; it narrows on release.
-                        explorer.set_focus(Some(&entry.path), Some(&entry.path), cx);
+                        explorer.set_focus(Some(entry.path.as_path()), Some(entry.path.as_path()), cx);
                     } else {
-                        explorer.select_only(Some(&entry.path), cx);
+                        explorer.select_only(Some(entry.path.as_path()), cx);
                     }
                 });
                 self.begin_press(keep.then(|| entry.path.clone()), event.position);
@@ -198,7 +201,7 @@ impl FileList {
     pub(super) fn release(&mut self, cx: &mut Context<Self>) {
         if let Some(path) = self.press.take().and_then(|press| press.narrow_to) {
             self.explorer
-                .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+                .update(cx, |explorer, cx| explorer.select_only(Some(path.as_path()), cx));
         }
     }
 }

@@ -14,6 +14,7 @@ use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 
 /// What the file is read to be shown as.
@@ -95,7 +96,8 @@ impl TextProbe {
         cx: &mut Context<Self>,
     ) {
         let entry = self.entry.clone();
-        let path = entry.path.clone();
+        // The previews read the file through glint-core, which takes paths as text.
+        let path = into_text(entry.path.clone());
         self.state = match probe {
             Err(error) => {
                 let form =

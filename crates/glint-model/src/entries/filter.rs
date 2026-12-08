@@ -5,6 +5,7 @@ use super::{FileEntry, MediaFacts};
 use crate::format::now_ms;
 use crate::marks::{Marks, Wanted};
 use crate::num::nearest_f64;
+use crate::paths::into_text;
 use crate::text::{is_line_break, is_space, trim};
 use chrono::{Datelike, Days, Local, Months, NaiveDate, TimeZone};
 use regex::Regex;
@@ -522,7 +523,8 @@ pub fn matcher_marks<'a, 'f: 'a>(
             if clean.is_empty() {
                 return Box::new(|_| true);
             }
-            let slashed = |e: &FileEntry| e.path.to_lowercase().replace('/', "\\");
+            // What was typed is text, so the path is matched as text.
+            let slashed = |e: &FileEntry| into_text(e.path.as_path()).to_lowercase().replace('/', "\\");
             if !clean.contains(['*', '?']) {
                 return Box::new(move |e| slashed(e).contains(&clean));
             }

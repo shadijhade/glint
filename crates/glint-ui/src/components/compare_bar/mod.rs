@@ -39,13 +39,13 @@ use crate::actions;
 use crate::components::command_bar::keyed;
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, Task, on_disk};
 use crate::components::pane_bars::end_group;
-use crate::explorer::{Comparison, Explorer, explorer};
+use crate::explorer::{Comparison, Explorer, explorer, same_item};
 use crate::kit::prelude::*;
 use crate::state::UiState;
 use crate::theme::Tone;
 use crate::{i18n, state, t, theme};
 use glint_model::format::format_count;
-use glint_model::paths::{is_folder_path, same_path};
+use glint_model::paths::{into_text, is_folder_path, same_path};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -148,12 +148,13 @@ pub fn cross_pair(explorer: &Explorer, pane: usize) -> Option<Pair> {
         .iter()
         .filter(|e| !e.dir && on_disk(e) && other.selection.contains(&e.path));
     let b = theirs.next()?;
-    if theirs.next().is_some() || same_path(&a.path, &b.path) {
+    if theirs.next().is_some() || same_item(&a.path, &b.path) {
         return None;
     }
+    // The compare dialog opens files by their paths as text.
     let file = |e: &glint_model::entries::FileEntry| PairFile {
         name: e.name.clone(),
-        path: e.path.clone(),
+        path: into_text(e.path.clone()),
     };
     Some(if pane == 0 {
         Pair {

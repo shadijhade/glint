@@ -45,7 +45,9 @@ use crate::components::file_list::drop_path;
 use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
 use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
-use crate::explorer::{CoreSource, Explorer, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, explorer};
+use crate::explorer::{
+    CoreSource, Explorer, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, explorer, same_item,
+};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{aware, drops, i18n, state, t, theme};
@@ -54,11 +56,12 @@ use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::num::saturating_usize;
 use glint_model::paths::{
-    THIS_PC, base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_root, parent_path, same_path,
+    THIS_PC, base_name, droppable, in_archive_path, into_text, is_folder_path, is_recycle_bin, is_root, parent_path,
 };
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -183,7 +186,7 @@ pub struct ColumnsView {
     resting: Resting,
     /// The thumbnail service, and the file whose thumbnail the inspector asked it for.
     thumbs: Entity<Thumbnails>,
-    thumb_of: Option<(String, i64)>,
+    thumb_of: Option<(PathBuf, i64)>,
     /// Redraws when a picture or an answer about the inspector's file arrives (kept only while a file shows).
     inspector_watch: Vec<Subscription>,
     _subscriptions: Vec<Subscription>,
@@ -354,7 +357,8 @@ impl ColumnsView {
             self.load(Which::Parent, parent, cx);
             changed = true;
         }
-        let next = focused.as_ref().filter(|e| e.dir).map(|e| e.path.clone());
+        // A folder is listed by its path as text, as a tab's folder is.
+        let next = focused.as_ref().filter(|e| e.dir).map(|e| into_text(e.path.clone()));
         if self.next.path != next {
             self.load(Which::Next, next, cx);
             changed = true;
@@ -457,7 +461,8 @@ impl ColumnsView {
         side.filter(show_hidden);
         // The folder above starts on the open folder, and shows it.
         if which == Which::Parent {
-            let at = (0..side.shown.len()).find(|&i| side.entry(i).is_some_and(|e| same_path(&e.path, &tab_path)));
+            let at = (0..side.shown.len())
+                .find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, Path::new(&tab_path))));
             if let Some(at) = at {
                 side.cursor = at;
                 side.scroll.scroll_to_item(at, ScrollStrategy::Center);
@@ -472,8 +477,9 @@ impl ColumnsView {
         let Some(entry) = side.entry(index) else {
             return;
         };
+        // A tab's folder is text.
         let (target, select) = if entry.dir {
-            (entry.path.clone(), None)
+            (into_text(entry.path.clone()), None)
         } else {
             match &side.path {
                 Some(folder) => (folder.clone(), Some(entry.path.clone())),
@@ -547,7 +553,8 @@ impl ColumnsView {
         let opens = index
             .and_then(|index| side.entry(index))
             .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
-            .map(|entry| entry.path.clone());
+            // What a middle press opens becomes a tab's folder, which is text.
+            .map(|entry| into_text(entry.path.clone()));
         let handle = side.scroll.0.borrow().base_handle.clone();
         autoscroll::press(self, at, opens, handle, window, cx);
     }
@@ -585,7 +592,8 @@ impl ColumnsView {
         if is_archived(entry) || is_recycled(entry) {
             return;
         }
-        let ended = start_drag(cx, vec![entry.path.clone()], false);
+        // The paths a drag hands to Windows are text.
+        let ended = start_drag(cx, vec![into_text(entry.path.clone())], false);
         cx.spawn_in(window, async move |this, cx| {
             let result = ended.await;
             this.update_in(cx, |this, window, cx| match result {
@@ -628,7 +636,8 @@ impl ColumnsView {
         let scrolled = -f32::from(side.scroll.0.borrow().base_handle.offset().y);
         let line = (f32::from(at.y - list.origin.y) + scrolled) / height;
         let row = (line >= 0.).then_some(saturating_usize(line));
-        let over_folder = row.and_then(|row| side.entry(row).and_then(drop_path).map(|path| (row, path.to_string())));
+        // The files dropped are sent to a folder named by text.
+        let over_folder = row.and_then(|row| side.entry(row).and_then(drop_path).map(|path| (row, into_text(path))));
         let (place, dest) = if let Some((row, path)) = over_folder {
             (DropOver::Row(which, row), path)
         } else {
@@ -771,7 +780,7 @@ impl ColumnsView {
         range
             .filter_map(|index| {
                 let entry = side.entry(index)?;
-                let current = which == Which::Parent && same_path(&entry.path, &self.tab_path);
+                let current = which == Which::Parent && same_item(&entry.path, Path::new(&self.tab_path));
                 let under_cursor = has_keyboard && side.cursor == index;
                 let lit = self.drop_over == Some(DropOver::Row(which, index));
                 let name = entry.name.clone();
@@ -792,7 +801,7 @@ impl ColumnsView {
                         .role(Role::ListBoxOption)
                         .aria_selected(current)
                         .aria_label(label)
-                        .aria_description(SharedString::from(entry.path.clone()))
+                        .aria_description(SharedString::from(into_text(entry.path.clone())))
                         .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
                         .test_support()
                         .h(space(7.))
@@ -1008,7 +1017,8 @@ impl ColumnsView {
                 if let Some(count) = count {
                     title = format!("{title} ({})", format_count(count));
                 }
-                let header = Self::header("columns-next-header", title, entry.path, cx).test_support();
+                // The tip shows the folder's path as text.
+                let header = Self::header("columns-next-header", title, into_text(entry.path), cx).test_support();
                 let empty = count == Some(0);
                 let list = self.list(Which::Next, t!("Items in the focused folder"), cx);
                 col()

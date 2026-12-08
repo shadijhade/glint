@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::hash::BuildHasher;
 use std::ops::Range;
+use std::path::PathBuf;
 
 use crate::entries::{FileEntry, RawEntry, attr, with_details};
 use crate::num::{nearest_f32, nearest_f64};
@@ -284,8 +285,8 @@ pub fn usage_entries(map: &UsageMap) -> Vec<FileEntry> {
         .map(|i| {
             with_details(
                 RawEntry {
-                    name: map.names.get(i).cloned().unwrap_or_default(),
-                    path: map.paths.get(i).cloned(),
+                    name: map.names.get(i).cloned().unwrap_or_default().into(),
+                    path: map.paths.get(i).cloned().map(PathBuf::from),
                     dir: is_folder(map, i),
                     size: crate::num::saturating_u64(size_at(map, i)),
                     modified: crate::num::saturating_i64(map.modified.get(i).copied().unwrap_or(0.0)),

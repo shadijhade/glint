@@ -179,7 +179,7 @@ fn open_file_location_opens_the_folder_the_item_is_in_with_it_selected(cx: &mut 
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(
         h.read(cx, |e| e.active_tab().map(|t| t.selection.to_vec())),
-        Some(vec![REPORT.to_string()])
+        Some(vec![REPORT.into()])
     );
 }
 

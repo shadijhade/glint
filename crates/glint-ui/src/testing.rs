@@ -11,6 +11,7 @@ use crate::{actions, core_bridge, i18n, state, theme};
 use glint_core::aware::Answer;
 use glint_model::aware::Part;
 use glint_model::marks::Marks;
+use glint_model::paths::into_text;
 use glint_model::store::{Backdrop, RemoteConnection};
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -19,6 +20,7 @@ use gpui_kit::{
     WindowBounds, WindowOptions, px, size,
 };
 use std::cell::RefCell;
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -278,4 +280,9 @@ pub(crate) fn click_label(cx: &mut VisualTestContext, label: &str) {
             .expect("a button with an id");
         window.click(id, cx);
     });
+}
+
+/// The last part of `path` as text, which is how the tests name items.
+pub(crate) fn name_of(path: &Path) -> String {
+    into_text(path.file_name().unwrap_or(path.as_os_str()))
 }

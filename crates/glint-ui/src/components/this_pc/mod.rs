@@ -245,8 +245,10 @@ impl ThisPc {
 
     /// Where the tile of the folder or drive at `path` was painted last, if it has one: where a flight into it
     /// begins and one out of it ends ([`crate::stage`]).
-    pub fn spot_of(&self, path: &str) -> Option<Bounds<Pixels>> {
+    pub fn spot_of(&self, path: &std::path::Path) -> Option<Bounds<Pixels>> {
         use glint_model::paths::same_path;
+        // The tiles are drives and known folders, named by text.
+        let path = path.to_str()?;
         if let Some(index) = self.known.iter().position(|tile| same_path(&tile.path, path)) {
             return self.folder_bounds.borrow().get(index).copied();
         }

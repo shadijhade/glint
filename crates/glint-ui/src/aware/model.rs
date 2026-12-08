@@ -47,6 +47,12 @@ fn key(path: &str) -> String {
     path.to_lowercase()
 }
 
+/// The key of what is kept about `entry`. The engine names files by text, so nothing is kept about an item whose
+/// path isn't Unicode.
+fn key_of(entry: &FileEntry) -> Option<String> {
+    entry.path.to_str().map(key)
+}
+
 impl Cache {
     /// What is still to ask about `entry`: what is worth knowing about it (and `sums`, the checksums to compare it
     /// with a copied one), less what is known and what was asked already. A file that changed since it was last
@@ -58,7 +64,9 @@ impl Cache {
             return wanted;
         }
         wanted.sums = sums;
-        let id = key(&entry.path);
+        let Some(id) = key_of(entry) else {
+            return Want::default();
+        };
         if self
             .kept
             .get(&id)
@@ -86,9 +94,12 @@ impl Cache {
 
     /// Notes that `want` is being asked about `entry` now.
     pub(super) fn asking(&mut self, entry: &FileEntry, want: Want, now: Instant) {
+        let Some(id) = key_of(entry) else {
+            return;
+        };
         self.tick += 1;
         let tick = self.tick;
-        let kept = self.kept.entry(key(&entry.path)).or_insert_with(|| Kept {
+        let kept = self.kept.entry(id).or_insert_with(|| Kept {
             size: entry.size,
             modified: entry.modified,
             probed: Probed::default(),
@@ -147,7 +158,7 @@ impl Cache {
 
     /// What is known about `entry`, if it is the file that was asked about.
     pub(super) fn probed(&self, entry: &FileEntry) -> Option<&Probed> {
-        let kept = self.kept.get(&key(&entry.path))?;
+        let kept = self.kept.get(&key_of(entry)?)?;
         (kept.size == entry.size && kept.modified == entry.modified).then_some(&kept.probed)
     }
 

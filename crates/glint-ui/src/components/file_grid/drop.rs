@@ -7,14 +7,15 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n};
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
+use glint_model::paths::{droppable, into_text, is_gallery, is_recent, is_recycle_bin};
+use std::path::PathBuf;
 
 impl lego::Host for FileGrid {
     fn hover(&mut self) -> &mut Option<lego::Hover> {
         &mut self.lego_hover
     }
 
-    fn armed(&mut self, path: String, recipe: glint_model::file_lego::LegoRecipe) {
+    fn armed(&mut self, path: PathBuf, recipe: glint_model::file_lego::LegoRecipe) {
         self.drop_over = Some(DropOver::Lego { path, recipe });
     }
 }
@@ -56,7 +57,8 @@ impl FileGrid {
             .and_then(|i| tab.rows.get(i))
             .and_then(drop_path);
         let (dest, over) = match over {
-            Some(path) => (path.to_string(), DropOver::Tile(path.to_string())),
+            // The files dropped are sent to a folder named by text.
+            Some(path) => (into_text(path), DropOver::Tile(path.to_path_buf())),
             // Nothing can be dropped into an archive (it is read-only), into a folder Windows keeps closed, or
             // into This PC, a search's results, the Gallery or Recent, which are no folder.
             None if !tab.is_this_pc()
@@ -151,8 +153,9 @@ impl FileGrid {
                     .and_then(|tab| self.tile_at(at, tab.rows.len()).and_then(|i| tab.rows.get(i)).cloned())
             };
             if let Some(entry) = entry
-                && entry.path.eq_ignore_ascii_case(&lego_path)
-                && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &entry.path, entry.dir)
+                && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
+                // File Lego names files by text.
+                && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &into_text(entry.path), entry.dir)
             {
                 cx.emit(FileGridEvent::FileLego(fresh));
                 return;

@@ -9,6 +9,7 @@ use crate::testing;
 use glint_model::entries::{RawEntry, attr, with_details};
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -96,7 +97,7 @@ impl Harness {
     fn selected(&self, cx: &TestAppContext) -> Vec<String> {
         self.read(cx, |e| {
             e.active_tab()
-                .map(|t| t.selection.iter().map(str::to_string).collect())
+                .map(|t| t.selection.iter().map(|p| p.to_str().unwrap().to_owned()).collect())
                 .unwrap_or_default()
         })
     }
@@ -179,7 +180,7 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
     // Like a new folder, the archive is named in place.
     assert_eq!(
         h.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone())),
-        Some("C:\\a\\one.zip".to_string())
+        Some(PathBuf::from("C:\\a\\one.zip"))
     );
     // No notice for the quick job; it ended with nothing running.
     assert!(matches!(
@@ -557,7 +558,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     h.read(cx, |e| {
         let other = e.pane_tab(1).expect("right pane");
         assert!(other.rows.iter().any(|r| r.name == "ملف.txt"));
-        assert!(other.selection.contains("C:\\b\\ملف.txt"));
+        assert!(other.selection.contains(Path::new("C:\\b\\ملف.txt")));
         assert_eq!(e.active_pane(), 0, "the keyboard stays where it was");
     });
     // The staged copies are removed, and the archive is untouched.
@@ -639,7 +640,9 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     let h = harness(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     let paths = vec![format!("{ARCHIVE_DIR}\\ملف.txt"), format!("{ARCHIVE_DIR}\\inner.txt")];
-    h.task(cx, |e, cx| e.copy_to_clipboard(paths.clone(), false, cx));
+    h.task(cx, |e, cx| {
+        e.copy_to_clipboard(paths.iter().map(PathBuf::from).collect(), false, cx)
+    });
     let job = h.archive_job().expect("the job");
     assert_eq!(job, ArchiveJob::ToClipboard { paths: paths.clone() });
     assert!(h.disk.clipboard().is_none());
@@ -838,7 +841,7 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     assert_eq!(
         h.notices(),
         [Notice::CouldNotOpenFile {
-            path: entry.path.clone(),
+            path: entry.path.to_str().unwrap().to_owned(),
             message: "The password doesn't open it.".into()
         }]
     );

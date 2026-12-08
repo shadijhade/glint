@@ -90,23 +90,14 @@ impl Env {
     fn selected(&self) -> Vec<String> {
         self.explorer.read_with(&self.visual, |e, _| {
             e.pane_tab(0)
-                .map(|t| {
-                    t.selection
-                        .iter()
-                        .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-                        .collect()
-                })
+                .map(|t| t.selection.iter().map(testing::name_of).collect())
                 .unwrap_or_default()
         })
     }
 
     fn focus(&self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.pane_tab(0).and_then(|t| {
-                t.selection
-                    .focus()
-                    .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-            })
+            e.pane_tab(0).and_then(|t| t.selection.focus().map(testing::name_of))
         })
     }
 
@@ -700,7 +691,7 @@ fn ctrl_arrows_move_the_cursor_only_and_a_press_on_a_multi_selection_moves_it_at
     assert_eq!(env.selected().len(), 2);
     assert_eq!(env.focus().as_deref(), Some("b.txt"));
     let anchor = env.explorer.read_with(&env.visual, |e, _| {
-        e.pane_tab(0).and_then(|t| t.selection.anchor().map(str::to_string))
+        e.pane_tab(0).and_then(|t| t.selection.anchor().map(Path::to_path_buf))
     });
     assert!(anchor.is_some_and(|a| a.ends_with("b.txt")));
     env.visual.update(|window, cx| {
@@ -1133,7 +1124,7 @@ fn tiles_dragged_out_are_dim_until_the_drag_is_over(cx: &mut TestAppContext) {
     assert!(dragging(&env).is_none());
     // Or the one who ran the drag says so.
     env.grid.update(&mut env.visual, |grid, cx| {
-        grid.dragging = Some(Arc::new(HashSet::from(["x".to_string()])));
+        grid.dragging = Some(Arc::new(HashSet::from([PathBuf::from("x")])));
         grid.end_drag(cx);
     });
     assert!(dragging(&env).is_none());
@@ -1357,8 +1348,7 @@ mod scrubbing {
     }
 
     fn over(env: &Env) -> Option<String> {
-        env.grid
-            .read_with(&env.visual, |g, _| g.scrub.path().map(str::to_string))
+        env.grid.read_with(&env.visual, |g, _| g.scrub.path().map(into_text))
     }
 
     #[gpui_kit::test]
@@ -1610,7 +1600,7 @@ fn a_tiles_picture_is_where_it_is_drawn_and_the_list_is_asked_to_show_what_the_g
     let grid = env.grid.clone();
     let picture = env
         .visual
-        .update(|_, cx| grid.read(cx).picture_of("C:\\x\\b.txt"))
+        .update(|_, cx| grid.read(cx).picture_of(Path::new("C:\\x\\b.txt")))
         .expect("the tile is drawn");
     // Where a row's picture flies from is the square the tile's picture is drawn in.
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 1.5;
@@ -1623,12 +1613,13 @@ fn a_tiles_picture_is_where_it_is_drawn_and_the_list_is_asked_to_show_what_the_g
         "{picture:?} against {drawn:?}"
     );
     assert_eq!(
-        env.visual.update(|_, cx| grid.read(cx).picture_of("C:\\x\\nothing")),
+        env.visual
+            .update(|_, cx| grid.read(cx).picture_of(Path::new("C:\\x\\nothing"))),
         None
     );
     // With no pointer on a tile, the first tile on screen is what the next view shows first.
     let anchor = env.visual.update(|_, cx| grid.read(cx).anchor_at(None));
-    assert_eq!(anchor, Some(("C:\\x\\docs".to_string(), None)));
+    assert_eq!(anchor, Some((PathBuf::from("C:\\x\\docs"), None)));
 }
 
 #[gpui_kit::test]
@@ -1643,7 +1634,7 @@ fn a_tiles_spot_is_where_the_tile_is_drawn(cx: &mut TestAppContext) {
     let grid = env.grid.clone();
     let spot = env
         .visual
-        .update(|_, cx| grid.read(cx).spot_of("C:\\x\\b.txt"))
+        .update(|_, cx| grid.read(cx).spot_of(Path::new("C:\\x\\b.txt")))
         .expect("the tile is drawn");
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 3.;
     assert!(
@@ -1655,7 +1646,11 @@ fn a_tiles_spot_is_where_the_tile_is_drawn(cx: &mut TestAppContext) {
         "{spot:?} against {tile:?}"
     );
     // What the grid doesn't show has no spot.
-    assert_eq!(env.visual.update(|_, cx| grid.read(cx).spot_of("C:\\x\\nothing")), None);
+    assert_eq!(
+        env.visual
+            .update(|_, cx| grid.read(cx).spot_of(Path::new("C:\\x\\nothing"))),
+        None
+    );
 }
 
 mod marked_tiles {

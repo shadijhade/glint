@@ -29,6 +29,7 @@ use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::paths::THIS_PC;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -936,7 +937,7 @@ fn install_seven_zip(
     cx: &mut App,
     path: String,
     tab: explorer::TabId,
-    select: Option<Vec<String>>,
+    select: Option<Vec<PathBuf>>,
 ) {
     let Some(installer) = tool_installer(cx) else {
         return;

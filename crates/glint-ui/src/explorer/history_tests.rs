@@ -6,6 +6,7 @@ use super::*;
 use crate::testing;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 struct Rig {
@@ -100,10 +101,10 @@ impl Rig {
     /// Selects the row `path` and opens it, as Enter on it does.
     fn open(&self, cx: &mut TestAppContext, path: &str) {
         let task = self.explorer.update(cx, |e, cx| {
-            e.select_only(Some(path), cx);
+            e.select_only(Some(Path::new(path)), cx);
             let entry = e
                 .active_tab()
-                .and_then(|t| t.rows.iter().find(|r| r.path == path).cloned())
+                .and_then(|t| t.rows.iter().find(|r| r.path == Path::new(path)).cloned())
                 .expect("the row is shown");
             e.open_entry(&entry, cx)
         });
@@ -126,7 +127,11 @@ impl Rig {
     fn selected(&self, cx: &TestAppContext) -> (Vec<String>, Option<String>) {
         self.read(cx, |e| {
             let tab = e.active_tab().expect("a tab");
-            (tab.selection.to_vec(), tab.selection.focus().map(str::to_string))
+            let text = |path: &Path| path.to_str().unwrap().to_owned();
+            (
+                tab.selection.iter().map(text).collect(),
+                tab.selection.focus().map(text),
+            )
         })
     }
 
@@ -213,7 +218,7 @@ fn escape_leaves_the_results_for_the_folder_as_it_was_and_forward_brings_them_ba
     r.go(cx, "C:\\");
     r.go(cx, "C:\\a");
     r.explorer
-        .update(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+        .update(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     r.find(cx, "report");
     assert_eq!(r.history(cx), (strings(&["C:\\", "C:\\a"]), vec![]));
     // Escape (the box emptied, then the results cleared): a step back to the folder, with notes.md selected again.
@@ -357,7 +362,7 @@ fn the_selection_and_the_scroll_of_every_place_come_back(cx: &mut TestAppContext
     r.go(cx, "C:\\a");
     let tab = r.read(cx, Explorer::active_tab_id);
     r.explorer.update(cx, |e, cx| {
-        e.select_only(Some("C:\\a\\report.pdf"), cx);
+        e.select_only(Some(Path::new("C:\\a\\report.pdf")), cx);
         e.save_scroll(tab, "dir:C:\\a", 120.0);
     });
     r.go(cx, "C:\\b");

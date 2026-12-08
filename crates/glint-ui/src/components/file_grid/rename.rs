@@ -19,11 +19,12 @@ use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
 use crate::kit::{Textarea, TextareaState};
 use crate::{t, theme};
+use std::path::{Path, PathBuf};
 
 /// The rename box of the tile being renamed.
 pub(super) struct RenameBox {
     /// The item being renamed.
-    pub path: String,
+    pub path: PathBuf,
     /// What is typed.
     pub state: Entity<TextareaState>,
     /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
@@ -34,7 +35,7 @@ pub(super) struct RenameBox {
 /// What a frame's tile needs to draw the box: which item it is for, its text, and where to report to.
 #[derive(Clone)]
 pub(super) struct RenameView {
-    pub path: String,
+    pub path: PathBuf,
     pub state: Entity<TextareaState>,
     /// Enter (or a click elsewhere) says `true`, Escape `false`.
     pub on_finish: Handler<bool>,
@@ -44,7 +45,7 @@ pub(super) struct RenameView {
 
 impl FileGrid {
     /// Opens the rename box for `path`, with its name typed in and selected without the extension.
-    fn start_rename(&mut self, path: &str, name: &str, dir: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_rename(&mut self, path: &Path, name: &str, dir: bool, window: &mut Window, cx: &mut Context<Self>) {
         ensure_rename_keys_bound(cx);
         let text = name.to_string();
         // Two lines at most, like the label it replaces: a longer name scrolls inside the box.
@@ -65,7 +66,7 @@ impl FileGrid {
             },
         );
         self.rename = Some(RenameBox {
-            path: path.to_string(),
+            path: path.to_path_buf(),
             state: state.clone(),
             done: false,
             _subscription: subscription,
@@ -128,12 +129,12 @@ impl FileGrid {
     /// tab stops renaming. `entry` is that item as the grid holds it: its path, name and whether it is a folder.
     pub(super) fn sync_rename(
         &mut self,
-        renaming: Option<&str>,
-        entry: impl FnOnce(&str) -> Option<(String, String, bool)>,
+        renaming: Option<&Path>,
+        entry: impl FnOnce(&Path) -> Option<(PathBuf, String, bool)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let current = self.rename.as_ref().map(|rename| rename.path.as_str());
+        let current = self.rename.as_ref().map(|rename| rename.path.as_path());
         match renaming {
             Some(path) if current != Some(path) => {
                 // Another item than the box is for: that box is over (it had its say when it lost the keyboard).

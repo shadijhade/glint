@@ -166,23 +166,14 @@ impl Ui {
     fn selected(&mut self) -> Vec<String> {
         self.explorer.read_with(&self.visual, |e, _| {
             e.active_tab()
-                .map(|t| {
-                    t.selection
-                        .iter()
-                        .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-                        .collect()
-                })
+                .map(|t| t.selection.iter().map(testing::name_of).collect())
                 .unwrap_or_default()
         })
     }
 
     fn focused(&mut self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.active_tab().and_then(|t| {
-                t.selection
-                    .focus()
-                    .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-            })
+            e.active_tab().and_then(|t| t.selection.focus().map(testing::name_of))
         })
     }
 
@@ -412,7 +403,7 @@ fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext)
 impl Ui {
     /// Makes the explorer say `path` is being renamed, as its rename part will.
     fn rename(&mut self, path: Option<&str>) {
-        let path = path.map(str::to_string);
+        let path = path.map(PathBuf::from);
         self.list.update(&mut self.visual, |list, cx| {
             list.pretend_renaming = path;
             cx.notify();
@@ -1351,11 +1342,7 @@ impl Ui {
 
     fn anchor(&mut self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.active_tab().and_then(|t| {
-                t.selection
-                    .anchor()
-                    .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-            })
+            e.active_tab().and_then(|t| t.selection.anchor().map(testing::name_of))
         })
     }
 
@@ -1627,7 +1614,7 @@ fn cut_items_are_dimmed_until_pasted(cx: &mut TestAppContext) {
         e.copy_to_clipboard(vec!["C:\\x\\beta.md".into()], true, cx).detach();
     });
     let frame = ui.frame_of();
-    assert!(frame.cut.contains("C:\\x\\beta.md"));
+    assert!(frame.cut.contains(Path::new("C:\\x\\beta.md")));
     assert_eq!(cells::dimness(true, false), Some(0.55));
     assert_eq!(cells::dimness(false, true), Some(0.45), "dragging is dimmer still");
     assert_eq!(cells::dimness(true, true), Some(0.45));
@@ -1766,9 +1753,9 @@ fn the_items_being_dragged_are_dimmed_only_while_the_drag_lasts(cx: &mut TestApp
     // The test's drag ends at once, as "copy": the dimming is over.
     assert!(ui.frame_of().dragging.is_empty());
     ui.list.update(&mut ui.visual, |list, _| {
-        list.dragging = Arc::new(["C:\\x\\alpha.txt".to_string()].into_iter().collect());
+        list.dragging = Arc::new([PathBuf::from("C:\\x\\alpha.txt")].into_iter().collect());
     });
-    assert!(ui.frame_of().dragging.contains("C:\\x\\alpha.txt"));
+    assert!(ui.frame_of().dragging.contains(Path::new("C:\\x\\alpha.txt")));
 }
 
 #[gpui_kit::test]
@@ -1858,7 +1845,7 @@ fn files_dragged_over_a_folder_row_go_into_it_and_elsewhere_into_the_folder_show
     // Over the folder row: "Copy to docs", and the row is lit.
     let docs = ui.row_at(0).center();
     assert_eq!(ui.over(&answers, &outside, docs, DropEffect::Copy), under("docs"));
-    assert_eq!(ui.frame_of().drop_row.as_deref(), Some("C:\\x\\docs"));
+    assert_eq!(ui.frame_of().drop_row.as_deref(), Some(Path::new("C:\\x\\docs")));
     // Over a file row, and the empty part: the folder shown.
     let file_row = ui.row_at(1).center();
     assert_eq!(ui.over(&answers, &outside, file_row, DropEffect::Copy), under("x"));
@@ -2049,7 +2036,7 @@ fn the_menu_key_asks_for_the_menu_at_the_focused_rows_bottom_corner(cx: &mut Tes
     let Some(FileListEvent::ContextMenu { target, at, shift }) = events.last() else {
         panic!("{events:?}")
     };
-    assert_eq!(target.as_deref(), Some("C:\\x\\berry.png"));
+    assert_eq!(target.as_deref(), Some(Path::new("C:\\x\\berry.png")));
     assert!(!shift);
     // 1.5 rem in from the start edge, on the row's bottom edge.
     assert_eq!(*at, Some(point(area.origin.x + px(24.), row.bottom())));
@@ -2193,20 +2180,29 @@ fn a_folder_row_builds_its_words_only_while_the_pointer_or_the_keyboard_is_on_it
     ui.visual
         .update(|_, cx| explorer.update(cx, |e, cx| e.prefetch_folder("C:\\x\\docs", cx)));
     ui.frame();
-    assert!(ui.list.read_with(&ui.visual, |list, _| list.peeks.has("C:\\x\\docs")));
+    assert!(
+        ui.list
+            .read_with(&ui.visual, |list, _| list.peeks.has(Path::new("C:\\x\\docs")))
+    );
     assert_eq!(said(&mut ui), None);
     // The pointer comes onto the row: it says what is in the folder, and gives it back when it leaves. A file's
     // row, or a folder with nothing read, is not drawn again for it.
     let list = ui.list.clone();
     ui.visual
-        .update(|_, cx| list.update(cx, |list, cx| list.hover_folder_row("C:\\x\\docs", true, cx)));
+        .update(|_, cx| list.update(cx, |list, cx| list.hover_folder_row(Path::new("C:\\x\\docs"), true, cx)));
     let words = said(&mut ui).expect("the pointer is on the folder");
     assert!(words.starts_with("1 file"), "{words}");
-    ui.visual
-        .update(|_, cx| list.update(cx, |list, cx| list.hover_folder_row("C:\\x\\elsewhere", false, cx)));
+    ui.visual.update(|_, cx| {
+        list.update(cx, |list, cx| {
+            list.hover_folder_row(Path::new("C:\\x\\elsewhere"), false, cx);
+        });
+    });
     assert!(said(&mut ui).is_some(), "leaving another folder changes nothing");
-    ui.visual
-        .update(|_, cx| list.update(cx, |list, cx| list.hover_folder_row("C:\\x\\docs", false, cx)));
+    ui.visual.update(|_, cx| {
+        list.update(cx, |list, cx| {
+            list.hover_folder_row(Path::new("C:\\x\\docs"), false, cx);
+        });
+    });
     assert_eq!(said(&mut ui), None);
 }
 
@@ -2271,7 +2267,7 @@ fn the_more_line_of_a_file_lists_the_rest_of_its_matching_lines_where_it_stands(
     assert_eq!(said(&mut ui, 5).as_deref(), Some("Line 20: end of needle"));
     assert_eq!(said(&mut ui, 6), None);
     let selected = ui.explorer.read_with(&ui.visual, |e, _| {
-        e.active_tab().map(|t| t.selection.contains("C:\\x\\big.rs"))
+        e.active_tab().map(|t| t.selection.contains(Path::new("C:\\x\\big.rs")))
     });
     assert_eq!(selected, Some(true));
 }
@@ -2455,7 +2451,7 @@ fn ctrl_and_the_wheel_ask_for_the_grid_and_never_change_the_folder(cx: &mut Test
     assert_eq!(
         ui.events(),
         [FileListEvent::ZoomIn {
-            anchor: Some(("C:\\x\\docs".to_string(), Some(f32::from(docs.y - top))))
+            anchor: Some((PathBuf::from("C:\\x\\docs"), Some(f32::from(docs.y - top))))
         }]
     );
     // A notch back: the list is as far out as the zoom goes, and says so once a spin.
@@ -2532,7 +2528,7 @@ fn a_rows_picture_is_where_it_is_drawn_and_the_grid_is_asked_to_show_what_the_li
     let list = ui.list.clone();
     let picture = ui
         .visual
-        .update(|_, cx| list.read(cx).picture_of("C:\\x\\berry.png", rem))
+        .update(|_, cx| list.read(cx).picture_of(Path::new("C:\\x\\berry.png"), rem))
         .expect("the row is drawn");
     // A square in the middle of its row's height, a little in from the row's start.
     assert!(picture.size.width == picture.size.height && picture.size.width > px(12.));
@@ -2546,16 +2542,16 @@ fn a_rows_picture_is_where_it_is_drawn_and_the_grid_is_asked_to_show_what_the_li
     );
     assert_eq!(
         ui.visual
-            .update(|_, cx| list.read(cx).picture_of("C:\\x\\nothing.txt", rem)),
+            .update(|_, cx| list.read(cx).picture_of(Path::new("C:\\x\\nothing.txt"), rem)),
         None
     );
     // With no pointer on a row, the first row on screen is what the next view shows first.
     let anchor = ui.visual.update(|window, cx| list.read(cx).anchor_at(None, window));
-    assert_eq!(anchor, Some(("C:\\x\\docs".to_string(), None)));
+    assert_eq!(anchor, Some((PathBuf::from("C:\\x\\docs"), None)));
     // The grid gave way to the list on an item: the list is told, and takes it on its next frame.
     ui.visual.update(|_, cx| {
         list.update(cx, |list, cx| {
-            list.arrive(Some(("C:\\x\\berry.png".to_string(), None)), None, cx);
+            list.arrive(Some((PathBuf::from("C:\\x\\berry.png"), None)), None, cx);
         });
     });
     ui.frame();
@@ -2571,7 +2567,10 @@ fn a_rows_spot_is_the_start_of_its_row_where_it_is_drawn(cx: &mut TestAppContext
         window.find(("file-row", 2usize)).bounds()
     });
     let list = ui.list.clone();
-    let spot_of = |ui: &mut Ui, path: &str| ui.visual.update(|window, cx| list.read(cx).spot_of(path, window));
+    let spot_of = |ui: &mut Ui, path: &str| {
+        ui.visual
+            .update(|window, cx| list.read(cx).spot_of(Path::new(path), window))
+    };
     let spot = spot_of(&mut ui, "C:\\x\\berry.png").expect("the row is drawn");
     // On the row's own line, from its start edge, and no wider than the row.
     assert!(
@@ -2669,7 +2668,7 @@ impl Ui {
     /// Starts the box as the explorer does on F2, and gives the frames it needs.
     fn begin_rename(&mut self, path: &str) {
         self.explorer
-            .update(&mut self.visual, |e, cx| e.begin_rename(Some(path), cx));
+            .update(&mut self.visual, |e, cx| e.begin_rename(Some(Path::new(path)), cx));
         self.frame();
         self.frame();
     }
@@ -2681,7 +2680,7 @@ impl Ui {
             let now = self
                 .explorer
                 .read_with(&self.visual, |e, _| e.active_tab().and_then(|t| t.renaming.clone()));
-            if now.as_deref() == path {
+            if now.as_deref() == path.map(Path::new) {
                 self.frame();
                 return;
             }
@@ -2719,7 +2718,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
     );
     assert_eq!(
         ui.frame_of().drop_pill,
-        Some(("C:\\notes\\a.txt".to_string(), "Compare with a.txt".to_string()))
+        Some((PathBuf::from("C:\\notes\\a.txt"), "Compare with a.txt".to_string()))
     );
 
     // Dropping executes the File Lego event rather than regular file copy.
@@ -2760,8 +2759,8 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
     let arming = ui.frame_of().lego_arming.clone();
     assert_eq!(
-        arming.as_ref().map(|(path, _)| path.as_str()),
-        Some(r"C:\pack\bundle.zip")
+        arming.as_ref().map(|(path, _)| path.as_path()),
+        Some(Path::new(r"C:\pack\bundle.zip"))
     );
     assert_eq!(ui.frame_of().drop_pill, None);
     assert_eq!(super::lego::SNAPS.with(Cell::get), 0);
@@ -2779,7 +2778,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     let words = "Pack archive → bundle.zip";
     assert_eq!(
         ui.frame_of().drop_pill,
-        Some((r"C:\pack\bundle.zip".to_string(), words.to_string()))
+        Some((PathBuf::from(r"C:\pack\bundle.zip"), words.to_string()))
     );
     assert!(
         matches!(&answers.get(), Answer::Accept(u) if u.copy == words),

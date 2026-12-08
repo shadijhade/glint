@@ -17,9 +17,10 @@ use glint_model::format::{format_count, format_date_shared, format_full_date, fo
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
-use glint_model::paths::parent_path;
+use glint_model::paths::{into_text, parent_path};
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
+use std::path::Path;
 
 /// The height of a line, 1.875 rem (30 px at the usual size): a 28 px highlight with a pixel of air above and
 /// below, so rows selected together read as rows, not as one slab.
@@ -64,8 +65,8 @@ pub fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) -> Stri
 
 /// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
 /// closed, nor one in the Recycle Bin. The drag part uses it to answer a drop over a row.
-pub fn drop_path(entry: &FileEntry) -> Option<&str> {
-    (entry.dir && on_disk(entry)).then_some(entry.path.as_str())
+pub fn drop_path(entry: &FileEntry) -> Option<&Path> {
+    (entry.dir && on_disk(entry)).then_some(entry.path.as_path())
 }
 
 /// Why an item in an archive can't be opened, for its lock mark.
@@ -158,9 +159,13 @@ impl FileList {
         let rtl = i18n::is_rtl();
         let mono = theme::mono_font(cx);
         // Pressed, the line is what the preview of its file shows; double-pressed, it is where the editor opens.
-        // A "more" line is for opening the rest of the lines instead.
-        let spot = hit.line.filter(|_| at.more == 0).map(|line| (entry.path.clone(), line));
-        let expands = (at.more > 0).then(|| entry.path.clone());
+        // A "more" line is for opening the rest of the lines instead. The search inside files names files by
+        // their paths as text, and so do these.
+        let spot = hit
+            .line
+            .filter(|_| at.more == 0)
+            .map(|line| (into_text(entry.path.clone()), line));
+        let expands = (at.more > 0).then(|| into_text(entry.path.clone()));
         // Under the name: past the row's inset, its padding, the icon and the gap after it.
         let indent = INSET + px(6.) + rems(1.).to_pixels(px(frame.box_px)) + px(8.);
         let (place, body, said) = hit_parts(hit, at.more, &mono, t);
@@ -322,14 +327,14 @@ impl FileList {
             return div().h(ROW_HEIGHT).into_any_element();
         };
         let selected = frame.selected.contains(&entry.path);
-        let focused = frame.focus_path.as_deref() == Some(entry.path.as_str());
+        let focused = frame.focus_path.as_deref() == Some(entry.path.as_path());
         let flashed = frame.flashed.contains(&entry.path);
         let size = size_of(
             entry,
             frame.source.located(),
             frame.sizes.as_ref().map(|sizes| &*sizes.by_name),
         );
-        let dropping = frame.drop_row.as_deref() == Some(entry.path.as_str());
+        let dropping = frame.drop_row.as_deref() == Some(entry.path.as_path());
         // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on, doesn't.
         let easing =
             !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
@@ -519,7 +524,7 @@ impl FileList {
     fn name_cell(&self, row: &RowCtx, read: &mut RowRead, cx: &mut Context<Self>) -> Stateful<Div> {
         let RowCtx { frame, entry, i, t, .. } = *row;
         let kind = kind_of(entry);
-        let renaming = frame.renaming.as_deref() == Some(entry.path.as_str());
+        let renaming = frame.renaming.as_deref() == Some(entry.path.as_path());
         let mark = match self.look_of(frame, entry, cx) {
             Some(look) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx).into_any_element(),
             None => match entry
@@ -580,7 +585,12 @@ impl FileList {
             .dir
             .then(|| shows_peek(frame, entry, row.focused))
             .filter(|&shows| shows)
-            .and_then(|_| frame.peeks.iter().find(|peek| peek.path == entry.path))
+            .and_then(|_| {
+                frame
+                    .peeks
+                    .iter()
+                    .find(|peek| entry.path.as_os_str() == peek.path.as_str())
+            })
         {
             name_cell = name_cell.child(div().flex_1().min_w_0()).child(peek_cell(i, peek, t));
         }
@@ -743,17 +753,21 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
         fill = match *track {
             Track::Name => fill,
             Track::Where => {
-                let place = match (&frame.where_of, frame.source.recycled()) {
-                    (_, true) => entry.origin.clone().unwrap_or_default(),
-                    (Some(relative), false) => relative(&entry.path),
-                    (None, false) => String::new(),
-                };
-                // Its title was the folder it is in (where it was deleted from, in the Recycle Bin).
-                let title = isolate(if frame.source.recycled() {
-                    entry.origin.clone().unwrap_or_default()
+                // Where an item is, as text to show. Its title is the folder it is in (where it was deleted from, in
+                // the Recycle Bin).
+                let (place, title) = if frame.source.recycled() {
+                    let origin = entry.origin.as_deref().map(into_text).unwrap_or_default();
+                    (origin.clone(), origin)
                 } else {
-                    parent_path(&entry.path)
-                });
+                    let path = into_text(entry.path.as_path());
+                    let place = frame
+                        .where_of
+                        .as_ref()
+                        .map(|relative| relative(&path))
+                        .unwrap_or_default();
+                    (place, parent_path(&path))
+                };
+                let title = isolate(title);
                 fill.child(
                     where_track(div().id(("file-list-where-cell", i)))
                         .truncate()
@@ -836,7 +850,7 @@ fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
 /// Whether the row of the folder `entry` says what the folder holds: while the pointer is on it, and on the row the
 /// keyboard is on (`focused`, in the pane the keyboard is in).
 pub(super) fn shows_peek(frame: &Frame, entry: &FileEntry, focused: bool) -> bool {
-    (focused && !frame.inactive) || frame.hovered_folder.as_deref() == Some(entry.path.as_str())
+    (focused && !frame.inactive) || frame.hovered_folder.as_deref() == Some(entry.path.as_path())
 }
 
 /// What a folder holds, said in its row ([`super::Peek`]): its words, then its make-up as a small band. Built only

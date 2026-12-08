@@ -16,6 +16,7 @@ use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::dialogs::batch_rename::quick;
 use crate::explorer;
+use crate::explorer::same_item;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
@@ -24,9 +25,11 @@ use crate::{actions, core_bridge, dialogs, notices, state, t};
 use glint_core::host::Manager as _;
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, same_path};
+use glint_model::paths::{base_name, into_text, same_path};
 use glint_model::store::ViewMode;
 use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::PathBuf;
 
 impl Workspace {
     /// "Search here" on a folder (the folder menu, the sidebar's): the folder opens in this tab and the search
@@ -87,7 +90,7 @@ impl Workspace {
             .active_tab()?
             .rows
             .iter()
-            .find(|entry| entry.path == path)
+            .find(|entry| entry.path.as_os_str() == path)
             .cloned()
     }
 
@@ -113,9 +116,11 @@ impl Workspace {
                 .collect()
         };
         let tab = explorer.active_tab()?;
+        // The compare dialog opens files by their paths as text.
+        let text = |entry: &FileEntry| into_text(entry.path.clone());
         let own = files_chosen(tab);
         if own.len() == 2 && tab.selection.len() == 2 {
-            return Some((own[0].path.clone(), own[1].path.clone()));
+            return Some((text(&own[0]), text(&own[1])));
         }
         let [one] = own.as_slice() else { return None };
         if !explorer.is_dual() {
@@ -124,13 +129,13 @@ impl Workspace {
         let other = explorer.pane_tab(1 - here)?;
         let ordered = |a: &FileEntry, b: &FileEntry| {
             if here == 0 {
-                (a.path.clone(), b.path.clone())
+                (text(a), text(b))
             } else {
-                (b.path.clone(), a.path.clone())
+                (text(b), text(a))
             }
         };
         if let [theirs] = files_chosen(other).as_slice()
-            && !same_path(&one.path, &theirs.path)
+            && !same_item(&one.path, &theirs.path)
         {
             return Some(ordered(one, theirs));
         }
@@ -219,7 +224,7 @@ impl Workspace {
                 let path = path.clone();
                 Self::explorer(cx, |e, cx| {
                     e.reload_folder(&folder, cx);
-                    e.flash_paths([path], cx);
+                    e.flash_paths([PathBuf::from(path)], cx);
                 });
                 window.push_notification(Notification::success(t!("Restored {name}", name = name)), cx);
             }
@@ -563,10 +568,10 @@ impl Workspace {
             .active_tab()
             .map(|tab| {
                 // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                let wanted: HashSet<&str> = paths.iter().map(String::as_str).collect();
+                let wanted: HashSet<&OsStr> = paths.iter().map(OsStr::new).collect();
                 tab.rows
                     .iter()
-                    .filter(|entry| wanted.contains(entry.path.as_str()))
+                    .filter(|entry| wanted.contains(entry.path.as_os_str()))
                     .cloned()
                     .collect()
             })
@@ -881,7 +886,7 @@ impl Workspace {
             }
             dialogs::versions::Request::Show { folder, select } => Self::explorer(cx, |e, cx| {
                 let options = explorer::NavOptions {
-                    select: Some(vec![select]),
+                    select: Some(vec![select.into()]),
                     ..Default::default()
                 };
                 e.navigate(folder, options, cx);
@@ -898,12 +903,12 @@ impl Workspace {
     }
 
     /// The active tab's selection, in the order the rows show it.
-    pub(super) fn selection(cx: &App) -> Vec<String> {
+    pub(super) fn selection(cx: &App) -> Vec<PathBuf> {
         explorer::explorer(cx).read(cx).selected_paths()
     }
 
     /// What to select once the selection is deleted, as Explorer does: the row after it, or else before it.
-    fn after_deleting(cx: &App) -> Option<String> {
+    fn after_deleting(cx: &App) -> Option<PathBuf> {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
         let tab = explorer.active_tab()?;
@@ -935,10 +940,10 @@ impl Workspace {
                     .active_tab()
                     .map(|tab| {
                         // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                        let wanted: HashSet<&str> = paths.iter().map(String::as_str).collect();
+                        let wanted: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
                         tab.rows
                             .iter()
-                            .filter(|entry| wanted.contains(entry.path.as_str()))
+                            .filter(|entry| wanted.contains(entry.path.as_os_str()))
                             .cloned()
                             .collect()
                     })
@@ -952,7 +957,8 @@ impl Workspace {
 
     /// Ctrl+Shift+C: the selection's paths as text, one per line (the folder shown when nothing is selected).
     pub(super) fn copy_paths(window: &mut Window, cx: &mut App) {
-        let mut paths = Self::selection(cx);
+        // The paths go to the clipboard as text.
+        let mut paths: Vec<String> = Self::selection(cx).into_iter().map(into_text).collect();
         if paths.is_empty() {
             // With nothing selected, the folder's own path (as the address bar's button says): not This PC's, nor a
             // search's.
@@ -1008,7 +1014,7 @@ impl Workspace {
 
     /// Opening more than ten files at once asks first: "Open N files?" with Open N and Cancel. The lists emit this only
     /// above ten, so it always asks.
-    pub(super) fn open_many(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_many(paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let count = paths.len();
         dialogs::confirm(
             window,
@@ -1019,8 +1025,9 @@ impl Workspace {
             false,
             move |_, cx| {
                 Self::explorer(cx, |e, cx| {
+                    // Files are opened by their paths as text.
                     for path in &paths {
-                        e.open_file(path, None, cx).detach();
+                        e.open_file(&into_text(path.as_path()), None, cx).detach();
                     }
                 });
             },

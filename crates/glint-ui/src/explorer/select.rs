@@ -8,6 +8,7 @@ use super::rows::Rows;
 use super::tab::{PathSet, Selection};
 use super::types::{ExplorerEvent, TabId};
 use gpui_kit::Context;
+use std::path::Path;
 use std::sync::Arc;
 
 impl Explorer {
@@ -35,19 +36,19 @@ impl Explorer {
     }
 
     /// Selects just this item (or nothing), and puts the focus and the anchor on it.
-    pub fn select_only(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
+    pub fn select_only(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let selection = Selection {
             paths: Arc::new(path.into_iter().collect()),
-            anchor: path.map(str::to_string),
-            focus: path.map(str::to_string),
+            anchor: path.map(Path::to_path_buf),
+            focus: path.map(Path::to_path_buf),
         };
         self.apply_selection(id, selection, cx);
     }
 
     /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to
     /// it.
-    pub fn toggle_selected(&mut self, path: &str, cx: &mut Context<Self>) {
+    pub fn toggle_selected(&mut self, path: &Path, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
             return;
@@ -58,8 +59,8 @@ impl Explorer {
         }
         let selection = Selection {
             paths: Arc::new(paths),
-            anchor: Some(path.to_string()),
-            focus: Some(path.to_string()),
+            anchor: Some(path.to_path_buf()),
+            focus: Some(path.to_path_buf()),
         };
         self.apply_selection(id, selection, cx);
     }
@@ -104,7 +105,7 @@ impl Explorer {
             return;
         };
         let selection = Selection {
-            paths: Arc::new(rows.iter().map(|r| r.path.as_str()).collect()),
+            paths: Arc::new(rows.iter().map(|r| r.path.as_path()).collect()),
             anchor: tab.selection.anchor.clone(),
             focus: tab.selection.focus.clone(),
         };
@@ -121,7 +122,7 @@ impl Explorer {
             paths: Arc::new(
                 rows.iter()
                     .filter(|r| !tab.selection.contains(&r.path))
-                    .map(|r| r.path.as_str())
+                    .map(|r| r.path.as_path())
                     .collect(),
             ),
             anchor: tab.selection.anchor.clone(),

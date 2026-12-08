@@ -23,13 +23,15 @@
 //! show). A folder that is gone is skipped: Back says so and goes on to the place before it.
 
 use super::model::Explorer;
-use super::nav::{Landed, failure_notice, match_selection};
+use super::nav::{Landed, failure_notice, match_selection, same_item};
 use super::tab::{ScrollMemo, Selection, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
-use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, same_path};
+use glint_model::paths::{THIS_PC, in_archive_path, into_text, is_folder_path, same_path};
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -131,11 +133,12 @@ pub(super) fn restored_selection(was: &Selection, entries: &[FileEntry]) -> Sele
         return Selection::default();
     }
     let selected = match_selection(entries, &was.to_vec());
-    let pick = |wanted: Option<&str>| wanted.and_then(|wanted| selected.iter().find(|p| same_path(p, wanted)).cloned());
+    let pick =
+        |wanted: Option<&Path>| wanted.and_then(|wanted| selected.iter().find(|p| same_item(p, wanted)).cloned());
     let focus = pick(was.focus()).or_else(|| selected.last().cloned());
     let anchor = pick(was.anchor()).or_else(|| focus.clone());
     Selection {
-        paths: Arc::new(selected.iter().map(String::as_str).collect()),
+        paths: Arc::new(selected.iter().map(PathBuf::as_path).collect()),
         anchor,
         focus,
     }
@@ -520,10 +523,11 @@ impl Explorer {
             return;
         };
         let run = find.id;
-        let paths: Vec<String> = find
+        let paths: Vec<PathBuf> = find
             .entries
             .iter()
-            .filter(|entry| checkable(&entry.path))
+            // The path rules read text.
+            .filter(|entry| checkable(&into_text(entry.path.as_path())))
             .map(|entry| entry.path.clone())
             .collect();
         if paths.is_empty() {
@@ -536,7 +540,7 @@ impl Explorer {
                 return;
             }
             this.update(cx, |this, cx| {
-                let gone: HashSet<&str> = gone.iter().map(String::as_str).collect();
+                let gone: HashSet<&OsStr> = gone.iter().map(|path| path.as_os_str()).collect();
                 let still = this
                     .tabs
                     .get(&id)
@@ -550,19 +554,20 @@ impl Explorer {
                         let kept: Vec<FileEntry> = find
                             .entries
                             .iter()
-                            .filter(|entry| !gone.contains(entry.path.as_str()))
+                            .filter(|entry| !gone.contains(entry.path.as_os_str()))
                             .cloned()
                             .collect();
                         find.entries = kept.into();
                     }
-                    if t.selection.iter().any(|path| gone.contains(path)) {
+                    if t.selection.iter().any(|path| gone.contains(path.as_os_str())) {
                         let was = &t.selection;
-                        let left: Vec<String> = was.iter().filter(|p| !gone.contains(p)).map(str::to_string).collect();
-                        let keep = |path: Option<&str>| path.filter(|p| !gone.contains(p)).map(str::to_string);
-                        let focus = keep(was.focus()).or_else(|| left.last().cloned());
+                        let left: Vec<&Path> = was.iter().filter(|p| !gone.contains(p.as_os_str())).collect();
+                        let keep =
+                            |path: Option<&Path>| path.filter(|p| !gone.contains(p.as_os_str())).map(Path::to_path_buf);
+                        let focus = keep(was.focus()).or_else(|| left.last().map(|p| p.to_path_buf()));
                         let anchor = keep(was.anchor()).or_else(|| focus.clone());
                         let now = Selection {
-                            paths: Arc::new(left.iter().map(String::as_str).collect()),
+                            paths: Arc::new(left.into_iter().collect()),
                             anchor,
                             focus,
                         };
@@ -703,12 +708,12 @@ mod tests {
     fn leaving_a_search_for_its_folder_takes_the_folders_place_and_offers_the_results_forward() {
         let mut tab = Tab::blank(TabId(1), "C:\\a", ViewMode::List, None);
         let mut before = folder("C:\\a");
-        before.selection = Selection::of(["C:\\a\\x.txt"]);
+        before.selection = Selection::of([Path::new("C:\\a\\x.txt")]);
         tab.back = vec![folder("C:\\"), before];
         let folder_place = tab.step_back_from_search(search("C:\\a", "x", 3));
         assert_eq!(
             folder_place.map(|v| v.selection.to_vec()),
-            Some(vec!["C:\\a\\x.txt".to_string()])
+            Some(vec![PathBuf::from("C:\\a\\x.txt")])
         );
         assert_eq!(tab.back.len(), 1);
         assert_eq!(tab.forward.first().and_then(|v| v.search_query()), Some("x"));

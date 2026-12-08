@@ -13,6 +13,7 @@ use super::quick;
 use super::send_to;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::is_disk_image;
+use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{
@@ -20,7 +21,8 @@ use glint_model::entries::{
     is_cloud_file, is_online_only, is_recycled,
 };
 use glint_model::marks::shown;
-use glint_model::paths::{is_gallery, is_recent, is_recycle_bin, parent_path, same_path};
+use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, same_path};
+use std::path::{Path, PathBuf};
 
 /// The pictures Windows' text recognition reads.
 const TEXT_PICTURES: &[&str] = &["png", "jpg", "jpeg", "jpe", "bmp", "gif", "tif", "tiff", "webp"];
@@ -57,7 +59,7 @@ pub struct ItemCtx {
     pub probed: Option<glint_model::aware::Probed>,
     /// The targets Windows is known to have marked as downloaded from the internet. A file whose mark isn't known
     /// yet isn't in it.
-    pub blocked: Vec<String>,
+    pub blocked: Vec<PathBuf>,
 }
 
 /// What the menu's parts share: the items and what was worked out about them.
@@ -101,7 +103,7 @@ impl<'a> Facts<'a> {
             [only] => Some(only),
             _ => None,
         };
-        let paths: Vec<String> = targets.iter().map(|e| e.path.clone()).collect();
+        let paths: Vec<String> = targets.iter().map(path_text).collect();
         // Archives open like folders: in a new tab too.
         let folders: Vec<&FileEntry> = targets.iter().filter(|e| e.dir || is_archive_file(e)).collect();
         // Inside an archive nothing changes: what would is greyed out, and opening a file extracts it.
@@ -146,7 +148,7 @@ impl<'a> Facts<'a> {
             _ => None,
         };
         let other_chosen = match (one, c.other_selected.as_slice()) {
-            (Some(e), [chosen]) if c.dual && !e.dir && !fixed && !same_path(&e.path, &chosen.path) => Some(chosen),
+            (Some(e), [chosen]) if c.dual && !e.dir && !fixed && !same_item(&e.path, &chosen.path) => Some(chosen),
             _ => None,
         };
         let namesake_entry = one.filter(|e| !e.dir && !fixed && c.dual).and_then(|e| {
@@ -156,7 +158,7 @@ impl<'a> Facts<'a> {
             }
             entries.iter().find(|o| !o.dir && o.lower == e.lower && on_disk(o))
         });
-        let namesake = namesake_entry.filter(|n| !other_chosen.is_some_and(|chosen| same_path(&chosen.path, &n.path)));
+        let namesake = namesake_entry.filter(|n| !other_chosen.is_some_and(|chosen| same_item(&chosen.path, &n.path)));
 
         let n = targets.len();
         let archive_file = one.filter(|e| is_archive_file(e));
@@ -279,7 +281,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Paste into folder"),
                     IconName::ClipboardPaste,
-                    MenuEvent::PasteInto { folder: e.path.clone() },
+                    MenuEvent::PasteInto { folder: path_text(e) },
                 )
                 .disabled_because(fixed, why_fixed.as_ref()),
             );
@@ -314,7 +316,7 @@ impl Facts<'_> {
                         t!("Pin to sidebar")
                     },
                     if pinned { IconName::PinOff } else { IconName::Pin },
-                    Task::TogglePin(e.path.clone()),
+                    Task::TogglePin(path_text(e)),
                 )
                 .active(pinned),
             );
@@ -366,7 +368,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open file location"),
                     IconName::FolderInput,
-                    MenuEvent::OpenFileLocation { path: e.path.clone() },
+                    MenuEvent::OpenFileLocation { path: path_text(e) },
                 )
                 .node(),
             ));
@@ -392,7 +394,7 @@ impl Facts<'_> {
                         t!("Open in new tab")
                     },
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(folders.iter().map(|f| f.path.clone()).collect()),
+                    Task::OpenInNewTabs(folders.iter().map(|f| path_text(f)).collect()),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -430,7 +432,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
-                    MenuEvent::ExtractHere { path: e.path.clone() },
+                    MenuEvent::ExtractHere { path: path_text(e) },
                 )
                 .node(),
             ));
@@ -441,7 +443,7 @@ impl Facts<'_> {
                     t!("Open with its app"),
                     IconName::AppWindow,
                     MenuEvent::OpenWithItsApp {
-                        path: e.path.clone(),
+                        path: path_text(e),
                         extract_first: archived.is_some(),
                     },
                 )
@@ -466,7 +468,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(vec![e.path.clone()]),
+                    Task::OpenInNewTabs(vec![path_text(e)]),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -482,7 +484,7 @@ impl Facts<'_> {
                     },
                     IconName::Columns2,
                     Task::OpenInOtherPane {
-                        path: e.path.clone(),
+                        path: path_text(e),
                         from: c.pane,
                     },
                 )
@@ -494,7 +496,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in Terminal"),
                     IconName::SquareTerminal,
-                    Task::OpenTerminal(e.path.clone()),
+                    Task::OpenTerminal(path_text(e)),
                 )
                 .node(),
             ));
@@ -505,10 +507,10 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open with…"),
                     IconName::AppWindow,
-                    MenuEvent::OpenWithPicker { path: e.path.clone() },
+                    MenuEvent::OpenWithPicker { path: path_text(e) },
                 )
             } else {
-                Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+                Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(path_text(e)))
             };
             m.push(Some(run.node()));
         }
@@ -518,7 +520,7 @@ impl Facts<'_> {
                     t!("Open with {editor}", editor = c.editor_name),
                     IconName::Code,
                     MenuEvent::OpenWithEditor {
-                        path: e.path.clone(),
+                        path: path_text(e),
                         editor: c.editor_path.trim().to_string(),
                         extract_first: archived.is_some(),
                     },
@@ -556,7 +558,7 @@ impl Facts<'_> {
             } else {
                 t!("Picture")
             })));
-            let rotate_paths: Vec<String> = rotatable.iter().map(|e| e.path.clone()).collect();
+            let rotate_paths: Vec<String> = rotatable.iter().map(|e| path_text(e)).collect();
             sections.push(when(!rotatable.is_empty(), || {
                 entry_node(Entry::ask(
                     t!("Rotate right"),
@@ -582,7 +584,7 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("Set as desktop background"),
                         IconName::Wallpaper,
-                        MenuEvent::SetWallpaper { path: e.path.clone() },
+                        MenuEvent::SetWallpaper { path: path_text(e) },
                     )
                     .node(),
                 ));
@@ -591,7 +593,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Copy the text in it"),
                     IconName::ScanText,
-                    MenuEvent::CopyTextIn { path: e.path.clone() },
+                    MenuEvent::CopyTextIn { path: path_text(e) },
                 )
                 .node()
             }));
@@ -621,7 +623,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Run as administrator"),
                     IconName::ShieldCheck,
-                    Task::RunAsAdmin(e.path.clone()),
+                    Task::RunAsAdmin(path_text(e)),
                 )
                 .node()
             }),
@@ -635,7 +637,7 @@ impl Facts<'_> {
                     },
                     IconName::LockOpen,
                     MenuEvent::Unblock {
-                        paths: blocked.iter().map(|e| e.path.clone()).collect(),
+                        paths: blocked.iter().map(|e| path_text(e)).collect(),
                     },
                 ))
             }),
@@ -648,7 +650,7 @@ impl Facts<'_> {
         if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
             sections.push(Some(Node::Heading(t!("Disk image"))));
             sections.push(Some(
-                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node(),
+                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: path_text(e) }).node(),
             ));
         }
         if let Some(Cloud { kept, freed }) = cloud {
@@ -752,8 +754,8 @@ impl Facts<'_> {
                     t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
                     IconName::GitCompareArrows,
                     MenuEvent::Compare {
-                        left: a.path.clone(),
-                        right: b.path.clone(),
+                        left: path_text(a),
+                        right: path_text(b),
                     },
                 )
                 .hint_of(Command::CompareFiles)
@@ -762,9 +764,9 @@ impl Facts<'_> {
         }
         if let (Some(e), Some(chosen)) = (one, other_chosen) {
             let (left, right) = if c.pane == 0 {
-                (e.path.clone(), chosen.path.clone())
+                (path_text(e), path_text(chosen))
             } else {
-                (chosen.path.clone(), e.path.clone())
+                (path_text(chosen), path_text(e))
             };
             m.push(Some(
                 Entry::ask(
@@ -778,9 +780,9 @@ impl Facts<'_> {
         }
         if let (Some(e), Some(other)) = (one, namesake) {
             let (left, right) = if c.pane == 0 {
-                (e.path.clone(), other.path.clone())
+                (path_text(e), path_text(other))
             } else {
-                (other.path.clone(), e.path.clone())
+                (path_text(other), path_text(e))
             };
             let entry = Entry::ask(
                 t!("Compare with “{name}” in the other pane", name = e.name),
@@ -862,7 +864,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(vec![e.path.clone()]),
+                    Task::OpenInNewTabs(vec![path_text(e)]),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -872,10 +874,10 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("Open with…"),
                         IconName::AppWindow,
-                        MenuEvent::OpenWithPicker { path: e.path.clone() },
+                        MenuEvent::OpenWithPicker { path: path_text(e) },
                     )
                 } else {
-                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(path_text(e)))
                 }
                 .node(),
             ));
@@ -886,7 +888,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open as archive"),
                     IconName::FileArchive,
-                    Task::Navigate(e.path.clone()),
+                    Task::Navigate(path_text(e)),
                 )
                 .node(),
             ));
@@ -896,7 +898,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
-                    MenuEvent::ExtractHere { path: e.path.clone() },
+                    MenuEvent::ExtractHere { path: path_text(e) },
                 )
                 .node(),
             ));
@@ -911,7 +913,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open in new window"),
                     IconName::AppWindow,
-                    MenuEvent::OpenInNewWindow { path: e.path.clone() },
+                    MenuEvent::OpenInNewWindow { path: path_text(e) },
                 )
                 .hinted("Ctrl+N")
                 .node(),
@@ -940,7 +942,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Previous versions…"),
                     IconName::ArchiveRestore,
-                    MenuEvent::PreviousVersions { path: e.path.clone() },
+                    MenuEvent::PreviousVersions { path: path_text(e) },
                 )
                 .node(),
             ));
@@ -960,7 +962,7 @@ impl Facts<'_> {
             ..
         } = *self;
         if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
-            more.push(Some(open_in_menu(&e.path, &c.data)));
+            more.push(Some(open_in_menu(&path_text(e), &c.data)));
         }
         if !fixed {
             more.push(Some(marks_menu(paths, &c.data)));
@@ -984,7 +986,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Search here"),
                     IconName::Search,
-                    MenuEvent::SearchText { folder: e.path.clone() },
+                    MenuEvent::SearchText { folder: path_text(e) },
                 )
                 .node(),
             ));
@@ -998,7 +1000,7 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("File X-Ray"),
                         IconName::FingerprintPattern,
-                        MenuEvent::XRay { path: e.path.clone() },
+                        MenuEvent::XRay { path: path_text(e) },
                     )
                     .node()
                 }),
@@ -1008,7 +1010,7 @@ impl Facts<'_> {
                         Entry::ask(
                             t!("Check files in this folder"),
                             IconName::FileCheck,
-                            MenuEvent::CheckSums { path: e.path.clone() },
+                            MenuEvent::CheckSums { path: path_text(e) },
                         )
                         .node()
                     }),
@@ -1016,7 +1018,7 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("Recent changes"),
                         IconName::FileClock,
-                        MenuEvent::Timeline { folder: e.path.clone() },
+                        MenuEvent::Timeline { folder: path_text(e) },
                     )
                     .node()
                 }),
@@ -1026,7 +1028,7 @@ impl Facts<'_> {
             Entry::ask(
                 t!("Clean up…"),
                 IconName::BrushCleaning,
-                MenuEvent::Cleanup { folder: e.path.clone() },
+                MenuEvent::Cleanup { folder: path_text(e) },
             )
             .node()
         }));
@@ -1096,8 +1098,12 @@ pub fn closed_note() -> Node {
 /// in one folder.
 pub fn shell_menu_fits(targets: &[FileEntry]) -> bool {
     let Some(first) = targets.first() else { return false };
-    let folder = parent_path(&first.path);
-    targets.iter().all(on_disk) && targets.iter().all(|t| same_path(&parent_path(&t.path), &folder))
+    let folder = first.path.parent();
+    targets.iter().all(on_disk)
+        && targets.iter().all(|t| match (t.path.parent(), folder) {
+            (Some(a), Some(b)) => same_item(a, b),
+            (a, b) => a == b,
+        })
 }
 
 /// A program or script Windows can run as administrator: `/\.(exe|bat|cmd|com|msc)$/i`.
@@ -1112,15 +1118,21 @@ fn entry_node(entry: Entry) -> Node {
     Node::Item(entry)
 }
 
+/// The path of `entry` for the events and tasks, which carry paths as text.
+fn path_text(entry: &FileEntry) -> String {
+    into_text(entry.path.clone())
+}
+
 /// In the Recycle Bin: back where it was deleted from, a look at it, or gone for good.
 fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
     let one: Option<&FileEntry> = match targets {
         [only] => Some(only),
         _ => None,
     };
+    // The original paths are copied as text.
     let originals: Vec<String> = targets
         .iter()
-        .map(|e| glint_model::paths::join_path(e.origin.as_deref().unwrap_or(""), &e.name))
+        .map(|e| into_text(e.origin.as_deref().unwrap_or(Path::new("")).join(&e.name)))
         .collect();
     vec![
         Some(
@@ -1132,7 +1144,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
                 },
                 IconName::RotateCcw,
                 MenuEvent::Restore {
-                    paths: targets.iter().map(|e| e.path.clone()).collect(),
+                    paths: targets.iter().map(path_text).collect(),
                 },
             )
             .node(),
@@ -1143,7 +1155,8 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             Entry::task(
                 t!("Open the folder it was deleted from"),
                 IconName::FolderOpen,
-                Task::Navigate(origin),
+                // A tab's folder is text.
+                Task::Navigate(into_text(origin)),
             )
             .node()
         }),

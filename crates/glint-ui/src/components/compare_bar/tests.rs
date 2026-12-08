@@ -10,6 +10,7 @@ use crate::testing;
 use glint_model::store::StartFolder;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use std::path::Path;
 
 const L: &str = "C:\\left";
 const R: &str = "C:\\right";
@@ -432,7 +433,7 @@ fn select_differences_selects_them_in_its_own_pane(cx: &mut TestAppContext) {
         let right = e.pane_tab(1).expect("right");
         assert_eq!(
             right.selection.to_vec(),
-            ["C:\\right\\extra.txt", "C:\\right\\newer.txt"]
+            ["C:\\right\\extra.txt", "C:\\right\\newer.txt"].map(Path::new)
         );
         assert!(e.pane_tab(0).expect("left").selection.is_empty());
     });

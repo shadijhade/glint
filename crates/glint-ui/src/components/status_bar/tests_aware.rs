@@ -20,6 +20,7 @@ use glint_model::format::format_size;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -494,7 +495,7 @@ fn a_selected_folders_inside_is_said_in_the_dock_once_it_is_known_and_again_when
     let _guard = testing::lock();
     let mut win = window(cx);
     go(&mut win, "C:\\a");
-    with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\sub"), cx));
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
     assert!(
         has(&mut win, "3 items · 1 selected"),
         "nothing is said that isn't known"
@@ -525,7 +526,9 @@ fn a_selection_of_a_hundred_files_is_not_looked_into_by_the_bar(cx: &mut TestApp
         win.bar.read_with(&win.visual, |bar, _| bar.selected.is_empty()),
         "the bar keeps none to look at"
     );
-    with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\big\\f001.txt"), cx));
+    with_explorer(&mut win, |e, cx| {
+        e.select_only(Some(Path::new("C:\\big\\f001.txt")), cx);
+    });
     assert_eq!(win.bar.read_with(&win.visual, |bar, _| bar.selected.len()), 1);
 }
 
@@ -588,7 +591,7 @@ fn the_chip_and_the_words_still_draw_mirrored(cx: &mut TestAppContext) {
             .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
     }
     win.visual.run_until_parked();
-    with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     let drawn = has(&mut win, "Changing now") && has(&mut win, "3 items · 1 selected · 100 B");
     testing::set_rtl(false);
     assert!(drawn);
@@ -612,7 +615,7 @@ fn without_aware_the_bar_says_what_it_says_today_and_has_no_chip(cx: &mut TestAp
     let explorer = cx.update(|cx| explorer::explorer(cx));
     visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate("C:\\", NavOptions::default(), cx)));
     visual.run_until_parked();
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(Some("C:\\a.txt"), cx)));
+    visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(Some(Path::new("C:\\a.txt")), cx)));
     visual.run_until_parked();
     let found = visual.update(|window, cx| {
         window.render_frame(cx);
@@ -647,7 +650,7 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     let _guard = testing::lock();
     let mut win = window(cx);
     go(&mut win, "C:\\a");
-    with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     for _ in 0..3 {
         win.visual
             .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));

@@ -5,18 +5,18 @@ use glint_model::entries::{RawEntry, attr, with_details};
 fn a_path_is_found_where_it_is_whichever_row_was_found_last() {
     let entries: Arc<[FileEntry]> = (0..50).map(|i| file(&format!("f{i:02}.txt"), 1, 1)).collect();
     let rows = Rows::identity(entries);
-    assert_eq!(rows.position_of("C:\\x\\f10.txt"), Some(10));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f10.txt")), Some(10));
     // Beside the last one, either way, far from it, and not there at all.
-    assert_eq!(rows.position_of("C:\\x\\f11.txt"), Some(11));
-    assert_eq!(rows.position_of("C:\\x\\f10.txt"), Some(10));
-    assert_eq!(rows.position_of("C:\\x\\f49.txt"), Some(49));
-    assert_eq!(rows.position_of("C:\\x\\f00.txt"), Some(0));
-    assert_eq!(rows.position_of("C:\\x\\nope.txt"), None);
-    assert_eq!(rows.position_of("C:\\x\\f01.txt"), Some(1));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f11.txt")), Some(11));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f10.txt")), Some(10));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f49.txt")), Some(49));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f00.txt")), Some(0));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\nope.txt")), None);
+    assert_eq!(rows.position_of(Path::new("C:\\x\\f01.txt")), Some(1));
     // A copy, and rows in another order, answer the same.
     let copy = rows.clone();
-    assert_eq!(copy.position_of("C:\\x\\f02.txt"), Some(2));
-    assert_eq!(Rows::empty().position_of("C:\\x\\f00.txt"), None);
+    assert_eq!(copy.position_of(Path::new("C:\\x\\f02.txt")), Some(2));
+    assert_eq!(Rows::empty().position_of(Path::new("C:\\x\\f00.txt")), None);
 }
 
 fn file(name: &str, size: u64, modified: i64) -> FileEntry {
@@ -72,11 +72,11 @@ fn the_rows_of_a_selection_come_in_display_order_few_or_many() {
     };
     assert_eq!(names(&Selection::of([])), Vec::<String>::new());
     // A few: each found by its own path, then put in the rows' order.
-    let few = Selection::of(["C:\\x\\f03.txt", "C:\\x\\f30.txt", "C:\\x\\gone.txt"]);
+    let few = Selection::of(["C:\\x\\f03.txt", "C:\\x\\f30.txt", "C:\\x\\gone.txt"].map(Path::new));
     assert_eq!(names(&few), ["f30.txt", "f03.txt"]);
     // Many: one pass over the rows, which ends at the last of them.
     let paths: Vec<String> = (10..20).map(|i| format!("C:\\x\\f{i}.txt")).collect();
-    let many = Selection::of(paths.iter().map(String::as_str));
+    let many = Selection::of(paths.iter().map(Path::new));
     let found = names(&many);
     assert_eq!(found.len(), 10);
     assert_eq!(found.first().map(String::as_str), Some("f19.txt"));
@@ -171,7 +171,7 @@ fn the_filter_narrows_and_keeps_the_engines_order() {
     };
     let rows = build_rows(&listing(), &spec, 0);
     assert_eq!(names(&rows), ["a2.txt", "a10.txt"]);
-    assert_eq!(rows.position_of("C:\\x\\a10.txt"), Some(1));
+    assert_eq!(rows.position_of(Path::new("C:\\x\\a10.txt")), Some(1));
     assert_eq!(rows.get(5), None);
 }
 
@@ -273,11 +273,11 @@ fn labels_of(names: &[&str]) -> Arc<[glint_model::marks::Label]> {
 }
 
 fn marked_with(items: &[(&str, Option<&str>, &[&str])], labels: &[&str]) -> RowFileMarks {
-    let map: HashMap<String, glint_model::marks::Marks> = items
+    let map: HashMap<PathBuf, glint_model::marks::Marks> = items
         .iter()
         .map(|(name, label, tags)| {
             (
-                format!("C:\\x\\{name}"),
+                PathBuf::from(format!("C:\\x\\{name}")),
                 glint_model::marks::Marks {
                     label: label.map(String::from),
                     tags: tags.iter().map(ToString::to_string).collect(),
@@ -489,7 +489,7 @@ fn sample_media() -> RowFileMedia {
         ("c.jpg", said(0, 200, "abba")),
     ]
     .into_iter()
-    .map(|(name, facts)| (format!("C:\\x\\{name}"), facts))
+    .map(|(name, facts)| (PathBuf::from(format!("C:\\x\\{name}")), facts))
     .collect();
     RowFileMedia(Arc::new(map))
 }
@@ -603,7 +603,7 @@ fn building_ten_thousand_rows_costs_the_same_without_marks_and_this_much_by_labe
     println!("default spec: {:.2} ms", median(&RowSpec::default()));
     println!("name descending: {:.2} ms", median(&sort(SortKey::Name, true)));
     println!("size: {:.2} ms", median(&sort(SortKey::Size, false)));
-    let map: HashMap<String, glint_model::marks::Marks> = entries
+    let map: HashMap<PathBuf, glint_model::marks::Marks> = entries
         .iter()
         .enumerate()
         .map(|(i, e)| {
@@ -696,7 +696,7 @@ fn order_by_comparing_names(entries: &Arc<[FileEntry]>, spec: &RowSpec) -> Vec<u
     order
 }
 
-fn sorted_by_comparing_names(entries: &Arc<[FileEntry]>, spec: &RowSpec) -> Vec<String> {
+fn sorted_by_comparing_names(entries: &Arc<[FileEntry]>, spec: &RowSpec) -> Vec<PathBuf> {
     let order = order_by_comparing_names(entries, spec);
     order.into_iter().map(|i| entries[i].path.clone()).collect()
 }
@@ -718,7 +718,7 @@ fn rows_sorted_with_name_keys_are_in_the_order_comparing_names_gives() {
                     };
                     let want = sorted_by_comparing_names(&entries, &spec);
                     let rows = build_rows(&entries, &spec, 0);
-                    let got: Vec<String> = rows.iter().map(|entry| entry.path.clone()).collect();
+                    let got: Vec<PathBuf> = rows.iter().map(|entry| entry.path.clone()).collect();
                     assert_eq!(got.len(), want.len());
                     // Without the engine's order the listing here is not in it, so the by-default shortcut
                     // (which keeps the listing as it is) is not what is being compared.

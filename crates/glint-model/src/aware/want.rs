@@ -5,6 +5,7 @@
 use super::probed::{Kind, Want};
 use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled};
 use crate::file_types::{TYPE_GROUPS, type_group};
+use std::path::Path;
 
 /// What one file is, for telling what is worth finding out about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,8 +61,8 @@ fn class_of(e: &FileEntry) -> One {
 }
 
 /// A path that starts with a drive letter, a colon and a backslash (`C:\`).
-fn on_a_drive(path: &str) -> bool {
-    let b = path.as_bytes();
+fn on_a_drive(path: &Path) -> bool {
+    let b = path.as_os_str().as_encoded_bytes();
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\'
 }
 
@@ -106,7 +107,7 @@ mod tests {
         let ext_at = crate::entries::ext_start(&lower, false);
         FileEntry {
             name: name.to_string(),
-            path: format!("C:\\x\\{name}"),
+            path: format!("C:\\x\\{name}").into(),
             dir: false,
             size,
             modified: 0,
@@ -179,7 +180,7 @@ mod tests {
             assert_eq!(want_for(&e), Want::default(), "attrs {bits:#x}");
         }
         let mut unc = file("a.txt", 5000);
-        unc.path = "\\\\server\\share\\a.txt".to_string();
+        unc.path = "\\\\server\\share\\a.txt".into();
         assert_eq!(want_for(&unc), Want::default());
     }
 }

@@ -67,6 +67,7 @@ use gpui_kit::{
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -152,7 +153,7 @@ pub trait PdfEngine: Send + Sync + 'static {
     /// # Errors
     ///
     /// When the file isn't a PDF, needs a password that was missing or wrong, can't be read, or is damaged.
-    fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError>;
+    fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError>;
 }
 
 /// Where a PDF's text comes from, for Copy text and Find: the text of each page.
@@ -162,15 +163,15 @@ pub trait PdfText: Send + Sync + 'static {
     /// # Errors
     ///
     /// When the text can't be read out of the file (the message says why).
-    fn pages(&self, path: &str) -> Result<Vec<String>, String>;
+    fn pages(&self, path: &Path) -> Result<Vec<String>, String>;
 }
 
 /// glint-core's document reader (pdf-extract in a worker process of its own: a hostile PDF can't take the app down).
 pub struct CoreText;
 
 impl PdfText for CoreText {
-    fn pages(&self, path: &str) -> Result<Vec<String>, String> {
-        let lines = glint_core::doctext::read_isolated(std::path::Path::new(path)).map_err(|e| e.to_string())?;
+    fn pages(&self, path: &Path) -> Result<Vec<String>, String> {
+        let lines = glint_core::doctext::read_isolated(path).map_err(|e| e.to_string())?;
         Ok(pages_of(&lines))
     }
 }
@@ -205,7 +206,7 @@ pub struct WindowsPdf;
 const WRONG_PASSWORD: i32 = 0x8007_052Bu32.cast_signed();
 
 impl PdfEngine for WindowsPdf {
-    fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
+    fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
         use windows::Data::Pdf::PdfDocument;
         use windows::Storage::StorageFile;
         use windows::core::HSTRING;
@@ -237,7 +238,7 @@ impl PdfEngine for WindowsPdf {
 /// # Errors
 ///
 /// When `path` can't be opened or read.
-fn looks_like_pdf(path: &str) -> std::io::Result<bool> {
+fn looks_like_pdf(path: &Path) -> std::io::Result<bool> {
     use std::io::Read;
     let mut head = Vec::with_capacity(1024);
     std::fs::File::open(path)?.take(1024).read_to_end(&mut head)?;
@@ -352,7 +353,7 @@ struct Session {
 impl Session {
     fn start(
         engine: Arc<dyn PdfEngine>,
-        path: String,
+        path: PathBuf,
         password: Option<String>,
     ) -> (Session, async_channel::Receiver<Reply>) {
         let (requests, wanted) = async_channel::unbounded();
@@ -373,7 +374,7 @@ impl Session {
 /// and draws what is wanted. Ends when the view lets go of the session.
 fn work(
     engine: &dyn PdfEngine,
-    path: &str,
+    path: &Path,
     password: Option<&str>,
     wanted: &async_channel::Receiver<Request>,
     replies: &async_channel::Sender<Reply>,
@@ -767,12 +768,12 @@ pub struct PdfView {
     entry: FileEntry,
     engine: Arc<dyn PdfEngine>,
     text: Arc<dyn PdfText>,
-    extract: Option<Ask<Result<String, String>>>,
+    extract: Option<Ask<Result<PathBuf, String>>>,
     state: State,
     waiting: Entity<Waiting>,
     session: Option<Session>,
     /// The path the worker opens (the archive's copy, when it is in one).
-    path: String,
+    path: PathBuf,
     layout: Option<Layout>,
     zoom: Zoom,
     scroll: Scroll,
@@ -810,7 +811,7 @@ impl PdfView {
         entry: FileEntry,
         engine: Arc<dyn PdfEngine>,
         text: Arc<dyn PdfText>,
-        extract: Option<Ask<Result<String, String>>>,
+        extract: Option<Ask<Result<PathBuf, String>>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {

@@ -49,7 +49,7 @@ fn a_folder_being_measured_says_so_until_it_has_a_size() {
 #[test]
 fn only_a_folder_that_can_take_files_is_a_drop_target() {
     let plain = folder("C:\\x", "docs");
-    assert_eq!(drop_path(&plain), Some("C:\\x\\docs"));
+    assert_eq!(drop_path(&plain), Some(Path::new("C:\\x\\docs")));
     let mut closed = folder("C:\\x", "locked");
     closed.attrs |= attr::CLOSED;
     let mut archived = folder("C:\\x", "inside");

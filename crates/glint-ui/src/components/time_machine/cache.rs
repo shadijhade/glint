@@ -130,6 +130,7 @@ impl ScrubCache {
 mod tests {
     use super::*;
     use glint_model::time_machine::{EntryDelta, RestoreSource};
+    use std::path::PathBuf;
 
     fn moment(id: &str) -> Moment {
         Moment {
@@ -151,7 +152,7 @@ mod tests {
                     size: 1,
                     modified: 1,
                     delta: EntryDelta::Unchanged,
-                    restore: RestoreSource::ShadowPath(String::new()),
+                    restore: RestoreSource::ShadowPath(PathBuf::new()),
                 })
                 .collect(),
         )

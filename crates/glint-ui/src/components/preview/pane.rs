@@ -26,9 +26,10 @@ use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
-use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
+use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -103,6 +104,7 @@ pub struct Many {
     pub oldest: i64,
     pub newest: i64,
     pub deck: Vec<FileEntry>,
+    /// The items' paths as text, which the Marks block and the compare dialog take.
     pub paths: Vec<String>,
     /// None is in an archive, the Recycle Bin or closed: they can be renamed and zipped.
     pub writable: bool,
@@ -165,7 +167,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
                 // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.
                 if many.count <= MARKS_FOR {
-                    many.paths.push(entry.path.clone());
+                    many.paths.push(into_text(entry.path.clone()));
                 } else if !many.paths.is_empty() {
                     many.paths = Vec::new();
                 }
@@ -188,9 +190,9 @@ struct Fingerprint {
     read_ms: u64,
     rows: usize,
     selected: usize,
-    first: Option<String>,
-    focus: Option<String>,
-    anchor: Option<String>,
+    first: Option<PathBuf>,
+    focus: Option<PathBuf>,
+    anchor: Option<PathBuf>,
     summary_path: String,
     closed: bool,
     /// The folder sizes measured for the folder, once done.
@@ -207,9 +209,9 @@ impl Fingerprint {
             read_ms: tab.listing.as_ref().map_or(0, |l| l.elapsed.to_bits()),
             rows: tab.rows.len(),
             selected: tab.selection.len(),
-            first: tab.selection.iter().next().map(str::to_string),
-            focus: tab.selection.focus().map(str::to_string),
-            anchor: tab.selection.anchor().map(str::to_string),
+            first: tab.selection.iter().next().map(Path::to_path_buf),
+            focus: tab.selection.focus().map(Path::to_path_buf),
+            anchor: tab.selection.anchor().map(Path::to_path_buf),
             summary_path: tab.find.as_ref().map_or_else(|| tab.path.clone(), |f| f.scope.clone()),
             closed: tab.is_closed(),
             sized,
@@ -621,7 +623,13 @@ impl PreviewPane {
                         .label(t!("Rename"))
                         .accessibility_label(t!("Rename"))
                         .on_click(move |_, window, cx| {
-                            let paths = rename_explorer.read(cx).selected_paths();
+                            // The batch rename takes its paths as text.
+                            let paths: Vec<String> = rename_explorer
+                                .read(cx)
+                                .selected_paths()
+                                .into_iter()
+                                .map(into_text)
+                                .collect();
                             if !paths.is_empty() {
                                 batch_rename::open(window, cx, &paths);
                             }
@@ -822,7 +830,9 @@ fn many_totals(many: &Many) -> (String, Option<String>) {
 }
 
 /// Zip: a .zip beside the items.
-fn zip(_window: &mut Window, cx: &mut App, paths: Vec<String>) {
+fn zip(_window: &mut Window, cx: &mut App, paths: Vec<PathBuf>) {
+    // Compressing takes the paths as text.
+    let paths = paths.into_iter().map(into_text).collect();
     explorer::explorer(cx).update(cx, |explorer, cx| {
         explorer.compress(paths, CompressFormat::Zip, None, cx).detach();
     });

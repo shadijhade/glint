@@ -45,7 +45,7 @@ use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// How many paths one `tags_read` call is given.
@@ -193,7 +193,8 @@ struct MediaRead {
     facts: Option<MediaFacts>,
 }
 
-/// Everything read for one folder.
+/// Everything read for one folder. Facts are kept by the path as text, the way glint-core reads them, so an entry
+/// whose path isn't valid Unicode has none.
 struct Store {
     /// The marks read, by the path the listing gave (they began as tags: the name stayed).
     tags: HashMap<String, TagsRead>,
@@ -347,8 +348,12 @@ impl RowFacts {
         let store = Self::store_for(&mut self.stores, &mut self.order, folder);
         let (mut tags, mut media) = (Vec::new(), Vec::new());
         for entry in entries {
-            if want.tags && on_this_disk(entry) && !on_network(&entry.path) {
-                ask_tags(store, folder, &entry.path, ticket, &mut tags);
+            if want.tags
+                && on_this_disk(entry)
+                && let Some(path) = entry.path.to_str()
+                && !on_network(path)
+            {
+                ask_tags(store, folder, path, ticket, &mut tags);
             }
             if want.media.reads(entry) && on_this_disk(entry) {
                 ask_media(store, folder, entry, &mut media);
@@ -576,17 +581,21 @@ impl RowFacts {
 
     /// The tags read for `path` in `folder`, or None while they are unread. Empty for an item with none.
     #[cfg(test)]
-    pub fn tags_of(&self, folder: &str, path: &str) -> Option<&[String]> {
+    pub fn tags_of(&self, folder: &str, path: impl AsRef<Path>) -> Option<&[String]> {
         self.stores
             .get(folder)?
             .tags
-            .get(path)
+            .get(path.as_ref().to_str()?)
             .map(|read| read.marks.tags.as_slice())
     }
 
     /// The marks read for `path` in `folder`, or None while they are unread (draw nothing).
-    pub fn marks_of(&self, folder: &str, path: &str) -> Option<&Marks> {
-        self.stores.get(folder)?.tags.get(path).map(|read| &read.marks)
+    pub fn marks_of(&self, folder: &str, path: impl AsRef<Path>) -> Option<&Marks> {
+        self.stores
+            .get(folder)?
+            .tags
+            .get(path.as_ref().to_str()?)
+            .map(|read| &read.marks)
     }
 
     /// Whether every mark of `folder` was read in one go (`ask_all`) and is still good: false again once the
@@ -616,20 +625,23 @@ impl RowFacts {
         store.whole_count = entries.len();
         let mut asks = Vec::new();
         for entry in entries {
-            if !on_this_disk(entry) || on_network(&entry.path) || store.tags_inflight.contains_key(&entry.path) {
+            let Some(path) = entry.path.to_str() else {
+                continue;
+            };
+            if !on_this_disk(entry) || on_network(path) || store.tags_inflight.contains_key(path) {
                 continue;
             }
-            let file = match store.tags.get(&entry.path) {
+            let file = match store.tags.get(path) {
                 Some(read) if read.epoch == store.epoch => continue,
                 // Zero: a change was named for it since.
                 Some(read) => read.epoch == 0,
                 None => false,
             };
             *ticket += 1;
-            store.tags_inflight.insert(entry.path.clone(), *ticket);
+            store.tags_inflight.insert(path.to_string(), *ticket);
             asks.push(TagsAsk {
                 folder: folder.to_string(),
-                path: entry.path.clone(),
+                path: path.to_string(),
                 ticket: *ticket,
                 file,
             });
@@ -655,7 +667,11 @@ impl RowFacts {
 
     /// What `entry` says of itself, as read for its current version.
     pub fn media_of(&self, folder: &str, entry: &FileEntry) -> MediaState<'_> {
-        let Some(read) = self.stores.get(folder).and_then(|store| store.media.get(&entry.path)) else {
+        let Some(read) = entry
+            .path
+            .to_str()
+            .and_then(|path| self.stores.get(folder)?.media.get(path))
+        else {
             return MediaState::Unread;
         };
         if read.modified != entry.modified {
@@ -701,7 +717,7 @@ impl RowFacts {
 
     /// What these entries of `folder` say of themselves, as read for their versions now, by the path the listing gave.
     /// A file that says nothing or isn't read is left out.
-    pub fn media_among(&self, folder: &str, entries: &[FileEntry]) -> HashMap<String, MediaFacts> {
+    pub fn media_among(&self, folder: &str, entries: &[FileEntry]) -> HashMap<PathBuf, MediaFacts> {
         let Some(store) = self.stores.get(folder) else {
             return HashMap::new();
         };
@@ -710,7 +726,7 @@ impl RowFacts {
             .filter_map(|entry| {
                 let read = store
                     .media
-                    .get(&entry.path)
+                    .get(entry.path.to_str()?)
                     .filter(|read| read.modified == entry.modified)?;
                 Some((entry.path.clone(), read.facts.clone()?))
             })
@@ -823,17 +839,20 @@ fn ask_tags(store: &mut Store, folder: &str, path: &str, ticket: &mut u64, queue
 
 /// Queues `entry` for a read of its details if this version of it is neither read nor on its way.
 fn ask_media(store: &mut Store, folder: &str, entry: &FileEntry, queue: &mut Vec<MediaAsk>) {
+    let Some(path) = entry.path.to_str() else {
+        return;
+    };
     let read = store
         .media
-        .get(&entry.path)
+        .get(path)
         .is_some_and(|read| read.modified == entry.modified);
-    if read || store.media_inflight.get(&entry.path) == Some(&entry.modified) {
+    if read || store.media_inflight.get(path) == Some(&entry.modified) {
         return;
     }
-    store.media_inflight.insert(entry.path.clone(), entry.modified);
+    store.media_inflight.insert(path.to_string(), entry.modified);
     queue.push(MediaAsk {
         folder: folder.to_string(),
-        path: entry.path.clone(),
+        path: path.to_string(),
         modified: entry.modified,
     });
 }

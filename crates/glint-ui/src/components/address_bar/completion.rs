@@ -6,6 +6,7 @@
 
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
+use glint_model::paths::into_text;
 use glint_model::rank::{edits_allowed, typo_distance};
 use glint_model::text::trim;
 
@@ -204,7 +205,8 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             Suggestion {
                 name: entry.name.clone(),
                 detail: None,
-                path: entry.path.clone(),
+                // A suggestion goes into the box as text.
+                path: into_text(entry.path.clone()),
                 dir: entry.dir || archive,
                 archive,
                 look: if entry.dir {

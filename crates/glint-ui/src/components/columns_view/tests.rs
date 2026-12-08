@@ -119,8 +119,10 @@ impl Rig {
     }
 
     fn focus_item(&mut self, path: &str) {
-        self.visual
-            .update(|_, cx| self.explorer.update(cx, |e, cx| e.select_only(Some(path), cx)));
+        self.visual.update(|_, cx| {
+            self.explorer
+                .update(cx, |e, cx| e.select_only(Some(Path::new(path)), cx));
+        });
         settle(&mut self.visual);
     }
 
@@ -312,7 +314,8 @@ fn a_click_on_a_file_in_the_folder_above_opens_that_folder_with_it_selected(cx: 
     rig.click_row(Which::Parent, "ملاحظات.txt");
     assert_eq!(rig.path(), ME);
     let selected = rig.explorer.read_with(&rig.visual, |e, _| {
-        e.pane_tab(0).map(|t| t.selection.contains("C:\\Users\\me\\ملاحظات.txt"))
+        e.pane_tab(0)
+            .map(|t| t.selection.contains(Path::new("C:\\Users\\me\\ملاحظات.txt")))
     });
     assert_eq!(selected, Some(true));
 }
@@ -325,8 +328,10 @@ fn a_click_in_the_last_column_opens_a_folder_or_selects_a_file_in_the_focused_fo
     rig.click_row(Which::Next, "ملخص.txt");
     assert_eq!(rig.path(), REPORTS, "the focused folder opens, the file selected");
     let selected = rig.explorer.read_with(&rig.visual, |e, _| {
-        e.pane_tab(0)
-            .map(|t| t.selection.contains("C:\\Users\\me\\Projects\\التقارير\\ملخص.txt"))
+        e.pane_tab(0).map(|t| {
+            t.selection
+                .contains(Path::new("C:\\Users\\me\\Projects\\التقارير\\ملخص.txt"))
+        })
     });
     assert_eq!(selected, Some(true));
 }

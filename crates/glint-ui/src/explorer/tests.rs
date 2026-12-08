@@ -10,6 +10,7 @@ use glint_model::groups::GroupBy;
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -181,8 +182,8 @@ fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAp
     assert_eq!(h.selected(cx), ["a"]);
     h.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
-        assert_eq!(tab.selection.focus(), Some("C:\\a"));
-        assert_eq!(tab.selection.anchor(), Some("C:\\a"));
+        assert_eq!(tab.selection.focus(), Some(Path::new("C:\\a")));
+        assert_eq!(tab.selection.anchor(), Some(Path::new("C:\\a")));
     });
     // The drive's parent is This PC; there is nothing above that.
     let up = h.explorer.update(cx, Explorer::go_up);
@@ -211,7 +212,7 @@ fn navigating_with_select_selects_and_flashes_it_then_the_flash_fades(cx: &mut T
     // The path is matched ignoring case, and the listing's own spelling is kept.
     assert!(h.go_with(cx, "C:\\a", NavOptions::default().selecting("c:\\A\\NOTES.md")));
     assert_eq!(h.selected(cx), ["notes.md"]);
-    h.read(cx, |e| assert!(e.flashed().contains("C:\\a\\notes.md")));
+    h.read(cx, |e| assert!(e.flashed().contains(Path::new("C:\\a\\notes.md"))));
     cx.executor().advance_clock(Duration::from_millis(1300));
     cx.run_until_parked();
     h.read(cx, |e| assert!(e.flashed().is_empty()));
@@ -312,7 +313,7 @@ fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     // A file arrives on disk; the folder is read again in place.
     h.disk.folder(
         "C:\\a",
@@ -799,15 +800,15 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a"));
     // rows: sub, file2.txt, file10.txt, notes.md
     let r = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
-    let p = |name: &str| format!("C:\\a\\{name}");
+    let p = |name: &str| PathBuf::from(format!("C:\\a\\{name}"));
 
-    h.run(cx, |e, cx| e.select_only(Some(&p("file2.txt")), cx));
+    h.run(cx, |e, cx| e.select_only(Some(p("file2.txt").as_path()), cx));
     assert_eq!(h.selected(cx), ["file2.txt"]);
     h.read(cx, |e| {
         let s = &e.active_tab().expect("a tab").selection;
         assert_eq!(
             (s.anchor(), s.focus()),
-            (Some(p("file2.txt").as_str()), Some(p("file2.txt").as_str()))
+            (Some(p("file2.txt").as_path()), Some(p("file2.txt").as_path()))
         );
     });
 
@@ -819,7 +820,7 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     h.read(cx, |e| {
         assert_eq!(
             e.active_tab().expect("a tab").selection.anchor(),
-            Some(p("file2.txt").as_str())
+            Some(p("file2.txt").as_path())
         );
     });
 
@@ -828,14 +829,14 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), ["file2.txt", "file10.txt", "notes.md"]);
     h.read(cx, |e| {
         let s = &e.active_tab().expect("a tab").selection;
-        assert_eq!(s.anchor(), Some(p("file2.txt").as_str()), "the anchor stays");
-        assert_eq!(s.focus(), Some(p("notes.md").as_str()));
+        assert_eq!(s.anchor(), Some(p("file2.txt").as_path()), "the anchor stays");
+        assert_eq!(s.focus(), Some(p("notes.md").as_path()));
     });
     // Shift-click backwards, still from the anchor.
     h.run(cx, |e, cx| e.select_range(&r, 0, false, cx));
     assert_eq!(h.selected(cx), ["sub", "file2.txt"]);
     // Ctrl+Shift adds to what was there.
-    h.run(cx, |e, cx| e.select_only(Some(&p("notes.md")), cx));
+    h.run(cx, |e, cx| e.select_only(Some(p("notes.md").as_path()), cx));
     h.run(cx, |e, cx| e.select_range(&r, 0, true, cx));
     // Anchor was notes.md (row 3): rows 0..=3, in that order of insertion after the notes.md already there.
     assert_eq!(h.selected(cx).len(), 4);
@@ -849,7 +850,7 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
 
     h.run(cx, |e, cx| e.select_all(&r, cx));
     assert_eq!(h.selected(cx).len(), 4, "hidden items aren't rows, so aren't selected");
-    h.run(cx, |e, cx| e.select_only(Some(&p("sub")), cx));
+    h.run(cx, |e, cx| e.select_only(Some(p("sub").as_path()), cx));
     h.run(cx, |e, cx| e.invert_selection(&r, cx));
     assert_eq!(h.selected(cx), ["file2.txt", "file10.txt", "notes.md"]);
     h.run(cx, |e, cx| e.select_only(None, cx));
@@ -862,10 +863,10 @@ fn selection_changes_raise_events_and_a_view_holding_the_old_one_sees_no_change(
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     let before = h.read(cx, |e| e.active_tab().expect("a tab").selection.clone());
     let marker = h.events.borrow().len();
-    h.run(cx, |e, cx| e.toggle_selected("C:\\a\\sub", cx));
+    h.run(cx, |e, cx| e.toggle_selected(Path::new("C:\\a\\sub"), cx));
     assert_eq!(before.len(), 1, "copy on write");
     assert!(
         h.events.borrow()[marker..]
@@ -1110,7 +1111,10 @@ fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAp
     assert!(cx.foreground_executor().block_test(task));
     h.read(cx, |e| {
         assert!(e.quick_look);
-        assert_eq!(e.active_tab().and_then(|t| t.selection.focus()), Some("C:\\a\\old.txt"));
+        assert_eq!(
+            e.active_tab().and_then(|t| t.selection.focus()),
+            Some(Path::new("C:\\a\\old.txt"))
+        );
     });
     // A file listed from the index in a closed folder can't be opened.
     let closed = special("shut.txt", attr::CLOSED);
@@ -1472,7 +1476,7 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     watched.sort();
     assert_eq!(watched, ["C:\\a", "C:\\b"]);
     let calls = h.disk.watch_calls();
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     assert_eq!(h.disk.watch_calls(), calls, "nothing changed: nothing re-asked");
 }
 
@@ -1729,13 +1733,13 @@ fn selecting_what_is_already_selected_tells_nobody(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     let told = h.events.borrow().len();
     // The second press of a double-click: the same item, the same focus and anchor.
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     assert_eq!(h.events.borrow().len(), told, "nothing changed, so nothing was told");
     // Another item is a change; so is nothing selected.
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\file2.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\file2.txt")), cx));
     let after = h.events.borrow().len();
     assert!(after > told);
     h.run(cx, |e, cx| e.select_only(None, cx));

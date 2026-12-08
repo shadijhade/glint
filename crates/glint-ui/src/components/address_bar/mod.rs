@@ -44,6 +44,7 @@ use glint_model::entries::FileEntry;
 use glint_model::paths::{THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, same_path};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -207,7 +208,7 @@ impl Seen {
                 // A drive by its name; a place by its own.
                 let name = if i != 0 {
                     // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
-                    if explorer.known_id_of(&crumb.path).is_some() {
+                    if explorer.known_id_of(Path::new(&crumb.path)).is_some() {
                         explorer.tab_name(&crumb.path)
                     } else {
                         crumb.name.clone()
@@ -1054,7 +1055,7 @@ fn sample(name: &str, dir: bool) -> FileEntry {
     use glint_model::entries::{RawEntry, attr, with_details};
     with_details(
         RawEntry {
-            name: name.to_string(),
+            name: name.into(),
             dir,
             attrs: if dir { attr::DIRECTORY } else { 0 },
             ..Default::default()

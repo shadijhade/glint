@@ -86,9 +86,10 @@ use glint_model::grid::{
     tile_layout, top_of, zoom_tiles,
 };
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{is_gallery, is_recent};
+use glint_model::paths::{into_text, is_gallery, is_recent};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -124,7 +125,7 @@ pub enum FileGridEvent {
     /// coordinates). The tile is selected. `shift` was held for the right-click: Windows' own menu at once, as in
     /// File Explorer and the list.
     ContextMenu {
-        path: String,
+        path: PathBuf,
         position: Point<Pixels>,
         shift: bool,
     },
@@ -134,7 +135,7 @@ pub enum FileGridEvent {
     /// `from_archive` says they are inside an archive and must be extracted first, and dragged as copies.
     DragStart { paths: Vec<String>, from_archive: bool },
     /// Enter on more than ten files: ask "Open N files?", then `Explorer::open_file` each.
-    OpenMany { paths: Vec<String> },
+    OpenMany { paths: Vec<PathBuf> },
     /// The zoom (Ctrl+wheel, a pinch) went out past the smallest tiles: the folder is shown as the list, with
     /// the item the pointer was over (`anchor`) where it was.
     ZoomOut { anchor: Option<crate::stage::Anchor> },
@@ -151,7 +152,7 @@ struct Press {
     at: Point<Pixels>,
     /// Pressing an item of a multi-selection keeps the selection until release, so all of it can be dragged;
     /// released without dragging, the selection narrows to this item.
-    narrow_to: Option<String>,
+    narrow_to: Option<PathBuf>,
 }
 
 /// A marquee being dragged out over the empty part.
@@ -161,7 +162,7 @@ struct Marquee {
     /// Where the pointer is now, in the window.
     pointer: Point<Pixels>,
     /// What was selected when it began, kept with Ctrl held.
-    base: Vec<String>,
+    base: Vec<PathBuf>,
     /// Whether the pointer has moved far enough to draw it.
     shown: bool,
     /// How many tiles it covered last, and the first and last of them: nothing is applied when they don't change.
@@ -228,10 +229,10 @@ impl SortScope {
 #[derive(Clone, Debug, PartialEq)]
 enum DropOver {
     /// The folder tile under the pointer.
-    Tile(String),
+    Tile(PathBuf),
     /// A file tile ready for a File Lego recipe.
     Lego {
-        path: String,
+        path: PathBuf,
         recipe: glint_model::file_lego::LegoRecipe,
     },
     /// The folder the grid shows.
@@ -280,7 +281,7 @@ pub struct FileGrid {
     /// The last place saved for it, so it is saved when it changes.
     saved_place: Option<f32>,
     /// The focused item the list was last scrolled to.
-    scrolled_to: Option<String>,
+    scrolled_to: Option<PathBuf>,
     press: Option<Press>,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
@@ -296,7 +297,7 @@ pub struct FileGrid {
     /// The middle button's scrolling, while it is on.
     autoscroll: Option<Autoscroll>,
     /// The items being dragged out of the window, dimmed until it is over.
-    dragging: Option<Arc<HashSet<String>>>,
+    dragging: Option<Arc<HashSet<PathBuf>>>,
     /// What a drop at the pointer would go into, while files are dragged over the grid.
     drop_over: Option<DropOver>,
     /// File-on-file dwell state while dragging over a non-folder tile.
@@ -416,7 +417,7 @@ impl FileGrid {
 
     /// Where the tile of `path` is drawn, among the tiles drawn last: where a flight into a folder begins and one
     /// out of it ends ([`crate::stage`]). None when it is not among them or is scrolled out of sight.
-    pub fn spot_of(&self, path: &str) -> Option<Bounds<Pixels>> {
+    pub fn spot_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
         let (metrics, rows) = (self.metrics?, self.drawn.as_ref()?);
         let at = rows.row_of(path)?;
         let cols = metrics.cols.max(1);
@@ -438,7 +439,7 @@ impl FileGrid {
 
     /// Where the picture of `path`'s tile is drawn, among the tiles drawn last: on screen or not (a tile further
     /// down is where it would be). Where a row's picture flies from when the grid gives way to the list.
-    pub fn picture_of(&self, path: &str) -> Option<Bounds<Pixels>> {
+    pub fn picture_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
         let (metrics, rows) = (self.metrics?, self.drawn.as_ref()?);
         let at = rows.position_of(path)?;
         let cols = metrics.cols.max(1);
@@ -598,10 +599,10 @@ impl FileGrid {
                 } else if ctrl {
                     // Only the cursor moves; the view follows it when it is drawn.
                     self.explorer
-                        .update(cx, |explorer, cx| explorer.set_focus(Some(&path), None, cx));
+                        .update(cx, |explorer, cx| explorer.set_focus(Some(path.as_path()), None, cx));
                 } else {
                     self.explorer
-                        .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+                        .update(cx, |explorer, cx| explorer.select_only(Some(path.as_path()), cx));
                 }
             }
             return;
@@ -610,7 +611,7 @@ impl FileGrid {
         match (keystroke.key.as_str(), ctrl, modifiers.alt) {
             // Ctrl+Space: the focused item in or out of the selection.
             ("space", true, false) => {
-                if let Some(focus) = selection.focus().map(str::to_string) {
+                if let Some(focus) = selection.focus().map(Path::to_path_buf) {
                     cx.stop_propagation();
                     self.explorer
                         .update(cx, |explorer, cx| explorer.toggle_selected(&focus, cx));
@@ -710,7 +711,8 @@ impl FileGrid {
             .iter()
             .filter(|entry| selection.contains(&entry.path))
             .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
-            .map(|entry| entry.path.clone())
+            // A tab's folder is text.
+            .map(|entry| into_text(entry.path.clone()))
             .collect();
         self.explorer.update(cx, |explorer, cx| {
             for path in paths {
@@ -874,15 +876,15 @@ struct PaneView {
     searched: String,
     /// In the pane the keyboard isn't acting on.
     inactive: bool,
-    flashed: Arc<HashSet<String>>,
-    cut: Arc<HashSet<String>>,
+    flashed: Arc<HashSet<PathBuf>>,
+    cut: Arc<HashSet<PathBuf>>,
     /// Where the tab was scrolled to when it was last left.
     saved: f32,
     sizes: Option<Arc<HashMap<String, u64>>>,
     /// The sizes are being measured now.
     measuring: bool,
     diffs: Option<Arc<explorer::Comparison>>,
-    renaming: Option<String>,
+    renaming: Option<PathBuf>,
     /// Why there is nothing to show, when there is nothing.
     empty: Option<empty::Empty>,
 }
@@ -928,7 +930,7 @@ impl Render for FileGrid {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
         // The rename box follows the tab's `renaming`: the item it names, as the grid has it.
-        let find_renamed = |path: &str| {
+        let find_renamed = |path: &Path| {
             let entry = pane.rows.iter().find(|entry| entry.path == path)?;
             Some((entry.path.clone(), entry.name.clone(), entry.dir))
         };
@@ -1164,7 +1166,7 @@ impl FileGrid {
 
     /// The focused item stays in view as the keyboard moves it.
     fn follow_focus(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
-        let focus = pane.selection.focus().map(str::to_string);
+        let focus = pane.selection.focus().map(Path::to_path_buf);
         // The list gave way to the grid. Where the grid was left already shows the item the zoom was over: it
         // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
         // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
@@ -1268,7 +1270,7 @@ impl FileGrid {
             morph,
             rem: m.rem,
             peeks,
-            focus: pane.selection.focus().map(str::to_string),
+            focus: pane.selection.focus().map(Path::to_path_buf),
             rows: pane.rows,
             selection: pane.selection,
             fresh,

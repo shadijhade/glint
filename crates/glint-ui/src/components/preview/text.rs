@@ -183,8 +183,8 @@ pub(super) fn name_of(path: &str) -> SharedString {
 pub(super) fn entry_of(path: &str) -> glint_model::entries::FileEntry {
     glint_model::entries::with_details(
         glint_model::entries::RawEntry {
-            name: glint_model::paths::base_name(path).to_string(),
-            path: Some(path.to_string()),
+            name: glint_model::paths::base_name(path).into(),
+            path: Some(path.into()),
             ..Default::default()
         },
         "",

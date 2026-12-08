@@ -10,6 +10,7 @@ use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::store::StartFolder;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use std::path::Path;
 use std::sync::Arc;
 
 const GALLERY: &str = "shell:Gallery";
@@ -45,7 +46,7 @@ fn months_are_runs_of_the_same_month_with_their_count_and_first_item() {
     let months = months_of(&rows);
     let summary: Vec<(i64, u32, usize, &str)> = months
         .iter()
-        .map(|m| (m.year, m.index, m.count, m.first.as_str()))
+        .map(|m| (m.year, m.index, m.count, m.first.to_str().unwrap()))
         .collect();
     assert_eq!(
         summary,
@@ -201,10 +202,10 @@ fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext)
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| {
         let selection = &e.pane_tab(0).expect("a tab").selection;
-        assert_eq!(selection.focus(), Some("C:\\Pics\\عيد.jpg"));
-        assert_eq!(selection.anchor(), Some("C:\\Pics\\عيد.jpg"));
+        assert_eq!(selection.focus(), Some(Path::new("C:\\Pics\\عيد.jpg")));
+        assert_eq!(selection.anchor(), Some(Path::new("C:\\Pics\\عيد.jpg")));
         assert_eq!(selection.len(), 1);
-        assert!(selection.contains("C:\\Pics\\عيد.jpg"));
+        assert!(selection.contains(Path::new("C:\\Pics\\عيد.jpg")));
     });
     // That month is now the marked one.
     assert_eq!(visual.update(|_, cx| view.read(cx).current(cx)), Some(2));
@@ -219,7 +220,7 @@ fn the_focused_items_month_is_the_marked_one(cx: &mut TestAppContext) {
         None,
         "nothing is focused yet"
     );
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(Some("C:\\Pics\\شاطئ.jpg"), cx)));
+    visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(Some(Path::new("C:\\Pics\\شاطئ.jpg")), cx)));
     settle(&mut visual);
     assert_eq!(
         visual.update(|_, cx| view.read(cx).current(cx)),
@@ -319,6 +320,6 @@ fn the_months_are_reached_with_tab_and_moved_between_and_chosen_with_keys(cx: &m
     press(&mut visual, "enter");
     explorer.read_with(&visual, |e, _| {
         let selection = &e.pane_tab(0).expect("a tab").selection;
-        assert_eq!(selection.focus(), Some(r"C:\Pics\عيد.jpg"));
+        assert_eq!(selection.focus(), Some(Path::new(r"C:\Pics\عيد.jpg")));
     });
 }

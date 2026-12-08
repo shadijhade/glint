@@ -15,6 +15,7 @@ use crate::{i18n, state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::sync::Arc;
 
@@ -164,7 +165,8 @@ impl ReadmeCard {
         self.generation += 1;
         let generation = self.generation;
         self.load = Load::Reading;
-        let asked = (self.source)(self.entry.path.clone(), None);
+        // The text is read through glint-core, which takes the path as text.
+        let asked = (self.source)(into_text(self.entry.path.clone()), None);
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let result = crate::core_bridge::run(asked).await.and_then(|inner| inner);
             this.update_in(cx, |this, _, cx| {
@@ -279,7 +281,7 @@ impl Render for ReadmeCard {
         if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
             && view.is_none()
         {
-            let (path, source) = (self.entry.path.clone(), once_read(read));
+            let (path, source) = (into_text(self.entry.path.clone()), once_read(read));
             *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
         }
         // It opens to a share of the window: the document scrolls inside it.

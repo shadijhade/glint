@@ -19,7 +19,7 @@ use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::i18n::Language;
 use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, into_text, is_folder_path, is_gallery, is_recent, is_recycle_bin,
 };
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, SavedSearch, Theme};
@@ -327,9 +327,10 @@ pub struct Inputs {
     pub now: i64,
     /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
-    /// The selected paths, in the order they were selected (`[...t.selection]`).
+    /// The selected paths, in the order they were selected (`[...t.selection]`), as text: the commands' events
+    /// carry paths as text.
     pub selected: Vec<String>,
-    /// The item the keyboard is on (`t.focus`).
+    /// The item the keyboard is on (`t.focus`), as text.
     pub focus_path: Option<String>,
     /// The folder open in the other pane, when things can be copied or moved into it.
     pub other_pane: Option<String>,

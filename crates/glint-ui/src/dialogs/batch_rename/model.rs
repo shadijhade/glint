@@ -591,7 +591,10 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
         let Some(candidates) = by_name.get(entry.lower.as_str()) else {
             return false;
         };
-        let path = entry.path.to_lowercase();
+        // The selection is named by text, so an entry whose path isn't Unicode isn't one of it.
+        let Some(path) = entry.path.to_str().map(str::to_lowercase) else {
+            return false;
+        };
         let mut hit = false;
         for &ix in candidates {
             if lowered.get(ix).is_some_and(|l| *l == path) {

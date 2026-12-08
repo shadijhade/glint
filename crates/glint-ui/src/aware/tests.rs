@@ -170,7 +170,12 @@ fn folders_disk() -> FakeDisk {
 /// Selects `paths` in the active tab and waits for the selection to settle, so it is looked at.
 fn select(cx: &mut TestAppContext, world: &World, paths: &[&str]) {
     world.explorer.update(cx, |e, cx| {
-        e.set_selection(paths.iter().copied(), paths.first().copied(), paths.last().copied(), cx);
+        e.set_selection(
+            paths.iter().copied(),
+            paths.first().map(Path::new),
+            paths.last().map(Path::new),
+            cx,
+        );
     });
     cx.executor()
         .advance_clock(SELECTION_SETTLES + Duration::from_millis(10));
@@ -665,8 +670,8 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     world.explorer.update(cx, |e, cx| {
         e.set_selection(
             ["C:\\x\\one.txt", "C:\\x\\two.txt"],
-            Some("C:\\x\\one.txt"),
-            Some("C:\\x\\two.txt"),
+            Some(Path::new("C:\\x\\one.txt")),
+            Some(Path::new("C:\\x\\two.txt")),
             cx,
         );
     });
@@ -681,7 +686,12 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     assert_eq!(fake.calls.borrow()[0].lane, Lane::Quiet);
 
     world.explorer.update(cx, |e, cx| {
-        e.set_selection(bulk.iter(), Some("C:\\x\\bulk0.bin"), Some("C:\\x\\bulk1.bin"), cx);
+        e.set_selection(
+            bulk.iter(),
+            Some(Path::new("C:\\x\\bulk0.bin")),
+            Some(Path::new("C:\\x\\bulk1.bin")),
+            cx,
+        );
     });
     cx.executor().advance_clock(Duration::from_millis(400));
     cx.run_until_parked();
@@ -737,7 +747,7 @@ fn what_a_stopped_look_never_answered_is_asked_again_at_once() {
         let want = cache.plan(entry, start, SumsWant::default());
         cache.asking(entry, want, start);
         // The look is stopped before anything about it came in.
-        cache.unasked(&entry.path, want);
+        cache.unasked(entry.path.to_str().unwrap(), want);
     }
     assert!(cache.plan(&docs, soon, SumsWant::default()).has(Kind::Inside));
     assert!(cache.plan(&notes, soon, SumsWant::default()).has(Kind::OpensWith));
@@ -757,7 +767,7 @@ fn what_a_stopped_look_never_answered_is_asked_again_at_once() {
     let again = cache.plan(&docs, later, SumsWant::default());
     assert!(again.has(Kind::Inside));
     cache.asking(&docs, again, later);
-    cache.unasked(&docs.path, again);
+    cache.unasked(docs.path.to_str().unwrap(), again);
     assert!(
         !cache
             .plan(&docs, later + Duration::from_secs(5), SumsWant::default())
@@ -992,7 +1002,7 @@ fn a_checksum_on_the_clipboard_has_the_one_selected_file_checked_on_the_quiet_la
     let entry = a_file("a.bin");
     world
         .explorer
-        .update(&mut visual, |e, cx| e.select_only(Some("C:\\x\\a.bin"), cx));
+        .update(&mut visual, |e, cx| e.select_only(Some(Path::new("C:\\x\\a.bin")), cx));
     visual
         .executor()
         .advance_clock(SELECTION_SETTLES + Duration::from_millis(10));
@@ -1379,7 +1389,7 @@ fn a_count_that_was_not_done_when_its_look_stopped_is_asked_again_at_once() {
     cache.asking(&docs, want, start);
     assert!(cache.take("C:\\x\\docs", count(2, false)));
     // The look is stopped while the walk is going: the folder holds at least two files, and nothing will say more.
-    assert!(cache.unasked(&docs.path, want).has(Kind::Inside));
+    assert!(cache.unasked(docs.path.to_str().unwrap(), want).has(Kind::Inside));
     let soon = start + Duration::from_secs(5);
     assert!(cache.plan(&docs, soon, SumsWant::default()).has(Kind::Inside));
     assert_eq!(

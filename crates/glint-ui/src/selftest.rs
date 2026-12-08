@@ -12,6 +12,7 @@
 use crate::explorer::{self, Explorer, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -27,7 +28,7 @@ pub(crate) fn start(cx: &mut App) {
     if let Some(file) = script.strip_prefix("show:") {
         let folder = glint_model::paths::parent_path(file);
         let options = explorer::NavOptions {
-            select: Some(vec![file.to_string()]),
+            select: Some(vec![file.into()]),
             ..Default::default()
         };
         explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, options, cx));
@@ -205,7 +206,14 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
     let files: Vec<String> = explorer::explorer(cx)
         .read(cx)
         .active_tab()
-        .map(|tab| tab.rows.iter().filter(|e| !e.dir).map(|e| e.path.clone()).collect())
+        // The batch rename takes its paths as text.
+        .map(|tab| {
+            tab.rows
+                .iter()
+                .filter(|e| !e.dir)
+                .map(|e| into_text(e.path.clone()))
+                .collect()
+        })
         .unwrap_or_default();
     let _ = main.update(cx, |_, window, cx| match head {
         ("rename", pattern) => {
@@ -395,8 +403,8 @@ async fn ops_copy_paste(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>)
 /// Step 3: a.txt renamed (F2, then the rename box's Enter), then the rename undone (Ctrl+Z). Returns false when the
 /// rename can't be undone, which ends the run.
 async fn ops_rename(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> bool {
-    let a = folder.join("a.txt").to_string_lossy().into_owned();
-    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&a), cx)));
+    let a = folder.join("a.txt");
+    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(a.as_path()), cx)));
     dispatch(cx, Box::new(actions::Rename));
     let renaming = wait_for(cx, Duration::from_secs(5), |cx| {
         cx.update(|cx| {

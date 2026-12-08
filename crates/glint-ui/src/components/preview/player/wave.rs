@@ -5,6 +5,7 @@
 //! [`Peaks::finish`] folds into the 480 bars. Recordings over [`MAX_BYTES`] aren't decoded.
 
 use gpui_kit::{Bounds, Hsla, IntoElement, Pixels, Styled as _, canvas, fill, point, px, size};
+use std::path::Path;
 use std::sync::Arc;
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
@@ -103,7 +104,7 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
 /// # Errors
 ///
 /// When Media Foundation can't start, or `decode` fails.
-pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
+pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
     glint_core::com::mta();
     // SAFETY: Media Foundation is started and stopped here, on this thread, and every object made in between is
     // dropped before it stops.
@@ -127,7 +128,7 @@ pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
 ///
 /// # Safety
 /// Media Foundation is started on this thread.
-unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
+unsafe fn decode(path: &Path) -> Result<Vec<f32>, String> {
     // SAFETY: Media Foundation is started on this thread (this function's contract); `wide` is NUL-terminated and
     // outlives the call, and each locked buffer is read up to the length the lock gives.
     unsafe {
@@ -242,6 +243,7 @@ pub fn bars(peaks: Arc<Vec<f32>>, played: f64, rtl: bool, played_color: Hsla, re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn bars_are_the_loudest_sample_of_each_stretch_as_a_fraction_of_the_loudest() {
@@ -329,12 +331,11 @@ mod tests {
         assert_eq!(bars.iter().copied().fold(0., f32::max), 1.);
     }
 
-    fn first_wav() -> Option<String> {
+    fn first_wav() -> Option<PathBuf> {
         std::fs::read_dir(r"C:\Windows\Media")
             .ok()?
             .flatten()
             .map(|e| e.path())
             .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav")))
-            .map(|p| p.to_string_lossy().into_owned())
     }
 }

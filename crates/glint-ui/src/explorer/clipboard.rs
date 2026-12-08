@@ -10,9 +10,10 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
 use super::queue::queue_in;
 use super::types::{ExplorerEvent, TabId};
-use glint_model::paths::{THIS_PC, base_name, is_folder_path, join_path, same_path};
+use glint_model::paths::{THIS_PC, base_name, into_text, is_folder_path, join_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 impl Explorer {
@@ -20,12 +21,12 @@ impl Explorer {
     ///
     /// While a tab's order is frozen this also holds the items that went from it (`freeze.rs`): their rows stay,
     /// dimmed the same way.
-    pub fn cut_paths(&self) -> &Arc<HashSet<String>> {
+    pub fn cut_paths(&self) -> &Arc<HashSet<PathBuf>> {
         self.freezes.dim().unwrap_or(&self.ops.cut)
     }
 
-    fn set_cut(&mut self, paths: impl IntoIterator<Item = String>, cx: &mut Context<Self>) {
-        let next: HashSet<String> = paths.into_iter().collect();
+    fn set_cut(&mut self, paths: impl IntoIterator<Item = PathBuf>, cx: &mut Context<Self>) {
+        let next: HashSet<PathBuf> = paths.into_iter().collect();
         if *self.ops.cut == next {
             return;
         }
@@ -39,7 +40,7 @@ impl Explorer {
     /// first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and folders Windows
     /// keeps closed say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn copy_to_clipboard(&mut self, paths: Vec<String>, cut: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn copy_to_clipboard(&mut self, paths: Vec<PathBuf>, cut: bool, cx: &mut Context<Self>) -> Task<()> {
         if paths.is_empty() {
             return Task::ready(());
         }
@@ -55,12 +56,17 @@ impl Explorer {
             if cut {
                 Self::read_only_notice(cx);
             } else {
-                // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them.
+                // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them. Paths
+                // inside an archive are text.
+                let paths = paths.into_iter().map(into_text).collect();
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
             }
             return Task::ready(());
         }
-        let setting = self.source.clipboard_set_files(paths.clone(), cut);
+        // Source takes the paths as text.
+        let setting = self
+            .source
+            .clipboard_set_files(paths.iter().map(into_text).collect(), cut);
         cx.spawn(async move |this, cx| {
             let result = setting.await;
             this.update(cx, |this, cx| match result {
@@ -151,7 +157,11 @@ impl Explorer {
                                 .tabs
                                 .get(&tab)
                                 .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
-                            let select = files.paths.iter().map(|p| join_path(&dest, base_name(p))).collect();
+                            let select = files
+                                .paths
+                                .iter()
+                                .map(|p| join_path(&dest, base_name(p)).into())
+                                .collect();
                             shows.then(|| this.show_in(tab, &dest, Some(select), cx))
                         })
                         .ok()
@@ -281,7 +291,7 @@ impl Explorer {
                         .tabs
                         .get(&tab)
                         .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
-                    let select: Vec<String> = report.made.iter().map(|m| m.path.clone()).collect();
+                    let select: Vec<PathBuf> = report.made.iter().map(|m| m.path.clone().into()).collect();
                     (shows && !select.is_empty()).then(|| this.show_in(tab, &dest, Some(select), cx))
                 })
                 .ok()
@@ -332,7 +342,7 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Str
                 .get(&tab)
                 .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
             if shows {
-                Some(this.show_in(tab, &dest, Some(vec![made.clone()]), cx))
+                Some(this.show_in(tab, &dest, Some(vec![made.clone().into()]), cx))
             } else {
                 cx.emit(ExplorerEvent::Operation(OpNotice::PastedInto {
                     made: made.clone(),

@@ -5,10 +5,10 @@
 //! functions of it (`menus.rs`). [`Folding`] only decides what folds away, from widths the view measured.
 
 use crate::components::menus::on_disk;
-use crate::explorer::{Explorer, TabId};
+use crate::explorer::{Explorer, TabId, same_item};
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
-use glint_model::paths::{is_folder_path, same_path};
+use glint_model::paths::{into_text, is_folder_path, same_path};
 use glint_model::store::{Settings, ViewMode};
 
 /// Two files to compare: the first pane's on the left.
@@ -249,10 +249,11 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
             .cloned()
             .collect()
     };
+    // The compare dialog opens files by their paths as text.
     let pair = |a: &FileEntry, b: &FileEntry| Pair {
-        left: a.path.clone(),
+        left: into_text(a.path.clone()),
         left_name: a.name.clone(),
-        right: b.path.clone(),
+        right: into_text(b.path.clone()),
         right_name: b.name.clone(),
     };
     let own = files_chosen(tab);
@@ -268,7 +269,7 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     let other = explorer.pane_tab(1 - here)?;
     let ordered = |a: &FileEntry, b: &FileEntry| if here == 0 { pair(a, b) } else { pair(b, a) };
     if let [theirs] = files_chosen(other).as_slice()
-        && !same_path(&one.path, &theirs.path)
+        && !same_item(&one.path, &theirs.path)
     {
         return Some(ordered(one, theirs));
     }

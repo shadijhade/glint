@@ -6,6 +6,7 @@ use super::*;
 use crate::testing;
 use glint_model::entries::{Sort, SortKey};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use std::path::Path;
 
 struct Harness {
     explorer: Entity<Explorer>,
@@ -118,9 +119,9 @@ fn a_frozen_list_keeps_every_row_where_it_is_through_adds_removes_renames_and_ne
 
     // What went is drawn dimmed (the views dim the cut ones), and the bar can say what came.
     h.explorer.read_with(cx, |e, _| {
-        assert!(e.cut_paths().contains("C:\\busy\\b.txt"));
-        assert!(e.cut_paths().contains("C:\\busy\\a.txt"));
-        assert!(!e.cut_paths().contains("C:\\busy\\c.txt"));
+        assert!(e.cut_paths().contains(Path::new("C:\\busy\\b.txt")));
+        assert!(e.cut_paths().contains(Path::new("C:\\busy\\a.txt")));
+        assert!(!e.cut_paths().contains(Path::new("C:\\busy\\c.txt")));
         assert_eq!(
             e.frozen_info(e.active_tab_id()),
             Some(FrozenInfo { arrived: 3, gone: 2 })
@@ -174,7 +175,10 @@ fn turning_the_freeze_off_sorts_once_and_drops_what_went(cx: &mut TestAppContext
         "sorted by size again, with b gone for good"
     );
     h.explorer.read_with(cx, |e, _| {
-        assert!(!e.cut_paths().contains("C:\\busy\\b.txt"), "nothing is dimmed any more");
+        assert!(
+            !e.cut_paths().contains(Path::new("C:\\busy\\b.txt")),
+            "nothing is dimmed any more"
+        );
     });
 }
 
@@ -266,7 +270,7 @@ fn a_file_that_comes_back_takes_its_old_place(cx: &mut TestAppContext) {
     assert_eq!(h.names(cx), names(&["d.txt", "c.txt", "b.txt", "a.txt"]));
     h.explorer.read_with(cx, |e, _| {
         assert_eq!(e.frozen_info(e.active_tab_id()), Some(FrozenInfo::default()));
-        assert!(!e.cut_paths().contains("C:\\busy\\b.txt"));
+        assert!(!e.cut_paths().contains(Path::new("C:\\busy\\b.txt")));
     });
 }
 

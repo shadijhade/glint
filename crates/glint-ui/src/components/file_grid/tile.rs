@@ -13,11 +13,12 @@ use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
-use glint_model::paths::parent_path;
+use glint_model::paths::{into_text, parent_path};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -32,23 +33,23 @@ pub(super) struct Frame {
     pub rows: crate::explorer::Rows,
     pub selection: crate::explorer::Selection,
     /// The item the keyboard is on.
-    pub focus: Option<String>,
+    pub focus: Option<PathBuf>,
     /// In the pane the keyboard isn't acting on: the selection shows muted, as in an unfocused window.
     pub inactive: bool,
     /// Tiles selected just now, whose fill eases in, and the turn that animation belongs to.
-    pub fresh: Arc<HashSet<String>>,
+    pub fresh: Arc<HashSet<PathBuf>>,
     pub fresh_turn: usize,
-    pub flashed: Arc<HashSet<String>>,
+    pub flashed: Arc<HashSet<PathBuf>>,
     /// Cut to the clipboard: dim until pasted.
-    pub cut: Arc<HashSet<String>>,
+    pub cut: Arc<HashSet<PathBuf>>,
     /// Being dragged out of the window: dim until the drag is over.
-    pub dragging: Option<Arc<HashSet<String>>>,
+    pub dragging: Option<Arc<HashSet<PathBuf>>>,
     /// The folder tile that files dragged over the grid would be dropped into.
-    pub drop_tile: Option<String>,
+    pub drop_tile: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` shown over `drop_tile`.
-    pub drop_pill: Option<(String, String)>,
+    pub drop_pill: Option<(PathBuf, String)>,
     /// A File Lego recipe that is arming on this tile's target `(target_path, turn)`: the ring filling around the badge.
-    pub lego_arming: Option<(String, u64)>,
+    pub lego_arming: Option<(PathBuf, u64)>,
     pub tile: GridTile,
     pub cols: usize,
     /// How many rows of tiles there are.
@@ -81,7 +82,7 @@ pub(super) struct Frame {
     /// A tile drawn this frame has a picture still fading in: the grid draws again next frame.
     pub arriving: Cell<bool>,
     /// The scrub overlay of the video tile the pointer is on, and that tile's path.
-    pub scrub: Option<(String, Entity<crate::components::preview::player::Scrub>)>,
+    pub scrub: Option<(PathBuf, Entity<crate::components::preview::player::Scrub>)>,
     pub on_down: Handler<(usize, MouseDownEvent)>,
     pub on_right_up: Handler<(usize, MouseUpEvent)>,
     pub on_hover: Handler<(usize, bool)>,
@@ -131,10 +132,11 @@ pub(super) fn relative_to(scope: &str, path: &str) -> String {
 /// Where an item is, in a list of items from many folders: a search result's folder (below `scope`), or the folder
 /// a recycled one was deleted from.
 pub(super) fn where_of(scope: &str, entry: &FileEntry) -> String {
+    // Shown as text.
     if is_recycled(entry) {
-        entry.origin.clone().unwrap_or_default()
+        entry.origin.as_deref().map(into_text).unwrap_or_default()
     } else {
-        relative_to(scope, &entry.path)
+        relative_to(scope, &into_text(entry.path.as_path()))
     }
 }
 
@@ -310,10 +312,10 @@ impl Paint {
     fn of(frame: &Frame, entry: &FileEntry) -> Paint {
         let t = &frame.tokens;
         let selected = frame.selection.contains(&entry.path);
-        let focused = frame.focus.as_deref() == Some(entry.path.as_str());
+        let focused = frame.focus.as_deref() == Some(entry.path.as_path());
         let shown_focus = focused && !frame.inactive;
 
-        let dropping = frame.drop_tile.as_deref() == Some(entry.path.as_str());
+        let dropping = frame.drop_tile.as_deref() == Some(entry.path.as_path());
         // Selected just now: the fill fades in (drawn first, under the tile's contents) instead of switching on.
         let easing =
             !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
@@ -389,7 +391,12 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
     let peek = (entry.dir && line.is_empty())
-        .then(|| frame.peeks.iter().find(|peek| peek.path == entry.path))
+        .then(|| {
+            frame
+                .peeks
+                .iter()
+                .find(|peek| entry.path.as_os_str() == peek.path.as_str())
+        })
         .flatten()
         .map(|peek| peek.words.clone());
 
@@ -816,7 +823,7 @@ pub(super) fn picture_top(rem: f32) -> f32 {
 
 /// How dim a tile is drawn, if at all: hidden and cut items are dim, as Explorer does (`opacity-55`); the ones being
 /// dragged out of the window dimmer (`opacity-45`).
-pub(super) fn faded(entry: &FileEntry, cut: &HashSet<String>, dragging: Option<&HashSet<String>>) -> Option<f32> {
+pub(super) fn faded(entry: &FileEntry, cut: &HashSet<PathBuf>, dragging: Option<&HashSet<PathBuf>>) -> Option<f32> {
     if dragging.is_some_and(|paths| paths.contains(&entry.path)) {
         Some(0.45)
     } else if is_hidden(entry) || cut.contains(&entry.path) {

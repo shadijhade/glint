@@ -278,9 +278,13 @@ impl BasketDrawer {
                 let rows = looking.await;
                 this.update(cx, |this, cx| {
                     for row in rows {
-                        this.reading.remove(&row.path);
-                        if this.paths.contains(&row.path) {
-                            this.entries.insert(row.path.clone(), row);
+                        // The basket names its items by text.
+                        let Some(path) = row.path.to_str().map(str::to_string) else {
+                            continue;
+                        };
+                        this.reading.remove(&path);
+                        if this.paths.contains(&path) {
+                            this.entries.insert(path, row);
                         }
                     }
                     cx.notify();

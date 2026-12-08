@@ -13,6 +13,7 @@ use glint_model::format::format_duration;
 use glint_model::store::ViewMode;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -228,10 +229,12 @@ fn selecting_a_file_adds_its_count_and_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     go(&mut setup, "C:\\a");
-    with_explorer(&mut setup, |e, cx| e.select_only(Some("C:\\a\\notes.md"), cx));
+    with_explorer(&mut setup, |e, cx| {
+        e.select_only(Some(Path::new("C:\\a\\notes.md")), cx);
+    });
     assert!(has(&mut setup.visual, "4 items · 1 hidden · 1 selected · 200 B"));
     // A folder selected alone adds no size.
-    with_explorer(&mut setup, |e, cx| e.select_only(Some("C:\\a\\sub"), cx));
+    with_explorer(&mut setup, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
     assert!(has(&mut setup.visual, "4 items · 1 hidden · 1 selected"));
 }
 
@@ -244,7 +247,7 @@ fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(c
         .explorer
         .read_with(&setup.visual, |e, _| e.active_tab().map(|t| t.rows.clone()))
         .unwrap_or_default();
-    let paths: Vec<String> = rows.iter().map(|r| r.path.clone()).collect();
+    let paths: Vec<&str> = rows.iter().map(|r| r.path.to_str().unwrap()).collect();
     with_explorer(&mut setup, |e, cx| e.select_all(&rows, cx));
     assert!(has(&mut setup.visual, "4 items · 1 hidden · 4 selected · 600 B"));
     click(&mut setup, "status-bar-copy-paths");
@@ -484,7 +487,9 @@ fn an_arabic_name_and_the_mirrored_bar_render_without_trouble(cx: &mut TestAppCo
     let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
     testing::set_rtl(true);
     go(&mut setup, "C:\\ar");
-    with_explorer(&mut setup, |e, cx| e.select_only(Some("C:\\ar\\تقرير الربع.pdf"), cx));
+    with_explorer(&mut setup, |e, cx| {
+        e.select_only(Some(Path::new("C:\\ar\\تقرير الربع.pdf")), cx);
+    });
     let expected = summary::counts(&bar_summary(&setup));
     assert!(has(&mut setup.visual, &expected), "{expected} is drawn");
     click(&mut setup, "status-bar-details");
@@ -569,7 +574,7 @@ fn the_work_line_says_what_the_folder_sizes_took_once_they_are_measured(cx: &mut
 
 /// Selects the listed items of the open folder with these names, the first alone and the rest added to it.
 fn select_names(setup: &mut Setup, names: &[&str]) {
-    let paths: Vec<String> = setup.explorer.read_with(&setup.visual, |e, _| {
+    let paths: Vec<PathBuf> = setup.explorer.read_with(&setup.visual, |e, _| {
         e.active_tab()
             .map(|t| {
                 t.rows

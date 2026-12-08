@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
 use glint_model::format::{format_count, format_size};
-use glint_model::paths::{parent_path, same_path};
+use glint_model::paths::{into_text, parent_path, same_path};
 use gpui_kit::{Subscription, Task};
 
 /// A state that is a line or two and an icon, with nothing to load.
@@ -125,7 +125,8 @@ impl FolderCard {
             return (recycled.then_some(self.entry.size), false, false);
         };
         let explorer = explorer.read(cx);
-        let parent = parent_path(&self.entry.path);
+        // Folder sizes are kept by the folder's path as text.
+        let parent = parent_path(&into_text(self.entry.path.clone()));
         let measured = explorer.folder_size(&parent, &self.entry.name);
         (
             measured.or_else(|| recycled.then_some(self.entry.size)),
@@ -241,7 +242,8 @@ impl ArchiveCard {
 impl Render for ArchiveCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let path = self.entry.path.clone();
+        // Opened like a folder, the archive becomes a tab's folder, which is text.
+        let path = into_text(self.entry.path.clone());
         let summary = match &self.facts {
             None => None,
             Some(Err(error)) => Some(sentence(error.clone()).into_any_element()),
@@ -351,7 +353,8 @@ impl LockedCard {
         let sources = sources(cx);
         let waiting = cx.new(|cx| Waiting::new(None, cx));
         let form = encrypted.then(|| {
-            let path = entry.path.clone();
+            // Paths inside an archive are text.
+            let path = into_text(entry.path.clone());
             cx.new(|cx| PasswordForm::new(path, window, cx))
         });
         let task = (!encrypted).then(|| {

@@ -26,6 +26,8 @@ use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_b
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, Context, EventEmitter, Subscription, Task};
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -186,7 +188,7 @@ pub struct Explorer {
     pub editing_address: bool,
     /// The Space-bar preview is open (closed by anything that changes the focused item's tab).
     pub quick_look: bool,
-    pub(super) flashed: Arc<HashSet<String>>,
+    pub(super) flashed: Arc<HashSet<PathBuf>>,
     pub(super) flash_task: Option<Task<()>>,
     pub(super) closed_tabs: Vec<ClosedTab>,
     /// Background tabs opened from one tab go after each other, as in a browser: (from, last opened).
@@ -283,7 +285,7 @@ impl Explorer {
     }
 
     /// The active tab's selected paths, in row order (none without a tab).
-    pub fn selected_paths(&self) -> Vec<String> {
+    pub fn selected_paths(&self) -> Vec<PathBuf> {
         self.active_tab().map(Tab::selected_paths).unwrap_or_default()
     }
 
@@ -386,10 +388,11 @@ impl Explorer {
     }
 
     /// Which known folder `path` is (Documents itself, not what is in it), for drawing it in its own color.
-    pub fn known_id_of(&self, path: &str) -> Option<KnownId> {
+    pub fn known_id_of(&self, path: &Path) -> Option<KnownId> {
+        let path = path.as_os_str();
         self.known
             .iter()
-            .find(|k| k.path.len() == path.len() && k.path.eq_ignore_ascii_case(path))
+            .find(|k| k.path.len() == path.len() && OsStr::new(&k.path).eq_ignore_ascii_case(path))
             .map(|k| k.id)
     }
 
@@ -399,7 +402,7 @@ impl Explorer {
     }
 
     /// Paths briefly highlighted because they just arrived (`flashed`).
-    pub fn flashed(&self) -> &Arc<HashSet<String>> {
+    pub fn flashed(&self) -> &Arc<HashSet<PathBuf>> {
         &self.flashed
     }
 
@@ -412,7 +415,7 @@ impl Explorer {
     /// language. A known folder whose name on disk is Windows' own ("Desktop") takes the name the sidebar gives it, as
     /// File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
     pub fn tab_name(&self, path: &str) -> String {
-        if let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home)
+        if let Some(id) = self.known_id_of(Path::new(path)).filter(|id| *id != KnownId::Home)
             && base_name(path).eq_ignore_ascii_case(id.name())
         {
             return crate::t!(id.name()).to_string();
@@ -539,8 +542,8 @@ impl Explorer {
 
     /// Briefly highlights items that just arrived: created, pasted, dropped, renamed or revealed.
     /// Passing none clears it at once.
-    pub fn flash_paths(&mut self, paths: impl IntoIterator<Item = String>, cx: &mut Context<Self>) {
-        let next: HashSet<String> = paths.into_iter().collect();
+    pub fn flash_paths(&mut self, paths: impl IntoIterator<Item = PathBuf>, cx: &mut Context<Self>) {
+        let next: HashSet<PathBuf> = paths.into_iter().collect();
         let any = !next.is_empty();
         self.flashed = Arc::new(next);
         // Replacing the task cancels the older timer, as clearTimeout did.

@@ -368,8 +368,8 @@ pub fn summary(kind: Kind, scan: &Scan) -> String {
 pub(super) fn entry_of(kind: Kind, item: &Item) -> FileEntry {
     with_details(
         RawEntry {
-            name: base_name(&item.path).to_string(),
-            path: Some(item.path.clone()),
+            name: base_name(&item.path).into(),
+            path: Some(item.path.clone().into()),
             dir: kind.folders(),
             size: item.size,
             modified: item.date,

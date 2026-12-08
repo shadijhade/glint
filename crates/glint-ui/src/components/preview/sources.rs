@@ -3,13 +3,16 @@
 //! Every method returns a future the view awaits in a GPUI task (as the explorer's `Source` does), so the UI
 //! thread never waits. [`Sources::core`] runs them on core's runtime through `core_bridge::run`. The last field,
 //! [`Native`], is the preview host (Windows' own preview handlers, `platform::preview_host`), behind the same
-//! seam so a test can see what the pane asked of it.
+//! seam so a test can see what the pane asked of it. Where glint-core or the preview host takes a path as text,
+//! the path is turned into text here.
 
 use crate::components::menus::MenuEvent;
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
+use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 
@@ -17,18 +20,18 @@ use std::rc::Rc;
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// One thing asked of the outside world about a path.
-pub type Ask<T> = Rc<dyn Fn(&str) -> Fut<T>>;
+pub type Ask<T> = Rc<dyn Fn(&Path) -> Fut<T>>;
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
-pub type ThumbFn = Rc<dyn Fn(&str, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, String>>>;
+pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, String>>>;
 
 /// `preview_host::show`: the window, the claimant, the pane's bounds, the file, whether the theme is dark.
 pub type ShowFn = Rc<
-    dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &str, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
+    dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &Path, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
 >;
 
 /// Takes Windows' "downloaded from the internet" mark off a file, as the menus' Unblock does.
-pub type UnblockFn = Rc<dyn Fn(&str, &mut Window, &mut App)>;
+pub type UnblockFn = Rc<dyn Fn(&Path, &mut Window, &mut App)>;
 
 /// Why the start of a file couldn't be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,7 +109,7 @@ impl Native {
     pub fn host() -> Self {
         Native {
             show: Rc::new(|window, claimant, bounds, path, dark| {
-                preview_host::show(window, claimant, bounds, path, dark)
+                preview_host::show(window, claimant, bounds, &into_text(path), dark)
             }),
             set_rect: Rc::new(preview_host::set_rect),
             hide: Rc::new(preview_host::hide),
@@ -124,7 +127,7 @@ pub struct Sources {
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, String>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
-    pub extract: Ask<Result<String, String>>,
+    pub extract: Ask<Result<PathBuf, String>>,
     /// What an archive holds.
     pub archive: Ask<Result<ArchiveFacts, String>>,
     /// A photo's, video's or song's details; `None` for other files or when it says nothing.
@@ -141,7 +144,7 @@ pub struct Sources {
     /// The text in a picture, read by Windows' OCR, a line each.
     pub ocr: Ask<Result<Vec<String>, String>>,
     /// Shows a file in File Explorer, selected.
-    pub reveal: Rc<dyn Fn(&str)>,
+    pub reveal: Rc<dyn Fn(&Path)>,
     /// Unblocks a file Windows' previewers refused as downloaded from the internet.
     pub unblock: UnblockFn,
     /// Windows' preview handlers.
@@ -167,15 +170,15 @@ impl Sources {
             counts: Rc::new(count_folder),
             extract: Rc::new(|path| {
                 let running = core_bridge::run(glint_core::archive::archive_extract(
-                    path.to_string(),
+                    into_text(path),
                     "preview".to_string(),
                 ));
-                Box::pin(async move { flat(running.await) })
+                Box::pin(async move { flat(running.await).map(PathBuf::from) })
             }),
             archive: Rc::new(peek_archive),
             media: Rc::new(read_media),
             thumbnail: Rc::new(move |path, modified, bytes| {
-                let path = path.to_string();
+                let path = into_text(path);
                 let app = app.clone();
                 let running = core_bridge::run(async move {
                     use glint_core::host::Manager as _;
@@ -197,7 +200,7 @@ impl Sources {
                 Box::pin(async move { flat(running.await) })
             }),
             why_locked: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 1, None));
+                let running = core_bridge::run(glint_core::fsx::read_text_preview(into_text(path), 1, None));
                 Box::pin(async move {
                     match running.await {
                         Ok(Err(reason)) => Some(reason.to_string()),
@@ -206,20 +209,20 @@ impl Sources {
                 })
             }),
             rotate: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::rotate_image(path.into(), true));
+                let running = core_bridge::run(glint_core::shell::rotate_image(path.to_path_buf(), true));
                 Box::pin(async move { flat(running.await) })
             }),
             wallpaper: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.into()));
+                let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
                 Box::pin(async move { flat(running.await) })
             }),
             ocr: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::ocr::ocr_text(path.into()));
+                let running = core_bridge::run(glint_core::ocr::ocr_text(path.to_path_buf()));
                 Box::pin(async move { flat(running.await) })
             }),
             reveal: Rc::new(reveal_in_file_explorer),
             unblock: Rc::new(|path, window, cx| {
-                let paths = vec![path.to_string()];
+                let paths = vec![into_text(path)];
                 crate::workspace::run_menu_command(&MenuEvent::Unblock { paths }, window, cx);
             }),
             native: Native::host(),
@@ -228,8 +231,8 @@ impl Sources {
 }
 
 /// The start of a file: whether it is text, and whether it is empty.
-fn probe_file(path: &str) -> Fut<Result<Probe, Unread>> {
-    let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 4096, None));
+fn probe_file(path: &Path) -> Fut<Result<Probe, Unread>> {
+    let running = core_bridge::run(glint_core::fsx::read_text_preview(into_text(path), 4096, None));
     Box::pin(async move {
         let read = running.await?.map_err(|error| Unread {
             message: error.to_string(),
@@ -245,8 +248,8 @@ fn probe_file(path: &str) -> Fut<Result<Probe, Unread>> {
 }
 
 /// What is directly inside a folder.
-fn count_folder(path: &str) -> Fut<Result<Counts, String>> {
-    let path = path.to_string();
+fn count_folder(path: &Path) -> Fut<Result<Counts, String>> {
+    let path = into_text(path);
     let running = core_bridge::run(async move {
         // A folder on disk is counted as it's read; anything else is listed, then counted.
         let counted = match glint_core::fsx::count_dir(path.clone())
@@ -276,9 +279,8 @@ fn count_folder(path: &str) -> Fut<Result<Counts, String>> {
 }
 
 /// What an archive holds, from its list of entries.
-fn peek_archive(path: &str) -> Fut<Result<ArchiveFacts, String>> {
-    let path = path.to_string();
-    let running = core_bridge::run(glint_core::archive::archive_peek(path));
+fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, String>> {
+    let running = core_bridge::run(glint_core::archive::archive_peek(into_text(path)));
     Box::pin(async move {
         let peek = flat(running.await)?;
         Ok(ArchiveFacts {
@@ -291,8 +293,8 @@ fn peek_archive(path: &str) -> Fut<Result<ArchiveFacts, String>> {
 }
 
 /// A photo's, video's or song's details.
-fn read_media(path: &str) -> Fut<Option<Media>> {
-    let running = core_bridge::run(glint_core::media::media_details(path.into()));
+fn read_media(path: &Path) -> Fut<Option<Media>> {
+    let running = core_bridge::run(glint_core::media::media_details(path.to_path_buf()));
     Box::pin(async move {
         let details = flat(running.await).ok().flatten()?;
         Some(Media {
@@ -303,13 +305,12 @@ fn read_media(path: &str) -> Fut<Option<Media>> {
 }
 
 /// Opens File Explorer with `path` selected (`/select,`).
-fn reveal_in_file_explorer(path: &str) {
-    let path = path.to_string();
+fn reveal_in_file_explorer(path: &Path) {
+    let mut select = std::ffi::OsString::from("/select,");
+    select.push(path);
     // Explorer is a separate process; starting it waits for nothing, but still not on the UI thread.
     glint_core::named_thread("glint-reveal", move || {
-        let _ = std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{path}"))
-            .spawn();
+        let _ = std::process::Command::new("explorer.exe").arg(select).spawn();
     });
 }
 

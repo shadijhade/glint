@@ -8,6 +8,7 @@ use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
 use crate::kit::prelude::*;
 use crate::testing;
+use glint_model::paths::into_text;
 use gpui_kit::TestAppContext;
 
 const HERE: &str = r"C:\work";
@@ -33,7 +34,7 @@ fn inputs() -> Inputs {
             chosen: true,
             ..Selection::default()
         },
-        selected: entries.iter().map(|e| e.path.clone()).collect(),
+        selected: entries.iter().map(|e| into_text(e.path.clone())).collect(),
         chosen_entries: entries,
         ..Inputs::default()
     }
@@ -232,7 +233,7 @@ fn selected_in(folder: &str, entries: Vec<glint_model::entries::FileEntry>) -> I
             chosen: !entries.is_empty(),
             ..Selection::default()
         },
-        selected: entries.iter().map(|e| e.path.clone()).collect(),
+        selected: entries.iter().map(|e| into_text(e.path.clone())).collect(),
         chosen_entries: entries,
         ..Inputs::default()
     }

@@ -16,6 +16,7 @@
 //!    handler on the workspace.
 
 use crate::kit::prelude::*;
+use std::path::Path;
 
 pub mod action_run;
 pub mod batch_rename;
@@ -172,7 +173,7 @@ fn show_with<V: Render>(
         let spot = from.as_deref().and_then(|path| {
             let explorer = crate::explorer::try_explorer(cx)?;
             let pane = explorer.read(cx).active_pane().min(1);
-            crate::stage::spot_of(pane, path, window, cx)
+            crate::stage::spot_of(pane, Path::new(path), window, cx)
         });
         let dialog = match spot {
             Some(spot) => dialog.opens_from(spot),

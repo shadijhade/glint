@@ -30,7 +30,7 @@ use crate::{i18n, state, t, theme};
 use cache::{Key, ScrubCache};
 use glint_core::host::Manager as _;
 use glint_model::format::{format_count, format_date, format_size};
-use glint_model::paths::{is_folder_path, join_path, same_path};
+use glint_model::paths::{into_text, is_folder_path, join_path, same_path};
 use glint_model::time_machine::{
     EntryDelta, Moment, MomentSource, RestoreSource, TimeEntry, merge_moments, summarize_entries,
 };
@@ -43,6 +43,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -56,7 +57,7 @@ pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 pub type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), String>> + Send + Sync>;
 pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, String>> + Send + Sync>;
 pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, String>> + Send + Sync>;
-pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<String, String>> + Send + Sync>;
+pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, String>> + Send + Sync>;
 
 /// How long a drag of the playhead waits, after the last stop it crossed, before reading that stop. Crossing
 /// ten stops in a sweep reads the one the sweep ends on, not ten.
@@ -936,7 +937,11 @@ impl TimeMachineView {
         cx.spawn(async move |this, cx| {
             let res = (source.stage)(entry).await;
             this.update(cx, |_, cx| match res {
-                Ok(staged) => cx.emit(TimeMachineEvent::Compare { current, staged }),
+                // The compare dialog opens files by their paths as text.
+                Ok(staged) => cx.emit(TimeMachineEvent::Compare {
+                    current,
+                    staged: into_text(staged),
+                }),
                 Err(message) => cx.emit(TimeMachineEvent::Error {
                     title: t!("Couldn't open historical version"),
                     message,

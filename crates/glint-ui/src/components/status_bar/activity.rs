@@ -16,7 +16,9 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_size, now_ms};
+use glint_model::paths::into_text;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,7 +30,7 @@ pub const MOST: usize = 12;
 pub const EVERY: Duration = Duration::from_millis(400);
 
 /// Asks Windows for a file's size and last write date (ms since the epoch), apart from the folder's listing.
-pub type Stat = Arc<dyn Fn(&str) -> Option<(u64, i64)> + Send + Sync>;
+pub type Stat = Arc<dyn Fn(&Path) -> Option<(u64, i64)> + Send + Sync>;
 
 /// The real thing: the file's own handle is asked, which is what keeps a size growing.
 pub fn real_stat() -> Stat {
@@ -43,7 +45,7 @@ pub fn real_stat() -> Stat {
 /// One file being written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Written {
-    pub path: String,
+    pub path: PathBuf,
     pub name: String,
     /// The folder it is in, from the folder shown ("" for a file right in it).
     pub inside: String,
@@ -56,7 +58,7 @@ pub struct Written {
 
 /// The paths of the files of `entries` written within [`WRITTEN_WITHIN`] of `now`, newest first, and how many
 /// there are in all.
-pub fn candidates(entries: &[FileEntry], now: i64) -> (Vec<String>, usize) {
+pub fn candidates(entries: &[FileEntry], now: i64) -> (Vec<PathBuf>, usize) {
     let since = now.saturating_sub(WRITTEN_WITHIN);
     let mut recent: Vec<&FileEntry> = entries
         .iter()
@@ -86,16 +88,16 @@ fn inside_of(path: &str, folder: &str) -> String {
 /// newest first, and which of them grew since `before`.
 pub fn written(
     entries: &[FileEntry],
-    paths: &[String],
-    stats: &HashMap<String, (u64, i64)>,
+    paths: &[PathBuf],
+    stats: &HashMap<PathBuf, (u64, i64)>,
     before: &[Written],
     folder: &str,
 ) -> Vec<Written> {
-    let by_path: HashMap<&str, &FileEntry> = entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
+    let by_path: HashMap<&Path, &FileEntry> = entries.iter().map(|entry| (entry.path.as_path(), entry)).collect();
     let mut out: Vec<Written> = paths
         .iter()
         .filter_map(|path| {
-            let entry = by_path.get(path.as_str())?;
+            let entry = by_path.get(path.as_path())?;
             let (size, modified) = stats.get(path).copied().unwrap_or((entry.size, entry.modified));
             let growing = before
                 .iter()
@@ -104,7 +106,8 @@ pub fn written(
             Some(Written {
                 path: path.clone(),
                 name: entry.name.clone(),
-                inside: inside_of(path, folder),
+                // Where it is, as text to show.
+                inside: inside_of(&into_text(path.as_path()), folder),
                 size,
                 modified,
                 growing,
@@ -132,7 +135,7 @@ pub struct Feed {
     /// Files written lately that don't fit in the list.
     pub more: usize,
     /// What Windows said of the listed files, at the last look.
-    stats: HashMap<String, (u64, i64)>,
+    stats: HashMap<PathBuf, (u64, i64)>,
     stat: Stat,
     /// The panel is the focus, so Escape reaches it.
     pub focus: FocusHandle,
@@ -248,10 +251,10 @@ impl StatusBar {
     }
 
     /// A file in the list was pressed: it is selected and shown in the list.
-    fn reveal_written(&mut self, path: &str, cx: &mut Context<Self>) {
+    fn reveal_written(&mut self, path: &Path, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| {
             explorer.select_only(Some(path), cx);
-            explorer.flash_paths([path.to_string()], cx);
+            explorer.flash_paths([path.to_path_buf()], cx);
         });
         self.feed.close();
         cx.notify();
@@ -480,7 +483,7 @@ impl StatusBar {
             )
             .compact()
             .w_full()
-            .tooltip(item.path.clone())
+            .tooltip(into_text(item.path.clone()))
             .accessibility_label(label)
             .on_click(cx.listener(move |this, _, _, cx| this.reveal_written(&path, cx)))
             .child(
@@ -540,7 +543,11 @@ mod tests {
         let (paths, total) = candidates(&entries, now);
         assert_eq!(
             paths,
-            ["C:\\x\\new.txt", "C:\\x\\a.txt", "C:\\x\\b.txt"],
+            [
+                Path::new("C:\\x\\new.txt"),
+                Path::new("C:\\x\\a.txt"),
+                Path::new("C:\\x\\b.txt")
+            ],
             "the same moment goes by name"
         );
         assert_eq!(total, 3);
@@ -561,14 +568,14 @@ mod tests {
     #[test]
     fn windows_answer_wins_over_the_listing_and_a_bigger_size_is_growth() {
         let entries = vec![file("C:\\x", "a.log", 100, 5), file("C:\\x", "تقرير.txt", 50, 9)];
-        let paths: Vec<String> = entries.iter().map(|entry| entry.path.clone()).collect();
+        let paths: Vec<PathBuf> = entries.iter().map(|entry| entry.path.clone()).collect();
         let first = written(&entries, &paths, &HashMap::new(), &[], "C:\\x");
         assert_eq!(
             first.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(),
             ["تقرير.txt", "a.log"]
         );
         assert!(first.iter().all(|w| !w.growing));
-        let stats = HashMap::from([("C:\\x\\a.log".to_string(), (400, 20))]);
+        let stats = HashMap::from([(PathBuf::from("C:\\x\\a.log"), (400, 20))]);
         let next = written(&entries, &paths, &stats, &first, "C:\\x");
         assert_eq!(next[0].name, "a.log", "its date is newer now");
         assert_eq!((next[0].size, next[0].modified, next[0].growing), (400, 20, true));

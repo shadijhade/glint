@@ -131,7 +131,7 @@ impl Explorer {
                         cx,
                     );
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, Some(vec![created]), cx)
+                    this.show_in(tab, &path, Some(vec![created.into()]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {
@@ -180,7 +180,7 @@ impl Explorer {
                         })),
                     }
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, created.clone().map(|c| vec![c]), cx)
+                    this.show_in(tab, &path, created.clone().map(|c| vec![c.into()]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {

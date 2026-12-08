@@ -35,7 +35,9 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use glint_model::paths::into_text;
 use gpui_kit::{ScrollHandle, Subscription, Task, canvas};
+use std::path::PathBuf;
 
 thread_local! {
     /// How tall the details of a photo, video or song were last drawn with everything read: the next one keeps
@@ -169,8 +171,9 @@ impl EntryView {
                 .ok();
             })
         });
+        // Marks are kept by the path as text.
         let marks = row_facts::on_this_disk(&entry)
-            .then(|| cx.new(|cx| MarksBlock::new(vec![entry.path.clone()], place.prefix(), window, cx)));
+            .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut view = EntryView {
             entry,
             place,
@@ -330,7 +333,8 @@ impl EntryView {
         self.key = Some(key);
         self.body_watch.hold(None);
         let entry = self.entry.clone();
-        let path = entry.path.clone();
+        // The previews read the file through glint-core, which takes paths as text.
+        let path = into_text(entry.path.clone());
         let claimant = self.place.claimant();
         let plain = |plain: Plain, cx: &mut Context<Self>| -> AnyView {
             let entry = entry.clone();
@@ -375,7 +379,8 @@ impl EntryView {
             if is_archived(&entry) || entry.dir || is_closed(&entry) {
                 explorer.open_entry(&entry, cx).detach();
             } else {
-                explorer.open_file(&entry.path, None, cx).detach();
+                // Files are opened by their paths as text.
+                explorer.open_file(&into_text(entry.path.clone()), None, cx).detach();
             }
         });
     }
@@ -428,7 +433,8 @@ impl EntryView {
                         let target = this.reveal_target(cx);
                         (this.sources.reveal)(&target);
                     }
-                    Some("xray") => xray::open(window, cx, this.entry.path.clone()),
+                    // The X-ray reads the file by its path as text.
+                    Some("xray") => xray::open(window, cx, into_text(this.entry.path.clone())),
                     _ => {}
                 }
             },
@@ -437,9 +443,9 @@ impl EntryView {
     }
 
     /// What File Explorer is asked to show: the archive, for an item inside one.
-    fn reveal_target(&self, cx: &App) -> String {
+    fn reveal_target(&self, cx: &App) -> PathBuf {
         let archive = explorer::try_explorer(cx).and_then(|e| e.read(cx).archive_of(None).map(|a| a.outer.clone()));
-        archive.unwrap_or_else(|| self.entry.path.clone())
+        archive.map_or_else(|| self.entry.path.clone(), PathBuf::from)
     }
 }
 
@@ -532,8 +538,8 @@ impl EntryView {
                 "Restore: back into {folder}",
                 folder = entry
                     .origin
-                    .clone()
-                    .unwrap_or_else(|| t!("the folder it was deleted from").to_string())
+                    .as_deref()
+                    .map_or_else(|| t!("the folder it was deleted from").to_string(), into_text)
             );
             header_action(prefix, "restore", IconName::RotateCcw, t!("Restore"), hint).on_click({
                 let entry = entry.clone();
@@ -600,7 +606,7 @@ impl EntryView {
     fn header(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let show = self.views_switch(prefix, t, cx);
         let name = self.entry.name.clone();
-        let path: SharedString = self.entry.path.clone().into();
+        let path = SharedString::from(into_text(self.entry.path.clone()));
         // In the pane at the side there is rarely room for the name, the views and the buttons in one line (the
         // name was the one to give way, down to nothing): the views get a line of their own under the name.
         // Quick Look is wide: one line.

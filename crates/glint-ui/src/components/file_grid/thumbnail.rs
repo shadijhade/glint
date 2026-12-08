@@ -304,13 +304,11 @@ pub struct Want {
 
 impl Want {
     /// What a tile of `css_box` pixels (at a window `scale` of device pixels to one) asks for `entry`; `None` for what
-    /// has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one that only lists.
+    /// has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one that only lists,
+    /// and an item whose path isn't Unicode.
     pub fn for_entry(entry: &FileEntry, css_box: f32, scale: f32) -> Option<Want> {
-        if !is_eligible(entry) {
-            return None;
-        }
         Some(Want {
-            path: entry.path.clone(),
+            path: picture_path(entry)?.to_owned(),
             modified: entry.modified,
             bytes: entry.size,
             cached_only: is_online_only(entry),
@@ -336,7 +334,16 @@ impl Want {
 /// Whether Windows can have a thumbnail of this item at all. An SVG counts: the service draws it ([`is_vector`]) rather
 /// than asking Windows, which has no handler for SVG as it comes.
 pub fn is_eligible(entry: &FileEntry) -> bool {
-    !entry.dir && !is_locked(entry)
+    picture_path(entry).is_some()
+}
+
+/// The path that `entry`'s pictures are asked for and kept by, if it can have any. The service takes paths as text,
+/// so an item whose path isn't Unicode keeps its icon.
+fn picture_path(entry: &FileEntry) -> Option<&str> {
+    if entry.dir || is_locked(entry) {
+        return None;
+    }
+    entry.path.to_str()
 }
 
 /// Whether the service draws this file itself: an SVG of up to 4 MB, not inside an archive. A cloud file that isn't on
@@ -1022,13 +1029,13 @@ impl Thumbnails {
     }
 
     fn look_at(&self, entry: &FileEntry, css_box: f32, scale: f32, arriving: bool) -> Look {
-        if !is_eligible(entry) {
+        let Some(text) = picture_path(entry) else {
             return Look::Icon;
-        }
+        };
         let step = thumb_step(css_box, scale);
         let cloud = is_online_only(entry);
         LOWERED.with_borrow_mut(|path| {
-            lower_into(&entry.path, path);
+            lower_into(text, path);
             let key = KeyRef {
                 path,
                 step,

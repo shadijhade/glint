@@ -5,6 +5,7 @@
 
 use crate::entries::{FileEntry, natural_compare};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 /// Which history provider produced a [`Moment`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -37,8 +38,11 @@ pub enum EntryDelta {
 /// Where to recover or stage an item from when restoring or comparing against today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RestoreSource {
-    ShadowPath(String),
-    UsnMoved { now_path: Option<String>, was_path: String },
+    ShadowPath(PathBuf),
+    UsnMoved {
+        now_path: Option<PathBuf>,
+        was_path: PathBuf,
+    },
 }
 
 /// One file or folder as it appeared at a past [`Moment`], paired with its delta vs today.

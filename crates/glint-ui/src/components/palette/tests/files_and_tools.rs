@@ -6,6 +6,7 @@ use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
+use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
 
 const HERE: &str = "C:\\work";
@@ -26,7 +27,7 @@ fn with_selected(names: &[&str]) -> Inputs {
             chosen: !entries.is_empty(),
             ..Selection::default()
         },
-        selected: entries.iter().map(|e| e.path.clone()).collect(),
+        selected: entries.iter().map(|e| into_text(e.path.clone())).collect(),
         chosen_entries: entries,
         ..Inputs::default()
     }
@@ -351,7 +352,7 @@ fn converting_to_utf8_is_offered_for_a_selection_of_text_files_only() {
     let mut inside = with_selected(&[]);
     let mut entry = file(r"C:\work\bundle.zip", "a.txt", 10, 0);
     entry.attrs |= glint_model::entries::attr::IN_ARCHIVE;
-    inside.selected = vec![entry.path.clone()];
+    inside.selected = vec![into_text(entry.path.clone())];
     inside.chosen_entries = vec![entry];
     inside.selection.chosen = true;
     assert!(find(&actions(&inside), "to-utf8").is_none());

@@ -24,6 +24,7 @@ use gpui_kit::{
     StyledImage as _, Task, anchored, canvas, deferred, fill, img, point, size,
 };
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -618,7 +619,7 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
 
 /// Reads and decodes a picture file (on a background thread). None when the file can't be read, its bytes aren't a
 /// format GPUI decodes, or decoding them fails.
-fn decode_file(path: &str, ext: &str, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
+fn decode_file(path: &Path, ext: &str, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
     let bytes = std::fs::read(path).ok()?;
     Image::from_bytes(sniff(&bytes, ext)?, bytes)
         .to_image_data(renderer)

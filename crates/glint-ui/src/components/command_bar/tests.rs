@@ -8,6 +8,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
 use glint_model::num::saturating_i32;
+use glint_model::paths::into_text;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -442,7 +443,7 @@ fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx
 
     let in_bin = explorer.read_with(&rig.cx, |e, _| e.active_tab().map(|t| t.entries()[0].path.clone()));
     let in_bin = in_bin.expect("the deleted file is in the bin");
-    rig.select(&[&in_bin]);
+    rig.select(&[in_bin.to_str().unwrap()]);
     assert!(rig.enabled("Restore") && rig.enabled("Delete for good (Del)"));
 
     // Restore puts it back where it was; Empty asks the window, Delete for good is the Delete action.
@@ -790,11 +791,16 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     let nodes = menus::tools_menu(&f, std::slice::from_ref(&one), 0, false);
     let x_ray = entry(&nodes, "File X-Ray");
     assert!(!x_ray.disabled);
-    assert_eq!(x_ray.run, Run::Ask(MenuEvent::XRay { path: one.path.clone() }));
+    assert_eq!(
+        x_ray.run,
+        Run::Ask(MenuEvent::XRay {
+            path: into_text(one.path.clone())
+        })
+    );
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![one.path.clone()]
+            paths: vec![into_text(one.path.clone())]
         })
     );
     // Two items: they are shared together (one path checks are for one thing).
@@ -803,7 +809,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![one.path, two[1].path.clone()]
+            paths: vec![into_text(one.path), into_text(two[1].path.clone())]
         })
     );
 }

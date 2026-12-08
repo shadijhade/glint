@@ -19,15 +19,16 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::num::saturating_usize;
-use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin};
+use glint_model::paths::{THIS_PC, droppable, into_text, is_gallery, is_recent, is_recycle_bin};
+use std::path::PathBuf;
 
 /// Where on the list a drop would land.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum DropAt {
     /// A folder row.
-    Row(String),
+    Row(PathBuf),
     /// A file row ready for a contextual File Lego recipe.
-    Lego { path: String, recipe: LegoRecipe },
+    Lego { path: PathBuf, recipe: LegoRecipe },
     /// The folder shown: the empty area, the header, a row that is not a folder.
     Folder,
 }
@@ -37,7 +38,7 @@ impl lego::Host for FileList {
         &mut self.lego_hover
     }
 
-    fn armed(&mut self, path: String, recipe: LegoRecipe) {
+    fn armed(&mut self, path: PathBuf, recipe: LegoRecipe) {
         self.drop_at = Some(DropAt::Lego { path, recipe });
     }
 }
@@ -87,7 +88,8 @@ impl FileList {
             })
             .flatten();
         let (place, dest) = if let Some(folder) = folder_row {
-            (DropAt::Row(folder.to_string()), folder.to_string())
+            // The files dropped are sent to a folder named by text.
+            (DropAt::Row(folder.to_path_buf()), into_text(folder))
         } else {
             // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
             let plain = tab.path != THIS_PC
@@ -175,8 +177,9 @@ impl FileList {
         let at = window.mouse_position();
         if let Some((lego_path, _)) = lego
             && let Some(entry) = self.entry_at(at, window, cx)
-            && entry.path.eq_ignore_ascii_case(&lego_path)
-            && let Some(fresh) = classify_drop(&paths, &entry.path, entry.dir)
+            && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
+            // File Lego names files by text.
+            && let Some(fresh) = classify_drop(&paths, &into_text(entry.path), entry.dir)
         {
             cx.emit(FileListEvent::FileLego(fresh));
             return;

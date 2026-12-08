@@ -7,6 +7,7 @@ use super::sources::PlayerSources;
 use crate::components::preview::sources::Fut;
 use gpui_kit::RenderImage;
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
@@ -20,7 +21,7 @@ pub struct Opening {
     /// Where the test speaks for the engine.
     pub events: RefCell<Option<async_channel::Sender<Event>>>,
     /// The path and kind it was opened with, one entry for each open.
-    pub opened: RefCell<Vec<(String, Kind)>>,
+    pub opened: RefCell<Vec<(PathBuf, Kind)>>,
     /// Set when the view let the engine go.
     pub dropped: Mutex<bool>,
 }
@@ -127,7 +128,7 @@ pub struct Answers {
     /// A song's cover.
     pub cover: RefCell<Option<Arc<RenderImage>>>,
     /// The temp copy an archived file is extracted to.
-    pub extracted: RefCell<Option<Result<String, String>>>,
+    pub extracted: RefCell<Option<Result<PathBuf, String>>>,
     /// The frames a tile's scrub reads.
     pub frames: RefCell<Option<Arc<Frames>>>,
 }
@@ -138,7 +139,7 @@ pub fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
     let (peaks, cover, extract, frames) = (answers.clone(), answers.clone(), answers.clone(), answers.clone());
     PlayerSources {
         open: Rc::new(move |path, kind| {
-            open_in.opened.borrow_mut().push((path.to_string(), kind));
+            open_in.opened.borrow_mut().push((path.to_path_buf(), kind));
             let (sender, events) = async_channel::unbounded();
             *open_in.events.borrow_mut() = Some(sender);
             if let Ok(mut dropped) = open_in.dropped.lock() {
@@ -159,7 +160,7 @@ pub fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
             let cover = cover.cover.borrow().clone();
             Box::pin(async move { cover })
         }),
-        extract: Rc::new(move |_| -> Fut<Result<String, String>> {
+        extract: Rc::new(move |_| -> Fut<Result<PathBuf, String>> {
             let made = extract
                 .extracted
                 .borrow()

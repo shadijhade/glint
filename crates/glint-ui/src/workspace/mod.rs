@@ -181,7 +181,7 @@ pub struct Workspace {
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
     /// Each pane's README card above its files, with the README's path, while the folder has one.
-    readmes: [Option<(String, Entity<ReadmeCard>)>; 2],
+    readmes: [Option<(std::path::PathBuf, Entity<ReadmeCard>)>; 2],
     /// Each pane's README as last looked for, with the listing it was looked for in: the explorer changes on every
     /// key press, its listings far less often.
     readmes_found: [ReadmeFound; 2],

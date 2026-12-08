@@ -86,6 +86,7 @@ use glint_model::usage::UsageEngine;
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -443,8 +444,7 @@ impl DiskUsage {
             .explorer
             .read(cx)
             .tab(tab)
-            .and_then(|t| t.selection.focus().map(str::to_string))
-            .and_then(|p| drawn.shown.node_of(&p))
+            .and_then(|t| t.selection.focus().and_then(|p| drawn.shown.node_of(p)))
             .and_then(|n| items.iter().position(|&i| i == n));
         let last = items.len() - 1;
         let to = match (key, rtl) {
@@ -458,7 +458,8 @@ impl DiskUsage {
             return false;
         };
         self.take_pane(cx);
-        self.explorer.update(cx, |e, cx| e.select_only(Some(&path), cx));
+        self.explorer
+            .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         true
     }
 
@@ -544,7 +545,8 @@ impl DiskUsage {
             let folder = map.parent.get(node).copied().unwrap_or(0) as usize;
             if folder == 0 {
                 self.picked = Some(path.clone());
-                self.explorer.update(cx, |e, cx| e.select_only(Some(&path), cx));
+                self.explorer
+                    .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
             } else if let Some(folder_path) = map.paths.get(folder).cloned() {
                 self.explorer.update(cx, |e, cx| {
                     e.navigate(folder_path, NavOptions::in_tab(tab).selecting(path.clone()), cx);
@@ -583,9 +585,10 @@ impl DiskUsage {
             .explorer
             .read(cx)
             .tab(tab)
-            .is_some_and(|t| t.selection.contains(&path));
+            .is_some_and(|t| t.selection.contains(Path::new(&path)));
         if !selected {
-            self.explorer.update(cx, |e, cx| e.select_only(Some(&path), cx));
+            self.explorer
+                .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         }
         let entries: Vec<FileEntry> = self
             .explorer

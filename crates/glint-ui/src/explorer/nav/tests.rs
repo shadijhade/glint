@@ -20,10 +20,10 @@ fn selection_finds_paths_ignoring_case_and_trailing_separators() {
         &["c:\\docs\\report.txt".into(), "C:\\Docs\\other.txt\\".into()],
     );
     // The path as the listing spells it, in the order asked.
-    assert_eq!(found, ["C:\\Docs\\Report.TXT", "C:\\Docs\\other.txt"]);
+    assert_eq!(found, ["C:\\Docs\\Report.TXT", "C:\\Docs\\other.txt"].map(Path::new));
     assert_eq!(
         match_selection(&entries, &["C:\\Docs\\missing.txt".into()]),
-        Vec::<String>::new()
+        Vec::<PathBuf>::new()
     );
 }
 

@@ -284,7 +284,7 @@ mod tests {
         let Found::Results(results) = found_from(FindEvent::Found(vec![entry(r"C:\z\note.txt")]), &collector) else {
             panic!("results give results");
         };
-        let paths: Vec<_> = results.iter().map(|e| e.path.as_str()).collect();
+        let paths: Vec<_> = results.iter().map(|e| e.path.to_str().unwrap()).collect();
         assert_eq!(paths, [r"C:\z\note.txt", r"C:\z\my-note.txt"]);
     }
 }

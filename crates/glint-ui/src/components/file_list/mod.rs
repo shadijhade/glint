@@ -81,6 +81,7 @@ use rename::RenameBox;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -106,7 +107,7 @@ pub enum FileListEvent {
     /// Enter (or leaving the box) on the rename box: rename `path` to `name`. The explorer's rename part validates it,
     /// renames, clears `Tab::renaming` and selects the result. The list keeps showing the box until `Tab::renaming` is
     /// cleared.
-    CommitRename { path: String, name: String },
+    CommitRename { path: PathBuf, name: String },
     /// Escape in the rename box: clear `Tab::renaming`.
     CancelRename,
     /// A right-click, or the menu key (Shift+F10). `target` is the item pressed (already selected), or None on the
@@ -115,12 +116,12 @@ pub enum FileListEvent {
     /// bottom-start corner (a little inside, 1.5 rem), else near the list's top. `at` is None only if the list has not
     /// been laid out yet. `shift` was held: Windows' own menu at once, as in File Explorer.
     ContextMenu {
-        target: Option<String>,
+        target: Option<PathBuf>,
         at: Option<Point<Pixels>>,
         shift: bool,
     },
     /// Enter on more than ten files: ask "Open N files?" and, if yes, `Explorer::open_entry` each.
-    ConfirmOpenMany { paths: Vec<String> },
+    ConfirmOpenMany { paths: Vec<PathBuf> },
     /// The header's menu chose these columns for the folder (the folder's own view if folders keep their own, else
     /// Settings' `listColumns`). The explorer has no method for it yet.
     SetColumns { columns: Vec<ColumnId> },
@@ -176,7 +177,7 @@ struct Resize {
 /// A press on a row of a selection of several: they stay selected until the button is released, so all of them can be
 /// dragged; released without a drag, the row alone is selected.
 struct Press {
-    narrow_to: Option<String>,
+    narrow_to: Option<PathBuf>,
     /// Where the button went down, in window pixels: moving 6 px from here with it held is a drag.
     at: Point<Pixels>,
 }
@@ -231,7 +232,7 @@ pub(crate) struct TabView {
     pub kind: FolderKind,
     pub load: LoadState,
     pub listing: Listing,
-    pub renaming: Option<String>,
+    pub renaming: Option<PathBuf>,
     pub filter: String,
     pub find: Option<FindInfo>,
     /// Entries in the listing, before hidden ones and the filter take any out.
@@ -319,8 +320,8 @@ pub(crate) type WhereOf = Box<dyn Fn(&str) -> String>;
 pub(crate) struct Frame {
     pub rows: Rows,
     pub selected: Selection,
-    pub focus_path: Option<String>,
-    pub renaming: Option<String>,
+    pub focus_path: Option<PathBuf>,
+    pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
     /// What the rows' tags and media facts are kept under (`TabView::facts_key`).
     pub facts_key: String,
@@ -334,22 +335,22 @@ pub(crate) struct Frame {
     pub sizes: Option<Sizes>,
     /// How the items differ from the other pane's (compare panes): a pill after the name, the same ones dimmed.
     pub diffs: Option<Arc<Comparison>>,
-    pub flashed: Arc<HashSet<String>>,
+    pub flashed: Arc<HashSet<PathBuf>>,
     /// Rows selected just now, whose fill eases in, and the turn that animation belongs to.
-    pub fresh: Arc<HashSet<String>>,
+    pub fresh: Arc<HashSet<PathBuf>>,
     pub fresh_turn: usize,
     pub now: i64,
     /// Items cut to the clipboard: dimmed until pasted (`cut`).
-    pub cut: Arc<HashSet<String>>,
+    pub cut: Arc<HashSet<PathBuf>>,
     /// Items being dragged out of the window: dimmer still (`dragging`).
-    pub dragging: Arc<HashSet<String>>,
+    pub dragging: Arc<HashSet<PathBuf>>,
     /// The folder row files are dragged over: lit.
-    pub drop_row: Option<String>,
+    pub drop_row: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` drawn over `drop_row`.
-    pub drop_pill: Option<(String, String)>,
+    pub drop_pill: Option<(PathBuf, String)>,
     /// A File Lego recipe that is arming (the pointer is dwelling on a file): its target and the dwell's turn, for the
     /// ring that fills around the badge until the recipe is ready.
-    pub lego_arming: Option<(String, u64)>,
+    pub lego_arming: Option<(PathBuf, u64)>,
     /// How many lines the list has (rows, a header per group, and the lines under rows).
     pub lines: usize,
     /// The tab shown, and what its search found inside files (the header of that part says it).
@@ -364,7 +365,7 @@ pub(crate) struct Frame {
     /// What the folders read ahead hold (the one under the pointer, the one the keyboard is on): their rows say it.
     pub peeks: Rc<Vec<Peek>>,
     /// The folder the pointer is on: its row says what it holds (the keyboard's folder does without the pointer).
-    pub hovered_folder: Option<String>,
+    pub hovered_folder: Option<PathBuf>,
     /// The grid has just given way to the list: each row's picture is on its way from its tile, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
     /// Whether assistive technology (or tests inspecting descriptions) needs per-row `aria_description`.
@@ -377,7 +378,7 @@ pub(crate) struct Frame {
 /// it, or the keyboard did.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Peek {
-    /// The folder's path, as its row has it.
+    /// The folder's path, as text: a folder is read ahead as a tab's folder is.
     pub path: String,
     /// "6 folders · 15 files · 12.6 MB".
     pub words: SharedString,
@@ -454,8 +455,8 @@ impl Peeks {
     }
 
     /// Whether a folder read ahead has something to say, as of the last read.
-    fn has(&self, path: &str) -> bool {
-        self.list.iter().any(|peek| peek.path == path)
+    fn has(&self, path: &Path) -> bool {
+        self.list.iter().any(|peek| path.as_os_str() == peek.path.as_str())
     }
 }
 
@@ -475,7 +476,7 @@ struct Shown {
     place: String,
     max_size: u64,
     /// The focused row's position, found when the focus or the rows change (not each frame).
-    focus: Option<(String, Option<usize>)>,
+    focus: Option<(PathBuf, Option<usize>)>,
     /// The row last scrolled into view, so the list scrolls when the focus moves and not otherwise.
     scrolled_to: Option<usize>,
 }
@@ -511,7 +512,7 @@ pub struct FileList {
     resting: Option<Task<()>>,
     /// The folder the pointer is on, while it is: only its row builds the words of what it holds, since only a
     /// row the pointer or the keyboard is on shows them.
-    hovered_folder: Option<String>,
+    hovered_folder: Option<PathBuf>,
     /// When a "more matching lines" line was last pressed: the second press of its double-click lands on the line
     /// that took its place, and is not a request to open that one.
     expanded_at: Option<Instant>,
@@ -542,7 +543,7 @@ pub struct FileList {
     /// The middle button's scrolling, while it is on.
     autoscroll: Option<Autoscroll>,
     /// The items being dragged out of the window now.
-    dragging: Arc<HashSet<String>>,
+    dragging: Arc<HashSet<PathBuf>>,
     /// What the folders read ahead hold: their rows say it.
     peeks: Peeks,
     /// Where a drop of the files being dragged over the list would land.
@@ -551,7 +552,7 @@ pub struct FileList {
     lego_hover: Option<lego::Hover>,
     /// Tests only: an item shown as being renamed, as the explorer's rename part will make `Tab::renaming` say.
     #[cfg(test)]
-    pretend_renaming: Option<String>,
+    pretend_renaming: Option<PathBuf>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -676,7 +677,7 @@ impl FileList {
     /// Where the row of `path` is drawn, among the rows drawn last: its picture and the start of its name, which
     /// is where a flight into a folder begins and one out of it ends ([`crate::stage`]). None when the row is not
     /// among them or is scrolled out of sight.
-    pub fn spot_of(&self, path: &str, window: &Window) -> Option<Bounds<Pixels>> {
+    pub fn spot_of(&self, path: &Path, window: &Window) -> Option<Bounds<Pixels>> {
         let rows = &self.frame.rows;
         let at = rows.row_of(path)?;
         let area = self.area.get();
@@ -694,7 +695,7 @@ impl FileList {
 
     /// Where the picture of `path`'s row is drawn, among the rows drawn last: on screen or not (a row further
     /// down is where it would be). Where a tile's picture flies from when the list gives way to the grid.
-    pub fn picture_of(&self, path: &str, rem: Pixels) -> Option<Bounds<Pixels>> {
+    pub fn picture_of(&self, path: &Path, rem: Pixels) -> Option<Bounds<Pixels>> {
         let rows = &self.frame.rows;
         let at = rows.position_of(path)?;
         let area = self.area.get();
@@ -920,10 +921,10 @@ impl FileList {
         }
         // The focused row's position, found again only when the focus (or the rows) changed.
         let focus_path = view.selection.focus();
-        let cached = self.shown.focus.as_ref().map(|(path, _)| path.as_str());
+        let cached = self.shown.focus.as_ref().map(|(path, _)| path.as_path());
         if cached != focus_path || (focus_path.is_none() && self.shown.focus.is_some()) {
             let index = focus_path.and_then(|path| view.rows.position_of(path));
-            self.shown.focus = focus_path.map(|path| (path.to_string(), index));
+            self.shown.focus = focus_path.map(|path| (path.to_path_buf(), index));
         }
         let focus_index = self.shown.focus.as_ref().and_then(|(_, index)| *index);
 
@@ -966,7 +967,7 @@ impl FileList {
 
         // The rename box follows `Tab::renaming`.
         match (&view.renaming, &self.rename) {
-            (Some(path), current) if current.as_ref().map(|r| r.path.as_str()) != Some(path.as_str()) => {
+            (Some(path), current) if current.as_ref().map(|r| r.path.as_path()) != Some(path.as_path()) => {
                 if let Some(entry) = view.rows.iter().find(|e| &e.path == path) {
                     let (path, name, dir) = (entry.path.clone(), entry.name.clone(), entry.dir);
                     self.start_rename(&path, &name, dir, window, cx);
@@ -1062,7 +1063,8 @@ impl FileList {
             });
         if let Some((key, paths)) = read {
             self.facts.update(cx, |facts, cx| {
-                facts.ask_tags_of(&key, paths.iter().map(String::as_str), cx);
+                // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+                facts.ask_tags_of(&key, paths.iter().filter_map(|path| path.to_str()), cx);
             });
         }
     }
@@ -1164,7 +1166,7 @@ impl FileList {
             morph,
             rows: view.rows.clone(),
             selected: view.selection.clone(),
-            focus_path: view.selection.focus().map(str::to_string),
+            focus_path: view.selection.focus().map(Path::to_path_buf),
             renaming: view.renaming.clone(),
             media: if tracks
                 .iter()

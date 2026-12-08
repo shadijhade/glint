@@ -140,7 +140,7 @@ pub trait Source {
     /// Which of these are gone from the disk (search results brought back from the history). Only an answer of "not
     /// there" counts: a path Windows won't say anything about (closed to this account, a share that's offline) is
     /// not gone.
-    fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>>;
+    fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>>;
 
     /// Starts a name search of `roots` for `query` in `lane`: the stream of what it says, ending with the search. Each
     /// tab searches in its own lane (its id), so a newer search in a tab ends that tab's older one and no other. An
@@ -256,7 +256,7 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
             let mut origins = origins.into_iter();
             let rows: Vec<glint_model::entries::FileEntry> = entries
                 .into_iter()
-                .map(|entry| core_bridge::file_entry(entry, "", origins.next().map(glint_model::paths::into_text)))
+                .map(|entry| core_bridge::file_entry(entry, "", origins.next()))
                 .collect();
             Listed {
                 entries: Arc::from(rows),
@@ -547,10 +547,10 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>> {
+    fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
         let running = core_bridge::run(async move {
             glint_core::fsx::blocking(move || {
-                let gone = |path: &String| {
+                let gone = |path: &PathBuf| {
                     matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
                 };
                 Ok(paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>())
@@ -708,8 +708,8 @@ impl Source for CoreSource {
                         let entry = glint_core::fsx::entry_for_path(std::path::Path::new(path), false);
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
-                                name: glint_model::paths::into_text(entry.name),
-                                path: Some(path.clone()),
+                                name: entry.name,
+                                path: entry.path,
                                 dir: entry.dir,
                                 size: entry.size,
                                 modified: entry.modified,
@@ -1004,19 +1004,19 @@ mod tests {
         assert_eq!(shaped.path, "C:\\Work");
         assert_eq!((shaped.elapsed, shaped.from_index), (2.5, false));
         assert!(shaped.archive.is_none());
-        let names: Vec<(&str, &str, &str)> = shaped
+        let names: Vec<_> = shaped
             .entries
             .iter()
-            .map(|e| (e.path.as_str(), e.lower.as_str(), e.ext()))
+            .map(|e| (e.path.to_str(), e.lower.as_str(), e.ext()))
             .collect();
         assert_eq!(
             names,
             [
-                ("C:\\Work\\Sub Folder", "sub folder", ""),
-                ("C:\\Work\\Report.PDF", "report.pdf", "pdf"),
-                ("C:\\Work\\.gitignore", ".gitignore", ""),
-                ("C:\\Work\\تقرير \u{1F600}.TXT", "تقرير \u{1F600}.txt", "txt"),
-                ("C:\\Work\\no extension", "no extension", ""),
+                (Some("C:\\Work\\Sub Folder"), "sub folder", ""),
+                (Some("C:\\Work\\Report.PDF"), "report.pdf", "pdf"),
+                (Some("C:\\Work\\.gitignore"), ".gitignore", ""),
+                (Some("C:\\Work\\تقرير \u{1F600}.TXT"), "تقرير \u{1F600}.txt", "txt"),
+                (Some("C:\\Work\\no extension"), "no extension", ""),
             ]
         );
         // What the interface reads of them.
@@ -1071,7 +1071,7 @@ mod tests {
             vec![entry("inside.txt", false, 3, 0)],
             Some(archive),
         ));
-        assert_eq!(shaped.entries[0].path, "C:\\a.zip\\docs\\inside.txt");
+        assert_eq!(shaped.entries[0].path.as_os_str(), "C:\\a.zip\\docs\\inside.txt");
         let archive = shaped.archive.expect("in an archive");
         assert_eq!(
             (archive.path.as_str(), archive.format, archive.entries, archive.cached),
@@ -1096,20 +1096,26 @@ mod tests {
             elapsed: 0.5,
         });
         assert_eq!(shaped.path, glint_core::recycle::PLACE);
-        let rows: Vec<(&str, &str, Option<&str>)> = shaped
+        let rows: Vec<_> = shaped
             .entries
             .iter()
-            .map(|e| (e.name.as_str(), e.path.as_str(), e.origin.as_deref()))
+            .map(|e| {
+                (
+                    e.name.as_str(),
+                    e.path.to_str(),
+                    e.origin.as_deref().and_then(|origin| origin.to_str()),
+                )
+            })
             .collect();
         assert_eq!(
             rows,
             [
                 (
                     "budget.xlsx",
-                    "C:\\$Recycle.Bin\\S-1\\$RQ2.xlsx",
+                    Some("C:\\$Recycle.Bin\\S-1\\$RQ2.xlsx"),
                     Some("C:\\Users\\me\\Désktop")
                 ),
-                ("ملاحظات.txt", "D:\\$Recycle.Bin\\S-1\\$R7A.txt", Some("D:\\Notes")),
+                ("ملاحظات.txt", Some("D:\\$Recycle.Bin\\S-1\\$R7A.txt"), Some("D:\\Notes")),
             ]
         );
         assert_eq!(shaped.entries[1].ext(), "txt");
@@ -1123,7 +1129,7 @@ mod tests {
             ..entry("Note.MD", false, 9, 0)
         }]));
         let Found::Entries(rows) = found else { panic!("rows") };
-        assert_eq!((rows[0].path.as_str(), rows[0].ext()), ("C:\\z\\Note.MD", "md"));
+        assert_eq!((rows[0].path.to_str(), rows[0].ext()), (Some("C:\\z\\Note.MD"), "md"));
         assert!(matches!(
             found_from(FindEvent::Started {
                 engine: glint_core::find::Engine::Index

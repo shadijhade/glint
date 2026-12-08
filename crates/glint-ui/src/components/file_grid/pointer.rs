@@ -25,14 +25,16 @@ impl FileGrid {
         match event.button {
             // The middle button scrolls; its click opens the folder (or archive) in a new tab.
             MouseButton::Middle => {
-                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
+                // What a middle press opens becomes a tab's folder, which is text.
+                let opens =
+                    ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then(|| into_text(entry.path));
                 self.middle_down(opens, event.position, window, cx);
             }
             // Right-click keeps a selection the item is in, else selects it alone.
             MouseButton::Right => {
                 if !selection.contains(&entry.path) {
                     self.explorer
-                        .update(cx, |explorer, cx| explorer.select_only(Some(&entry.path), cx));
+                        .update(cx, |explorer, cx| explorer.select_only(Some(entry.path.as_path()), cx));
                 }
             }
             MouseButton::Left => {
@@ -50,9 +52,9 @@ impl FileGrid {
                     } else if keep {
                         // The others stay selected until release (so all of them can be dragged); the focus and the
                         // anchor move to this one at once.
-                        explorer.set_focus(Some(&entry.path), Some(&entry.path), cx);
+                        explorer.set_focus(Some(entry.path.as_path()), Some(entry.path.as_path()), cx);
                     } else {
-                        explorer.select_only(Some(&entry.path), cx);
+                        explorer.select_only(Some(entry.path.as_path()), cx);
                     }
                 });
                 self.press = Some(Press {
@@ -140,7 +142,7 @@ impl FileGrid {
         }
         let base = if event.modifiers.control {
             self.snapshot(cx)
-                .map(|(_, selection)| selection.iter().map(str::to_string).collect())
+                .map(|(_, selection)| selection.iter().map(Path::to_path_buf).collect())
                 .unwrap_or_default()
         } else {
             Vec::new()
@@ -308,12 +310,13 @@ impl FileGrid {
         if chosen.is_empty() || chosen.iter().any(|entry| is_recycled(entry)) {
             return;
         }
-        let paths: Vec<String> = chosen.iter().map(|entry| entry.path.clone()).collect();
+        // Paths inside an archive are text, and so are the paths a drag hands to Windows.
+        let paths: Vec<String> = chosen.iter().map(|entry| into_text(entry.path.clone())).collect();
         let from_archive = chosen.iter().any(|entry| is_archived(entry));
         // The dragged items show dim (`dragging`) until the drag is over; out of an archive they are extracted
         // first, so those wait for their copies and aren't dimmed.
         if !from_archive {
-            self.dragging = Some(Arc::new(paths.iter().cloned().collect()));
+            self.dragging = Some(Arc::new(chosen.iter().map(|entry| entry.path.clone()).collect()));
             self.sync_busy();
             cx.notify();
         }
@@ -339,7 +342,7 @@ impl FileGrid {
         }
         if let Some(path) = narrow {
             self.explorer
-                .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+                .update(cx, |explorer, cx| explorer.select_only(Some(path.as_path()), cx));
         }
     }
 

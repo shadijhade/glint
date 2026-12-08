@@ -118,8 +118,8 @@ fn entry(path: &str, dir: bool, size: u64) -> FileEntry {
     let name = path.rsplit('\\').next().unwrap_or(path).to_string();
     with_details(
         RawEntry {
-            name,
-            path: Some(path.to_string()),
+            name: name.into(),
+            path: Some(path.into()),
             dir,
             size,
             ..Default::default()

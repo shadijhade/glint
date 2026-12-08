@@ -460,11 +460,12 @@ impl Explorer {
         // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`).
         let filters = inside_filters(&run.query);
         let test = matcher(&filters, None);
+        // The search names files by their paths as text.
         let mut refused: HashSet<String> = HashSet::new();
         let mut fresh: Vec<FileEntry> = Vec::new();
         for entry in entries {
             if test.as_ref().is_some_and(|test| !test(&entry)) {
-                refused.insert(entry.path);
+                refused.insert(glint_model::paths::into_text(entry.path));
             } else {
                 fresh.push(entry);
             }
@@ -487,14 +488,18 @@ impl Explorer {
         hits.retain(|path, _| !refused.contains(path));
         if !fresh.is_empty() {
             // The files the name search listed already keep their rows: their lines go under them.
-            let listed: HashSet<&str> = run.entries.iter().map(|e| e.path.as_str()).collect();
+            let listed: HashSet<&str> = run.entries.iter().filter_map(|e| e.path.to_str()).collect();
             let added: Vec<FileEntry> = fresh
                 .into_iter()
-                .filter(|e| hits.contains_key(&e.path) && !listed.contains(e.path.as_str()))
+                .filter(|e| {
+                    e.path
+                        .to_str()
+                        .is_some_and(|path| hits.contains_key(path) && !listed.contains(path))
+                })
                 .collect();
             if !added.is_empty() {
                 let mut only = (*run.inside.only).clone();
-                only.extend(added.iter().map(|e| e.path.clone()));
+                only.extend(added.iter().filter_map(|e| e.path.to_str()).map(str::to_string));
                 run.inside.only = Arc::new(only);
                 let mut all = Vec::with_capacity(run.entries.len() + added.len());
                 all.extend(run.entries.iter().cloned());
@@ -556,7 +561,7 @@ pub(super) fn drop_inside_files(find: &mut FindRun) {
     let kept: Vec<FileEntry> = find
         .entries
         .iter()
-        .filter(|e| !only.contains(&e.path))
+        .filter(|e| !e.path.to_str().is_some_and(|path| only.contains(path)))
         .cloned()
         .collect();
     find.entries = kept.into();

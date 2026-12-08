@@ -4,6 +4,7 @@
 use super::ops_types::{NewKind, UndoAction, UndoId, Working};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -29,7 +30,7 @@ pub(super) struct BusyWork {
 /// The state of the file operations part.
 pub(super) struct OpsState {
     /// Paths cut to the clipboard here, shown dimmed until pasted (`cut`).
-    pub cut: Arc<HashSet<String>>,
+    pub cut: Arc<HashSet<PathBuf>>,
     pub undo: Vec<UndoStep>,
     pub undo_seq: u64,
     pub busy: HashMap<u64, BusyWork>,

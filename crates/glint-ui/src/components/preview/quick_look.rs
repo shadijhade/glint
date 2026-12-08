@@ -22,6 +22,7 @@ use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::entries::FileEntry;
 use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -57,7 +58,7 @@ pub struct QuickLook {
 /// The item the keyboard is on in the active tab, else the first selected: Quick Look's item (`looked`).
 pub fn looked(explorer: &Explorer) -> Option<FileEntry> {
     let tab = explorer.active_tab()?;
-    let by_path = |path: &str| tab.rows.position_of(path).and_then(|i| tab.rows.get(i)).cloned();
+    let by_path = |path: &Path| tab.rows.position_of(path).and_then(|i| tab.rows.get(i)).cloned();
     tab.selection
         .focus()
         .and_then(by_path)

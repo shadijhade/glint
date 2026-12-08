@@ -177,7 +177,7 @@ fn natural_order_puts_astral_characters_by_code_point() {
 #[test]
 fn details_fill_path_lower_and_ext() {
     let listing = [entry("b/"), entry("a.txt"), entry("c.md"), entry("B.txt")];
-    let paths: Vec<&str> = listing.iter().map(|e| e.path.as_str()).collect();
+    let paths: Vec<&OsStr> = listing.iter().map(|e| e.path.as_os_str()).collect();
     assert_eq!(paths, ["C:\\x\\b", "C:\\x\\a.txt", "C:\\x\\c.md", "C:\\x\\B.txt"]);
     assert_eq!(listing[1].ext(), "txt");
     assert_eq!(listing[0].ext(), "");
@@ -185,6 +185,62 @@ fn details_fill_path_lower_and_ext() {
     assert_eq!(entry(".gitignore").ext(), "");
     assert_eq!(entry("archive.TAR.GZ").ext(), "gz");
     assert_eq!(entry("sub.d/").ext(), "", "folders have no extension");
+}
+
+#[test]
+fn a_name_with_an_unpaired_surrogate_keeps_every_unit_in_its_path() {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let units: Vec<u16> = "a"
+        .encode_utf16()
+        .chain([0xD800])
+        .chain("b.TXT".encode_utf16())
+        .collect();
+    let raw = RawEntry {
+        name: OsString::from_wide(&units),
+        ..RawEntry::default()
+    };
+    let entry = with_details(raw, "C:\\x");
+    let wanted: Vec<u16> = "C:\\x\\".encode_utf16().chain(units).collect();
+    assert_eq!(entry.path.as_os_str().encode_wide().collect::<Vec<_>>(), wanted);
+    assert_eq!(
+        (entry.name.as_str(), entry.lower.as_str()),
+        ("a\u{FFFD}b.TXT", "a\u{FFFD}b.txt")
+    );
+    assert_eq!(entry.ext(), "txt");
+}
+
+#[test]
+fn a_folder_with_an_unpaired_surrogate_keeps_every_unit_in_its_entries_paths() {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let folder: Vec<u16> = "C:\\d".encode_utf16().chain([0xDC00]).collect();
+    let raw = RawEntry {
+        name: "a.txt".into(),
+        ..RawEntry::default()
+    };
+    let entry = with_details(raw, PathBuf::from(OsString::from_wide(&folder)));
+    let wanted: Vec<u16> = folder.iter().copied().chain("\\a.txt".encode_utf16()).collect();
+    assert_eq!(entry.path.as_os_str().encode_wide().collect::<Vec<_>>(), wanted);
+}
+
+#[test]
+fn a_name_joins_its_folder_as_join_path_does() {
+    for (folder, name) in [
+        ("C:\\x", "a"),
+        ("C:\\", "a"),
+        ("/home", "me"),
+        ("C:/x/", "b"),
+        ("", "c"),
+    ] {
+        let raw = RawEntry {
+            name: name.into(),
+            ..RawEntry::default()
+        };
+        assert_eq!(
+            with_details(raw, folder).path.as_os_str(),
+            crate::paths::join_path(folder, name).as_str(),
+            "{folder} and {name}"
+        );
+    }
 }
 
 /// A 100,000-name listing's details cost: heap allocations (counted by construction: `path` and `lower`, and the old extension `String`) and time to fill in `path`, `lower` and the
@@ -198,7 +254,8 @@ fn listing_details_cost_little() {
                     format!("Folder {i}")
                 } else {
                     format!("Report_{i}.PDF")
-                },
+                }
+                .into(),
                 dir: i % 10 == 0,
                 ..Default::default()
             })
@@ -328,7 +385,7 @@ fn sorting_by_what_songs_and_photos_say() {
         ..MediaFacts::default()
     };
     let songs = named(&["a.mp3", "b.mp3", "c.mp3"]);
-    let said: HashMap<String, MediaFacts> = [
+    let said: HashMap<PathBuf, MediaFacts> = [
         (songs[0].path.clone(), facts(0, 0, 200.0, "Zed")),
         (songs[1].path.clone(), facts(0, 0, 90.0, "abba")),
         (songs[2].path.clone(), facts(0, 0, 300.0, "Muse")),

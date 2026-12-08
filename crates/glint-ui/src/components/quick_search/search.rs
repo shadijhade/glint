@@ -9,12 +9,14 @@
 use crate::t;
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::format::{format_count, format_duration};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
 use glint_model::rank::{Visit, frecency, typo_distance};
 use glint_model::text::is_space;
 use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::os::windows::ffi::OsStrExt as _;
+use std::path::Path;
 
 /// The search lane core knows Quick Search's search by, so a newer query ends the older one and Stop can end it.
 pub const LANE: &str = "quick";
@@ -47,8 +49,9 @@ const SYSTEM_FOLDERS: &[&str] = &[
 ];
 
 /// Whether `path` is inside one of Windows' own folders or a cache.
-pub fn is_system(path: &str) -> bool {
-    let lower = path.to_lowercase();
+pub fn is_system(path: &Path) -> bool {
+    // The folders' names are Unicode, so the path's text is enough to find them in it.
+    let lower = into_text(path).to_lowercase();
     SYSTEM_FOLDERS.iter().any(|folder| lower.contains(folder))
 }
 
@@ -121,7 +124,7 @@ pub fn rank_order(entries: &[FileEntry], words: &[String]) -> Vec<usize> {
     let mut scored: Vec<(usize, usize, usize)> = entries
         .iter()
         .enumerate()
-        .map(|(i, e)| (score(e, words), e.path.encode_utf16().count(), i))
+        .map(|(i, e)| (score(e, words), e.path.as_os_str().encode_wide().count(), i))
         .collect();
     scored.sort_by_key(|&(score, length, _)| (score, length));
     scored.into_iter().map(|(_, _, i)| i).collect()
@@ -232,7 +235,7 @@ pub fn folder_entry(path: &str) -> FileEntry {
     };
     FileEntry {
         name: name.to_string(),
-        path: path.to_string(),
+        path: path.into(),
         dir: true,
         size: 0,
         modified: 0,
@@ -253,8 +256,8 @@ mod tests {
         let name = path.rsplit('\\').next().unwrap_or(path).to_string();
         with_details(
             RawEntry {
-                name,
-                path: Some(path.to_string()),
+                name: name.into(),
+                path: Some(path.into()),
                 ..Default::default()
             },
             "",
@@ -269,7 +272,7 @@ mod tests {
     }
 
     fn paths(entries: &[FileEntry]) -> Vec<&str> {
-        entries.iter().map(|e| e.path.as_str()).collect()
+        entries.iter().map(|e| e.path.to_str().unwrap()).collect()
     }
 
     #[test]
@@ -290,15 +293,15 @@ mod tests {
 
     #[test]
     fn system_folders_are_recognised_in_any_case() {
-        assert!(is_system(r"C:\Windows\WinSxS\x86\a.dll"));
-        assert!(is_system(r"C:\ProgramData\Foo\a.txt"));
-        assert!(is_system(r"C:\Users\me\AppData\Local\Temp\a.txt"));
-        assert!(is_system(r"D:\code\app\node_modules\left-pad\a.js"));
-        assert!(is_system(r"D:\code\app\.git\config"));
-        assert!(!is_system(r"C:\Windows\notepad.exe"));
-        assert!(!is_system(r"C:\Users\me\Documents\a.txt"));
+        assert!(is_system(Path::new(r"C:\Windows\WinSxS\x86\a.dll")));
+        assert!(is_system(Path::new(r"C:\ProgramData\Foo\a.txt")));
+        assert!(is_system(Path::new(r"C:\Users\me\AppData\Local\Temp\a.txt")));
+        assert!(is_system(Path::new(r"D:\code\app\node_modules\left-pad\a.js")));
+        assert!(is_system(Path::new(r"D:\code\app\.git\config")));
+        assert!(!is_system(Path::new(r"C:\Windows\notepad.exe")));
+        assert!(!is_system(Path::new(r"C:\Users\me\Documents\a.txt")));
         // The folder's own name isn't "inside" itself.
-        assert!(!is_system(r"D:\code\node_modules"));
+        assert!(!is_system(Path::new(r"D:\code\node_modules")));
     }
 
     #[test]
@@ -429,7 +432,7 @@ mod tests {
         let row = folder_entry(r"C:\Users\me\Projects\");
         assert!(row.dir);
         assert_eq!(row.name, "Projects");
-        assert_eq!(row.path, r"C:\Users\me\Projects\");
+        assert_eq!(row.path, Path::new(r"C:\Users\me\Projects\"));
         // A drive is named as the path helper names it.
         assert_eq!(folder_entry(r"C:\").name, "C:");
         assert_eq!(folder_entry("").name, "");

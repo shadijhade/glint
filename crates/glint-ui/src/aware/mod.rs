@@ -20,8 +20,10 @@ use crate::kit::prelude::*;
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Kind, Probed, SumsWant, Want};
 use glint_model::entries::FileEntry;
+use glint_model::paths::into_text;
 use model::{Cache, Roots};
 use pulse::Pulses;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -159,8 +161,12 @@ fn left_unasked(selection: &[FileEntry], dropped: &[String], asked: &[FileEntry]
     selection
         .iter()
         .filter(|chosen| {
-            dropped.iter().any(|path| path.eq_ignore_ascii_case(&chosen.path))
-                && !asked.iter().any(|entry| entry.path.eq_ignore_ascii_case(&chosen.path))
+            dropped
+                .iter()
+                .any(|path| chosen.path.as_os_str().eq_ignore_ascii_case(path))
+                && !asked
+                    .iter()
+                    .any(|entry| entry.path.as_os_str().eq_ignore_ascii_case(&chosen.path))
         })
         .cloned()
         .collect()
@@ -230,7 +236,10 @@ impl Aware {
         [&self.quiet, &self.now].into_iter().flatten().any(|run| {
             !run.done.load(Ordering::SeqCst)
                 && !run.stop.load(Ordering::SeqCst)
-                && run.asked.iter().any(|(path, _)| path.eq_ignore_ascii_case(&entry.path))
+                && run
+                    .asked
+                    .iter()
+                    .any(|(path, _)| entry.path.as_os_str().eq_ignore_ascii_case(path))
         })
     }
 
@@ -340,7 +349,7 @@ impl Aware {
     }
 
     /// What the run on `lane`, if it is still going, was asked about `path`.
-    fn pending(&self, lane: Lane, path: &str) -> Want {
+    fn pending(&self, lane: Lane, path: &Path) -> Want {
         let run = match lane {
             Lane::Quiet => &self.quiet,
             Lane::Now => &self.now,
@@ -350,7 +359,7 @@ impl Aware {
             .map_or_else(Want::default, |run| {
                 run.asked
                     .iter()
-                    .filter(|(asked, _)| asked.eq_ignore_ascii_case(path))
+                    .filter(|(asked, _)| path.as_os_str().eq_ignore_ascii_case(asked))
                     .fold(Want::default(), |all, (_, want)| all.and(*want))
             })
     }
@@ -361,10 +370,11 @@ impl Aware {
         self.quiet.as_ref().is_some_and(|run| {
             !run.done.load(Ordering::SeqCst)
                 && !run.stop.load(Ordering::SeqCst)
-                && run
-                    .asked
-                    .iter()
-                    .all(|(path, _)| entries.iter().any(|entry| path.eq_ignore_ascii_case(&entry.path)))
+                && run.asked.iter().all(|(path, _)| {
+                    entries
+                        .iter()
+                        .any(|entry| entry.path.as_os_str().eq_ignore_ascii_case(path))
+                })
         })
     }
 
@@ -416,7 +426,11 @@ impl Aware {
         };
         let mut plan = Plan::default();
         for entry in entries.iter().take(MOST_TO_LOOK_AT) {
-            if !roots.fixed(&entry.path) {
+            // The engine is asked by the path as text, so an item whose path isn't Unicode isn't asked about.
+            let Some(path) = entry.path.to_str() else {
+                continue;
+            };
+            if !roots.fixed(path) {
                 continue;
             }
             let readable = !entry.dir && entry.size <= HASH_CAP;
@@ -442,7 +456,7 @@ impl Aware {
                 let overdue = keep(overdue, only);
                 if !overdue.is_empty() {
                     want = want.and(overdue);
-                    plan.taken.push((entry.path.as_str(), overdue));
+                    plan.taken.push((path, overdue));
                 }
             }
             let want = keep(want, only);
@@ -497,7 +511,8 @@ impl Aware {
         for (entry, want) in plan.asks.into_iter().chain(carried) {
             self.cache.asking(entry, want, now);
             asks.push(Ask {
-                path: entry.path.clone(),
+                // Only paths that are Unicode are planned, so the text is the whole path.
+                path: into_text(entry.path.clone()),
                 dir: entry.dir,
                 size: entry.size,
                 want,

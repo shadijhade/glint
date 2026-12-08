@@ -11,6 +11,7 @@ use glint_model::entries::DiffStatus;
 use gpui_kit::TestAppContext;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -56,8 +57,12 @@ fn items_are_only_here_newer_older_different_or_the_same() {
             "C:\\left\\bigger.txt",
             "C:\\left\\lonely.txt"
         ]
+        .map(Path::new)
     );
-    assert_eq!(c.sync_paths, ["C:\\left\\newer.txt", "C:\\left\\lonely.txt"]);
+    assert_eq!(
+        c.sync_paths,
+        ["C:\\left\\newer.txt", "C:\\left\\lonely.txt"].map(Path::new)
+    );
 }
 
 #[test]
@@ -186,7 +191,10 @@ fn ctrl_shift_m_opens_a_second_pane_and_marks_both_panes(cx: &mut TestAppContext
     assert_eq!(left.diffs["newer.txt"], DiffStatus::Newer);
     assert_eq!(left.diffs["تقرير.txt"], DiffStatus::Unique);
     assert_eq!(left.diffs.len(), 3, "the hidden item is left out: {:?}", left.diffs);
-    assert_eq!(left.sync_paths, ["C:\\left\\newer.txt", "C:\\left\\تقرير.txt"]);
+    assert_eq!(
+        left.sync_paths,
+        ["C:\\left\\newer.txt", "C:\\left\\تقرير.txt"].map(Path::new)
+    );
     // Every item is still in the rows.
     assert_eq!(names(&h, cx, 0).len(), 3);
 }
@@ -652,9 +660,12 @@ fn select_differences_selects_every_item_that_is_not_the_same_and_focuses_the_fi
     h.run(cx, |e, cx| e.select_differences(0, cx));
     h.read(cx, |e| {
         let tab = e.pane_tab(0).expect("left");
-        assert_eq!(tab.selection.to_vec(), ["C:\\left\\newer.txt", "C:\\left\\تقرير.txt"]);
-        assert_eq!(tab.selection.focus(), Some("C:\\left\\newer.txt"));
-        assert_eq!(tab.selection.anchor(), Some("C:\\left\\newer.txt"));
+        assert_eq!(
+            tab.selection.to_vec(),
+            ["C:\\left\\newer.txt", "C:\\left\\تقرير.txt"].map(Path::new)
+        );
+        assert_eq!(tab.selection.focus(), Some(Path::new("C:\\left\\newer.txt")));
+        assert_eq!(tab.selection.anchor(), Some(Path::new("C:\\left\\newer.txt")));
         assert!(e.pane_tab(1).expect("right").selection.is_empty(), "only that pane");
     });
 }

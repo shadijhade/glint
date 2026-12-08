@@ -340,12 +340,12 @@ fn the_menus_read_the_tags_the_rows_read(cx: &mut TestAppContext) {
     let facts = app(cx, &tags, &media);
     let list = entries(3);
     facts.update(cx, |f, cx| {
-        f.ask_tags_of(DIR, list.iter().take(2).map(|e| e.path.as_str()), cx);
+        f.ask_tags_of(DIR, list.iter().take(2).map(|e| e.path.to_str().unwrap()), cx);
     });
     fake::settle(cx, |_| tags.paths_read() == 2);
     fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0001.jpg", &["Red", "Blue"]));
     let mut data = crate::components::menus::MenuData::default();
-    cx.update(|cx| data.read_tags(cx, list.iter().map(|e| e.path.as_str())));
+    cx.update(|cx| data.read_tags(cx, list.iter().map(|e| e.path.to_str().unwrap())));
     assert_eq!(
         data.tags.get("c:\\x\\f0001.jpg"),
         Some(&vec!["Red".to_string(), "Blue".to_string()])
@@ -483,7 +483,7 @@ fn a_failed_or_short_answer_says_nothing_for_the_paths_it_lacks(cx: &mut TestApp
 /// Entries of a folder that are asked for (a long list), and four that never are.
 fn mixed(count: usize) -> (Vec<FileEntry>, Vec<String>) {
     let mut list = entries(count);
-    let asked: Vec<String> = list.iter().map(|e| e.path.clone()).collect();
+    let asked: Vec<String> = list.iter().map(|e| e.path.to_str().unwrap().to_owned()).collect();
     let mut inside = file("C:\\z.zip", "a.txt", 1, 0);
     inside.attrs |= attr::IN_ARCHIVE;
     let mut gone = file("C:\\x", "gone.txt", 1, 0);
@@ -621,7 +621,11 @@ fn ask_all_media_reads_every_photo_once_says_when_all_landed_and_reads_a_file_ag
     let media = fake::Media::with(vec![("C:\\x\\f0699.jpg", wide.clone())]);
     let facts = app(cx, &fake::Tags::with(&[]), &media);
     let mut list = photos_and_others(700);
-    let photos: Vec<String> = list.iter().take(700).map(|e| e.path.clone()).collect();
+    let photos: Vec<String> = list
+        .iter()
+        .take(700)
+        .map(|e| e.path.to_str().unwrap().to_owned())
+        .collect();
     let on_screen = Want {
         tags: false,
         media: Media::All,
@@ -640,7 +644,7 @@ fn ask_all_media_reads_every_photo_once_says_when_all_landed_and_reads_a_file_ag
     // What they say, by path; the photos that say nothing are left out.
     let said = facts.read_with(cx, |f, _| f.media_among(DIR, &list));
     assert_eq!(said.len(), 1);
-    assert_eq!(said.get("C:\\x\\f0699.jpg"), Some(&wide));
+    assert_eq!(said.get(Path::new("C:\\x\\f0699.jpg")), Some(&wide));
     // Every version is read: nothing more is read.
     let reads = media.calls().len();
     facts.update(cx, |f, cx| f.ask_all_media(DIR, &list, cx));
@@ -672,8 +676,8 @@ fn a_folder_read_whole_for_its_media_keeps_more_than_most_per_folder_reads(cx: &
     facts.update(cx, |f, cx| f.ask_all_media(DIR, &all, cx));
     fake::settle(cx, |cx| has_all_media(&facts, cx));
     let said = facts.read_with(cx, |f, _| f.media_among(DIR, &all));
-    assert_eq!(said.get(first).and_then(|f| f.width), Some(1));
-    assert_eq!(said.get(&last).and_then(|f| f.width), Some(2));
+    assert_eq!(said.get(Path::new(first)).and_then(|f| f.width), Some(1));
+    assert_eq!(said.get(Path::new(&last)).and_then(|f| f.width), Some(2));
 }
 
 fn in_index(name: &str, label: Option<&str>, tags: &[&str], comment: bool) -> glint_core::marks::MarkedIn {
@@ -812,7 +816,7 @@ fn measured_ten_thousand_marked_entries_from_the_index_and_from_the_files(cx: &m
             backend.indexed(items);
         }
         for e in &list {
-            backend.put(&e.path, marks.clone());
+            backend.put(e.path.to_str().unwrap(), marks.clone());
         }
         let dir = format!("dir:{name}");
         let facts = marks_app(cx, &backend);

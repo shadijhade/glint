@@ -7,7 +7,7 @@ use crate::fsx;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
-use glint_model::paths::join_path;
+use glint_model::paths::{into_text, join_path};
 use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
 use std::collections::HashMap;
 use std::io;
@@ -39,26 +39,21 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-fn to_model_entries(folder: &str, raw: Vec<fsx::Entry>) -> Vec<FileEntry> {
+fn to_model_entries(folder: &Path, raw: Vec<fsx::Entry>) -> Vec<FileEntry> {
     raw.into_iter()
         .map(|e| {
-            let name = glint_model::paths::into_text(e.name);
-            let full = e
-                .path
-                .map_or_else(|| join_path(folder, &name), glint_model::paths::into_text);
-            let mut item = with_details(
+            with_details(
                 RawEntry {
-                    name,
+                    name: e.name,
+                    path: e.path,
                     dir: e.dir,
                     size: e.size,
                     modified: e.modified,
                     attrs: e.attrs,
-                    ..RawEntry::default()
+                    origin: None,
                 },
                 folder,
-            );
-            item.path = full;
-            item
+            )
         })
         .collect()
 }
@@ -194,20 +189,20 @@ pub async fn inspect_moment(folder: PathBuf, moment: Moment) -> Result<Vec<TimeE
 ///
 /// When the moment has no shadow copy path or the folder can't be read there, or the journal can't be read.
 pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
-    let text = folder.to_string_lossy();
     let now_raw = fsx::read_dir(folder).unwrap_or_default();
-    let now_entries = to_model_entries(&text, now_raw);
+    let now_entries = to_model_entries(folder, now_raw);
 
     match moment.source {
         MomentSource::VssShadow => {
-            let shadow_path = moment.shadow_path.as_deref().ok_or(Error::NoShadowPath)?;
-            let then_raw = fsx::read_dir(Path::new(shadow_path)).map_err(Error::ReadShadow)?;
+            let shadow_path = Path::new(moment.shadow_path.as_deref().ok_or(Error::NoShadowPath)?);
+            let then_raw = fsx::read_dir(shadow_path).map_err(Error::ReadShadow)?;
             let then_entries = to_model_entries(shadow_path, then_raw);
             Ok(diff_entries(&then_entries, &now_entries, |entry| {
                 RestoreSource::ShadowPath(entry.path.clone())
             }))
         }
-        MomentSource::UsnActivity => inspect_usn_moment(&text, moment, &now_entries),
+        // The change journal is asked about the folder by its path as text.
+        MomentSource::UsnActivity => inspect_usn_moment(&into_text(folder), moment, &now_entries),
     }
 }
 
@@ -226,7 +221,7 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
     })?;
     let prefix = format!("{clean}\\").to_lowercase();
     let mut synthetic_then = now_entries.to_vec();
-    let mut usn_targets: HashMap<String, (Option<String>, String)> = HashMap::new();
+    let mut usn_targets: HashMap<String, (Option<PathBuf>, PathBuf)> = HashMap::new();
 
     for ev in ans.events {
         if day_bucket(ev.time) != day {
@@ -256,7 +251,7 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
         if !now_entries.iter().any(|n| n.name.eq_ignore_ascii_case(&name)) {
             synthetic_then.push(with_details(
                 RawEntry {
-                    name,
+                    name: name.into(),
                     dir: ev.dir,
                     size: 0,
                     modified: ev.time,
@@ -265,7 +260,7 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
                 folder,
             ));
         }
-        usn_targets.insert(key, (ev.now.or(ev.to), ev.path));
+        usn_targets.insert(key, (ev.now.or(ev.to).map(PathBuf::from), PathBuf::from(ev.path)));
     }
 
     Ok(diff_entries(&synthetic_then, now_entries, |entry| {
@@ -291,14 +286,18 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
 pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Result<String, Error> {
     let dest = join_path(&folder, &item.name);
     match item.restore {
-        RestoreSource::ShadowPath(from) => Ok(crate::versions::restore_version(window, from, dest, false).await?),
+        RestoreSource::ShadowPath(from) => {
+            // `restore_version` takes its paths as text.
+            let from = into_text(from);
+            Ok(crate::versions::restore_version(window, from, dest, false).await?)
+        }
         RestoreSource::UsnMoved { now_path, was_path } => {
             spawn_blocking(move || {
-                let Some(cur) = now_path.filter(|p| Path::new(p).exists()) else {
-                    let name = Path::new(&was_path).file_name().unwrap_or_default();
-                    return Err(Error::Gone(name.to_string_lossy().into_owned()));
+                let Some(cur) = now_path.filter(|p| p.exists()) else {
+                    let name = was_path.file_name().unwrap_or_default();
+                    return Err(Error::Gone(into_text(name)));
                 };
-                if Path::new(&cur).is_dir() {
+                if cur.is_dir() {
                     return Err(Error::MovedFolder);
                 }
                 let mut target = PathBuf::from(&dest);
@@ -306,7 +305,8 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
                     target = crate::queue::free_name(&target);
                 }
                 std::fs::copy(&cur, &target).map_err(Error::Copy)?;
-                Ok(target.to_string_lossy().into_owned())
+                // The copy's path goes back as text, as `restore_version`'s does.
+                Ok(into_text(target))
             })
             .await?
         }
@@ -319,13 +319,13 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
 /// # Errors
 ///
 /// When `item` isn't a file, or the copy can't be made.
-pub async fn stage_item(item: TimeEntry) -> Result<String, Error> {
+pub async fn stage_item(item: TimeEntry) -> Result<PathBuf, Error> {
     if item.dir {
         return Err(Error::NotAFile);
     }
     match item.restore {
-        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path.into()).await?),
-        RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| Path::new(p).is_file()).ok_or(Error::NotOnDisk),
+        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path).await?.into()),
+        RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| p.is_file()).ok_or(Error::NotOnDisk),
     }
 }
 
@@ -361,7 +361,7 @@ mod tests {
         assert_eq!(of("deleted_later.txt").delta, EntryDelta::Deleted);
         assert_eq!(
             of("deleted_later.txt").restore,
-            RestoreSource::ShadowPath(join_path(&then, "deleted_later.txt"))
+            RestoreSource::ShadowPath(join_path(&then, "deleted_later.txt").into())
         );
         assert!(matches!(of("notes.txt").delta, EntryDelta::Modified { .. }));
 

@@ -10,6 +10,7 @@ use crate::testing;
 use glint_model::entries::attr;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
+use std::path::PathBuf;
 
 struct Env {
     view: Entity<PlayerView>,
@@ -128,7 +129,7 @@ fn a_video_opens_in_the_engine_and_shows_its_length_time_and_picture(cx: &mut Te
     let mut env = open(cx, "clip.mp4", Kind::Video);
     assert_eq!(
         *env.opening.opened.borrow(),
-        [("C:\\media\\clip.mp4".to_string(), Kind::Video)]
+        [(PathBuf::from("C:\\media\\clip.mp4"), Kind::Video)]
     );
     assert!(env.has("Video: clip.mp4"));
     env.say([Event::Loaded(fake::film(65., 1920, 1080))]);
@@ -406,11 +407,11 @@ fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {
     let mut archived = entry("inside.mp3", 1000);
     archived.attrs |= attr::IN_ARCHIVE;
     let mut env = open_entry(cx, archived, Kind::Audio, |answers| {
-        *answers.extracted.borrow_mut() = Some(Ok("C:\\tmp\\inside.mp3".to_string()));
+        *answers.extracted.borrow_mut() = Some(Ok("C:\\tmp\\inside.mp3".into()));
         *answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
     });
     // It is the copy that plays.
-    assert_eq!(env.opening.opened.borrow()[0].0, "C:\\tmp\\inside.mp3");
+    assert_eq!(env.opening.opened.borrow()[0].0, Path::new("C:\\tmp\\inside.mp3"));
     env.say([Event::Loaded(fake::song(5.))]);
     assert!(env.read(|v| v.waveform().is_none()));
 }
@@ -449,7 +450,7 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     env.settle();
     let opened = env.opening.opened.borrow().clone();
     assert_eq!(opened.len(), 2);
-    assert_eq!(opened[1], ("C:\\copies\\old.mp4".to_string(), Kind::Video));
+    assert_eq!(opened[1], (PathBuf::from("C:\\copies\\old.mp4"), Kind::Video));
     assert!(env.read(|v| v.cant_play().is_none()));
     // The copy failing too is the end of it.
     env.say([Event::Failed("still no".into())]);

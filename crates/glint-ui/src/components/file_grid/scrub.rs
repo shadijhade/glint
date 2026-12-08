@@ -10,6 +10,7 @@ use crate::components::preview::player::Scrub;
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archived, is_locked};
 use glint_model::file_types::is_video_entry;
+use std::path::{Path, PathBuf};
 
 /// Whether a tile gets a scrub overlay: a video that is on the disk and readable, not one in an archive or an
 /// export.
@@ -20,26 +21,25 @@ pub(super) fn scrubbable(entry: &FileEntry) -> bool {
 /// The one overlay, for the tile the pointer is on.
 #[derive(Default)]
 pub(super) struct ScrubSlot {
-    current: Option<(String, Entity<Scrub>)>,
+    current: Option<(PathBuf, Entity<Scrub>)>,
 }
 
 impl ScrubSlot {
     /// The pointer came onto the tile of the video at `path`, whose thumbnail is `thumb` logical pixels across on
     /// a screen of `scale`: an overlay is made for it (the one for another tile is dropped). Whether the grid needs
     /// drawing again is for the caller to say.
-    pub fn enter(&mut self, path: &str, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
+    pub fn enter(&mut self, path: &Path, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
         if self.current.as_ref().is_some_and(|(p, _)| p == path) {
             return;
         }
         let width = Scrub::width_for(thumb, scale);
-        let owned = path.to_string();
-        let entity = cx.new(|cx| Scrub::new(owned.clone(), width, cx));
-        self.current = Some((owned, entity));
+        let entity = cx.new(|cx| Scrub::new(path.to_path_buf(), width, cx));
+        self.current = Some((path.to_path_buf(), entity));
     }
 
     /// The pointer left the tile of `path`: its overlay is dropped (not another tile's, which may have been entered
     /// already). Whether anything changed.
-    pub fn leave(&mut self, path: &str) -> bool {
+    pub fn leave(&mut self, path: &Path) -> bool {
         if self.current.as_ref().is_some_and(|(p, _)| p == path) {
             self.current = None;
             return true;
@@ -54,12 +54,12 @@ impl ScrubSlot {
 
     /// The path the overlay is over.
     #[cfg(test)]
-    pub fn path(&self) -> Option<&str> {
-        self.current.as_ref().map(|(p, _)| p.as_str())
+    pub fn path(&self) -> Option<&Path> {
+        self.current.as_ref().map(|(p, _)| p.as_path())
     }
 
     /// The overlay and the path it is over, for a frame.
-    pub fn current(&self) -> Option<(String, Entity<Scrub>)> {
+    pub fn current(&self) -> Option<(PathBuf, Entity<Scrub>)> {
         self.current.clone()
     }
 }

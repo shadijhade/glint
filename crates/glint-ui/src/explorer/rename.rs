@@ -10,9 +10,10 @@ use super::ops_types::{Failing, FileOp, OpNotice};
 use super::tab::Selection;
 use super::types::{ExplorerEvent, TabId};
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
-use glint_model::paths::{join_path, parent_path};
+use glint_model::paths::into_text;
 use glint_model::text::trim;
 use gpui_kit::{Context, Task};
+use std::path::{Path, PathBuf};
 
 /// The characters no Windows file name can contain.
 pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -36,17 +37,17 @@ enum AfterRename {
     /// Nothing: Enter closed the box.
     Nothing,
     /// A Tab rename: the box opens on the next item (`Some`), or closes (`None`).
-    Step(Option<String>),
+    Step(Option<PathBuf>),
 }
 
 impl Explorer {
     /// Puts `path` in the rename box, and makes it the whole selection, the focus and the anchor.
-    fn start_renaming(&mut self, tab: TabId, path: &str, cx: &mut Context<Self>) {
+    fn start_renaming(&mut self, tab: TabId, path: &Path, cx: &mut Context<Self>) {
         self.update_tab(tab, |t| {
-            t.renaming = Some(path.to_string());
+            t.renaming = Some(path.to_path_buf());
             t.selection = Selection::of([path]);
-            t.selection.anchor = Some(path.to_string());
-            t.selection.focus = Some(path.to_string());
+            t.selection.anchor = Some(path.to_path_buf());
+            t.selection.focus = Some(path.to_path_buf());
         });
         cx.emit(ExplorerEvent::SelectionChanged(tab));
         self.tab_changed(tab, cx);
@@ -63,7 +64,7 @@ impl Explorer {
     /// and selects only it. Several items selected and no `path` given open the batch rename instead
     /// ([`ExplorerEvent::BatchRename`]). Archives, remote connections, closed folders and the Recycle Bin say they
     /// can't be changed.
-    pub fn begin_rename(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
+    pub fn begin_rename(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
             return;
@@ -81,12 +82,12 @@ impl Explorer {
             return;
         }
         if path.is_none() {
-            // The items chosen are those of the selection that the list shows.
+            // The items chosen are those of the selection that the list shows. The batch rename takes them as text.
             let chosen = tab
                 .selection
                 .iter()
                 .filter(|p| tab.rows.position_of(p).is_some())
-                .map(str::to_string)
+                .map(into_text)
                 .collect::<Vec<_>>();
             if chosen.len() > 1 {
                 cx.emit(ExplorerEvent::BatchRename(chosen));
@@ -94,9 +95,9 @@ impl Explorer {
             }
         }
         let target = path
-            .map(str::to_string)
+            .map(Path::to_path_buf)
             .or_else(|| tab.selection.focus.clone())
-            .or_else(|| tab.selection.iter().next().map(str::to_string));
+            .or_else(|| tab.selection.iter().next().map(Path::to_path_buf));
         if let Some(target) = target {
             self.start_renaming(id, &target, cx);
         }
@@ -190,7 +191,7 @@ impl Explorer {
 
     /// Opens the box on `next` (when it is still shown), or closes it, once a Tab rename is over. Escape pressed
     /// meanwhile ([`Explorer::cancel_rename_in`]) has called it off: the box stays closed then.
-    fn finish_step(&mut self, tab: TabId, next: Option<String>, cx: &mut Context<Self>) {
+    fn finish_step(&mut self, tab: TabId, next: Option<PathBuf>, cx: &mut Context<Self>) {
         let Some(t) = self.tabs.get(&tab) else { return };
         if !t.rename_busy {
             return;
@@ -210,7 +211,7 @@ impl Explorer {
     fn rename_to(
         &mut self,
         tab: TabId,
-        renaming: &str,
+        renaming: &Path,
         name: &str,
         then: AfterRename,
         cx: &mut Context<Self>,
@@ -220,7 +221,10 @@ impl Explorer {
                 Some(find) => &find.entries,
                 None => t.entries(),
             };
-            entries.iter().find(|e| e.path == renaming).cloned()
+            entries
+                .iter()
+                .find(|e| e.path.as_os_str() == renaming.as_os_str())
+                .cloned()
         });
         let Some(entry) = entry else {
             if matches!(then, AfterRename::Step(_)) {
@@ -269,8 +273,9 @@ impl Explorer {
             }
         };
         cx.spawn(async move |this, cx| {
+            // File operations take paths as text.
             let op = FileOp::Rename {
-                path: entry.path.clone(),
+                path: into_text(entry.path.clone()),
                 name: trimmed.clone(),
             };
             let failed = |this: &gpui_kit::WeakEntity<Self>, cx: &mut gpui_kit::AsyncApp| {
@@ -294,7 +299,7 @@ impl Explorer {
                     failed(&this, cx)
                 }
                 Ok(true) => {
-                    let renamed = join_path(&parent_path(&entry.path), &trimmed);
+                    let renamed = entry.path.with_file_name(&trimmed);
                     let shown = this
                         .update(cx, |this, cx| this.show_renamed(tab, &entry, &trimmed, &renamed, cx))
                         .ok()
@@ -317,30 +322,31 @@ impl Explorer {
         tab: TabId,
         entry: &FileEntry,
         name: &str,
-        renamed: &str,
+        renamed: &Path,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
         let t = self.tabs.get(&tab)?;
         let Some(find) = &t.find else {
             let path = t.path.clone();
-            return Some(self.show_in(tab, &path, Some(vec![renamed.to_string()]), cx));
+            return Some(self.show_in(tab, &path, Some(vec![renamed.to_path_buf()]), cx));
         };
         let entries: Vec<FileEntry> = find
             .entries
             .iter()
             .map(|e| {
-                if e.path == entry.path {
+                if e.path.as_os_str() == entry.path.as_os_str() {
+                    // The path is given, so no folder is joined to the name.
                     with_details(
                         RawEntry {
-                            name: name.to_string(),
-                            path: Some(renamed.to_string()),
+                            name: name.into(),
+                            path: Some(renamed.to_path_buf()),
                             dir: e.dir,
                             size: e.size,
                             modified: e.modified,
                             attrs: e.attrs,
                             origin: e.origin.clone(),
                         },
-                        &parent_path(renamed),
+                        "",
                     )
                 } else {
                     e.clone()

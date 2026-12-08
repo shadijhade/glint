@@ -11,10 +11,11 @@ use super::types::*;
 use crate::core_bridge::CallError;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
-use glint_model::paths::{RECYCLE_BIN, parent_path, same_path};
+use glint_model::paths::{RECYCLE_BIN, into_text, parent_path, same_path};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -824,7 +825,7 @@ fn entry_of(state: &State, path: &str) -> Option<FileEntry> {
         .get(&key(&parent))?
         .entries
         .iter()
-        .find(|e| same_path(&e.path, path))
+        .find(|e| same_path(&e.path.to_string_lossy(), path))
         .cloned()
 }
 
@@ -839,7 +840,7 @@ fn taken(state: &State, folder: &str, name: &str) -> bool {
 fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) -> String {
     let made = with_details(
         RawEntry {
-            name: name.to_string(),
+            name: name.into(),
             dir: source.dir,
             size: source.size,
             modified: source.modified,
@@ -848,7 +849,7 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
         },
         folder,
     );
-    let path = made.path.clone();
+    let path = into_text(made.path.clone());
     let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
     target.entries.push(made);
     target.entries = sorted(std::mem::take(&mut target.entries));
@@ -856,7 +857,7 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
     if source.dir {
         let children = state
             .folders
-            .get(&key(&source.path))
+            .get(&key(&source.path.to_string_lossy()))
             .map(|f| f.entries.clone())
             .unwrap_or_default();
         state.folders.insert(key(&path), empty_folder());
@@ -871,7 +872,7 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
 fn remove_tree(state: &mut State, path: &str) {
     let parent = parent_path(path);
     if let Some(folder) = state.folders.get_mut(&key(&parent)) {
-        folder.entries.retain(|e| !same_path(&e.path, path));
+        folder.entries.retain(|e| !same_path(&e.path.to_string_lossy(), path));
         folder.stamp += 1.0;
     }
     let below = format!("{}\\", key(path));
@@ -905,7 +906,7 @@ fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Resu
         .ok_or("Couldn't find a free name")?;
     let made = with_details(
         RawEntry {
-            name: free,
+            name: free.into(),
             dir,
             attrs: if dir { attr::DIRECTORY } else { 0 },
             modified: 100,
@@ -913,7 +914,7 @@ fn make_numbered(state: &mut State, folder: &str, name: &str, dir: bool) -> Resu
         },
         folder,
     );
-    let path = made.path.clone();
+    let path = into_text(made.path.clone());
     let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
     target.entries.push(made);
     target.entries = sorted(std::mem::take(&mut target.entries));
@@ -1007,13 +1008,13 @@ fn delete(state: &mut State, paths: &[String], permanent: bool) -> Result<Vec<It
         remove_tree(state, from);
         let listed = with_details(
             RawEntry {
-                name: entry.name.clone(),
-                path: Some(stored.clone()),
+                name: entry.name.clone().into(),
+                path: Some(stored.clone().into()),
                 dir: entry.dir,
                 size: entry.size,
                 modified: 500,
                 attrs: attr::RECYCLED | if entry.dir { attr::DIRECTORY } else { 0 },
-                origin: Some(parent_path(from)),
+                origin: Some(parent_path(from).into()),
             },
             BIN_STORE,
         );
@@ -1079,7 +1080,8 @@ fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<
         if placing == Placing::Restore {
             remove_tree(state, &item.path);
             let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-            bin.entries.retain(|e| !same_path(&e.path, &item.path));
+            bin.entries
+                .retain(|e| !same_path(&e.path.to_string_lossy(), &item.path));
             bin.stamp += 1.0;
         } else if placing == Placing::Move {
             remove_tree(state, &item.path);
@@ -1098,7 +1100,7 @@ fn purge(state: &mut State, paths: &[String]) -> Vec<ItemResult> {
     for from in paths {
         remove_tree(state, from);
         let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
-        bin.entries.retain(|e| !same_path(&e.path, from));
+        bin.entries.retain(|e| !same_path(&e.path.to_string_lossy(), from));
         bin.stamp += 1.0;
         items.push(ItemResult {
             from: from.clone(),
@@ -1145,7 +1147,13 @@ fn tree_size(state: &State, folder: &str) -> u64 {
     found
         .entries
         .iter()
-        .map(|e| if e.dir { tree_size(state, &e.path) } else { e.size })
+        .map(|e| {
+            if e.dir {
+                tree_size(state, &e.path.to_string_lossy())
+            } else {
+                e.size
+            }
+        })
         .sum()
 }
 
@@ -1539,11 +1547,11 @@ impl Source for FakeDisk {
             let mut made = Vec::new();
             for (name, size) in files {
                 let made_path = make_numbered(&mut state, &folder, &name, false)?;
-                if let Some(entry) = state
-                    .folders
-                    .get_mut(&key(&folder))
-                    .and_then(|f| f.entries.iter_mut().find(|e| same_path(&e.path, &made_path)))
-                {
+                if let Some(entry) = state.folders.get_mut(&key(&folder)).and_then(|f| {
+                    f.entries
+                        .iter_mut()
+                        .find(|e| same_path(&e.path.to_string_lossy(), &made_path))
+                }) {
                     entry.size = size;
                 }
                 made.push(made_path);
@@ -1654,11 +1662,14 @@ impl Source for FakeDisk {
         })
     }
 
-    fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>> {
+    fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
-            paths.into_iter().filter(|p| entry_of(&state, p).is_none()).collect()
+            paths
+                .into_iter()
+                .filter(|p| entry_of(&state, &p.to_string_lossy()).is_none())
+                .collect()
         })
     }
 
@@ -1740,8 +1751,8 @@ impl Source for FakeDisk {
                     entry_of(&state, path).unwrap_or_else(|| {
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
-                                name: glint_model::paths::base_name(path).to_string(),
-                                path: Some(path.clone()),
+                                name: glint_model::paths::base_name(path).into(),
+                                path: Some(path.into()),
                                 ..Default::default()
                             },
                             "",
@@ -1844,7 +1855,7 @@ impl Source for FakeDisk {
                     f.entries
                         .iter()
                         .filter(|e| e.dir)
-                        .map(|e| (e.name.clone(), tree_size(&state, &e.path)))
+                        .map(|e| (e.name.clone(), tree_size(&state, &e.path.to_string_lossy())))
                         .collect()
                 })
                 .unwrap_or_default();
@@ -1907,7 +1918,7 @@ fn walk(state: &State, call: &FindCall) -> Vec<Found> {
             }
         }
     }
-    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found.sort_by(|a, b| a.path.as_os_str().cmp(b.path.as_os_str()));
     let limited = call.options.max_results.is_some_and(|max| found.len() > max);
     if let Some(max) = call.options.max_results {
         found.truncate(max);
@@ -1996,7 +2007,7 @@ pub trait ExplorerRig {
                 .map(|t| {
                     t.selection
                         .iter()
-                        .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
+                        .map(|p| into_text(p.file_name().unwrap_or(p.as_os_str())))
                         .collect()
                 })
                 .unwrap_or_default()

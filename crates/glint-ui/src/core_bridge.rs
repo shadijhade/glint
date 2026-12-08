@@ -414,14 +414,14 @@ pub fn stream<T: Send + 'static>() -> (host::ipc::Channel<T>, async_channel::Rec
 pub fn file_entry(
     entry: glint_core::fsx::Entry,
     folder: &str,
-    origin: Option<String>,
+    origin: Option<std::path::PathBuf>,
 ) -> glint_model::entries::FileEntry {
     use glint_model::entries::{RawEntry, attr, with_details};
     let attrs = entry.attrs | if entry.dir { attr::DIRECTORY } else { 0 };
     with_details(
         RawEntry {
-            name: glint_model::paths::into_text(entry.name),
-            path: entry.path.map(glint_model::paths::into_text),
+            name: entry.name,
+            path: entry.path,
             dir: attrs & attr::DIRECTORY != 0,
             size: entry.size,
             modified: entry.modified,

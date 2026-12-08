@@ -5,6 +5,7 @@ use crate::explorer::{Selection, TabId};
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -69,7 +70,7 @@ const EASED_FOR: Duration = Duration::from_millis(170);
 pub(crate) struct Eased {
     seen: Selection,
     tab: Option<TabId>,
-    fresh: Arc<HashSet<String>>,
+    fresh: Arc<HashSet<PathBuf>>,
     since: Option<Instant>,
     /// Counts the changes, so each one's animations are new ones.
     turn: usize,
@@ -83,7 +84,7 @@ impl Eased {
         tab: TabId,
         selection: &Selection,
         cx: &mut Context<V>,
-    ) -> (Arc<HashSet<String>>, usize) {
+    ) -> (Arc<HashSet<PathBuf>>, usize) {
         let now = cx.background_executor().now();
         if self.tab == Some(tab) && self.seen.same_paths(selection) {
             // Eased in: the rows' own fill is the same colour, the overlay can go.
@@ -97,11 +98,11 @@ impl Eased {
             return (self.fresh.clone(), self.turn);
         }
         let same_tab = self.tab == Some(tab);
-        let fresh: HashSet<String> = if same_tab && !cx.reduce_motion() && selection.len() <= MOST_EASED {
+        let fresh: HashSet<PathBuf> = if same_tab && !cx.reduce_motion() && selection.len() <= MOST_EASED {
             selection
                 .iter()
                 .filter(|path| !self.seen.contains(path))
-                .map(str::to_string)
+                .map(Path::to_path_buf)
                 .collect()
         } else {
             HashSet::new()

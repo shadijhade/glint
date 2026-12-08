@@ -278,7 +278,7 @@ fn file_entries(listed: Vec<crate::fsx::Entry>, dir: &str) -> Vec<glint_model::e
         .into_iter()
         .map(|e| {
             let raw = RawEntry {
-                name: glint_model::paths::into_text(e.name),
+                name: e.name,
                 dir: e.dir,
                 size: e.size,
                 modified: e.modified,

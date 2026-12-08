@@ -8,6 +8,7 @@ use super::{FileList, FileListEvent};
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
 use crate::{actions, t};
+use std::path::{Path, PathBuf};
 
 actions!(
     glint_rename,
@@ -60,7 +61,7 @@ pub fn selection_end(name: &str, dir: bool) -> usize {
 /// The rename box of the row being renamed.
 pub struct RenameBox {
     /// The item being renamed.
-    pub path: String,
+    pub path: PathBuf,
     /// What is typed.
     pub state: Entity<InputState>,
     /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
@@ -72,7 +73,7 @@ impl FileList {
     /// Opens the rename box on the row of `path`, with its name typed in and selected.
     pub(super) fn start_rename(
         &mut self,
-        path: &str,
+        path: &Path,
         name: &str,
         dir: bool,
         window: &mut Window,
@@ -86,7 +87,7 @@ impl FileList {
             _ => {}
         });
         self.rename = Some(RenameBox {
-            path: path.to_string(),
+            path: path.to_path_buf(),
             state: state.clone(),
             done: false,
             _subscription: subscription,

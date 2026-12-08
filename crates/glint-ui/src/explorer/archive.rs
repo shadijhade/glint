@@ -22,7 +22,7 @@ use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, Notice, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archived, is_closed};
-use glint_model::paths::{base_name, parent_path, same_path};
+use glint_model::paths::{base_name, into_text, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
@@ -253,7 +253,8 @@ async fn extracting(
 
 impl Explorer {
     /// The entries of the paths in the tab, in the order of `paths` (`None` for one the tab doesn't list): its
-    /// listing's and a search's results.
+    /// listing's and a search's results. The paths are text, so an entry whose path isn't valid Unicode is never
+    /// found.
     fn entries_for(&self, tab: TabId, paths: &[String]) -> Vec<Option<FileEntry>> {
         let mut found: Vec<Option<FileEntry>> = vec![None; paths.len()];
         let Some(t) = self.tabs.get(&tab) else {
@@ -266,7 +267,7 @@ impl Explorer {
         let listed = t.listing.iter().flat_map(|l| l.entries.iter());
         let searched = t.find.iter().flat_map(|f| f.entries.iter());
         for entry in listed.chain(searched) {
-            if let Some(at) = wanted.get(&entry.path.to_lowercase()) {
+            if let Some(at) = entry.path.to_str().and_then(|path| wanted.get(&path.to_lowercase())) {
                 for &i in at {
                     if let Some(slot) = found.get_mut(i) {
                         slot.get_or_insert_with(|| entry.clone());
@@ -359,7 +360,7 @@ impl Explorer {
                         .get(&tab)
                         .is_some_and(|t| t.find.is_none() && same_path(&t.path, &folder));
                     if shown {
-                        Some(this.show_in(tab, &folder, Some(vec![zip.clone()]), cx))
+                        Some(this.show_in(tab, &folder, Some(vec![zip.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed {
                             what: subject,
@@ -417,7 +418,7 @@ impl Explorer {
                         .filter(|t| t.find.is_none() && same_path(&t.path, &parent_path(&path)))
                         .map(|t| t.path.clone());
                     if let Some(folder) = here {
-                        Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone()]), cx))
+                        Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
                             archive: path.clone(),
@@ -552,7 +553,8 @@ impl Explorer {
     /// opened the way `how` says.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived_with(entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
-        let path = entry.path.clone();
+        // A path inside an archive is text.
+        let path = into_text(entry.path.clone());
         let name = entry.name.clone();
         cx.spawn(async move |this, cx| {
             let from = path.clone();

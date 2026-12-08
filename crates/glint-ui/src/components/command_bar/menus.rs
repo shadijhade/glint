@@ -21,7 +21,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::entries::FileEntry;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
 
 /// The first key bound to `action`, as menus word it ("Ctrl+Shift+N"; Delete is "Del"), from `actions::BINDINGS`.
@@ -447,9 +447,10 @@ fn without_empty_headings(nodes: &[Node]) -> Vec<Node> {
 /// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
 /// selection in row order; `sizing` says folder sizes are being measured.
 pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
-    let paths: Vec<String> = selected.iter().map(|e| e.path.clone()).collect();
+    // The menus' events carry paths as text.
+    let paths: Vec<String> = selected.iter().map(|e| into_text(e.path.clone())).collect();
     let file = match selected {
-        [one] if !one.dir => Some(one.path.clone()),
+        [one] if !one.dir => Some(into_text(one.path.clone())),
         _ => None,
     };
     let (in_folder, read_only) = (f.folder.in_folder, f.access.read_only);

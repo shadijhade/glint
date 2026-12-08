@@ -9,6 +9,7 @@ use crate::testing;
 use glint_model::time_machine::EntryDelta;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -31,7 +32,7 @@ fn entry_of(m: &Moment, name: &str, delta: EntryDelta) -> TimeEntry {
         size: 10,
         modified: m.timestamp_ms,
         delta,
-        restore: RestoreSource::ShadowPath(format!("shadow\\{}\\{name}", m.id)),
+        restore: RestoreSource::ShadowPath(format!("shadow\\{}\\{name}", m.id).into()),
     }
 }
 
@@ -103,7 +104,7 @@ impl Fake {
                     .clone()
                     .unwrap_or_else(|| format!("C:\\Temp\\staged-{}", item.name));
                 staged.lock().unwrap().push(staged_path.clone());
-                Box::pin(async move { Ok(staged_path) })
+                Box::pin(async move { Ok(PathBuf::from(staged_path)) })
             }),
         }
     }

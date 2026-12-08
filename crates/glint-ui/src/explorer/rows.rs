@@ -17,6 +17,7 @@ use glint_model::entries::{
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
@@ -48,7 +49,7 @@ impl PartialEq for RowSizes {
 /// compare walks nothing.
 #[derive(Clone, Debug)]
 pub struct RowFileMarks {
-    pub marks: Arc<std::collections::HashMap<String, glint_model::marks::Marks>>,
+    pub marks: Arc<std::collections::HashMap<PathBuf, glint_model::marks::Marks>>,
     pub labels: Arc<[glint_model::marks::Label]>,
 }
 
@@ -62,7 +63,7 @@ impl PartialEq for RowFileMarks {
 /// isn't in it), which a sort by date taken, dimensions, duration, artist or album reads. Equal when it is the very
 /// same map, so a spec compare walks nothing.
 #[derive(Clone)]
-pub struct RowFileMedia(pub Arc<HashMap<String, MediaFacts>>);
+pub struct RowFileMedia(pub Arc<HashMap<PathBuf, MediaFacts>>);
 
 impl PartialEq for RowFileMedia {
     fn eq(&self, other: &Self) -> bool {
@@ -77,7 +78,8 @@ impl std::fmt::Debug for RowFileMedia {
 }
 
 /// What a search found inside files (`inside.rs`), for the rows: which files were found by their contents alone,
-/// and every file's matching lines. Equal when it is the very same findings, so a spec compare walks nothing.
+/// and every file's matching lines. Equal when it is the very same findings, so a spec compare walks nothing. The
+/// search names files by their paths as text, so an entry whose path isn't valid Unicode is never among them.
 #[derive(Clone, Debug)]
 pub struct RowInside {
     pub only: Arc<HashSet<String>>,
@@ -87,6 +89,31 @@ pub struct RowInside {
     /// The rows show the lines and the two parts' headers (the list does; the grid and the columns view show the
     /// files alone).
     pub lines: bool,
+}
+
+impl RowInside {
+    /// Whether the search found `entry` by what is in it and not by its name.
+    fn found_inside(&self, entry: &FileEntry) -> bool {
+        entry.path.to_str().is_some_and(|path| self.only.contains(path))
+    }
+
+    /// Whether the search found `entry` by a comment or a tag.
+    fn found_by_comment(&self, entry: &FileEntry) -> bool {
+        entry
+            .path
+            .to_str()
+            .is_some_and(|path| self.only.contains(&super::in_comments::key(path)))
+    }
+
+    /// The lines of `entry` that matched.
+    fn hits_in(&self, entry: &FileEntry) -> Option<&Arc<[Hit]>> {
+        self.hits.get(entry.path.to_str()?)
+    }
+
+    /// Whether every matching line of `entry` is shown.
+    fn shows_every_hit(&self, entry: &FileEntry) -> bool {
+        entry.path.to_str().is_some_and(|path| self.expanded.contains(path))
+    }
 }
 
 impl PartialEq for RowInside {
@@ -286,9 +313,10 @@ impl Rows {
         }
     }
 
-    /// The lines of the file at `path` that matched the search, when the rows show them.
-    pub fn hits_of(&self, path: &str) -> Option<&Arc<[Hit]>> {
-        self.inside.as_ref()?.get(path)
+    /// The lines of the file at `path` that matched the search, when the rows show them. The search names files by
+    /// their paths as text, so a path that isn't valid Unicode has none.
+    pub fn hits_of(&self, path: &Path) -> Option<&Arc<[Hit]>> {
+        self.inside.as_ref()?.get(path.to_str()?)
     }
 
     /// The file a line under a row belongs to, and the line of it that matched (the first one not shown, for a
@@ -326,29 +354,36 @@ impl Rows {
         (0..self.len()).filter_map(|i| self.get(i))
     }
 
-    /// The index of the row with this path (`findIndex`), compared exactly. The row found last and the two beside it
-    /// are tried first (a tab's rows never hold a path twice), then every row.
-    pub fn position_of(&self, path: &str) -> Option<usize> {
+    /// The index of the row with this path (`findIndex`), compared exactly, unit by unit. The row found last and the
+    /// two beside it are tried first (a tab's rows never hold a path twice), then every row.
+    pub fn position_of(&self, path: &Path) -> Option<usize> {
+        let path = path.as_os_str();
         let last = self.found.0.load(AtomicOrdering::Relaxed);
         let near = [last, last.wrapping_add(1), last.wrapping_sub(1)]
             .into_iter()
-            .find(|&at| self.get(at).is_some_and(|e| e.path == path));
-        let at = near.or_else(|| self.iter().position(|e| e.path == path))?;
+            .find(|&at| self.get(at).is_some_and(|e| e.path.as_os_str() == path));
+        let at = near.or_else(|| self.iter().position(|e| e.path.as_os_str() == path))?;
         self.found.0.store(at, AtomicOrdering::Relaxed);
         Some(at)
     }
 
     /// The index of the row at this location: [`Rows::position_of`], and when the path isn't spelled as the row's is
     /// (another case, a closing separator), the row that is the same place. That second look reads every row, so
-    /// it is not made in a listing too long for it to go unnoticed.
-    pub fn row_of(&self, path: &str) -> Option<usize> {
+    /// it is not made in a listing too long for it to go unnoticed. It compares text, so a path that isn't valid
+    /// Unicode is found only as the row spells it.
+    pub fn row_of(&self, path: &Path) -> Option<usize> {
         /// The most rows read one by one for a path spelled another way.
         const MOST_COMPARED: usize = 5_000;
         self.position_of(path).or_else(|| {
+            let path = path.to_str()?;
             (self.len() <= MOST_COMPARED)
                 .then(|| {
-                    self.iter()
-                        .position(|entry| glint_model::paths::same_path(&entry.path, path))
+                    self.iter().position(|entry| {
+                        entry
+                            .path
+                            .to_str()
+                            .is_some_and(|own| glint_model::paths::same_path(own, path))
+                    })
                 })
                 .flatten()
         })
@@ -430,7 +465,7 @@ pub fn reads_media(sort: Sort) -> bool {
 }
 
 /// An entry's marks out of the map handed in (by its path); one not in it has none known.
-fn marks_reader(map: &std::collections::HashMap<String, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
+fn marks_reader(map: &std::collections::HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |entry| map.get(&entry.path))
 }
 
@@ -596,10 +631,7 @@ fn kept_positions(
         }
         // The box's words are looked for in names here; a file found by what is in it needn't be named so
         // (the search's filters were applied to it when it was found).
-        let by_contents = spec
-            .inside
-            .as_ref()
-            .is_some_and(|inside| inside.only.contains(&entry.path));
+        let by_contents = spec.inside.as_ref().is_some_and(|inside| inside.found_inside(entry));
         if !by_contents && test.is_some_and(|test| !test(entry)) {
             continue;
         }
@@ -762,9 +794,8 @@ fn place_rows(rows: &Rows, inside: &RowInside) -> Placement {
             (Vec::new(), Vec::new(), Vec::new());
         for i in 0..count {
             let entry = rows.get(i);
-            let by_contents = entry.is_some_and(|entry| inside.only.contains(&entry.path));
-            let by_comment =
-                by_contents && entry.is_some_and(|entry| inside.only.contains(&super::in_comments::key(&entry.path)));
+            let by_contents = entry.is_some_and(|entry| inside.found_inside(entry));
+            let by_comment = by_contents && entry.is_some_and(|entry| inside.found_by_comment(entry));
             if by_comment {
                 commented.push(index_of(i));
             } else if by_contents {
@@ -817,12 +848,9 @@ fn place_rows(rows: &Rows, inside: &RowInside) -> Placement {
 fn push_hit_lines(placed: &Rows, row: usize, inside: &RowInside, lines: &mut Vec<i32>, hit_lines: &mut Vec<HitLine>) {
     let hits = placed
         .get(row)
-        .and_then(|entry| inside.hits.get(&entry.path))
+        .and_then(|entry| inside.hits_in(entry))
         .map_or(0, |hits| hits.len());
-    let shown = if placed
-        .get(row)
-        .is_some_and(|entry| inside.expanded.contains(&entry.path))
-    {
+    let shown = if placed.get(row).is_some_and(|entry| inside.shows_every_hit(entry)) {
         hits
     } else {
         hits.min(HITS_SHOWN)

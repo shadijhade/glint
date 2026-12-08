@@ -13,9 +13,11 @@ use super::ops_types::{
 };
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::format::plural;
-use glint_model::paths::{base_name, is_folder_path, is_recycle_bin, join_path, parent_path, same_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin, join_path, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Slow work shows its toast after this long (`busy`: "quick operations finish before it appears").
@@ -227,7 +229,7 @@ impl Explorer {
         &mut self,
         tab: TabId,
         folder: &str,
-        select: Option<Vec<String>>,
+        select: Option<Vec<PathBuf>>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         self.navigate_task(
@@ -261,7 +263,13 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<String>>, cx: &mut Context<Self>) -> Task<()> {
         let tab_id = self.active_tab_id();
-        let paths = paths.unwrap_or_else(|| self.tabs.get(&tab_id).map(|t| t.selection.to_vec()).unwrap_or_default());
+        // File operations take paths as text.
+        let paths = paths.unwrap_or_else(|| {
+            self.tabs
+                .get(&tab_id)
+                .map(|t| t.selection.iter().map(into_text).collect())
+                .unwrap_or_default()
+        });
         let Some((target_tab, target)) = self.other_pane_folder() else {
             let other = self
                 .panes
@@ -395,7 +403,7 @@ impl Explorer {
                                     .get(id)
                                     .is_some_and(|t| t.find.is_none() && !t.is_this_pc() && same_path(&dest, &t.path))
                             });
-                            let select = sources.iter().map(|p| join_path(&dest, base_name(p))).collect();
+                            let select = sources.iter().map(|p| join_path(&dest, base_name(p)).into()).collect();
                             if let Some(tab) = showing {
                                 Some(this.show_in(tab, &dest, Some(select), cx))
                             } else {
@@ -426,9 +434,9 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         permanent: bool,
-        next: Option<String>,
+        next: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         if paths.is_empty() {
@@ -446,8 +454,9 @@ impl Explorer {
         let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
         let count = paths.len();
         cx.spawn(async move |this, cx| {
+            // File operations take paths as text.
             let op = FileOp::Delete {
-                paths: paths.clone(),
+                paths: paths.iter().map(into_text).collect(),
                 permanent,
                 confirm,
             };
@@ -470,24 +479,24 @@ impl Explorer {
     fn after_delete(
         &mut self,
         tab: TabId,
-        paths: &[String],
+        paths: &[PathBuf],
         done: bool,
-        next: Option<&str>,
+        next: Option<&Path>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
         let t = self.tabs.get(&tab)?;
         let Some(find) = &t.find else {
             // Cancelled in Windows' dialog: the selection stays; otherwise the next item (or none) is selected.
-            let select = done.then(|| next.map(str::to_string).into_iter().collect());
+            let select = done.then(|| next.map(Path::to_path_buf).into_iter().collect());
             let path = t.path.clone();
             return Some(self.show_in(tab, &path, select, cx));
         };
         if done {
-            let gone: HashSet<&str> = paths.iter().map(String::as_str).collect();
+            let gone: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
             let entries: Vec<_> = find
                 .entries
                 .iter()
-                .filter(|e| !gone.contains(e.path.as_str()))
+                .filter(|e| !gone.contains(e.path.as_os_str()))
                 .cloned()
                 .collect();
             self.set_find_entries(tab, entries, next, cx);
@@ -500,7 +509,7 @@ impl Explorer {
         &mut self,
         tab: TabId,
         entries: Vec<glint_model::entries::FileEntry>,
-        select: Option<&str>,
+        select: Option<&Path>,
         cx: &mut Context<Self>,
     ) {
         self.update_tab(tab, |t| {
@@ -509,8 +518,8 @@ impl Explorer {
             }
             t.selection = super::tab::Selection {
                 paths: std::sync::Arc::new(select.into_iter().collect()),
-                anchor: select.map(str::to_string),
-                focus: select.map(str::to_string),
+                anchor: select.map(Path::to_path_buf),
+                focus: select.map(Path::to_path_buf),
             };
         });
         self.rebuild_rows(tab, cx);
@@ -563,7 +572,10 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
     match run_op_busy(this, cx, op, working).await {
         Ok(false) => {}
         Ok(true) => {
-            let select = sources.iter().map(|p| join_path(&target, base_name(p))).collect();
+            let select = sources
+                .iter()
+                .map(|p| join_path(&target, base_name(p)).into())
+                .collect();
             let navigation = this
                 .update(cx, |this, cx| this.show_in(target_tab, &target, Some(select), cx))
                 .ok();

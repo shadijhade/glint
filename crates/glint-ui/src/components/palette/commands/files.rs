@@ -11,8 +11,9 @@ pub fn converts_to_utf8(entries: &[FileEntry]) -> bool {
         })
 }
 
+/// The paths of `entries` as text, which the commands' events carry.
 fn paths_of(entries: &[FileEntry]) -> Vec<String> {
-    entries.iter().map(|e| e.path.clone()).collect()
+    entries.iter().map(|e| into_text(e.path.clone())).collect()
 }
 
 /// "Share", and what the selection can be turned into: compressed, extracted, converted,
@@ -57,7 +58,10 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 "extract",
                 t!("Extract “{name}” here", name = one.name),
                 I::ArchiveRestore,
-                MenuEvent::ExtractHere { path: one.path.clone() },
+                // The menus' events carry paths as text.
+                MenuEvent::ExtractHere {
+                    path: into_text(one.path.clone()),
+                },
             ),
         );
     }
@@ -171,8 +175,11 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
 pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let on_disk = !inputs.listing.in_archive && !place.bin && !place.closed_items;
+    // Marks are read by the path as text, so a file whose path isn't Unicode isn't offered.
     let source = match inputs.chosen_entries.as_slice() {
-        [only] if on_disk && !only.dir && !is_archived(only) && is_marks_file(&only.name) => Some(only.path.clone()),
+        [only] if on_disk && !only.dir && !is_archived(only) && is_marks_file(&only.name) => {
+            only.path.to_str().map(str::to_owned)
+        }
         _ => None,
     };
     let mut import = menu(
@@ -184,8 +191,9 @@ pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
     if place.in_folder && !inputs.listing.in_archive && !place.bin && !inputs.listing.finding {
+        // Marks are kept by the path as text.
         let folder = match inputs.chosen_entries.as_slice() {
-            [only] if only.dir && !is_archived(only) => only.path.clone(),
+            [only] if only.dir && !is_archived(only) => into_text(only.path.clone()),
             _ => inputs.path.clone(),
         };
         let mut export = menu(

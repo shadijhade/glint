@@ -23,6 +23,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_model::paths::base_name;
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -298,7 +299,7 @@ pub fn ask_for_notice(
     cx: &mut App,
     path: String,
     tab: explorer::TabId,
-    select: Option<Vec<String>>,
+    select: Option<Vec<PathBuf>>,
 ) {
     let target = path.clone();
     ask_archive_password(window, cx, path, move |_, cx| {

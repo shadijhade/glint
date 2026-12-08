@@ -4,6 +4,7 @@
 //! them.
 
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled};
+use std::path::Path;
 
 /// Pictures, by their extensions.
 const PICTURES: &[&str] = &[
@@ -24,12 +25,11 @@ pub fn on_disk(e: &FileEntry) -> bool {
     !is_archived(e) && !is_recycled(e) && !is_closed(e)
 }
 
-/// A path that starts with a drive letter and a backslash.
-pub fn on_a_drive(path: &str) -> bool {
-    let mut chars = path.chars();
+/// A path that starts with a drive letter, a colon and a backslash.
+pub fn on_a_drive(path: &Path) -> bool {
     matches!(
-        (chars.next(), chars.next(), chars.next()),
-        (Some(letter), Some(':'), Some('\\')) if letter.is_ascii_alphabetic()
+        path.as_os_str().as_encoded_bytes(),
+        [letter, b':', b'\\', ..] if letter.is_ascii_alphabetic()
     )
 }
 

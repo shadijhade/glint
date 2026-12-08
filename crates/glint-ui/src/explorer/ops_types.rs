@@ -7,6 +7,7 @@
 
 use super::types::TabId;
 use glint_model::marks::{Label, Marks};
+use std::path::PathBuf;
 
 /// One item to put somewhere under a name (`{ path, folder, name }`): Undo's way back for a move or a delete,
 /// Restore's, and Sync's copies.
@@ -473,7 +474,7 @@ pub struct PurgeAsk {
     /// Their names as they were (the bin's paths say `$R…`).
     pub names: Vec<String>,
     /// The item to select afterwards, like Explorer does.
-    pub next: Option<String>,
+    pub next: Option<PathBuf>,
 }
 
 /// Work on files in an archive or on a remote connection, which the archive part does: they have to be

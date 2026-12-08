@@ -22,11 +22,7 @@ impl Env {
 
     fn renaming(&self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.pane_tab(0).and_then(|t| {
-                t.renaming
-                    .as_deref()
-                    .map(|p| p.rsplit('\\').next().unwrap_or(p).to_string())
-            })
+            e.pane_tab(0).and_then(|t| t.renaming.as_deref().map(testing::name_of))
         })
     }
 

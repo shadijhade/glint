@@ -18,8 +18,10 @@ use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
+use glint_model::paths::into_text;
 use gpui_kit::AnimationExt as _;
 use std::f32::consts::{FRAC_PI_2, TAU};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -66,7 +68,7 @@ pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
 
 /// The pointer resting on a file that what is dragged can be combined with.
 pub(crate) struct Hover {
-    pub path: String,
+    pub path: PathBuf,
     name: String,
     recipe: LegoRecipe,
     started: Instant,
@@ -81,7 +83,7 @@ pub(crate) trait Host: 'static {
     /// Where the view keeps the dwell.
     fn hover(&mut self) -> &mut Option<Hover>;
     /// The recipe became ready while the pointer rested: a drop now runs it on the file at `path`.
-    fn armed(&mut self, path: String, recipe: LegoRecipe);
+    fn armed(&mut self, path: PathBuf, recipe: LegoRecipe);
 }
 
 /// Tells Windows that a drop here runs `recipe` on the file called `name`: the pill's words go on the dragged
@@ -106,10 +108,11 @@ pub(crate) fn under<V: Host>(
     hovered_file: Option<FileEntry>,
     dragged: &[String],
     cx: &mut Context<V>,
-) -> Option<(String, String, LegoRecipe)> {
+) -> Option<(PathBuf, String, LegoRecipe)> {
+    // File Lego names files by text.
     let recipe = hovered_file
         .as_ref()
-        .and_then(|entry| classify_drop(dragged, &entry.path, false));
+        .and_then(|entry| classify_drop(dragged, &into_text(entry.path.as_path()), false));
     let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
         *view.hover() = None;
         return None;
@@ -118,7 +121,7 @@ pub(crate) fn under<V: Host>(
     let same = view
         .hover()
         .as_ref()
-        .is_some_and(|h| h.path.eq_ignore_ascii_case(&entry.path));
+        .is_some_and(|h| h.path.as_os_str().eq_ignore_ascii_case(&entry.path));
     if !same {
         start(view, &entry, recipe, now, cx);
         return None;
@@ -151,7 +154,7 @@ fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoRecipe, now: Inst
             let Some(hover) = this.hover().as_mut() else {
                 return;
             };
-            if !hover.path.eq_ignore_ascii_case(&timer_path) || hover.ready {
+            if !hover.path.as_os_str().eq_ignore_ascii_case(&timer_path) || hover.ready {
                 return;
             }
             hover.ready = true;

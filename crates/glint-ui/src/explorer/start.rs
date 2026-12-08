@@ -15,6 +15,7 @@ use glint_model::paths::{RECENT, THIS_PC, in_archive_path, is_folder_path, paren
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 /// The folders shown are told to the next start this long after they last changed.
@@ -110,8 +111,10 @@ impl Explorer {
             // The first one instead of the start folder.
             let id = self.active_tab_id();
             let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.view);
-            self.tabs
-                .insert(id, Tab::blank(id, &first.path, view, first.select.as_deref()));
+            self.tabs.insert(
+                id,
+                Tab::blank(id, &first.path, view, first.select.as_deref().map(Path::new)),
+            );
             let last = self.place_outside_tabs(rest, false);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())

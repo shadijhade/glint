@@ -16,15 +16,17 @@ use glint_model::entries::FileEntry;
 use glint_model::paths::THIS_PC;
 use gpui_kit::Context;
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What a frozen tab remembers about its folder since it was frozen.
 #[derive(Debug, Default)]
 struct Freeze {
     /// Items that went since the freeze: their rows stay, dimmed.
-    gone: HashSet<String>,
+    gone: HashSet<PathBuf>,
     /// Items that came since the freeze: their rows are at the end.
-    arrived: HashSet<String>,
+    arrived: HashSet<PathBuf>,
 }
 
 /// What the status bar says of a frozen tab.
@@ -41,7 +43,7 @@ pub struct FrozenInfo {
 pub(super) struct Freezes {
     tabs: HashMap<TabId, Freeze>,
     /// What the views draw dimmed while a tab is frozen: the items cut to the clipboard and the ones that went.
-    dim: Option<Arc<HashSet<String>>>,
+    dim: Option<Arc<HashSet<PathBuf>>>,
 }
 
 impl Freezes {
@@ -57,15 +59,15 @@ impl Freezes {
 
     /// What is drawn dimmed besides the hidden items: the cut ones and the ones that went. `None` when no frozen
     /// tab has lost anything, so the clipboard's own set is the answer.
-    pub(super) fn dim(&self) -> Option<&Arc<HashSet<String>>> {
+    pub(super) fn dim(&self) -> Option<&Arc<HashSet<PathBuf>>> {
         self.dim.as_ref()
     }
 
     /// Works out [`Freezes::dim`] again from the items cut to the clipboard and the ones that went.
-    pub(super) fn refresh_dim(&mut self, cut: &Arc<HashSet<String>>) {
+    pub(super) fn refresh_dim(&mut self, cut: &Arc<HashSet<PathBuf>>) {
         let gone = self.tabs.values().map(|freeze| freeze.gone.len()).sum::<usize>();
         self.dim = (gone > 0).then(|| {
-            let mut all: HashSet<String> = (**cut).clone();
+            let mut all: HashSet<PathBuf> = (**cut).clone();
             for freeze in self.tabs.values() {
                 all.extend(freeze.gone.iter().cloned());
             }
@@ -81,16 +83,16 @@ impl Freezes {
             return fresh;
         };
         let latest = fresh.entries.clone();
-        let place: HashMap<&str, usize> = latest
+        let place: HashMap<&OsStr, usize> = latest
             .iter()
             .enumerate()
-            .map(|(at, entry)| (entry.path.as_str(), at))
+            .map(|(at, entry)| (entry.path.as_os_str(), at))
             .collect();
         let mut taken = vec![false; latest.len()];
         let mut shown: Vec<FileEntry> = Vec::with_capacity(held.len().max(latest.len()));
         for old in held {
             if let Some((at, entry)) = place
-                .get(old.path.as_str())
+                .get(old.path.as_os_str())
                 .and_then(|&at| latest.get(at).map(|entry| (at, entry)))
             {
                 shown.push(entry.clone());
@@ -115,7 +117,7 @@ impl Freezes {
     }
 
     /// Ends a tab's freeze. Whether it had one.
-    pub(super) fn release(&mut self, id: TabId, cut: &Arc<HashSet<String>>) -> bool {
+    pub(super) fn release(&mut self, id: TabId, cut: &Arc<HashSet<PathBuf>>) -> bool {
         let had = self.tabs.remove(&id).is_some();
         if had {
             self.refresh_dim(cut);
@@ -206,12 +208,12 @@ impl Explorer {
                 return None;
             }
             // The rows in their order, then what they leave out (hidden items, what the filter narrows away).
-            let shown: HashSet<&str> = tab.rows.iter().map(|row| row.path.as_str()).collect();
+            let shown: HashSet<&OsStr> = tab.rows.iter().map(|row| row.path.as_os_str()).collect();
             let mut all: Vec<FileEntry> = tab.rows.iter().cloned().collect();
             all.extend(
                 entries
                     .iter()
-                    .filter(|entry| !shown.contains(entry.path.as_str()))
+                    .filter(|entry| !shown.contains(entry.path.as_os_str()))
                     .cloned(),
             );
             Some(all)

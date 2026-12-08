@@ -479,7 +479,7 @@ fn unblock_takes_every_chosen_file_known_to_be_marked_and_nothing_else() {
         assert!(rows.len() <= 1, "one Unblock row: {:?}", labels(nodes));
         rows.into_iter().next()
     };
-    let paths = |names: &[&str]| -> Vec<String> { names.iter().map(|name| text(name).path).collect() };
+    let paths = |names: &[&str]| -> Vec<String> { names.iter().map(|name| into_text(text(name).path)).collect() };
     // Two of the three are marked, so one row takes off both marks and only theirs.
     let two = item_menu(&chosen, &blocked_ctx(&["a.exe", "b.pdf"]));
     assert_eq!(
@@ -562,7 +562,7 @@ fn a_selections_menu_asks_about_its_files_at_once_and_waits_for_their_marks(cx: 
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(ALPHA)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -611,7 +611,7 @@ fn a_selections_menu_opens_once_its_marks_are_in_while_a_quiet_look_goes_on(cx: 
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(ALPHA)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -640,7 +640,7 @@ fn a_selection_too_big_to_be_probed_offers_no_unblock(cx: &mut TestAppContext) {
         host: "github.com".into(),
         blocked: true,
     };
-    rig.fake.send(call, &first.path, Part::Origin(origin));
+    rig.fake.send(call, first.path.to_str().unwrap(), Part::Origin(origin));
     rig.ui.frame();
     let paths: Vec<String> = (0..201).map(|i| format!("C:\\many\\f{i}.txt")).collect();
     let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
@@ -669,7 +669,7 @@ fn a_files_open_row_names_its_app_and_a_long_name_stays_on_one_line(cx: &mut Tes
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(ALPHA)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -711,7 +711,7 @@ fn after_the_app_picker_closes_a_files_open_row_names_the_app_asked_for_again(cx
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(ALPHA)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -888,7 +888,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(SETUP)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -953,7 +953,7 @@ fn a_right_click_on_what_the_pointer_was_resting_on_asks_what_is_left_for_now_an
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(SETUP)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -970,7 +970,7 @@ fn right_click_setup(rig: &mut Rig) {
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(SETUP)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();
@@ -1120,7 +1120,7 @@ fn a_menu_asked_for_while_another_waits_is_the_one_that_opens(cx: &mut TestAppCo
     rig.ui.select(&[ALPHA]);
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(ALPHA)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.select(&[]);
@@ -1226,7 +1226,7 @@ fn count_works_row(rig: &mut Rig, mb: u64) {
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| {
-            m.open_list_menu(0, Some(WORK), Some(at(100., 10.)), false, window, cx);
+            m.open_list_menu(0, Some(Path::new(WORK)), Some(at(100., 10.)), false, window, cx);
         });
     });
     rig.ui.frame();

@@ -49,6 +49,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::format_size;
+use glint_model::paths::into_text;
 use index::{Index, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -347,9 +348,14 @@ impl StatusBar {
             )
     }
 
-    /// The active tab's selected paths, in row order.
+    /// The active tab's selected paths, in row order, as text: what the buttons hand them to takes text.
     fn selected_paths(&self, cx: &App) -> Vec<String> {
-        self.explorer.read(cx).selected_paths()
+        self.explorer
+            .read(cx)
+            .selected_paths()
+            .into_iter()
+            .map(into_text)
+            .collect()
     }
 
     /// File X-Ray of the one selected file: what "File X-Ray" in its menu opens.

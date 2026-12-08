@@ -36,6 +36,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{core_bridge, persistence, state, t, theme};
+use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
 use std::future::Future;
 use std::ops::Range;
@@ -662,8 +663,11 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .filter(|t| !t.selection.is_empty())
             .map(|t| t.rows.chosen(&t.selection).into_iter().cloned().collect())
             .unwrap_or_default(),
-        selected: tab.map(|t| t.selection.to_vec()).unwrap_or_default(),
-        focus_path: tab.and_then(|t| t.selection.focus().map(str::to_string)),
+        // The commands' events carry paths as text.
+        selected: tab
+            .map(|t| t.selection.iter().map(into_text).collect())
+            .unwrap_or_default(),
+        focus_path: tab.and_then(|t| t.selection.focus().map(into_text)),
         other_pane: e.other_pane_folder().map(|(_, path)| path),
         undo: e.next_undo().map(|(_, label)| label.to_string()),
         files_on_clipboard: crate::aware::try_shared(cx)

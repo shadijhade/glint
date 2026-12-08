@@ -19,7 +19,9 @@
 //! times a second while it plays. Nothing here is called from a GPUI callback with a GPUI window in hand.
 
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, error_text, file_url, frame_size};
+use glint_model::paths::into_text;
 use gpui_kit::RenderImage;
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -91,7 +93,7 @@ impl Drop for MfEngine {
 
 /// Opens `path` on a thread of its own. The result is at once; whether Windows can play the file comes as an
 /// event ([`Event::Loaded`] or [`Event::Failed`]).
-pub fn open(path: &str, kind: Kind) -> Opened {
+pub fn open(path: &Path, kind: Kind) -> Opened {
     let (commands, inbox) = mpsc::channel();
     let (events, heard) = async_channel::unbounded();
     let slot = Arc::new(Slot::default());
@@ -99,7 +101,7 @@ pub fn open(path: &str, kind: Kind) -> Opened {
         events: events.clone(),
         slot: slot.clone(),
     };
-    let (path, callbacks) = (path.to_string(), commands.clone());
+    let (path, callbacks) = (path.to_path_buf(), commands.clone());
     let started = std::thread::Builder::new()
         .name("glint-player".into())
         .spawn(move || run(&path, kind, &inbox, callbacks, &link));
@@ -136,7 +138,7 @@ impl Link {
 }
 
 /// The thread: apartment, Media Foundation, the session, and all of it taken down again.
-fn run(path: &str, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
+fn run(path: &Path, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
     glint_core::com::mta();
     // SAFETY: Media Foundation is started and stopped on this thread alone, and every object made in between is
     // dropped (the session's `Drop` shuts the engine down) before it is stopped.
@@ -364,7 +366,7 @@ impl<'a> Session<'a> {
     ///
     /// # Safety
     /// Media Foundation is started on this thread.
-    unsafe fn open(path: &str, kind: Kind, callbacks: Sender<Msg>, link: &'a Link) -> Result<Session<'a>, String> {
+    unsafe fn open(path: &Path, kind: Kind, callbacks: Sender<Msg>, link: &'a Link) -> Result<Session<'a>, String> {
         // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
         // and used on this thread.
         unsafe {
@@ -411,8 +413,9 @@ impl<'a> Session<'a> {
                 PCWSTR(wide.as_ptr()),
             )
             .map_err(failed("The file couldn't be opened"))?;
+            // The stream is what is read, so the address that goes with it can be text.
             extended
-                .SetSourceFromByteStream(&stream, &BSTR::from(file_url(path)))
+                .SetSourceFromByteStream(&stream, &BSTR::from(file_url(&into_text(path))))
                 .map_err(failed("Windows couldn't read the file"))?;
             Ok(Session {
                 engine,
@@ -803,15 +806,11 @@ mod tests {
     #[test]
     #[ignore = "plays a sound through the real media engine (muted); needs Windows' Media folder"]
     fn a_real_wav_plays_and_its_time_moves() {
-        let Some(path) = std::fs::read_dir(r"C:\Windows\Media")
-            .ok()
-            .and_then(|dir| {
-                dir.flatten()
-                    .map(|e| e.path())
-                    .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav")))
-            })
-            .map(|p| p.to_string_lossy().into_owned())
-        else {
+        let Some(path) = std::fs::read_dir(r"C:\Windows\Media").ok().and_then(|dir| {
+            dir.flatten()
+                .map(|e| e.path())
+                .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav")))
+        }) else {
             return;
         };
         let Opened { engine, events } = open(&path, Kind::Audio);
@@ -888,7 +887,7 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             return;
         }
-        let Opened { engine, events } = open(&video.to_string_lossy(), Kind::Video);
+        let Opened { engine, events } = open(&video, Kind::Video);
         let facts = wait_for(&events, 10, |e| match e {
             Event::Loaded(facts) if facts.has_video => Some(*facts),
             Event::Failed(why) => panic!("the engine failed: {why}"),

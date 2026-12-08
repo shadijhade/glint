@@ -24,6 +24,7 @@ use crate::{t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::{Bounds, Subscription, Task, canvas};
 use std::cell::Cell;
+use std::path::PathBuf;
 
 /// The pane's claim on the preview host (`preview_host::show`'s claimant).
 pub const PANE: u32 = 1;
@@ -116,7 +117,7 @@ pub enum State {
 
 /// Windows' previewer for one file, over a box, with `fallback` underneath.
 pub struct ShellHost {
-    path: String,
+    path: PathBuf,
     claimant: u32,
     quiet: bool,
     fallback: AnyView,
@@ -198,7 +199,11 @@ impl ShellHost {
     /// Asks for the preview again on the next frame when this file was refused for its mark and is in `paths`.
     /// Nothing was loaded for the refusal, so there is nothing to unload first.
     fn unblocked(&mut self, paths: &[String], cx: &mut Context<Self>) {
-        if self.state == State::Downloaded && paths.iter().any(|path| path.eq_ignore_ascii_case(&self.path)) {
+        if self.state == State::Downloaded
+            && paths
+                .iter()
+                .any(|path| self.path.as_os_str().eq_ignore_ascii_case(path))
+        {
             self.state = State::Starting;
             self.shown = false;
             cx.notify();

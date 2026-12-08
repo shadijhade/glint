@@ -8,6 +8,7 @@ use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::paths::{THIS_PC, same_path};
 use gpui_kit::{Context, Task};
+use std::path::Path;
 use std::time::Instant;
 
 /// The most tabs Ctrl+Shift+T remembers.
@@ -28,7 +29,7 @@ impl Explorer {
         pane: usize,
         after: Option<TabId>,
         view: Option<ViewMode>,
-        select: Option<&str>,
+        select: Option<&Path>,
     ) -> TabId {
         let view = view
             .or_else(|| self.active_tab().map(|t| t.view))
@@ -73,7 +74,7 @@ impl Explorer {
             }
             let pane = self.active_pane;
             let end = self.panes.get(pane).and_then(|p| p.tabs.last().copied());
-            last = Some(self.add_tab(&target.path, pane, end, None, target.select.as_deref()));
+            last = Some(self.add_tab(&target.path, pane, end, None, target.select.as_deref().map(Path::new)));
         }
         last
     }

@@ -19,6 +19,7 @@ use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin};
 use glint_model::store::ViewMode;
+use std::path::Path;
 
 /// What is known of the folder when it is the one open in a pane.
 #[derive(Clone, Debug, Default)]
@@ -510,7 +511,7 @@ impl Facts<'_> {
                 },
             ))
         }));
-        more.push(when(reads && on_a_drive(folder), || {
+        more.push(when(reads && on_a_drive(Path::new(folder)), || {
             Node::Item(Entry::ask(
                 t!("Previous versions of this folder"),
                 IconName::ArchiveRestore,

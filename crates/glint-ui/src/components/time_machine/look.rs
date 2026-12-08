@@ -14,6 +14,7 @@ use crate::{t, theme};
 use glint_model::entries::{RawEntry, with_details};
 use glint_model::time_machine::{RestoreSource, TimeEntry};
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// The dialog's size in the usual state, as Quick Look's.
@@ -85,10 +86,10 @@ impl Render for HistoricLook {
 }
 
 /// Shows the staged file `staged`, which is `entry`'s historical version, in Quick Look over Time Machine.
-pub fn open(entry: &TimeEntry, staged: String, window: &mut Window, cx: &mut App) {
+pub fn open(entry: &TimeEntry, staged: PathBuf, window: &mut Window, cx: &mut App) {
     let file = with_details(
         RawEntry {
-            name: entry.name.clone(),
+            name: entry.name.clone().into(),
             path: Some(staged),
             dir: false,
             size: entry.size,

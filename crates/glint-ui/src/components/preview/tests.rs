@@ -23,7 +23,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -117,7 +117,7 @@ impl Fake {
                     let answer = fake
                         .probes
                         .borrow()
-                        .get(path)
+                        .get(path.to_str().unwrap())
                         .cloned()
                         .unwrap_or_else(|| Ok(Probe::default()));
                     Box::pin(async move { answer })
@@ -140,8 +140,8 @@ impl Fake {
                     let answer = fake
                         .extracted
                         .borrow()
-                        .get(path)
-                        .cloned()
+                        .get(path.to_str().unwrap())
+                        .map(PathBuf::from)
                         .ok_or_else(|| "It isn't in the archive".to_string());
                     Box::pin(async move { answer })
                 })
@@ -169,7 +169,7 @@ impl Fake {
             thumbnail: {
                 let fake = fake.clone();
                 Rc::new(move |path, _, _| {
-                    fake.note(format!("thumbnail {path}"));
+                    fake.note(format!("thumbnail {}", path.display()));
                     let answer = fake.thumbnail.borrow().clone().ok_or_else(|| "none".to_string());
                     Box::pin(async move { answer })
                 })
@@ -178,14 +178,14 @@ impl Fake {
             rotate: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
-                    fake.note(format!("rotate {path}"));
+                    fake.note(format!("rotate {}", path.display()));
                     Box::pin(async { Ok(()) })
                 })
             },
             wallpaper: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
-                    fake.note(format!("wallpaper {path}"));
+                    fake.note(format!("wallpaper {}", path.display()));
                     Box::pin(async { Ok(()) })
                 })
             },
@@ -196,7 +196,7 @@ impl Fake {
                     Box::pin(async move { Ok(lines) })
                 })
             },
-            reveal: Rc::new(move |path| fake.note(format!("reveal {path}"))),
+            reveal: Rc::new(move |path| fake.note(format!("reveal {}", path.display()))),
             unblock: self.unblock(),
             native: self.native(),
         }
@@ -206,8 +206,8 @@ impl Fake {
     fn unblock(self: &Rc<Self>) -> UnblockFn {
         let fake = self.clone();
         Rc::new(move |path, _, cx| {
-            fake.note(format!("unblock {path}"));
-            shell::unblocked(&[path.to_string()], cx);
+            fake.note(format!("unblock {}", path.display()));
+            shell::unblocked(&[path.display().to_string()], cx);
         })
     }
 
@@ -218,7 +218,7 @@ impl Fake {
             show: {
                 let fake = fake.clone();
                 Rc::new(move |_window, claimant, bounds, path, _dark| {
-                    fake.note(format!("show {claimant} {path}"));
+                    fake.note(format!("show {claimant} {}", path.display()));
                     fake.rect.set(bounds);
                     if fake.no_window.get() {
                         return Err(PreviewError::NoWindow);
@@ -277,7 +277,7 @@ impl Env {
     pub fn select(&mut self, name: &str) {
         let path = self.path(name);
         self.explorer
-            .update(&mut self.visual, |e, cx| e.select_only(Some(&path), cx));
+            .update(&mut self.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         self.settle();
     }
 
@@ -482,7 +482,7 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     let mut env = setup(cx);
     let path = env.path("notes.txt");
     env.explorer
-        .update(&mut env.visual, |e, cx| e.select_only(Some(&path), cx));
+        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
     env.visual.run_until_parked();
     assert_eq!(env.shown(), Shown::Nothing, "arrowing past a file doesn't load it");
     env.settle();
@@ -706,7 +706,7 @@ fn two_files_selected_can_be_compared_from_the_pane_and_from_quick_look(cx: &mut
     let mut env = setup(cx);
     let (a, b) = (env.path("notes.txt"), env.path("readme.md"));
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.set_selection([a.as_str(), b.as_str()], Some(&a), Some(&a), cx);
+        e.set_selection([a.as_str(), b.as_str()], Some(Path::new(&a)), Some(Path::new(&a)), cx);
     });
     env.settle();
     assert!(matches!(env.shown(), Shown::Many(_)));
@@ -1273,7 +1273,7 @@ fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: 
     let mut env = setup(cx);
     let first = env.path("notes.txt");
     env.explorer
-        .update(&mut env.visual, |e, cx| e.select_only(Some(&first), cx));
+        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&first)), cx));
     env.visual.run_until_parked();
     env.visual.update(quick_look::toggle);
     env.visual.run_until_parked();
@@ -1305,7 +1305,7 @@ fn the_arrows_in_quick_look_move_through_the_list(cx: &mut TestAppContext) {
     let mut env = setup(cx);
     let first = env.path("notes.txt");
     env.explorer
-        .update(&mut env.visual, |e, cx| e.select_only(Some(&first), cx));
+        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&first)), cx));
     env.visual.run_until_parked();
     env.visual.update(quick_look::toggle);
     env.visual.run_until_parked();
@@ -1322,7 +1322,7 @@ fn the_arrows_in_quick_look_move_through_the_list(cx: &mut TestAppContext) {
     // The list underneath moved with it.
     let selected = env.explorer.read_with(&env.visual, |e, _| {
         e.active_tab()
-            .and_then(|t| t.selection.iter().next().map(str::to_string))
+            .and_then(|t| t.selection.iter().next().map(|p| p.to_str().unwrap().to_owned()))
     });
     assert_eq!(selected, Some(env.path(&rows[at + 1])));
     // A step right after it waits for the 70 ms to pass (a held key shows an item each 70 ms, not every row).
@@ -1337,7 +1337,7 @@ fn the_arrows_in_quick_look_move_through_the_list(cx: &mut TestAppContext) {
     assert_eq!(ql.read_with(&env.visual, |q, cx| q.entry(cx).name), "notes.txt");
     // At the first row there is no previous: it stays.
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.select_only(Some(&format!("{}\\{}", env.folder, rows[0])), cx);
+        e.select_only(Some(Path::new(&format!("{}\\{}", env.folder, rows[0]))), cx);
     });
     env.settle();
     env.press("up");
@@ -1562,13 +1562,16 @@ fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
         file(r"C:\x", "d.txt", 1, 0),
     ]));
     assert_eq!(resolve(&rows, &Selection::default()), Shown::Nothing);
-    let one = resolve(&rows, &Selection::of([r"C:\x\b.txt"]));
+    let one = resolve(&rows, &Selection::of([r"C:\x\b.txt"].map(Path::new)));
     assert!(matches!(one, Shown::One(ref e) if e.name == "b.txt"));
     // A path the rows don't have (a filter hides it) is nothing.
-    assert_eq!(resolve(&rows, &Selection::of([r"C:\x\gone.txt"])), Shown::Nothing);
+    assert_eq!(
+        resolve(&rows, &Selection::of([r"C:\x\gone.txt"].map(Path::new))),
+        Shown::Nothing
+    );
     let Shown::Many(many) = resolve(
         &rows,
-        &Selection::of([r"C:\x\a", r"C:\x\b.txt", r"C:\x\c.txt", r"C:\x\d.txt"]),
+        &Selection::of([r"C:\x\a", r"C:\x\b.txt", r"C:\x\c.txt", r"C:\x\d.txt"].map(Path::new)),
     ) else {
         panic!("four items");
     };
@@ -1578,7 +1581,7 @@ fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
     assert_eq!(many.deck.len(), 3);
     assert_eq!(many.paths.len(), 4);
     // Two selected but one of them hidden: the one left.
-    let left = resolve(&rows, &Selection::of([r"C:\x\b.txt", r"C:\x\gone.txt"]));
+    let left = resolve(&rows, &Selection::of([r"C:\x\b.txt", r"C:\x\gone.txt"].map(Path::new)));
     assert!(matches!(left, Shown::One(ref e) if e.name == "b.txt"));
 }
 
@@ -1660,7 +1663,7 @@ impl Env {
     fn select_without_settling(&mut self, name: &str) {
         let path = self.path(name);
         self.explorer
-            .update(&mut self.visual, |e, cx| e.select_only(Some(&path), cx));
+            .update(&mut self.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         self.executor.advance_clock(Duration::from_millis(80));
         self.visual.run_until_parked();
         self.visual.update(TestWindowExt::render_frame);

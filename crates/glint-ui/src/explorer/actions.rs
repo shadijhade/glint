@@ -12,7 +12,7 @@ use super::actions_types::{ActionFailure, ActionNotice, PinState, Request, SizeR
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::types::{ExplorerEvent, NavOptions, TabId};
-use glint_model::paths::{base_name, is_folder_path, parent_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
@@ -136,9 +136,10 @@ impl Explorer {
             Self::recycled_notice(cx);
             return;
         }
+        // The batch rename takes its paths as text.
         let paths: Vec<String> = self
             .tab(id)
-            .map(|tab| tab.rows.iter().map(|row| row.path.clone()).collect())
+            .map(|tab| tab.rows.iter().map(|row| into_text(row.path.clone())).collect())
             .unwrap_or_default();
         if !paths.is_empty() {
             cx.emit(ExplorerEvent::BatchRename(paths));

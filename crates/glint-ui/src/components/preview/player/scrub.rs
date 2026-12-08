@@ -14,10 +14,12 @@
 use super::engine::clock;
 use super::sources::player_sources;
 use super::{PlayerSources, retire};
+use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use gpui_kit::{Bounds, MouseMoveEvent, ObjectFit, Pixels, RenderImage, StyledImage as _, Task, canvas, img};
 use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -85,40 +87,41 @@ pub fn frames_of(video: glint_core::scrub::VideoFrames) -> Option<Frames> {
 }
 
 thread_local! {
-    /// Frames read before, newest last: (lowercased path and width, frames).
-    static CACHE: RefCell<Vec<(String, Arc<Frames>)>> = const { RefCell::new(Vec::new()) };
+    /// Frames read before, newest last: (path, width, frames).
+    static CACHE: RefCell<Vec<(PathBuf, u32, Arc<Frames>)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn key(path: &str, width: u32) -> String {
-    format!("{}\n{width}", path.to_lowercase())
+/// Whether frames kept for `kept` at `kept_width` are those of `path` at `width`.
+fn is_key(kept: &Path, kept_width: u32, path: &Path, width: u32) -> bool {
+    kept_width == width && same_item(kept, path)
 }
 
-fn cached(path: &str, width: u32) -> Option<Arc<Frames>> {
+fn cached(path: &Path, width: u32) -> Option<Arc<Frames>> {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
-        let at = cache.iter().position(|(k, _)| *k == key(path, width))?;
+        let at = cache.iter().position(|(kept, w, _)| is_key(kept, *w, path, width))?;
         let found = cache.remove(at);
-        let frames = found.1.clone();
+        let frames = found.2.clone();
         cache.push(found);
         Some(frames)
     })
 }
 
-fn remember(path: &str, width: u32, frames: Arc<Frames>) {
+fn remember(path: &Path, width: u32, frames: Arc<Frames>) {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
-        cache.retain(|(k, _)| *k != key(path, width));
-        cache.push((key(path, width), frames));
-        let mut total: usize = cache.iter().map(|(_, f)| f.cost()).sum();
+        cache.retain(|(kept, w, _)| !is_key(kept, *w, path, width));
+        cache.push((path.to_path_buf(), width, frames));
+        let mut total: usize = cache.iter().map(|(_, _, f)| f.cost()).sum();
         while total > BUDGET && cache.len() > 1 {
-            total -= cache.remove(0).1.cost();
+            total -= cache.remove(0).2.cost();
         }
     });
 }
 
 /// The tile's overlay.
 pub struct Scrub {
-    path: String,
+    path: PathBuf,
     width: u32,
     sources: PlayerSources,
     frames: Option<Arc<Frames>>,
@@ -139,7 +142,7 @@ impl Scrub {
     }
 
     /// An overlay for the video at `path`, to be read at `width` pixels across.
-    pub fn new(path: String, width: u32, cx: &mut Context<Self>) -> Self {
+    pub fn new(path: PathBuf, width: u32, cx: &mut Context<Self>) -> Self {
         Scrub {
             path,
             width,
@@ -383,11 +386,14 @@ mod tests {
     #[test]
     fn the_cache_keeps_the_newest_within_its_budget() {
         let small = |n: u32| Arc::new(frames_of(video(2, 2, 2, f64::from(n))).expect("frames"));
-        remember("C:\\a.mp4", 64, small(1));
-        remember("C:\\B.mp4", 64, small(2));
-        assert_eq!(cached("c:\\b.MP4", 64).map(|f| f.seconds), Some(2.));
-        assert!(cached("C:\\a.mp4", 128).is_none(), "another width is another read");
-        assert_eq!(cached("C:\\a.mp4", 64).map(|f| f.seconds), Some(1.));
+        remember(Path::new("C:\\a.mp4"), 64, small(1));
+        remember(Path::new("C:\\B.mp4"), 64, small(2));
+        assert_eq!(cached(Path::new("c:\\b.MP4"), 64).map(|f| f.seconds), Some(2.));
+        assert!(
+            cached(Path::new("C:\\a.mp4"), 128).is_none(),
+            "another width is another read"
+        );
+        assert_eq!(cached(Path::new("C:\\a.mp4"), 64).map(|f| f.seconds), Some(1.));
     }
 
     #[test]

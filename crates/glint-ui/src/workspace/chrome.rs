@@ -17,8 +17,9 @@ use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::{actions, dialogs, stage, state, t, theme};
-use glint_model::paths::same_path;
+use glint_model::paths::{into_text, same_path};
 use glint_model::store::ViewMode;
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -404,13 +405,14 @@ impl Workspace {
             }
             // Into a folder the old view showed (or one inside it): from its row or tile.
             if let Some(step) = stage::step_toward(&before.path, &now.path) {
+                let step = Path::new(&step);
                 let spot = match before.shown {
-                    Some(Shown::List | Shown::Columns) => views.list.read(cx).spot_of(&step, window),
-                    Some(Shown::Grid) => views.grid.read(cx).spot_of(&step),
+                    Some(Shown::List | Shown::Columns) => views.list.read(cx).spot_of(step, window),
+                    Some(Shown::Grid) => views.grid.read(cx).spot_of(step),
                     // This PC has a tile for the folder itself (Documents) or for its drive.
                     Some(Shown::ThisPc) => {
                         let this_pc = views.this_pc.read(cx);
-                        this_pc.spot_of(&now.path).or_else(|| this_pc.spot_of(&step))
+                        this_pc.spot_of(Path::new(&now.path)).or_else(|| this_pc.spot_of(step))
                     }
                     _ => None,
                 };
@@ -421,11 +423,13 @@ impl Workspace {
                 let (list, grid, this_pc) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
                 let (shown, left) = (now.shown, before.path.clone());
                 let spot: stage::Spot = Rc::new(move |window, cx| match shown {
-                    Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(&step, window),
-                    Some(Shown::Grid) => grid.read(cx).spot_of(&step),
+                    Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(Path::new(&step), window),
+                    Some(Shown::Grid) => grid.read(cx).spot_of(Path::new(&step)),
                     Some(Shown::ThisPc) => {
                         let this_pc = this_pc.read(cx);
-                        this_pc.spot_of(&left).or_else(|| this_pc.spot_of(&step))
+                        this_pc
+                            .spot_of(Path::new(&left))
+                            .or_else(|| this_pc.spot_of(Path::new(&step)))
                     }
                     _ => None,
                 });
@@ -999,7 +1003,8 @@ impl Workspace {
                 this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
-                let paths = Self::selection(cx);
+                // The basket keeps paths as text.
+                let paths = Self::selection(cx).into_iter().map(into_text).collect();
                 Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
@@ -1055,10 +1060,11 @@ impl Workspace {
         } else if in_bin {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
+            // Windows' Properties is asked for by the path as text.
             let path = Self::selection(cx)
                 .into_iter()
                 .next()
-                .unwrap_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string());
+                .map_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string(), into_text);
             Self::show_properties(path, cx);
         }
     }

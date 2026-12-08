@@ -49,9 +49,10 @@ use super::tab::{PathSet, Selection};
 use super::types::TabId;
 use crate::core_bridge::{self, CallError};
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
-use glint_model::paths::{base_name, is_folder_path, same_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, same_path};
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -70,9 +71,9 @@ pub struct Comparison {
     pub older: usize,
     pub same: usize,
     /// The paths of every item that is not the same, in the pane's listing order.
-    pub diff_paths: Vec<String>,
+    pub diff_paths: Vec<PathBuf>,
     /// The paths a sync into the other pane would copy: only here, and newer.
-    pub sync_paths: Vec<String>,
+    pub sync_paths: Vec<PathBuf>,
 }
 
 impl Comparison {
@@ -721,7 +722,7 @@ impl Explorer {
         let Some(first) = comparison.diff_paths.first().cloned() else {
             return;
         };
-        let paths: PathSet = comparison.diff_paths.iter().map(String::as_str).collect();
+        let paths: PathSet = comparison.diff_paths.iter().map(PathBuf::as_path).collect();
         let selection = Selection {
             paths: Arc::new(paths),
             anchor: Some(first.clone()),
@@ -739,9 +740,10 @@ impl Explorer {
         if let Some(items) = self.deep_sync_items(pane) {
             return Self::sync_into(items.to_vec(), cx);
         }
-        let paths = self
+        // Copying to the other pane takes the paths as text.
+        let paths: Vec<String> = self
             .comparison_of(self.pane_tab_id(pane))
-            .map(|c| c.sync_paths.clone())
+            .map(|c| c.sync_paths.iter().map(into_text).collect())
             .unwrap_or_default();
         if paths.is_empty() {
             return Task::ready(());

@@ -4,6 +4,7 @@
 use super::*;
 use glint_model::entries::{is_archive_file, is_hidden};
 use glint_model::num::saturating_usize;
+use glint_model::paths::into_text;
 use std::ops::Range;
 
 /// A menu with more items than this has a box to filter them.
@@ -86,7 +87,8 @@ fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
         .map(|e| Suggestion {
             name: e.name.clone(),
             detail: None,
-            path: e.path.clone(),
+            // A suggestion opens as a tab's folder, which is text.
+            path: into_text(e.path.clone()),
             dir: true,
             archive: !e.dir,
             look: if e.dir { Look::Folder } else { Look::Archive },

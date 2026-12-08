@@ -24,6 +24,7 @@
 use crate::kit::prelude::*;
 use crate::theme;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -433,15 +434,15 @@ impl Element for Stage {
 
 /// Where a pane's views draw the row or tile of a path (the view on screen answers), for whoever opens
 /// something out of an item: Quick Look grows out of the file it shows.
-pub type Spotter = Rc<dyn Fn(&str, &Window, &App) -> Option<Bounds<Pixels>>>;
+pub type Spotter = Rc<dyn Fn(&Path, &Window, &App) -> Option<Bounds<Pixels>>>;
 
 /// What a view that takes over from another is asked to show in the same place, so the zoom stays on what it
 /// was over: an item, and how far below the top of the view's rows the pointer was on it (pixels; its middle
 /// goes there). With no pointer on an item, the first one the old view showed: it goes at the top.
-pub type Anchor = (String, Option<f32>);
+pub type Anchor = (PathBuf, Option<f32>);
 
 /// Where a view drew the picture of a path's item, on screen or not.
-type Pictures = Rc<dyn Fn(&str, &App) -> Option<Bounds<Pixels>>>;
+type Pictures = Rc<dyn Fn(&Path, &App) -> Option<Bounds<Pixels>>>;
 
 /// The items of a view on their way from where another view drew them: the list has given way to the grid (or
 /// the grid to the list), and each item's picture flies from its row to its tile. The view that arrives keeps
@@ -452,12 +453,12 @@ pub struct Morph {
     from: Pictures,
     began: Instant,
     /// What `from` said, by path: the view that left doesn't change, and asking it reads its rows.
-    asked: Rc<std::cell::RefCell<std::collections::HashMap<String, Option<Bounds<Pixels>>>>>,
+    asked: Rc<std::cell::RefCell<std::collections::HashMap<PathBuf, Option<Bounds<Pixels>>>>>,
 }
 
 impl Morph {
     /// A morph that begins at `now`, from where `from` says each item was.
-    pub fn new(from: impl Fn(&str, &App) -> Option<Bounds<Pixels>> + 'static, now: Instant) -> Self {
+    pub fn new(from: impl Fn(&Path, &App) -> Option<Bounds<Pixels>> + 'static, now: Instant) -> Self {
         Self {
             from: Rc::new(from),
             began: now,
@@ -473,12 +474,12 @@ impl Morph {
     }
 
     /// Where the view that left drew the picture of `path`.
-    pub fn from(&self, path: &str, cx: &App) -> Option<Bounds<Pixels>> {
+    pub fn from(&self, path: &Path, cx: &App) -> Option<Bounds<Pixels>> {
         if let Some(known) = self.asked.borrow().get(path) {
             return *known;
         }
         let spot = (self.from)(path, cx);
-        self.asked.borrow_mut().insert(path.to_string(), spot);
+        self.asked.borrow_mut().insert(path.to_path_buf(), spot);
         spot
     }
 }
@@ -601,7 +602,7 @@ pub fn set_spotter(cx: &mut App, pane: usize, spotter: Spotter) {
 }
 
 /// Where pane `pane` draws the row or tile of `path` now, if it shows it.
-pub fn spot_of(pane: usize, path: &str, window: &Window, cx: &App) -> Option<Bounds<Pixels>> {
+pub fn spot_of(pane: usize, path: &Path, window: &Window, cx: &App) -> Option<Bounds<Pixels>> {
     let spotter = cx.try_global::<Spotters>()?.0.get(pane)?.clone()?;
     spotter(path, window, cx)
 }

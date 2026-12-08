@@ -29,8 +29,8 @@ impl Side {
 pub(super) fn is_picture(path: &str) -> bool {
     let entry = glint_model::entries::with_details(
         glint_model::entries::RawEntry {
-            name: base_name(path).to_string(),
-            path: Some(path.to_string()),
+            name: base_name(path).into(),
+            path: Some(path.into()),
             ..Default::default()
         },
         "",

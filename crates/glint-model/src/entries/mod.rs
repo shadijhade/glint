@@ -2,8 +2,10 @@
 //! the binary listing format the core writes (`encode_listing` and `encode_items` in fsx.rs).
 
 use crate::archives::{is_browsed_ext, is_on_request_ext};
-use crate::paths::join_path;
+use crate::paths::into_text;
 use serde::{Deserialize, Serialize};
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 
 mod filter;
 mod sort;
@@ -85,8 +87,10 @@ pub fn ext_start(lower: &str, dir: bool) -> u16 {
 /// One file or folder in a listing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileEntry {
+    /// The name as text, for the screen and the sort: U+FFFD stands for each unpaired surrogate.
     pub name: String,
-    pub path: String,
+    /// The path as Windows has it, unpaired surrogates included.
+    pub path: PathBuf,
     pub dir: bool,
     /// Bytes.
     pub size: u64,
@@ -98,7 +102,7 @@ pub struct FileEntry {
     /// Where the extension starts in `lower` (see `ext()`); `NO_EXT` for folders and names without one.
     pub ext_at: u16,
     /// In the Recycle Bin: the folder it was deleted from (`modified` is when).
-    pub origin: Option<String>,
+    pub origin: Option<PathBuf>,
 }
 
 impl FileEntry {
@@ -112,24 +116,27 @@ impl FileEntry {
 /// An entry as the backend sends it; listings leave out the path.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RawEntry {
-    pub name: String,
-    pub path: Option<String>,
+    /// The name as Windows has it.
+    pub name: OsString,
+    pub path: Option<PathBuf>,
     pub dir: bool,
     pub size: u64,
     pub modified: i64,
     pub attrs: u32,
-    pub origin: Option<String>,
+    pub origin: Option<PathBuf>,
 }
 
-/// Fills in path, lower and ext. The raw entry's strings move into the result, so nothing is copied.
+/// Fills in path, lower and ext; an entry without a path is in `dir`. The raw entry's name and paths move into the
+/// result, and a name that is valid Unicode becomes the text without a copy.
 #[must_use]
-pub fn with_details(raw: RawEntry, dir: &str) -> FileEntry {
-    let path = raw.path.unwrap_or_else(|| join_path(dir, &raw.name));
-    let lower = raw.name.to_lowercase();
+pub fn with_details(raw: RawEntry, dir: impl AsRef<Path>) -> FileEntry {
+    let path = raw.path.unwrap_or_else(|| joined(dir.as_ref(), &raw.name));
+    let name = into_text(raw.name);
+    let lower = name.to_lowercase();
     // A dot at 0 (".gitignore") starts the name, it doesn't start an extension.
     let ext_at = ext_start(&lower, raw.dir);
     FileEntry {
-        name: raw.name,
+        name,
         path,
         dir: raw.dir,
         size: raw.size,
@@ -139,6 +146,25 @@ pub fn with_details(raw: RawEntry, dir: &str) -> FileEntry {
         ext_at,
         origin: raw.origin,
     }
+}
+
+/// `dir` and `name` joined with the separator `paths::join_path` puts between them, in one allocation, with the
+/// units of both as they are.
+fn joined(dir: &Path, name: &OsStr) -> PathBuf {
+    // An ASCII byte stands only for itself in an `OsStr`, so the separators are found by their bytes.
+    let units = dir.as_os_str().as_encoded_bytes();
+    let separator = if matches!(units.last(), Some(b'\\' | b'/')) {
+        ""
+    } else if units.contains(&b'/') && !units.contains(&b'\\') {
+        "/"
+    } else {
+        "\\"
+    };
+    let mut path = OsString::with_capacity(units.len() + separator.len() + name.len());
+    path.push(dir);
+    path.push(separator);
+    path.push(name);
+    PathBuf::from(path)
 }
 
 /// A file entry from a name (a trailing `/` makes it a folder), in `C:\x`, for the tests.

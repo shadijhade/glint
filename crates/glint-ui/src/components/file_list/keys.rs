@@ -7,6 +7,7 @@ use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::num::{nearest_f32, saturating_usize};
+use glint_model::paths::into_text;
 use std::time::Instant;
 
 impl FileList {
@@ -115,7 +116,8 @@ impl FileList {
                 if key == "left" {
                     self.explorer.update(cx, |explorer, cx| explorer.go_up(cx).detach());
                 } else if let Some(entry) = at.and_then(|i| rows.get(i)).filter(|entry| entry.dir) {
-                    let path = entry.path.clone();
+                    // A tab's folder is text.
+                    let path = into_text(entry.path.clone());
                     self.explorer
                         .update(cx, |explorer, cx| explorer.navigate(path, NavOptions::default(), cx));
                 }
@@ -214,7 +216,8 @@ impl FileList {
             .chosen(&tab.selection)
             .into_iter()
             .filter(|e| (e.dir || is_archive_file(e)) && !is_recycled(e))
-            .map(|e| e.path.clone())
+            // A tab's folder is text.
+            .map(|e| into_text(e.path.clone()))
             .collect();
         self.explorer.update(cx, |explorer, cx| {
             for path in &paths {

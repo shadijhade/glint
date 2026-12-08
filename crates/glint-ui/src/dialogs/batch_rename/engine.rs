@@ -6,7 +6,7 @@ use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::calendar::civil_from_days;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, join_path, parent_path};
+use glint_model::paths::{base_name, into_text, join_path, parent_path};
 use glint_model::store::{MatchOptions, SearchOptions};
 use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
@@ -93,7 +93,8 @@ impl Item {
     /// An item from a listing's entry.
     pub fn from_entry(entry: &FileEntry) -> Self {
         Self {
-            path: entry.path.clone(),
+            // The batch rename names its items by text.
+            path: into_text(entry.path.clone()),
             name: entry.name.clone(),
             dir: entry.dir,
             modified: entry.modified,

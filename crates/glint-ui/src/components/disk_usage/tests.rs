@@ -335,7 +335,9 @@ impl Env {
 
     fn selection(&mut self) -> Vec<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.pane_tab(0).map(|t| t.selection.to_vec()).unwrap_or_default()
+            e.pane_tab(0)
+                .map(|t| t.selection.iter().map(|p| p.to_str().unwrap().to_owned()).collect())
+                .unwrap_or_default()
         })
     }
 
@@ -923,7 +925,7 @@ fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
     let tab = env.tab;
     env.visual.update(|_, cx| {
         env.explorer
-            .update(cx, |e, cx| e.begin_rename(Some("C:\\data\\movie.mp4"), cx));
+            .update(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\data\\movie.mp4")), cx));
     });
     env.settle();
     assert!(
@@ -934,7 +936,7 @@ fn renaming_hands_over_to_the_list(cx: &mut TestAppContext) {
         env.explorer
             .read_with(&env.visual, |e, _| e.pane_tab(0).and_then(|t| t.renaming.clone()))
             .as_deref(),
-        Some("C:\\data\\movie.mp4")
+        Some(Path::new("C:\\data\\movie.mp4"))
     );
 }
 
@@ -950,7 +952,7 @@ fn right_click_selects_the_item_and_asks_for_its_menu(cx: &mut TestAppContext) {
         panic!("one item menu, got {events:?}")
     };
     assert_eq!(
-        entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        entries.iter().map(|e| e.path.to_str().unwrap()).collect::<Vec<_>>(),
         ["C:\\data\\photos\\b.jpg"]
     );
     env.events.borrow_mut().clear();

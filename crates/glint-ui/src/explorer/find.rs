@@ -786,17 +786,21 @@ fn add_pending(run: &mut FindRun, progress: &mut Progress) {
     if progress.pending.is_empty() {
         return;
     }
-    // The files the index found by a comment or a tag go under their own header, with no line until read.
+    // The files the index found by a comment or a tag go under their own header, with no line until read. The
+    // index and the search inside files name files by their paths as text.
     let flagged: Vec<String> = progress
         .pending
         .iter()
-        .filter(|entry| progress.flagged.has(&entry.path))
-        .map(|entry| entry.path.clone())
+        .filter_map(|entry| entry.path.to_str())
+        .filter(|path| progress.flagged.has(path))
+        .map(str::to_string)
         .collect();
     // A file found by what is in it has its row already: found by its name too, it is no longer "inside only".
     if !run.inside.only.is_empty() {
         let mut only = (*run.inside.only).clone();
-        progress.pending.retain(|entry| !only.remove(&entry.path));
+        progress
+            .pending
+            .retain(|entry| !entry.path.to_str().is_some_and(|path| only.remove(path)));
         if only.len() != run.inside.only.len() {
             run.inside.only = Arc::new(only);
         }
@@ -816,7 +820,12 @@ fn drop_kept(run: &mut FindRun) {
         return;
     }
     let only = run.inside.only.clone();
-    let ours: Vec<FileEntry> = run.entries.iter().filter(|e| only.contains(&e.path)).cloned().collect();
+    let ours: Vec<FileEntry> = run
+        .entries
+        .iter()
+        .filter(|e| e.path.to_str().is_some_and(|path| only.contains(path)))
+        .cloned()
+        .collect();
     run.entries = ours.into();
 }
 

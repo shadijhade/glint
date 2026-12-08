@@ -529,7 +529,8 @@ fn tags_here(cx: &App) -> std::collections::HashSet<String> {
         .unwrap_or_default()
         .iter()
         .take(MOST_ROWS_LOOKED_AT)
-        .map(|entry| entry.path.as_str());
+        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+        .filter_map(|entry| entry.path.to_str());
     facts
         .read(cx)
         .marks_among(paths)

@@ -19,13 +19,14 @@ use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::state;
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
-use glint_model::paths::{is_folder_path, parent_path, same_path};
+use glint_model::paths::{into_text, is_folder_path, parent_path, same_path};
 use glint_model::usage::{
     UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
 };
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, Task};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -210,9 +211,9 @@ impl Shown {
         }
     }
 
-    /// The node at `path`, if the map has it.
-    pub fn node_of(&self, path: &str) -> Option<usize> {
-        self.by_path.get(path).copied()
+    /// The node at `path`, if the map has it. The map names its items by text.
+    pub fn node_of(&self, path: impl AsRef<Path>) -> Option<usize> {
+        self.by_path.get(path.as_ref().to_str()?).copied()
     }
 
     /// The node's entry (a file or folder as the list would show it).
@@ -663,8 +664,7 @@ impl Usage {
             .map(|t| {
                 t.selection
                     .iter()
-                    .filter(|p| shown.node_of(p).is_some())
-                    .map(str::to_string)
+                    .filter_map(|p| shown.node_of(p).and_then(|node| shown.map.paths.get(node).cloned()))
                     .collect()
             })
             .unwrap_or_default();
@@ -724,7 +724,8 @@ impl Usage {
         let Some(renaming) = explorer.read(cx).tab(tab).and_then(|t| t.renaming.clone()) else {
             return;
         };
-        let folder = parent_path(&renaming);
+        // A tab's folder is text.
+        let folder = parent_path(&into_text(renaming.as_path()));
         let same_folder = same_path(&folder, &run.path);
         self.set(tab, false, cx);
         if same_folder {

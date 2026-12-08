@@ -6,7 +6,7 @@ use glint_model::english;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::type_label;
 use glint_model::format::{format_count, format_full_date, format_size};
-use glint_model::paths::parent_path;
+use glint_model::paths::{into_text, parent_path};
 use gpui_kit::SharedString;
 
 const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw gif bmp ico jxl psd qoi";
@@ -75,10 +75,11 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
         (english!("Modified"), english!("Location"))
     };
     rows.push(Row::new(when, format_full_date(entry.modified)));
+    // Where it is, as text to show.
     let place = if recycled {
-        entry.origin.clone().unwrap_or_default()
+        entry.origin.as_deref().map(into_text).unwrap_or_default()
     } else {
-        parent_path(&entry.path)
+        parent_path(&into_text(entry.path.clone()))
     };
     rows.push(Row::new(from, place));
     rows

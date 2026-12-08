@@ -91,15 +91,16 @@ pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_it
 pub use view::{MenuView, MenuViewEvent};
 
 use crate::core_bridge::{self, main_window};
-use crate::explorer::{Explorer, NavOptions, try_explorer};
+use crate::explorer::{Explorer, NavOptions, same_item, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::{Kind, Probed};
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, is_folder_path, same_path};
+use glint_model::paths::{base_name, into_text, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
 use open::give_back;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
@@ -247,7 +248,7 @@ fn folder_entry(path: &str, modified: i64) -> FileEntry {
     FileEntry {
         lower: name.to_lowercase(),
         name,
-        path: path.to_string(),
+        path: path.into(),
         dir: true,
         size: 0,
         modified,
@@ -290,7 +291,7 @@ impl MenuHost {
 
     /// The chosen items Windows is known to have marked as downloaded from the internet. A selection of more than
     /// [`aware::MOST_TO_LOOK_AT`] items isn't probed, so for one that big no mark counts as known.
-    fn blocked_of(chosen: &[FileEntry], cx: &App) -> Vec<String> {
+    fn blocked_of(chosen: &[FileEntry], cx: &App) -> Vec<PathBuf> {
         let Some(aware) = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT) else {
             return Vec::new();
         };
@@ -345,7 +346,13 @@ impl MenuHost {
         // A marks file on this PC's disks offers to bring its marks in.
         let movable = chosen.iter().all(kinds::on_disk);
         let extra: Vec<Node> = match (chosen, movable) {
-            ([only], true) if !only.dir => item::import_marks_row(&only.path, &only.name).into_iter().collect(),
+            // Marks are read by the path as text, so a file whose path isn't Unicode isn't offered.
+            ([only], true) if !only.dir => only
+                .path
+                .to_str()
+                .and_then(|path| item::import_marks_row(path, &only.name))
+                .into_iter()
+                .collect(),
             _ => Vec::new(),
         };
         let nodes = item_menu(chosen, ctx);
@@ -472,7 +479,7 @@ impl MenuHost {
     pub fn open_list_menu(
         &mut self,
         pane: usize,
-        target: Option<&str>,
+        target: Option<&Path>,
         at: Option<Point<Pixels>>,
         shift: bool,
         window: &mut Window,
@@ -485,7 +492,8 @@ impl MenuHost {
         }
         // Shift+right-click: Windows' own menu at once.
         if shift && shell_menu_fits(&chosen) {
-            let paths = chosen.iter().map(|e| e.path.clone()).collect();
+            // Windows' own menu is asked for with the paths as text.
+            let paths = chosen.iter().map(|e| into_text(e.path.clone())).collect();
             return self.show_windows_menu(paths, at, window, cx);
         }
         // What the menu says from what is found out and isn't known yet is asked for at once ([`Self::look`]),
@@ -587,7 +595,8 @@ impl MenuHost {
         cx: &mut Context<Self>,
     ) {
         let mut ctx = self.item_ctx(pane, cx);
-        ctx.data.read_tags(cx, chosen.iter().map(|e| e.path.as_str()));
+        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+        ctx.data.read_tags(cx, chosen.iter().filter_map(|e| e.path.to_str()));
         let nodes = Self::item_nodes(&chosen, &mut ctx, cx);
         let label = t!("Item menu");
         self.show(
@@ -618,7 +627,8 @@ impl MenuHost {
             return self.open_background_menu(pane, Some(at), window, cx);
         }
         let mut ctx = self.item_ctx(pane, cx);
-        ctx.data.read_tags(cx, entries.iter().map(|e| e.path.as_str()));
+        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+        ctx.data.read_tags(cx, entries.iter().filter_map(|e| e.path.to_str()));
         let nodes = Self::item_nodes(&entries, &mut ctx, cx);
         let label = t!("Item menu");
         self.show(
@@ -703,7 +713,7 @@ impl MenuHost {
             .open
             .as_mut()
             .and_then(|open| open.folder.as_mut())
-            .filter(|head| head.entry.is_none() && same_path(&head.path, &folder.path))
+            .filter(|head| head.entry.is_none() && same_item(Path::new(&head.path), &folder.path))
         else {
             return;
         };
@@ -746,7 +756,8 @@ impl MenuHost {
                         n = glint_model::format::format_count(tab.rows.len())
                     )
                 };
-                (label, tab.rows.iter().map(|e| e.path.clone()).collect())
+                // The events carry paths as text.
+                (label, tab.rows.iter().map(|e| into_text(e.path.clone())).collect())
             });
             let look = folder::Look {
                 view: tab.view,
@@ -776,7 +787,7 @@ impl MenuHost {
         let nodes = folder_menu(&folder, true, &ctx);
         // The tab may have gone to another folder while the menu waited.
         let follow = Self::folder_shown(pane, cx).map(|path| FolderHead {
-            entry: dated.filter(|entry| same_path(&entry.path, &path)),
+            entry: dated.filter(|entry| same_item(&entry.path, Path::new(&path))),
             path,
             title: title.clone(),
             items: Some(rows),
@@ -882,7 +893,7 @@ impl MenuHost {
 
     /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't part of the
     /// selection.
-    fn chosen(pane: usize, target: Option<&str>, cx: &App) -> Vec<FileEntry> {
+    fn chosen(pane: usize, target: Option<&Path>, cx: &App) -> Vec<FileEntry> {
         let Some(explorer) = try_explorer(cx) else {
             return Vec::new();
         };

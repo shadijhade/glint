@@ -218,7 +218,7 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
     assert!(find(&menu, "Recent changes").is_some());
     // Pinned folders offer to be unpinned, in the accent color.
     let pinned = ItemCtx {
-        pinned: vec![docs.path.clone()],
+        pinned: vec![into_text(docs.path.clone())],
         ..ctx()
     };
     let menu = item_menu(&[docs], &pinned);
@@ -1199,9 +1199,9 @@ impl Ui {
         let explorer = self.explorer.clone();
         self.visual.update(|_, cx| {
             explorer.update(cx, |e, cx| {
-                e.select_only(paths.first().copied(), cx);
+                e.select_only(paths.first().map(Path::new), cx);
                 for path in paths.iter().skip(1) {
-                    e.toggle_selected(path, cx);
+                    e.toggle_selected(Path::new(path), cx);
                 }
             });
         });
@@ -1211,7 +1211,9 @@ impl Ui {
     pub(super) fn open_menu(&mut self, target: Option<&str>, at: Option<Point<Pixels>>, shift: bool) {
         let menus = self.menus.clone();
         self.visual.update(|window, cx| {
-            menus.update(cx, |m, cx| m.open_list_menu(0, target, at, shift, window, cx));
+            menus.update(cx, |m, cx| {
+                m.open_list_menu(0, target.map(Path::new), at, shift, window, cx);
+            });
         });
         // A menu for one item may wait a breath for what is being found out about it.
         self.visual

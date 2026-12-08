@@ -10,6 +10,7 @@ use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -60,7 +61,7 @@ impl EventRig for Harness {
 }
 
 impl Harness {
-    fn renaming(&self, cx: &TestAppContext) -> Option<String> {
+    fn renaming(&self, cx: &TestAppContext) -> Option<PathBuf> {
         self.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone()))
     }
 
@@ -113,7 +114,7 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
     // The folder was read again, and the copies are selected (and flash).
     assert_eq!(h.names(cx), ["sub", "b1.txt", "one.txt"]);
     assert_eq!(h.selected(cx), ["one.txt", "sub"]);
-    h.read(cx, |e| assert!(e.flashed().contains("C:\\b\\one.txt")));
+    h.read(cx, |e| assert!(e.flashed().contains(Path::new("C:\\b\\one.txt"))));
     assert!(h.said().iter().any(|n| matches!(
         n,
         OpNotice::Copied { count: 2, dest, undo: Some(_) } if dest == "C:\\b"
@@ -149,7 +150,7 @@ fn pasting_cut_files_moves_them_clears_the_clipboard_and_undo_moves_them_back(cx
     h.task(cx, |e, cx| {
         e.copy_to_clipboard(vec!["C:\\a\\تقرير.pdf".into()], true, cx)
     });
-    h.read(cx, |e| assert!(e.cut_paths().contains("C:\\a\\تقرير.pdf")));
+    h.read(cx, |e| assert!(e.cut_paths().contains(Path::new("C:\\a\\تقرير.pdf"))));
     assert_eq!(
         h.disk.clipboard(),
         Some(ClipboardFiles {
@@ -243,7 +244,10 @@ fn pasting_with_no_files_makes_a_file_of_the_picture_or_text_and_starts_renaming
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.names("C:\\c"), ["Pasted text 2026-11-10.txt"]);
     assert_eq!(h.selected(cx), ["Pasted text 2026-11-10.txt"]);
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\c\\Pasted text 2026-11-10.txt"));
+    assert_eq!(
+        h.renaming(cx).as_deref(),
+        Some(Path::new("C:\\c\\Pasted text 2026-11-10.txt"))
+    );
     assert_eq!(
         h.next_undo(cx).map(|(_, l)| l).as_deref(),
         Some("paste of “Pasted text 2026-11-10.txt”")
@@ -734,7 +738,7 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.task(cx, |e, cx| {
         e.delete_paths(vec!["C:\\a\\one.txt".into()], false, Some("C:\\a\\two.txt".into()), cx)
     });
@@ -769,7 +773,7 @@ fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut 
     let h = harness(cx);
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.confirm_delete = true));
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\two.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\two.txt")), cx));
     h.task(cx, |e, cx| {
         e.delete_paths(vec!["C:\\a\\two.txt".into()], true, None, cx)
     });
@@ -797,7 +801,7 @@ fn a_cancelled_or_failed_delete_leaves_the_selection_and_says_what_it_must(cx: &
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     // The person said no in Windows' own question.
     h.disk.cancel_next();
     h.task(cx, |e, cx| {
@@ -832,7 +836,7 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
     });
     assert!(matches!(h.notices().last(), Some(Notice::Closed { .. })));
     h.task(cx, |e, cx| e.new_item(true, cx));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\secret\\plans.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\secret\\plans.txt")), cx));
     assert_eq!(h.notices().len(), 3);
     assert_eq!(h.disk.ops(), []);
     assert_eq!(h.renaming(cx), None);
@@ -940,13 +944,13 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
     let _guard = testing::lock();
     let h = harness(cx);
     two_panes(&h, cx);
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.task(cx, |e, cx| e.copy_to_other_pane(false, None, cx));
     assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\one.txt"));
     h.read(cx, |e| {
         let other = e.pane_tab(1).expect("right pane");
         assert!(other.rows.iter().any(|r| r.name == "one.txt"));
-        assert!(other.selection.contains("C:\\b\\one.txt"));
+        assert!(other.selection.contains(Path::new("C:\\b\\one.txt")));
         assert_eq!(e.active_pane(), 0, "the keyboard stays where it was");
     });
 
@@ -970,7 +974,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
     let h = harness(cx);
     // One pane.
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.task(cx, |e, cx| e.copy_to_other_pane(false, None, cx));
     assert_eq!(h.said(), [OpNotice::OtherPane(OtherPane::NoFolder)]);
 
@@ -1015,9 +1019,9 @@ fn f2_renames_the_focused_item_and_enter_commits_the_new_name(cx: &mut TestAppCo
     testing::set_rtl(true);
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\تقرير.pdf"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\تقرير.pdf")), cx));
     h.run(cx, |e, cx| e.begin_rename(None, cx));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\تقرير.pdf"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\تقرير.pdf")));
 
     let renamed = h.task(cx, |e, cx| e.commit_rename("تقرير نهائي.pdf. ", cx));
     assert!(renamed);
@@ -1030,7 +1034,7 @@ fn f2_renames_the_focused_item_and_enter_commits_the_new_name(cx: &mut TestAppCo
     assert_eq!(h.selected(cx), ["تقرير نهائي.pdf"]);
     h.read(cx, |e| {
         let tab = e.active_tab().expect("tab");
-        assert_eq!(tab.selection.focus(), Some("C:\\a\\تقرير نهائي.pdf"));
+        assert_eq!(tab.selection.focus(), Some(Path::new("C:\\a\\تقرير نهائي.pdf")));
     });
     assert!(h.said().iter().any(|n| matches!(
         n,
@@ -1054,8 +1058,8 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     for typed in ["", "  ", "one.txt", "one.txt . ", "a/b", "what?"] {
-        h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
-        assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
+        h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
+        assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
         let renamed = h.task(cx, |e, cx| e.commit_rename(typed, cx));
         assert!(!renamed, "{typed:?}");
         assert_eq!(h.renaming(cx), None, "the box closes whatever comes of it");
@@ -1063,7 +1067,7 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
     assert_eq!(h.said(), [OpNotice::InvalidName, OpNotice::InvalidName]);
     assert_eq!(h.disk.ops(), []);
     // A name that's taken is Windows' to refuse, and is told.
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     assert!(!h.task(cx, |e, cx| e.commit_rename("two.txt", cx)));
     assert!(h.said().iter().any(|n| matches!(
         n,
@@ -1079,7 +1083,7 @@ fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &m
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.run(cx, |e, cx| e.begin_rename(None, cx));
     assert!(h.renaming(cx).is_some());
     h.run(cx, Explorer::cancel_rename);
@@ -1087,7 +1091,7 @@ fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &m
     assert_eq!(h.disk.ops(), []);
 
     // Several selected: the batch rename, not a box.
-    h.run(cx, |e, cx| e.toggle_selected("C:\\a\\two.txt", cx));
+    h.run(cx, |e, cx| e.toggle_selected(Path::new("C:\\a\\two.txt"), cx));
     h.run(cx, |e, cx| e.begin_rename(None, cx));
     assert_eq!(h.renaming(cx), None);
     assert!(h.events().contains(&ExplorerEvent::BatchRename(vec![
@@ -1095,8 +1099,8 @@ fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &m
         "C:\\a\\two.txt".into()
     ])));
     // Naming the item asks for that one only, and selects only it.
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\two.txt"), cx));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\two.txt"));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\two.txt")), cx));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
     assert_eq!(h.selected(cx), ["two.txt"]);
 }
 
@@ -1119,23 +1123,23 @@ fn ctrl_shift_r_renames_the_items_selected_when_several_are_and_the_folders_othe
     // Nothing selected, then one item: every item of the folder, and no rename box.
     h.run(cx, Explorer::batch_rename);
     assert_eq!(opened(&h), std::slice::from_ref(&folder));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.run(cx, Explorer::batch_rename);
     assert_eq!(opened(&h), [folder.clone(), folder.clone()]);
     assert_eq!(h.renaming(cx), None);
 
     // Several: those.
-    h.run(cx, |e, cx| e.toggle_selected("C:\\a\\two.txt", cx));
+    h.run(cx, |e, cx| e.toggle_selected(Path::new("C:\\a\\two.txt"), cx));
     h.run(cx, Explorer::batch_rename);
     let two = vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()];
     assert_eq!(opened(&h), [folder.clone(), folder, two]);
 
     // A search's results aren't a folder: one of them selected gets its rename box, as with F2.
     h.task(cx, |e, cx| e.run_find("one", &Wider::default(), cx));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.run(cx, Explorer::batch_rename);
     assert_eq!(opened(&h).len(), 3);
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
 }
 
 /// Tab (or Shift+Tab) in the rename box of `renaming` with `typed` in it.
@@ -1151,11 +1155,11 @@ fn tab_renames_and_opens_the_box_on_the_next_item_and_shift_tab_on_the_previous(
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     assert!(step(&h, cx, "uno.txt", true));
     assert!(h.disk.exists("C:\\a\\uno.txt") && !h.disk.exists("C:\\a\\one.txt"));
     // The next item is the one that followed it before the rename moved it down the list.
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\two.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
     assert_eq!(h.selected(cx), ["two.txt"]);
     assert!(!h.read(cx, |e| e.rename_busy(e.active_tab_id())));
 
@@ -1163,11 +1167,11 @@ fn tab_renames_and_opens_the_box_on_the_next_item_and_shift_tab_on_the_previous(
     let ops = h.disk.ops().len();
     assert!(step(&h, cx, "two.txt", false));
     assert_eq!(h.disk.ops().len(), ops);
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\sub"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\sub")));
     // At the first item Shift+Tab closes the box; at the last, Tab does.
     assert!(step(&h, cx, "sub", false));
     assert_eq!(h.renaming(cx), None);
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\تقرير.pdf"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\تقرير.pdf")), cx));
     assert!(step(&h, cx, "تقرير.pdf", true));
     assert_eq!(h.renaming(cx), None);
 }
@@ -1177,7 +1181,7 @@ fn tab_goes_by_the_order_the_list_shows_sorted_and_filtered(cx: &mut TestAppCont
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\two.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\two.txt")), cx));
     // Sorted by name the file after two.txt is the Arabic one; sorted the other way it is one.txt.
     h.run(cx, |e, cx| {
         e.set_sort(
@@ -1189,7 +1193,7 @@ fn tab_goes_by_the_order_the_list_shows_sorted_and_filtered(cx: &mut TestAppCont
         );
     });
     assert!(step(&h, cx, "two.txt", true));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
     h.run(cx, |e, cx| {
         e.set_sort(
             Sort {
@@ -1201,9 +1205,9 @@ fn tab_goes_by_the_order_the_list_shows_sorted_and_filtered(cx: &mut TestAppCont
     });
     // Filtered to the names with an x, the Arabic one is not shown: two.txt is the last.
     h.run(cx, |e, cx| e.set_filter("x", None, cx));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     assert!(step(&h, cx, "one.txt", true));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\two.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
     assert!(step(&h, cx, "two.txt", true));
     assert_eq!(h.renaming(cx), None);
 }
@@ -1213,25 +1217,25 @@ fn a_tab_rename_that_fails_stays_in_place_and_does_not_move_on(cx: &mut TestAppC
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     // A name that is taken, and one Windows can't have.
     assert!(!step(&h, cx, "two.txt", true));
     assert!(h.said().iter().any(|n| matches!(
         n,
         OpNotice::Failed { what: Failing::Rename { name }, .. } if name == "one.txt"
     )));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
     assert!(
         !h.read(cx, |e| e.rename_busy(e.active_tab_id())),
         "it can be tried again"
     );
     assert!(!step(&h, cx, "a/b", true));
     assert!(h.said().contains(&OpNotice::InvalidName));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\one.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
     assert!(h.disk.exists("C:\\a\\one.txt"));
     // Fixed, it goes through and moves on.
     assert!(step(&h, cx, "uno.txt", true));
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\a\\two.txt"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
 }
 
 #[gpui_kit::test]
@@ -1239,7 +1243,7 @@ fn escape_while_a_tab_rename_runs_leaves_the_box_closed(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\one.txt"), cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     let task = h.explorer.update(cx, |e, cx| {
         let tab = e.active_tab_id();
         e.step_rename_in(tab, "uno.txt", true, cx)
@@ -1277,7 +1281,7 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.new_item(true, cx));
     assert_eq!(h.disk.names("C:\\c"), ["New folder"]);
     assert_eq!(h.selected(cx), ["New folder"]);
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\c\\New folder"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\c\\New folder")));
     assert_eq!(
         h.next_undo(cx).map(|(_, l)| l).as_deref(),
         Some("new folder “New folder”")
@@ -1286,7 +1290,7 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     h.run(cx, Explorer::cancel_rename);
     h.task(cx, |e, cx| e.new_item(true, cx));
     assert_eq!(h.disk.names("C:\\c"), ["New folder", "New folder (2)"]);
-    assert_eq!(h.renaming(cx).as_deref(), Some("C:\\c\\New folder (2)"));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\c\\New folder (2)")));
     // And a text file.
     h.task(cx, |e, cx| e.new_item(false, cx));
     assert!(h.disk.exists("C:\\c\\New Text Document.txt"));
@@ -1374,7 +1378,7 @@ fn the_new_menu_makes_files_of_its_kinds_and_an_apps_own_file_is_not_renamed_at_
     assert_eq!(h.disk.names("C:\\c"), ["New Microsoft Word Document.docx"]);
     assert_eq!(
         h.renaming(cx).as_deref(),
-        Some("C:\\c\\New Microsoft Word Document.docx")
+        Some(Path::new("C:\\c\\New Microsoft Word Document.docx"))
     );
     assert_eq!(
         h.next_undo(cx).map(|(_, l)| l).as_deref(),
@@ -1444,7 +1448,7 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     let entries = h.read(cx, |e| e.active_tab().expect("tab").entries().to_vec());
     assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].origin.as_deref(), Some("C:\\a"));
+    assert_eq!(entries[0].origin.as_deref(), Some(Path::new("C:\\a")));
     h.task(cx, |_, cx| Explorer::restore_recycled(&entries, cx));
     assert!(h.disk.exists("C:\\a\\one.txt"));
     assert!(h.disk.exists("C:\\a\\sub\\deep.txt"));
@@ -1494,7 +1498,7 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
         })
         .expect("the question was asked");
     assert_eq!(ask.names, ["one.txt"]);
-    assert_eq!(ask.next.as_deref(), Some(second.path.as_str()));
+    assert_eq!(ask.next.as_deref(), Some(second.path.as_path()));
     h.task(cx, |_, cx| Explorer::confirm_purge(ask, cx));
     assert_eq!(h.disk.bin_names(), ["two.txt"]);
     assert_eq!(h.selected(cx).len(), 1);
@@ -1684,30 +1688,30 @@ fn the_focus_moves_without_touching_the_selection(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
-    h.run(cx, |e, cx| e.toggle_selected("C:\\a\\two.txt", cx));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+    h.run(cx, |e, cx| e.toggle_selected(Path::new("C:\\a\\two.txt"), cx));
     // Ctrl+arrow: focus only, the anchor stays.
-    h.run(cx, |e, cx| e.set_focus(Some("C:\\a\\تقرير.pdf"), None, cx));
+    h.run(cx, |e, cx| e.set_focus(Some(Path::new("C:\\a\\تقرير.pdf")), None, cx));
     h.read(cx, |e| {
         let sel = &e.active_tab().expect("tab").selection;
         assert_eq!(sel.len(), 2, "the selection is kept");
-        assert_eq!(sel.focus(), Some("C:\\a\\تقرير.pdf"));
-        assert_eq!(sel.anchor(), Some("C:\\a\\two.txt"));
+        assert_eq!(sel.focus(), Some(Path::new("C:\\a\\تقرير.pdf")));
+        assert_eq!(sel.anchor(), Some(Path::new("C:\\a\\two.txt")));
     });
     // A press on one item of a multi-selection: focus and anchor there, the others stay selected.
     h.run(cx, |e, cx| {
-        e.set_focus(Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx);
+        e.set_focus(Some(Path::new("C:\\a\\one.txt")), Some(Path::new("C:\\a\\one.txt")), cx);
     });
     h.read(cx, |e| {
         let sel = &e.active_tab().expect("tab").selection;
         assert_eq!(
             (sel.focus(), sel.anchor(), sel.len()),
-            (Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), 2)
+            (Some(Path::new("C:\\a\\one.txt")), Some(Path::new("C:\\a\\one.txt")), 2)
         );
     });
     // Nothing changed, nothing raised.
     let events = h.events().len();
-    h.run(cx, |e, cx| e.set_focus(Some("C:\\a\\one.txt"), None, cx));
+    h.run(cx, |e, cx| e.set_focus(Some(Path::new("C:\\a\\one.txt")), None, cx));
     assert_eq!(h.events().len(), events);
 }
 
@@ -1719,8 +1723,8 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
     h.run(cx, |e, cx| {
         e.set_selection(
             ["C:\\a\\one.txt", "C:\\a\\two.txt"],
-            Some("C:\\a\\one.txt"),
-            Some("C:\\a\\two.txt"),
+            Some(Path::new("C:\\a\\one.txt")),
+            Some(Path::new("C:\\a\\two.txt")),
             cx,
         );
     });
@@ -1729,7 +1733,7 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
         let sel = &e.active_tab().expect("tab").selection;
         assert_eq!(
             (sel.anchor(), sel.focus()),
-            (Some("C:\\a\\one.txt"), Some("C:\\a\\two.txt"))
+            (Some(Path::new("C:\\a\\one.txt")), Some(Path::new("C:\\a\\two.txt")))
         );
     });
     // The same rectangle on the next pointer move raises nothing.
@@ -1737,15 +1741,20 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
     h.run(cx, |e, cx| {
         e.set_selection(
             vec!["C:\\a\\two.txt".to_string(), "C:\\a\\one.txt".to_string()],
-            Some("C:\\a\\one.txt"),
-            Some("C:\\a\\two.txt"),
+            Some(Path::new("C:\\a\\one.txt")),
+            Some(Path::new("C:\\a\\two.txt")),
             cx,
         );
     });
     assert_eq!(h.events().len(), events);
     // Shrinking it, and clearing it.
     h.run(cx, |e, cx| {
-        e.set_selection(["C:\\a\\one.txt"], Some("C:\\a\\one.txt"), Some("C:\\a\\one.txt"), cx);
+        e.set_selection(
+            ["C:\\a\\one.txt"],
+            Some(Path::new("C:\\a\\one.txt")),
+            Some(Path::new("C:\\a\\one.txt")),
+            cx,
+        );
     });
     assert_eq!(h.selected(cx), ["one.txt"]);
     h.run(cx, |e, cx| e.set_selection(Vec::<String>::new(), None, None, cx));

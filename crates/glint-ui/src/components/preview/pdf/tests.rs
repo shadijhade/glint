@@ -46,7 +46,7 @@ impl Fake {
 }
 
 impl PdfEngine for Fake {
-    fn open(&self, _: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
+    fn open(&self, _: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
         self.opened
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -93,7 +93,7 @@ impl Document for FakeDocument {
 struct FakeText(Result<Vec<String>, String>);
 
 impl PdfText for FakeText {
-    fn pages(&self, _: &str) -> Result<Vec<String>, String> {
+    fn pages(&self, _: &Path) -> Result<Vec<String>, String> {
         self.0.clone()
     }
 }
@@ -918,7 +918,6 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
     let dir = scratch_folder();
     let path = dir.join("two.pdf");
     std::fs::write(&path, written_pdf(2, 200, 100)).expect("a temp file");
-    let path = path.to_string_lossy().to_string();
     // Windows' PDF objects are used on a thread of their own, as the view does.
     let drawn = std::thread::spawn(move || {
         let mut document = WindowsPdf.open(&path, None).map_err(|e| format!("{e:?}"))?;
@@ -966,7 +965,7 @@ fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
     std::fs::write(&path, written_pdf(3, 200, 100)).expect("a temp file");
     cx.update(testing::init);
     let mut entry = file(&dir.to_string_lossy(), "تقرير.pdf", 1000, 1);
-    entry.path = path.to_string_lossy().to_string();
+    entry.path = path;
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
         cx.new(|cx| PdfView::with_engine(entry, Arc::new(WindowsPdf), Arc::new(texts(&[])), None, window, cx))
     });
@@ -1007,13 +1006,7 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     std::fs::write(&damaged, bytes).expect("a temp file");
     let not_pdf = dir.join("page.pdf");
     std::fs::write(&not_pdf, "<html><script>alert(1)</script></html>").expect("a temp file");
-    let text = |p: &std::path::Path| p.to_string_lossy().to_string();
-    let (locked, damaged, not_pdf, missing) = (
-        text(&locked),
-        text(&damaged),
-        text(&not_pdf),
-        text(&dir.join("missing.pdf")),
-    );
+    let missing = dir.join("missing.pdf");
     let answers = std::thread::spawn(move || {
         let kind = |result: Result<Box<dyn Document>, OpenError>| result.err();
         let none = kind(WindowsPdf.open(&locked, None));
