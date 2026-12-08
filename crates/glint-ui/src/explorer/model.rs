@@ -279,6 +279,11 @@ impl Explorer {
         self.tabs.get(&id)
     }
 
+    /// Every open tab, in no particular order.
+    pub fn tabs(&self) -> impl Iterator<Item = &Tab> {
+        self.tabs.values()
+    }
+
     /// The tab the keyboard, toolbar and palette act on: the active pane's.
     pub fn active_tab(&self) -> Option<&Tab> {
         self.tabs.get(&self.active_tab_id())
@@ -756,7 +761,7 @@ impl Explorer {
                     expanded: find.inside.expanded.clone(),
                     lines: tab.view == ViewMode::List,
                 }),
-            // Only while something reads them (`explorer::marked` hands them in).
+            // Only while something reads them.
             marked: tab
                 .marked
                 .clone()
@@ -765,7 +770,7 @@ impl Explorer {
         })
     }
 
-    /// Whether the tab's filter, sort or grouping reads its entries' marks now (`explorer::marked` reads them for it).
+    /// Whether the tab's filter, sort or grouping reads its entries' marks now.
     pub fn wants_row_marks(&self, id: TabId) -> bool {
         self.tabs.get(&id).is_some_and(|tab| {
             let (sort, group) = self.rows_order(tab);
@@ -773,8 +778,8 @@ impl Explorer {
         })
     }
 
-    /// Whether the tab's sort reads what its files say of themselves now (`explorer::marked` reads it for it). The
-    /// Gallery's own listing dates each item when it was taken, so a sort by that reads nothing there.
+    /// Whether the tab's sort reads what its files say of themselves now. The Gallery's own listing dates each item
+    /// when it was taken, so a sort by that reads nothing there.
     pub fn wants_row_media(&self, id: TabId) -> bool {
         self.tabs.get(&id).is_some_and(|tab| {
             let (sort, _) = self.rows_order(tab);
@@ -783,9 +788,8 @@ impl Explorer {
         })
     }
 
-    /// Hands a tab what its files say of themselves, for a sort by it (`explorer::marked` does, once every row's is
-    /// read). The same map again changes nothing; another rebuilds the tab's rows (only if the sort reads it). `None`
-    /// lets the map go.
+    /// Hands a tab what its files say of themselves, for a sort by it (once every row's is read). The same map again
+    /// changes nothing; another rebuilds the tab's rows (only if the sort reads it). `None` lets the map go.
     pub fn set_row_media(&mut self, id: TabId, media: Option<RowFileMedia>, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return;
@@ -799,8 +803,8 @@ impl Explorer {
     }
 
     /// Hands a tab the marks of its entries (and this PC's labels), for the filter, sort and grouping that read them
-    /// (`explorer::marked` does, once every row's marks are read). The same marks again change nothing; others
-    /// rebuild the tab's rows (only if the rows read them). `None` lets the map go.
+    /// (once every row's marks are read). The same marks again change nothing; others rebuild the tab's rows (only if
+    /// the rows read them). `None` lets the map go.
     pub fn set_row_marks(&mut self, id: TabId, marks: Option<RowFileMarks>, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return;

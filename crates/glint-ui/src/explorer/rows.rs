@@ -147,10 +147,10 @@ pub struct RowSpec {
     /// of their names; in the list their lines go under their rows, and those files under a header of their own.
     pub inside: Option<RowInside>,
     /// The entries' marks, set only while the filter holds a marks key or the sort or the group is by a mark, and
-    /// once every row's marks are read (`explorer::marked`).
+    /// once every row's marks are read.
     pub marked: Option<RowFileMarks>,
     /// What the files say of themselves, set only while the sort is by it ([`reads_media`]), and once every row's
-    /// is read (`explorer::marked`). Until then those sorts go by the date modified, or keep the names' order.
+    /// is read. Until then those sorts go by the date modified, or keep the names' order.
     pub media: Option<RowFileMedia>,
 }
 

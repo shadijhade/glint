@@ -35,8 +35,8 @@ impl Kind {
     /// Whether `tab` holds some now.
     fn held(self, tab: &Tab) -> bool {
         match self {
-            Kind::Marks => tab.marked.is_some(),
-            Kind::Media => tab.media.is_some(),
+            Kind::Marks => tab.row_marks().is_some(),
+            Kind::Media => tab.row_media().is_some(),
         }
     }
 
@@ -190,8 +190,7 @@ fn sync(cx: &mut App) {
         let explorer = explorer.read(cx);
         let shown = explorer.visible_tabs();
         explorer
-            .tabs
-            .values()
+            .tabs()
             .flat_map(|tab| Kind::ALL.map(|kind| (tab, kind)))
             .filter(|(tab, kind)| kind.held(tab) || shown.contains(&tab.id))
             .map(|(tab, kind)| Job {
@@ -391,26 +390,26 @@ mod tests {
 
         fn holds_media(&self, cx: &TestAppContext) -> bool {
             self.explorer
-                .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.media.is_some()))
+                .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.row_media().is_some()))
         }
 
         fn spec_has_media(&self, cx: &TestAppContext) -> bool {
             self.explorer.read_with(cx, |e, _| {
                 e.active_tab()
-                    .and_then(|t| t.rows_spec.as_ref())
+                    .and_then(|t| t.rows_spec())
                     .is_some_and(|s| s.media.is_some())
             })
         }
 
         fn held(&self, cx: &TestAppContext) -> bool {
             self.explorer
-                .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.marked.is_some()))
+                .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.row_marks().is_some()))
         }
 
         fn spec_has_marks(&self, cx: &TestAppContext) -> bool {
             self.explorer.read_with(cx, |e, _| {
                 e.active_tab()
-                    .and_then(|t| t.rows_spec.as_ref())
+                    .and_then(|t| t.rows_spec())
                     .is_some_and(|s| s.marked.is_some())
             })
         }
@@ -507,7 +506,7 @@ mod tests {
         w.wait_for(cx, |w, cx| w.names(cx).first().map(String::as_str) == Some("a2.txt"));
         let (tab, same) = w.explorer.read_with(cx, |e, _| {
             let tab = e.active_tab().expect("a tab");
-            (tab.id, tab.marked.clone())
+            (tab.id, tab.row_marks().cloned())
         });
         let before = w.rows_changed.get();
         for _ in 0..2 {

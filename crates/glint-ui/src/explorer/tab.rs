@@ -220,9 +220,9 @@ pub struct Tab {
     /// The listing sorted, narrowed and grouped: what the file list draws.
     pub rows: Rows,
 
-    /// The marks of the entries, handed in by `explorer::marked` while the filter, sort or grouping reads them.
+    /// The marks of the entries, handed in while the filter, sort or grouping reads them.
     pub(super) marked: Option<RowFileMarks>,
-    /// What the entries say of themselves, handed in by `explorer::marked` while the sort reads it.
+    /// What the entries say of themselves, handed in while the sort reads it.
     pub(super) media: Option<RowFileMedia>,
     pub(super) rows_spec: Option<RowSpec>,
     /// The entries `rows` were built from, to tell a new listing from a new sort.
@@ -310,6 +310,23 @@ impl Tab {
     /// The listing's entries, shared.
     pub fn shared_entries(&self) -> Option<Arc<[FileEntry]>> {
         self.listing.as_ref().map(|l| l.entries.clone())
+    }
+
+    /// The marks handed in for the rows ([`Explorer::set_row_marks`](super::Explorer::set_row_marks)).
+    pub fn row_marks(&self) -> Option<&RowFileMarks> {
+        self.marked.as_ref()
+    }
+
+    /// What the files say of themselves, handed in for the rows
+    /// ([`Explorer::set_row_media`](super::Explorer::set_row_media)).
+    pub fn row_media(&self) -> Option<&RowFileMedia> {
+        self.media.as_ref()
+    }
+
+    /// What `rows` were last built from.
+    #[cfg(test)]
+    pub fn rows_spec(&self) -> Option<&RowSpec> {
+        self.rows_spec.as_ref()
     }
 
     /// The archive the folder is in, from its listing; `None` for a folder on disk.
