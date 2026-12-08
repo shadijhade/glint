@@ -316,10 +316,10 @@ fn read_text(name: &'static str, call: impl Fn(Option<&mut [u16]>) -> i32) -> Re
         return Err(CallError::last(name).into());
     }
     let mut buffer = vec![0u16; needed];
-    let Ok(written) = usize::try_from(call(Some(&mut buffer))) else {
-        return Err(CallError::last(name).into());
-    };
-    text(&buffer, written)
+    match usize::try_from(call(Some(&mut buffer))) {
+        Ok(written @ 1..) => text(&buffer, written),
+        _ => Err(CallError::last(name).into()),
+    }
 }
 
 /// The first `written` units of `buffer` as text, less the closing zero that the count includes.
@@ -372,6 +372,13 @@ mod tests {
             2
         };
         assert!(matches!(read_text("Test", lone), Err(LocaleError::NotUtf16)));
+    }
+
+    #[test]
+    fn a_call_that_fails_in_the_buffer_of_the_length_it_asked_for_is_an_error() {
+        // As when the text grew between the two calls.
+        let call = |buffer: Option<&mut [u16]>| if buffer.is_none() { 300 } else { 0 };
+        assert!(matches!(read_text("Test", call), Err(LocaleError::Call(_))));
     }
 
     #[test]
