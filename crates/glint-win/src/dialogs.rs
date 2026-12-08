@@ -63,7 +63,7 @@ impl Picker<'_> {
     ///
     /// When the calling thread is in the multithreaded apartment, or the picker can't be made, shown or read.
     pub fn show(&self) -> Result<Vec<PathBuf>, CallError> {
-        in_apartment(|| self.prepare()?.run(self.owner))
+        Sta::run(|| self.prepare()?.run(self.owner))
     }
 
     /// The picker, made and set up but not shown.
@@ -239,25 +239,11 @@ fn path_of(item: &IShellItem) -> Option<PathBuf> {
     display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)
 }
 
-/// Runs `work` with the calling thread in a single-threaded apartment, which it leaves before this returns.
-///
-/// Windows' error may hold a COM object of the apartment (`IErrorInfo`), which mustn't be used or released after the
-/// thread left it, so an error comes back with its code and call only.
-///
-/// # Errors
-///
-/// When the thread can't enter the apartment, or `work` fails.
-fn in_apartment<T>(work: impl FnOnce() -> Result<T, CallError>) -> Result<T, CallError> {
-    let _apartment = Sta::enter()?;
-    work().or_else(|error| Err(windows::core::Error::from_hresult(error.code())).named(error.call()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::com::CoTaskString;
     use std::os::windows::ffi::OsStringExt;
-    use windows::Win32::Foundation::E_FAIL;
 
     fn options(prepared: &Prepared) -> FILEOPENDIALOGOPTIONS {
         // SAFETY: a method of a picker the test made.
@@ -330,23 +316,5 @@ mod tests {
         let item = ShellItem::from_path(&path).expect("a shell item for the folder");
         assert_eq!(path_of(item.get()), Some(path));
         let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    #[test]
-    fn an_error_leaves_the_apartment_without_its_com_object() {
-        let failed = in_apartment(|| -> Result<(), CallError> {
-            let error = windows::core::Error::new(E_FAIL, "a description");
-            assert!(
-                !error.as_ptr().is_null(),
-                "Windows keeps the description in a COM object"
-            );
-            Err(error).named("Test")
-        })
-        .expect_err("the work failed");
-        assert_eq!((failed.call(), failed.code()), ("Test", E_FAIL));
-        let source = std::error::Error::source(&failed)
-            .and_then(|source| source.downcast_ref::<windows::core::Error>())
-            .expect("Windows' error is the source");
-        assert!(source.as_ptr().is_null());
     }
 }

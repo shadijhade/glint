@@ -86,6 +86,20 @@ impl Sta {
             .named("CoInitializeEx")?;
         Ok(Self(PhantomData))
     }
+
+    /// Runs `work` with the calling thread in a single-threaded apartment, which it leaves before this returns, unless
+    /// it was in that apartment before.
+    ///
+    /// Windows' error may hold a COM object of the apartment (`IErrorInfo`), which mustn't be used or released after the
+    /// thread left it, so an error comes back with its code and call only.
+    ///
+    /// # Errors
+    ///
+    /// When the thread can't enter the apartment, or `work` fails.
+    pub(crate) fn run<T>(work: impl FnOnce() -> Result<T, CallError>) -> Result<T, CallError> {
+        let _apartment = Self::enter()?;
+        work().or_else(|error| Err(windows::core::Error::from_hresult(error.code())).named(error.call()))
+    }
 }
 
 impl Drop for Sta {
@@ -191,7 +205,7 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
     use std::sync::Arc;
-    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::Foundation::{E_FAIL, RPC_E_CHANGED_MODE};
     use windows::Win32::System::Com::{
         APTTYPE, APTTYPE_MAINSTA, APTTYPE_MTA, APTTYPE_STA, APTTYPEQUALIFIER, COINIT_MULTITHREADED, CoGetApartmentType,
         CoTaskMemAlloc,
@@ -272,6 +286,35 @@ mod tests {
         })
         .join()
         .expect("the thread finishes");
+    }
+
+    #[test]
+    fn work_runs_in_an_apartment_the_thread_leaves_after_it() {
+        std::thread::spawn(|| {
+            let inside = Sta::run(|| Ok(single_threaded())).expect("a new thread enters an apartment");
+            assert!(inside);
+            assert!(!single_threaded());
+        })
+        .join()
+        .expect("the thread finishes");
+    }
+
+    #[test]
+    fn an_error_leaves_the_apartment_without_its_com_object() {
+        let failed = Sta::run(|| -> Result<(), CallError> {
+            let error = windows::core::Error::new(E_FAIL, "a description");
+            assert!(
+                !error.as_ptr().is_null(),
+                "Windows keeps the description in a COM object"
+            );
+            Err(error).named("Test")
+        })
+        .expect_err("the work failed");
+        assert_eq!((failed.call(), failed.code()), ("Test", E_FAIL));
+        let source = std::error::Error::source(&failed)
+            .and_then(|source| source.downcast_ref::<windows::core::Error>())
+            .expect("Windows' error is the source");
+        assert!(source.as_ptr().is_null());
     }
 
     #[test]
