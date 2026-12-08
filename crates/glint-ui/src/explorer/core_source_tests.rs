@@ -69,7 +69,7 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
     // Windows' file engine takes a window to own its dialogs. A test has none, and no owner is allowed.
     app.register_window(glint_core::host::Window::new(
         app.clone(),
-        crate::workspace::MAIN,
+        crate::core_bridge::MAIN,
         0,
         || 1.0,
     ));
@@ -137,6 +137,6 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
     assert!(done.completed);
     assert!(gone.iter().all(|path| !path.exists()));
 
-    app.unregister_window(crate::workspace::MAIN);
+    app.unregister_window(crate::core_bridge::MAIN);
     std::fs::remove_dir_all(&root).expect("the temporary folder goes");
 }

@@ -646,7 +646,7 @@ impl AddressBar {
                 this.crumb_press = None;
                 // A crumb is a tab's folder, named by text.
                 let path = std::path::PathBuf::from(path);
-                let drag = crate::platform::dragdrop::drag_out(cx, crate::workspace::MAIN, vec![path], false);
+                let drag = crate::platform::dragdrop::drag_out(cx, crate::core_bridge::MAIN, vec![path], false);
                 cx.spawn(async move |_, _| {
                     if let Err(error) = drag.await {
                         glint_core::crash::note(format_args!("couldn't drag the folder: {error}"));

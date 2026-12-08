@@ -125,7 +125,7 @@ pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, String>>>>
 pub(crate) fn start_drag(cx: &App, paths: Vec<PathBuf>, copy_only: bool) -> Dragging {
     Box::pin(crate::platform::dragdrop::drag_out(
         cx,
-        crate::workspace::MAIN,
+        crate::core_bridge::MAIN,
         paths,
         copy_only,
     ))

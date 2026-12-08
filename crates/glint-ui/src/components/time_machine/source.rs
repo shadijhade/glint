@@ -45,7 +45,7 @@ impl Source {
     pub fn core(cx: &App) -> Self {
         let win = cx.try_global::<core_bridge::Core>().and_then(|core| {
             core.app
-                .window(crate::workspace::MAIN)
+                .window(crate::core_bridge::MAIN)
                 .or_else(|| core.app.windows().into_values().next())
         });
         Source {

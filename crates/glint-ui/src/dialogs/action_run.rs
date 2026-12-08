@@ -68,7 +68,7 @@ pub fn prompted<T: Send + 'static>(call: Fut<T>) -> Fut<T, CoreError> {
 /// # Errors
 /// [`CoreError::NoWindow`] when the main window isn't open.
 pub fn main_window<E: From<CoreError>>(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, E> {
-    app.window(crate::workspace::MAIN)
+    app.window(crate::core_bridge::MAIN)
         .ok_or_else(|| CoreError::NoWindow.into())
 }
 

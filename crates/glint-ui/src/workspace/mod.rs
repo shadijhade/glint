@@ -57,8 +57,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::time::Instant;
 
-/// The label glint-core knows the main window by.
-pub const MAIN: &str = "main";
+pub use crate::core_bridge::MAIN;
 
 /// The sidebar's width: what it starts at, and how far it can be dragged.
 const SIDEBAR: Range<Pixels> = px(160.)..px(420.);

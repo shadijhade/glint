@@ -47,6 +47,9 @@ const JOB: AppMessage = AppMessage::app(1);
 /// Message: quit the app, with the code in [`EXIT_CODE`].
 const EXIT: AppMessage = AppMessage::app(2);
 
+/// The label glint-core knows the main window by.
+pub const MAIN: &str = "main";
+
 /// Where jobs for the UI thread are posted: the message-only window, once [`init`] made it.
 static MESSAGE_WINDOW: Mutex<Option<Poster>> = Mutex::new(None);
 /// The code `host::AppHandle::exit` asked for; applied by [`crate::run`] once the app has quit.
@@ -267,7 +270,7 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
 pub(crate) fn main_window(cx: &App) -> Option<host::Window> {
     let core = cx.try_global::<Core>()?;
     core.app
-        .window(crate::workspace::MAIN)
+        .window(MAIN)
         .or_else(|| core.app.windows().into_values().next())
 }
 

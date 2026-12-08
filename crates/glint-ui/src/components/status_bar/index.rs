@@ -172,7 +172,7 @@ impl Source {
             enable: Arc::new(move || {
                 let app = for_enable.clone();
                 Box::pin(async move {
-                    let window = app.window(crate::workspace::MAIN).ok_or(IndexError::NoWindow)?;
+                    let window = app.window(crate::core_bridge::MAIN).ok_or(IndexError::NoWindow)?;
                     glint_core::index::index_enable(window)
                         .await
                         .map(|info| Index::from(&info))

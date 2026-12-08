@@ -34,7 +34,7 @@ pub struct Source {
 pub fn core_source(cx: &App) -> Source {
     let host = cx.try_global::<core_bridge::Core>().and_then(|core| {
         core.app
-            .window(crate::workspace::MAIN)
+            .window(crate::core_bridge::MAIN)
             .or_else(|| core.app.windows().into_values().next())
     });
     let need = move || host.clone().ok_or(CoreError::NoWindow);
