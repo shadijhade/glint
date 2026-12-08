@@ -216,17 +216,7 @@ impl Explorer {
         then: AfterRename,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
-        let entry = self.tabs.get(&tab).and_then(|t| {
-            let entries: &[FileEntry] = match &t.find {
-                Some(find) => &find.entries,
-                None => t.entries(),
-            };
-            entries
-                .iter()
-                .find(|e| e.path.as_os_str() == renaming.as_os_str())
-                .cloned()
-        });
-        let Some(entry) = entry else {
+        let Some(entry) = self.renamed_entry(tab, renaming) else {
             if matches!(then, AfterRename::Step(_)) {
                 self.update_tab(tab, |t| {
                     t.renaming = None;
@@ -272,6 +262,28 @@ impl Explorer {
                 };
             }
         };
+        Self::rename_entry(tab, entry, trimmed, then, cx)
+    }
+
+    /// The item at `path` in the tab's listing, or in its search's results when it shows them.
+    fn renamed_entry(&self, tab: TabId, path: &Path) -> Option<FileEntry> {
+        let tab = self.tabs.get(&tab)?;
+        let entries: &[FileEntry] = match &tab.find {
+            Some(find) => &find.entries,
+            None => tab.entries(),
+        };
+        entries.iter().find(|e| e.path.as_os_str() == path.as_os_str()).cloned()
+    }
+
+    /// Renames `entry` to `trimmed` on disk, then shows the new name and, for a Tab rename, moves on. Answers
+    /// whether it was renamed.
+    fn rename_entry(
+        tab: TabId,
+        entry: FileEntry,
+        trimmed: String,
+        then: AfterRename,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         cx.spawn(async move |this, cx| {
             let op = FileOp::Rename {
                 path: entry.path.clone(),
