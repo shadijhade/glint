@@ -3,7 +3,7 @@
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use std::ffi::c_void;
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
@@ -189,6 +189,19 @@ impl From<Rect> for RECT {
             right: rect.right,
             bottom: rect.bottom,
         }
+    }
+}
+
+/// A point in pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl From<POINT> for Point {
+    fn from(point: POINT) -> Self {
+        Self { x: point.x, y: point.y }
     }
 }
 

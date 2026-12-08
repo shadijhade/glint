@@ -23,28 +23,18 @@
 //! The icon is Glint.exe's resource id 1, falling back to a stock icon.
 
 use crate::t;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use windows::Win32::Foundation::{
-    ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HWND, LPARAM, LRESULT, POINT, WIN32_ERROR, WPARAM,
-};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use glint_win::hotkey::{Hotkey, Stopper};
+use glint_win::icon::SharedIcon;
+use glint_win::menu::PopupMenu;
+use glint_win::message::{AppMessage, Poster, Procedure, Window};
+use glint_win::tray::{Click, TrayIcon};
+use glint_win::window::{Hwnd, Point};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, WIN32_ERROR};
 use windows::Win32::System::Registry::KEY_SET_VALUE;
-use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
-use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NOTIFYICON_VERSION_4, NOTIFYICONDATAW,
-    Shell_NotifyIconW,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetMessageW,
-    GetSystemMetrics, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED, LoadIconW, LoadImageW, MF_STRING,
-    MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, RegisterClassW, RegisterWindowMessageW,
-    SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    TrackPopupMenu, WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONUP, WM_NULL, WM_QUIT, WM_RBUTTONUP,
-    WM_USER, WNDCLASSW, WS_POPUP,
-};
-use windows::core::{HSTRING, Owned, PCWSTR, w};
 use windows_registry::CURRENT_USER;
 
 /// What the tray and the hotkey ask the app to do. Each runs on the UI thread, from the message pump (never
@@ -78,40 +68,49 @@ fn call(pick: impl Fn(&Callbacks) -> Arc<dyn Fn() + Send + Sync>) {
     }
 }
 
-/// The tray icon's callback message (version 4 notifications).
-const WM_TRAY: u32 = WM_APP + 0x20;
+/// The tray icon's message: a click on it.
+const WM_TRAY: AppMessage = AppMessage::app(0x20);
 /// Posted by the hotkey thread: the shortcut was pressed.
-const WM_SHORTCUT: u32 = WM_APP + 0x21;
-/// Version 4's "selected with a click" and "selected with the keyboard" (`NIN_SELECT`, `NIN_KEYSELECT`).
-const NIN_SELECT: u32 = 0x400;
-const NIN_KEYSELECT: u32 = 0x401;
-/// Glint.exe's icon resource id, as MAKEINTRESOURCE.
-const ICON_RESOURCE: usize = 1;
-/// The tray icon's id for our window.
-const ICON_ID: u32 = 1;
+const WM_SHORTCUT: AppMessage = AppMessage::app(0x21);
+/// Glint.exe's icon resource id.
+const ICON_RESOURCE: u16 = 1;
 /// The menu's commands.
 const CMD_OPEN: usize = 1;
 const CMD_SEARCH: usize = 2;
 const CMD_QUIT: usize = 3;
 
-/// The hidden window (0 before [`init`] and after [`shutdown`]).
-static WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// The hidden window and its icon. The icon comes first, so it is taken away before the window closes.
+struct Tray {
+    icon: TrayIcon,
+    window: Window,
+}
+
+thread_local! {
+    /// The tray, which [`init`] makes on the UI thread and [`shutdown`] closes there. It is shared rather than
+    /// borrowed while in use, as the window's procedure can run again inside a call that uses it.
+    static TRAY: RefCell<Option<Rc<Tray>>> = const { RefCell::new(None) };
+}
+
+/// What posts to the hidden window from the hotkey thread (None before [`init`] and after [`shutdown`]).
+static POSTER: Mutex<Option<Poster>> = Mutex::new(None);
 /// Windows' `TaskbarCreated` message (Explorer restarted), registered by [`init`].
-static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+static TASKBAR_CREATED: OnceLock<AppMessage> = OnceLock::new();
 /// Whether the tray is turned on in Settings (the icon is wanted).
 static TRAY_WANTED: AtomicBool = AtomicBool::new(false);
 /// Whether closing the main window hides it in the tray instead of quitting.
 static KEEP_RUNNING: AtomicBool = AtomicBool::new(false);
-/// Whether the shell accepted version 4 callbacks (otherwise the legacy format is decoded).
+/// Whether the shell accepted version 4 callbacks (otherwise the older format is read).
 static VERSION4: AtomicBool = AtomicBool::new(true);
 /// How many times `TaskbarCreated` made the icon come back (for tests).
 static READDED: AtomicU32 = AtomicU32::new(0);
 
-fn window() -> Option<HWND> {
-    match WINDOW.load(Ordering::Acquire) {
-        0 => None,
-        raw => Some(HWND(raw as *mut _)),
-    }
+/// The tray, on the UI thread once [`init`] has made it. None while the thread's locals are torn down.
+fn tray() -> Option<Rc<Tray>> {
+    TRAY.try_with(|tray| tray.borrow().clone()).ok().flatten()
+}
+
+fn poster() -> Option<Poster> {
+    *lock(&POSTER)
 }
 
 /// Makes the hidden window and wires the callbacks. Call once, on the UI thread, at start (`run()`), after
@@ -122,217 +121,97 @@ pub fn init(callbacks: Callbacks) -> bool {
         return false;
     }
     *lock(&CALLBACKS) = Some(callbacks);
-    if window().is_some() {
+    if tray().is_some() {
         return true;
     }
-    // SAFETY: plain window-class registration and creation on this thread; the class and window names are
-    // static and the procedure matches the required signature.
-    unsafe {
-        let Ok(module) = GetModuleHandleW(None) else {
-            return false;
-        };
-        let class = w!("GlintTrayWindow");
-        let class_def = WNDCLASSW {
-            lpfnWndProc: Some(tray_proc),
-            hInstance: module.into(),
-            lpszClassName: class,
-            ..Default::default()
-        };
-        // Zero means it failed; a second call for the same class also fails, harmlessly (the class exists).
-        RegisterClassW(&raw const class_def);
-        let created = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
-            class,
-            w!("Glint tray"),
-            // A hidden top-level window (never shown): message-only windows don't get the broadcast
-            // `TaskbarCreated`, and Explorer restarting is when the icon must come back.
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(module.into()),
-            None,
-        );
-        let Ok(created) = created else { return false };
-        TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::Release);
-        WINDOW.store(created.0 as isize, Ordering::Release);
+    let Ok(window) = Window::hidden::<TrayProcedure>("GlintTrayWindow", "Glint tray") else {
+        return false;
+    };
+    if let Ok(message) = AppMessage::registered("TaskbarCreated") {
+        let _ = TASKBAR_CREATED.set(message);
     }
+    // A bare build has no icon resource, and then Windows' stock icon stands in.
+    let picture = SharedIcon::small_resource(ICON_RESOURCE)
+        .or_else(|_| SharedIcon::application())
+        .ok();
+    let icon = TrayIcon::new(&window, WM_TRAY, picture);
+    *lock(&POSTER) = Some(window.poster());
+    TRAY.with(|tray| *tray.borrow_mut() = Some(Rc::new(Tray { icon, window })));
     true
 }
 
 /// Takes the icon and the hotkey away and closes the hidden window. Call when the app quits (otherwise Explorer
 /// keeps a dead icon until the pointer passes over it). Safe to call twice.
 pub fn shutdown() {
-    remove_icon();
     if let Some(listener) = lock(&LISTENER).take() {
         stop(listener);
     }
     TRAY_WANTED.store(false, Ordering::SeqCst);
-    if let Some(hwnd) = window() {
-        WINDOW.store(0, Ordering::Release);
-        // SAFETY: the window was made by `init`; DestroyWindow only works from its own thread (the UI thread,
-        // where shutdown is called), elsewhere it fails harmlessly and Windows removes the window at exit.
-        let _ = unsafe { DestroyWindow(hwnd) };
-    }
+    *lock(&POSTER) = None;
+    // Taken out before it is dropped, as closing the window runs its procedure.
+    let tray = TRAY.with(|tray| tray.borrow_mut().take());
+    drop(tray);
 }
 
-/// The tray window's procedure: clicks on the icon, its menu, the global shortcut, and Explorer starting again.
-///
-/// # Safety
-/// For Windows to call, as the window procedure of the tray's window.
-unsafe extern "system" fn tray_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    let taskbar = TASKBAR_CREATED.load(Ordering::Acquire);
-    if taskbar != 0 && message == taskbar {
-        // Explorer restarted and lost every icon: put ours back.
-        if TRAY_WANTED.load(Ordering::SeqCst) {
-            READDED.fetch_add(1, Ordering::SeqCst);
-            add_icon(window);
-        }
-        return LRESULT(0);
-    }
-    match message {
-        WM_TRAY => {
-            // Version 4: the low word of LPARAM is the event, the high word the icon's id; WPARAM is the cursor.
-            let [event_low, event_high, ..] = lparam.0.to_le_bytes();
-            let event = u32::from(u16::from_le_bytes([event_low, event_high]));
-            if VERSION4.load(Ordering::SeqCst) {
-                match event {
-                    NIN_SELECT | NIN_KEYSELECT => call(|c| c.open_main.clone()),
-                    WM_CONTEXTMENU => {
-                        let [x_low, x_high, y_low, y_high, ..] = wparam.0.to_le_bytes();
-                        let (x, y) = (
-                            i32::from(i16::from_le_bytes([x_low, x_high])),
-                            i32::from(i16::from_le_bytes([y_low, y_high])),
-                        );
-                        show_menu(window, POINT { x, y });
-                    }
-                    _ => {}
-                }
-            } else {
-                // Legacy format: LPARAM is the mouse message; the menu opens at the cursor.
-                match event {
-                    WM_LBUTTONUP => call(|c| c.open_main.clone()),
-                    WM_RBUTTONUP => show_menu(window, POINT { x: 0, y: 0 }),
-                    _ => {}
+/// The tray window's messages: clicks on the icon, the global shortcut, and Explorer starting again.
+struct TrayProcedure;
+
+impl Procedure for TrayProcedure {
+    fn handle(_: Hwnd, message: AppMessage, wparam: usize, lparam: isize) -> Option<isize> {
+        if Some(&message) == TASKBAR_CREATED.get() {
+            // Explorer restarted and lost every icon, so ours goes back.
+            if TRAY_WANTED.load(Ordering::SeqCst) {
+                READDED.fetch_add(1, Ordering::SeqCst);
+                if let Some(tray) = tray() {
+                    add_icon(&tray);
                 }
             }
-            LRESULT(0)
-        }
-        WM_SHORTCUT => {
+        } else if message == WM_TRAY {
+            match glint_win::tray::click(VERSION4.load(Ordering::SeqCst), wparam, lparam) {
+                Some(Click::Open) => call(|c| c.open_main.clone()),
+                Some(Click::Menu(at)) => show_menu(at),
+                None => {}
+            }
+        } else if message == WM_SHORTCUT {
             call(|c| c.quick_search.clone());
-            LRESULT(0)
+        } else {
+            return None;
         }
-        // SAFETY: forwarding an unhandled message to the default procedure with the arguments we were given.
-        _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        Some(0)
     }
 }
 
-/// Glint.exe's icon (resource id 1), or Windows' stock application icon when there is none (tests, a bare build).
-fn load_icon() -> HICON {
-    // SAFETY: loads a resource of this module (id 1 as MAKEINTRESOURCE) with LR_SHARED, so Windows caches the
-    // handle and it must not be destroyed or leaked per call; the stock icon is shared too.
-    unsafe {
-        let module = GetModuleHandleW(None).ok();
-        if let Ok(icon) = LoadImageW(
-            module.map(Into::into),
-            PCWSTR(ICON_RESOURCE as *const u16),
-            IMAGE_ICON,
-            GetSystemMetrics(SM_CXSMICON),
-            GetSystemMetrics(SM_CYSMICON),
-            LR_DEFAULTCOLOR | LR_SHARED,
-        ) {
-            return HICON(icon.0);
+/// Puts the icon in the tray. Used on turning it on and on `TaskbarCreated`.
+fn add_icon(tray: &Tray) -> bool {
+    match tray.icon.show(&t!("Glint")) {
+        Ok(version4) => {
+            VERSION4.store(version4, Ordering::SeqCst);
+            true
         }
-        LoadIconW(None, IDI_APPLICATION).unwrap_or_default()
+        Err(_) => false,
     }
 }
 
-fn icon_data(window: HWND) -> NOTIFYICONDATAW {
-    let mut data = NOTIFYICONDATAW {
-        cbSize: glint_model::num::size_u32::<NOTIFYICONDATAW>(),
-        hWnd: window,
-        uID: ICON_ID,
-        ..Default::default()
-    };
-    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-    data.uCallbackMessage = WM_TRAY;
-    data.hIcon = load_icon();
-    // "Glint", clipped to the buffer and ending in a zero.
-    for (slot, unit) in data.szTip.iter_mut().take(127).zip(t!("Glint").encode_utf16()) {
-        *slot = unit;
-    }
-    data
-}
-
-/// Puts the icon in the tray (and asks for version 4 notifications). Used on turning it on and on `TaskbarCreated`.
-fn add_icon(window: HWND) -> bool {
-    let mut data = icon_data(window);
-    // SAFETY: `data` is a fully initialised NOTIFYICONDATAW with the right size and our window.
-    unsafe {
-        // A stale entry (Explorer remembered it) is replaced rather than refused.
-        let _ = Shell_NotifyIconW(NIM_DELETE, &raw const data);
-        if !Shell_NotifyIconW(NIM_ADD, &raw const data).as_bool() {
-            return false;
-        }
-        data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-        // If this fails the callbacks arrive in the legacy format, which tray_proc then decodes.
-        VERSION4.store(
-            Shell_NotifyIconW(NIM_SETVERSION, &raw const data).as_bool(),
-            Ordering::SeqCst,
-        );
-    }
-    true
-}
-
-fn remove_icon() {
-    let Some(window) = window() else { return };
-    let data = NOTIFYICONDATAW {
-        cbSize: glint_model::num::size_u32::<NOTIFYICONDATAW>(),
-        hWnd: window,
-        uID: ICON_ID,
-        ..Default::default()
-    };
-    // SAFETY: `data` names our own icon; deleting one that isn't there fails harmlessly.
-    let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &raw const data) };
-}
-
-/// The menu at `at`: Open Glint, Quick search, Quit Glint. The modal `TrackPopupMenu` runs here, in our
-/// `WndProc`, from the message pump.
-fn show_menu(window: HWND, at: POINT) {
-    // SAFETY: a menu made, shown and destroyed on this thread; the strings outlive the calls that copy them.
-    let chosen = unsafe {
-        let Ok(menu) = CreatePopupMenu() else { return };
-        let menu = Owned::new(menu);
+/// The menu at `at`, or at the pointer: Open Glint, Quick search, Quit Glint. Its modal loop runs here, in the
+/// window's procedure, from the message pump.
+fn show_menu(at: Option<Point>) {
+    let chosen = {
+        let Some(tray) = tray() else { return };
+        let Ok(mut menu) = PopupMenu::new() else { return };
         for (command, text) in [
             (CMD_OPEN, t!("Open Glint")),
             (CMD_SEARCH, t!("Quick search")),
             (CMD_QUIT, t!("Quit Glint")),
         ] {
-            let text = HSTRING::from(&*text);
-            let _ = AppendMenuW(*menu, MF_STRING, command, &text);
+            // An item Windows refuses is left out of the menu.
+            let _ = menu.append(command, &text);
         }
-        let mut at = at;
-        if at.x == 0 && at.y == 0 {
-            let _ = GetCursorPos(&raw mut at);
-        }
-        // The menu closes on a click elsewhere only if our window is in front first.
-        let _ = SetForegroundWindow(window);
-        let mut flags = TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY;
-        if crate::i18n::is_rtl() {
-            flags |= TPM_LAYOUTRTL;
-        }
-        let chosen = TrackPopupMenu(*menu, flags, at.x, at.y, None, window, None);
-        // Documented companion of TrackPopupMenu for tray menus: lets the menu close properly.
-        let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
-        chosen
+        menu.choose(&tray.window, at, crate::i18n::is_rtl())
     };
-    match usize::try_from(chosen.0).unwrap_or_default() {
-        CMD_OPEN => call(|c| c.open_main.clone()),
-        CMD_SEARCH => call(|c| c.quick_search.clone()),
-        CMD_QUIT => call(|c| c.quit.clone()),
+    match chosen {
+        Some(CMD_OPEN) => call(|c| c.open_main.clone()),
+        Some(CMD_SEARCH) => call(|c| c.quick_search.clone()),
+        Some(CMD_QUIT) => call(|c| c.quit.clone()),
         _ => {}
     }
 }
@@ -348,12 +227,15 @@ pub fn set_tray(on: bool) -> Result<(), String> {
         return Ok(());
     }
     TRAY_WANTED.store(on, Ordering::SeqCst);
+    let tray = tray();
     if !on {
-        remove_icon();
+        if let Some(tray) = tray {
+            tray.icon.hide();
+        }
         return Ok(());
     }
-    let window = window().ok_or_else(|| t!("The tray isn't ready").to_string())?;
-    if add_icon(window) {
+    let tray = tray.ok_or_else(|| t!("The tray isn't ready").to_string())?;
+    if add_icon(&tray) {
         Ok(())
     } else {
         Err(t!("Windows wouldn't add Glint's icon to the tray").to_string())
@@ -373,8 +255,8 @@ pub fn set_keep_running(on: bool) {
     KEEP_RUNNING.store(on, Ordering::SeqCst);
 }
 
-/// The thread listening for the shortcut (its id and handle), to stop it.
-type Listener = (u32, std::thread::JoinHandle<()>);
+/// The thread listening for the shortcut, and what stops it.
+type Listener = (Stopper, std::thread::JoinHandle<()>);
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
 /// "Ctrl+Alt+Space" as `RegisterHotKey`'s modifiers and virtual key. A key alone is refused (it would be swallowed
@@ -411,35 +293,24 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
 fn listen(modifiers: u32, key: u32) -> Option<Listener> {
     let (tx, rx) = std::sync::mpsc::channel();
     let thread = glint_core::named_thread("glint-shortcut", move || {
-        // SAFETY: RegisterHotKey/GetMessageW/UnregisterHotKey all act on this thread's own queue; the MSG is
-        // a local the loop owns.
-        unsafe {
-            if RegisterHotKey(None, 1, HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT, key).is_err() {
-                let _ = tx.send(None);
-                return;
+        let Ok(hotkey) = Hotkey::register(modifiers, key) else {
+            let _ = tx.send(None);
+            return;
+        };
+        let _ = tx.send(Some(hotkey.stopper()));
+        hotkey.listen(|| {
+            if let Some(poster) = poster() {
+                let _ = poster.post(WM_SHORTCUT, 0, 0);
             }
-            let mut message = MSG::default();
-            // The queue exists before stop() can learn the thread's id, so its WM_QUIT can't be lost.
-            let _ = PeekMessageW(&raw mut message, None, WM_USER, WM_USER, PM_NOREMOVE);
-            let _ = tx.send(Some(GetCurrentThreadId()));
-            // Until stop() posts WM_QUIT.
-            while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
-                if message.message == WM_HOTKEY
-                    && let Some(window) = window()
-                {
-                    let _ = PostMessageW(Some(window), WM_SHORTCUT, WPARAM(0), LPARAM(0));
-                }
-            }
-            let _ = UnregisterHotKey(None, 1);
-        }
+        });
     });
-    rx.recv().ok().flatten().map(|id| (id, thread))
+    rx.recv().ok().flatten().map(|stopper| (stopper, thread))
 }
 
 /// Stops the listener and waits until it has let the shortcut go, so it can be taken again at once.
-fn stop((id, thread): Listener) {
-    // SAFETY: posts WM_QUIT to the listener's thread id; if that thread is gone the post fails harmlessly.
-    let _ = unsafe { PostThreadMessageW(id, WM_QUIT, WPARAM(0), LPARAM(0)) };
+fn stop((stopper, thread): Listener) {
+    // A thread that has already ended has nothing left to stop.
+    let _ = stopper.stop();
     let _ = thread.join();
 }
 
@@ -661,7 +532,7 @@ mod tests {
             quit: Arc::new(|| {}),
         };
         assert!(!init(callbacks), "no hidden window, so nothing to hear the tray");
-        assert!(window().is_none());
+        assert!(tray().is_none());
         // Turning the tray, the shortcut, Start with Windows and "keep running" on does nothing.
         assert_eq!(set_tray(true), Ok(()));
         assert!(!TRAY_WANTED.load(Ordering::SeqCst));
@@ -730,19 +601,20 @@ mod tests {
             quick_search: nothing.clone(),
             quit: nothing,
         }));
-        assert!(window().is_some());
+        assert!(tray().is_some());
+        assert!(poster().is_some());
         // A shortcut press arrives on the UI thread's pump as the callback; call the handler the way it would.
         call(|c| c.open_main.clone());
         assert!(opened.load(Ordering::SeqCst));
         shutdown();
-        assert!(window().is_none());
+        assert!(tray().is_none());
+        assert!(poster().is_none());
         shutdown();
     }
 
     #[test]
     #[ignore = "adds a real icon to this PC's tray for a moment; run with --ignored"]
     fn explorer_restarting_brings_the_icon_back() {
-        use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, HWND_MESSAGE, SendMessageW};
         let _guard = crate::testing::lock();
         let nothing: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
         assert!(super::init(Callbacks {
@@ -750,17 +622,14 @@ mod tests {
             quick_search: nothing.clone(),
             quit: nothing,
         }));
-        let hwnd = window().expect("window");
-        // SAFETY: asks about our own live window.
-        let parent = unsafe { GetAncestor(hwnd, GA_PARENT) };
-        assert_ne!(parent, HWND_MESSAGE, "a message-only window never hears TaskbarCreated");
-        let message = TASKBAR_CREATED.load(Ordering::SeqCst);
-        assert_ne!(message, 0);
+        let tray = tray().expect("the tray");
+        let message = *TASKBAR_CREATED.get().expect("TaskbarCreated is registered");
         TRAY_WANTED.store(true, Ordering::SeqCst);
         let before = READDED.load(Ordering::SeqCst);
-        // SAFETY: sends the registered message to our own window on this thread (runs tray_proc directly).
-        unsafe { SendMessageW(hwnd, message, Some(WPARAM(0)), Some(LPARAM(0))) };
+        // The window's procedure runs at once, on this thread.
+        let _ = tray.window.send(message, 0, 0);
         assert_eq!(READDED.load(Ordering::SeqCst), before + 1);
+        drop(tray);
         shutdown();
     }
 }
