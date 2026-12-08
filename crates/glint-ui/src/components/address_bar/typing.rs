@@ -1,6 +1,11 @@
 //! Typing a path: the box's start, its edits, the folder it lists, the suggestions ranked and their keys.
 
-use super::*;
+use super::completion::{self, Ask};
+use super::{AddressBar, AddressBarEvent, RANK_IN_BACKGROUND};
+use crate::kit::prelude::*;
+use crate::state;
+use glint_model::paths::{THIS_PC, is_gallery, is_recent, is_recycle_bin};
+use std::rc::Rc;
 
 impl AddressBar {
     /// The path as the box starts out: the places by name, a folder by its whole path.

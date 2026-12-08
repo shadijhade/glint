@@ -1,6 +1,9 @@
 //! What the bar draws that has no state: the eased buttons, the tooltip, the look icons and the sample entries.
 
-use super::*;
+use super::completion::{Look, Suggestion};
+use crate::kit::prelude::*;
+use crate::{i18n, theme};
+use glint_model::entries::FileEntry;
 
 /// A navigation button that comes to life when it becomes enabled: it fades up from the dimmed look instead of
 /// snapping to it. Disabled buttons are dimmed by the button itself.

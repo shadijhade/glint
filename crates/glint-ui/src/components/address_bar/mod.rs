@@ -23,8 +23,8 @@ use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
 };
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
-use completion::{Ask, Look, Suggestion, Typed};
+use crate::{i18n, t, theme};
+use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::paths::{THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, same_path};
 use look::{eased, look_icon, suggestion_name, tip};
@@ -38,7 +38,7 @@ use std::time::Duration;
 /// How far the pointer moves with a crumb held before the folder is dragged out (6 px).
 const DRAG_THRESHOLD: f32 = 6.;
 
-pub use keys::{ListAccept, ListCancel, ListComplete, ListDown, ListFirst, ListLast, ListRemove, ListUp};
+pub use keys::{ListCancel, ListComplete, ListDown, ListUp};
 
 /// A listing with more entries than this is ranked on a background thread rather than while you type.
 const RANK_IN_BACKGROUND: usize = 5_000;

@@ -1,10 +1,17 @@
 //! The menus the chevrons open: the subfolders of the folder before the chevron, the drives and places after "This PC",
 //! or the folders the "…" stands for.
 
-use super::*;
-use glint_model::entries::{is_archive_file, is_hidden};
+use super::completion::{Look, Suggestion};
+use super::keys::{self, ListAccept, ListCancel, ListDown, ListFirst, ListLast, ListUp};
+use super::look::{look_icon, suggestion_name, tip};
+use super::{AddressBar, CrumbView};
+use crate::components::peek_card::{self, PeekHost};
+use crate::explorer::{self, Visit};
+use crate::kit::prelude::*;
+use crate::{i18n, state, t, theme};
+use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::num::saturating_usize;
-use glint_model::paths::into_text;
+use glint_model::paths::{THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, same_path};
 use std::ops::Range;
 
 /// A menu with more items than this has a box to filter them.

@@ -3,12 +3,17 @@
 //! Typing in it filters the folder shown (`Explorer::set_filter`). Searching the subfolders is the find part's: the box
 //! tells it with [`AddressBarEvent`]s.
 
-use super::*;
-use glint_model::paths::is_folder_path;
+use super::keys::{self, ListCancel, ListComplete, ListDown, ListRemove, ListUp};
+use super::look::tip;
+use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
+use super::{AddressBar, AddressBarEvent};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::paths::{THIS_PC, is_folder_path};
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
 use glint_model::text::trim;
-use search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
+use std::time::Duration;
 
 /// How many of the last searches the empty box offers.
 const RECENT_SHOWN: usize = 5;
