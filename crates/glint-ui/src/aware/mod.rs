@@ -68,10 +68,7 @@ impl Sources {
                 glint_core::aware::probe(asks, lane, &stop, &channel);
                 receiver
             }),
-            clip_seq: Rc::new(|| {
-                // SAFETY: a plain query of Windows' clipboard change count, valid from any thread.
-                unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
-            }),
+            clip_seq: Rc::new(glint_win::window::clipboard_sequence),
             clip: Rc::new(clip::read),
         }
     }

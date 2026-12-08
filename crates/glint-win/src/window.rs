@@ -1,5 +1,6 @@
 //! Windows: a handle to any window, its place and how it shows, the top-level windows in order, the monitors' work
-//! areas, the classes of windows of our own, and whether what is inside windows animates.
+//! areas, the classes of windows of our own, whether what is inside windows animates, and the window station's
+//! clipboard sequence number.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -10,6 +11,7 @@ use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
     MonitorFromWindow,
 };
+use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -434,6 +436,14 @@ unsafe extern "system" fn visit<F: FnMut(Hwnd) -> ControlFlow<()>>(window: HWND,
     each(window.into()).is_continue().into()
 }
 
+/// The clipboard's sequence number in this window station, which changes whenever what the clipboard holds does. Zero
+/// when the process may not read the clipboard.
+#[must_use]
+pub fn clipboard_sequence() -> u32 {
+    // SAFETY: no arguments.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
 /// Whether Windows' "Animation effects" setting is on, which asks programs to animate what is inside their windows.
 ///
 /// # Errors
@@ -608,6 +618,12 @@ mod tests {
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();
+    }
+
+    #[test]
+    fn the_clipboard_sequence_only_goes_up() {
+        let first = clipboard_sequence();
+        assert!(clipboard_sequence() >= first);
     }
 
     #[test]
