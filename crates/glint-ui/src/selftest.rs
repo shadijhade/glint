@@ -24,106 +24,124 @@ pub(crate) fn start(cx: &mut App) {
     let Ok(script) = std::env::var("GLINT_SELFTEST") else {
         return;
     };
-    // `show:<file>`: the file's folder with it selected and the preview pane on, left open for a look.
     if let Some(file) = script.strip_prefix("show:") {
-        let folder = glint_model::paths::parent_path(file);
-        let options = explorer::NavOptions {
-            select: Some(vec![file.into()]),
-            ..Default::default()
-        };
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, options, cx));
-        crate::state::update(cx, |settings| settings.preview.show_preview_pane = true);
-        return;
+        show_file(file, cx);
+    } else if let Some(rest) = script.strip_prefix("look15:") {
+        look_at_window_or_search(rest, cx);
+    } else if let Some(folder) = script.strip_prefix("map:") {
+        show_disk_map(folder, cx);
+    } else if let Some(rest) = script.strip_prefix("text:") {
+        search_text(rest, cx);
+    } else if let Some(rest) = script.strip_prefix("fly:") {
+        fly(rest, cx);
+    } else {
+        run_ops_script(&script, cx);
     }
-    // `look15:window|<folder>`: Open in new window on the folder (a secondary Glint process). `look15:search|<folder>|
-    // <query>`: the folder searched for the query, with the search bar over the pane. Both left open for a look.
-    if let Some(rest) = script.strip_prefix("look15:") {
-        let parts: Vec<String> = rest.split('|').map(str::to_string).collect();
-        let what = parts.first().cloned().unwrap_or_default();
-        let folder = parts.get(1).cloned().unwrap_or_default();
-        let query = parts.get(2).cloned().unwrap_or_default();
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.clone(), NavOptions::default(), cx));
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(Duration::from_millis(900)).await;
-            cx.update(|cx| {
-                explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
-                    "window" => e.open_in_new_window(Some(&folder), cx),
-                    _ => e.run_find(&query, &explorer::Wider::default(), cx).detach(),
-                });
+}
+
+/// `show:<file>`: the file's folder with it selected and the preview pane on, left open for a look.
+fn show_file(file: &str, cx: &mut App) {
+    let folder = glint_model::paths::parent_path(file);
+    let options = explorer::NavOptions {
+        select: Some(vec![file.into()]),
+        ..Default::default()
+    };
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, options, cx));
+    crate::state::update(cx, |settings| settings.preview.show_preview_pane = true);
+}
+
+/// `look15:window|<folder>`: Open in new window on the folder (a secondary Glint process). `look15:search|<folder>|
+/// <query>`: the folder searched for the query, with the search bar over the pane. Both left open for a look.
+fn look_at_window_or_search(rest: &str, cx: &mut App) {
+    let parts: Vec<String> = rest.split('|').map(str::to_string).collect();
+    let what = parts.first().cloned().unwrap_or_default();
+    let folder = parts.get(1).cloned().unwrap_or_default();
+    let query = parts.get(2).cloned().unwrap_or_default();
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.clone(), NavOptions::default(), cx));
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(900)).await;
+        cx.update(|cx| {
+            explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
+                "window" => e.open_in_new_window(Some(&folder), cx),
+                _ => e.run_find(&query, &explorer::Wider::default(), cx).detach(),
             });
-        })
-        .detach();
-        return;
-    }
-    // `map:<folder>`: the folder's disk usage map, left open for a look.
-    if let Some(folder) = script.strip_prefix("map:") {
-        let folder = folder.to_string();
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(Duration::from_millis(800)).await;
-            dispatch(cx, Box::new(actions::DiskUsage));
-        })
-        .detach();
-        return;
-    }
-    // `text:<folder>|<query>`: the folder searched for the query (names, and inside the files), left open for a look.
-    if let Some(rest) = script.strip_prefix("text:") {
-        let (folder, query) = rest.split_once('|').unwrap_or((rest, "needle"));
-        let (target, query) = (folder.to_string(), query.to_string());
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(Duration::from_millis(800)).await;
-            cx.update(|cx| {
-                explorer::explorer(cx).update(cx, |e, cx| {
-                    e.set_filter(&query, None, cx);
-                    e.run_find(&query, &Wider::default(), cx).detach();
-                });
+        });
+    })
+    .detach();
+}
+
+/// `map:<folder>`: the folder's disk usage map, left open for a look.
+fn show_disk_map(folder: &str, cx: &mut App) {
+    let folder = folder.to_string();
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(800)).await;
+        dispatch(cx, Box::new(actions::DiskUsage));
+    })
+    .detach();
+}
+
+/// `text:<folder>|<query>`: the folder searched for the query (names, and inside the files), left open for a look.
+fn search_text(rest: &str, cx: &mut App) {
+    let (folder, query) = rest.split_once('|').unwrap_or((rest, "needle"));
+    let (target, query) = (folder.to_string(), query.to_string());
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(800)).await;
+        cx.update(|cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.set_filter(&query, None, cx);
+                e.run_find(&query, &Wider::default(), cx).detach();
             });
-        })
-        .detach();
-        return;
-    }
-    // `fly:<folder>|<step>,<step>…`: the folder, then each step a moment after the last, left open for a look at how
-    // the pane goes from one place to the next (`crate::stage`). Steps: `in:<n>` opens the n-th folder shown,
-    // `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
-    // `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
-    // `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
-    // (Alt+T, Alt+N), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
-    // the pointer, made up (the real one is left
-    // alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
-    // bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the moment,
-    // in milliseconds (1200 unless given).
-    if let Some(rest) = script.strip_prefix("fly:") {
-        let (folder, steps) = rest.split_once('|').unwrap_or((rest, ""));
-        let steps: Vec<String> = steps.split(',').map(|step| step.trim().to_string()).collect();
-        let pause = std::env::var("GLINT_SELFTEST_PAUSE")
-            .ok()
-            .and_then(|ms| ms.parse().ok())
-            .map_or(Duration::from_millis(1200), Duration::from_millis);
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.to_string(), NavOptions::default(), cx));
-        cx.spawn(async move |cx| {
-            for step in steps {
-                cx.background_executor().timer(pause).await;
-                eprintln!("glint: fly: {step}");
-                if step == "quit" {
-                    cx.update(|cx| cx.quit());
-                    return;
-                }
-                cx.update(|cx| fly_step(&step, cx));
+        });
+    })
+    .detach();
+}
+
+/// `fly:<folder>|<step>,<step>…`: the folder, then each step a moment after the last, left open for a look at how
+/// the pane goes from one place to the next (`crate::stage`). Steps: `in:<n>` opens the n-th folder shown,
+/// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
+/// `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
+/// `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
+/// (Alt+T, Alt+N), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
+/// the pointer, made up (the real one is left
+/// alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
+/// bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the moment,
+/// in milliseconds (1200 unless given).
+fn fly(rest: &str, cx: &mut App) {
+    let (folder, steps) = rest.split_once('|').unwrap_or((rest, ""));
+    let steps: Vec<String> = steps.split(',').map(|step| step.trim().to_string()).collect();
+    let pause = std::env::var("GLINT_SELFTEST_PAUSE")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+        .map_or(Duration::from_millis(1200), Duration::from_millis);
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.to_string(), NavOptions::default(), cx));
+    cx.spawn(async move |cx| {
+        for step in steps {
+            cx.background_executor().timer(pause).await;
+            eprintln!("glint: fly: {step}");
+            if step == "quit" {
+                cx.update(|cx| cx.quit());
+                return;
             }
-        })
-        .detach();
-        return;
-    }
+            cx.update(|cx| fly_step(&step, cx));
+        }
+    })
+    .detach();
+}
+
+/// `ops:<folder>`: [`ops`] on the folder, its log written to `selftest.log` there, then quit. Any other name is
+/// reported and ignored.
+fn run_ops_script(script: &str, cx: &mut App) {
     let Some((name, folder)) = script.split_once(':') else {
         eprintln!("glint: GLINT_SELFTEST: unknown script {script:?}");
         return;
     };
-    let (name, folder) = (name.to_string(), PathBuf::from(folder));
     if name != "ops" {
         eprintln!("glint: GLINT_SELFTEST: unknown script {script:?}");
         return;
     }
+    let folder = PathBuf::from(folder);
     cx.spawn(async move |cx| {
         let log = ops(&folder, cx).await;
         let _ = std::fs::write(folder.join("selftest.log"), log.join("\r\n"));
