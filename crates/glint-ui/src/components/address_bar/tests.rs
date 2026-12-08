@@ -906,6 +906,37 @@ fn a_middle_click_opens_a_crumb_in_a_new_tab_and_stays(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn a_crumb_pulled_away_leaves_the_press_to_its_drag_and_a_release_forgets_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let pressed = |rig: &mut Rig| {
+        rig.bar.read_with(&rig.visual, |bar, _| {
+            bar.crumb_press.as_ref().map(|(path, _)| path.clone())
+        })
+    };
+    let at = rig.element("Users").expect("the crumb").bounds().center();
+    rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.pointer_down(at, MouseButton::Left, cx);
+    });
+    assert_eq!(pressed(&mut rig).as_deref(), Some("C:\\Users"));
+    // A small move is still a click in the making.
+    rig.visual
+        .update(|window, cx| window.pointer_move(at + point(px(2.), px(0.)), Some(MouseButton::Left), cx));
+    assert!(pressed(&mut rig).is_some());
+    // Far enough, the drag starts (it can't here: no core) and the press is spent.
+    rig.visual
+        .update(|window, cx| window.pointer_move(at + point(px(30.), px(0.)), Some(MouseButton::Left), cx));
+    assert_eq!(pressed(&mut rig), None);
+    // A release forgets a press that wasn't pulled away.
+    rig.visual.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Left, cx);
+        window.pointer_up(at, MouseButton::Left, cx);
+    });
+    assert_eq!(pressed(&mut rig), None);
+}
+
+#[gpui_kit::test]
 fn the_copy_button_puts_the_folders_path_on_the_clipboard_and_shows_a_check(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
