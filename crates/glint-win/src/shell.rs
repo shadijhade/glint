@@ -1,12 +1,13 @@
 //! The shell: items in its namespace, their properties and right-click menu, opening them, shortcuts, the copy
 //! engine, the Recycle Bin, dragging items out, news of changes it doesn't watch for, what each file type has
-//! registered, the thumbnail cache, and known folders.
+//! registered, the thumbnail cache, known folders, and indirect strings.
 
 pub mod associations;
 mod context_menu;
 pub mod copy_engine;
 pub mod drag;
 mod id_list;
+mod indirect_string;
 mod item;
 mod items;
 mod known_folder;
@@ -19,6 +20,7 @@ mod thumbnail_cache;
 
 pub use context_menu::{Chosen, ContextMenu, MenuItems};
 pub(crate) use id_list::IdList;
+pub use indirect_string::indirect_string;
 pub(crate) use item::display_name;
 pub use item::{PictureKind, ShellItem};
 pub use items::{ItemsError, ShellItems};

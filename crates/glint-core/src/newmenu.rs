@@ -92,7 +92,7 @@ mod imp {
     use crate::thumbs::Pixels;
     use glint_model::num::size_u32;
     use glint_win::registry;
-    use glint_win::shell::{associations, known_folder};
+    use glint_win::shell::{associations, indirect_string, known_folder};
     use std::collections::HashSet;
     use std::ffi::OsStr;
     use std::io::Write;
@@ -110,7 +110,7 @@ mod imp {
     };
     use windows::Win32::UI::Shell::{
         FOLDERID_CommonTemplates, FOLDERID_Templates, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
-        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHLoadIndirectString,
+        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
     use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
@@ -141,13 +141,7 @@ mod imp {
         if !text.starts_with('@') {
             return Some(text.to_string());
         }
-        let mut out = [0u16; 512];
-        // SAFETY: the text is a NUL-terminated `HSTRING` that lives until the call returns; the output goes as a slice,
-        // with its length.
-        unsafe { SHLoadIndirectString(&HSTRING::from(text), &mut out, None) }.ok()?;
-        Some(String::from_utf16_lossy(
-            &out[..out.iter().position(|&u| u == 0).unwrap_or(0)],
-        ))
+        indirect_string(text).ok()
     }
 
     /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
