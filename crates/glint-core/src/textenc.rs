@@ -132,8 +132,7 @@ fn guess(bytes: &[u8], truncated: bool) -> &'static Encoding {
 /// A country domain chardetng takes as the region's hint, from Windows' code page for programs that
 /// aren't Unicode (what old files on this PC were most likely saved in).
 fn region_hint() -> Option<&'static [u8]> {
-    // SAFETY: the call takes nothing and returns a number.
-    let page = unsafe { windows::Win32::Globalization::GetACP() };
+    let page = glint_win::locale::ansi_code_page();
     Some(match page {
         1256 => b"eg",
         1251 => b"ru",

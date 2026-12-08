@@ -1,11 +1,12 @@
-//! Locales: their settings, the dates and times they write, and the order they sort text in.
+//! Locales: their settings, the dates and times they write, the order they sort text in, and the code pages of text
+//! that isn't Unicode.
 
 use crate::error::CallError;
 use std::cmp::Ordering;
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
     COMPARE_STRING_FLAGS, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
-    ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetTimeFormatEx,
+    ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
     LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_STHOUSAND,
     NUMBERFMTW, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
@@ -322,6 +323,21 @@ fn read_text(name: &'static str, call: impl Fn(Option<&mut [u16]>) -> i32) -> Re
     }
 }
 
+/// The code page of programs that aren't Unicode, such as 1252 in Western Europe, which old files on this PC were most
+/// likely saved in.
+#[must_use]
+pub fn ansi_code_page() -> u32 {
+    // SAFETY: the call takes nothing and returns a number.
+    unsafe { GetACP() }
+}
+
+/// The code page of the console and of DOS, such as 437 or 850, which old zip files' names are written in.
+#[must_use]
+pub fn oem_code_page() -> u32 {
+    // SAFETY: the call takes nothing and returns a number.
+    unsafe { GetOEMCP() }
+}
+
 /// The first `written` units of `buffer` as text, less the closing zero that the count includes.
 ///
 /// # Errors
@@ -336,6 +352,11 @@ fn text(buffer: &[u16], written: usize) -> Result<String, LocaleError> {
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn this_windows_has_code_pages_for_text_that_isnt_unicode() {
+        assert!(ansi_code_page() > 0 && oem_code_page() > 0);
+    }
 
     /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it
     /// needs when given none, and fails, as Windows does, when the buffer is too short.

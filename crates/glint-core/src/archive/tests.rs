@@ -1958,8 +1958,7 @@ fn maps_what_fills_an_archive() {
 /// Names from old Windows zip tools are in the PC's OEM code page, as File Explorer reads them.
 #[test]
 fn reads_names_in_the_oem_code_page() {
-    // SAFETY: the call takes nothing and returns a number.
-    let oem = unsafe { windows::Win32::Globalization::GetOEMCP() };
+    let oem = glint_win::locale::oem_code_page();
     // "été" was written by 7-Zip on code page 437; 850 and 858 have é in the same place.
     if ![437, 850, 858].contains(&oem) {
         return;
