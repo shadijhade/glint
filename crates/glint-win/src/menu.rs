@@ -27,6 +27,11 @@ impl PopupMenu {
         Ok(Self(unsafe { Owned::new(menu) }))
     }
 
+    /// The menu as windows-rs takes it.
+    pub(crate) fn handle(&self) -> HMENU {
+        *self.0
+    }
+
     /// Adds an item that says `text` and chooses `command`. Command 0 is taken: it is what [`choose`](Self::choose)
     /// sees when nothing is chosen.
     ///

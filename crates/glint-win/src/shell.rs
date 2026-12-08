@@ -1,11 +1,13 @@
-//! The shell: items in its namespace, the copy engine, and dragging items out.
+//! The shell: items in its namespace, their right-click menu, the copy engine, and dragging items out.
 
+mod context_menu;
 pub mod copy_engine;
 pub mod drag;
 mod id_list;
 mod item;
 mod items;
 
+pub use context_menu::ContextMenu;
 pub(crate) use id_list::IdList;
 pub(crate) use item::display_name;
 pub use item::{PictureKind, ShellItem};

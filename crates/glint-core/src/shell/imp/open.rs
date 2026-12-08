@@ -221,7 +221,6 @@ pub fn open_terminal(path: &Path) -> Result<(), Error> {
 ///
 /// When the Share verb can't be found or run.
 pub fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
-    // SAFETY: `context_verb`'s contract is the caller's here: Share is asked for from the UI thread, where COM is
-    // initialized; `owner` is its window or zero.
-    unsafe { context_verb(owner, paths, c"Windows.ModernShare", false) }
+    // Share is asked for from the UI thread, a single-threaded apartment, as its window needs.
+    context_verb(owner, paths, c"Windows.ModernShare", false)
 }

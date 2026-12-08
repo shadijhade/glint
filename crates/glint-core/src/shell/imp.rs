@@ -14,16 +14,14 @@ pub use cloud::set_cloud_pin;
 pub use copy_engine::file_op;
 pub use drag::start_drag;
 pub use drives::{eject_drive, mount_disk_image, mounts_by_default};
-use glint_model::num::size_u32;
 use glint_win::com::Sta;
+use glint_win::shell::{ContextMenu, ShellItems};
+use glint_win::window::Hwnd;
 pub use open::{open_item, open_terminal, open_with, run_as_admin, show_properties, windows_share};
 pub use pictures::{rotate_image, set_desktop_wallpaper};
+use std::ffi::CStr;
 use std::path::PathBuf;
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::IBindCtx;
-use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, SEE_MASK_NOASYNC, SHCreateShellItemArrayFromIDLists};
-use windows::core::HSTRING;
 
 fn hwnd(owner: isize) -> HWND {
     HWND(owner as *mut _)
@@ -45,54 +43,15 @@ pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Resu
 
 /// Runs one of the shell's own verbs on `paths` (in one folder) as their right-click menu does:
 /// Share and Eject aren't in the registry, so `ShellExecute` can't find them. With `wait`, it returns
-/// once the verb has done its work.
-///
-/// # Safety
-/// Must be called on a thread where COM is initialized, in a single-threaded apartment when the verb shows a
-/// window; `owner` must be zero or a window handle.
+/// once the verb has done its work. A verb that shows a window needs a single-threaded apartment.
 ///
 /// # Errors
 ///
 /// When the items or the verb can't be found, or the verb fails.
-unsafe fn context_verb(owner: isize, paths: &[PathBuf], verb: &std::ffi::CStr, wait: bool) -> Result<(), Error> {
-    // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
-    // `verb` is NUL-terminated.
-    unsafe {
-        use windows::Win32::UI::Shell::{BHID_SFUIObject, CMF_NORMAL, CMINVOKECOMMANDINFO, IContextMenu};
-        use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, SW_SHOWNORMAL};
-        use windows::core::PCSTR;
-
-        let pidls: Vec<*mut ITEMIDLIST> = paths
-            .iter()
-            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_os_str())))
-            .collect();
-        let result = (|| -> Result<(), Error> {
-            if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
-                return Err(Error::ItemsNotFound);
-            }
-            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p.cast_const()).collect();
-            let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
-                .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
-            let popup = CreatePopupMenu()?;
-            let _ = menu.QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
-            let info = CMINVOKECOMMANDINFO {
-                cbSize: size_u32::<CMINVOKECOMMANDINFO>(),
-                // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
-                fMask: if wait { SEE_MASK_NOASYNC } else { 0 },
-                hwnd: hwnd(owner),
-                lpVerb: PCSTR(verb.as_ptr().cast()),
-                nShow: SW_SHOWNORMAL.0,
-                ..Default::default()
-            };
-            let invoked = menu.InvokeCommand(&raw const info);
-            let _ = DestroyMenu(popup);
-            Ok(invoked?)
-        })();
-        for pidl in pidls {
-            if !pidl.is_null() {
-                ILFree(Some(pidl.cast_const()));
-            }
-        }
-        result
+fn context_verb(owner: isize, paths: &[PathBuf], verb: &CStr, wait: bool) -> Result<(), Error> {
+    if paths.is_empty() {
+        return Err(Error::ItemsNotFound);
     }
+    let menu = ContextMenu::of(&ShellItems::from_paths(paths)?)?;
+    Ok(menu.invoke(Some(Hwnd::from_raw(owner)), verb, wait)?)
 }

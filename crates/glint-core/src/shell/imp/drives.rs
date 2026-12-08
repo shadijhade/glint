@@ -26,9 +26,7 @@ pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
     let letter = letter.ok_or(Error::NotADrive)?.to_ascii_uppercase();
     let root = format!("{}:\\", letter as char);
     let item = PathBuf::from(root.clone());
-    // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
-    // caller's window or zero.
-    in_sta(move || unsafe { context_verb(owner, &[item], c"eject", true) })??;
+    in_sta(move || context_verb(owner, &[item], c"eject", true))??;
     let bit = 1u32 << (letter - b'A');
     let wide = HSTRING::from(root.as_str());
     for _ in 0..50 {
@@ -98,9 +96,7 @@ pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Err
         attach_disc_image(path)?;
     } else {
         let item = path.to_path_buf();
-        // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is
-        // the caller's window or zero.
-        in_sta(move || unsafe { context_verb(owner, &[item], c"mount", true) })??;
+        in_sta(move || context_verb(owner, &[item], c"mount", true))??;
     }
     for _ in 0..40 {
         // SAFETY: the call takes nothing and returns a bit mask.
