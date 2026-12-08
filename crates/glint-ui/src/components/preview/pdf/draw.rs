@@ -191,7 +191,7 @@ impl PdfView {
         let query = self.find.read(cx).value().trim().to_string();
         let status: SharedString = match &self.texts {
             Texts::Reading | Texts::Unread => t!("Reading the text…"),
-            Texts::Failed(reason) => reason.clone(),
+            Texts::Failed(error) => error.to_string().into(),
             Texts::Ready(_) if query.is_empty() => t!("Type the words to look for"),
             Texts::Ready(_) if self.matches.is_empty() => t!("Not found"),
             Texts::Ready(_) if self.matches.len() == 1 => t!("On 1 page"),

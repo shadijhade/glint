@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 struct Fake {
     pages: Vec<PageSize>,
     password: Option<&'static str>,
-    refuse: Option<OpenError>,
+    refuse: Option<fn() -> OpenError>,
     broken: Vec<usize>,
     /// How long opening takes, to see that the view doesn't wait for it.
     slow: Duration,
@@ -52,8 +52,8 @@ impl PdfEngine for Fake {
             .unwrap_or_else(PoisonError::into_inner)
             .push(password.map(str::to_string));
         std::thread::sleep(self.slow);
-        if let Some(error) = &self.refuse {
-            return Err(error.clone());
+        if let Some(refuse) = self.refuse {
+            return Err(refuse());
         }
         match (self.password, password) {
             (Some(want), Some(given)) if want == given => {}
@@ -73,14 +73,14 @@ impl Document for FakeDocument {
         self.fake.pages.get(page).copied()
     }
 
-    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, String> {
+    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError> {
         self.fake
             .drawn
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((page, width, height));
         if self.fake.broken.contains(&page) {
-            return Err("the page is broken".into());
+            return Err(PageError::Size);
         }
         Ok(Bitmap {
             width,
@@ -93,8 +93,8 @@ impl Document for FakeDocument {
 struct FakeText(Result<Vec<String>, String>);
 
 impl PdfText for FakeText {
-    fn pages(&self, _: &Path) -> Result<Vec<String>, String> {
-        self.0.clone()
+    fn pages(&self, _: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError> {
+        self.0.clone().map_err(glint_core::doctext::WorkerError::Unread)
     }
 }
 
@@ -610,20 +610,22 @@ fn a_password_protected_pdf_says_so_asks_for_the_password_and_opens_with_the_rig
 
 #[gpui_kit::test]
 fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
+    type Refusal = fn() -> OpenError;
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let refused = |error: OpenError| Fake {
+    let refused = |error: Refusal| Fake {
         refuse: Some(error),
         ..Fake::letter(1)
     };
-    for (error, sentence) in [
-        (OpenError::NotPdf, "This file isn't a PDF inside, so it isn't shown."),
-        (OpenError::Damaged, "This PDF is damaged, so it can't be shown."),
+    let cases: [(Refusal, &str); 3] = [
+        (|| OpenError::NotPdf, "This file isn't a PDF inside, so it isn't shown."),
+        (|| OpenError::Damaged, "This PDF is damaged, so it can't be shown."),
         (
-            OpenError::Unreadable("access denied".into()),
+            || OpenError::Unreadable(std::io::Error::other("access denied")),
             "Couldn't read the PDF: access denied",
         ),
-    ] {
+    ];
+    for (error, sentence) in cases {
         let (view, mut visual) = open(cx, refused(error));
         until(&mut visual, "it fails", |cx| {
             view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
@@ -927,7 +929,7 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
             document.page_size(1),
             document.page_size(2),
         );
-        let page = document.render(0, 200, 100)?;
+        let page = document.render(0, 200, 100).map_err(|e| e.to_string())?;
         Ok::<_, String>((sizes, page))
     })
     .join();
@@ -1023,10 +1025,10 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     .join();
     let _ = std::fs::remove_dir_all(&dir);
     let (none, wrong, right, damaged, not_pdf, missing) = answers.expect("the thread ran");
-    assert_eq!(none, Some(OpenError::Password { wrong: false }));
-    assert_eq!(wrong, Some(OpenError::Password { wrong: true }));
+    assert!(matches!(none, Some(OpenError::Password { wrong: false })), "{none:?}");
+    assert!(matches!(wrong, Some(OpenError::Password { wrong: true })), "{wrong:?}");
     assert_eq!(right, Ok(1), "the right password opens it");
-    assert_eq!(damaged, Some(OpenError::Damaged));
-    assert_eq!(not_pdf, Some(OpenError::NotPdf));
+    assert!(matches!(damaged, Some(OpenError::Damaged)), "{damaged:?}");
+    assert!(matches!(not_pdf, Some(OpenError::NotPdf)), "{not_pdf:?}");
     assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");
 }

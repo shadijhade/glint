@@ -120,7 +120,7 @@ pub struct Bitmap {
 }
 
 /// Why a PDF isn't shown.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum OpenError {
     /// It needs a password to open; `wrong` when one was tried.
     Password { wrong: bool },
@@ -128,8 +128,18 @@ pub enum OpenError {
     NotPdf,
     /// Windows can't read it.
     Damaged,
-    /// The file couldn't be read at all (the reason).
-    Unreadable(String),
+    /// The file couldn't be read at all.
+    Unreadable(std::io::Error),
+}
+
+/// Why a page wasn't drawn.
+#[derive(Debug, thiserror::Error)]
+pub enum PageError {
+    /// Windows couldn't draw it, or its pixels couldn't be read back.
+    #[error(transparent)]
+    Windows(#[from] glint_core::shell::WindowsError),
+    #[error("the page's pixels didn't fit its size")]
+    Size,
 }
 
 /// An open PDF. It lives, and is used, only on the thread that opened it ([`work`]).
@@ -142,8 +152,8 @@ pub trait Document {
     ///
     /// # Errors
     ///
-    /// When the page can't be drawn (the message says why).
-    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, String>;
+    /// When the page can't be drawn.
+    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError>;
 }
 
 /// Where PDFs are opened: Windows' renderer in the app, a fake in tests. `open` runs on the worker thread.
@@ -162,16 +172,16 @@ pub trait PdfText: Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// When the text can't be read out of the file (the message says why).
-    fn pages(&self, path: &Path) -> Result<Vec<String>, String>;
+    /// When the text can't be read out of the file.
+    fn pages(&self, path: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError>;
 }
 
 /// glint-core's document reader (pdf-extract in a worker process of its own: a hostile PDF can't take the app down).
 pub struct CoreText;
 
 impl PdfText for CoreText {
-    fn pages(&self, path: &Path) -> Result<Vec<String>, String> {
-        let lines = glint_core::doctext::read_isolated(path).map_err(|e| e.to_string())?;
+    fn pages(&self, path: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError> {
+        let lines = glint_core::doctext::read_isolated(path)?;
         Ok(pages_of(&lines))
     }
 }
@@ -214,7 +224,7 @@ impl PdfEngine for WindowsPdf {
         match looks_like_pdf(path) {
             Ok(true) => {}
             Ok(false) => return Err(OpenError::NotPdf),
-            Err(e) => return Err(OpenError::Unreadable(e.to_string())),
+            Err(e) => return Err(OpenError::Unreadable(e)),
         }
         let opened = (|| -> windows::core::Result<PdfDocument> {
             let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
@@ -262,8 +272,8 @@ impl Document for WindowsDocument {
         })
     }
 
-    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, String> {
-        render_page(&self.document, page, width, height).map_err(|e| e.message())
+    fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError> {
+        Ok(render_page(&self.document, page, width, height).map_err(glint_core::shell::WindowsError::from)?)
     }
 }
 
@@ -341,7 +351,7 @@ enum Reply {
     },
     Page {
         want: Want,
-        image: Result<Arc<RenderImage>, String>,
+        image: Result<Arc<RenderImage>, PageError>,
     },
 }
 
@@ -405,7 +415,7 @@ fn work(
         if let Some(want) = todo.pop_front() {
             let image = document
                 .render(want.page, want.width, want.height)
-                .and_then(|bitmap| image_of(bitmap).ok_or_else(|| "the page's pixels didn't fit its size".to_string()));
+                .and_then(|bitmap| image_of(bitmap).ok_or(PageError::Size));
             if replies.send_blocking(Reply::Page { want, image }).is_err() {
                 return;
             }
@@ -744,7 +754,7 @@ enum Texts {
     Unread,
     Reading,
     Ready(Arc<Vec<String>>),
-    Failed(SharedString),
+    Failed(glint_core::doctext::WorkerError),
 }
 
 /// What to do once the text is read.
@@ -1024,8 +1034,8 @@ impl PdfView {
                     OpenError::Password { wrong } => self.state = State::Password { wrong },
                     OpenError::NotPdf => self.fail(t!("This file isn't a PDF inside, so it isn't shown."), cx),
                     OpenError::Damaged => self.fail(t!("This PDF is damaged, so it can't be shown."), cx),
-                    OpenError::Unreadable(reason) => {
-                        self.fail(t!("Couldn't read the PDF: {reason}", reason = reason), cx);
+                    OpenError::Unreadable(error) => {
+                        self.fail(t!("Couldn't read the PDF: {reason}", reason = error.to_string()), cx);
                     }
                 }
             }
@@ -1353,7 +1363,7 @@ impl PdfView {
             this.update_in(cx, |this, window, cx| {
                 this.texts = match read {
                     Ok(pages) => Texts::Ready(Arc::new(pages)),
-                    Err(reason) => Texts::Failed(reason.into()),
+                    Err(error) => Texts::Failed(error),
                 };
                 this.text_ready(window, cx);
                 cx.notify();
@@ -1366,8 +1376,8 @@ impl PdfView {
     fn text_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let then = self.then.take();
         match (&self.texts, then) {
-            (Texts::Failed(reason), Some(_)) => {
-                let note = Notification::error(reason.clone()).title(t!("Couldn't read the text"));
+            (Texts::Failed(error), Some(_)) => {
+                let note = Notification::error(error.to_string()).title(t!("Couldn't read the text"));
                 window.push_notification(note, cx);
             }
             (Texts::Ready(pages), Some(Then::Copy)) => {
