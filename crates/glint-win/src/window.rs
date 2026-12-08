@@ -1,12 +1,15 @@
-//! Windows: a handle to any window, its place and how it shows, which processes may bring windows to the front, the
-//! top-level windows in order, the monitors' work areas, the classes of windows of our own, whether what is inside
-//! windows animates, and the window station's clipboard sequence number.
+//! Windows: a handle to any window, its place, corners and how it shows, the window in front and which processes may
+//! bring windows there, the top-level windows in order, the monitors' work areas, the classes of windows of our own,
+//! whether what is inside windows animates, and the window station's clipboard sequence number.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use std::ffi::c_void;
 use std::ops::ControlFlow;
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HMODULE, HWND, LPARAM, POINT, RECT};
+use windows::Win32::Graphics::Dwm::{
+    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
     MonitorFromWindow,
@@ -17,12 +20,12 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, EnumWindows, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW,
-    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS,
-    SHOW_WINDOW_CMD, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED,
-    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT,
-    WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    AllowSetForegroundWindow, EnumWindows, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
+    GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
+    RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW,
+    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow,
+    SystemParametersInfoW, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -163,9 +166,27 @@ impl Hwnd {
     ///
     /// When Windows can't describe the monitor.
     pub fn monitor_work_area(self) -> Result<Rect, CallError> {
+        self.monitor().map(|info| info.rcWork.into())
+    }
+
+    /// The whole rectangle of the monitor the window is on, or of the nearest one, the taskbar's part included.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't describe the monitor.
+    pub fn monitor_area(self) -> Result<Rect, CallError> {
+        self.monitor().map(|info| info.rcMonitor.into())
+    }
+
+    /// The rectangle, work area and flags of the monitor the window is on, or of the nearest one.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't describe the monitor.
+    fn monitor(self) -> Result<MONITORINFO, CallError> {
         // SAFETY: Windows checks the handle, the only pointer-like argument.
         let monitor = unsafe { MonitorFromWindow(self.get(), MONITOR_DEFAULTTONEAREST) };
-        monitor_info(monitor).map(|info| info.rcWork.into())
+        monitor_info(monitor)
     }
 
     /// Moves and sizes the window to `rect` on the screen, without activating it or changing its Z order.
@@ -186,6 +207,16 @@ impl Hwnd {
         self.set_pos(rect, SWP_SHOWWINDOW)
     }
 
+    /// Moves the window's top left corner to `corner` on the screen, without activating it or changing its size or Z
+    /// order.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    pub fn move_corner_to(self, corner: Point) -> Result<(), CallError> {
+        self.set_corner(corner, SET_WINDOW_POS_FLAGS(0))
+    }
+
     /// Moves the window's top left corner to `corner` on the screen and shows it, without activating it or changing its
     /// size or Z order.
     ///
@@ -193,6 +224,16 @@ impl Hwnd {
     ///
     /// When the handle has no window, or Windows refuses the move.
     pub fn show_at(self, corner: Point) -> Result<(), CallError> {
+        self.set_corner(corner, SWP_SHOWWINDOW)
+    }
+
+    /// Moves the window's top left corner to `corner` on the screen, with `flags` added to keeping its size and Z order
+    /// and not activating it.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    fn set_corner(self, corner: Point, flags: SET_WINDOW_POS_FLAGS) -> Result<(), CallError> {
         // With SWP_NOSIZE the rectangle's size is never read.
         let at = Rect {
             left: corner.x,
@@ -200,7 +241,7 @@ impl Hwnd {
             right: corner.x,
             bottom: corner.y,
         };
-        self.set_pos(at, SWP_SHOWWINDOW | SWP_NOSIZE)
+        self.set_pos(at, SWP_NOSIZE | flags)
     }
 
     /// Moves the window to `rect` on the screen, with `flags` added to keeping its Z order and not activating it.
@@ -247,6 +288,27 @@ impl Hwnd {
     pub fn bring_to_front(self) {
         // SAFETY: Windows checks the handle, the only argument.
         let _ = unsafe { SetForegroundWindow(self.get()) };
+    }
+
+    /// Asks for the rounded corners Windows 11 gives its own pop-ups, which a window without a title bar doesn't get by
+    /// default.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows doesn't round windows' corners, as Windows 10 doesn't.
+    pub fn round_corners(self) -> Result<(), CallError> {
+        let preference = DWMWCP_ROUND;
+        // SAFETY: Windows checks the handle, and the value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its size, that
+        // lives until the call returns.
+        unsafe {
+            DwmSetWindowAttribute(
+                self.get(),
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const preference).cast(),
+                size_u32::<DWM_WINDOW_CORNER_PREFERENCE>(),
+            )
+        }
+        .named("DwmSetWindowAttribute")
     }
 
     /// The id of the process that made the window. Zero for a handle with no window.
@@ -370,6 +432,15 @@ impl Show {
 pub fn allow_to_front(process: u32) {
     // SAFETY: a number only.
     let _ = unsafe { AllowSetForegroundWindow(process) };
+}
+
+/// The window in front, which Windows sends the keyboard to. `None` while no window is, as for a moment while one is
+/// being activated.
+#[must_use]
+pub fn foreground() -> Option<Hwnd> {
+    // SAFETY: no arguments.
+    let window = unsafe { GetForegroundWindow() };
+    (!window.0.is_null()).then(|| window.into())
 }
 
 /// Registers window class `class` in the program's module, for windows with `procedure` and the arrow cursor, and
@@ -574,10 +645,35 @@ mod tests {
             Some(Point { x: 52, y: 68 }),
             "a window without a frame has its client area at its corner"
         );
+        window.0.move_corner_to(Point { x: 80, y: 100 }).expect("a move");
+        assert_eq!(
+            window.0.rect().ok(),
+            Some(Rect {
+                left: 80,
+                top: 100,
+                right: 280,
+                bottom: 200
+            }),
+            "the window keeps its size"
+        );
         assert!(!window.0.is_visible());
         assert!(window.0.is_window());
         assert!(!window.0.is_minimized());
-        assert!(window.0.monitor_work_area().is_ok());
+        let area = window.0.monitor_area().expect("the monitor's rectangle");
+        let work = window.0.monitor_work_area().expect("the monitor's work area");
+        assert!(
+            area.left <= work.left && area.top <= work.top && work.right <= area.right && work.bottom <= area.bottom,
+            "the work area lies inside the monitor"
+        );
+        assert_ne!(foreground(), Some(window.0), "a window never shown isn't in front");
+    }
+
+    #[test]
+    fn a_window_gets_round_corners_from_windows_11_on() {
+        let window = Hidden::new();
+        // 22000 is the first build of Windows 11.
+        let windows_11 = crate::process::windows_build().is_ok_and(|build| build >= 22000);
+        assert_eq!(window.0.round_corners().is_ok(), windows_11);
     }
 
     #[test]
@@ -625,6 +721,8 @@ mod tests {
         assert!(nothing.move_to(Rect::default()).is_err());
         assert!(nothing.show_in(Rect::default()).is_err());
         assert!(nothing.show_at(Point::default()).is_err());
+        assert!(nothing.move_corner_to(Point::default()).is_err());
+        assert!(nothing.round_corners().is_err());
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();

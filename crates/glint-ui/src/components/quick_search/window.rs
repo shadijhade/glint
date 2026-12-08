@@ -9,15 +9,8 @@
 use super::{QuickSearch, QuickSearchEvent};
 use crate::kit::prelude::*;
 use crate::{core_bridge, state};
+use glint_win::window::{Hwnd, Show, foreground};
 use std::sync::atomic::{AtomicBool, Ordering};
-use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Graphics::Dwm::{
-    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
-};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
-};
 
 /// The label core knows this window by (`window("quick")`), for `open_item`'s owner and drag-out.
 pub const LABEL: &str = "quick";
@@ -35,7 +28,7 @@ struct QuickWindow {
     handle: AnyWindowHandle,
     view: Entity<QuickSearch>,
     /// Its HWND, for the posted jobs (which can't hold a `Window`).
-    hwnd: isize,
+    hwnd: Hwnd,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -140,7 +133,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
     })
     .map_err(|e| MakeError::Open(format!("{e:#}")))?;
 
-    let hwnd = handle
+    let hwnd: Hwnd = handle
         .update(cx, |_, window, cx| {
             // Alt+F4 and the system menu's Close put it away; the window lives as long as Glint does.
             window.on_window_should_close(cx, |_, cx| {
@@ -150,9 +143,13 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
             core_bridge::hwnd_of(window)
         })
         .map_err(|e| MakeError::Open(format!("{e:#}")))?
-        .ok_or(MakeError::NoHandle)?;
-    let raw = hwnd.0 as isize;
-    core_bridge::post_to_ui(move || round_corners(HWND(raw as *mut _)));
+        .ok_or(MakeError::NoHandle)?
+        .into();
+    // Windows 11's rounded corners, which a window without a title bar doesn't get by default. Older Windows refuses,
+    // and the corners stay square.
+    core_bridge::post_to_ui(move || {
+        let _ = hwnd.round_corners();
+    });
 
     let subscription = cx.subscribe(&view, |_, event: &QuickSearchEvent, cx| {
         hide(cx);
@@ -167,7 +164,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
     Ok(QuickWindow {
         handle,
         view,
-        hwnd: raw,
+        hwnd,
         _subscriptions: vec![subscription, released],
     })
 }
@@ -179,7 +176,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
 /// callback of Quick Search's own window.
 pub fn summon(cx: &mut App) {
     prepare(cx);
-    let Some((handle, view, raw)) = cx
+    let Some((handle, view, hwnd)) = cx
         .try_global::<QuickWindow>()
         .map(|w| (w.handle, w.view.clone(), w.hwnd))
     else {
@@ -189,7 +186,7 @@ pub fn summon(cx: &mut App) {
     // window, so it comes before this window takes it.
     glint_core::dialogs::note_dialog();
     SHOWN.store(true, Ordering::SeqCst);
-    core_bridge::post_to_ui(move || show_now(HWND(raw as *mut _)));
+    core_bridge::post_to_ui(move || show_now(hwnd));
     let _ = handle.update(cx, |_, window, cx| view.update(cx, |quick, cx| quick.shown(window, cx)));
 }
 
@@ -198,7 +195,7 @@ pub fn toggle(cx: &mut App) {
     let up = SHOWN.load(Ordering::SeqCst)
         && cx
             .try_global::<QuickWindow>()
-            .is_some_and(|w| in_front(HWND(w.hwnd as *mut _)));
+            .is_some_and(|w| foreground() == Some(w.hwnd));
     if up {
         hide(cx);
     } else {
@@ -209,8 +206,8 @@ pub fn toggle(cx: &mut App) {
 /// Puts the window away (it stays, hidden). Safe anywhere, including inside GPUI callbacks.
 pub fn hide(cx: &mut App) {
     SHOWN.store(false, Ordering::SeqCst);
-    if let Some(raw) = cx.try_global::<QuickWindow>().map(|w| w.hwnd) {
-        core_bridge::post_to_ui(move || hide_now(HWND(raw as *mut _)));
+    if let Some(hwnd) = cx.try_global::<QuickWindow>().map(|w| w.hwnd) {
+        core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));
     }
 }
 
@@ -234,12 +231,6 @@ pub fn is_quick_window(cx: &App, handle: AnyWindowHandle) -> bool {
     cx.try_global::<QuickWindow>().is_some_and(|w| w.handle == handle)
 }
 
-/// Whether `hwnd` is the window Windows is sending the keyboard to. Only reads.
-fn in_front(hwnd: HWND) -> bool {
-    // SAFETY: a plain query of the foreground window.
-    unsafe { GetForegroundWindow() == hwnd }
-}
-
 /// The corner of a `size` window that centers it on `monitor` (left, top, right, bottom). Saturating, so nonsense
 /// rectangles can't overflow.
 pub(super) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32) -> (i32, i32) {
@@ -249,56 +240,26 @@ pub(super) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32
     (x, y)
 }
 
-/// Centers the window on the monitor it is on (`center()`), keeping its size.
-fn center(hwnd: HWND) {
-    let mut rect = RECT::default();
-    // SAFETY: `rect` is a valid out pointer.
-    if unsafe { GetWindowRect(hwnd, &raw mut rect) }.is_err() {
+/// Centers the window on the monitor it is on (`center()`), keeping its size. A window that has gone stays as it is.
+fn center(hwnd: Hwnd) {
+    let Ok(rect) = hwnd.rect() else {
         return;
-    }
-    let mut info = MONITORINFO {
-        cbSize: glint_model::num::size_u32::<MONITORINFO>(),
-        ..Default::default()
     };
-    // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-    if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &raw mut info) }.as_bool() {
+    let Ok(screen) = hwnd.monitor_area() else {
         return;
-    }
-    let screen = info.rcMonitor;
+    };
     let (x, y) = centered_on(
         (screen.left, screen.top, screen.right, screen.bottom),
         rect.right.saturating_sub(rect.left),
         rect.bottom.saturating_sub(rect.top),
     );
-    // SAFETY: a plain move of our own window; a stale handle just fails.
-    let _ = unsafe { SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) };
-}
-
-/// Asks Windows 11 for the rounded corners it gives its own pop-ups (an undecorated window gets none by
-/// default). Older Windows ignores it.
-fn round_corners(hwnd: HWND) {
-    let preference = DWMWCP_ROUND;
-    // SAFETY: the attribute's value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its size.
-    let _ = unsafe {
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            (&raw const preference).cast(),
-            glint_model::num::size_u32::<DWM_WINDOW_CORNER_PREFERENCE>(),
-        )
-    };
+    let _ = hwnd.move_corner_to(glint_win::window::Point { x, y });
 }
 
 /// Centered, shown and brought forward (`center`, `show`, `bring_forward`). Runs from the message pump.
-fn show_now(hwnd: HWND) {
+fn show_now(hwnd: Hwnd) {
     center(hwnd);
-    crate::platform::launch::bring_forward(hwnd.into());
-}
-
-/// Hides the window. Runs from the message pump.
-fn hide_now(hwnd: HWND) {
-    // SAFETY: hides our own window; a stale handle makes the call fail, nothing else.
-    let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+    crate::platform::launch::bring_forward(hwnd);
 }
 
 #[cfg(test)]
