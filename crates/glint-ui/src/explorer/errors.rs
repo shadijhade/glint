@@ -4,9 +4,25 @@
 use glint_core::cancel::Cancellable as _;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
-use glint_core::{archive, fsx, newmenu, queue, shell, versions};
+use glint_core::{access, archive, fsx, newmenu, queue, shell, versions};
 use std::io;
 use std::path::PathBuf;
+
+/// Turns a glint-core error into the type's `Cancelled` when it says the work was stopped, and holds any other in
+/// `$variant`.
+macro_rules! from_cancellable {
+    ($name:ident::$variant:ident($core:ty)) => {
+        impl From<$core> for $name {
+            fn from(error: $core) -> Self {
+                if error.is_cancelled() {
+                    Self::Cancelled
+                } else {
+                    Self::$variant(error)
+                }
+            }
+        }
+    };
+}
 
 /// Why Windows' shell failed to copy, move, rename, delete or restore items, or to empty the Recycle Bin.
 #[derive(Debug, thiserror::Error)]
@@ -123,16 +139,7 @@ pub enum ArchiveError {
     Task(#[from] JoinError),
 }
 
-/// A stopped job comes back from core as one of its errors, and becomes [`ArchiveError::Cancelled`].
-impl From<archive::Error> for ArchiveError {
-    fn from(error: archive::Error) -> Self {
-        if error.is_cancelled() {
-            Self::Cancelled
-        } else {
-            Self::Archive(error)
-        }
-    }
-}
+from_cancellable!(ArchiveError::Archive(archive::Error));
 
 /// Why a disc or disk image wasn't mounted.
 #[derive(Debug, thiserror::Error)]
@@ -152,6 +159,63 @@ pub enum MountError {
 pub enum VersionError {
     #[error(transparent)]
     Version(#[from] versions::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why a typed location wasn't found.
+#[derive(Debug, thiserror::Error)]
+pub enum ResolveError {
+    /// Reading the archive the location is in was stopped, and nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Disk(fsx::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+from_cancellable!(ResolveError::Disk(fsx::Error));
+
+/// Why this account didn't get access to a folder Windows keeps closed.
+#[derive(Debug, thiserror::Error)]
+pub enum AccessError {
+    /// The approval Windows asked for was declined, and nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    /// Windows asks for approval from a window, and Glint had none yet.
+    #[error("Glint has no window to ask from")]
+    NoWindow,
+    #[error(transparent)]
+    Access(access::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+from_cancellable!(AccessError::Access(access::Error));
+
+/// Why a drive wasn't ejected.
+#[derive(Debug, thiserror::Error)]
+pub enum EjectError {
+    /// Windows ejects a drive from a window, and Glint had none yet.
+    #[error("Glint has no window to eject from")]
+    NoWindow,
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why Windows' shell didn't take items out of Recent, set the desktop background, turn a picture or change where
+/// cloud files are kept.
+#[derive(Debug, thiserror::Error)]
+pub enum ShellError {
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
     Task(#[from] JoinError),

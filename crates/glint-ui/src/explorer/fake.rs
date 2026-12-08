@@ -4,8 +4,8 @@
 use super::actions_types::*;
 use super::archive_types::*;
 use super::errors::{
-    ArchiveError, ClipboardError, CreateError, FileOpError, MountError, NewMenuError, OpenError, OpenWithError,
-    QueueError, RevealError, VersionError,
+    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, MountError, NewMenuError,
+    OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, VersionError,
 };
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
@@ -1296,7 +1296,7 @@ impl Source for FakeDisk {
         Box::pin(async move { state.borrow().folders.get(&key(&path)).map(|f| f.stamp) })
     }
 
-    fn drives(&self) -> Fut<Result<Vec<Drive>, String>> {
+    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
         let drives = self.state.borrow().drives.clone();
         Box::pin(async move { Ok(drives) })
     }
@@ -1306,10 +1306,10 @@ impl Source for FakeDisk {
         Box::pin(async move { known })
     }
 
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>> {
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
         let found = self.state.borrow().resolves.get(text).cloned();
         let text = text.to_string();
-        Box::pin(async move { found.ok_or_else(|| CallError::Failed(format!("Can't find “{text}”."))) })
+        Box::pin(async move { found.ok_or_else(|| glint_core::fsx::Error::NotFound(text).into()) })
     }
 
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>> {
@@ -1317,7 +1317,7 @@ impl Source for FakeDisk {
         Box::pin(async move { found.ok_or_else(|| OpenError::Shell(core_error("no app opens it".to_string()))) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
@@ -1511,7 +1511,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn eject(&self, path: &str) -> Fut<Result<(), String>> {
+    fn eject(&self, path: &str) -> Fut<Result<(), EjectError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
@@ -1873,47 +1873,47 @@ impl Source for FakeDisk {
         })
     }
 
-    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
+    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>> {
         let state = self.state.clone();
         Box::pin(async move {
             if let Some(message) = failure(&state, "forget_recent") {
-                return Err(message);
+                return Err(ShellError::Shell(core_error(message)));
             }
             state.borrow_mut().act.forgotten.push(paths);
             Ok(())
         })
     }
 
-    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>> {
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>> {
         let state = self.state.clone();
         let path = path.to_path_buf();
         Box::pin(async move {
             if let Some(message) = failure(&state, "wallpaper") {
-                return Err(message);
+                return Err(ShellError::Shell(core_error(message)));
             }
             state.borrow_mut().act.wallpapers.push(path);
             Ok(())
         })
     }
 
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>> {
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>> {
         let state = self.state.clone();
         let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.act.fail_rotate.get(&key(&path)) {
-                return Err(message.clone());
+                return Err(ShellError::Shell(core_error(message.clone())));
             }
             state.act.rotated.push((path, clockwise));
             Ok(())
         })
     }
 
-    fn set_cloud_pin(&self, paths: Vec<PathBuf>, pin: PinState) -> Fut<Result<(), String>> {
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, pin: PinState) -> Fut<Result<(), ShellError>> {
         let state = self.state.clone();
         Box::pin(async move {
             if let Some(message) = failure(&state, "pin") {
-                return Err(message);
+                return Err(ShellError::Shell(core_error(message)));
             }
             state.borrow_mut().act.pins.push((paths, pin));
             Ok(())

@@ -7,8 +7,8 @@
 use super::actions_types::{Measured, PinState};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::errors::{
-    ArchiveError, ClipboardError, CreateError, FileOpError, MountError, NewMenuError, OpenError, OpenWithError,
-    QueueError, RevealError, VersionError,
+    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, MountError, NewMenuError,
+    OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, VersionError,
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
@@ -65,16 +65,16 @@ pub trait Source {
     fn list(&self, path: &str) -> Fut<Result<Listed, ListError>>;
     /// The folder's own last-write time in ms: a prefetched listing is good while it's the same.
     fn stamp(&self, path: &str) -> Fut<Option<f64>>;
-    /// The drives and WSL distributions.
-    fn drives(&self) -> Fut<Result<Vec<Drive>, String>>;
+    /// The drives and WSL distributions. It fails only when core's task gave no answer.
+    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
     /// Checks a typed location.
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>>;
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>>;
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>>;
-    /// Get access to a folder Windows keeps closed. `Err(CallError::Cancelled)` when the approval was declined.
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>>;
+    /// Get access to a folder Windows keeps closed. `Err(AccessError::Cancelled)` when the approval was declined.
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>>;
     /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
     /// there is no window yet to watch for: the model asks again at its next change).
     fn watch(&self, folders: Vec<String>) -> bool;
@@ -114,7 +114,7 @@ pub trait Source {
     /// it within a few seconds.
     fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, NewMenuError>>;
     /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
-    fn eject(&self, path: &str) -> Fut<Result<(), String>>;
+    fn eject(&self, path: &str) -> Fut<Result<(), EjectError>>;
 
     /// Extracts files and folders from archives (or downloads them from a remote connection) into a new staging folder,
     /// keeping their folders. Each tab works in its own `lane`; `progress` hears how far it has come, from any thread.
@@ -187,13 +187,13 @@ pub trait Source {
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>>;
     /// Takes items out of Recent; the files stay where they are.
-    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
+    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>>;
     /// Sets the desktop background.
-    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>>;
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>>;
     /// Turns a picture a quarter clockwise or back, in place.
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>>;
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>>;
     /// Keeps cloud files on this device, frees up their space or leaves them to Windows.
-    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), String>>;
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>>;
     /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders
     /// are in its list). With `index_only` it is an `Err` instead of running pdu when the index can't answer. Each tab
     /// measures in its own `lane`; `Err(CallError::Cancelled)` when [`Source::cancel_folder_sizes`] stopped it.
@@ -307,9 +307,9 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().flatten() })
     }
 
-    fn drives(&self) -> Fut<Result<Vec<Drive>, String>> {
-        let running = core_bridge::run(glint_core::fsx::list_drives());
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
+        let running = async_runtime::spawn(glint_core::fsx::list_drives());
+        Box::pin(async move { running.await? })
     }
 
     fn known_folders(&self) -> Fut<Vec<KnownFolder>> {
@@ -317,10 +317,10 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
     }
 
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>> {
-        let running = core_bridge::run(glint_core::fsx::resolve_path(text.to_string()));
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
+        let running = async_runtime::spawn(glint_core::fsx::resolve_path(text.to_string()));
         Box::pin(async move {
-            let found = running.await?.map_err(CallError::new)?;
+            let found = running.await??;
             Ok(Resolved {
                 path: found.path,
                 dir: found.dir,
@@ -336,13 +336,13 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err(CallError::Failed("Glint has no window to ask from".to_string())) });
+            return Box::pin(async { Err(AccessError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::access::grant_access(window, path.to_string()));
+        let running = async_runtime::spawn(glint_core::access::grant_access(window, path.to_string()));
         Box::pin(async move {
-            Ok(match running.await?.map_err(CallError::new)? {
+            Ok(match running.await?? {
                 "granted" => Access::Granted,
                 "refused" => Access::Refused,
                 _ => Access::StillDenied,
@@ -472,12 +472,12 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??.map(PathBuf::from)) })
     }
 
-    fn eject(&self, path: &str) -> Fut<Result<(), String>> {
+    fn eject(&self, path: &str) -> Fut<Result<(), EjectError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to eject from".to_string()) });
+            return Box::pin(async { Err(EjectError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::eject_drive(window, path.into()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        let running = async_runtime::spawn(glint_core::shell::eject_drive(window, path.into()));
+        Box::pin(async move { Ok(running.await??) })
     }
 
     fn stage(
@@ -776,24 +776,24 @@ impl Source for CoreSource {
         Box::pin(async move { running.await? })
     }
 
-    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::recent::recent_forget(paths));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::recent::recent_forget(paths));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::rotate_image(path.to_path_buf(), clockwise));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::rotate_image(path.to_path_buf(), clockwise));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
+        Box::pin(async move { Ok(running.await??) })
     }
 
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>> {

@@ -116,9 +116,9 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let notice = match forgetting.await {
                 Ok(()) => ActionNotice::TookOutOfRecent { paths },
-                Err(message) => ActionNotice::Failed {
+                Err(error) => ActionNotice::Failed {
                     what: ActionFailure::Recent,
-                    message,
+                    message: error.to_string(),
                 },
             };
             reload_after(&this, cx, tab, notice).await;
@@ -160,9 +160,9 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let notice = match setting.await {
                 Ok(()) => ActionNotice::WallpaperSet { path },
-                Err(message) => ActionNotice::Failed {
+                Err(error) => ActionNotice::Failed {
                     what: ActionFailure::Wallpaper,
-                    message,
+                    message: error.to_string(),
                 },
             };
             this.update(cx, |_, cx| Self::say(notice, cx)).ok();
@@ -179,10 +179,10 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let mut failed: Vec<String> = Vec::new();
             for path in &paths {
-                if let Err(message) = source.rotate_image(path, clockwise).await {
+                if let Err(error) = source.rotate_image(path, clockwise).await {
                     // The name is only shown.
                     let name = into_text(path.file_name().unwrap_or_default());
-                    failed.push(format!("{name}: {message}"));
+                    failed.push(format!("{name}: {error}"));
                 }
             }
             let notice = (!failed.is_empty()).then(|| ActionNotice::RotateFailed {
@@ -207,13 +207,13 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let notice = match pinning.await {
                 Ok(()) => ActionNotice::CloudPinned { state, paths },
-                Err(message) => ActionNotice::Failed {
+                Err(error) => ActionNotice::Failed {
                     what: if state == PinState::Free {
                         ActionFailure::FreeUpSpace
                     } else {
                         ActionFailure::CloudKept
                     },
-                    message,
+                    message: error.to_string(),
                 },
             };
             if matches!(notice, ActionNotice::CloudPinned { .. }) {

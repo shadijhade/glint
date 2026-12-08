@@ -117,6 +117,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels waiting for it; `.detach()` it to let it run"]
     pub fn eject(&mut self, path: &str, cx: &mut Context<Self>) -> Task<Result<(), String>> {
         let ejecting = self.source.eject(path);
-        cx.spawn(async move |_, _| ejecting.await)
+        // The sidebar and This PC show the reason as text.
+        cx.spawn(async move |_, _| ejecting.await.map_err(|error| error.to_string()))
     }
 }

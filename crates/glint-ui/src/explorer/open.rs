@@ -4,9 +4,10 @@
 //! runs the shell's default action (the file's app, Windows' app picker, a shortcut's target). A shortcut to
 //! a folder comes back as that folder, and a tab opens it.
 
+use super::errors::{AccessError, ResolveError};
 use super::model::Explorer;
+use super::source::Access;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
-use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path,
@@ -15,8 +16,6 @@ use glint_model::paths::{
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
-
-use super::source::Access;
 
 /// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
 pub fn is_disk_image(entry: &FileEntry) -> bool {
@@ -160,10 +159,12 @@ impl Explorer {
                     Err(_) => false,
                 }
             }
-            Err(CallError::Cancelled) => false,
-            Err(CallError::Failed(message)) => {
-                this.update(cx, |_, cx| cx.emit(ExplorerEvent::Notice(Notice::Message(message))))
-                    .ok();
+            Err(ResolveError::Cancelled) => false,
+            Err(error) => {
+                this.update(cx, |_, cx| {
+                    cx.emit(ExplorerEvent::Notice(Notice::Message(error.to_string())));
+                })
+                .ok();
                 false
             }
         })
@@ -216,8 +217,9 @@ impl Explorer {
                     })
                     .ok();
                 }
-                Err(CallError::Cancelled) => {}
-                Err(CallError::Failed(message)) => {
+                Err(AccessError::Cancelled) => {}
+                Err(error) => {
+                    let message = error.to_string();
                     this.update(cx, |_, cx| {
                         cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess { path, message }));
                     })
