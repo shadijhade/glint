@@ -1,12 +1,17 @@
 //! Tests of the engine module.
 
-use super::marks::save_marks;
+use super::marks::{load_marks, load_tags, remove_stale_tags, save_marks, write_marks};
 use super::queries::split_drive;
+use super::stop::{Woken, poke_bit};
+use super::watch::{Idle, JournalWait, Watch};
 use super::*;
 use crate::proto::{
     self, FRAME_HITS, GrowthSummary, Message, NEW, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, WRITTEN,
 };
-use std::sync::PoisonError;
+use crate::tree::{Marked, ROOT};
+use std::collections::HashSet;
+use std::io;
+use std::sync::{Condvar, PoisonError};
 
 #[test]
 fn splits_drive_paths() {
