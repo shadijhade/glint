@@ -658,3 +658,74 @@ impl TimeMachineView {
         actions
     }
 }
+
+pub(super) fn source_label(source: MomentSource) -> SharedString {
+    match source {
+        MomentSource::VssShadow => t!("Windows Restore"),
+        MomentSource::UsnActivity => t!("Journal"),
+    }
+}
+
+pub(super) fn delta_badge(delta: &EntryDelta, t: &theme::Tokens) -> Option<(SharedString, Hsla)> {
+    match delta {
+        EntryDelta::Deleted => Some((t!("Deleted since"), t.destructive)),
+        EntryDelta::Modified { .. } => Some((t!("Modified"), t.warning)),
+        EntryDelta::AddedSince => Some((t!("Newer"), t.tk_function)),
+        EntryDelta::Unchanged => None,
+    }
+}
+
+/// A small toggle button: the source chips and the entries filter.
+pub(super) fn pill(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    on: bool,
+    dot: Option<Hsla>,
+    t: &theme::Tokens,
+    cx: &App,
+) -> Button {
+    let tone = dot.unwrap_or(t.primary);
+    Button::new(id)
+        .compact()
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .color(if on { tone.opacity(0.2) } else { t.accent.opacity(0.4) })
+                .foreground(if on { t.foreground } else { t.muted_foreground })
+                .hover(t.pressed)
+                .active(t.pressed),
+        )
+        .border_1()
+        .border_color(if on { tone } else { t.stroke })
+        .accessibility_label(label)
+}
+
+/// Where on the rail a stop at `place` (0 for the oldest, 1 for the newest) is: in a right-to-left window the oldest
+/// is at the right.
+pub(super) fn along(rtl: bool, place: f32) -> f32 {
+    if rtl { 1.0 - place } else { place }
+}
+
+/// A centered icon, a line and a smaller one under it, where the entries would be.
+pub(super) fn notice(glyph: IconName, title: SharedString, detail: SharedString, t: &theme::Tokens) -> AnyElement {
+    col()
+        .flex_1()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap(space(2.))
+        .px(space(6.))
+        .child(icon(glyph).size_8().text_color(t.muted_foreground))
+        .child(
+            div()
+                .text_size(theme::size::SM)
+                .font_weight(FontWeight::MEDIUM)
+                .child(title),
+        )
+        .child(
+            div()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(detail),
+        )
+        .into_any_element()
+}
