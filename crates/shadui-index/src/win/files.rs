@@ -18,9 +18,9 @@ use windows::Win32::Foundation::{
 use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
     FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_INFO_BY_HANDLE_CLASS, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime, GetDriveTypeW, GetFileAttributesW,
-    GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES, OpenFileById,
-    SYNCHRONIZE,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime, FindFirstVolumeW, FindNextVolumeW,
+    FindVolumeClose, GetDriveTypeW, GetFileAttributesW, GetFileInformationByHandleEx, GetLogicalDrives,
+    GetVolumeInformationW, GetVolumePathNamesForVolumeNameW, INVALID_FILE_ATTRIBUTES, OpenFileById, SYNCHRONIZE,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::core::{PCWSTR, PWSTR};
@@ -169,6 +169,56 @@ pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
     Ok((serial, String::from_utf16_lossy(name)))
 }
 
+/// Every volume's name (\\?\Volume{…}\).
+pub fn volume_names() -> Vec<String> {
+    let mut out = Vec::new();
+    let mut name = [0u16; 80];
+    // SAFETY: the name buffer goes as a slice, with its length.
+    let Ok(search) = unsafe { FindFirstVolumeW(&mut name) }.map(VolumeSearch) else {
+        return out;
+    };
+    loop {
+        out.push(String::from_utf16_lossy(
+            &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())],
+        ));
+        // SAFETY: `search` is open, and the name buffer goes as a slice, with its length.
+        if unsafe { FindNextVolumeW(search.0, &mut name) }.is_err() {
+            break;
+        }
+    }
+    out
+}
+
+/// A search of the volumes, from `FindFirstVolumeW`, closed when dropped.
+struct VolumeSearch(HANDLE);
+
+impl Drop for VolumeSearch {
+    fn drop(&mut self) {
+        // A close that fails leaves nothing to undo, as the search is over either way.
+        // SAFETY: the search is open, and nothing uses it after this.
+        let _ = unsafe { FindVolumeClose(self.0) };
+    }
+}
+
+/// The paths where the volume `volume` (\\?\Volume{…}\) is mounted, such as `C:\`.
+///
+/// # Errors
+///
+/// Any error from Windows for the volume, such as `ERROR_MORE_DATA` when its paths take more than 1024 characters.
+pub fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<String>> {
+    let mut paths = [0u16; 1024];
+    let mut len = 0u32;
+    let name = wide(volume);
+    // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
+    unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &raw mut len) }?;
+    // Zero-ended paths, then an empty one.
+    Ok(paths
+        .split(|&c| c == 0)
+        .filter(|path| !path.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect())
+}
+
 /// The attributes of the file or folder at `path`.
 ///
 /// # Errors
@@ -242,5 +292,18 @@ mod tests {
         let utc = 133_629_648_000_000_000;
         let local = local_file_time(utc).unwrap();
         assert!((local - utc).abs() <= 14 * 3600 * 10_000_000, "{}", local - utc);
+    }
+
+    #[test]
+    fn finds_the_volume_the_system_drive_is_mounted_from() {
+        let root = format!(r"{}\", std::env::var("SystemDrive").unwrap());
+        let mounted: Vec<Vec<String>> = volume_names()
+            .iter()
+            .map(|volume| volume_mount_paths(volume).unwrap_or_default())
+            .collect();
+        assert!(
+            mounted.iter().any(|paths| paths.contains(&root)),
+            "{root} in {mounted:?}"
+        );
     }
 }

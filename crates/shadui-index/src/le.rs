@@ -23,6 +23,11 @@ pub(crate) fn u128_at(b: &[u8], at: usize) -> Option<u128> {
     Some(u128::from_le_bytes(*b.get(at..)?.first_chunk()?))
 }
 
+/// A pointer-sized number, such as an address Windows wrote into a buffer.
+pub(crate) fn usize_at(b: &[u8], at: usize) -> Option<usize> {
+    Some(usize::from_le_bytes(*b.get(at..)?.first_chunk()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -38,5 +43,7 @@ mod tests {
         assert_eq!(u64_at(&bytes, 2), None);
         assert_eq!(u128_at(&bytes, 0), None);
         assert_eq!(u32_at(&bytes, usize::MAX), None);
+        assert_eq!(usize_at(&bytes, 0), Some(0x0807_0605_0403_0201));
+        assert_eq!(usize_at(&bytes, 2), None);
     }
 }

@@ -4,6 +4,8 @@
 //! (`Request::Snapshots`). Without it, `probe` finds the copies' devices by name, which any user may see,
 //! matches each to its drive by serial number and dates it by the newest entry at its top.
 
+#![forbid(unsafe_code)]
+
 use serde::{Deserialize, Serialize};
 
 /// Where shadow copies' devices are, as a path.
@@ -52,28 +54,10 @@ pub use imp::{ListError, devices, list, probe};
 #[cfg(windows)]
 mod imp {
     use super::{DEVICES, Snapshot, sorted};
-    use crate::num;
     use crate::proto::unix_ms;
-    use crate::win::{self, wide};
+    use crate::win;
     use std::os::windows::fs::MetadataExt;
-    use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
-    use windows::Wdk::Storage::FileSystem::{NtOpenDirectoryObject, NtQueryDirectoryObject};
-    use windows::Win32::Foundation::{E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING};
-    use windows::Win32::Storage::FileSystem::{
-        FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetVolumePathNamesForVolumeNameW,
-    };
-    use windows::Win32::Storage::Vss::{
-        IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP, VssSnapshotMgmt,
-    };
-    use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
-    use windows::core::{GUID, PCWSTR, PWSTR};
-
-    /// Windows' own shadow copy provider: System Restore's, File History's and most backups'.
-    const SYSTEM_PROVIDER: GUID = GUID::from_u128(0xb5946137_7b9f_4925_af80_51abd60b20d5);
-    /// More of a directory's entries are left (`NtQueryDirectoryObject`).
-    const STATUS_MORE_ENTRIES: NTSTATUS = NTSTATUS(0x105);
-    const DIRECTORY_QUERY: u32 = 1;
-    const OBJ_CASE_INSENSITIVE: OBJECT_ATTRIBUTE_FLAGS = OBJECT_ATTRIBUTE_FLAGS(0x40);
+    use windows::Win32::Foundation::E_ACCESSDENIED;
 
     /// Why VSS doesn't list the shadow copies.
     #[derive(Debug, thiserror::Error)]
@@ -91,127 +75,35 @@ mod imp {
     ///
     /// `NotAdministrator` when the caller isn't one, and `Vss` when VSS fails to list the copies.
     pub fn list() -> Result<Vec<Snapshot>, ListError> {
-        // It fails only when COM can't start at all, and then `query` says so itself.
-        let _ = windows::core::init_mta();
-        // SAFETY: the process's multithreaded apartment exists, and a thread that joined no apartment of its own is in
-        // it; a thread in another one has COM all the same.
-        unsafe { query() }
-    }
-
-    /// Every volume's shadow copies, as VSS lists them.
-    ///
-    /// # Safety
-    /// Must be called on a thread where COM is initialized.
-    ///
-    /// # Errors
-    ///
-    /// `Vss` when VSS can't be reached or fails to list a volume's copies.
-    unsafe fn query() -> Result<Vec<Snapshot>, ListError> {
-        // SAFETY: COM is initialized, by this function's contract. `name` ends in a NUL and outlives the call it is
-        // passed to; `props` goes as a slice of one. A copy's strings are Windows' allocations: the device's name is
-        // read up to its NUL, and then `free` frees them all, once.
-        unsafe {
-            let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL)?;
-            let mut out = Vec::new();
-            for volume in volumes() {
-                let name = wide(&volume);
-                let found = match mgmt.QuerySnapshotsByVolume(name.as_ptr(), SYSTEM_PROVIDER) {
-                    Ok(found) => found,
-                    Err(e) if e.code() == E_ACCESSDENIED => {
-                        return Err(ListError::NotAdministrator);
-                    }
-                    // None, or a volume Windows doesn't copy.
-                    Err(_) => continue,
-                };
-                let drive = drive_of(&volume);
-                loop {
-                    let mut props = [VSS_OBJECT_PROP::default()];
-                    let mut fetched = 0u32;
-                    if found.Next(&mut props, &raw mut fetched).is_err() || fetched == 0 {
-                        break;
-                    }
-                    if props[0].Type != VSS_OBJECT_SNAPSHOT {
-                        continue;
-                    }
-                    let snap = props[0].Obj.Snap;
-                    let device = if snap.m_pwszSnapshotDeviceObject.is_null() {
-                        String::new()
-                    } else {
-                        PCWSTR(snap.m_pwszSnapshotDeviceObject).to_string().unwrap_or_default()
-                    };
-                    if !device.is_empty() {
-                        out.push(Snapshot {
-                            root: format!("{}\\", device.trim_end_matches('\\')),
-                            drive: drive.clone(),
-                            created: unix_ms(snap.m_tsCreationTimestamp),
-                            exact: true,
-                        });
-                    }
-                    free(&snap);
-                }
-            }
-            Ok(sorted(out))
-        }
-    }
-
-    /// What VSS allocated for a copy's properties (`VssFreeSnapshotProperties` does just this).
-    ///
-    /// # Safety
-    /// `snap` must be a copy's properties as VSS returned them, its strings not freed yet; none of them may be used
-    /// after this.
-    unsafe fn free(snap: &VSS_SNAPSHOT_PROP) {
-        for text in [
-            snap.m_pwszSnapshotDeviceObject,
-            snap.m_pwszOriginalVolumeName,
-            snap.m_pwszOriginatingMachine,
-            snap.m_pwszServiceMachine,
-            snap.m_pwszExposedName,
-            snap.m_pwszExposedPath,
-        ] {
-            if !text.is_null() {
-                // SAFETY: by this function's contract the string is one VSS allocated and nothing uses it after this;
-                // it isn't null (checked).
-                unsafe { CoTaskMemFree(Some(text as *const _)) };
-            }
-        }
-    }
-
-    /// Every volume's name (\\?\Volume{…}\).
-    fn volumes() -> Vec<String> {
+        let vss = win::Vss::open()?;
         let mut out = Vec::new();
-        let mut name = [0u16; 80];
-        // SAFETY: the name buffer goes as a slice, with its length; `find` is used only between `FindFirstVolumeW` and
-        // `FindVolumeClose`, both here.
-        unsafe {
-            let Ok(find) = FindFirstVolumeW(&mut name) else {
-                return out;
-            };
-            loop {
-                out.push(String::from_utf16_lossy(
-                    &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())],
-                ));
-                if FindNextVolumeW(find, &mut name).is_err() {
-                    break;
+        for volume in win::volume_names() {
+            let copies = match vss.copies_of(&volume) {
+                Ok(copies) => copies,
+                Err(e) if e.code() == E_ACCESSDENIED => {
+                    return Err(ListError::NotAdministrator);
                 }
+                // None, or a volume Windows doesn't copy.
+                Err(_) => continue,
+            };
+            let drive = drive_of(&volume);
+            for copy in copies.into_iter().filter(|copy| !copy.device.is_empty()) {
+                out.push(Snapshot {
+                    root: format!("{}\\", copy.device.trim_end_matches('\\')),
+                    drive: drive.clone(),
+                    created: unix_ms(copy.created),
+                    exact: true,
+                });
             }
-            let _ = FindVolumeClose(find);
         }
-        out
+        Ok(sorted(out))
     }
 
     /// The drive letter a volume has ("C:"), or "".
     fn drive_of(volume: &str) -> String {
-        let mut paths = [0u16; 1024];
-        let mut len = 0u32;
-        let name = wide(volume);
-        // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
-        if unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &raw mut len) }.is_err() {
-            return String::new();
-        }
-        // Zero-ended paths, then an empty one.
-        paths
-            .split(|&c| c == 0)
-            .map(String::from_utf16_lossy)
+        win::volume_mount_paths(volume)
+            .unwrap_or_default()
+            .into_iter()
             .find(|p| p.len() == 3 && p.ends_with(":\\"))
             .map(|p| p.trim_end_matches('\\').to_ascii_uppercase())
             .unwrap_or_default()
@@ -247,82 +139,16 @@ mod imp {
         win::volume_information(root).ok().map(|(serial, _)| serial)
     }
 
-    /// An entry of an object directory (`OBJECT_DIRECTORY_INFORMATION`).
-    #[repr(C)]
-    struct DirectoryEntry {
-        name: UNICODE_STRING,
-        kind: UNICODE_STRING,
-    }
-
     /// The names in \Device that are shadow copies (`HarddiskVolumeShadowCopyN`), sorted: one read that any user may
     /// make, and a name comes or goes as a copy is made or deleted (Windows doesn't use a number again until it
     /// restarts).
     #[must_use]
     pub fn devices() -> Vec<String> {
-        let mut out = Vec::new();
-        // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, when
-        // its `Handle` drops. The buffer is the 64 KB the query is told, aligned to 8 as an array of `u64`, which is
-        // what the entries (two `UNICODE_STRING`s each) need. They are read inside it only, up to the empty one
-        // Windows ends them with, and so is each name: its pointer and length are held against the buffer's ends first.
-        unsafe {
-            let mut path: Vec<u16> = r"\Device".encode_utf16().collect();
-            let bytes = u16::try_from(path.len() * 2).unwrap_or(u16::MAX);
-            let name = UNICODE_STRING {
-                Length: bytes,
-                MaximumLength: bytes,
-                Buffer: PWSTR(path.as_mut_ptr()),
-            };
-            let attributes = OBJECT_ATTRIBUTES {
-                Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
-                ObjectName: &raw const name,
-                Attributes: OBJ_CASE_INSENSITIVE,
-                ..Default::default()
-            };
-            let mut dir = HANDLE::default();
-            if NtOpenDirectoryObject(&raw mut dir, DIRECTORY_QUERY, &raw const attributes).is_err() {
-                return out;
-            }
-            let dir = win::Handle(dir);
-            // 64 KB, 8-byte aligned: the entries, a zeroed one, then their names.
-            let mut buffer = vec![0u64; 8192];
-            let mut context = 0u32;
-            let mut restart = true;
-            loop {
-                let status = NtQueryDirectoryObject(
-                    dir.0,
-                    Some(buffer.as_mut_ptr().cast()),
-                    u32::try_from(buffer.len() * 8).unwrap_or(u32::MAX),
-                    u8::from(false),
-                    u8::from(restart),
-                    &raw mut context,
-                    None,
-                );
-                restart = false;
-                if status.is_err() {
-                    break;
-                }
-                let entries = buffer.as_ptr().cast::<DirectoryEntry>();
-                // The buffer's own ends: no entry and no name is read outside them, whatever the entries say.
-                let (start, end) = (buffer.as_ptr() as usize, buffer.as_ptr() as usize + buffer.len() * 8);
-                for i in 0..buffer.len() * 8 / size_of::<DirectoryEntry>() {
-                    let entry = &*entries.add(i);
-                    if entry.name.Buffer.is_null() || entry.name.Length == 0 {
-                        break;
-                    }
-                    let (at, len) = (entry.name.Buffer.0 as usize, entry.name.Length as usize);
-                    if at < start || at % 2 != 0 || at.checked_add(len).is_none_or(|name_end| name_end > end) {
-                        break;
-                    }
-                    let name = String::from_utf16_lossy(std::slice::from_raw_parts(entry.name.Buffer.0, len / 2));
-                    if name.starts_with("HarddiskVolumeShadowCopy") {
-                        out.push(name);
-                    }
-                }
-                if status != STATUS_MORE_ENTRIES {
-                    break;
-                }
-            }
-        }
+        let mut out: Vec<String> = win::object_directory(r"\Device")
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|name| name.starts_with("HarddiskVolumeShadowCopy"))
+            .collect();
         out.sort();
         out
     }

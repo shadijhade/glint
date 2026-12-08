@@ -7,11 +7,12 @@ mod process;
 mod registry;
 mod security;
 mod services;
+mod shadow;
 mod shell;
 
 pub use files::{
     DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time, open_by_id, open_in,
-    volume_information,
+    volume_information, volume_mount_paths, volume_names,
 };
 #[cfg(test)]
 pub use pipes::TestPipe;
@@ -22,6 +23,7 @@ pub use security::{
     SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, is_elevated, is_sid, owner_of,
 };
 pub use services::service_exists;
+pub use shadow::{Vss, object_directory};
 pub use shell::{ElevateError, known_folder, run_elevated};
 
 use std::borrow::Borrow;
