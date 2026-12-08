@@ -1,9 +1,17 @@
-//! COM apartments, and values kept to the thread of an apartment-threaded object.
+//! COM apartments, strings COM allocates, and values kept to the thread of an apartment-threaded object.
 
+use crate::error::{CallError, Named};
+use std::ffi::OsString;
+use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
+use std::os::windows::ffi::OsStringExt;
 use std::sync::Once;
 use windows::Win32::Foundation::RPC_E_WRONG_THREAD;
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+};
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::core::PWSTR;
 
 /// Lets the calling thread use COM in the process's multithreaded apartment.
 ///
@@ -16,6 +24,65 @@ pub fn mta() {
         // It fails only when COM can't start at all, and then every COM call says so itself.
         let _ = windows::core::init_mta();
     });
+}
+
+/// The calling thread's single-threaded apartment, which the thread stays in until this is dropped.
+///
+/// Entering the apartment a thread is already in only counts it again. Every COM object made in the apartment must be
+/// released before this is dropped, so declare it before them.
+pub(crate) struct Sta(PhantomData<*const ()>);
+
+impl Sta {
+    /// Puts the calling thread in a single-threaded apartment, or counts it again in the one it is in.
+    ///
+    /// # Errors
+    ///
+    /// When the thread is in the multithreaded apartment, or COM can't start.
+    pub(crate) fn enter() -> Result<Self, CallError> {
+        // SAFETY: no pointers. A success is balanced by `CoUninitialize` when the value is dropped, which happens on
+        // this thread because the value isn't `Send`.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
+            .ok()
+            .named("CoInitializeEx")?;
+        Ok(Self(PhantomData))
+    }
+}
+
+impl Drop for Sta {
+    fn drop(&mut self) {
+        // SAFETY: balances the `CoInitializeEx` of `enter`, on the same thread.
+        unsafe { CoUninitialize() };
+    }
+}
+
+/// A string that COM allocated with `CoTaskMemAlloc`, freed when dropped.
+pub(crate) struct CoTaskString(PWSTR);
+
+impl CoTaskString {
+    /// Takes `text` over.
+    ///
+    /// # Safety
+    ///
+    /// `text` must be null, or a string ending in a zero that `CoTaskMemAlloc` allocated and nothing else frees.
+    pub(crate) unsafe fn new(text: PWSTR) -> Self {
+        Self(text)
+    }
+
+    /// The string, without its closing zero. Empty for a null string.
+    pub(crate) fn to_os_string(&self) -> OsString {
+        if self.0.is_null() {
+            return OsString::new();
+        }
+        // SAFETY: a string ending in a zero (see `new`), alive while `self` is.
+        OsString::from_wide(unsafe { self.0.as_wide() })
+    }
+}
+
+impl Drop for CoTaskString {
+    fn drop(&mut self) {
+        // SAFETY: the string came from `CoTaskMemAlloc` (see `new`) and is freed once, here. Freeing null does nothing.
+        unsafe { CoTaskMemFree(Some(self.0.0.cast_const().cast())) };
+    }
 }
 
 /// A value only the thread that made it can reach.
@@ -84,19 +151,79 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
     use std::sync::Arc;
-    use windows::Win32::System::Com::{APTTYPE, APTTYPE_MTA, APTTYPEQUALIFIER, CoGetApartmentType};
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{
+        APTTYPE, APTTYPE_MAINSTA, APTTYPE_MTA, APTTYPE_STA, APTTYPEQUALIFIER, COINIT_MULTITHREADED, CoGetApartmentType,
+        CoTaskMemAlloc,
+    };
 
     #[test]
     fn a_thread_that_joined_nothing_is_in_the_implicit_mta() {
         mta();
-        let kind = std::thread::spawn(|| {
-            let (mut kind, mut qualifier) = (APTTYPE::default(), APTTYPEQUALIFIER::default());
-            // SAFETY: two locals the call writes.
-            unsafe { CoGetApartmentType(&raw mut kind, &raw mut qualifier) }.map(|()| kind)
+        let kind = std::thread::spawn(apartment).join().expect("the thread finishes");
+        assert_eq!(kind, Some(APTTYPE_MTA));
+    }
+
+    /// The calling thread's apartment, or `None` when it is in none.
+    fn apartment() -> Option<APTTYPE> {
+        let (mut kind, mut qualifier) = (APTTYPE::default(), APTTYPEQUALIFIER::default());
+        // SAFETY: two locals the call writes.
+        unsafe { CoGetApartmentType(&raw mut kind, &raw mut qualifier) }
+            .ok()
+            .map(|()| kind)
+    }
+
+    /// Whether the calling thread is in a single-threaded apartment. The first thread in the process to enter one is
+    /// in the main one.
+    fn single_threaded() -> bool {
+        matches!(apartment(), Some(APTTYPE_STA | APTTYPE_MAINSTA))
+    }
+
+    #[test]
+    fn a_thread_stays_in_its_apartment_until_the_last_entry_is_dropped() {
+        std::thread::spawn(|| {
+            let first = Sta::enter().expect("a new thread enters an apartment");
+            let second = Sta::enter().expect("entering again only counts it");
+            assert!(single_threaded());
+            drop(second);
+            assert!(single_threaded());
+            drop(first);
+            assert!(!single_threaded());
         })
         .join()
         .expect("the thread finishes");
-        assert_eq!(kind.map_err(|e| e.code()), Ok(APTTYPE_MTA));
+    }
+
+    #[test]
+    fn a_thread_in_the_multithreaded_apartment_cant_enter_one_of_its_own() {
+        std::thread::spawn(|| {
+            // SAFETY: no pointers; balanced below.
+            unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
+                .ok()
+                .expect("the thread joins the MTA");
+            let refused = Sta::enter().map(drop).map_err(|e| e.code());
+            // SAFETY: balances the CoInitializeEx above.
+            unsafe { CoUninitialize() };
+            assert_eq!(refused, Err(RPC_E_CHANGED_MODE));
+        })
+        .join()
+        .expect("the thread finishes");
+    }
+
+    #[test]
+    fn a_string_from_com_is_read_whole_and_freed() {
+        let units = [0x0043_u16, 0x003A, 0xD800, 0x0078, 0];
+        // SAFETY: allocates room for `units`, which is copied in whole before the string is handed over.
+        let text = unsafe {
+            let memory = CoTaskMemAlloc(size_of_val(&units)).cast::<u16>();
+            assert!(!memory.is_null(), "COM allocates a few bytes");
+            std::ptr::copy_nonoverlapping(units.as_ptr(), memory, units.len());
+            CoTaskString::new(PWSTR(memory))
+        };
+        assert_eq!(text.to_os_string(), OsString::from_wide(&units[..4]));
+        // SAFETY: null is allowed.
+        let none = unsafe { CoTaskString::new(PWSTR::null()) };
+        assert_eq!(none.to_os_string(), OsString::new());
     }
 
     #[test]

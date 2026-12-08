@@ -28,17 +28,12 @@
 //!   to a name typed without one. No filter means every file. `Filter::all_files` adds "All files" to a list.
 
 use crate::core_bridge;
+use glint_win::dialogs::{FileType, Pick, Picker};
+use glint_win::window::Hwnd;
+use std::ffi::OsStr;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
-use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
-use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-use windows::Win32::UI::Shell::{
-    FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
-    FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
-    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
-};
-use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
 
 /// A future of the choice. It holds only the channel the posted picker answers on, so it is `Send`: callers
 /// whose futures must be (Settings' backend) take it as it is.
@@ -222,124 +217,35 @@ pub fn pick(request: Request) -> Fut<Result<Vec<String>, String>> {
 ///
 /// # Errors
 ///
-/// The message of the COM error when the picker can't be made or shown.
+/// Windows' message when the picker can't be made or shown.
 fn show(request: &Request) -> Result<Vec<String>, String> {
-    // GPUI has already put the UI thread in a single-threaded apartment; joining it again is harmless, and a
-    // different mode is reported and ignored.
-    let _apartment = windows::core::init_sta();
-    // SAFETY: COM calls on the UI thread, in a single-threaded apartment. The owner is a window handle that may be
-    // stale, which the dialog tolerates by showing unowned. Every string handed to COM outlives the call, and the
-    // ones COM gives back are freed once.
-    unsafe { run(request) }.map_err(|error| error.message())
-}
-
-/// # Errors
-///
-/// Any error from COM making or showing the dialog, or reading what was picked.
-///
-/// # Safety
-/// UI thread; see [`show`].
-unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
-    // SAFETY: COM on the UI thread, in the apartment `show` entered (this function's contract); every interface is
-    // made here.
-    unsafe {
-        let Request { kind, options } = request;
-        // The open dialog is kept as it is when several results are wanted: only it has `GetResults`.
-        let open: Option<IFileOpenDialog> = match kind {
-            Kind::Save { .. } => None,
-            _ => Some(create_instance(&FileOpenDialog)?),
-        };
-        let dialog: IFileDialog = match &open {
-            Some(open) => open.cast()?,
-            None => create_instance::<IFileSaveDialog>(&FileSaveDialog)?.cast()?,
-        };
-        if let Some(title) = options.title.as_deref().filter(|t| !t.is_empty()) {
-            dialog.SetTitle(&HSTRING::from(title))?;
-        }
-        let mut flags = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
-        match kind {
-            Kind::OpenFiles { multiple } => {
-                flags |= FOS_FILEMUSTEXIST;
-                if *multiple {
-                    flags |= FOS_ALLOWMULTISELECT;
-                }
-            }
-            Kind::Folders { multiple } => {
-                flags |= FOS_PICKFOLDERS;
-                if *multiple {
-                    flags |= FOS_ALLOWMULTISELECT;
-                }
-            }
-            Kind::Save { .. } => flags |= FOS_OVERWRITEPROMPT,
-        }
-        dialog.SetOptions(flags)?;
-
-        // The strings must outlive the call that reads them.
-        let filters: Vec<(HSTRING, HSTRING)> = match kind {
-            Kind::Folders { .. } => Vec::new(),
-            _ => options
-                .filters
-                .iter()
-                .map(|f| (HSTRING::from(f.name.as_str()), HSTRING::from(f.spec())))
-                .collect(),
-        };
-        if !filters.is_empty() {
-            let specs: Vec<COMDLG_FILTERSPEC> = filters
-                .iter()
-                .map(|(name, spec)| COMDLG_FILTERSPEC {
-                    pszName: PCWSTR(name.as_ptr()),
-                    pszSpec: PCWSTR(spec.as_ptr()),
-                })
-                .collect();
-            dialog.SetFileTypes(&specs)?;
-            dialog.SetFileTypeIndex(1)?;
-            if let (Kind::Save { .. }, Some(extension)) = (kind, default_extension(&options.filters)) {
-                dialog.SetDefaultExtension(&HSTRING::from(extension))?;
-            }
-        }
-        if let Kind::Save { file_name } = kind {
-            dialog.SetFileName(&HSTRING::from(file_name.as_str()))?;
-        }
-        if let Some(folder) = options.start.as_deref().filter(|s| !s.trim().is_empty()) {
-            // A folder that's gone just leaves the dialog where Windows would put it.
-            if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None) {
-                let _ = dialog.SetFolder(&item);
-            }
-        }
-
-        match dialog.Show(Some(HWND(options.owner as *mut _))) {
-            Ok(()) => {}
-            Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => {
-                return Ok(Vec::new());
-            }
-            Err(error) => return Err(error),
-        }
-        let mut chosen = Vec::new();
-        match (&open, kind) {
-            (Some(open), Kind::OpenFiles { multiple: true } | Kind::Folders { multiple: true }) => {
-                let items = open.GetResults()?;
-                for at in 0..items.GetCount()? {
-                    chosen.extend(path_of(&items.GetItemAt(at)?));
-                }
-            }
-            _ => chosen.extend(path_of(&dialog.GetResult()?)),
-        }
-        Ok(chosen)
-    }
-}
-
-/// An item's file system path, freeing what COM allocated for it.
-///
-/// # Safety
-/// UI thread; see [`show`].
-unsafe fn path_of(item: &IShellItem) -> Option<String> {
-    // SAFETY: COM on the UI thread (this function's contract); the name COM allocated is freed once it is copied.
-    unsafe {
-        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-        let path = name.to_string().ok();
-        CoTaskMemFree(Some(name.0 as *const _));
-        path
-    }
+    let Request { kind, options } = request;
+    let specs: Vec<(&str, String)> = options.filters.iter().map(|f| (f.name.as_str(), f.spec())).collect();
+    let types: Vec<FileType<'_>> = specs.iter().map(|(name, pattern)| FileType { name, pattern }).collect();
+    let pick = match kind {
+        Kind::OpenFiles { multiple } => Pick::Files {
+            multiple: *multiple,
+            types: &types,
+        },
+        Kind::Folders { multiple } => Pick::Folders { multiple: *multiple },
+        Kind::Save { file_name } => Pick::Save {
+            file_name: OsStr::new(file_name),
+            types: &types,
+            default_extension: default_extension(&options.filters),
+        },
+    };
+    let picker = Picker {
+        pick,
+        title: options.title.as_deref(),
+        folder: options.start.as_deref().filter(|s| !s.trim().is_empty()).map(Path::new),
+        owner: (options.owner != 0).then(|| Hwnd::from_raw(options.owner)),
+    };
+    let chosen = picker.show().map_err(|error| error.message())?;
+    // The views take text paths, which can't hold a name that isn't valid Unicode: such a path is left out.
+    Ok(chosen
+        .into_iter()
+        .filter_map(|path| path.into_os_string().into_string().ok())
+        .collect())
 }
 
 /// The extension a name typed without one gets: the first filter's first (not "everything").

@@ -1,0 +1,324 @@
+//! Windows' file pickers.
+
+use crate::com::{CoTaskString, Sta};
+use crate::error::{CallError, Named};
+use crate::window::Hwnd;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::ERROR_CANCELLED;
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FILEOPENDIALOGOPTIONS, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
+    FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IShellItem,
+    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+};
+use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
+
+/// What a picker picks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick<'a> {
+    /// Existing files, of the kinds in `types` (the first selected, every file when there are none).
+    Files { multiple: bool, types: &'a [FileType<'a>] },
+    /// Existing folders.
+    Folders { multiple: bool },
+    /// Where to save a file, suggesting `file_name`. The picker asks before it replaces a file, and a name typed
+    /// without an extension gets `default_extension`.
+    Save {
+        file_name: &'a OsStr,
+        types: &'a [FileType<'a>],
+        default_extension: Option<&'a str>,
+    },
+}
+
+/// A named kind of file in a picker's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileType<'a> {
+    /// What the list says.
+    pub name: &'a str,
+    /// The patterns it matches, such as `*.txt;*.md`.
+    pub pattern: &'a str,
+}
+
+/// A picker to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Picker<'a> {
+    pub pick: Pick<'a>,
+    /// The title. Windows' own when `None`.
+    pub title: Option<&'a str>,
+    /// The folder it opens in. A folder that is gone leaves the picker where Windows puts it.
+    pub folder: Option<&'a Path>,
+    /// The window it belongs to and stays in front of.
+    pub owner: Option<Hwnd>,
+}
+
+impl Picker<'_> {
+    /// Shows the picker and waits: the paths picked, or none when it was cancelled. An item without a file system path
+    /// is left out.
+    ///
+    /// The picker runs a modal message loop on the calling thread, which it puts in a single-threaded apartment for
+    /// the time it is shown.
+    ///
+    /// # Errors
+    ///
+    /// When the calling thread is in the multithreaded apartment, or the picker can't be made, shown or read.
+    pub fn show(&self) -> Result<Vec<PathBuf>, CallError> {
+        let _apartment = Sta::enter()?;
+        let picker = self.prepare()?;
+        picker.run(self.owner)
+    }
+
+    /// The picker, made and set up but not shown.
+    ///
+    /// # Errors
+    ///
+    /// When COM can't make the picker, or the picker refuses a setting.
+    fn prepare(&self) -> Result<Prepared, CallError> {
+        let (open, dialog) = match self.pick {
+            Pick::Save { .. } => (
+                None,
+                create_instance::<IFileDialog>(&FileSaveDialog).named("CoCreateInstance")?,
+            ),
+            Pick::Files { .. } | Pick::Folders { .. } => {
+                let open = create_instance::<IFileOpenDialog>(&FileOpenDialog).named("CoCreateInstance")?;
+                let dialog = open.cast::<IFileDialog>().named("QueryInterface")?;
+                (Some(open), dialog)
+            }
+        };
+        let prepared = Prepared {
+            open,
+            dialog,
+            multiple: self.pick.multiple(),
+        };
+        prepared.set_options(self.pick)?;
+        if let Some(title) = self.title.filter(|title| !title.is_empty()) {
+            // SAFETY: a method of the picker made above; the title lives until the call returns.
+            unsafe { prepared.dialog.SetTitle(&HSTRING::from(title)) }.named("IFileDialog::SetTitle")?;
+        }
+        match self.pick {
+            Pick::Files { types, .. } => prepared.set_types(types)?,
+            Pick::Save {
+                file_name,
+                types,
+                default_extension,
+            } => {
+                prepared.set_types(types)?;
+                if let Some(extension) = default_extension {
+                    // SAFETY: a method of the picker made above; the extension lives until the call returns.
+                    unsafe { prepared.dialog.SetDefaultExtension(&HSTRING::from(extension)) }
+                        .named("IFileDialog::SetDefaultExtension")?;
+                }
+                // SAFETY: a method of the picker made above; the name lives until the call returns.
+                unsafe { prepared.dialog.SetFileName(&HSTRING::from(file_name)) }.named("IFileDialog::SetFileName")?;
+            }
+            Pick::Folders { .. } => {}
+        }
+        if let Some(folder) = self.folder {
+            prepared.start_in(folder);
+        }
+        Ok(prepared)
+    }
+}
+
+impl Pick<'_> {
+    /// The options this kind of choice adds to the picker's own.
+    fn options(self) -> FILEOPENDIALOGOPTIONS {
+        let several = |multiple| {
+            if multiple {
+                FOS_ALLOWMULTISELECT
+            } else {
+                FILEOPENDIALOGOPTIONS(0)
+            }
+        };
+        match self {
+            Self::Files { multiple, .. } => FOS_FILEMUSTEXIST | several(multiple),
+            Self::Folders { multiple } => FOS_PICKFOLDERS | several(multiple),
+            Self::Save { .. } => FOS_OVERWRITEPROMPT,
+        }
+    }
+
+    fn multiple(self) -> bool {
+        matches!(
+            self,
+            Self::Files { multiple: true, .. } | Self::Folders { multiple: true }
+        )
+    }
+}
+
+/// A picker made and set up, not yet shown.
+struct Prepared {
+    /// The same picker as an open dialog, the only kind with `GetResults`.
+    open: Option<IFileOpenDialog>,
+    dialog: IFileDialog,
+    /// Several items may be picked.
+    multiple: bool,
+}
+
+impl Prepared {
+    /// # Errors
+    ///
+    /// When the picker refuses the options.
+    fn set_options(&self, pick: Pick<'_>) -> Result<(), CallError> {
+        // SAFETY: a method of the picker this holds.
+        let options = unsafe { self.dialog.GetOptions() }.named("IFileDialog::GetOptions")?;
+        let options = options | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | pick.options();
+        // SAFETY: a method of the picker this holds.
+        unsafe { self.dialog.SetOptions(options) }.named("IFileDialog::SetOptions")
+    }
+
+    /// Offers the kinds of file in `types`, the first selected. With none, every file is offered.
+    ///
+    /// # Errors
+    ///
+    /// When the picker refuses the list.
+    fn set_types(&self, types: &[FileType<'_>]) -> Result<(), CallError> {
+        if types.is_empty() {
+            return Ok(());
+        }
+        let text: Vec<(HSTRING, HSTRING)> = types
+            .iter()
+            .map(|kind| (HSTRING::from(kind.name), HSTRING::from(kind.pattern)))
+            .collect();
+        let specs: Vec<COMDLG_FILTERSPEC> = text
+            .iter()
+            .map(|(name, pattern)| COMDLG_FILTERSPEC {
+                pszName: PCWSTR(name.as_ptr()),
+                pszSpec: PCWSTR(pattern.as_ptr()),
+            })
+            .collect();
+        // SAFETY: a method of the picker this holds; `specs` points into `text`, which outlives the call.
+        unsafe { self.dialog.SetFileTypes(&specs) }.named("IFileDialog::SetFileTypes")?;
+        // SAFETY: a method of the picker this holds. The index counts from 1.
+        unsafe { self.dialog.SetFileTypeIndex(1) }.named("IFileDialog::SetFileTypeIndex")
+    }
+
+    /// Opens the picker in `folder`, when Windows can find it.
+    fn start_in(&self, folder: &Path) {
+        // SAFETY: the path lives until the call returns, and no bind context is passed.
+        let item = unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None) };
+        if let Ok(item) = item {
+            // SAFETY: a method of the picker this holds, given an item made above. A refused folder leaves the
+            // picker where Windows would open it.
+            let _ = unsafe { self.dialog.SetFolder(&item) };
+        }
+    }
+
+    /// Shows the picker and reads what was picked.
+    ///
+    /// # Errors
+    ///
+    /// When the picker can't be shown or read.
+    fn run(&self, owner: Option<Hwnd>) -> Result<Vec<PathBuf>, CallError> {
+        // SAFETY: a method of the picker this holds. Windows checks the owner's handle.
+        let shown = unsafe { self.dialog.Show(owner.map(Hwnd::get)) };
+        if shown
+            .as_ref()
+            .is_err_and(|error| error.code() == ERROR_CANCELLED.to_hresult())
+        {
+            return Ok(Vec::new());
+        }
+        shown.named("IFileDialog::Show")?;
+        let several = self.open.as_ref().filter(|_| self.multiple);
+        let Some(open) = several else {
+            // SAFETY: a method of the picker this holds, after it was shown.
+            let item = unsafe { self.dialog.GetResult() }.named("IFileDialog::GetResult")?;
+            return Ok(path_of(&item).into_iter().collect());
+        };
+        // SAFETY: a method of the picker this holds, after it was shown.
+        let items = unsafe { open.GetResults() }.named("IFileOpenDialog::GetResults")?;
+        // SAFETY: a method of the list the picker gave.
+        let count = unsafe { items.GetCount() }.named("IShellItemArray::GetCount")?;
+        let mut chosen = Vec::new();
+        for at in 0..count {
+            // SAFETY: a method of the list the picker gave, with an index below its count.
+            let item = unsafe { items.GetItemAt(at) }.named("IShellItemArray::GetItemAt")?;
+            chosen.extend(path_of(&item));
+        }
+        Ok(chosen)
+    }
+}
+
+/// An item's file system path. `None` for an item that has none.
+fn path_of(item: &IShellItem) -> Option<PathBuf> {
+    // SAFETY: a method of a live item.
+    let name = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }.ok()?;
+    // SAFETY: GetDisplayName allocates the name with CoTaskMemAlloc and hands it over.
+    let name = unsafe { CoTaskString::new(name) };
+    Some(name.to_os_string().into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::windows::ffi::OsStringExt;
+
+    fn options(prepared: &Prepared) -> FILEOPENDIALOGOPTIONS {
+        // SAFETY: a method of a picker the test made.
+        unsafe { prepared.dialog.GetOptions() }.expect("the picker's options")
+    }
+
+    #[test]
+    fn each_kind_of_picker_is_set_up_as_asked_without_being_shown() {
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let types = [
+            FileType {
+                name: "Text",
+                pattern: "*.txt;*.md",
+            },
+            FileType {
+                name: "CSV",
+                pattern: "*.csv",
+            },
+        ];
+        let picker = |pick| Picker {
+            pick,
+            title: Some("Export"),
+            folder: Some(Path::new(r"C:\Windows")),
+            owner: None,
+        };
+
+        let files = picker(Pick::Files {
+            multiple: true,
+            types: &types,
+        })
+        .prepare()
+        .expect("a file picker");
+        let set = options(&files);
+        assert!(set.contains(FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST));
+        assert!(files.multiple);
+        // SAFETY: a method of a picker the test made.
+        assert_eq!(unsafe { files.dialog.GetFileTypeIndex() }.ok(), Some(1));
+
+        let folders = picker(Pick::Folders { multiple: false })
+            .prepare()
+            .expect("a folder picker");
+        assert!(options(&folders).contains(FOS_PICKFOLDERS));
+        assert!(!folders.multiple);
+
+        let save = picker(Pick::Save {
+            file_name: OsStr::new("results.csv"),
+            types: &types[1..],
+            default_extension: Some("csv"),
+        })
+        .prepare()
+        .expect("a save picker");
+        assert!(options(&save).contains(FOS_OVERWRITEPROMPT));
+        assert!(save.open.is_none());
+        // SAFETY: a method of a picker the test made; the name it gives is freed by `CoTaskString`.
+        let name = unsafe { CoTaskString::new(save.dialog.GetFileName().expect("the suggested name")) };
+        assert_eq!(name.to_os_string(), "results.csv");
+    }
+
+    #[test]
+    fn a_path_keeps_a_name_that_is_not_valid_unicode() {
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = std::env::temp_dir().join(format!("glint-win-dialogs-{}", std::process::id()));
+        let name = std::ffi::OsString::from_wide(&[0x0061, 0xD800, 0x0062]);
+        let path = folder.join(&name);
+        std::fs::create_dir_all(&path).expect("a folder with an unpaired surrogate in its name");
+        // SAFETY: the path lives until the call returns, and no bind context is passed.
+        let item = unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(path.as_os_str()), None) }
+            .expect("a shell item for the folder");
+        assert_eq!(path_of(&item), Some(path));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}

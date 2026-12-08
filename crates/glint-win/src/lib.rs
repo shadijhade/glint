@@ -1,7 +1,7 @@
 //! Glint's calls into Windows, behind safe types. It depends on no other Glint crate, so that each of them can use it.
 //!
 //! The modules follow Windows' areas: `com` (apartments, and values kept to one thread), `window` (handles to any
-//! window, placement and monitors) and `time` (local time).
+//! window, placement and monitors), `dialogs` (the file pickers) and `time` (local time).
 //!
 //! A type that holds a Windows resource releases it when dropped. A failed call is a [`CallError`], which names the
 //! call and keeps Windows' error as its source.
@@ -12,6 +12,7 @@
 
 mod abi;
 pub mod com;
+pub mod dialogs;
 mod error;
 pub mod time;
 pub mod window;
