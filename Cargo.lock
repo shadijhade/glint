@@ -2671,6 +2671,7 @@ name = "glint-model"
 version = "0.21.0"
 dependencies = [
  "chrono",
+ "glint-query",
  "num-traits",
  "proptest",
  "regex",

@@ -1,6 +1,6 @@
 # The filter syntax pieces' cases: splitting a query into terms and the number ranges (`>5m`, `<=1080`) with their bounds.
-# Run by glint-model's tests (entries::filter: terms, range, Range::contains) and shadui-index's
-# (query: terms, range, Range::holds), so the two copies of these pieces cannot drift.
+# Run by glint-model's tests (entries::filter: terms, range, Range::contains) and glint-query's (terms, range,
+# Range::holds), so the two copies of these pieces cannot drift.
 #
 # One case a line, in one of three forms (fields are separated by | and trimmed):
 #   terms | query | terms separated by ` ; ` (a space, a semicolon, a space)
@@ -16,9 +16,9 @@
 # types agree.
 #
 # Left out because the copies disagree today:
-# - terms: U+0085 splits a term in shadui-index and not in glint-model; U+FEFF the other way round.
-# - seconds: a first part and then 3 digits after a zero ("0:234") reads in shadui-index and not in glint-model.
-# - whole and seconds: a + before a number ("+5", "1:+5", "+1:30") reads in shadui-index (Rust's number parsing
+# - terms: U+0085 splits a term in glint-query and not in glint-model; U+FEFF the other way round.
+# - seconds: a first part and then 3 digits after a zero ("0:234") reads in glint-query and not in glint-model.
+# - whole and seconds: a + before a number ("+5", "1:+5", "+1:30") reads in glint-query (Rust's number parsing
 #   takes it) and not in glint-model.
 
 # terms: spaces and quotes

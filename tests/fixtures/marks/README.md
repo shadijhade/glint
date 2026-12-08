@@ -40,4 +40,4 @@ Every file has the seven labels Red to Grey (version 3's has nine), the extra fi
 
 ## The filter
 
-[`../marks-filter.txt`](../marks-filter.txt): one case a line, run by both copies of the filter.
+[`../marks-filter.txt`](../marks-filter.txt): one case a line, run by glint-query's tests.

@@ -1,5 +1,5 @@
-# The marks filter's cases. Run by glint-model's tests (marks::Wanted) and
-# shadui-index's (query::MarksFilter), so the two copies of the filter cannot drift.
+# The marks filter's cases. Run by glint-query's tests (MarksFilter), the one filter both the instant search
+# service and glint-model's marks::Wanted use.
 #
 # One case a line: query | label | tags | comment | yes or no
 # - query: only marks terms (label:, lbl:, tag:, tags:, comment:, cmt:, has:, each with ! for not).
@@ -9,7 +9,7 @@
 # - yes or no: whether the item is wanted.
 # Lines starting with # and empty lines are not cases. Fields are trimmed.
 #
-# Decided here, for both copies:
+# Decided here:
 # - label: matches the label only. tag: matches a tag or the label, so tag:red finds what it found in 0.16.
 # - has:label is the label only: a 0.16 color tag is a tag until it is moved.
 # - A tag and a label match whole and in any case; a comment word or "phrase" matches inside the comment, any case.
