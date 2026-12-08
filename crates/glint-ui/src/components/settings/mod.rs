@@ -24,7 +24,7 @@ mod shortcut;
 pub(crate) use shortcut::PRESETS as QUICK_SHORTCUT_PRESETS;
 pub mod tools;
 pub mod transfer;
-mod widgets;
+pub mod widgets;
 
 #[cfg(test)]
 pub(crate) mod tests;

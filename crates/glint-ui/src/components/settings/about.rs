@@ -6,9 +6,9 @@
 //! automatically (the setting the model follows). It reads the shared model lazily, so a Settings opened before
 //! the model exists (tests) draws the check and waits.
 
-use super::backend::Backend;
-use super::transfer::Transfer;
-use super::widgets::{self, bad, good};
+use crate::components::settings::Backend;
+use crate::components::settings::transfer::Transfer;
+use crate::components::settings::widgets::{self, bad, good};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
