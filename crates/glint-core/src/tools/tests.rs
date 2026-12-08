@@ -1,4 +1,16 @@
+use super::command_line::reason;
+use super::download::download;
+use super::replace::{aside_of, replace, sweep_in};
+use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in};
+use super::unpack::{place, unpack, unpack_tarball};
+use super::winget::bytes_of;
 use super::*;
+use crate::host::ipc::Channel;
+use std::fs::{self, File};
+use std::io::Write;
+use std::process::Stdio;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 #[test]
 fn an_update_is_offered_only_for_a_known_older_version() {
