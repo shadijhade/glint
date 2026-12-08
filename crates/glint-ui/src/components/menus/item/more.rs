@@ -8,16 +8,22 @@ use super::{
 impl Facts<'_> {
     /// The first rows of More: what belongs to this kind of item, and where to see it.
     pub(super) fn more_file_rows(&self, more: &mut Vec<Option<Node>>) {
+        self.more_open_rows(more);
+        self.more_show_rows(more);
+        more.push(Some(separator()));
+    }
+
+    /// What isn't one of the first rows for this kind of item, but is still its own: a new tab, Open with, looking
+    /// inside a zip, and extracting.
+    fn more_open_rows(&self, more: &mut Vec<Option<Node>>) {
         let Facts {
             one,
             closed,
             fixed,
             ref archived,
             archive_file,
-            folder_one,
             ..
         } = *self;
-        // What isn't one of the first rows for this kind of item, but is still its own.
         if let Some(e) = archive_file.filter(|_| !closed) {
             more.push(Some(
                 Entry::task(
@@ -62,6 +68,17 @@ impl Facts<'_> {
                 .node(),
             ));
         }
+    }
+
+    /// Where to see the item: Quick Look, a new window, File Explorer and its earlier versions.
+    fn more_show_rows(&self, more: &mut Vec<Option<Node>>) {
+        let Facts {
+            one,
+            closed,
+            ref archived,
+            folder_one,
+            ..
+        } = *self;
         if folder_one.is_some() {
             more.push(Some(
                 Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
@@ -108,7 +125,6 @@ impl Facts<'_> {
                 .node(),
             ));
         }
-        more.push(Some(separator()));
     }
 
     /// The rest of More: open in, marks, rename, search and the inspect tools.
