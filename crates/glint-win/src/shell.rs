@@ -7,7 +7,7 @@ mod id_list;
 mod item;
 mod items;
 
-pub use context_menu::ContextMenu;
+pub use context_menu::{Chosen, ContextMenu, MenuItems};
 pub(crate) use id_list::IdList;
 pub(crate) use item::display_name;
 pub use item::{PictureKind, ShellItem};
