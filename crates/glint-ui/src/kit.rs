@@ -82,8 +82,8 @@ pub fn known_icon(id: crate::explorer::KnownId) -> IconName {
 }
 
 /// A drive's icon by its kind, as the sidebar, This PC and the address bar draw it.
-pub fn drive_icon(kind: crate::explorer::DriveKind) -> IconName {
-    use crate::explorer::DriveKind as K;
+pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
+    use glint_core::fsx::DriveKind as K;
     match kind {
         K::Fixed | K::Ram | K::Unknown => IconName::HardDrive,
         K::Removable => IconName::Usb,
