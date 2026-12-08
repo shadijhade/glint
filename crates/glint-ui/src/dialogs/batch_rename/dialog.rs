@@ -57,17 +57,26 @@ pub struct BatchRenameDialog {
     _subscriptions: Vec<Subscription>,
 }
 
-impl BatchRenameDialog {
-    /// A dialog over `model`, its Find box focused.
-    pub fn new(model: Entity<BatchRename>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (rules, first_name, second_name) = {
-            let m = model.read(cx);
-            (
-                m.rules().clone(),
-                m.items().first().map(|i| i.name.clone()).unwrap_or_default(),
-                m.items().get(1).map(|i| i.name.clone()).unwrap_or_default(),
-            )
-        };
+/// The dialog's text boxes.
+struct Boxes {
+    find: Entity<InputState>,
+    replace: Entity<InputState>,
+    pattern: Entity<InputState>,
+    start: Entity<InputState>,
+    step: Entity<InputState>,
+    example_0: Entity<InputState>,
+    example_1: Entity<InputState>,
+}
+
+impl Boxes {
+    /// The boxes, filled with the rules, and the first two names as the examples.
+    fn new(
+        rules: &Rules,
+        first_name: String,
+        second_name: String,
+        window: &mut Window,
+        cx: &mut Context<BatchRenameDialog>,
+    ) -> Self {
         let regex = rules.use_regex;
         let find = cx.new(|cx| InputState::new(window, cx).placeholder(find_placeholder(regex)));
         let replace = cx.new(|cx| InputState::new(window, cx).placeholder(replace_placeholder(regex)));
@@ -89,61 +98,47 @@ impl BatchRenameDialog {
                 .placeholder(second_name.clone())
                 .default_value(second_name)
         });
+        Self {
+            find,
+            replace,
+            pattern,
+            start,
+            step,
+            example_0,
+            example_1,
+        }
+    }
+}
 
+impl BatchRenameDialog {
+    /// A dialog over `model`, its Find box focused.
+    pub fn new(model: Entity<BatchRename>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (rules, first_name, second_name) = {
+            let m = model.read(cx);
+            (
+                m.rules().clone(),
+                m.items().first().map(|i| i.name.clone()).unwrap_or_default(),
+                m.items().get(1).map(|i| i.name.clone()).unwrap_or_default(),
+            )
+        };
+        let boxes = Boxes::new(&rules, first_name, second_name, window, cx);
         let mut subscriptions = vec![cx.observe(&model, |_, _, cx| cx.notify())];
-        // Each box feeds its rule; Enter in any of them renames.
-        let fields: [(&_, SetRule); 5] = [
-            (&find, |rules, text| rules.find = text),
-            (&replace, |rules, text| rules.replace = text),
-            (&pattern, |rules, text| rules.pattern = text),
-            (&start, |rules, text| rules.start = whole_number(&text, 0)),
-            (&step, |rules, text| {
-                rules.step = match whole_number(&text, 1) {
-                    0 => 1,
-                    other => other,
-                }
-            }),
-        ];
-        for (input, apply) in fields {
-            subscriptions.push(
-                cx.subscribe_in(
-                    input,
-                    window,
-                    move |this, input, event: &InputEvent, window, cx| match event {
-                        InputEvent::Change => {
-                            let text = input.read(cx).value().to_string();
-                            this.model
-                                .update(cx, |model, cx| model.update_rules(|r| apply(r, text), cx));
-                        }
-                        InputEvent::PressEnter { .. } => this.apply(window, cx),
-                        _ => {}
-                    },
-                ),
-            );
-        }
+        subscriptions.extend(Self::feed_rules(&boxes, window, cx));
+        subscriptions.extend(Self::feed_examples(&boxes, window, cx));
 
-        for (slot, input) in [(0usize, &example_0), (1usize, &example_1)] {
-            subscriptions.push(
-                cx.subscribe_in(
-                    input,
-                    window,
-                    move |this, input, event: &InputEvent, window, cx| match event {
-                        InputEvent::Change => {
-                            let text = input.read(cx).value().to_string();
-                            let row = if slot == 0 { 0 } else { this.second_row };
-                            this.model.update(cx, |model, cx| model.set_example(row, text, cx));
-                        }
-                        InputEvent::PressEnter { .. } => this.apply(window, cx),
-                        _ => {}
-                    },
-                ),
-            );
-        }
-
-        let first = find.clone();
+        let first = boxes.find.clone();
         window.defer(cx, move |window, cx| {
             first.update(cx, |input, cx| input.focus(window, cx));
         });
+        let Boxes {
+            find,
+            replace,
+            pattern,
+            start,
+            step,
+            example_0,
+            example_1,
+        } = boxes;
         Self {
             model,
             find,
@@ -159,6 +154,62 @@ impl BatchRenameDialog {
             scroll: UniformListScrollHandle::new(),
             _subscriptions: subscriptions,
         }
+    }
+
+    /// Each rule box feeds its rule as it changes; Enter in any of them renames.
+    fn feed_rules(boxes: &Boxes, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let fields: [(&_, SetRule); 5] = [
+            (&boxes.find, |rules, text| rules.find = text),
+            (&boxes.replace, |rules, text| rules.replace = text),
+            (&boxes.pattern, |rules, text| rules.pattern = text),
+            (&boxes.start, |rules, text| rules.start = whole_number(&text, 0)),
+            (&boxes.step, |rules, text| {
+                rules.step = match whole_number(&text, 1) {
+                    0 => 1,
+                    other => other,
+                }
+            }),
+        ];
+        fields
+            .into_iter()
+            .map(|(input, apply)| {
+                cx.subscribe_in(
+                    input,
+                    window,
+                    move |this, input, event: &InputEvent, window, cx| match event {
+                        InputEvent::Change => {
+                            let text = input.read(cx).value().to_string();
+                            this.model
+                                .update(cx, |model, cx| model.update_rules(|r| apply(r, text), cx));
+                        }
+                        InputEvent::PressEnter { .. } => this.apply(window, cx),
+                        _ => {}
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// The two example boxes set the example of their row; Enter in either renames.
+    fn feed_examples(boxes: &Boxes, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        [(0usize, &boxes.example_0), (1usize, &boxes.example_1)]
+            .into_iter()
+            .map(|(slot, input)| {
+                cx.subscribe_in(
+                    input,
+                    window,
+                    move |this, input, event: &InputEvent, window, cx| match event {
+                        InputEvent::Change => {
+                            let text = input.read(cx).value().to_string();
+                            let row = if slot == 0 { 0 } else { this.second_row };
+                            this.model.update(cx, |model, cx| model.set_example(row, text, cx));
+                        }
+                        InputEvent::PressEnter { .. } => this.apply(window, cx),
+                        _ => {}
+                    },
+                )
+            })
+            .collect()
     }
 
     /// Whether the caret is in one of the input boxes.
@@ -303,10 +354,6 @@ impl Render for BatchRenameDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
-        // The list is as tall as 88% of the window allows after the rest of the dialog, between 4 and 18 rows.
-        let rem = window.rem_size();
-        let list_height = (window.viewport_size().height * LIST_OF_WINDOW - rem * OTHER_REMS)
-            .clamp(ROW_REMS * 4. * rem, ROW_REMS * 18. * rem);
         let (mode, rules, examples, synthesized, sim, reading, running, count, doubt) = {
             let model = self.model.read(cx);
             (
@@ -322,42 +369,21 @@ impl Render for BatchRenameDialog {
             )
         };
         let can_apply = self.model.read(cx).can_apply();
-        // The last batch, if the explorer still has the step that takes it back.
-        let last = cx
-            .try_global::<LastBatch>()
-            .and_then(|last| last.0.clone())
-            .and_then(|applied| {
-                let step = applied.step?;
-                try_explorer(cx)
-                    .is_some_and(|explorer| explorer.read(cx).has_undo(step))
-                    .then_some((applied, step))
-            });
-
-        let header = Self::header(mode, last, running, &t, cx);
-
-        let rules_row = match mode {
-            RenameMode::Rules => row_start()
-                .items_start()
-                .gap(space(3.))
-                .p(space(4.))
-                .rounded(theme::size::RADIUS)
-                .bg(t.muted.opacity(0.2))
-                .text_size(theme::size::XS)
-                .child(self.find_card(&rules, sim.regex_error.as_ref(), &t, &mono, cx))
-                .child(self.pattern_card(&rules, reading, &t, &mono, cx)),
+        let header = Self::header(mode, Self::last_batch(cx), running, &t, cx);
+        let cards = match mode {
+            RenameMode::Rules => vec![
+                self.find_card(&rules, sim.regex_error.as_ref(), &t, &mono, cx)
+                    .into_any_element(),
+                self.pattern_card(&rules, reading, &t, &mono, cx).into_any_element(),
+            ],
             RenameMode::ByExample => {
                 let items = self.model.read(cx).items().to_vec();
-                row_start()
-                    .items_start()
-                    .gap(space(3.))
-                    .p(space(4.))
-                    .rounded(theme::size::RADIUS)
-                    .bg(t.muted.opacity(0.2))
-                    .text_size(theme::size::XS)
-                    .child(self.examples_card(&items, &examples, synthesized.as_ref(), &t, &mono, cx))
+                vec![
+                    self.examples_card(&items, &examples, synthesized.as_ref(), &t, &mono, cx)
+                        .into_any_element(),
+                ]
             }
         };
-
         let preview = self.preview_list(&sim, mode == RenameMode::ByExample, &doubt, &t, &mono, cx);
 
         let footer = Self::footer(mode, &sim, count, running, can_apply, &t, cx);
@@ -383,32 +409,63 @@ impl Render for BatchRenameDialog {
             .text_start()
             .pt(space(1.))
             .child(header)
-            .child(rules_row)
             .child(
-                col()
+                row_start()
+                    .items_start()
+                    .gap(space(3.))
+                    .p(space(4.))
                     .rounded(theme::size::RADIUS)
-                    .border_1()
-                    .border_color(t.border)
-                    .overflow_hidden()
-                    .child(Self::list_header(&t))
+                    .bg(t.muted.opacity(0.2))
+                    .text_size(theme::size::XS)
+                    .children(cards),
+            )
+            .child(self.preview_box(preview, Self::list_height(window), &t))
+            .child(footer)
+    }
+}
+
+impl BatchRenameDialog {
+    /// How tall the preview list is: 88% of the window less what the rest of the dialog needs, between 4 and 18
+    /// rows.
+    fn list_height(window: &Window) -> Pixels {
+        let rem = window.rem_size();
+        (window.viewport_size().height * LIST_OF_WINDOW - rem * OTHER_REMS)
+            .clamp(ROW_REMS * 4. * rem, ROW_REMS * 18. * rem)
+    }
+
+    /// The last batch, if the explorer still has the step that takes it back.
+    fn last_batch(cx: &App) -> Option<(Applied, UndoId)> {
+        let applied = cx.try_global::<LastBatch>()?.0.clone()?;
+        let step = applied.step?;
+        try_explorer(cx)
+            .is_some_and(|explorer| explorer.read(cx).has_undo(step))
+            .then_some((applied, step))
+    }
+
+    /// The preview in its box: a heading and the scrolling list.
+    fn preview_box(&self, preview: impl IntoElement, height: Pixels, t: &theme::Tokens) -> Div {
+        col()
+            .rounded(theme::size::RADIUS)
+            .border_1()
+            .border_color(t.border)
+            .overflow_hidden()
+            .child(Self::list_header(t))
+            .child(
+                div()
+                    .relative()
+                    .h(height)
+                    .child(keeps_wheel(&self.scroll))
                     .child(
                         div()
-                            .relative()
-                            .h(list_height)
-                            .child(keeps_wheel(&self.scroll))
-                            .child(
-                                div()
-                                    .id("batch-rename-preview")
-                                    .role(Role::List)
-                                    .aria_label(t!("New names"))
-                                    .test_support()
-                                    .size_full()
-                                    .child(preview),
-                            )
-                            .vertical_scrollbar(&self.scroll),
-                    ),
+                            .id("batch-rename-preview")
+                            .role(Role::List)
+                            .aria_label(t!("New names"))
+                            .test_support()
+                            .size_full()
+                            .child(preview),
+                    )
+                    .vertical_scrollbar(&self.scroll),
             )
-            .child(footer)
     }
 }
 
