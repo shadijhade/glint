@@ -7,7 +7,9 @@
 use super::{Media, Origin, Signer, Text};
 use glint_model::aware::{Sums, SumsWant};
 use glint_model::num::usize_from_u64;
+use glint_win::shell::associations;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -284,15 +286,17 @@ pub fn forget_apps() {
 
 /// What Windows calls the app that opens files with the extension `ext`, or `None` when no app does.
 fn friendly_name(ext: &str) -> Option<String> {
-    use windows::Win32::UI::Shell::{ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME};
-
-    let dotted = windows::core::HSTRING::from(format!(".{ext}"));
+    let dotted = OsString::from(format!(".{ext}"));
     // Windows answers a kind no app opens with its app picker. Asking it to ignore unknown kinds instead
     // (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which opening such a file doesn't run.
-    if associated(&dotted, ASSOCSTR_EXECUTABLE).is_some_and(|program| is_app_picker(&program)) {
+    if associations::executable(&dotted)
+        .as_deref()
+        .and_then(trimmed)
+        .is_some_and(|program| is_app_picker(&program))
+    {
         return None;
     }
-    associated(&dotted, ASSOCSTR_FRIENDLYAPPNAME)
+    associations::app_name(&dotted).as_deref().and_then(trimmed)
 }
 
 /// Whether `program` is Windows' app picker ("Pick an app"), OpenWith.exe.
@@ -302,31 +306,8 @@ fn is_app_picker(program: &str) -> bool {
         .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"))
 }
 
-/// What Windows associates with `dotted` (".txt") for `what`, as opening a file of the kind uses it; `None` when
-/// it has nothing, or an answer too long for a path.
-fn associated(dotted: &windows::core::HSTRING, what: windows::Win32::UI::Shell::ASSOCSTR) -> Option<String> {
-    use windows::Win32::UI::Shell::{ASSOCF_NONE, AssocQueryStringW};
-    use windows::core::{PCWSTR, PWSTR};
-
-    let mut buf = [0u16; 1024];
-    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-    // SAFETY: `buf` holds `len` characters and outlives the call; `dotted` is a valid wide string.
-    let asked = unsafe {
-        AssocQueryStringW(
-            ASSOCF_NONE,
-            what,
-            dotted,
-            PCWSTR::null(),
-            Some(PWSTR(buf.as_mut_ptr())),
-            &raw mut len,
-        )
-    };
-    if asked.is_err() {
-        return None;
-    }
-    // `len` counts the closing zero.
-    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    let text = String::from_utf16_lossy(buf.get(..end)?);
+/// `text` without the spaces around it; `None` when nothing is left.
+fn trimmed(text: &str) -> Option<String> {
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_string())
 }
@@ -574,10 +555,9 @@ startxref
         // Which kinds have an app differs by machine (GitHub's Windows runners have none for text or consoles), so
         // these are only checked never to be named after the picker, which is what Windows names for a kind no app
         // opens.
-        let picker = associated(
-            &windows::core::HSTRING::from(".glint-no-app-opens-this"),
-            windows::Win32::UI::Shell::ASSOCSTR_FRIENDLYAPPNAME,
-        );
+        let picker = associations::app_name(std::ffi::OsStr::new(".glint-no-app-opens-this"))
+            .as_deref()
+            .and_then(trimmed);
         for ext in ["txt", "msc"] {
             let name = friendly_name(ext);
             assert!(

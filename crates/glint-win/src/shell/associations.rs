@@ -2,7 +2,8 @@
 
 use std::ffi::OsStr;
 use windows::Win32::UI::Shell::{
-    ASSOCF_NONE, ASSOCSTR, ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
+    ASSOCF_NONE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID,
+    ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -10,6 +11,18 @@ use windows::core::{HSTRING, PCWSTR, PWSTR};
 #[must_use]
 pub fn prog_id(assoc: &OsStr) -> Option<String> {
     query(ASSOCSTR_PROGID, assoc, None, 128)
+}
+
+/// The path of the program that opens files of type `assoc`.
+#[must_use]
+pub fn executable(assoc: &OsStr) -> Option<String> {
+    query(ASSOCSTR_EXECUTABLE, assoc, None, 1024)
+}
+
+/// The name of the app that opens files of type `assoc`, such as "Notepad".
+#[must_use]
+pub fn app_name(assoc: &OsStr) -> Option<String> {
+    query(ASSOCSTR_FRIENDLYAPPNAME, assoc, None, 1024)
 }
 
 /// The name of the type `assoc`, as File Explorer's Type column shows it, such as "Microsoft Word Document".
@@ -60,6 +73,7 @@ mod tests {
         let thumbnails = "{e357fccd-a995-4576-b01f-234630154e96}";
         assert!(prog_id(OsStr::new(".txt")).is_some_and(|id| !id.is_empty()));
         assert!(type_name(OsStr::new(".txt")).is_some_and(|name| !name.is_empty()));
+        assert!(executable(OsStr::new(".exe")).is_some_and(|program| !program.is_empty()));
         assert!(shell_extension(OsStr::new(".jpg"), thumbnails).is_some_and(|clsid| clsid.starts_with('{')));
         assert_eq!(shell_extension(OsStr::new(".glint-no-such-type"), thumbnails), None);
     }
