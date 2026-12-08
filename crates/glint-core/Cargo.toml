@@ -156,7 +156,8 @@ windows = { version = "0.101", features = [
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_JobObjects",
-    # Cloud files' (OneDrive's) states, asked of Windows where it has them (fsx.rs).
+    # Calls looked up at run time, because some Windows installs lack them (cloud files' states in fsx/win.rs,
+    # I/O rings in ioring.rs, Media Foundation in mfapi.rs).
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Registry",
