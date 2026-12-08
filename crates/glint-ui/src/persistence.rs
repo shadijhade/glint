@@ -17,6 +17,7 @@ mod file;
 mod saver;
 mod settings_file;
 
+pub use error::SaveError;
 use file::saved_state;
 pub use file::{load_from, load_read_only, state_path, write_atomic};
 pub use saver::{Said, Saver};
@@ -31,6 +32,8 @@ pub struct Persistence {
     /// This run saves nothing, because the file was there but couldn't be read or moved aside
     /// ([`file::Loaded::keep_file`]).
     file_kept: bool,
+    /// Shows a save that failed ([`on_save_failed`]). Until it is set, a failure shows nothing.
+    on_failed: Option<fn(&mut App, &SaveError)>,
     /// A secondary window's watch on the file, for as long as the app runs.
     _follow: Option<Follow>,
     /// The strong end of the channel the saver asks for the state on (see `Saver::start_asking`).
@@ -97,6 +100,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
         saver: saver.clone(),
         set_aside: loaded.set_aside,
         file_kept: loaded.keep_file && !secondary,
+        on_failed: None,
         _follow: follow,
         _asks: asks,
     });
@@ -113,7 +117,11 @@ pub fn init_at(cx: &mut App, path: &Path) {
                             saver.write(p.app.clone());
                         }
                     }
-                    Said::Failed(why) => crate::startup::notify_save_failed(cx, why.to_string()),
+                    Said::Failed(why) => {
+                        if let Some(show) = cx.try_global::<Persistence>().and_then(|p| p.on_failed) {
+                            show(cx, &why);
+                        }
+                    }
                 });
             }
         })
@@ -132,6 +140,14 @@ pub fn init_at(cx: &mut App, path: &Path) {
         }
     })
     .detach();
+}
+
+/// Shows each save that fails from now on with `show`. Without a saved state (no app data folder) nothing is saved,
+/// so there is nothing to show.
+pub fn on_save_failed(cx: &mut App, show: fn(&mut App, &SaveError)) {
+    if cx.has_global::<Persistence>() {
+        cx.global_mut::<Persistence>().on_failed = Some(show);
+    }
 }
 
 /// `GLINT_THEME` (debug builds), applied over the settings in use.

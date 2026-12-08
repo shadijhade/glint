@@ -63,6 +63,7 @@ impl Global for MainWindow {}
 /// Start-up after `core_bridge::init`: the services that need core, then the main window, then the first
 /// folders. `request` is what this copy was started with (folders, `--tray`, `--quick-search`).
 pub(crate) fn start(cx: &mut App, request: launch::Request) {
+    persistence::on_save_failed(cx, notify_save_failed);
     let secondary_window = secondary::current();
     let services = services(secondary_window.is_some());
     start_shared_services(cx, secondary_window.is_none(), request.tray);
@@ -165,9 +166,13 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     true
 }
 
-/// Tells the person that the settings couldn't be saved, with why. `persistence` calls it when a write fails.
-pub(crate) fn notify_save_failed(cx: &mut App, why: String) {
-    notify(cx, Notification::error(why).title(t!("Couldn't save your settings")));
+/// Tells the person that the settings couldn't be saved, with why. [`start`] hands it to `persistence`, which calls it
+/// when a write fails.
+fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
+    notify(
+        cx,
+        Notification::error(why.to_string()).title(t!("Couldn't save your settings")),
+    );
 }
 
 /// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then

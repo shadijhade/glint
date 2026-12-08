@@ -233,6 +233,43 @@ fn a_write_that_fails_is_said_once_and_again_after_one_that_worked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The failures handed to [`show`], each as whether it says the state's folder couldn't be made.
+#[derive(Default)]
+struct Shown(Vec<bool>);
+
+impl Global for Shown {}
+
+fn show(cx: &mut App, why: &SaveError) {
+    let no_folder = matches!(why, SaveError::Write(WriteError::MakeFolder { .. }));
+    cx.default_global::<Shown>().0.push(no_folder);
+}
+
+#[gpui_kit::test]
+fn a_failed_save_is_shown_once_there_is_a_way_to_show_it(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("failing-shown");
+    // A file where the state's folder should be: nothing can be written in it.
+    let blocker = dir.join("folder");
+    std::fs::write(&blocker, b"").expect("writes");
+    let path = blocker.join(STATE_FILE);
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+        save_now(cx);
+    });
+    cx.run_until_parked();
+    cx.update(|cx| assert!(!cx.has_global::<Shown>(), "nothing shows it yet"));
+    cx.update(|cx| {
+        // A new saver, because the first one says a run of failures only once.
+        init_at(cx, &path);
+        on_save_failed(cx, show);
+        save_now(cx);
+    });
+    cx.run_until_parked();
+    cx.update(|cx| assert_eq!(cx.try_global::<Shown>().map(|shown| shown.0.clone()), Some(vec![true])));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[gpui_kit::test]
 fn a_file_that_cannot_be_read_is_left_alone_and_the_run_saves_nothing(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
