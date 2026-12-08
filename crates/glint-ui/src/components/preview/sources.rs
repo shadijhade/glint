@@ -35,20 +35,18 @@ pub type ShowFn = Rc<
 pub type UnblockFn = Rc<dyn Fn(&Path, &mut Window, &mut App)>;
 
 /// Why the start of a file couldn't be read.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unread {
-    pub message: String,
-    /// Its archive wants a password: none yet, or the one given doesn't open it.
-    pub password: bool,
+#[derive(Debug, thiserror::Error)]
+pub enum Unread {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Read(#[from] glint_core::fsx::Error),
 }
 
-/// A read that couldn't be made, or that panicked.
-impl From<String> for Unread {
-    fn from(message: String) -> Self {
-        Unread {
-            message,
-            password: false,
-        }
+impl Unread {
+    /// Its archive wants a password: none yet, or the one given doesn't open it.
+    pub fn wants_password(&self) -> bool {
+        matches!(self, Unread::Read(error) if error.wants_password())
     }
 }
 
@@ -269,12 +267,9 @@ impl Sources {
 
 /// The start of a file: whether it is text, and whether it is empty.
 fn probe_file(path: &Path) -> Fut<Result<Probe, Unread>> {
-    let running = core_bridge::run(glint_core::fsx::read_text_preview(into_text(path), 4096, None));
+    let running = on_core::try_run::<_, _, Unread>(glint_core::fsx::read_text_preview(into_text(path), 4096, None));
     Box::pin(async move {
-        let read = running.await?.map_err(|error| Unread {
-            message: error.to_string(),
-            password: error.wants_password(),
-        })?;
+        let read = running.await?;
         // Blanks alone are "empty" only when that was the whole file.
         let blank = read.text.trim().is_empty() && !read.truncated;
         Ok(Probe {

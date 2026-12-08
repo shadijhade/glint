@@ -70,13 +70,16 @@ pub(crate) fn thumbnail_answer(width: u32, height: u32, rgb: [u8; 3]) -> glint_c
     }
 }
 
-/// A fake's answer, when one is set. A failure is made afresh for each ask, since errors aren't `Clone`.
-type Set<T, E> = Option<Result<T, fn() -> E>>;
+/// A fake's answer. A failure is made afresh for each ask, since errors aren't `Clone`.
+type Answer<T, E> = Result<T, fn() -> E>;
+
+/// A fake's answer, when one is set.
+type Set<T, E> = Option<Answer<T, E>>;
 
 /// What the fake sources answer, and what they were asked.
 #[derive(Default)]
 pub(crate) struct Fake {
-    pub probes: RefCell<HashMap<String, Result<Probe, Unread>>>,
+    pub probes: RefCell<HashMap<String, Answer<Probe, Unread>>>,
     pub counts: RefCell<Set<Counts, CountError>>,
     pub archive: RefCell<Set<ArchiveFacts, ArchiveError>>,
     pub media: RefCell<Option<Media>>,
@@ -125,7 +128,8 @@ impl Fake {
                         .borrow()
                         .get(path.to_str().unwrap())
                         .cloned()
-                        .unwrap_or_else(|| Ok(Probe::default()));
+                        .unwrap_or_else(|| Ok(Probe::default()))
+                        .map_err(|failure| failure());
                     Box::pin(async move { answer })
                 })
             },
@@ -620,10 +624,10 @@ fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
     env.select("notes.txt");
     assert!(env.has("This file is empty."));
     let path = env.path("readme.md");
-    env.fake
-        .probes
-        .borrow_mut()
-        .insert(path, Err("Access is denied. (os error 5)".to_string().into()));
+    env.fake.probes.borrow_mut().insert(
+        path,
+        Err(|| Unread::Read(std::io::Error::other("Access is denied. (os error 5)").into())),
+    );
     env.select("readme.md");
     assert!(env.has("Access is denied. (os error 5)"));
 }
@@ -1622,13 +1626,10 @@ fn a_file_in_an_archive_that_asks_for_a_password_shows_the_password_box(cx: &mut
     let path = env.path("inside.txt");
     env.fake.probes.borrow_mut().insert(
         path,
-        Err(Unread {
-            message: "This file is password-protected.".into(),
-            password: true,
-        }),
+        Err(|| Unread::Read(glint_core::archive::Failure::Encrypted.into())),
     );
     env.select("inside.txt");
-    assert!(env.has("This file is password-protected."));
+    assert!(env.has("It's password-protected: its preview takes the password."));
     assert!(env.has("Password"), "the box that asks for it");
     // Inside an archive Windows' previewer is never asked for, and it is shown from the archive: there is no
     // "Show in File Explorer" for the item itself (it shows the archive).

@@ -100,9 +100,9 @@ impl TextProbe {
         let path = into_text(entry.path.clone());
         self.state = match probe {
             Err(error) => {
-                let form =
-                    (is_archived(&entry) && error.password).then(|| cx.new(|cx| PasswordForm::new(path, window, cx)));
-                Probed::Failed(error.message.into(), form)
+                let form = (is_archived(&entry) && error.wants_password())
+                    .then(|| cx.new(|cx| PasswordForm::new(path, window, cx)));
+                Probed::Failed(error.to_string().into(), form)
             }
             Ok(Probe { binary: true, .. }) => {
                 let hex: AnyView = cx.new(|cx| HexPreview::new(path, window, cx)).into();
