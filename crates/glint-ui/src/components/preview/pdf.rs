@@ -69,6 +69,7 @@ use gpui_kit::{
 pub use layout::{Anchor, Layout, device_size, zoom_in, zoom_out};
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -547,16 +548,36 @@ impl PdfView {
         if vw <= 0. || vh <= 0. {
             return;
         }
-        let zoom = self.zoom();
         let anchor = self.anchor();
-        let moved = {
-            let Some(layout) = self.layout.as_mut() else { return };
-            let moved = (layout.zoom() - zoom).abs() > f32::EPSILON;
-            if moved {
-                layout.rebuild(zoom);
-            }
-            moved
-        };
+        let Some(moved) = self.follow_zoom() else { return };
+        self.fit_column(vw, moved, anchor);
+        let Some(layout) = self.layout.as_ref() else { return };
+        let top = self.scroll.get().y;
+        let near = layout.visible(top - NEAR * vh, top + vh + NEAR * vh);
+        let keep = layout.visible(top - KEEP * vh, top + vh + KEEP * vh);
+        let on_screen = layout.visible(top, top + vh);
+        let middle = top + vh / 2.;
+        self.let_go_of_far(&keep);
+        self.keep_to_budget(&on_screen, middle);
+        self.ask_for_near(near, middle, window.scale_factor());
+        for image in self.retired.drain(..) {
+            window.drop_image(image).ok();
+        }
+    }
+
+    /// Lays the pages out again if the zoom changed, and says whether it did (None before there is a layout).
+    fn follow_zoom(&mut self) -> Option<bool> {
+        let zoom = self.zoom();
+        let layout = self.layout.as_mut()?;
+        let moved = (layout.zoom() - zoom).abs() > f32::EPSILON;
+        if moved {
+            layout.rebuild(zoom);
+        }
+        Some(moved)
+    }
+
+    /// Sizes the column to the pages and the box, keeping the place at the top of the box after a zoom.
+    fn fit_column(&mut self, vw: f32, moved: bool, anchor: Option<Anchor>) {
         let content = self.layout.as_ref().map(|l| (l.width(vw), l.height()));
         if let Some(content) = content
             && (moved || self.scroll.get().content != content)
@@ -570,15 +591,10 @@ impl PdfView {
                 self.scroll.set(s.x, s.y);
             }
         }
-        let Some(layout) = self.layout.as_ref() else { return };
-        let top = self.scroll.get().y;
-        let scale = window.scale_factor();
-        let near = layout.visible(top - NEAR * vh, top + vh + NEAR * vh);
-        let keep = layout.visible(top - KEEP * vh, top + vh + KEEP * vh);
-        let on_screen = layout.visible(top, top + vh);
-        let middle = top + vh / 2.;
+    }
 
-        // Let go of what is far.
+    /// Lets go of the drawn pages outside `keep`, and forgets the ones that failed there.
+    fn let_go_of_far(&mut self, keep: &Range<usize>) {
         let far: Vec<usize> = self.drawn.keys().copied().filter(|p| !keep.contains(p)).collect();
         for page in far {
             if let Some(drawn) = self.drawn.remove(&page) {
@@ -586,32 +602,40 @@ impl PdfView {
             }
         }
         self.failed.retain(|p, _| keep.contains(p));
-        // And what is over the budget, the farthest first (never a page on screen).
+    }
+
+    /// Lets go of drawn pages over the budget, the farthest from `middle` first, never one on screen.
+    fn keep_to_budget(&mut self, on_screen: &Range<usize>, middle: f32) {
+        let Some(layout) = self.layout.as_ref() else { return };
         let mut bytes: usize = self.drawn.values().map(|d| d.bytes).sum();
-        if bytes > CACHE_BUDGET {
-            let mut by_distance: Vec<(usize, f32)> = self
-                .drawn
-                .keys()
-                // `*p`: a `&usize` keeps `contains` unambiguous once another crate adds `PartialOrd<_> for usize`.
-                .filter(|p| !on_screen.contains(*p))
-                .map(|&p| {
-                    let (_, h) = layout.extent(p);
-                    (p, (layout.top(p) + h / 2. - middle).abs())
-                })
-                .collect();
-            by_distance.sort_by(|a, b| b.1.total_cmp(&a.1));
-            for (page, _) in by_distance {
-                if bytes <= CACHE_BUDGET {
-                    break;
-                }
-                if let Some(drawn) = self.drawn.remove(&page) {
-                    bytes = bytes.saturating_sub(drawn.bytes);
-                    self.retired.push(drawn.image);
-                }
+        if bytes <= CACHE_BUDGET {
+            return;
+        }
+        let mut by_distance: Vec<(usize, f32)> = self
+            .drawn
+            .keys()
+            // `*p`: a `&usize` keeps `contains` unambiguous once another crate adds `PartialOrd<_> for usize`.
+            .filter(|p| !on_screen.contains(*p))
+            .map(|&p| {
+                let (_, h) = layout.extent(p);
+                (p, (layout.top(p) + h / 2. - middle).abs())
+            })
+            .collect();
+        by_distance.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (page, _) in by_distance {
+            if bytes <= CACHE_BUDGET {
+                break;
+            }
+            if let Some(drawn) = self.drawn.remove(&page) {
+                bytes = bytes.saturating_sub(drawn.bytes);
+                self.retired.push(drawn.image);
             }
         }
+    }
 
-        // Ask for what is near and not drawn at the size it will be shown, nearest the middle first.
+    /// Asks the worker for the pages in `near` not drawn at the size they will be shown, nearest `middle` first.
+    fn ask_for_near(&mut self, near: Range<usize>, middle: f32, scale: f32) {
+        let Some(layout) = self.layout.as_ref() else { return };
         let mut wanted: Vec<(Want, f32)> = Vec::new();
         for page in near {
             let (w, h) = layout.extent(page);
@@ -638,9 +662,6 @@ impl PdfView {
                 session.want(wanted.clone());
             }
             self.asked = wanted;
-        }
-        for image in self.retired.drain(..) {
-            window.drop_image(image).ok();
         }
     }
 
