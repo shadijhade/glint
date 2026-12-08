@@ -5,6 +5,8 @@
 //! such as System Volume Information and `WindowsApps`, are left alone, because taking one over can break
 //! Windows or the apps it holds.
 
+#![forbid(unsafe_code)]
+
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, Sid};
 use std::io;

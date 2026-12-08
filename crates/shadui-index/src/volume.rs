@@ -3,6 +3,7 @@
 //! which can lag a few seconds), and the USN change journal. A ReFS volume (a Dev Drive) has no MFT, so refs.rs
 //! reads it separately behind the same calls.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 
 use crate::le;

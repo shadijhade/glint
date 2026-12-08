@@ -6,7 +6,8 @@
 //! The pure parts (record parsing, the index, queries, snapshots and the wire format) build and test on any OS.
 //! Reading volumes, the service and the pipe are Windows-only. Modules that parse data from a drive or a saved
 //! index deny `clippy::indexing_slicing` and read with `get` and the helpers in `le`. Unsafe code is limited to
-//! the modules that call Windows, and the others forbid it.
+//! `win` and its modules, and to the update code and the pipe, which still call Windows themselves. Every module
+//! that holds no update code forbids it.
 
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.

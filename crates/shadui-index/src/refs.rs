@@ -8,6 +8,7 @@
 //! folder come from the journal's latest record of it, or from the file system's own record when the journal
 //! named none or named a hard link that no longer leads to it.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 
 use crate::le;

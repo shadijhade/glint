@@ -9,6 +9,7 @@
 //! handle that requests attributes only, and just an item that has a `glint.*` stream is opened again and read
 //! with `BackupRead`, which reads only those streams, each up to its cap.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 
 use crate::le;
