@@ -1,12 +1,10 @@
 //! Files, folders and drives.
 
-use super::{AlignedBuf, Handle, os_error, wide};
+use super::{AlignedBuf, Handle, SyncHandle, os_error, wide};
 use crate::num;
 use std::ffi::OsStr;
-use std::fs::File;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{
@@ -56,7 +54,7 @@ pub fn file_information(
 /// # Errors
 ///
 /// Any error from `OpenFileById`, such as that the file is gone.
-pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<File> {
+pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<SyncHandle> {
     let descriptor = FILE_ID_DESCRIPTOR {
         dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
         Type: ExtendedFileIdType,
@@ -67,7 +65,7 @@ pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Resu
         },
     };
     // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
-    // attributes are passed. Only the `File` owns the new handle.
+    // attributes are passed. The flags leave out `FILE_FLAG_OVERLAPPED`, so the new handle is synchronous.
     unsafe {
         OpenFileById(
             volume.0,
@@ -77,8 +75,8 @@ pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Resu
             None,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
         )
-        .map(|file| File::from_raw_handle(file.0))
     }
+    .map(|file| SyncHandle(Handle(file)))
 }
 
 /// Opens the entry `name` of `folder` to read its attributes, as itself (a link isn't followed).

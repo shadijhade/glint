@@ -13,7 +13,7 @@
 use crate::le;
 use crate::num;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
-use crate::win::{self, AlignedBuf, Handle, os_error};
+use crate::win::{self, AlignedBuf, Handle, SyncHandle, os_error};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::OsStr;
 use std::fs;
@@ -27,7 +27,7 @@ use windows::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
     FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, SYNCHRONIZE,
 };
-use windows::Win32::System::Ioctl::{FSCTL_READ_FILE_USN_DATA, READ_FILE_USN_DATA};
+use windows::Win32::System::Ioctl::READ_FILE_USN_DATA;
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -509,7 +509,7 @@ fn state_with(
     volume: &Handle,
     ids: &mut Ids,
     number: u32,
-    read_place: fn(&Handle, &mut Ids) -> io::Result<(u32, String)>,
+    read_place: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)>,
 ) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = win::open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
@@ -522,7 +522,6 @@ fn state_with(
     let metadata = file.metadata()?;
     let attrs = metadata.file_attributes();
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-    let file = Handle::from(file);
     let place = match ids.names.get(&number).cloned() {
         Some(place) if ids.linked.contains(&number) && !leads_to(volume, ids, &place, id) => {
             Some(read_place(&file, ids)?)
@@ -566,14 +565,14 @@ fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, String), id: u128
 /// # Errors
 ///
 /// Any error from the call, and `InvalidData` when what it gives isn't a version 3 record with its name inside it.
-fn place_of(file: &Handle, ids: &mut Ids) -> io::Result<(u32, String)> {
+fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, String)> {
     // Version 3 only, whose ids are 128-bit as ReFS's are.
     let ask = READ_FILE_USN_DATA {
         MinMajorVersion: 3,
         MaxMajorVersion: 3,
     };
     let mut record = AlignedBuf::new(1024);
-    let len = crate::volume::ioctl(file, FSCTL_READ_FILE_USN_DATA, Some(&ask), &mut record)?;
+    let len = win::read_file_usn_data(file, ask, &mut record)?;
     let (parent, name) = record
         .get(..len)
         .and_then(usn_place)
@@ -597,6 +596,7 @@ fn usn_place(record: &[u8]) -> Option<(u128, String)> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use windows::Win32::Foundation::GENERIC_READ;
 
     pub(crate) fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
         let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -625,7 +625,7 @@ pub(crate) mod tests {
         v2[4] = 2;
         assert_eq!(usn_place(&v2), None);
         assert_eq!(usn_place(&record[..80]), None, "a name past the end");
-        let nul: Handle = fs::File::open("NUL").unwrap().into();
+        let nul = SyncHandle::open("NUL", GENERIC_READ.0, 0).unwrap();
         assert!(place_of(&nul, &mut Ids::with_root(1)).is_err());
     }
 
@@ -654,7 +654,7 @@ pub(crate) mod tests {
 
         let mut ids = Ids::with_root(root);
         let file = ids.number(found[0].id);
-        let fails: fn(&Handle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
         let failed = state_with(&folder, &mut ids, file, fails).map(drop);
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::Other);
         ids.names.insert(file, (ROOT, "f.txt".into()));
@@ -694,7 +694,7 @@ pub(crate) mod tests {
             let len = page.len();
             translate_page(&mut page, len, ids);
         };
-        let fails: fn(&Handle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
         let names = |state: Option<RecordState>| state.unwrap().names;
         let [in_a, in_b, in_c] = [(a, "one.txt"), (b, "twö.txt"), (c, "three.txt")]
             .map(|(parent, name)| (make_ref(parent, 1), name.to_string()));

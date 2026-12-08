@@ -10,20 +10,14 @@ use crate::num;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
-use crate::win::{self, AlignedBuf, Handle, os_error};
+use crate::win::{self, AlignedBuf, SyncHandle};
 use rayon::prelude::*;
-use std::fs::OpenOptions;
 use std::io;
-use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::{PoisonError, mpsc};
-use windows::Win32::Storage::FileSystem::{FILE_FLAG_NO_BUFFERING, ReadFile};
-use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, OVERLAPPED};
-use windows::Win32::System::Ioctl::{
-    CREATE_USN_JOURNAL_DATA, FSCTL_CREATE_USN_JOURNAL, FSCTL_GET_NTFS_FILE_RECORD, FSCTL_GET_NTFS_VOLUME_DATA,
-    FSCTL_QUERY_USN_JOURNAL, FSCTL_READ_USN_JOURNAL, NTFS_FILE_RECORD_INPUT_BUFFER, NTFS_VOLUME_DATA_BUFFER,
-    READ_USN_JOURNAL_DATA_V1, USN_JOURNAL_DATA_V0,
-};
+use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+use windows::Win32::Storage::FileSystem::FILE_FLAG_NO_BUFFERING;
+use windows::Win32::System::Ioctl::{CREATE_USN_JOURNAL_DATA, READ_USN_JOURNAL_DATA_V1};
 
 /// Bytes per sequential read of the $MFT.
 const CHUNK: u64 = 8 << 20;
@@ -51,7 +45,7 @@ pub enum JournalError {
 }
 
 pub struct Volume {
-    handle: Handle,
+    handle: SyncHandle,
     pub letter: char,
     pub geometry: Geometry,
     pub serial: u64,
@@ -71,13 +65,13 @@ pub fn fixed_indexed_drives() -> Vec<char> {
         .collect()
 }
 
-/// Opens the volume itself, which needs an administrator. Other programs can keep using it.
+/// Opens the volume itself with `access` and `flags`, which needs an administrator. Other programs can keep using it.
 ///
 /// # Errors
 ///
 /// Any error from opening `\\.\X:`, such as `PermissionDenied` when the caller isn't an administrator.
-fn open_volume(letter: char, options: &OpenOptions) -> io::Result<Handle> {
-    options.open(format!(r"\\.\{letter}:")).map(Handle::from)
+fn open_volume(letter: char, access: u32, flags: u32) -> io::Result<SyncHandle> {
+    SyncHandle::open(format!(r"\\.\{letter}:"), access, flags)
 }
 
 impl Volume {
@@ -88,33 +82,31 @@ impl Volume {
     /// Any error from opening the volume or asking it for its data (unless it is ReFS), and an error when an NTFS
     /// volume's record or cluster size can't be right.
     pub fn open(letter: char) -> io::Result<Volume> {
-        let unbuffered = FILE_FLAG_NO_BUFFERING.0;
-        let handle = open_volume(letter, OpenOptions::new().read(true).custom_flags(unbuffered))?;
-        let mut data = NTFS_VOLUME_DATA_BUFFER::default();
-        // SAFETY: `NTFS_VOLUME_DATA_BUFFER` is integers alone (five of 64 bits, four of 32, five of 64): 96 bytes
-        // with no padding.
-        let bytes = unsafe { as_bytes_mut(&mut data) };
-        if let Err(e) = ioctl(&handle, FSCTL_GET_NTFS_VOLUME_DATA, NO_INPUT, bytes) {
-            let serial = match win::volume_information(&format!(r"{letter}:\")) {
-                Ok((serial, file_system)) if file_system == "ReFS" => serial,
-                _ => return Err(e),
-            };
-            let geometry = Geometry {
-                bytes_per_sector: 0,
-                bytes_per_cluster: 0,
-                record_size: 0,
-                mft_lcn: 0,
-                total_sectors: 0,
-            };
-            return Ok(Volume {
-                handle,
-                letter,
-                geometry,
-                serial: u64::from(serial),
-                mft_valid: 0,
-                refs: Some(std::sync::Mutex::new(refs::Ids::default())),
-            });
-        }
+        let handle = open_volume(letter, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0)?;
+        let data = match win::ntfs_volume_data(&handle) {
+            Ok(data) => data,
+            Err(e) => {
+                let serial = match win::volume_information(&format!(r"{letter}:\")) {
+                    Ok((serial, file_system)) if file_system == "ReFS" => serial,
+                    _ => return Err(e),
+                };
+                let geometry = Geometry {
+                    bytes_per_sector: 0,
+                    bytes_per_cluster: 0,
+                    record_size: 0,
+                    mft_lcn: 0,
+                    total_sectors: 0,
+                };
+                return Ok(Volume {
+                    handle,
+                    letter,
+                    geometry,
+                    serial: u64::from(serial),
+                    mft_valid: 0,
+                    refs: Some(std::sync::Mutex::new(refs::Ids::default())),
+                });
+            }
+        };
         let geometry = Geometry {
             bytes_per_sector: data.BytesPerSector,
             bytes_per_cluster: data.BytesPerCluster,
@@ -171,16 +163,7 @@ impl Volume {
     ///
     /// Any error from reading the volume at `offset`.
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        let mut overlapped = OVERLAPPED::default();
-        let [l0, l1, l2, l3, h0, h1, h2, h3] = offset.to_le_bytes();
-        overlapped.Anonymous.Anonymous.Offset = u32::from_le_bytes([l0, l1, l2, l3]);
-        overlapped.Anonymous.Anonymous.OffsetHigh = u32::from_le_bytes([h0, h1, h2, h3]);
-        let mut read = 0;
-        // SAFETY: the volume isn't opened for overlapped I/O, so the read is over when the call returns: `overlapped`
-        // only says where to read. The buffer goes as a slice and `read` is a local.
-        unsafe { ReadFile(self.handle.0, Some(buf), Some(&raw mut read), Some(&raw mut overlapped)) }
-            .map_err(os_error)?;
-        if read as usize != buf.len() {
+        if win::read_at(&self.handle, offset, buf)? != buf.len() {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "short read from the volume",
@@ -437,21 +420,10 @@ impl Volume {
     ///
     /// Any error from asking the file system for the record.
     fn file_record(&self, number: u64) -> io::Result<Option<Vec<u8>>> {
-        let input = NTFS_FILE_RECORD_INPUT_BUFFER {
-            FileReferenceNumber: number.cast_signed(),
-        };
         // The output header is 12 bytes; Windows wants room for its padded size plus a record.
         let mut out = vec![0u8; 16 + self.geometry.record_size as usize];
-        let len = ioctl(&self.handle, FSCTL_GET_NTFS_FILE_RECORD, Some(&input), &mut out)?;
-        // For a record not in use, NTFS answers with the closest one before it that is.
-        let (Some(returned), Some(size)) = (le::u64_at(&out, 0), le::u32_at(&out, 8)) else {
-            return Ok(None);
-        };
-        let (returned, size) = (returned & 0xFFFF_FFFF_FFFF, size as usize);
-        if returned != number || len < 12 {
-            return Ok(None);
-        }
-        Ok(out.get(12..(12 + size).min(len)).map(<[u8]>::to_vec))
+        let len = win::ntfs_file_record(&self.handle, number, &mut out)?;
+        Ok(record_in(&out, len, number))
     }
 
     /// How a log names record `number`: by its number on NTFS, by its file id on ReFS.
@@ -563,11 +535,8 @@ impl Volume {
     ///
     /// Any error from asking the volume for its journal, other than that it has none.
     pub fn journal(&self) -> io::Result<Option<Journal>> {
-        let mut data = USN_JOURNAL_DATA_V0::default();
-        // SAFETY: `USN_JOURNAL_DATA_V0` is seven 64-bit integers, with no padding.
-        let bytes = unsafe { as_bytes_mut(&mut data) };
-        match ioctl(&self.handle, FSCTL_QUERY_USN_JOURNAL, NO_INPUT, bytes) {
-            Ok(_) => Ok(Some(Journal {
+        match win::query_usn_journal(&self.handle) {
+            Ok(data) => Ok(Some(Journal {
                 id: data.UsnJournalID,
                 first_usn: data.FirstUsn,
                 next_usn: data.NextUsn,
@@ -591,12 +560,12 @@ impl Volume {
     ///
     /// Any error from opening the volume with write access or turning the journal on.
     pub fn create_journal(&self) -> io::Result<()> {
-        let handle = open_volume(self.letter, OpenOptions::new().read(true).write(true))?;
+        let handle = open_volume(self.letter, GENERIC_READ.0 | GENERIC_WRITE.0, 0)?;
         let input = CREATE_USN_JOURNAL_DATA {
             MaximumSize: 32 << 20,
             AllocationDelta: 8 << 20,
         };
-        ioctl(&handle, FSCTL_CREATE_USN_JOURNAL, Some(&input), &mut []).map(|_| ())
+        win::create_usn_journal(&handle, &input)
     }
 
     /// A second handle on the volume for waiting on the journal (`Waiter`): a blocking read holds its handle's
@@ -606,7 +575,7 @@ impl Volume {
     ///
     /// Any error from opening the volume a second time.
     pub fn waiter(&self) -> io::Result<Waiter> {
-        let handle = open_volume(self.letter, OpenOptions::new().read(true))?;
+        let handle = open_volume(self.letter, GENERIC_READ.0, 0)?;
         Ok(Waiter { handle })
     }
 
@@ -628,16 +597,15 @@ impl Volume {
             MinMajorVersion: 2,
             MaxMajorVersion: 3,
         };
-        let len =
-            ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, Some(&input), buf).map_err(|e| match e.raw_os_error() {
-                Some(
-                    ERROR_JOURNAL_ENTRY_DELETED
-                    | ERROR_JOURNAL_DELETE_IN_PROGRESS
-                    | ERROR_JOURNAL_NOT_ACTIVE
-                    | ERROR_INVALID_PARAMETER,
-                ) => JournalError::Lost,
-                _ => JournalError::Io(e),
-            })?;
+        let len = win::read_usn_journal(&self.handle, &input, buf).map_err(|e| match e.raw_os_error() {
+            Some(
+                ERROR_JOURNAL_ENTRY_DELETED
+                | ERROR_JOURNAL_DELETE_IN_PROGRESS
+                | ERROR_JOURNAL_NOT_ACTIVE
+                | ERROR_INVALID_PARAMETER,
+            ) => JournalError::Lost,
+            _ => JournalError::Io(e),
+        })?;
         // ReFS writes 128-bit ids (USN_RECORD_V3): the index reads them as its own record numbers.
         Ok(match &self.refs {
             Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap_or_else(PoisonError::into_inner)),
@@ -649,7 +617,7 @@ impl Volume {
 /// A volume handle that waits for the journal to have news and can be told from another thread to stop
 /// waiting.
 pub struct Waiter {
-    handle: Handle,
+    handle: SyncHandle,
 }
 
 impl Waiter {
@@ -673,15 +641,13 @@ impl Waiter {
             MinMajorVersion: 2,
             MaxMajorVersion: 3,
         };
-        ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, Some(&input), buf)
+        win::read_usn_journal(&self.handle, &input, buf)
     }
 
     /// Ends a `wait` in progress on another thread (its call fails with `ERROR_OPERATION_ABORTED`). One that
     /// hasn't begun yet isn't caught: the caller repeats it until the thread has stopped.
     pub fn cancel(&self) {
-        // SAFETY: the handle is open as long as `self` is; cancelling with no overlapped is for every
-        // request the process has pending on it.
-        let _ = unsafe { CancelIoEx(self.handle.0, None) };
+        win::cancel_io(&self.handle);
     }
 }
 
@@ -770,44 +736,16 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
     }
 }
 
-/// A structure Windows fills in, as the bytes it writes.
-///
-/// # Safety
-/// `T` must be made of integers alone, with no padding between or after them: any bytes at all are then a `T`.
-unsafe fn as_bytes_mut<T>(value: &mut T) -> &mut [u8] {
-    // SAFETY: the bytes are `value`'s own, borrowed for as long as it is; by this function's contract every one of
-    // them is initialized, and whatever is written to them leaves a valid `T`.
-    unsafe { std::slice::from_raw_parts_mut(std::ptr::from_mut::<T>(value).cast::<u8>(), size_of::<T>()) }
-}
-
-/// For an [`ioctl`] that takes no input.
-const NO_INPUT: Option<&()> = None;
-
-/// `DeviceIoControl` on a synchronous handle, its input a structure (or [`NO_INPUT`]); returns the bytes written to
-/// `output`.
-///
-/// # Errors
-///
-/// Any error from the call.
-pub(crate) fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
-    let mut returned = 0u32;
-    // SAFETY: the input is a live structure, passed by its address and its size: Windows reads it as it is, and no
-    // slice of bytes is made of it here (a structure's padding isn't bytes Rust may read). The output goes with its
-    // slice's length, and with no `OVERLAPPED` on a synchronous handle the call is over when it returns.
-    unsafe {
-        DeviceIoControl(
-            handle.0,
-            code,
-            input.map(|input| std::ptr::from_ref::<I>(input).cast()),
-            input.map_or(0, |_| num::size_u32::<I>()),
-            (!output.is_empty()).then_some(output.as_mut_ptr().cast()),
-            u32::try_from(output.len()).unwrap_or(u32::MAX),
-            Some(&raw mut returned),
-            None,
-        )
+/// The record in the first `len` bytes of `out`, which `FSCTL_GET_NTFS_FILE_RECORD` wrote, when it is record
+/// `number`: for a record not in use, NTFS answers with the closest one before it that is. The bytes are the number
+/// of the record given (its sequence number in the top 16 bits), the record's length, then the record.
+fn record_in(out: &[u8], len: usize, number: u64) -> Option<Vec<u8>> {
+    let (returned, size) = (le::u64_at(out, 0)?, le::u32_at(out, 8)?);
+    let (returned, size) = (returned & 0xFFFF_FFFF_FFFF, size as usize);
+    if returned != number || len < 12 {
+        return None;
     }
-    .map_err(os_error)?;
-    Ok(returned as usize)
+    out.get(12..(12 + size).min(len)).map(<[u8]>::to_vec)
 }
 
 #[cfg(test)]
@@ -820,13 +758,8 @@ mod tests {
     fn with_volume<T>(tag: &str, disk: &[u8], mft_lcn: u64, work: impl FnOnce(&Volume) -> T) -> T {
         let path = std::env::temp_dir().join(format!("shadui-index-volume-{tag}-{}", std::process::id()));
         std::fs::write(&path, disk).unwrap();
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_NO_BUFFERING.0)
-            .open(&path)
-            .unwrap();
         let volume = Volume {
-            handle: file.into(),
+            handle: SyncHandle::open(&path, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0).unwrap(),
             letter: 'T',
             geometry: Geometry {
                 bytes_per_sector: 512,
@@ -953,5 +886,37 @@ mod tests {
             (2, None, vec![run(Some(u64::MAX), 1)]),
         ];
         assert_eq!(byte_extents(4096, &extents), [(0, 4 * 4096, 2 * 4096)]);
+    }
+
+    /// What `FSCTL_GET_NTFS_FILE_RECORD` writes: the record's number with its sequence number on top, the record's
+    /// length, the record, and the padding after it.
+    fn file_record_output(number: u64, record: &[u8]) -> Vec<u8> {
+        let mut out = (number | 7 << 48).to_le_bytes().to_vec();
+        out.extend(u32::try_from(record.len()).unwrap().to_le_bytes());
+        out.extend(record);
+        out.extend([0; 4]);
+        out
+    }
+
+    #[test]
+    fn a_file_record_is_the_one_asked_for_and_ends_where_it_says() {
+        let record: Vec<u8> = (0..=255).collect();
+        let out = file_record_output(42, &record);
+        assert_eq!(record_in(&out, out.len(), 42), Some(record.clone()));
+        // NTFS gave the record before, as it does for one not in use.
+        assert_eq!(record_in(&out, out.len(), 43), None);
+        // A call that wrote less: what it wrote of the record, and nothing when it didn't reach the record.
+        assert_eq!(record_in(&out, 12 + 10, 42).as_deref(), Some(&record[..10]));
+        assert_eq!(record_in(&out, 11, 42), None);
+        // A length past what was written stops at what was written, a count past the buffer gives nothing, and so do
+        // bytes cut short of the header.
+        let mut long = out.clone();
+        long[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(
+            record_in(&long, long.len(), 42).map(|r| r.len()),
+            Some(record.len() + 4)
+        );
+        assert_eq!(record_in(&long, long.len() + 1, 42), None);
+        assert_eq!(record_in(&out[..10], 10, 42), None);
     }
 }

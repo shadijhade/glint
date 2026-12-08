@@ -10,6 +10,7 @@ mod security;
 mod services;
 mod shadow;
 mod shell;
+mod volumes;
 
 pub use backup::BackupReader;
 pub use files::{
@@ -27,15 +28,23 @@ pub use security::{
 pub use services::service_exists;
 pub use shadow::{Vss, object_directory};
 pub use shell::{ElevateError, known_folder, run_elevated};
+pub use volumes::{
+    cancel_io, create_usn_journal, ntfs_file_record, ntfs_volume_data, query_usn_journal, read_at, read_file_usn_data,
+    read_usn_journal,
+};
 
 use std::borrow::Borrow;
 use std::ffi::{OsStr, c_void};
-use std::fs::File;
+use std::fs::{File, Metadata, OpenOptions};
 use std::io;
+use std::mem::ManuallyDrop;
 use std::ops::{Deref, DerefMut};
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::io::IntoRawHandle;
+use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::{FromRawHandle, IntoRawHandle};
+use std::path::Path;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
 
 /// A NUL-terminated UTF-16 copy of `text`.
 pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
@@ -78,6 +87,52 @@ impl Drop for Handle {
 impl From<File> for Handle {
     fn from(file: File) -> Self {
         Handle(HANDLE(file.into_raw_handle()))
+    }
+}
+
+/// A handle opened for synchronous I/O: a read or a control call on it is over when the call returns, so Windows
+/// writes nothing to the caller's buffers after that. Only this module and its children make one, each from a handle
+/// they opened without `FILE_FLAG_OVERLAPPED`.
+pub struct SyncHandle(Handle);
+
+impl SyncHandle {
+    /// Opens `path`, a file or a whole volume (`\\.\C:`), with `access` and `flags`, shared with every other program.
+    /// `FILE_FLAG_OVERLAPPED` is left out of `flags`, which keeps the handle synchronous.
+    ///
+    /// # Errors
+    ///
+    /// Any error from opening `path`, such as `PermissionDenied` for a volume when the caller isn't an administrator.
+    pub fn open(path: impl AsRef<Path>, access: u32, flags: u32) -> io::Result<SyncHandle> {
+        OpenOptions::new()
+            .access_mode(access)
+            .custom_flags(flags & !FILE_FLAG_OVERLAPPED.0)
+            .open(path)
+            .map(|file| SyncHandle(Handle::from(file)))
+    }
+
+    /// What the file system says about the file, as `File::metadata` reads it.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the file's information.
+    pub fn metadata(&self) -> io::Result<Metadata> {
+        // SAFETY: the `File` is made from this value's open handle and is never dropped, so the handle stays this
+        // value's to close.
+        let file = ManuallyDrop::new(unsafe { File::from_raw_handle(self.0.0.0) });
+        file.metadata()
+    }
+}
+
+impl Deref for SyncHandle {
+    type Target = Handle;
+    fn deref(&self) -> &Handle {
+        &self.0
+    }
+}
+
+impl From<SyncHandle> for Handle {
+    fn from(handle: SyncHandle) -> Handle {
+        handle.0
     }
 }
 
