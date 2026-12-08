@@ -1,15 +1,15 @@
-//! Messages: hidden windows of this process's own, which get the messages an app defines, and posting those to them.
+//! Messages: hidden windows of this process's own, which get the messages an app defines, posting those to them, and
+//! handling the messages waiting for a thread.
 
 use crate::error::{CallError, Named};
-use crate::window::Hwnd;
+use crate::window::{Hwnd, register_class};
 use std::marker::PhantomData;
-use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, PostMessageW, RegisterClassW, RegisterWindowMessageW, SendMessageW,
-    WINDOW_EX_STYLE, WM_APP, WNDCLASSW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, PostMessageW,
+    RegisterWindowMessageW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WS_POPUP,
 };
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::HSTRING;
 
 /// The last message number a program may use. Windows keeps the numbers above it.
 const LAST_MESSAGE: u32 = 0xFFFF;
@@ -93,22 +93,9 @@ impl Window {
     ///
     /// When Windows won't register the class or make the window.
     pub fn hidden<P: Procedure>(class: &str, title: &str) -> Result<Self, CallError> {
-        // SAFETY: no arguments. The handle of the program's own module is never released.
-        let module = unsafe { GetModuleHandleW(None) }.named("GetModuleHandleW")?;
         let class = HSTRING::from(class);
-        let definition = WNDCLASSW {
-            lpfnWndProc: Some(procedure::<P>),
-            hInstance: module.into(),
-            lpszClassName: PCWSTR(class.as_ptr()),
-            ..Default::default()
-        };
-        // SAFETY: a whole class definition, whose name lives until the call returns.
-        if unsafe { RegisterClassW(&raw const definition) } == 0 {
-            let error = CallError::last("RegisterClassW");
-            if error.code() != ERROR_CLASS_ALREADY_EXISTS.to_hresult() {
-                return Err(error);
-            }
-        }
+        // SAFETY: `procedure::<P>` gives app messages to safe code and the rest to Windows.
+        let module = unsafe { register_class(&class, Some(procedure::<P>)) }?;
         // SAFETY: a registered class, strings that live until the call returns, and no creation data.
         let handle = unsafe {
             CreateWindowExW(
@@ -177,13 +164,23 @@ impl Poster {
     }
 }
 
+/// Handles the messages waiting for the calling thread, as its message loop would, and returns once there are none.
+pub fn pump() {
+    let mut message = MSG::default();
+    // SAFETY: `message` is a local the calls write and read, for the calling thread's own queue.
+    unsafe {
+        while PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&raw const message);
+            DispatchMessageW(&raw const message);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GA_PARENT, GetAncestor, GetDesktopWindow, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow};
 
     const ECHO: AppMessage = AppMessage::app(1);
     const IGNORED: AppMessage = AppMessage::app(2);
@@ -241,14 +238,7 @@ mod tests {
             .join()
             .expect("the other thread finishes")
             .expect("the message is posted");
-        let mut message = MSG::default();
-        // SAFETY: locals the calls read and write, for this thread's own window.
-        unsafe {
-            while PeekMessageW(&raw mut message, Some(window.handle().get()), 0, 0, PM_REMOVE).as_bool() {
-                let _ = TranslateMessage(&raw const message);
-                DispatchMessageW(&raw const message);
-            }
-        }
+        pump();
         assert!(heard().contains(&(ECHO.id(), 7, 8)));
         let gone = window.handle();
         drop(window);

@@ -1,20 +1,25 @@
-//! Windows: a handle to any window, its place and how it shows, and the monitors' work areas.
+//! Windows: a handle to any window, its place and how it shows, the monitors' work areas, and the classes of windows
+//! of our own.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use std::ffi::c_void;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HMODULE, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromWindow,
 };
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, MONITORINFOF_PRIMARY,
-    SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
+    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible,
+    LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW,
+    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
-use windows::core::BOOL;
+use windows::core::{BOOL, HSTRING, PCWSTR};
 
 /// A handle to a window of this process or of another.
 ///
@@ -35,11 +40,25 @@ impl Hwnd {
         HWND(self.0 as *mut c_void)
     }
 
+    /// Whether the handle has a window.
+    #[must_use]
+    pub fn is_window(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsWindow(Some(self.get())) }.as_bool()
+    }
+
     /// Whether the window and its parents have the `WS_VISIBLE` style. False for a handle with no window.
     #[must_use]
     pub fn is_visible(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// Whether the window is minimized. False for a handle with no window.
+    #[must_use]
+    pub fn is_minimized(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsIconic(self.get()) }.as_bool()
     }
 
     /// The window's dots per inch, 96 at a scale of 100 %. Zero for a handle with no window.
@@ -67,6 +86,20 @@ impl Hwnd {
         // SAFETY: Windows checks the handle, and `rect` is a local the call writes.
         unsafe { GetWindowRect(self.get(), &raw mut rect) }.named("GetWindowRect")?;
         Ok(rect.into())
+    }
+
+    /// Where `point` of the window's client area is on the screen.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    pub fn client_to_screen(self, point: Point) -> Result<Point, CallError> {
+        let mut point = POINT::from(point);
+        // SAFETY: Windows checks the handle, and `point` is a local the call reads and writes.
+        unsafe { ClientToScreen(self.get(), &raw mut point) }
+            .ok()
+            .named("ClientToScreen")?;
+        Ok(point.into())
     }
 
     /// Where the window goes when it is neither minimized nor maximized, and whether it is maximized.
@@ -131,6 +164,41 @@ impl Hwnd {
     ///
     /// When the handle has no window, or Windows refuses the move.
     pub fn move_to(self, rect: Rect) -> Result<(), CallError> {
+        self.set_pos(rect, SET_WINDOW_POS_FLAGS(0))
+    }
+
+    /// Moves and sizes the window to `rect` on the screen and shows it, without activating it or changing its Z order.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    pub fn show_in(self, rect: Rect) -> Result<(), CallError> {
+        self.set_pos(rect, SWP_SHOWWINDOW)
+    }
+
+    /// Moves the window's top left corner to `corner` on the screen and shows it, without activating it or changing its
+    /// size or Z order.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    pub fn show_at(self, corner: Point) -> Result<(), CallError> {
+        // With SWP_NOSIZE the rectangle's size is never read.
+        let at = Rect {
+            left: corner.x,
+            top: corner.y,
+            right: corner.x,
+            bottom: corner.y,
+        };
+        self.set_pos(at, SWP_SHOWWINDOW | SWP_NOSIZE)
+    }
+
+    /// Moves the window to `rect` on the screen, with `flags` added to keeping its Z order and not activating it.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    fn set_pos(self, rect: Rect, flags: SET_WINDOW_POS_FLAGS) -> Result<(), CallError> {
         let (width, height) = (
             rect.right.saturating_sub(rect.left),
             rect.bottom.saturating_sub(rect.top),
@@ -144,7 +212,7 @@ impl Hwnd {
                 rect.top,
                 width,
                 height,
-                SWP_NOZORDER | SWP_NOACTIVATE,
+                SWP_NOZORDER | SWP_NOACTIVATE | flags,
             )
         }
         .named("SetWindowPos")
@@ -155,6 +223,13 @@ impl Hwnd {
         // SAFETY: Windows checks the handle; the command is a number. The result says whether the window was visible
         // before, not whether the call worked.
         let _ = unsafe { ShowWindow(self.get(), show.command()) };
+    }
+
+    /// Gives the window the keyboard focus. A window of another thread, or a handle with no window, is left as it is.
+    pub fn focus(self) {
+        // SAFETY: Windows checks the handle, the only argument. The result is the window that had the focus, which may
+        // be none, so it doesn't say whether the call worked.
+        let _ = unsafe { SetFocus(Some(self.get())) };
     }
 }
 
@@ -222,6 +297,12 @@ impl From<POINT> for Point {
     }
 }
 
+impl From<Point> for POINT {
+    fn from(point: Point) -> Self {
+        Self { x: point.x, y: point.y }
+    }
+}
+
 /// Where a window goes when it is neither minimized nor maximized, and whether it is maximized.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
@@ -253,6 +334,38 @@ impl Show {
             Self::Maximized => SW_SHOWMAXIMIZED,
         }
     }
+}
+
+/// Registers window class `class` in the program's module, for windows with `procedure` and the arrow cursor, and
+/// returns the module. A class that is registered already is left as it is.
+///
+/// # Errors
+///
+/// When Windows won't register the class.
+///
+/// # Safety
+///
+/// `procedure` must be sound for Windows to call with any message for a window of the class.
+pub(crate) unsafe fn register_class(class: &HSTRING, procedure: WNDPROC) -> Result<HMODULE, CallError> {
+    // SAFETY: no arguments. The handle of the program's own module is never released.
+    let module = unsafe { GetModuleHandleW(None) }.named("GetModuleHandleW")?;
+    // SAFETY: a cursor of the system's, which is never released. Without it the pointer keeps the shape it had.
+    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
+    let definition = WNDCLASSW {
+        lpfnWndProc: procedure,
+        hInstance: module.into(),
+        hCursor: cursor,
+        lpszClassName: PCWSTR(class.as_ptr()),
+        ..Default::default()
+    };
+    // SAFETY: a whole class definition, whose name lives until the call returns. The caller vouches for the procedure.
+    if unsafe { RegisterClassW(&raw const definition) } == 0 {
+        let error = CallError::last("RegisterClassW");
+        if error.code() != ERROR_CLASS_ALREADY_EXISTS.to_hresult() {
+            return Err(error);
+        }
+    }
+    Ok(module)
 }
 
 /// The monitors' work areas, which leave out the taskbar and docked bars, the primary monitor's first.
@@ -374,7 +487,14 @@ mod tests {
         };
         window.0.move_to(moved).expect("a move");
         assert_eq!(window.0.rect().ok(), Some(moved));
+        assert_eq!(
+            window.0.client_to_screen(Point { x: 4, y: 8 }).ok(),
+            Some(Point { x: 52, y: 68 }),
+            "a window without a frame has its client area at its corner"
+        );
         assert!(!window.0.is_visible());
+        assert!(window.0.is_window());
+        assert!(!window.0.is_minimized());
         assert!(window.0.monitor_work_area().is_ok());
     }
 
@@ -393,13 +513,19 @@ mod tests {
     #[test]
     fn a_handle_without_a_window_fails_each_call() {
         let nothing = Hwnd::from_raw(0x7FFF_0000);
+        assert!(!nothing.is_window());
         assert!(!nothing.is_visible());
+        assert!(!nothing.is_minimized());
         assert!(!nothing.is_on_this_thread());
         assert_eq!(nothing.dpi(), 0);
         assert!(nothing.rect().is_err());
+        assert!(nothing.client_to_screen(Point::default()).is_err());
         assert!(nothing.placement().is_err());
         assert!(nothing.move_to(Rect::default()).is_err());
+        assert!(nothing.show_in(Rect::default()).is_err());
+        assert!(nothing.show_at(Point::default()).is_err());
         nothing.show(Show::Hidden);
+        nothing.focus();
     }
 
     #[test]

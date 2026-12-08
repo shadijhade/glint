@@ -20,6 +20,7 @@ pub mod icon;
 pub mod jump_list;
 pub mod menu;
 pub mod message;
+pub mod popup;
 pub mod preview;
 pub mod process;
 pub mod subclass;

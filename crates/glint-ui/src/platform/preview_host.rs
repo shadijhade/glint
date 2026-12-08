@@ -27,39 +27,23 @@ use crate::t;
 use glint_model::format::now_ms;
 use glint_win::CallError;
 use glint_win::com::CallCanceller;
+use glint_win::popup::Popup;
 use glint_win::preview::{Colors, PreviewHandler, Previewer};
-use glint_win::window::{Hwnd, Rect};
+use glint_win::subclass::{self, Message, Next, Subclass};
+use glint_win::window::{Hwnd, Point, Rect, Show};
 use gpui_kit::{Bounds, Pixels, Window};
 use std::cell::{Cell, RefCell};
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, Once, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::{
-    COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
-};
-use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, FillRect, HDC};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-use windows::Win32::UI::Shell::{
-    DefSubclassProc, IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO, RemoveWindowSubclass,
-    SetWindowSubclass,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, IDC_ARROW,
-    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MA_NOACTIVATE, RegisterClassW, SW_HIDE, SWP_NOACTIVATE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_DPICHANGED,
-    WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_MOVE, WM_NCDESTROY, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW,
-    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
-};
-use windows::core::{ComObject, Owned, PCWSTR, Result as WinResult, w};
+use windows::Win32::Foundation::{RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE};
+use windows::Win32::UI::Shell::{IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO};
+use windows::Win32::UI::WindowsAndMessaging::{WM_DPICHANGED, WM_MOVE, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED};
+use windows::core::{ComObject, Result as WinResult};
 
-const CLASS: PCWSTR = w!("GlintPreviewHost");
-/// The subclass id on the GPUI window ("prev" in ASCII), so other subclasses of it don't clash.
-const SUBCLASS_ID: usize = 0x7072_6576;
 /// A handler that takes longer than this in one call is stopped, and not used again this session.
 const HUNG: Duration = Duration::from_secs(15);
 /// HTML and mail previewers run a browser engine on the file, which would load what a page or a message links to:
@@ -70,6 +54,8 @@ const DARK: Colors = Colors {
     background: 0x001C_1C1C,
     text: 0x00F2_F2F2,
 };
+/// The pane's background in the light theme.
+const LIGHT_BACKGROUND: u32 = 0x00FF_FFFF;
 
 /// What happened to a preview, sent on the channel [`show`] returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,7 +114,7 @@ pub fn show(
     path: &str,
     dark: bool,
 ) -> Result<async_channel::Receiver<Event>, PreviewError> {
-    let owner = core_bridge::hwnd_of(window).ok_or(PreviewError::NoWindow)?;
+    let owner = Hwnd::from(core_bridge::hwnd_of(window).ok_or(PreviewError::NoWindow)?);
     init();
     install_subclass(owner);
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
@@ -141,7 +127,6 @@ pub fn show(
     });
     let (reply, events) = async_channel::unbounded();
     let path = path.to_string();
-    let owner = owner.0 as isize;
     // Known to core's release hook from now on, not only once the handler has it: a rename asked for while
     // the open job waits must wait for it too.
     lock(&PENDING_PATHS).push(path.clone());
@@ -278,9 +263,8 @@ impl Logical {
     }
 
     /// The rectangle in screen coordinates, at the window's current scale (client logical px times DPI / 96).
-    fn on_screen(self, owner: HWND) -> RECT {
-        // SAFETY: GetDpiForWindow takes any handle and returns 0 for one that isn't a window.
-        let dpi = unsafe { GetDpiForWindow(owner) };
+    fn on_screen(self, owner: Hwnd) -> Rect {
+        let dpi = owner.dpi();
         let scale = if dpi == 0 {
             1.0
         } else {
@@ -290,12 +274,10 @@ impl Logical {
         let edge = |v: f32| glint_model::num::saturating_i32((v * scale).round());
         let (left, top) = (edge(self.x), edge(self.y));
         let (right, bottom) = (edge(self.x + self.width), edge(self.y + self.height));
-        let mut origin = POINT { x: left, y: top };
-        // SAFETY: `origin` is a valid POINT; a bad window handle makes the call fail and leaves it as is.
-        unsafe {
-            let _ = ClientToScreen(owner, &raw mut origin);
-        }
-        RECT {
+        let corner = Point { x: left, y: top };
+        // The pop-up of a window that is gone is never shown, wherever it goes.
+        let origin = owner.client_to_screen(corner).unwrap_or(corner);
+        Rect {
             left: origin.x,
             top: origin.y,
             right: origin.x + (right - left).max(1),
@@ -318,8 +300,8 @@ struct Shown {
     path: String,
     previewer: Previewer,
     handler: PreviewHandler,
-    popup: HWND,
-    owner: HWND,
+    popup: Popup,
+    owner: Hwnd,
     /// The size last given to the handler, in physical pixels.
     size: (i32, i32),
     reply: async_channel::Sender<Event>,
@@ -329,7 +311,7 @@ struct Host {
     wanted: Wanted,
     shown: Option<Shown>,
     /// The pop-up and the window it is owned by, while a preview has one (the placement needs no more).
-    tracked: Option<(HWND, HWND)>,
+    tracked: Option<(Hwnd, Hwnd)>,
     /// Handlers that hung or failed this session: not tried again.
     bad: Vec<Previewer>,
 }
@@ -344,7 +326,6 @@ thread_local! {
     /// Jobs that arrived while another was inside a handler call (which pumps messages).
     static QUEUE: RefCell<VecDeque<Box<dyn FnOnce()>>> = const { RefCell::new(VecDeque::new()) };
     static RUNNING: Cell<bool> = const { Cell::new(false) };
-    static SUBCLASSED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     static APPLY_QUEUED: Cell<bool> = const { Cell::new(false) };
     /// Set by [`ui_ready`] on the UI thread.
     static ON_UI_THREAD: Cell<bool> = const { Cell::new(false) };
@@ -386,7 +367,7 @@ fn serialized(job: impl FnOnce() + 'static) {
     }
 }
 
-/// Makes this thread ready to talk to handlers: COM, call cancellation, the window class, the watchdog.
+/// Makes this thread ready to talk to handlers: COM, call cancellation, the watchdog.
 fn ui_ready() {
     static WATCHDOG: Once = Once::new();
     if ON_UI_THREAD.with(|on| on.replace(true)) {
@@ -394,8 +375,6 @@ fn ui_ready() {
     }
     // GPUI has usually put the thread in an apartment already, and then it stays in that one.
     glint_win::com::sta();
-    // SAFETY: window-class setup on the thread that makes the pop-ups.
-    unsafe { register_class() };
     // Without cancelling, the watchdog could only watch a hung handler.
     if let Ok(canceller) = CallCanceller::enable() {
         WATCHDOG.call_once(|| {
@@ -471,115 +450,23 @@ impl IPreviewHandlerFrame_Impl for Frame_Impl {
     }
 }
 
-/// Registers the pop-up's window class. Registering twice fails harmlessly.
-///
-/// # Safety
-/// Must run on a thread that may create windows.
-unsafe fn register_class() {
-    // SAFETY: the class record is valid for the call; the window procedure is an `extern "system"` fn.
-    unsafe {
-        let module = GetModuleHandleW(None).unwrap_or_default();
-        let class = WNDCLASSW {
-            lpfnWndProc: Some(popup_proc),
-            hInstance: module.into(),
-            lpszClassName: CLASS,
-            hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
-            ..Default::default()
-        };
-        RegisterClassW(&raw const class);
-    }
-}
-
-/// The pop-up never takes the activation from the GPUI window, and paints the pane's color until the
-/// handler draws.
-///
-/// # Safety
-/// For Windows to call, as the window procedure of the pop-up's class.
-unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    // SAFETY: a window procedure called by the system with its own window; the GDI objects made here are
-    // released here.
-    unsafe {
-        if msg == WM_MOUSEACTIVATE {
-            return LRESULT(MA_NOACTIVATE.cast_signed() as isize);
-        }
-        if msg == WM_ERASEBKGND {
-            let mut client = RECT::default();
-            let _ = GetClientRect(hwnd, &raw mut client);
-            let brush = Owned::new(CreateSolidBrush(COLORREF(
-                u32::try_from(GetWindowLongPtrW(hwnd, GWLP_USERDATA)).unwrap_or_default(),
-            )));
-            FillRect(
-                HDC(std::ptr::with_exposed_provenance_mut(wparam.0)),
-                &raw const client,
-                *brush,
-            );
-            return LRESULT(1);
-        }
-        DefWindowProcW(hwnd, msg, wparam, lparam)
-    }
-}
-
-/// An owned, never-activated pop-up at `at` (screen coordinates), hidden until placed. `dark` is the
-/// pane's background color.
-///
-/// # Errors
-///
-/// When the pop-up window can't be created.
-fn create_popup(owner: HWND, at: RECT, dark: bool) -> Result<HWND, String> {
-    // SAFETY: plain window creation on the UI thread with the class registered by `ui_ready`.
-    unsafe {
-        register_class();
-        let module = GetModuleHandleW(None).unwrap_or_default();
-        let popup = CreateWindowExW(
-            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-            CLASS,
-            PCWSTR::null(),
-            WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-            at.left,
-            at.top,
-            (at.right - at.left).max(1),
-            (at.bottom - at.top).max(1),
-            Some(owner),
-            None,
-            Some(module.into()),
-            None,
-        )
-        .map_err(|e| e.message())?;
-        // The pane's background (COLORREF is 0x00BBGGRR).
-        SetWindowLongPtrW(popup, GWLP_USERDATA, if dark { 0x001C_1C1C } else { 0x00FF_FFFF });
-        Ok(popup)
-    }
-}
-
 /// Puts the pop-up at `at` (screen) and shows or hides it. `resize` false only moves it.
-fn place_popup(popup: HWND, at: RECT, visible: bool, resize: bool) {
-    // SAFETY: the handles are ours; a destroyed one just makes the calls fail.
-    unsafe {
-        if !visible {
-            let _ = ShowWindow(popup, SW_HIDE);
-            return;
-        }
-        let mut flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW;
-        if !resize {
-            flags |= SWP_NOSIZE;
-        }
-        let _ = SetWindowPos(
-            popup,
-            None,
-            at.left,
-            at.top,
-            at.right - at.left,
-            at.bottom - at.top,
-            flags,
-        );
+fn place_popup(popup: Hwnd, at: Rect, visible: bool, resize: bool) {
+    if !visible {
+        popup.show(Show::Hidden);
+        return;
     }
+    // The calls fail only for a pop-up that is gone, which needs no place.
+    let _ = if resize {
+        popup.show_in(at)
+    } else {
+        popup.show_at(Point { x: at.left, y: at.top })
+    };
 }
 
 /// Whether the pop-up may be on screen: something wanted it, nothing covers it, and the window is up.
-fn may_show(wanted: &Wanted, owner: HWND) -> bool {
-    // SAFETY: queries on a handle that may be gone, which they report as false.
-    let up =
-        unsafe { IsWindow(Some(owner)).as_bool() && IsWindowVisible(owner).as_bool() && !IsIconic(owner).as_bool() };
+fn may_show(wanted: &Wanted, owner: Hwnd) -> bool {
+    let up = owner.is_window() && owner.is_visible() && !owner.is_minimized();
     up && wanted.rect.is_some() && !wanted.covered
 }
 
@@ -594,7 +481,7 @@ fn follow() {
     let Some((popup, owner, rect, visible)) = target else {
         return;
     };
-    let at = rect.map_or_else(RECT::default, |r| r.on_screen(owner));
+    let at = rect.map_or_else(Rect::default, |r| r.on_screen(owner));
     place_popup(popup, at, visible, false);
 }
 
@@ -626,7 +513,7 @@ fn apply() {
         return;
     };
     let Some(rect) = wanted.rect else {
-        place_popup(popup, RECT::default(), false, false);
+        place_popup(popup, Rect::default(), false, false);
         return;
     };
     let at = rect.on_screen(owner);
@@ -643,62 +530,45 @@ fn apply() {
         // keeps its old size.
         let _ = watched(|| handler.set_rect(inside));
         HOST.with(|host| {
-            if let Some(shown) = host.borrow_mut().shown.as_mut().filter(|s| s.popup == popup) {
+            if let Some(shown) = host.borrow_mut().shown.as_mut().filter(|s| s.popup.handle() == popup) {
                 shown.size = now;
             }
         });
     }
 }
 
-/// Subclasses the GPUI window (once) so the pop-up follows it.
-fn install_subclass(owner: HWND) {
-    let first = SUBCLASSED.with(|s| s.borrow_mut().insert(owner.0 as isize));
-    if first {
-        // SAFETY: called on the thread that owns the window; the procedure is an `extern "system"` fn.
-        let ok = unsafe { SetWindowSubclass(owner, Some(subclass_proc), SUBCLASS_ID, 0) };
-        if !ok.as_bool() {
-            SUBCLASSED.with(|s| s.borrow_mut().remove(&(owner.0 as isize)));
-        }
-    }
+/// Subclasses the GPUI window so the pop-up follows it. A window that has the subclass keeps one.
+fn install_subclass(owner: Hwnd) {
+    // Without it the pop-up still follows the pane, but not the window.
+    let _ = subclass::add::<FollowOwner>(owner);
 }
 
 /// What a pop-up's owner window is subclassed with: once GPUI has handled a move, a resize or a show, the pop-up
 /// follows, and it goes when the window does.
-///
-/// # Safety
-/// For Windows to call, as the subclass procedure `install_subclass` puts on a window of this thread.
-unsafe extern "system" fn subclass_proc(
-    window: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    _id: usize,
-    _data: usize,
-) -> LRESULT {
-    // SAFETY: a subclass procedure called by the system for our window; it only forwards.
-    unsafe {
-        if msg == WM_NCDESTROY {
-            // The window is going: the pop-up (owned by it) goes with it.
-            serialized_close_now(window);
-            SUBCLASSED.with(|s| s.borrow_mut().remove(&(window.0 as isize)));
-            let _ = RemoveWindowSubclass(window, Some(subclass_proc), SUBCLASS_ID);
-            return DefSubclassProc(window, msg, wparam, lparam);
-        }
-        let result = DefSubclassProc(window, msg, wparam, lparam);
+struct FollowOwner;
+
+impl Subclass for FollowOwner {
+    fn message(_: Hwnd, message: &Message, next: Next<'_>) -> isize {
+        let answer = next.pass();
         // GPUI has handled the message; now the pop-up follows. Minimizing hides it with its owner.
         if matches!(
-            msg,
+            message.id(),
             WM_WINDOWPOSCHANGED | WM_MOVE | WM_SIZE | WM_SHOWWINDOW | WM_DPICHANGED
         ) {
             follow();
         }
-        result
+        answer
+    }
+
+    fn destroyed(window: Hwnd) {
+        // The pop-up, which the window owns, goes with it.
+        serialized_close_now(window);
     }
 }
 
 /// The owner is being destroyed: drop what we hold without calling the handler (the apartment may be
 /// going too), and destroy the pop-up.
-fn serialized_close_now(owner: HWND) {
+fn serialized_close_now(owner: Hwnd) {
     let shown = HOST.with(|host| {
         let mut host = host.borrow_mut();
         if host.shown.as_ref().is_some_and(|s| s.owner == owner) {
@@ -710,22 +580,12 @@ fn serialized_close_now(owner: HWND) {
     });
     if let Some(shown) = shown {
         *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        // SAFETY: the pop-up is ours.
-        unsafe {
-            let _ = DestroyWindow(shown.popup);
-        }
+        drop(shown.popup);
         let _ = shown.reply.try_send(Event::Released);
     }
 }
 
-fn open_job(
-    generation: u64,
-    claimant: u32,
-    owner: isize,
-    path: &str,
-    dark: bool,
-    reply: &async_channel::Sender<Event>,
-) {
+fn open_job(generation: u64, claimant: u32, owner: Hwnd, path: &str, dark: bool, reply: &async_channel::Sender<Event>) {
     let unavailable = |reason: String| {
         let _ = reply.try_send(Event::Unavailable { reason });
     };
@@ -751,14 +611,10 @@ fn open_job(
         return;
     }
     close_current(false);
-    let owner = HWND(owner as *mut _);
     match open(claimant, path, owner, dark, reply) {
         Ok(()) => {
             // A handler can take the keyboard (Office does): the list keeps it.
-            // SAFETY: focus moves to our own window on our own thread.
-            unsafe {
-                let _ = SetFocus(Some(owner));
-            }
+            owner.focus();
             apply();
             let _ = reply.try_send(Event::Ready);
         }
@@ -812,7 +668,7 @@ fn release_job(paths: &[String]) {
 fn open(
     claimant: u32,
     path: &str,
-    owner: HWND,
+    owner: Hwnd,
     dark: bool,
     reply: &async_channel::Sender<Event>,
 ) -> Result<(), Refusal> {
@@ -832,7 +688,7 @@ fn open(
     }
     let wanted = HOST.with(|host| host.borrow().wanted);
     let at = wanted.rect.map_or(
-        RECT {
+        Rect {
             left: 0,
             top: 0,
             right: 1,
@@ -841,7 +697,8 @@ fn open(
         |r| r.on_screen(owner),
     );
     let (width, height) = ((at.right - at.left).max(1), (at.bottom - at.top).max(1));
-    let popup = create_popup(owner, at, dark)?;
+    let background = if dark { DARK.background } else { LIGHT_BACKGROUND };
+    let popup = Popup::new(Some(owner), at, background).map_err(|e| e.message())?;
     let inside = Rect {
         left: 0,
         top: 0,
@@ -853,7 +710,7 @@ fn open(
         PreviewHandler::open(
             previewer,
             Path::new(path),
-            Hwnd::from(popup),
+            popup.handle(),
             inside,
             &frame,
             dark.then_some(DARK),
@@ -865,17 +722,13 @@ fn open(
     let handler = match handler {
         Ok(handler) => handler,
         Err(e) => {
-            // SAFETY: the pop-up is ours.
-            unsafe {
-                let _ = DestroyWindow(popup);
-            }
             let reason = t!("Windows' previewer couldn't show it: {reason}", reason = e.message());
             return Err(Refusal::Unavailable(reason.to_string()));
         }
     };
     HOST.with(|host| {
         let mut host = host.borrow_mut();
-        host.tracked = Some((popup, owner));
+        host.tracked = Some((popup.handle(), owner));
         host.shown = Some(Shown {
             claimant,
             path: path.to_string(),
@@ -901,19 +754,13 @@ fn close_current(released: bool) {
         return;
     };
     *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    // SAFETY: the pop-up is ours.
-    unsafe {
-        let _ = ShowWindow(shown.popup, SW_HIDE);
-    }
+    shown.popup.handle().show(Show::Hidden);
     // No borrow is held during the calls: they pump messages.
     let unloaded = watched(|| shown.handler.unload());
     if broken(&unloaded) {
         HOST.with(|host| host.borrow_mut().bad.push(shown.previewer));
     }
-    // SAFETY: the pop-up is ours.
-    unsafe {
-        let _ = DestroyWindow(shown.popup);
-    }
+    drop(shown.popup);
     if released {
         let _ = shown.reply.try_send(Event::Released);
     }
@@ -923,31 +770,7 @@ fn close_current(released: bool) {
 mod tests {
     use super::*;
     use glint_model::num::saturating_i32;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE as NOACTIVATE,
-        SWP_NOZORDER as NOZORDER, SetWindowPos as MoveWindow, TranslateMessage,
-    };
-
-    /// Runs the messages queued for this thread, as GPUI's loop would.
-    fn pump() {
-        // SAFETY: the standard message loop body, on the thread that owns the windows.
-        unsafe {
-            let mut msg = MSG::default();
-            while PeekMessageW(&raw mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                let _ = TranslateMessage(&raw const msg);
-                DispatchMessageW(&raw const msg);
-            }
-        }
-    }
-
-    fn rect_of(window: HWND) -> RECT {
-        let mut r = RECT::default();
-        // SAFETY: a live window and a valid out-pointer.
-        unsafe {
-            let _ = GetWindowRect(window, &raw mut r);
-        }
-        r
-    }
+    use glint_win::message::pump;
 
     #[test]
     fn text_files_have_a_windows_previewer() {
@@ -974,12 +797,11 @@ mod tests {
 
     #[test]
     fn logical_rectangles_become_physical_screen_rectangles() {
-        let owner = test_window(false);
-        let mut origin = POINT { x: 0, y: 0 };
-        // SAFETY: a live window and a valid out-pointer.
-        unsafe {
-            let _ = ClientToScreen(owner, &raw mut origin);
-        }
+        let window = test_window(false);
+        let owner = window.handle();
+        let origin = owner
+            .client_to_screen(Point::default())
+            .expect("the window's client area is on the screen");
         let at = Logical {
             x: 10.0,
             y: 20.0,
@@ -987,8 +809,7 @@ mod tests {
             height: 50.0,
         }
         .on_screen(owner);
-        // SAFETY: a plain query.
-        let dpi = unsafe { GetDpiForWindow(owner) }.max(96);
+        let dpi = owner.dpi().max(96);
         let scale = glint_model::num::nearest_f32(dpi) / 96.0;
         assert_eq!(at.left, origin.x + saturating_i32((10.0 * scale).round()));
         assert_eq!(at.top, origin.y + saturating_i32((20.0 * scale).round()));
@@ -996,16 +817,12 @@ mod tests {
             at.right - at.left,
             saturating_i32((110.0 * scale).round() - (10.0 * scale).round())
         );
-        // SAFETY: the window is ours.
-        unsafe {
-            let _ = DestroyWindow(owner);
-        }
     }
 
     #[test]
     fn the_subclass_moves_a_tracked_popup_with_its_owner() {
-        let owner = test_window(true);
-        let (left, top) = off_screen();
+        let window = test_window(true);
+        let owner = window.handle();
         install_subclass(owner);
         let pane = Logical {
             x: 25.0,
@@ -1013,7 +830,8 @@ mod tests {
             width: 160.0,
             height: 90.0,
         };
-        let popup = create_popup(owner, pane.on_screen(owner), true).expect("a pop-up window");
+        let popup = Popup::new(Some(owner), pane.on_screen(owner), DARK.background).expect("a pop-up window");
+        let handle = popup.handle();
         HOST.with(|host| {
             let mut host = host.borrow_mut();
             host.wanted = Wanted {
@@ -1021,29 +839,22 @@ mod tests {
                 rect: Some(pane),
                 covered: false,
             };
-            host.tracked = Some((popup, owner));
+            host.tracked = Some((handle, owner));
         });
         follow();
-        // SAFETY: a live window of this thread.
-        let visible = unsafe { IsWindowVisible(popup).as_bool() };
-        assert!(visible, "the pop-up shows over its pane");
-        let first = rect_of(popup);
+        assert!(handle.is_visible(), "the pop-up shows over its pane");
+        let first = handle.rect().expect("the pop-up's rectangle");
         assert_eq!(first, pane.on_screen(owner), "it starts over the pane");
 
-        // SAFETY: windows of this thread.
-        unsafe {
-            let _ = MoveWindow(
-                owner,
-                None,
-                left + 420,
-                top + 310,
-                0,
-                0,
-                NOACTIVATE | NOZORDER | SWP_NOSIZE,
-            );
-        }
+        let (left, top) = off_screen();
+        owner
+            .show_at(Point {
+                x: left + 420,
+                y: top + 310,
+            })
+            .expect("the owner moves");
         pump();
-        let moved = rect_of(popup);
+        let moved = handle.rect().expect("the pop-up's rectangle");
         assert_eq!(
             moved,
             pane.on_screen(owner),
@@ -1059,29 +870,17 @@ mod tests {
         // A cover hides it, revealing shows it again.
         HOST.with(|host| host.borrow_mut().wanted.covered = true);
         follow();
-        // SAFETY: a live window of this thread.
-        assert!(!unsafe { IsWindowVisible(popup).as_bool() }, "a cover hides it");
+        assert!(!handle.is_visible(), "a cover hides it");
         HOST.with(|host| host.borrow_mut().wanted.covered = false);
         follow();
-        // SAFETY: a live window of this thread.
-        assert!(unsafe { IsWindowVisible(popup).as_bool() }, "revealing shows it again");
+        assert!(handle.is_visible(), "revealing shows it again");
 
         // A hidden owner (as when minimized) hides the pop-up.
-        // SAFETY: a live window of this thread.
-        unsafe {
-            let _ = ShowWindow(owner, SW_HIDE);
-        }
+        owner.show(Show::Hidden);
         pump();
-        // SAFETY: a live window of this thread.
-        let visible = unsafe { IsWindowVisible(popup).as_bool() };
-        assert!(!visible, "a hidden owner hides the pop-up");
+        assert!(!handle.is_visible(), "a hidden owner hides the pop-up");
 
         HOST.with(|host| host.borrow_mut().tracked = None);
-        // SAFETY: the windows are ours.
-        unsafe {
-            let _ = DestroyWindow(popup);
-            let _ = DestroyWindow(owner);
-        }
     }
 
     /// A point to the right of and below every monitor, where a window shows nothing on the screen.
@@ -1092,43 +891,22 @@ mod tests {
         (right.saturating_add(4000), bottom.saturating_add(4000))
     }
 
-    /// A pop-up owner at [`off_screen`], shown only when `shown` is true.
-    fn test_window(shown: bool) -> HWND {
-        let (left, top) = off_screen();
+    /// A pop-up's owner at [`off_screen`], shown only when `shown` is true. It is itself a pop-up, which has no
+    /// taskbar button and leaves the user's windows alone.
+    fn test_window(shown: bool) -> Popup {
         glint_win::com::sta();
-        // SAFETY: plain window creation on this test's thread, which pumps its own messages.
-        unsafe {
-            let module = GetModuleHandleW(None).unwrap_or_default();
-            let class = w!("GlintPreviewHostTestOwner");
-            let wc = WNDCLASSW {
-                lpfnWndProc: Some(popup_proc),
-                hInstance: module.into(),
-                lpszClassName: class,
-                ..Default::default()
-            };
-            RegisterClassW(&raw const wc);
-            register_class();
-            // A tool window that never takes the focus has no taskbar button and leaves the user's windows alone.
-            let owner = CreateWindowExW(
-                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                class,
-                w!("owner"),
-                WS_POPUP,
-                left,
-                top,
-                800,
-                600,
-                None,
-                None,
-                Some(module.into()),
-                None,
-            )
-            .expect("a test window");
-            if shown {
-                let _ = ShowWindow(owner, SW_SHOWNOACTIVATE);
-            }
-            owner
+        let (left, top) = off_screen();
+        let at = Rect {
+            left,
+            top,
+            right: left + 800,
+            bottom: top + 600,
+        };
+        let owner = Popup::new(None, at, LIGHT_BACKGROUND).expect("a test window");
+        if shown {
+            owner.handle().show_in(at).expect("the test window shows");
         }
+        owner
     }
 
     #[test]
