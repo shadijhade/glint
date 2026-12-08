@@ -52,36 +52,7 @@ fn chosen(asked: Option<&str>, os: impl FnOnce() -> Vec<String>) -> Language {
 /// Windows' display languages in order of preference ("zh-CN", "en-US"). Empty if Windows doesn't answer.
 /// One Win32 call: start-up only.
 fn os_languages() -> Vec<String> {
-    use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
-    use windows::core::PWSTR;
-    let mut count = 0u32;
-    let mut len = 0u32;
-    // SAFETY: the first call only asks how many UTF-16 units the list needs (`len`); null is allowed for that.
-    if unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &raw mut count, None, &raw mut len) }.is_err()
-        || len == 0
-    {
-        return Vec::new();
-    }
-    let mut buffer = vec![0u16; len as usize];
-    // SAFETY: `buffer` has the `len` units Windows just said it needs, and outlives the call.
-    if unsafe {
-        GetUserPreferredUILanguages(
-            MUI_LANGUAGE_NAME,
-            &raw mut count,
-            Some(PWSTR(buffer.as_mut_ptr())),
-            &raw mut len,
-        )
-    }
-    .is_err()
-    {
-        return Vec::new();
-    }
-    // A double-null-terminated list of null-terminated names.
-    buffer
-        .split(|&unit| unit == 0)
-        .take_while(|name| !name.is_empty())
-        .map(String::from_utf16_lossy)
-        .collect()
+    glint_win::process::user_languages().unwrap_or_default()
 }
 
 /// The language in use.
