@@ -22,8 +22,9 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 memchr = "2"
 rayon = "1"
-num-traits.workspace = true
 thiserror.workspace = true
+# The search syntax, read once for the service and the app (query.rs re-exports it).
+glint-query = { path = "../glint-query" }
 # Checking a newer service against the update key and this one's version before it replaces it (update.rs).
 base64 = "0.22"
 minisign-verify = "0.3"

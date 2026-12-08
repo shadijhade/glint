@@ -1,0 +1,15 @@
+[package]
+name = "glint-query"
+description = "Glint's search syntax: terms, filters, marks and the values they take. No Windows code, no I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+num-traits.workspace = true
+thiserror.workspace = true

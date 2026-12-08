@@ -1,0 +1,261 @@
+//! The marks filter: `label:`, `tag:`, `comment:` and `has:`, and the same after `!`.
+
+use crate::filters::Filters;
+use crate::parse::QueryError;
+use crate::terms::fold;
+use crate::typos::{MAX_NEAR, edits};
+
+/// What `has:` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Has {
+    Label,
+    Tag,
+    Comment,
+    Mark,
+}
+
+/// One side of a marks filter: every term of it must hold.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MarkTerms {
+    /// `label:`: groups of names, any one of which will do.
+    pub labels: Vec<Vec<String>>,
+    /// `tag:`: groups the same way; a label answers too.
+    pub tags: Vec<Vec<String>>,
+    /// `comment:`: words or phrases, every one in the comment.
+    pub words: Vec<String>,
+    pub has: Vec<Has>,
+}
+
+impl MarkTerms {
+    fn is_empty(&self) -> bool {
+        self.labels.is_empty() && self.tags.is_empty() && self.words.is_empty() && self.has.is_empty()
+    }
+}
+
+/// `label:`, `tag:`, `comment:` and `has:` (`yes`), and the same after `!` (`no`). Every name, word and phrase is
+/// kept folded, so `accepts` folds only the item's side.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MarksFilter {
+    pub yes: MarkTerms,
+    pub no: MarkTerms,
+}
+
+impl MarksFilter {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.yes.is_empty() && self.no.is_empty()
+    }
+
+    /// Whether an item with these marks is wanted: `label` and `comment` are "" for none, `tags` one a line.
+    pub fn accepts(&self, label: &str, tags: &str, comment: &str) -> bool {
+        if self.is_empty() {
+            return true;
+        }
+        let (yes, no) = (&self.yes, &self.no);
+        let raw_label = label.trim();
+        let has_label = !raw_label.is_empty();
+        let has_tag = tags.lines().any(|t| !t.trim().is_empty());
+        let has_comment = !comment.is_empty();
+        let has = |h: &Has| match h {
+            Has::Label => has_label,
+            Has::Tag => has_tag,
+            Has::Comment => has_comment,
+            Has::Mark => has_label || has_tag || has_comment,
+        };
+        if !yes.has.iter().all(has) || no.has.iter().any(has) {
+            return false;
+        }
+        let need_label = !yes.labels.is_empty() || !no.labels.is_empty() || !yes.tags.is_empty() || !no.tags.is_empty();
+        let folded_label = if need_label && has_label {
+            fold(raw_label)
+        } else {
+            String::new()
+        };
+        let label_in = |group: &Vec<String>| !folded_label.is_empty() && group.contains(&folded_label);
+        if !yes.labels.iter().all(label_in) || no.labels.iter().any(label_in) {
+            return false;
+        }
+        if !yes.tags.is_empty() || !no.tags.is_empty() {
+            let folded_tags: Vec<String> = tags
+                .lines()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(fold)
+                .collect();
+            let tag_in = |group: &Vec<String>| label_in(group) || folded_tags.iter().any(|t| group.contains(t));
+            if !yes.tags.iter().all(tag_in) || no.tags.iter().any(tag_in) {
+                return false;
+            }
+        }
+        if !yes.words.is_empty() || !no.words.is_empty() {
+            let folded_comment = if has_comment { fold(comment) } else { String::new() };
+            let word = |w: &String| folded_comment.contains(w.as_str());
+            if !yes.words.iter().all(word) || no.words.iter().any(word) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// This filter with the names nothing has replaced by the nearest that something has; None when none is.
+    #[must_use]
+    pub fn nearest(&self, labels: &[&str], tags: &[&str]) -> Option<MarksFilter> {
+        let labels: Vec<String> = labels.iter().map(|l| fold(l)).collect();
+        // A tag: also answers to a label.
+        let tags: Vec<String> = tags.iter().map(|t| fold(t)).chain(labels.iter().cloned()).collect();
+        let mut out = self.clone();
+        let a = near_groups(&mut out.yes.labels, &labels);
+        let b = near_groups(&mut out.yes.tags, &tags);
+        (a || b).then_some(out)
+    }
+}
+
+/// Replaces each group none of whose names is known by the known names nearest to its names; whether any changed.
+fn near_groups(groups: &mut [Vec<String>], known: &[String]) -> bool {
+    let mut changed = false;
+    for group in groups {
+        if group.iter().any(|n| known.contains(n)) {
+            continue;
+        }
+        let mut next: Vec<String> = Vec::new();
+        for name in group.iter() {
+            let near = nearest_names(name, known);
+            if near.is_empty() {
+                next.push(name.clone());
+            } else {
+                changed = true;
+                next.extend(near);
+            }
+        }
+        next.dedup();
+        *group = next;
+    }
+    changed
+}
+
+/// The known names within the allowance of `name`, those at the smallest distance only.
+fn nearest_names(name: &str, known: &[String]) -> Vec<String> {
+    let a: Vec<char> = name.chars().collect();
+    let allowed = usize::from(edits(a.len()));
+    let mut best = usize::MAX;
+    let mut found: Vec<String> = Vec::new();
+    for k in known {
+        let b: Vec<char> = k.chars().collect();
+        if allowed == 0 || a.len().abs_diff(b.len()) > allowed || a.len() > MAX_NEAR || b.len() > MAX_NEAR {
+            continue;
+        }
+        let Some(d) = name_distance(&a, &b).filter(|&d| d <= allowed) else {
+            continue;
+        };
+        if d < best {
+            best = d;
+            found.clear();
+        }
+        if d == best && !found.contains(k) {
+            found.push(k.clone());
+        }
+    }
+    found
+}
+
+/// The fewest of inserting a letter, dropping one, changing one or swapping two neighbours that turn `a` into
+/// `b`; None when their first letters differ (unless the first two are swapped).
+fn name_distance(a: &[char], b: &[char]) -> Option<usize> {
+    let (a0, a1, b0, b1) = (a.first(), a.get(1), b.first(), b.get(1));
+    if a0 != b0 && !(a0 == b1 && a1 == b0 && a0.is_some()) {
+        return None;
+    }
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = best;
+        }
+    }
+    Some(d[a.len()][b.len()])
+}
+
+/// The keys of the marks filter (each also after `!`).
+pub(crate) const MARK_KEYS: &[&str] = &["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
+
+/// Adds one `label:`, `tag:`, `comment:` or `has:` term (`not`: after a `!`) to the marks filter.
+///
+/// # Errors
+///
+/// The `QueryError` for a term that is empty or doesn't read right, as `parse` gives it.
+pub(crate) fn add_mark_filter(
+    filters: &mut Filters,
+    mark_key: &str,
+    not: bool,
+    value: &str,
+    term: &str,
+) -> Result<(), QueryError> {
+    let side = if not {
+        &mut filters.marks.no
+    } else {
+        &mut filters.marks.yes
+    };
+    match mark_key {
+        "label" | "lbl" => {
+            let any: Vec<String> = value
+                .split(';')
+                .map(|l| fold(l.trim().trim_matches('"').trim()))
+                .filter(|l| !l.is_empty())
+                .collect();
+            if any.is_empty() {
+                return Err(QueryError::NoLabel);
+            }
+            side.labels.push(any);
+        }
+        "tag" | "tags" => {
+            let any: Vec<String> = value
+                .split([';', ','])
+                .map(|t| fold(t.trim().trim_matches('"')))
+                .filter(|t| !t.is_empty())
+                .collect();
+            if any.is_empty() {
+                return Err(QueryError::NoTag);
+            }
+            if !not {
+                filters.tags.push(
+                    value
+                        .split([';', ','])
+                        .map(|t| t.trim().trim_matches('"').to_string())
+                        .filter(|t| !t.is_empty())
+                        .collect(),
+                );
+            }
+            let side = if not {
+                &mut filters.marks.no
+            } else {
+                &mut filters.marks.yes
+            };
+            side.tags.push(any);
+        }
+        "comment" | "cmt" => {
+            let word = fold(value.trim());
+            if word.is_empty() {
+                return Err(QueryError::NoComment);
+            }
+            side.words.push(word);
+        }
+        _ => side.has.push(match fold(value.trim()).as_str() {
+            "label" => Has::Label,
+            "tag" | "tags" => Has::Tag,
+            "comment" => Has::Comment,
+            "mark" | "marks" => Has::Mark,
+            _ => return Err(QueryError::Has(term.to_string())),
+        }),
+    }
+    Ok(())
+}

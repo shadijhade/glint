@@ -1,0 +1,288 @@
+use crate::values::{range, seconds, whole};
+use crate::*;
+
+#[test]
+fn reads_filters_and_applies_them() {
+    let (names, f) = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
+    assert_eq!(names, ["report"]);
+    assert_eq!(f.exts, ["pdf", "docx"]);
+    assert_eq!(
+        (f.min_size, f.max_size, f.newer_than),
+        (Some((10 << 20) + 1), None, Some(7 * 86_400))
+    );
+    assert!(f.accepts(b"Q3.PDF", None, false, 11 << 20, 3600));
+    assert!(
+        !f.accepts(b"Q3.pdf", None, false, 10 << 20, 3600),
+        "not bigger than 10 MB"
+    );
+    assert!(!f.accepts(b"Q3.pdf", None, false, 11 << 20, 8 * 86_400), "too old");
+    assert!(!f.accepts(b"Q3.pdf", None, true, 11 << 20, 3600), "a size means files");
+    assert!(!f.accepts(b"Q3.pdfx", None, false, 11 << 20, 3600));
+    let (names, f) = parse("folder: dm:>1y size:<=1.5gb").unwrap();
+    assert_eq!(names, Vec::<String>::new());
+    assert_eq!(
+        (f.kind, f.older_than, f.max_size),
+        (Some(Kind::Folders), Some(365 * 86_400), Some(3 << 29))
+    );
+    // A size makes it files only, so folder: and size: together match nothing.
+    assert!(!f.accepts(b"old", None, true, 0, 400 * 86_400));
+    assert_eq!(parse("C:x \"a:b\"").unwrap().0, ["C:x", "a:b"], "not filters: names");
+    assert!(parse("size:big").is_err() && parse("dm:7").is_err() && parse("size:").is_err());
+    assert_eq!(
+        parse("ext: file:").unwrap().1,
+        Filters {
+            kind: Some(Kind::Files),
+            ..Default::default()
+        }
+    );
+}
+
+#[test]
+fn reads_what_photos_videos_and_songs_say() {
+    let props = |query: &str| parse(query).unwrap().1.props;
+    let range = |min, max| Range { min, max };
+    assert_eq!(
+        props("width:>1920 height:<=1080"),
+        [
+            Prop::Width(range(Some(1921), None)),
+            Prop::Height(range(None, Some(1080)))
+        ]
+    );
+    assert_eq!(props("width:4000"), [Prop::Width(range(Some(4000), Some(4000)))]);
+    assert_eq!(
+        props("duration:>5m duration:<=1:30 duration:<1.5h duration:90"),
+        [
+            Prop::Duration(range(Some(301), None)),
+            Prop::Duration(range(None, Some(90))),
+            Prop::Duration(range(None, Some(5399))),
+            Prop::Duration(range(Some(90), Some(90))),
+        ]
+    );
+    let days = |from, to| Prop::Taken(Taken::Days { from, to });
+    assert_eq!(props("taken:2024"), [days(Some((2024, 1, 1)), Some((2025, 1, 1)))]);
+    assert_eq!(props("taken:2024-12"), [days(Some((2024, 12, 1)), Some((2025, 1, 1)))]);
+    assert_eq!(
+        props("taken:2024-02-29"),
+        [days(Some((2024, 2, 29)), Some((2024, 3, 1)))],
+        "a leap day"
+    );
+    assert_eq!(
+        props("taken:2023-12-31"),
+        [days(Some((2023, 12, 31)), Some((2024, 1, 1)))]
+    );
+    assert_eq!(
+        props("taken:>2023-06 taken:<=2024"),
+        [days(Some((2023, 7, 1)), None), days(None, Some((2025, 1, 1)))]
+    );
+    assert_eq!(
+        props("taken:>=2024-06-15 taken:<2020"),
+        [days(Some((2024, 6, 15)), None), days(None, Some((2020, 1, 1)))]
+    );
+    assert_eq!(
+        props("taken:7d taken:>1y"),
+        [
+            Prop::Taken(Taken::Within(7 * 86_400)),
+            Prop::Taken(Taken::Before(365 * 86_400))
+        ]
+    );
+    assert_eq!(
+        props(r#"Camera:"EOS R5" artist:Beatles album:"#),
+        [
+            Prop::Camera("eos r5".into()),
+            Prop::Artist("beatles".into()),
+            Prop::Album(String::new())
+        ]
+    );
+    for bad in [
+        "width:wide",
+        "width:<0",
+        "height:>",
+        "duration:5x",
+        "duration:1:300",
+        "taken:2023-02-29",
+        "taken:2024-13",
+        "taken:24",
+        "taken:yesterday",
+    ] {
+        assert!(parse(bad).is_err(), "{bad}");
+    }
+    let (names, filters) = parse("holiday width:>1000 ext:jpg").unwrap();
+    assert_eq!(
+        (names, filters.exts.clone(), filters.files_only()),
+        (vec!["holiday".to_string()], vec!["jpg".to_string()], true)
+    );
+    assert_eq!(
+        without_props(r#"holiday "q3 final" width:>1000 ext:jpg Taken:2024 "camera:eos r5""#),
+        r#"holiday "q3 final" ext:jpg"#
+    );
+    assert_eq!(without_props("artist:x"), "");
+}
+
+const MARKS_FIXTURE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../tests/fixtures/marks-filter.txt"
+));
+
+fn marks(query: &str) -> MarksFilter {
+    let (names, filters) = parse(query).unwrap();
+    assert!(names.is_empty(), "{query}");
+    filters.marks
+}
+
+#[test]
+fn the_marks_fixture_cases_all_hold() {
+    let mut ran = 0;
+    for (n, line) in MARKS_FIXTURE.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let f: Vec<&str> = line.split('|').map(str::trim).collect();
+        assert_eq!(f.len(), 5, "line {}", n + 1);
+        let (names, filters) = parse(f[0]).unwrap_or_else(|e| panic!("line {}: {e}", n + 1));
+        assert!(names.is_empty(), "line {}", n + 1);
+        let (tags, comment) = (f[2].replace(',', "\n"), f[3].replace("\\n", "\n"));
+        assert_eq!(
+            filters.marks.accepts(f[1], &tags, &comment),
+            f[4] == "yes",
+            "line {}: {line}",
+            n + 1
+        );
+        ran += 1;
+    }
+    assert!(ran >= 60, "only {ran} cases ran");
+}
+
+#[test]
+fn parse_reads_marks_keys_and_leaves_other_bangs_alone() {
+    let (names, filters) = parse("!ext:pdf").unwrap();
+    assert_eq!(names, vec!["!ext:pdf".to_string()]);
+    assert!(filters.is_empty());
+    assert_eq!(marks("LABEL:Red"), marks("label:red"));
+    assert_eq!(marks("LABEL:Red").yes.labels, vec![vec!["red".to_string()]]);
+    for bad in ["label:", "!comment:", "has:size"] {
+        let e = parse(bad).unwrap_err().to_string();
+        assert!(e.contains(bad.trim_start_matches('!')), "{e}");
+    }
+    assert_eq!(parse("tag:work").unwrap().1.tags, vec![vec!["work".to_string()]]);
+    assert_eq!(parse("!tag:work").unwrap().1.tags, Vec::<Vec<String>>::new());
+    assert!(!parse("has:comment").unwrap().1.is_empty());
+}
+
+#[test]
+fn without_marks_keeps_the_rest_in_order() {
+    assert_eq!(
+        without_marks("report label:red !tag:old \"my file\" has:comment ext:pdf"),
+        "report \"my file\" ext:pdf"
+    );
+    assert_eq!(without_marks("a \"b c\" ext:pdf"), "a \"b c\" ext:pdf");
+}
+
+#[test]
+fn nearest_swaps_typos_for_the_names_that_exist() {
+    let (labels, tags) = (["Important", "Pending"], ["work", "workshop", "netplan"]);
+    let near = |q: &str| marks(q).nearest(&labels, &tags);
+    assert_eq!(near("tag:wrok").unwrap().yes.tags, vec![vec!["work".to_string()]]);
+    assert_eq!(near("tag:netpaln").unwrap().yes.tags, vec![vec!["netplan".to_string()]]);
+    assert_eq!(
+        near("label:importnat").unwrap().yes.labels,
+        vec![vec!["important".to_string()]]
+    );
+    assert_eq!(
+        near("tag:importnat").unwrap().yes.tags,
+        vec![vec!["important".to_string()]]
+    );
+    for q in ["tag:work", "tag:abc", "tag:xyzw", "!tag:wrok", "tag:wrok;netplan"] {
+        assert_eq!(near(q), None, "{q}");
+    }
+}
+
+#[test]
+fn an_empty_marks_filter_accepts_anything_and_odd_text_does_not_panic() {
+    let none = MarksFilter::default();
+    assert!(none.accepts("", "", ""));
+    assert!(none.accepts("Red", "a\nb", "x"));
+    let f = marks("label:red tag:work comment:x has:mark !tag:\u{0645}\u{0647}\u{0645}");
+    assert!(!f.accepts("", "", ""));
+    assert!(!f.accepts(
+        "\u{0645}\u{0647}\u{0645}",
+        "\u{0645}\u{0647}\u{0645}",
+        &"x".repeat(4096)
+    ));
+    assert!(marks("comment:x").accepts("", "", &"x".repeat(4096)));
+}
+
+/// `5`, or `-` for none.
+fn end(text: &str) -> Option<u64> {
+    (text != "-").then(|| u64::from(text.parse::<u32>().unwrap()))
+}
+
+#[test]
+fn the_filter_syntax_fixture_is_answered_as_the_app_answers_it() {
+    let text = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/filter-syntax.txt"
+    ));
+    let mut ran = 0;
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let f: Vec<&str> = line.split('|').map(str::trim).collect();
+        let at = format!("line {}: {line}", n + 1);
+        match f[0] {
+            "terms" => {
+                assert_eq!(f.len(), 3, "{at}");
+                let want: Vec<&str> = if f[2].is_empty() {
+                    vec![]
+                } else {
+                    f[2].split(" ; ").collect()
+                };
+                assert_eq!(terms(f[1]), want, "{at}");
+            }
+            "range" => {
+                assert_eq!(f.len(), 4, "{at}");
+                let got = match f[1] {
+                    "whole" => range(f[2], whole),
+                    "seconds" => range(f[2], seconds),
+                    other => panic!("{at}: number {other}"),
+                };
+                let got = got.map_or("none".to_string(), |r| {
+                    let show = |n: Option<u64>| n.map_or("-".to_string(), |n| n.to_string());
+                    format!("{}..{}", show(r.min), show(r.max))
+                });
+                assert_eq!(got, f[3], "{at}");
+            }
+            "holds" => {
+                assert_eq!(f.len(), 5, "{at}");
+                let r = Range {
+                    min: end(f[1]),
+                    max: end(f[2]),
+                };
+                assert_eq!(r.holds(end(f[3]).unwrap()), f[4] == "yes", "{at}");
+            }
+            other => panic!("{at}: case {other}"),
+        }
+        ran += 1;
+    }
+    assert!(ran >= 75, "only {ran} cases ran");
+}
+
+#[test]
+fn path_terms_are_cleaned_and_a_path_filter_is_kept() {
+    assert!(
+        is_path_term(r"src\lib") && is_path_term("src/lib") && is_path_term("PATH:docs") && !is_path_term("report.pdf")
+    );
+    assert_eq!(clean_term("path:C://Users//me/"), r"C:\Users\me");
+    assert_eq!(clean_term(r"\\?\C:\"), r"C:\", "a root keeps its backslash");
+    assert_eq!(clean_term("report"), "report", "names are left alone");
+    assert_eq!(parse("path:src main").unwrap().0, ["path:src", "main"]);
+    assert!(parse("path:").is_err());
+}
+
+#[test]
+fn splits_terms_with_quotes() {
+    assert_eq!(terms(r#"  report "q3 final"  pdf "#), ["report", "q3 final", "pdf"]);
+    assert_eq!(terms("   "), Vec::<String>::new());
+}

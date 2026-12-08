@@ -2680,6 +2680,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-query"
+version = "0.21.0"
+dependencies = [
+ "num-traits",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "glint-ui"
 version = "0.21.0"
 dependencies = [
@@ -7585,9 +7593,9 @@ name = "shadui-index"
 version = "0.21.0"
 dependencies = [
  "base64 0.22.1",
+ "glint-query",
  "memchr",
  "minisign-verify",
- "num-traits",
  "rayon",
  "semver",
  "serde",

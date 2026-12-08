@@ -1,0 +1,28 @@
+//! Glint's search syntax, read once for every part that takes a query: the instant search service, the
+//! window's filter and the engine's fd search.
+//!
+//! A query is name terms (`terms`) and filters (`parse`): `ext:`, `size:`, `dm:`, `file:`, `folder:`,
+//! `path:`, the properties of photos, videos and songs, and the marks (`label:`, `tag:`, `comment:`,
+//! `has:`). Matching names against terms is not here, because it depends on how each side stores names.
+//!
+//! Nothing here reads a file or calls Windows.
+
+// A test panics when it fails. clippy.toml's check-private-items also makes missing_panics_doc ask every test
+// function for a section saying so.
+#![cfg_attr(test, allow(clippy::missing_panics_doc))]
+
+mod filters;
+mod marks;
+pub mod num;
+mod parse;
+mod terms;
+#[cfg(test)]
+mod tests;
+mod typos;
+mod values;
+
+pub use filters::{Day, Filters, Kind, Prop, Range, Taken};
+pub use marks::{Has, MarkTerms, MarksFilter};
+pub use parse::{QueryError, parse, without_marks, without_props};
+pub use terms::{clean_term, fold, is_path_term, split_drive_term, terms};
+pub use typos::{MAX_NEAR, edits};
