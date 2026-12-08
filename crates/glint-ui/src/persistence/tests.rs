@@ -687,6 +687,16 @@ fn with_session() -> AppState {
     state
 }
 
+/// Ends a secondary window's run: the watch on the file goes first, on this thread, so removing the folder
+/// afterwards can't wake the window's task from the watching thread.
+fn end_secondary_run(cx: &mut gpui_kit::TestAppContext, dir: &Path) {
+    cx.update(|cx| {
+        cx.remove_global::<Persistence>();
+    });
+    cx.run_until_parked();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[gpui_kit::test]
 fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
@@ -711,7 +721,7 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
     });
     std::thread::sleep(std::time::Duration::from_millis(700));
     assert_eq!(contents(&dir), before, "not the file, and not a temp file beside it");
-    let _ = std::fs::remove_dir_all(&dir);
+    end_secondary_run(cx, &dir);
 }
 
 #[gpui_kit::test]
@@ -729,7 +739,7 @@ fn a_secondary_window_leaves_a_file_that_is_not_a_saved_state_where_it_is(cx: &m
         save_now(cx);
     });
     assert_eq!(contents(&dir), vec![(STATE_FILE.to_string(), b"garbage".to_vec())]);
-    let _ = std::fs::remove_dir_all(&dir);
+    end_secondary_run(cx, &dir);
 }
 
 #[test]
@@ -781,7 +791,7 @@ fn a_secondary_window_takes_the_main_windows_new_state(cx: &mut gpui_kit::TestAp
         assert!(app(cx).is_some_and(|a| a.session.is_none() && a.last_folder.is_none()));
     });
     assert!(heard.get() > 0, "observers of the saved state hear it");
-    let _ = std::fs::remove_dir_all(&dir);
+    end_secondary_run(cx, &dir);
 }
 
 #[gpui_kit::test]
@@ -813,7 +823,7 @@ fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert!(followed, "the window followed the file to the light theme");
-    let _ = std::fs::remove_dir_all(&dir);
+    end_secondary_run(cx, &dir);
 }
 
 /// Starts the app on `path`, runs `f`, saves, and ends it (a run of Glint).
