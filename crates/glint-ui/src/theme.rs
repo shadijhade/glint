@@ -559,12 +559,18 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
         use windows::Foundation::TypedEventHandler;
         use windows::UI::ViewManagement::UISettings;
         glint_core::com::mta();
-        let Ok(settings) = UISettings::new() else { return };
+        let settings = match UISettings::new() {
+            Ok(settings) => settings,
+            Err(e) => {
+                glint_core::crash::note(format_args!("can't read Windows' accent color: {e}"));
+                return;
+            }
+        };
         if let Ok(accent) = read_accent_from(&settings) {
             let _ = changed.try_send(accent);
         }
-        let _ = settings.ColorValuesChanged(&TypedEventHandler::<UISettings, windows::core::IInspectable>::new(
-            move |sender, _| {
+        let registered = settings.ColorValuesChanged(
+            &TypedEventHandler::<UISettings, windows::core::IInspectable>::new(move |sender, _| {
                 let accent = sender.as_ref().map_or_else(read_windows_accent, |s| {
                     read_accent_from(s).or_else(|_| read_windows_accent())
                 });
@@ -572,8 +578,11 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
                     let _ = changed.try_send(accent);
                 }
                 Ok(())
-            },
-        ));
+            }),
+        );
+        if let Err(e) = registered {
+            glint_core::crash::note(format_args!("won't follow changes of Windows' accent color: {e}"));
+        }
         // Keep `settings` alive for the lifetime of the process so WinRT delivers change events.
         std::mem::forget(settings);
     });

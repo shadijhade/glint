@@ -366,8 +366,10 @@ impl Saver {
     /// background thread: it blocks.
     pub fn flush(&self, state: AppState) {
         let (done, wait) = mpsc::channel();
-        if self.to_worker.send(Message::Flush(Box::new(state), done)).is_ok() {
-            let _ = wait.recv_timeout(FLUSH_TIMEOUT);
+        if self.to_worker.send(Message::Flush(Box::new(state), done)).is_ok()
+            && wait.recv_timeout(FLUSH_TIMEOUT).is_err()
+        {
+            glint_core::crash::note(format_args!("the state wasn't written before quitting"));
         }
     }
 }
