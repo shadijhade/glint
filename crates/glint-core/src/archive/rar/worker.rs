@@ -2,7 +2,7 @@
 //! input, answers it in frames on its standard output and exits, before anything of the app starts (main.rs).
 //!
 //! UnRAR is C++, so a crash in it can't be caught: here it ends the worker, and Glint reports that archive as damaged.
-//! Before it reads an archive, the worker gives up the right to change the person's files ([`restrict`]). Its job ends
+//! Before it reads an archive, the worker gives up the right to change the person's files ([`lower_integrity`]). Its job ends
 //! it with Glint, lets it start no other program and caps its memory ([`MEMORY`]).
 //!
 //! Glint doesn't trust what the worker says either. Each frame has a size limit, and anything unexpected ends the read
@@ -11,7 +11,7 @@
 use super::super::Failure;
 use super::unrar;
 use crate::proc::Job;
-use glint_model::num::size_u32;
+use glint_win::security::lower_integrity;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{self, BufReader, Read, Write};
@@ -293,7 +293,7 @@ pub(crate) fn worker() -> Option<i32> {
 }
 
 fn run() -> i32 {
-    if restrict().is_err() {
+    if lower_integrity().is_err() {
         return 3;
     }
     let mut asked = Vec::new();
@@ -308,49 +308,6 @@ fn run() -> i32 {
     match unrar::answer(&ask, &mut out) {
         Ok(()) => 0,
         Err(_) => 1,
-    }
-}
-
-/// Lowers this process to low integrity. Windows still lets it read what the person's programs can, but lets it write
-/// only where low-integrity programs may: not the person's files, their registry or their other programs. It can't be
-/// raised again.
-///
-/// # Errors
-///
-/// When the process's token can't be opened or lowered to low integrity.
-fn restrict() -> windows::core::Result<()> {
-    use windows::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows::Win32::Security::{
-        PSID, SECURITY_MANDATORY_LABEL_AUTHORITY, SID, SID_AND_ATTRIBUTES, SetTokenInformation, TOKEN_ADJUST_DEFAULT,
-        TOKEN_MANDATORY_LABEL, TokenIntegrityLevel,
-    };
-    use windows::Win32::System::SystemServices::{SE_GROUP_INTEGRITY, SECURITY_MANDATORY_LOW_RID, SID_REVISION};
-    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-    let mut low = SID {
-        Revision: SID_REVISION.to_le_bytes()[0],
-        SubAuthorityCount: 1,
-        IdentifierAuthority: SECURITY_MANDATORY_LABEL_AUTHORITY,
-        SubAuthority: [SECURITY_MANDATORY_LOW_RID as u32],
-    };
-    let label = TOKEN_MANDATORY_LABEL {
-        Label: SID_AND_ATTRIBUTES {
-            Sid: PSID((&raw mut low).cast()),
-            Attributes: SE_GROUP_INTEGRITY as u32,
-        },
-    };
-    let mut token = HANDLE::default();
-    // SAFETY: `token` outlives the call that fills it in, and is closed once, below. `label` and the SID it points to
-    // (whole, with its one sub-authority) outlive the call that reads them.
-    unsafe {
-        OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_DEFAULT, &raw mut token)?;
-        let lowered = SetTokenInformation(
-            token,
-            TokenIntegrityLevel,
-            (&raw const label).cast(),
-            size_u32::<TOKEN_MANDATORY_LABEL>() + size_u32::<SID>(),
-        );
-        let _ = CloseHandle(token);
-        lowered
     }
 }
 
@@ -393,7 +350,7 @@ pub(super) mod tests {
                 std::process::abort()
             }
             _ => {
-                restrict().unwrap();
+                lower_integrity().unwrap();
                 let file = PathBuf::from(role);
                 let tried = [
                     std::fs::read(&file).is_ok(),
