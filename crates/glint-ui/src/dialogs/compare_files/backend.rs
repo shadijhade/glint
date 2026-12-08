@@ -1,5 +1,6 @@
 //! The two files being compared and where the answers come from.
 
+use crate::core_bridge;
 use crate::kit::prelude::*;
 use glint_core::filediff::{self, CompareOptions, TextCompare};
 use glint_model::file_types::{PreviewKind, kind_of};
@@ -38,8 +39,27 @@ pub(super) fn is_picture(path: &str) -> bool {
     kind_of(&entry).preview == Some(PreviewKind::Image)
 }
 
+/// Why two files weren't compared, or their bytes weren't read.
+#[derive(Debug, thiserror::Error)]
+pub enum CompareError {
+    #[error(transparent)]
+    Read(#[from] filediff::Error),
+    /// The call on core's runtime gave no answer.
+    #[error("{0}")]
+    Task(String),
+}
+
 /// A boxed answer from glint-core (or a fake).
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CompareError>> + Send>>;
+
+/// Runs `call` on core's runtime, so the window's thread doesn't wait.
+///
+/// # Errors
+///
+/// When the call fails, or the task that runs it panics or is cancelled.
+pub(super) async fn run<T: Send + 'static>(call: Fut<T>) -> Result<T, CompareError> {
+    core_bridge::run(call).await.map_err(CompareError::Task)?
+}
 
 /// A window of both files' bytes: their sizes and the bytes from the same offset.
 pub use glint_core::filediff::BytesWindow;
@@ -59,9 +79,9 @@ pub trait Backend: Send + Sync + 'static {
 /// glint-core.
 pub struct CoreBackend;
 
-/// glint-core's answer, with its error as text.
+/// glint-core's answer.
 pub(super) fn answer<T: 'static>(answer: impl Future<Output = Result<T, filediff::Error>> + Send + 'static) -> Fut<T> {
-    Box::pin(async move { answer.await.map_err(|e| e.to_string()) })
+    Box::pin(async move { Ok(answer.await?) })
 }
 
 impl Backend for CoreBackend {

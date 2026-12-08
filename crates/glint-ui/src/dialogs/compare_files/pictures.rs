@@ -179,7 +179,7 @@ impl PicturesPane {
                 let _ = this.update(cx, |this, cx| {
                     this.pictures[n] = match decoded {
                         Ok(image) => Loaded::Ready(image),
-                        Err(reason) => Loaded::Failed(reason.into()),
+                        Err(reason) => Loaded::Failed(reason.to_string().into()),
                     };
                     this.refresh_diff(cx);
                     cx.notify();
@@ -355,13 +355,23 @@ impl PicturesPane {
 ///
 /// # Errors
 /// When the file can't be read, or isn't a picture GPUI can decode.
-pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, PictureError> {
+    let bytes = std::fs::read(path)?;
     let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
-    let format = picture::sniff(&bytes, &ext).ok_or_else(|| t!("This image can't be shown here").to_string())?;
+    let format = picture::sniff(&bytes, &ext).ok_or(PictureError::Unsupported)?;
     Image::from_bytes(format, bytes)
         .to_image_data(renderer)
-        .map_err(|_| t!("This image can't be shown here").to_string())
+        .map_err(|_| PictureError::Unsupported)
+}
+
+/// Why a picture wasn't shown.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum PictureError {
+    #[error(transparent)]
+    Read(#[from] std::io::Error),
+    /// Not a picture GPUI can decode.
+    #[error("{}", t!("This image can't be shown here"))]
+    Unsupported,
 }
 
 impl PicturesPane {

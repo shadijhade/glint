@@ -5,9 +5,8 @@ use super::analysis::{
     Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, find_spans_in_line, marks, matching_rows, visible_index_of,
     visible_items,
 };
-use super::backend::{Backend, Side};
+use super::backend::{Backend, CompareError, Side, run};
 use crate::components::settings::tools::Tools;
-use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};

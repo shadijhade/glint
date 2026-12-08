@@ -1,10 +1,9 @@
 //! The bytes view.
 
 use super::analysis::{ByteRow, byte_row, differing};
-use super::backend::{Backend, BytesWindow, Side};
+use super::backend::{Backend, BytesWindow, Side, run};
 use super::text::{TextPane, page_list, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
-use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, format_size};
@@ -102,7 +101,7 @@ impl BytesPane {
         pane.load(0, cx);
         let looking = pane.backend.next_difference(&pane.left, &pane.right, 0);
         cx.spawn(async move |this, cx| {
-            let found = core_bridge::run(looking).await.and_then(|inner| inner);
+            let found = run(looking).await;
             let _ = this.update(cx, |this, cx| {
                 match found {
                     Ok(at) => {
@@ -111,7 +110,7 @@ impl BytesPane {
                             this.show(at, cx);
                         }
                     }
-                    Err(reason) => this.error = Some(reason.into()),
+                    Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
             });
@@ -154,7 +153,7 @@ impl BytesPane {
             u32::try_from(WINDOW).unwrap_or(u32::MAX),
         );
         cx.spawn(async move |this, cx| {
-            let got = core_bridge::run(asked).await.and_then(|inner| inner);
+            let got = run(asked).await;
             let _ = this.update(cx, |this, cx| {
                 match got {
                     Ok(window) => {
@@ -162,7 +161,7 @@ impl BytesPane {
                         this.windows.insert(n, Slot::Ready(Arc::new(window)));
                         this.forget_far(n);
                     }
-                    Err(reason) => this.error = Some(reason.into()),
+                    Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
             });
@@ -203,7 +202,7 @@ impl BytesPane {
         let from = (self.shown.unwrap_or(0) / BYTES_ROW + 1) * BYTES_ROW;
         let asked = self.backend.next_difference(&self.left, &self.right, from);
         cx.spawn_in(window, async move |this, cx| {
-            let found = core_bridge::run(asked).await.and_then(|inner| inner);
+            let found = run(asked).await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match found {
@@ -212,7 +211,7 @@ impl BytesPane {
                         Notification::info(t!("No more differences after this one")).id::<BytesToast>(),
                         cx,
                     ),
-                    Err(reason) => this.error = Some(reason.into()),
+                    Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
             });
@@ -231,7 +230,7 @@ impl BytesPane {
         let before = shown / BYTES_ROW * BYTES_ROW;
         let asked = self.backend.prev_difference(&self.left, &self.right, before);
         cx.spawn_in(window, async move |this, cx| {
-            let found = core_bridge::run(asked).await.and_then(|inner| inner);
+            let found = run(asked).await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match found {
@@ -240,7 +239,7 @@ impl BytesPane {
                         Notification::info(t!("No earlier differences before this one")).id::<BytesToast>(),
                         cx,
                     ),
-                    Err(reason) => this.error = Some(reason.into()),
+                    Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
             });

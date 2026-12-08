@@ -92,9 +92,7 @@ impl TextModel {
         let options = self.options;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let found = core_bridge::run(backend.compare_text(&left, &right, options))
-                .await
-                .and_then(|inner| inner);
+            let found = run(backend.compare_text(&left, &right, options)).await;
             let analysed = match found {
                 Ok(compare) => Ok(cx
                     .background_executor()
@@ -107,7 +105,7 @@ impl TextModel {
         .detach();
     }
 
-    fn arrived(&mut self, generation: u64, result: Result<Arc<Analysis>, String>, cx: &mut Context<Self>) {
+    fn arrived(&mut self, generation: u64, result: Result<Arc<Analysis>, CompareError>, cx: &mut Context<Self>) {
         if generation != self.generation {
             return;
         }
@@ -118,7 +116,7 @@ impl TextModel {
                 self.state = State::Ready;
                 cx.emit(TextEvent::Compared);
             }
-            Err(reason) => self.state = State::Failed(reason.into()),
+            Err(reason) => self.state = State::Failed(reason.to_string().into()),
         }
         cx.notify();
     }

@@ -5,14 +5,14 @@ use super::analysis::{
     Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, byte_row, change_blocks, differing, find_spans_in_line,
     marks, matching_rows, visible_index_of, visible_items,
 };
-use super::backend::{Backend, BytesWindow, Fut, Side, is_picture};
+use super::backend::{Backend, BytesWindow, CompareError, Fut, Side, is_picture};
 use super::bytes::{BytesPane, First};
 use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing::{self, has, role_of, window};
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
+use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
@@ -311,11 +311,13 @@ impl Fake {
     ///
     /// # Errors
     /// When no file was put at `path`.
-    fn read(&self, path: &str) -> Result<Vec<u8>, String> {
-        lock(&self.files)
-            .get(path)
-            .cloned()
-            .ok_or_else(|| format!("Couldn't open {path}: not found"))
+    fn read(&self, path: &str) -> Result<Vec<u8>, CompareError> {
+        lock(&self.files).get(path).cloned().ok_or_else(|| {
+            CompareError::Read(filediff::Error::Open {
+                path: path.to_string(),
+                error: std::io::Error::other("not found"),
+            })
+        })
     }
 
     fn asked(&self) -> Vec<String> {
