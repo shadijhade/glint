@@ -18,7 +18,7 @@ impl BatchRenameDialog {
     pub(super) fn find_card(
         &self,
         rules: &Rules,
-        regex_error: Option<&String>,
+        regex_error: Option<&PatternError>,
         t: &theme::Tokens,
         mono: &SharedString,
         cx: &mut Context<Self>,
@@ -78,15 +78,16 @@ impl BatchRenameDialog {
                             .child(Input::new(&self.replace).small().aria_label(t!("Replace with"))),
                     ),
             )
-            .children(regex_error.map(|message| {
+            .children(regex_error.map(|error| {
+                let message = SharedString::from(error.to_string());
                 div()
                     .id("batch-rename-regex-error")
                     .role(Role::Alert)
-                    .aria_label(SharedString::from(message.clone()))
+                    .aria_label(message.clone())
                     .test_support()
                     .text_size(theme::size::XXS)
                     .text_color(t.destructive)
-                    .child(SharedString::from(message.clone()))
+                    .child(message)
             }))
     }
 

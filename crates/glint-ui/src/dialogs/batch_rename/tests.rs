@@ -5,12 +5,12 @@ use super::engine::{
     CaseMode, Conflict, Item, MarkText, Media, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start, simulate,
     split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
 };
-use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, gather, remember, renamed};
+use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, SourceError, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::kit::prelude::*;
 use crate::testing::{role_of, settle, window};
 use crate::{explorer, testing};
-use glint_core::batch_rename::{BatchRenameResult, RenamePair};
+use glint_core::batch_rename::{self, BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -375,7 +375,7 @@ fn a_broken_pattern_is_reported_and_renames_nothing() {
         ..rules("{name}")
     };
     let sim = run(&items, &r);
-    let error = sim.regex_error.clone().expect("an error");
+    let error = sim.regex_error.clone().expect("an error").to_string();
     assert!(!error.contains('\n') && !error.is_empty(), "{error}");
     assert_eq!(names(&sim), ["a.txt"]);
     assert_eq!(sim.changed_count, 0);
@@ -494,7 +494,11 @@ impl Fake {
             rename: Arc::new(move |pairs| {
                 let failing = fail.lock().unwrap().clone();
                 let answer = match failing {
-                    Some(message) => Err(message),
+                    Some(name) => Err(SourceError::Rename(batch_rename::Error::InUse {
+                        path: name,
+                        apps: vec!["another program".into()],
+                        left: batch_rename::Left::default(),
+                    })),
                     None => Ok(BatchRenameResult {
                         renamed: pairs.len(),
                         undo_ops: pairs
@@ -825,7 +829,7 @@ fn a_name_on_disk_and_a_broken_pattern_each_say_so(cx: &mut TestAppContext) {
     });
     type_into(&mut visual, &find, "(");
     let error = model.read_with(&visual, |m, _| m.simulation().regex_error.clone());
-    let error = error.expect("the pattern is broken");
+    let error = error.expect("the pattern is broken").to_string();
     assert_eq!(role_of(&mut visual, &error), Some(Role::Alert));
     assert!(disabled(&mut visual, "batch-rename-apply"));
 }
@@ -964,7 +968,7 @@ fn a_failure_is_told_and_the_dialog_stays_for_another_try(cx: &mut TestAppContex
     let mut visual = window(cx);
     visual.update(|_, cx| cx.set_global(LastBatch(None)));
     let fake = Fake::default();
-    *fake.fail.lock().unwrap() = Some("“a.txt” is open in another program".into());
+    *fake.fail.lock().unwrap() = Some("C:\\a\\a.txt".into());
     let items = vec![item("C:\\a", "a.txt")];
     let view = open_items(&mut visual, &fake, items, &[]);
     let (find, replace, model) = view.read_with(&visual, |v, _| (v.find.clone(), v.replace.clone(), v.model.clone()));

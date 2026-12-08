@@ -1,12 +1,12 @@
 //! The dialog view and the functions that open it.
 
-use super::engine::{CaseMode, Conflict, Item, Row, Rules, Simulation, TOKENS, token_help};
+use super::engine::{CaseMode, Conflict, Item, PatternError, Row, Rules, Simulation, TOKENS, token_help};
 use super::model::{
-    Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, undo_batch,
+    Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, run, undo_batch,
 };
 use crate::explorer::{UndoId, try_explorer};
 use crate::kit::prelude::*;
-use crate::{core_bridge, t, theme};
+use crate::{t, theme};
 use glint_model::chardiff::{self, CharDiff, Edit};
 use glint_model::format::{format_count, plural};
 use glint_model::text::trim;
@@ -330,7 +330,7 @@ impl BatchRenameDialog {
         let renaming = (source.rename)(asked.clone());
         window
             .spawn(cx, async move |cx| {
-                let result = core_bridge::run(renaming).await.and_then(|inner| inner);
+                let result = run(renaming).await;
                 let _ = cx.update(|window, cx| {
                     model.update(cx, BatchRename::end);
                     match result {
@@ -341,8 +341,10 @@ impl BatchRenameDialog {
                             }
                             renamed(Applied::of(done, &asked), window, cx);
                         }
-                        Err(message) => window
-                            .push_notification(Notification::error(message).title(t!("Couldn't rename the items")), cx),
+                        Err(error) => window.push_notification(
+                            Notification::error(error.to_string()).title(t!("Couldn't rename the items")),
+                            cx,
+                        ),
                     }
                 });
             })

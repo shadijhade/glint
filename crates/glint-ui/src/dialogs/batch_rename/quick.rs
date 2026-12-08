@@ -4,9 +4,9 @@
 
 use super::dialog::open_with_pattern;
 use super::engine::{Item, Moments, Rules, put_moments, simulate, validate_target_name, wants_details, wants_marks};
-use super::model::{Applied, Source, core_source, gather, mark_map, marks_of, media_map, renamed};
+use super::model::{Applied, Source, core_source, gather, mark_map, marks_of, media_map, renamed, run};
 use crate::kit::prelude::*;
-use crate::{core_bridge, t};
+use crate::t;
 use glint_model::paths::base_name;
 use glint_model::text::trim;
 use std::collections::HashSet;
@@ -99,11 +99,11 @@ pub(super) fn rename_as_with(
                 let renaming = (source.rename)(asked.clone());
                 window
                     .spawn(cx, async move |cx| {
-                        let result = core_bridge::run(renaming).await.and_then(|inner| inner);
+                        let result = run(renaming).await;
                         let _ = cx.update(|window, cx| match result {
                             Ok(done) => renamed(Applied::of(done, &asked), window, cx),
-                            Err(message) => window.push_notification(
-                                Notification::error(message).title(t!("Couldn't rename the items")),
+                            Err(error) => window.push_notification(
+                                Notification::error(error.to_string()).title(t!("Couldn't rename the items")),
                                 cx,
                             ),
                         });

@@ -25,10 +25,32 @@ use std::time::Duration;
 /// A boxed future, as core's functions are called.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
+/// Why a batch wasn't renamed, or the details of the files weren't read.
+#[derive(Debug, thiserror::Error)]
+pub enum SourceError {
+    #[error(transparent)]
+    Rename(#[from] glint_core::batch_rename::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] glint_core::host::async_runtime::JoinError),
+    /// The task that runs the call panicked or was cancelled.
+    #[error("{0}")]
+    Lost(String),
+}
+
+/// Runs `call` on core's runtime, so the window's thread doesn't wait.
+///
+/// # Errors
+///
+/// When the call fails, or the task that runs it panics or is cancelled.
+pub(super) async fn run<T: Send + 'static>(call: Fut<Result<T, SourceError>>) -> Result<T, SourceError> {
+    core_bridge::run(call).await.map_err(SourceError::Lost)?
+}
+
 /// Renames the pairs, all or none.
-pub type RenameFn = dyn Fn(Vec<RenamePair>) -> Fut<Result<BatchRenameResult, String>> + Send + Sync;
+pub type RenameFn = dyn Fn(Vec<RenamePair>) -> Fut<Result<BatchRenameResult, SourceError>> + Send + Sync;
 /// Reads the details of the files at these paths.
-pub type DetailsFn = dyn Fn(Vec<String>) -> Fut<Result<Vec<Option<Media>>, String>> + Send + Sync;
+pub type DetailsFn = dyn Fn(Vec<String>) -> Fut<Result<Vec<Option<Media>>, SourceError>> + Send + Sync;
 
 /// Where renaming and the files' details come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
@@ -42,18 +64,11 @@ pub struct Source {
 /// glint-core's `batch_rename` and `media_details_many`, as a [`Source`].
 pub fn core_source() -> Source {
     Source {
-        rename: Arc::new(|pairs| {
-            Box::pin(async {
-                glint_core::batch_rename::batch_rename(pairs)
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-        }),
+        rename: Arc::new(|pairs| Box::pin(async { Ok(glint_core::batch_rename::batch_rename(pairs).await?) })),
         details: Arc::new(|paths| {
             Box::pin(async move {
-                let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let found =
+                    glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect()).await?;
                 Ok(found.into_iter().map(|d| d.map(Media::from)).collect())
             })
         }),
@@ -524,13 +539,15 @@ impl BatchRename {
 /// The details `reading` brings for `paths` (in their order), by path: `None` for a file that says nothing. A failed
 /// read leaves the map empty, so names fall back to the items' dates and empty text.
 pub(super) async fn media_map(
-    reading: Fut<Result<Vec<Option<Media>>, String>>,
+    reading: Fut<Result<Vec<Option<Media>>, SourceError>>,
     paths: Vec<String>,
 ) -> HashMap<String, Option<Media>> {
-    let found = core_bridge::run(reading)
-        .await
-        .and_then(|inner| inner)
-        .unwrap_or_default();
+    let found = run(reading).await.unwrap_or_else(|error| {
+        glint_core::crash::note(format_args!(
+            "couldn't read the details of the files to rename: {error}"
+        ));
+        Vec::new()
+    });
     paths
         .into_iter()
         .enumerate()

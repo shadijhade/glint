@@ -561,7 +561,9 @@ fn batch_rename_has_every_control_named(cx: &mut TestAppContext) {
             })
             .collect();
         let source = Source {
-            rename: Arc::new(|_| Box::pin(async { Err("no renaming in a test".to_string()) })),
+            rename: Arc::new(|_| {
+                Box::pin(async { Err(batch_rename::SourceError::Lost("no renaming in a test".to_string())) })
+            }),
             details: Arc::new(|paths| Box::pin(async move { Ok(paths.iter().map(|_| None).collect()) })),
         };
         visual.update(|window, cx| {

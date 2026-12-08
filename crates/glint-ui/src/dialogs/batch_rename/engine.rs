@@ -250,7 +250,7 @@ pub struct Row {
 pub struct Simulation {
     pub rows: Vec<Row>,
     /// Why the find pattern isn't a pattern, when it isn't. Nothing is replaced then.
-    pub regex_error: Option<String>,
+    pub regex_error: Option<PatternError>,
     pub changed_count: usize,
     pub conflict_count: usize,
 }
@@ -508,14 +508,25 @@ pub(super) fn pad_start(number: i128, width: usize) -> String {
     }
 }
 
-/// The text of a regex failure without the crate's drawing of the pattern: its last "error: ..." line.
-fn regex_message(error: &str) -> String {
-    error
-        .lines()
-        .rev()
-        .find_map(|line| line.strip_prefix("error: "))
-        .unwrap_or_else(|| error.trim())
-        .to_string()
+/// A find pattern that isn't a valid regular expression. It keeps the regex crate's message (its last "error: ..."
+/// line, without the drawing of the pattern) as text, because glint-ui doesn't depend on that crate to name its error.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct PatternError {
+    message: String,
+}
+
+impl PatternError {
+    fn of(error: &impl std::fmt::Display) -> Self {
+        let error = error.to_string();
+        let message = error
+            .lines()
+            .rev()
+            .find_map(|line| line.strip_prefix("error: "))
+            .unwrap_or_else(|| error.trim())
+            .to_string();
+        PatternError { message }
+    }
 }
 
 /// Step 1 on every stem: the find text (or pattern) replaced by the replacement.
@@ -526,8 +537,8 @@ fn regex_message(error: &str) -> String {
 /// without a newline in its query.
 ///
 /// # Errors
-/// The message for a pattern that isn't a valid regular expression.
-fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String> {
+/// When the pattern isn't a valid regular expression.
+fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, PatternError> {
     if rules.find.is_empty() {
         return Ok(stems.iter().map(ToString::to_string).collect());
     }
@@ -548,8 +559,7 @@ fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String
         },
         ..SearchOptions::default()
     };
-    let one =
-        |text: &str| replace_text(text, &query, &options, &replacement).map_err(|e| regex_message(&e.to_string()));
+    let one = |text: &str| replace_text(text, &query, &options, &replacement).map_err(|e| PatternError::of(&e));
     // A stem has no newline, so none of the lines run into each other. A pattern with a newline in it
     // would read the lines as one text: those go stem by stem.
     if !query.contains('\n') {
@@ -580,7 +590,7 @@ pub fn simulate(
     let stems: Vec<&str> = parts.iter().map(|(stem, _)| *stem).collect();
     let (replaced, regex_error) = match find_and_replace(&stems, rules) {
         Ok(replaced) => (replaced, None),
-        Err(message) => (stems.iter().map(ToString::to_string).collect(), Some(message)),
+        Err(error) => (stems.iter().map(ToString::to_string).collect(), Some(error)),
     };
 
     let pattern_has_ext = rules.pattern.contains("{ext}");

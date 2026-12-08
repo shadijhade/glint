@@ -35,6 +35,6 @@ mod tests;
 pub use dialog::open_with;
 pub use dialog::{BatchRenameDialog, open};
 pub use engine::Item;
-#[cfg(test)]
-pub use model::Source;
 pub use model::{BatchRename, core_source, gather};
+#[cfg(test)]
+pub use model::{Source, SourceError};
