@@ -125,7 +125,7 @@ impl PdfEngine for WindowsPdf {
         use windows::Data::Pdf::PdfDocument;
         use windows::Storage::StorageFile;
         use windows::core::HSTRING;
-        glint_core::com::mta();
+        glint_win::com::mta();
         match looks_like_pdf(path) {
             Ok(true) => {}
             Ok(false) => return Err(OpenError::NotPdf),

@@ -271,7 +271,7 @@ pub fn read_windows_accent() -> windows::core::Result<WindowsAccent> {
     use windows::UI::ViewManagement::UISettings;
     // WinRT on a thread of the pool: in the process's multithreaded apartment. A thread already in another
     // apartment stays in it; either way WinRT works.
-    glint_core::com::mta();
+    glint_win::com::mta();
     read_accent_from(&UISettings::new()?)
 }
 
@@ -282,7 +282,7 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
     std::thread::spawn(move || {
         use windows::Foundation::TypedEventHandler;
         use windows::UI::ViewManagement::UISettings;
-        glint_core::com::mta();
+        glint_win::com::mta();
         let settings = match UISettings::new() {
             Ok(settings) => settings,
             Err(e) => {

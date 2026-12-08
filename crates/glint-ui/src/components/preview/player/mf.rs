@@ -130,7 +130,7 @@ impl Link {
 
 /// The thread: apartment, Media Foundation, the session, and all of it taken down again.
 fn run(path: &Path, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
-    glint_core::com::mta();
+    glint_win::com::mta();
     // SAFETY: Media Foundation is started and stopped on this thread alone, and every object made in between is
     // dropped (the session's `Drop` shuts the engine down) before it is stopped.
     unsafe {

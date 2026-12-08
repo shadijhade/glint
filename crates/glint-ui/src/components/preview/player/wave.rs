@@ -105,7 +105,7 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
 ///
 /// When Media Foundation can't start, or `decode` fails.
 pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
-    glint_core::com::mta();
+    glint_win::com::mta();
     // SAFETY: Media Foundation is started and stopped here, on this thread, and every object made in between is
     // dropped before it stops.
     unsafe {
