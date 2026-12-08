@@ -1233,29 +1233,7 @@ impl FileList {
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        // The width the list is laid out at decides which columns fit; a canvas under it measures that, and
-        // asks for another frame when it changes.
-        let measured = self.width.clone();
-        let area_bounds = self.area.clone();
-        let this = cx.weak_entity();
-        let canvas_this = self.tracker();
-        let measure = canvas(
-            move |bounds, window, _| {
-                area_bounds.set(bounds);
-                let width = f32::from(bounds.size.width);
-                if (measured.get() - width).abs() > 0.5 {
-                    measured.set(width);
-                    window.on_next_frame(move |_, cx| {
-                        this.update(cx, |_, cx| cx.notify()).ok();
-                    });
-                }
-            },
-            // A press or a marquee follows the pointer wherever it goes in the window; the zoom is the list's own.
-            move |bounds, (), window, _| canvas_this.track(bounds, window),
-        )
-        .absolute()
-        .size_full();
-
+        let measure = self.width_probe(cx);
         let list = uniform_list("file-list-lines", frame.lines, cx.processor(Self::render_lines))
             // Every line is a row high (`cells.rs`): said, so that no row is built and laid out each frame to
             // measure it.
@@ -1282,36 +1260,12 @@ impl FileList {
             // The bar says the next folder is being read while this one stays on screen; with nothing to show
             // yet the state says it.
             .when(view.listing.loading && view.listing.shown, |this| {
-                this.child(
-                    div()
-                        .id("file-list-progress")
-                        .role(Role::ProgressIndicator)
-                        .aria_label(t!("Loading…"))
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .child(loading_sweep("file-list-progress-sweep", cx))
-                        .test_support(),
-                )
+                this.child(Self::loading_bar(cx))
             })
             .when_some(state, |this, state| this.child(div().absolute().inset_0().child(state)))
             // The rectangle dragged over the empty part.
             .when_some(self.marquee_bounds(), |this, rect| {
-                this.child(
-                    div()
-                        .id("file-list-marquee")
-                        .absolute()
-                        .left(rect.origin.x)
-                        .top(rect.origin.y)
-                        .w(rect.size.width)
-                        .h(rect.size.height)
-                        .rounded(theme::size::RADIUS_SM)
-                        .border_1()
-                        .border_color(t.primary.opacity(0.8))
-                        .bg(t.primary.opacity(0.15))
-                        .test_support(),
-                )
+                this.child(Self::marquee_box(rect, t))
             })
             .on_mouse_down(
                 MouseButton::Left,
@@ -1331,6 +1285,61 @@ impl FileList {
                     .as_ref()
                     .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
             )
+            .test_support()
+    }
+
+    /// A canvas under the list that measures the width the list is laid out at, which decides the columns that fit,
+    /// and asks for another frame when it changes.
+    fn width_probe(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let measured = self.width.clone();
+        let area_bounds = self.area.clone();
+        let this = cx.weak_entity();
+        let canvas_this = self.tracker();
+        canvas(
+            move |bounds, window, _| {
+                area_bounds.set(bounds);
+                let width = f32::from(bounds.size.width);
+                if (measured.get() - width).abs() > 0.5 {
+                    measured.set(width);
+                    window.on_next_frame(move |_, cx| {
+                        this.update(cx, |_, cx| cx.notify()).ok();
+                    });
+                }
+            },
+            // A press or a marquee follows the pointer wherever it goes in the window; the zoom is the list's own.
+            move |bounds, (), window, _| canvas_this.track(bounds, window),
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// The sweep along the top of the area while the next folder is read.
+    fn loading_bar(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .id("file-list-progress")
+            .role(Role::ProgressIndicator)
+            .aria_label(t!("Loading…"))
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .child(loading_sweep("file-list-progress-sweep", cx))
+            .test_support()
+    }
+
+    /// The marquee's rectangle, `rect` in the area's own coordinates.
+    fn marquee_box(rect: Bounds<Pixels>, t: &Tokens) -> impl IntoElement + use<> {
+        div()
+            .id("file-list-marquee")
+            .absolute()
+            .left(rect.origin.x)
+            .top(rect.origin.y)
+            .w(rect.size.width)
+            .h(rect.size.height)
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(t.primary.opacity(0.8))
+            .bg(t.primary.opacity(0.15))
             .test_support()
     }
 }
