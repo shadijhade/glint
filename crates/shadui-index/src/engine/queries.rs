@@ -78,15 +78,15 @@ impl Engine {
         let tree: &Tree = &guard;
         let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
         tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?;
-        // Asked on every folder opened: the marked records (and those still to be read) are a few hundred, the
-        // drive's names millions, so it goes through those records' names rather than listing the folder.
+        // This runs on every folder opened. The marked records (and those still to be read) number a few hundred
+        // and the drive's names millions, so it walks those records instead of listing the folder.
         let inside = |rec: u32| {
             tree.links_of(rec).filter(move |&id| {
                 let link = tree.link(id);
                 link.flags & tree::LINK_USED != 0 && link.parent == dir && link.rec >= tree::FIRST_USER_RECORD
             })
         };
-        // An item whose marks are still to be read (far.rs) would answer as unmarked: the app reads the files.
+        // An item whose marks are still unread (far.rs) would look unmarked, so the app reads the files itself.
         if tree.far.iter().any(|&rec| inside(rec).next().is_some()) {
             return Err(FolderError::MarksPending);
         }
@@ -95,7 +95,7 @@ impl Engine {
             .iter()
             .flat_map(|(&rec, marked)| inside(rec).map(move |id| (id, marked)))
             .collect();
-        // In the folder's own order (by name record), not the map's.
+        // Folder order (by name record), not the map's order.
         children.sort_unstable_by_key(|&(id, _)| id);
         Ok(children
             .into_iter()
@@ -127,10 +127,12 @@ impl Engine {
         }
     }
 
-    /// Answers a name search: a plan, result frames, then a summary. Ended as soon as `gone` says the client has
-    /// gone: an app typing fast closes the connection of the search a newer key press replaced, and that scan (all
-    /// of every drive's names, then the ranking, under the tree's read lock) would otherwise run to its end, and
-    /// its pipe be found closed only at the first write. Ends with a broken-pipe error, as such a write would.
+    /// Answers a name search with a plan, result frames, then a summary.
+    ///
+    /// Stops as soon as `gone` reports the client has left. A fast typist's app closes the connection of the
+    /// search a newer key press replaced, and without this the scan (every name on every drive, then the ranking,
+    /// under the tree's read lock) would run to its end and find the pipe closed only at the first write.
+    /// Ends with a broken-pipe error, as such a write would.
     ///
     /// # Errors
     ///
@@ -155,7 +157,7 @@ impl Engine {
         let targets = self.plan_search(request, &matcher, out)?;
 
         let word = ranking_word(&names);
-        // Plain words only: a wildcard or a path looks at names alone.
+        // Plain words only. A wildcard or a path matches names alone.
         let words: Option<Vec<String>> = (request.answer.marks
             && !names.is_empty()
             && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
@@ -170,7 +172,7 @@ impl Engine {
             gone,
         };
         let (mut count, mut limited) = run.send(&matcher, &filters, words.as_deref(), out)?;
-        // Nothing as typed: a tag or label that nothing has gives way to the nearest that something has.
+        // No match as typed. A tag or label nothing has is replaced by the nearest one that something has.
         let mut nearer = None;
         if count == 0
             && request.matching.fuzzy
@@ -186,7 +188,7 @@ impl Engine {
             nearer = Some(swapped);
         }
         let fuzzy_marks = count > 0 && nearer.is_some();
-        // Still nothing: close matches of the names, when asked for and a word is long enough to have typos.
+        // Still no match. Try close name matches, when requested and a word is long enough to contain a typo.
         let near = if count == 0 && request.matching.fuzzy {
             NameMatcher::near(names)
         } else {
@@ -207,9 +209,8 @@ impl Engine {
         )
     }
 
-    /// Sends the plan of a search: which of its folders the index covers, and which it doesn't. Returns
-    /// the drives and folders to search, the ones the matcher can match on: each once, and at most
-    /// `MAX_TARGETS` of them (the rest are in the plan as not covered).
+    /// Sends the plan of a search, saying which folders the index covers. Returns the drives and folders to
+    /// search, each once and at most `MAX_TARGETS`. The rest are in the plan as not covered.
     ///
     /// # Errors
     ///
@@ -229,7 +230,7 @@ impl Engine {
                 Some((slot, scope))
             });
             match target {
-                // Named again: scanned once, or its matches would be sent twice.
+                // Named twice. Scan it once, or its matches would be sent twice.
                 Some((slot, scope)) if targets.iter().any(|(s, at)| s.letter == slot.letter && *at == scope) => {
                     indexed.push(root.clone());
                 }
@@ -245,8 +246,8 @@ impl Engine {
         Ok(targets)
     }
 
-    /// Folder sizes: the folder's total and the total of each folder in it; with `count`, how many files
-    /// and folders are below it too (O(1) lookup).
+    /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
+    /// and folders below it, an O(1) lookup.
     ///
     /// # Errors
     ///
@@ -272,7 +273,7 @@ impl Engine {
         })
     }
 
-    /// Answers what's right inside a folder: result frames, as for a search, then a summary.
+    /// Answers a listing of a folder with result frames, as a search does, then a summary.
     ///
     /// # Errors
     ///
@@ -314,8 +315,8 @@ impl Engine {
         }
     }
 
-    /// Answers a disk-usage map: one frame with the map, one with what its items held at the mark
-    /// closest to `since` when that's asked for, then a summary.
+    /// Answers a disk-usage map with one frame for the map, one for its items as of the mark closest to
+    /// `since` when asked, then a summary.
     ///
     /// # Errors
     ///
@@ -334,8 +335,7 @@ impl Engine {
         }
     }
 
-    /// The disk-usage map a request asks for: its frame, what its items held at the mark closest to `since`, and a
-    /// summary.
+    /// The requested disk-usage map: its frame, its items as of the mark closest to `since`, and a summary.
     ///
     /// # Errors
     ///
@@ -379,7 +379,7 @@ impl Engine {
             };
             proto::encode_usage_node(&mut payload, &node);
             if let Some(mark) = mark {
-                // Files: whether they were written since (what they held isn't kept).
+                // For files only whether they were written since is known, because old sizes aren't kept.
                 previous.push(if item.dir {
                     tree.growth.then(rec, r.seq(), mark.epoch, item.size).unwrap_or(NEW)
                 } else if node.modified >= mark.at {
@@ -407,8 +407,8 @@ impl Engine {
         Ok((payload, mark.map(|_| proto::encode_growth(&previous)), summary))
     }
 
-    /// What was renamed, moved and deleted on every indexed drive, newest first, with where each
-    /// thing that's still there is now.
+    /// Renames, moves and deletions on every indexed drive, newest first, with the current location of each
+    /// item that still exists.
     pub fn history(&self, request: &HistoryRequest) -> HistoryAnswer {
         let _req = self.begin_request();
         let started = Instant::now();
@@ -467,7 +467,7 @@ fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, String>)
     Some(format!("{letter}:\\{}", tree.path(rec.first_link, dirs)?))
 }
 
-/// What a ranked search compares names with: the first word typed (or the last segment of a path), folded,
+/// The text a ranked search compares names with: the first word (or the last path segment), case-folded and
 /// without wildcards.
 fn ranking_word(names: &[String]) -> String {
     names
@@ -494,21 +494,21 @@ fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<quer
     filters.marks.nearest(&labels, &tags)
 }
 
-/// What the passes of one name search share.
+/// State shared by the passes of one name search.
 struct SearchRun<'a> {
     targets: &'a [(Arc<Slot>, u32)],
     request: &'a SearchRequest,
-    /// The time ages count from (a FILETIME).
+    /// The time ages are measured from, as a FILETIME.
     now: i64,
     excludes: &'a Excludes,
-    /// What a ranked search compares names with.
+    /// The text a ranked search compares names with.
     word: &'a [u8],
     max: usize,
     gone: &'a (dyn Fn() -> bool + Sync),
 }
 
 impl SearchRun<'_> {
-    /// A broken-pipe error once the client has gone.
+    /// Fails once the client has gone.
     ///
     /// # Errors
     ///
@@ -533,8 +533,8 @@ impl SearchRun<'_> {
         }
     }
 
-    /// Sends the matches of one pass: with `words`, those whose tags, labels or comments hold them follow
-    /// the ones whose names match. Returns how many were sent, and whether there were more.
+    /// Sends the matches of one pass. With `words`, items whose tags, labels or comments contain them follow
+    /// the name matches. Returns how many were sent and whether there were more.
     ///
     /// # Errors
     ///
@@ -576,12 +576,12 @@ impl SearchRun<'_> {
                 break;
             }
             self.check()?;
-            // Results are encoded under the lock (ids are only valid until the next change), then sent.
+            // Results are encoded under the lock, because ids are valid only until the next change, then sent.
             let (mut frames, found) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
                 if self.request.answer.count_only {
-                    // Counted, and no path put together or sent for any of them.
+                    // Counting only. No path is built or sent.
                     (Vec::new(), tree.search_until(&search, self.gone).len())
                 } else {
                     collect_hits_framed(&tree, slot.letter, &search, self.max - count, self.gone)
@@ -593,8 +593,8 @@ impl SearchRun<'_> {
         Ok((count, limited))
     }
 
-    /// Sends the items whose tags, labels or comments hold `words`, after the ones whose names match.
-    /// `sent` is how many have been sent so far, and whether there were more.
+    /// Sends the items whose tags, labels or comments contain `words`, after the name matches.
+    /// `sent` is how many have been sent so far. Returns the new count and whether there were more.
     ///
     /// # Errors
     ///
@@ -629,7 +629,7 @@ impl SearchRun<'_> {
         Ok(())
     }
 
-    /// Counts the `found` matches of one drive towards the limit, and sends its frames.
+    /// Counts one drive's `found` matches against the limit and sends their frames.
     ///
     /// # Errors
     ///
@@ -651,9 +651,9 @@ impl SearchRun<'_> {
         Ok(())
     }
 
-    /// A ranked search's answer: every drive's matches ranked, and the best of them all sent, best first.
-    /// How many were sent, and whether there were more.
-    /// Gives up (a broken-pipe error) once the client has gone, between drives and before ranking.
+    /// Ranks every drive's matches and sends the best, best first. Returns how many were sent and whether
+    /// there were more. Gives up with a broken-pipe error once the client has gone, checked between drives and
+    /// before ranking.
     ///
     /// # Errors
     ///
@@ -683,12 +683,12 @@ impl SearchRun<'_> {
             return Ok((sent, total > sent));
         }
         let mut total = 0;
-        // Only the best `max` so far is kept, so memory holds one `max`'s worth of hits, not one per target.
+        // Only the best `max` so far is kept, so memory holds `max` hits, not one set per target.
         let mut best = Encoded::default();
         for (slot, scope) in targets {
             self.check()?;
-            // Ranked and encoded under the lock: ids are only valid until the next change. The merge needs only
-            // the encoded hits, so changes may go on meanwhile.
+            // Ranked and encoded under the lock, because ids are valid only until the next change. The merge
+            // needs only the encoded hits, so changes can continue meanwhile.
             let encoded = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
@@ -699,7 +699,7 @@ impl SearchRun<'_> {
                 self.check()?;
                 encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone)
             };
-            // A target's own best are at most `max` already: the first that has any is kept as it is.
+            // A target's best hits already number at most `max`, so the first target with any is kept as is.
             best = if best.1.is_empty() {
                 encoded
             } else {
@@ -719,10 +719,10 @@ impl SearchRun<'_> {
     }
 }
 
-/// Encoded hits, one after another, with each one's rank and where it is, in rank order.
+/// Encoded hits in rank order, each with its rank and its offset in the buffer.
 type Encoded = (Vec<u8>, Vec<(Rank, std::ops::Range<usize>)>);
 
-/// The best `max` of two rank-ordered lists, in rank order, in a new buffer (so what is dropped is freed).
+/// The best `max` of two rank-ordered lists, in rank order, in a new buffer so dropped hits are freed.
 /// Among equal ranks the hits of `kept` come first, so earlier targets win ties.
 fn merge_ranked(kept: &Encoded, new: &Encoded, max: usize) -> Encoded {
     let (mut i, mut j) = (0, 0);
@@ -799,7 +799,7 @@ fn encode_ranked_frames(
     (frames, sent)
 }
 
-/// The hits of `ranked`, encoded one after another, with where each one is.
+/// The hits of `ranked`, encoded back to back, with the offset of each.
 fn encode_ranked(
     tree: &Tree,
     ranked: &[Rank],

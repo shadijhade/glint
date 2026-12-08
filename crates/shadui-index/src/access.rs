@@ -1,9 +1,9 @@
-//! Getting into a folder Windows keeps from a user (C:\PerfLogs, another account's profile…) the way
-//! File Explorer's Continue button does: the user's account is given read access to the folder and
-//! everything in it, for good. The app tries this as the user first, who may own the folder, and else
-//! runs this executable elevated, after the UAC prompt (`grant SID PATH`). Folders even administrators
-//! may not change (System Volume Information, `WindowsApps`) are left as they are: taking one over can
-//! stop Windows, or the apps it holds, from working.
+//! Opens a folder that Windows keeps from a user, such as C:\PerfLogs or another account's profile, the way
+//! File Explorer's Continue button does. The user's account gets permanent read access to the folder and
+//! everything in it. The app first tries this as the user, who may own the folder, and otherwise runs this
+//! executable elevated after the UAC prompt (`grant SID PATH`). Folders that even administrators may not change,
+//! such as System Volume Information and `WindowsApps`, are left alone, because taking one over can break
+//! Windows or the apps it holds.
 
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, LocalMemory, Sid, os_error, wide};
@@ -28,7 +28,7 @@ const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// Not a folder on this PC: a file, a link (its target is what opens), or a network share.
+    /// Not a folder on this PC. It is a file, a link (whose target is what opens), or a network share.
     #[error("Only a folder on this PC can be opened up this way")]
     NotAFolder,
     /// Who may open it can't be changed: by this user (an administrator can try next), or, elevated,
@@ -43,7 +43,7 @@ pub enum Failure {
 }
 
 impl Failure {
-    /// The process exit code: what failed << 16, with the Windows error for anything else.
+    /// The process exit code. It holds what failed shifted left 16 bits, with the Windows error for anything else.
     #[must_use]
     pub fn exit_code(&self) -> i32 {
         match self {
@@ -54,7 +54,7 @@ impl Failure {
         }
     }
 
-    /// Back from an exit code.
+    /// Decodes an exit code.
     #[must_use]
     pub fn from_exit_code(code: u32) -> Failure {
         match code >> 16 {
@@ -98,8 +98,8 @@ fn local_folder(path: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Gives the account `sid` read access to the folder `path` and everything in it, keeping whatever
-/// else its permissions say (whether it inherits its parent's too, and every other entry).
+/// Gives the account `sid` read access to the folder `path` and everything in it. The rest of its permissions
+/// stay as they are, including whether it inherits its parent's and every other entry.
 ///
 /// # Errors
 ///
@@ -130,7 +130,7 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
         let (mut control, mut revision) = (0u16, 0u32);
         GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision)
             .map_err(|e| Failure::Other(os_error(e)))?;
-        // Set as it was: a folder that doesn't inherit its parent's permissions mustn't start to.
+        // Keep the existing setting. A folder that doesn't inherit its parent's permissions must not start to.
         let inheritance = if control & SE_DACL_PROTECTED.0 != 0 {
             PROTECTED_DACL_SECURITY_INFORMATION
         } else {
@@ -165,8 +165,8 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
     }
 }
 
-/// Quotes one command-line argument so that the C runtime's rules (which Rust's `args` follow) read
-/// it back as it was: backslashes before a quote, or before the closing one, are doubled ("C:\").
+/// Quotes one command-line argument so the C runtime's rules, which Rust's `args` follow, read it back
+/// unchanged. Backslashes before a quote, or before the closing quote, are doubled ("C:\").
 pub(crate) fn quote(arg: &str) -> String {
     let mut out = String::from("\"");
     let mut backslashes = 0;
@@ -269,7 +269,7 @@ mod tests {
         let result = grant(&dir.to_string_lossy(), &me);
         let acl = icacls(&dir, &[]);
         let inside = std::fs::read_to_string(dir.join("sub").join("notes.txt"));
-        // Put back as it was before anything can fail, so the folder can be deleted.
+        // Restored before anything can fail, so the folder can be deleted.
         icacls(&dir, &["/reset", "/T", "/Q"]);
         let _ = std::fs::remove_dir_all(&dir);
 

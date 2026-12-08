@@ -1,4 +1,4 @@
-//! The connections to the service that are kept for the next request, and the call that uses them.
+//! Connections to the service kept for the next request, and the call that uses them.
 
 use super::{Error, connect};
 use crate::win::Handle;
@@ -40,10 +40,10 @@ pub(super) fn pool_clear() {
     POOL.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
-/// Runs a framed read-only RPC on a pooled keepalive connection, transparently retrying once on a
-/// fresh connection if a reused pipe was closed (idle timeout, service restart, or an older 1-shot
-/// service that disconnects after each reply). Only a connection whose answer came whole (or as the service's error)
-/// goes back to the pool: after any other error, a timeout too, it may be partway through one.
+/// Runs a framed read-only request on a pooled keepalive connection. If a reused pipe was closed, because of an
+/// idle timeout, a service restart, or an older service that disconnects after each reply, it retries once on a
+/// fresh connection. A connection returns to the pool only after a complete answer or the service's own error.
+/// After any other error, including a timeout, it may be partway through an answer.
 ///
 /// # Errors
 ///
@@ -60,7 +60,7 @@ pub(super) fn call_pooled<T>(mut f: impl FnMut(&Handle) -> Result<T, Error>) -> 
                 pool_put(pipe);
                 return Err(Error::Service(msg));
             }
-            // A hung service would only hang again, on a new connection.
+            // A hung service would hang again on a new connection.
             Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut => return Err(Error::Io(e)),
             Err(Error::Io(_) | Error::NotRunning) => {}
             Err(other) => return Err(other),

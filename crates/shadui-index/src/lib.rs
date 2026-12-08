@@ -1,18 +1,18 @@
-//! Instant name search, folder sizes and disk-usage maps for whole NTFS drives, the way Everything and WizTree do it:
-//! an elevated service reads each volume's Master File Table once, keeps every name, size, date and attribute in
-//! memory, follows the USN change journal to stay current, and answers the app over a named pipe that only the users
-//! who turned it on (and administrators) can open.
+//! Instant name search, folder sizes and disk-usage maps for whole NTFS drives, as Everything and WizTree do.
+//! An elevated service reads each volume's Master File Table once, keeps every name, size, date and attribute in
+//! memory, follows the USN change journal to stay current, and answers the app over a named pipe. Only the users
+//! who turned the service on, and administrators, can open the pipe.
 //!
-//! The pure parts (record parsing, the index, queries, snapshots, the wire format) build and test on any OS; reading
-//! volumes, the service and the pipe are Windows-only. The modules that parse data from a drive or a saved index
-//! deny `clippy::indexing_slicing` and read it with `get` and the helpers in `le`. Unsafe code is only in the
-//! modules that call Windows, and the others forbid it.
+//! The pure parts (record parsing, the index, queries, snapshots and the wire format) build and test on any OS.
+//! Reading volumes, the service and the pipe are Windows-only. Modules that parse data from a drive or a saved
+//! index deny `clippy::indexing_slicing` and read with `get` and the helpers in `le`. Unsafe code is limited to
+//! the modules that call Windows, and the others forbid it.
 
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, allow(clippy::missing_panics_doc))]
 
-/// What the fuzz targets in `fuzz/` run (docs/fuzzing.md).
+/// The entry points the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
 pub mod fuzzing;
 pub mod growth;
@@ -52,7 +52,7 @@ mod volume;
 #[cfg(windows)]
 mod win;
 
-/// Windows as a bug report names it, e.g. "Windows 11 Home 25H2 (build 26300)".
+/// The Windows version as a bug report names it, for example "Windows 11 Home 25H2 (build 26300)".
 #[must_use]
 #[cfg(windows)]
 pub fn windows_version() -> String {
@@ -72,9 +72,8 @@ pub const SERVICE_NAME: &str = "ShadUIRipgrepIndex";
 pub const SERVICE_DISPLAY_NAME: &str = "Glint instant search";
 /// The executable, bundled next to the app and copied to Program Files when installed.
 pub const SERVICE_EXE: &str = "shadui-index.exe";
-/// The pipe the service answers on, under the prefix where only administrators and SYSTEM can
-/// create a pipe, so nothing can take its name first. The version changes with incompatible protocol
-/// changes.
+/// The pipe the service answers on. It is under the prefix where only administrators and SYSTEM can create a
+/// pipe, so nothing else can take the name first. The version changes with incompatible protocol changes.
 pub const PIPE_NAME: &str = r"\\.\pipe\ProtectedPrefix\Administrators\shadui-ripgrep-index-v1";
 /// Where services before 0.6 answer (and this one, on a Windows without the protected prefix): the
 /// app still reaches a service there, to offer its update.

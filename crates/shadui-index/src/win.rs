@@ -47,15 +47,16 @@ use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows::core::{GUID, PCWSTR, PWSTR};
 use windows_registry::LOCAL_MACHINE;
 
-/// Asks Windows to run the calling thread at high quality of service, as it runs a focused app's. A
-/// service's threads are utility ones otherwise, which Windows keeps to a hybrid processor's efficient
-/// cores: on a Core Ultra 7 265K (8 performance cores, 12 efficient ones) the plain pass of a search
-/// over C:'s 3.3 million names took 9 ms there, where every core takes it in 4. For the threads that
-/// answer the app and the pool they search with (which also reads a drive's records when the whole
-/// drive is read); the threads that follow the change journal stay as Windows has them. Windows before
-/// 10 version 1709 has no such thing and says no, which changes nothing.
+/// Asks Windows to run the calling thread at high quality of service, as it does for a focused app.
+///
+/// A service's threads otherwise run at utility quality of service, which Windows confines to the efficient cores of a hybrid
+/// processor. On a Core Ultra 7 265K (8 performance cores, 12 efficient ones) the plain pass of a search over
+/// C:'s 3.3 million names took 9 ms there, against 4 ms on all cores. Meant for the threads that answer the app
+/// and the pool they search with, which also reads a drive's records when the whole drive is read. Threads that
+/// follow the change journal keep Windows' default. Windows before 10 version 1709 lacks this setting and
+/// refuses it, which changes nothing.
 pub fn high_qos() {
-    // Execution speed is what's asked about, and it's not to be throttled.
+    // Request full execution speed, with no power throttling.
     let state = THREAD_POWER_THROTTLING_STATE {
         Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
         ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
@@ -244,8 +245,8 @@ pub fn local_file_time(utc: i64) -> Option<i64> {
     Some(i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime))
 }
 
-/// Waits up to `limit_ms` for the pipe `name` to have a free instance. It reports nothing: the caller opens the pipe
-/// again either way, and that says what is wrong.
+/// Waits up to `limit_ms` for the pipe `name` to have a free instance. It reports no result, because the caller
+/// opens the pipe again either way and that reports any error.
 pub fn wait_for_pipe(name: &str, limit_ms: u32) {
     let name = wide(name);
     // SAFETY: `name` ends in a NUL and outlives the call.
@@ -264,8 +265,8 @@ pub fn open_current_thread() -> io::Result<Handle> {
         .map_err(os_error)
 }
 
-/// Cancels the synchronous call (a pipe read, say) that the thread `thread` waits in. It reports nothing: when the
-/// thread isn't in a call there is nothing to cancel.
+/// Cancels the synchronous call, such as a pipe read, that the thread `thread` waits in. It reports no result,
+/// because a thread that isn't in a call has nothing to cancel.
 pub fn cancel_synchronous_io(thread: &Handle) {
     // SAFETY: `thread` is an open handle for as long as the reference lives.
     let _ = unsafe { CancelSynchronousIo(thread.0) };
@@ -291,14 +292,15 @@ pub fn service_exists(name: &str) -> bool {
 /// Why a program couldn't be run elevated.
 #[derive(Debug, thiserror::Error)]
 pub enum ElevateError {
-    /// Windows' prompt was declined.
+    /// The UAC prompt was declined.
     #[error("cancelled")]
     Cancelled,
     #[error(transparent)]
     Io(#[from] io::Error),
 }
 
-/// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
+/// Runs `exe args` elevated, with the UAC prompt shown over `owner`, waits for it to finish and returns its exit
+/// code.
 ///
 /// # Errors
 ///
@@ -704,8 +706,8 @@ impl Key {
     }
 }
 
-/// Where the service keeps its snapshots and log: LocalSystem's own local app data, which only
-/// SYSTEM and administrators can open (the snapshots list every file name on the drives).
+/// Where the service keeps its snapshots and log, in LocalSystem's local app data. Only SYSTEM and administrators
+/// can open it, because the snapshots list every file name on the drives.
 ///
 /// # Errors
 ///
@@ -722,7 +724,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
         .join("Index"))
 }
 
-/// From the registry: `GetVersionEx` answers for compatibility, and `ProductName` still says
+/// Read from the registry, because `GetVersionEx` answers for compatibility and `ProductName` still says
 /// "Windows 10" on Windows 11.
 pub fn windows_version() -> String {
     let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else {

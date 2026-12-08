@@ -1,12 +1,13 @@
-//! Marks the record itself doesn't show: a `glint.*` stream that left the record, or a record whose attribute list
-//! did. `Tree::far` lists them, and they are read here through the file system, never from the volume's clusters.
+//! Reads marks that the record itself doesn't hold, because a `glint.*` stream or the attribute list lies outside
+//! it. `Tree::far` lists these records, and they are read here through the file system, never from the volume's
+//! clusters.
 //!
-//! The service runs as LocalSystem, so no path is ever walked: an account that can write a folder could swap part of
-//! a path for a link while the service looks. An item is opened by its file reference on the drive (`NtCreateFile`
-//! with `FILE_OPEN_BY_FILE_ID`), a link is not followed, and the open never waits for another program: a file held
-//! with an oplock is skipped this round and read on the next. Its stream listing is asked on a handle that wants
-//! attributes alone, and only an item that has a `glint.*` stream is opened again and walked with `BackupRead`,
-//! which reads only those streams, each to its cap.
+//! The service runs as LocalSystem, so no path is ever walked. An account that can write a folder could swap part
+//! of a path for a link while the service reads it. Each item is opened by its file reference on the drive
+//! (`NtCreateFile` with `FILE_OPEN_BY_FILE_ID`), links are not followed, and the open never waits for another
+//! program. A file held with an oplock is skipped this round and read on the next. The stream listing uses a
+//! handle that requests attributes only, and just an item that has a `glint.*` stream is opened again and read
+//! with `BackupRead`, which reads only those streams, each up to its cap.
 
 #![deny(clippy::indexing_slicing)]
 
@@ -58,11 +59,11 @@ fn root_handle(letter: char) -> Option<Handle> {
         .ok()
 }
 
-/// What opening an item by its reference came to.
+/// The outcome of opening an item by its reference.
 enum Opened {
-    /// Gone, another file's now, kept from the service, or a reference that is no reference.
+    /// Gone, now another file's, hidden from the service, or not a valid reference.
     Gone,
-    /// Another program holds it with an oplock: not waited for, tried again next round.
+    /// Another program holds it with an oplock. It is not waited for and is retried next round.
     Busy,
     File(Handle),
 }
@@ -202,7 +203,7 @@ const STREAMS_MAX: usize = 10_000;
 /// `BACKUP_ALTERNATE_DATA`: a named stream.
 const ALTERNATE_DATA: u32 = 4;
 
-/// What a stream header says: its kind, the size of its data, the size of its name.
+/// A stream header: its kind, the size of its data and the size of its name.
 #[derive(Debug, PartialEq)]
 struct Header {
     id: u32,
@@ -380,8 +381,8 @@ pub fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
 /// many records it took and did not skip: 0 when none is far, when the drive's root can't be opened, or when every
 /// one it took was held (so the caller rests before asking again). `stop` ends it early.
 pub fn drain(tree: &RwLock<Tree>, letter: char, stop: &(dyn Fn() -> bool + Sync)) -> usize {
-    // Fast path: avoid CreateFileW on the volume root and exclusive write-lock acquisition when no far
-    // records are queued (99.9% of 1 s polls).
+    // Fast path. Skip `CreateFileW` on the volume root and the exclusive write lock when no far records are
+    // queued, which is 99.9% of the 1 s polls.
     if tree.read().unwrap_or_else(PoisonError::into_inner).far.is_empty() {
         return 0;
     }
@@ -412,7 +413,7 @@ fn drain_busy(
         }
         (numbers.len(), jobs)
     };
-    // No lock is held while the disk is read.
+    // No lock is held during disk reads.
     let mut done = Vec::with_capacity(jobs.len());
     let mut unread = Vec::new();
     let mut skipped = 0;
@@ -424,7 +425,7 @@ fn drain_busy(
         match read(*reference) {
             Ok(Some(marks)) => done.push((*n, *reference, marks)),
             Ok(None) => {}
-            // Held by another program: far again, and read on the next round.
+            // Held by another program. It stays far and is read next round.
             Err(Busy) => {
                 unread.push(*n);
                 skipped += 1;

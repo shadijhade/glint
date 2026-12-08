@@ -1,13 +1,12 @@
-//! ReFS volumes (Dev Drives among them), which have no MFT to read. The first read is a walk of every
-//! folder, each listed in one call with what the index keeps (names, sizes, dates, attributes and
-//! 128-bit file ids: `FileIdExtdDirectoryInfo`), on several threads at once. From then on the change
-//! journal keeps it current, as on NTFS: its records (`USN_RECORD_V3`, with 128-bit ids) are translated
-//! into the form the index reads, each id given a record number of the index's own, which is kept next
-//! to the snapshot so the two always agree.
+//! ReFS volumes, including Dev Drives, which have no MFT to read. The first read walks every folder on several
+//! threads, listing each in one call with what the index keeps: names, sizes, dates, attributes and 128-bit file
+//! ids (`FileIdExtdDirectoryInfo`). After that the change journal keeps the index current, as on NTFS. Its
+//! records (`USN_RECORD_V3`, with 128-bit ids) are translated into the form the index reads. Each id gets a
+//! record number of the index's own, saved next to the snapshot so the two always agree.
 //!
-//! A file read since a change gets its size and date from the file itself (opened by its id), and its
-//! name and folder from the journal's latest record of it (from the file system's own record of the file when the
-//! journal named none, or named a hard link that no longer leads to it).
+//! A file read after a change gets its size and date from the file itself, opened by its id. Its name and
+//! folder come from the journal's latest record of it, or from the file system's own record when the journal
+//! named none or named a hard link that no longer leads to it.
 
 #![deny(clippy::indexing_slicing)]
 
@@ -43,11 +42,11 @@ use windows::core::PWSTR;
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
-/// Each 128-bit file id's record number in the index, and back.
+/// A two-way map between 128-bit file ids and record numbers in the index.
 #[derive(Default)]
 pub struct Ids {
     numbers: HashMap<u128, u32>,
-    /// By record number (minus `FIRST_USER_RECORD`); the root's is kept apart.
+    /// Ids by record number minus `FIRST_USER_RECORD`. The root's id is kept separately.
     by_record: Vec<u128>,
     root: u128,
     /// The latest name and folder (record number) the journal gave each record, for rereading it.
@@ -65,7 +64,7 @@ impl Ids {
         }
     }
 
-    /// The record number for `id`, given one if it has none yet.
+    /// The record number for `id`, assigned if it has none yet.
     pub fn number(&mut self, id: u128) -> u32 {
         if id == self.root {
             return ROOT;
@@ -131,7 +130,7 @@ impl Ids {
         Ids::decode(&bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))
     }
 
-    /// What `save` wrote; None for anything else, a count the bytes can't hold among it.
+    /// Decodes what `save` wrote. `None` for anything else, including a count the bytes can't hold.
     pub(crate) fn decode(bytes: &[u8]) -> Option<Ids> {
         if bytes.get(..8) != Some(b"GLINTIDS") {
             return None;
@@ -160,9 +159,9 @@ fn id_of(folder: &Handle) -> io::Result<u128> {
     le::u128_at(&info, 8).ok_or_else(|| io::ErrorKind::InvalidData.into())
 }
 
-/// Opens the folder `path` for listing, by its names. A junction or link at the end of `path` is opened as itself,
-/// never as what it points to: the walk runs as SYSTEM, and a user's link can point anywhere, a network share
-/// included. One higher up in `path` is still followed, so the walk uses this for the drive's root only, and
+/// Opens the folder `path` for listing, by name. A junction or link at the end of `path` is opened as itself,
+/// never as its target. The walk runs as SYSTEM and a user's link can point anywhere, including a network share.
+/// A link higher up in `path` is still followed, so the walk uses this only for the drive's root and
 /// `open_dir_by_id` for every other folder.
 ///
 /// # Errors
@@ -176,10 +175,10 @@ fn open_dir(path: &str) -> io::Result<Handle> {
         .map(Handle::from)
 }
 
-/// Opens the file with id `id` on the volume of `volume`, an open handle on any file of it, with `access`. A junction
-/// or link is opened as itself, as the walk lists it (without `FILE_FLAG_OPEN_REPARSE_POINT`, a junction's open fails
-/// as if it were gone). No path is followed, so nothing renamed or replaced since the id was read can lead somewhere
-/// else.
+/// Opens the file with id `id` on the volume of `volume`, an open handle on any file of it, with `access`. A
+/// junction or link is opened as itself, as the walk lists it. Without `FILE_FLAG_OPEN_REPARSE_POINT` a junction's
+/// open fails as if it were gone. No path is followed, so nothing renamed or replaced since the id was read can
+/// lead elsewhere.
 ///
 /// # Errors
 ///
@@ -209,9 +208,9 @@ fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<f
     }
 }
 
-/// Opens the folder with id `id` for listing, on the volume of `volume`. The walk uses this for every folder but the
-/// root: the id came from the listing of the folder above, so a folder renamed, or replaced by a junction, since then
-/// is not followed.
+/// Opens the folder with id `id` for listing, on the volume of `volume`. The walk uses this for every folder
+/// except the root. The id came from the listing of the folder above, so a folder renamed or replaced by a
+/// junction since then is not followed.
 ///
 /// # Errors
 ///
@@ -232,7 +231,7 @@ pub(crate) struct Found {
     modified: i64,
 }
 
-/// Lists the folder with id `id`, on the volume of `volume`; the ids of its subfolders go to `subfolders`.
+/// Lists the folder with id `id` on the volume of `volume`. The ids of its subfolders go to `subfolders`.
 ///
 /// # Errors
 ///
@@ -241,7 +240,7 @@ fn list(volume: &Handle, id: u128, out: &mut Vec<Found>, subfolders: &mut Vec<u1
     list_open(&open_dir_by_id(volume, id)?, id, out, subfolders)
 }
 
-/// Lists `folder`, an open folder whose id is `id`; the ids of its subfolders go to `subfolders`.
+/// Lists `folder`, an open folder whose id is `id`. The ids of its subfolders go to `subfolders`.
 ///
 /// # Errors
 ///
@@ -314,8 +313,8 @@ pub(crate) fn entries(raw: &[u8], parent: u128, out: &mut Vec<Found>, subfolders
     }
 }
 
-/// Reads the whole volume `letter:` into an index, with the record numbers it gave each id.
-/// `progress` gets (items found, 0) and returns false to stop.
+/// Reads the whole volume `letter:` into an index, with the record number given to each id.
+/// `progress` receives (items found, 0) and returns false to stop.
 ///
 /// # Errors
 ///
@@ -324,11 +323,11 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     walk(&format!(r"\\?\{letter}:\"), progress)
 }
 
-/// The folders the walk's threads have still to list.
+/// The folders the walk's threads still have to list.
 struct Queue {
     folders: VecDeque<u128>,
-    /// Every folder queued so far. A folder moved during the walk, from one already listed to one not listed yet,
-    /// is found in both: listed twice, everything in it would be in the index twice.
+    /// Every folder queued so far. A folder moved during the walk, from one already listed to one not yet listed,
+    /// is found in both. Listing it twice would put everything in it into the index twice.
     queued: HashSet<u128>,
     busy: usize,
     stopped: bool,
@@ -351,16 +350,16 @@ impl Queue {
 ///
 /// Any error from opening `root_path`, reading its id or listing it, and `Interrupted` when `progress` says to stop.
 fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
-    // The service has this privilege. It lets the walk open folders that belong to other users.
+    // The service holds this privilege, which lets the walk open folders that belong to other users.
     let _ = win::enable_privilege("SeBackupPrivilege");
-    // The root is opened by its path and listed through that handle: a root that can't be listed fails the walk,
-    // rather than leaving the drive indexed as empty. Every folder below it is opened by its id, with this handle as
-    // the volume.
+    // The root is opened by its path and listed through that handle. A root that can't be listed fails the walk,
+    // rather than leaving the drive indexed as empty. Every folder below it is opened by its id, with this handle
+    // as the volume.
     let volume = open_dir(root_path)?;
     let root = id_of(&volume)?;
     let (mut all, mut first) = (Vec::new(), Vec::new());
     list_open(&volume, root, &mut all, &mut first)?;
-    // Folders wait in one queue for the threads; each sends what it found to the collector here.
+    // Folders wait in one queue for the threads. Each thread sends its results to the collector here.
     let mut queue = Queue {
         folders: VecDeque::new(),
         queued: HashSet::from([root]),
@@ -398,7 +397,7 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
                         }
                     };
                     let (mut out, mut subfolders) = (Vec::new(), Vec::new());
-                    // A folder that can't be listed (in use, gone since) is left out, as fd leaves it.
+                    // A folder that can't be listed, because it is in use or gone, is left out as fd leaves it out.
                     let _ = list(volume, id, &mut out, &mut subfolders);
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
@@ -441,8 +440,8 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
     Ok((builder.finish(), ids))
 }
 
-/// Rewrites a page of ReFS journal records (`USN_RECORD_V3`) in place as the NTFS form the index reads
-/// (`USN_RECORD_V2`: 64-bit references, made of the record numbers `ids` gives), noting each record's
+/// Rewrites a page of ReFS journal records (`USN_RECORD_V3`) in place into the NTFS form the index reads
+/// (`USN_RECORD_V2`, with 64-bit references built from the record numbers in `ids`), and notes each record's
 /// latest name and folder. Returns the page's new length.
 pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
     let len = len.min(page.len());
@@ -459,7 +458,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             break;
         }
         if le::u16_at(page, read + 4) != Some(3) {
-            // Already the NTFS form (or one the index doesn't read): moved as it is.
+            // Already the NTFS form, or a form the index doesn't read. Copied unchanged.
             page.copy_within(read..read + rec_len, write);
             write += rec_len;
             read += rec_len;
@@ -508,7 +507,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
         }
         let out_size = (60 + u32::from(name_size)).div_ceil(8) * 8;
         let out_len = out_size as usize;
-        // The version 2 record. Its name starts at 60.
+        // The version 2 record, whose name starts at offset 60.
         let mut v2 = Vec::with_capacity(out_len);
         v2.extend_from_slice(&out_size.to_le_bytes());
         v2.extend_from_slice(&2u32.to_le_bytes());
@@ -519,7 +518,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
         v2.extend_from_slice(&60u16.to_le_bytes());
         v2.extend_from_slice(name_bytes);
         v2.resize(out_len, 0);
-        // It is shorter than the version 3 record, so it fits.
+        // It is shorter than the version 3 record, so it fits in place.
         let Some(out) = page.get_mut(write..write + out_len) else {
             break;
         };
@@ -559,7 +558,7 @@ fn state_with(
     let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
     let file = match opened {
         Ok(file) => file,
-        // Deleted (or never there): out of the index.
+        // Deleted or never present, so it leaves the index.
         Err(e) if matches!(e.code().0.cast_unsigned() & 0xFFFF, 2 | 3 | 87 | 1168) => return Ok(None),
         Err(e) => return Err(os_error(e)),
     };
@@ -572,7 +571,7 @@ fn state_with(
             Some(read_place(&file, ids)?)
         }
         Some(place) => Some(place),
-        // The root is in no folder (the walk gives it no name either).
+        // The root is in no folder, and the walk gives it no name either.
         None if number == ROOT => None,
         None => Some(read_place(&file, ids)?),
     };

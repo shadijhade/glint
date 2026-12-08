@@ -135,8 +135,8 @@ impl Tree {
     pub fn list(&self, dir: u32) -> Vec<u32> {
         const CHUNK: usize = 1 << 14;
         let folders = self.kids.of(dir);
-        // The counts only size the list: like the totals they can be off until the next recount (a
-        // record the batch reuses), so they never decide whether to look for files.
+        // The counts only size the list. Like the totals they can be off until the next recount, for example
+        // when a batch reuses a record, so they never decide whether to look for files.
         let mut out: Vec<u32> = Vec::with_capacity(folders.len() + num::usize_from_u64(self.direct_file_count(dir)));
         out.extend(
             folders
@@ -144,7 +144,7 @@ impl Tree {
                 .copied()
                 .filter(|&id| self.links[id as usize].rec >= FIRST_USER_RECORD),
         );
-        // Files aren't listed per folder to keep the index compact: one parallel pass finds them.
+        // Files aren't listed per folder, to keep the index compact. One parallel pass finds them.
         let files: Vec<Vec<u32>> = self
             .links
             .par_chunks(CHUNK)

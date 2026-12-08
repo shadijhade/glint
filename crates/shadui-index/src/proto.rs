@@ -1,6 +1,6 @@
-//! What the app and the service say over the pipe. One request per connection: a u32 length, then a
-//! JSON object. The answer is a series of frames, each a u32 length, a kind byte and a payload: JSON
-//! messages, and search results and disk-usage maps in a compact binary form (thousands of paths a
+//! The pipe protocol between the app and the service. A connection carries one request, a u32 length then a
+//! JSON object. The answer is a series of frames, each a u32 length, a kind byte and a payload. Payloads are
+//! JSON messages, or a compact binary form for search results and disk-usage maps (thousands of paths per
 //! frame).
 
 #![forbid(unsafe_code)]
@@ -17,9 +17,9 @@ pub const FRAME_USAGE: u8 = 3;
 pub const FRAME_GROWTH: u8 = 4;
 /// An item that wasn't there at the mark.
 pub const NEW: u64 = u64::MAX;
-/// A file written since the mark (what it held then isn't kept).
+/// A file written since the mark. Its size at the mark isn't kept.
 pub const WRITTEN: u64 = u64::MAX - 1;
-/// Requests are small; anything bigger is refused before it's read.
+/// Larger requests are refused before they are read.
 pub const MAX_REQUEST: usize = 1 << 20;
 pub const MAX_FRAME: usize = 64 << 20;
 
@@ -28,8 +28,8 @@ pub const MAX_FRAME: usize = 64 << 20;
 pub enum Request {
     Status,
     Search(SearchRequest),
-    /// Folder sizes: the folder's total and the total of each folder in it; with `count`, how many files
-    /// and folders are below it too. A service from before ignores `count` and sends no counts.
+    /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
+    /// and folders below it. An older service ignores `count` and sends no counts.
     Sizes {
         path: String,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -37,35 +37,34 @@ pub enum Request {
     },
     /// A disk-usage map: the biggest files and folders below a folder, a few levels deep.
     Usage(UsageRequest),
-    /// Everything right inside a folder, for one Windows keeps the user out of: hit frames, as a
-    /// search's results come, then Done.
+    /// Everything directly inside a folder that Windows keeps the user out of. Answered with hit frames, as for
+    /// a search, then Done.
     List {
         path: String,
     },
-    /// What was renamed, moved and deleted on the indexed drives, newest first.
+    /// Renames, moves and deletions on the indexed drives, newest first.
     History(HistoryRequest),
-    /// A copy of Glint that isn't the Microsoft Store's says it uses the service, so it stays when the
-    /// Store's copy that installed it goes (store.rs). Answered with the status. A service from before
-    /// closes the pipe on it.
+    /// A copy of Glint other than the Microsoft Store's declares that it uses the service, so the service stays
+    /// when the Store copy that installed it is removed (store.rs). Answered with the status. An older service
+    /// closes the pipe.
     Claim,
-    /// A later build of the service to replace this one (update.rs): its signature (a .sig file's
-    /// text), and `size` bytes of the executable right after this request. Answered with Updating, then
-    /// the service restarts into it; a service from before closes the pipe on it.
+    /// A newer service build to replace this one (update.rs). Carries its signature (the text of a .sig file)
+    /// and is followed by `size` bytes of the executable. Answered with Updating, then the service restarts
+    /// into it. An older service closes the pipe.
     Update {
         signature: String,
         size: u64,
     },
-    /// Every tag on the indexed drives with how many items have it (Tags). A service from before
-    /// closes the pipe on it.
+    /// Every tag on the indexed drives with its item count (Tags). An older service closes the pipe.
     Tags,
-    /// Windows' shadow copies of every volume, through VSS, which lists them only for an administrator
-    /// (shadow.rs): Snapshots. A service from before closes the pipe on it.
+    /// Windows' shadow copies of every volume (shadow.rs), answered with Snapshots. VSS lists them only for an
+    /// administrator. An older service closes the pipe.
     Snapshots,
-    /// Every label and tag on the indexed drives with how many items have it, and how many items have a
-    /// comment (Marks). A service from before closes the pipe on it.
+    /// Every label and tag on the indexed drives with its item count, and the number of items with a comment
+    /// (Marks). An older service closes the pipe.
     Marks,
-    /// The marked items right inside a folder: their names and marks, never a comment's text (`MarksIn`). A
-    /// service from before closes the pipe on it.
+    /// The marked items directly inside a folder, with their names and marks but never a comment's text
+    /// (`MarksIn`). An older service closes the pipe.
     MarksIn {
         path: String,
     },
@@ -132,32 +131,33 @@ pub struct SearchRequest {
     pub answer: SearchAnswer,
 }
 
-/// How a search's matches are found and put in order. Each is left out of the request when off, and a service from
-/// before it ignores it.
+/// How a search finds and orders its matches. Each option is omitted from the request when off, and an older
+/// service ignores it.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchMatching {
-    /// When nothing matches as typed, look again with typos allowed (`NameMatcher::near`); Done then
-    /// says `fuzzy`.
+    /// When nothing matches as typed, search again allowing typos (`NameMatcher::near`). Done then reports
+    /// `fuzzy`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fuzzy: bool,
-    /// The best `max_results` of every drive's matches, best first (`Tree::rank`), instead of the first
-    /// ones in index order, drive by drive.
+    /// The best `max_results` matches across all drives, best first (`Tree::rank`), instead of the first
+    /// matches in index order, drive by drive.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rank: bool,
 }
 
-/// What a search's answer holds beyond the names that match. Each is left out of the request when off, and a service
-/// from before it ignores it.
+/// What a search answer holds beyond the matching names. Each option is omitted from the request when off, and
+/// an older service ignores it.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchAnswer {
-    /// Plain words look in tags and comments too, not only in names: such a hit says how it was found
+    /// Plain words match tags and comments as well as names. Such a hit records how it was found
     /// ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marks: bool,
-    /// Only how many match is wanted (a saved search's count in the sidebar): no hit is put into words or sent,
-    /// Done says the count, up to `max_results` (`limited` beyond). A service from before this sends the hits too.
+    /// Only the number of matches is wanted, for example a saved search's count in the sidebar. No hits are
+    /// built or sent, and Done carries the count up to `max_results` (`limited` beyond it). An older service
+    /// sends the hits too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub count_only: bool,
 }
@@ -169,11 +169,11 @@ pub struct UsageRequest {
     pub path: String,
     /// How many levels down to go: 1 is only what's right inside the folder.
     pub depth: u32,
-    /// The most items to send. The biggest are sent, with the folders they're in; the rest only
-    /// count in their folders' sizes.
+    /// The most items to send. The largest are sent with their folders. The rest count only in their folders'
+    /// sizes.
     pub max_items: u32,
-    /// What grew since then (Unix ms): each item's size at the daily mark closest to it comes too
-    /// (`FRAME_GROWTH`). A service from before marks leaves it out.
+    /// Growth since this time (Unix ms). Each item's size at the daily mark closest to it is sent too
+    /// (`FRAME_GROWTH`). A service older than marks omits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<i64>,
 }
@@ -182,14 +182,14 @@ pub struct UsageRequest {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Message {
     Status(Status),
-    /// Sent first for a search: the roots the index answers for, and those it can't (not NTFS, not
-    /// indexed yet, behind a junction…), which the app searches some other way.
+    /// Sent first for a search. Lists the roots the index answers for and those it can't, such as non-NTFS
+    /// or not yet indexed drives and folders behind a junction. The app searches those another way.
     Plan {
         indexed: Vec<String>,
         skipped: Vec<String>,
     },
-    /// The search is complete. `elapsed` is the service's time in milliseconds; `fuzzy` when nothing
-    /// matched as typed and these are close matches (a search that asked for them).
+    /// The search is complete. `elapsed` is the service's time in milliseconds. `fuzzy` is set when nothing
+    /// matched as typed and the results are close matches, which the search must have requested.
     Done {
         count: u64,
         limited: bool,
@@ -330,14 +330,15 @@ pub const NO_PARENT: u32 = u32::MAX;
 pub struct MarkCounts {
     /// Every label's name, most used first, with how many items have it.
     pub labels: Vec<(String, u64)>,
-    /// Every tag the same way.
+    /// Every tag with its item count, most used first.
     pub tags: Vec<(String, u64)>,
     /// How many items have a comment.
     pub comments: u64,
 }
 
-/// One marked item right inside a folder (MarksIn): what it is marked with, but of a comment only that there
-/// is one. The service never sends a comment's text; the app reads it from the file, with the person's rights.
+/// One marked item directly inside a folder (`MarksIn`). It carries the label and tags, but for a comment only
+/// whether one exists. The service never sends comment text. The app reads it from the file with the user's
+/// rights.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedChild {
@@ -352,8 +353,8 @@ pub struct MarkedChild {
     pub comment: bool,
 }
 
-/// A hit's flags (the first byte of its frame) beside bit 0, "a folder": found by its comment, found by a tag
-/// (a search with `marks`). `decode_hits` before these read bit 0 alone, so an older app is unharmed.
+/// Flags in a hit's first byte besides bit 0 (a folder): found by its comment, or by a tag, in a search with
+/// `marks`. Older `decode_hits` read bit 0 alone, so an older app is unaffected.
 pub const HIT_BY_COMMENT: u8 = 2;
 /// Found by one of its tags (or its label).
 pub const HIT_BY_TAG: u8 = 4;
@@ -390,7 +391,7 @@ pub fn encode_hit(out: &mut Vec<u8>, hit: &Hit) {
 
 /// Appends one hit directly from borrowed fields without allocating a `Hit { path: String }`.
 pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size: u64, modified: i64, by: u8) {
-    // A path too long for its 16-bit length (deep \\?\ folders) is left out: cut mid-character, it
+    // A path too long for its 16-bit length, such as a deep \\?\ folder, is left out. Cut mid-character it
     // would make the app drop the whole batch.
     let Ok(len) = u16::try_from(path.len()) else { return };
     out.push(u8::from(dir) | by & (HIT_BY_COMMENT | HIT_BY_TAG));
@@ -402,7 +403,7 @@ pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size
 }
 
 impl Message {
-    /// An error, as its text says it.
+    /// An error message carrying the text of `why`.
     pub fn error(why: &(impl ToString + ?Sized)) -> Self {
         Message::Error {
             message: why.to_string(),
@@ -410,7 +411,7 @@ impl Message {
     }
 }
 
-/// Why a frame's payload doesn't decode. The text says which: "search results", "disk-usage map"…
+/// Why a frame's payload doesn't decode. The text names the payload, such as "search results" or "disk-usage map".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {
     #[error("{0} cut short")]

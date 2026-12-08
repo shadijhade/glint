@@ -1,6 +1,6 @@
-//! The index of one NTFS volume: every file record (size, last write time, attributes) by MFT record
-//! number, every name (hard links included) as a link from a record to its parent folder, and the
-//! total size below every folder, kept current as changes come in.
+//! The index of one NTFS volume. It holds every file record (size, last write time, attributes) by MFT
+//! record number, every name (hard links included) as a link from a record to its parent folder, and the
+//! total size below every folder, all kept current as changes arrive.
 
 #![cfg_attr(not(test), forbid(unsafe_code))]
 
@@ -24,7 +24,7 @@ pub use builder::{Builder, parents_first};
 /// No record or link.
 pub const NONE: u32 = u32::MAX;
 
-/// How many folders' `reachable` answers a search chunk keeps before it starts over.
+/// How many folders' `reachable` results a search chunk caches before clearing the cache.
 const REACHED_KEPT: usize = 4096;
 
 /// The root folder's MFT record.
@@ -35,30 +35,30 @@ pub const ROOT_SEQ: u16 = 5;
 /// Records below this are NTFS's own metadata ($MFT, $`LogFile`, $Extend…), except the root.
 pub const FIRST_USER_RECORD: u32 = 16;
 
-/// Deeper chains than this can only come from corruption (a cycle); NTFS paths stop far sooner.
+/// A parent chain deeper than this means corruption, such as a cycle. NTFS paths end far sooner.
 const MAX_DEPTH: usize = 4096;
 
 pub const REC_USED: u16 = 1;
 
 pub const REC_DIR: u16 = 2;
 
-/// The biggest size a record holds, 256 TiB: a file or a folder's total beyond it stays there.
+/// The largest size a record holds, 256 TiB. A file size or folder total above it is clamped to it.
 pub const MAX_SIZE: u64 = (1 << 48) - 1;
 
-/// The `FILE_ATTRIBUTE`_* bits a record keeps: the two above them (which Windows doesn't use) are its
+/// The `FILE_ATTRIBUTE`_* bits a record keeps. The two bits above them, unused by Windows, hold the record's
 /// flags.
 const ATTRS: u32 = (1 << 30) - 1;
 
 pub const LINK_USED: u16 = 1;
 
-/// The name isn't ASCII: its lowercase form follows it in the arena, after a u16 length.
+/// The name isn't ASCII, so its lowercase form follows it in the arena after a u16 length.
 pub const LINK_FOLDED: u16 = 2;
 
 pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 
-/// A file record. There's one for every record in the MFT, used or not (millions on a system drive),
-/// so it's packed into 24 bytes: the sequence number shares a word with the size, and the flags take
-/// the attributes' top bits.
+/// A file record. There is one per MFT record, used or not, which is millions on a system drive, so it is
+/// packed into 24 bytes. The sequence number shares a word with the size, and the flags use the attributes'
+/// top bits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rec {
     /// The size in the low 48 bits, the sequence number in the high 16.
@@ -139,8 +139,8 @@ impl Rec {
     }
 }
 
-/// One name of a record: a hard link from it to the folder it's in. Few records have more than one
-/// name, so the name after each that isn't its record's last is kept aside (`Tree::next_name`).
+/// One name of a record, a hard link from the record to its folder. Few records have more than one name, so
+/// the successor of each name that isn't last is kept in a side table (`Tree::next_name`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Link {
     pub rec: u32,
@@ -152,17 +152,17 @@ pub struct Link {
     pub flags: u16,
 }
 
-/// From one record number or link id to another: they spread well enough for a hash of one multiply.
+/// A map keyed by record number or link id. Those spread evenly enough that a hash of one multiply suffices.
 pub(crate) type IdMap = HashMap<u32, u32, BuildHasherDefault<RecordHasher>>;
 
-/// What a file record says: read from the MFT, or again after the journal reported a change.
+/// The state of a file record, read from the MFT or re-read after the journal reports a change.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RecordState {
     pub seq: u16,
     pub dir: bool,
     pub attrs: u32,
     pub modified: i64,
-    /// The unnamed data stream's size; ignored for folders, whose size is what's below them.
+    /// The unnamed data stream's size. Ignored for folders, whose size is the total below them.
     pub size: u64,
     /// Every name as (parent's file reference, name): one per hard link, DOS 8.3 aliases left out.
     pub names: Vec<(u64, String)>,
@@ -172,7 +172,7 @@ pub struct RecordState {
     pub label: Option<String>,
     /// Its comment, from the file's `glint.comment` stream.
     pub comment: Option<String>,
-    /// Some mark stream isn't in the record itself: what it says is read through the file system.
+    /// A mark stream isn't in the record itself, so it is read through the file system.
     pub far: bool,
 }
 
@@ -197,38 +197,38 @@ pub struct Tree {
     pub(crate) next_names: IdMap,
     /// Each folder's child folders (as links), for resolving paths and listing folder sizes.
     kids: Kids,
-    /// Incremental `(descendant_files, descendant_folders)` below each folder (matching `count_below`
-    /// semantics: user records only, hard links counted per link), making `count_below()` O(1)
-    /// while adding zero per-file memory overhead.
+    /// Incrementally maintained `(descendant_files, descendant_folders)` below each folder, with the semantics
+    /// of `count_below`: user records only, hard links counted per link. This makes `count_below()` O(1) with no
+    /// per-file memory.
     desc_counts: HashMap<u32, (u32, u32), BuildHasherDefault<RecordHasher>>,
     /// Arena bytes no live link uses any more.
     garbage: usize,
-    /// Live named file and folder counts (`rec.used() && rec.first_link != NONE`), kept current on mutations
-    /// so `Tree::stats()` is O(1) instead of scanning all MFT records every few seconds.
+    /// Live named file and folder counts (`rec.used() && rec.first_link != NONE`), updated on each change so
+    /// `Tree::stats()` is O(1) and doesn't scan every MFT record.
     files: u64,
     folders: u64,
-    /// Folders' sizes at daily marks, noted as they change.
+    /// Folder sizes at daily marks, recorded as they change.
     pub growth: Growth,
-    /// What the marked records are marked with: only they take room.
+    /// The marks of marked records. Unmarked records take no space here.
     pub marks: HashMap<u32, Marked>,
-    /// Records whose marks the record itself doesn't show (a stream that left it, an attribute list that did):
-    /// to be read through the file system (far.rs).
+    /// Records whose marks aren't in the record itself, because a stream or an attribute list is stored
+    /// elsewhere. They are read through the file system (far.rs).
     pub far: HashSet<u32>,
 }
 
-/// What a record is marked with, as its `glint.*` streams say: each field empty when it has
-/// none. Only marked records have one.
+/// The marks of a record, from its `glint.*` streams. A field is empty when the record has none.
+/// Only marked records have one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marked {
     /// The label's name.
     pub label: Box<str>,
-    /// One tag per line, as the stream has them.
+    /// One tag per line, as stored in the stream.
     pub tags: Box<str>,
     /// The comment's first 4 KB.
     pub comment: Box<str>,
 }
 
-/// A `Marked` from three strings, for the tests.
+/// A `Marked` from three strings.
 #[cfg(test)]
 pub(crate) fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
     Marked {
@@ -242,9 +242,9 @@ pub(crate) fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
 /// A match's place in a ranked search (`Tree::rank`): lower is better.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rank {
-    /// How the name matches what was typed, and where it is.
+    /// How well the name matches the typed text, and its position.
     pub score: u32,
-    /// The path's length: shorter first, among names as good.
+    /// The path's length. Among equal matches the shorter path ranks first.
     pub len: u32,
     pub id: u32,
 }
@@ -266,7 +266,7 @@ pub struct Search<'a> {
 pub struct UsageItem {
     /// The item's name; NONE for the folder the map is of.
     pub link: u32,
-    /// Where the folder it's in is in the map; NONE for the folder the map is of.
+    /// The index in the map of the containing folder. NONE for the folder the map is of.
     pub parent: u32,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
@@ -292,7 +292,7 @@ impl Tree {
             next_names,
             ..Default::default()
         };
-        // Links share names (see `compact`): each name counts once, by where it starts.
+        // Links share names (see `compact`), so each name counts once, by its start offset.
         let mut counted = vec![0u64; tree.names.len() / 64 + 1];
         let mut live = 0;
         let mut folders = Vec::new();
@@ -478,7 +478,7 @@ impl Tree {
         if r.size() != 0 {
             self.add_up(link.parent, -r.size().cast_signed());
         }
-        // Counted as gone even when other links share the name: compacting finds out.
+        // Counted as unused even if other links share the name. Compacting corrects the count.
         self.garbage += Tree::stored_len(&self.names, &link);
         self.links[id as usize] = Link {
             rec: NONE,
@@ -546,8 +546,8 @@ impl Tree {
         }
     }
 
-    /// Makes record `n` what `state` says, keeping folder totals right: the change for a new file,
-    /// a deleted or renamed name, a move, or a size change.
+    /// Sets record `n` to `state` and keeps folder totals correct for a new file, a deleted or renamed name,
+    /// a move or a size change.
     pub fn set_record(&mut self, n: u32, state: &RecordState) {
         if n < FIRST_USER_RECORD && n != ROOT {
             return;
@@ -558,11 +558,11 @@ impl Tree {
             self.remove_record(n);
         }
         let used = self.recs[n as usize].used();
-        // The size first: names kept get the difference, names added below the new size.
+        // Sizes first. Kept names get the difference, and added names are counted at the new size.
         if !state.dir {
             self.desc_counts.remove(&n);
-            // What a record keeps of a size stops at MAX_SIZE, so that is what its folders gain or lose: a damaged
-            // record can claim any size at all, and the difference of two kept sizes always fits.
+            // A record's stored size is clamped to MAX_SIZE, so folders gain or lose the clamped amount. A damaged
+            // record can claim any size, and the difference of two clamped sizes always fits.
             let size = state.size.min(MAX_SIZE);
             let delta = size.cast_signed()
                 - if used {
@@ -580,7 +580,7 @@ impl Tree {
         }
         // (A folder new to the index starts with whatever its contents added up to already.)
         if state.far {
-            // What the record doesn't show was read through the file system, and will be again: it stays.
+            // Marks read through the file system stay, and are read again later.
             let mut marked = self.marks.get(&n).cloned().unwrap_or_default();
             if let Some(label) = &state.label {
                 marked.label = label.as_str().into();
@@ -658,8 +658,8 @@ impl Tree {
         self.far.remove(&n);
     }
 
-    /// Recounts every folder's total (and descendant counts) from scratch: after a full scan,
-    /// and now and then to undo any drift from changes the journal described incompletely.
+    /// Recounts every folder's total and descendant counts from scratch, after a full scan and
+    /// periodically to correct drift from changes the journal described incompletely.
     pub fn recompute_totals(&mut self) {
         for rec in &mut self.recs {
             if rec.dir() || !rec.used() {
@@ -667,7 +667,7 @@ impl Tree {
             }
         }
         self.desc_counts.clear();
-        // Each folder first gets the files right in it…
+        // Each folder first gets the sizes of its direct files.
         for i in 0..self.links.len() {
             let link = self.links[i];
             if link.flags & LINK_USED == 0 || link.parent == NONE {
@@ -688,7 +688,7 @@ impl Tree {
                 }
             }
         }
-        // …then hands its total and counts to its parent, deepest folders first.
+        // Then each folder adds its total and counts to its parent, deepest folders first.
         let depths = self.depths();
         let mut order: Vec<u32> = (0..num::index_u32(self.recs.len()))
             .filter(|&n| depths[n as usize] != u32::MAX && n != ROOT)
@@ -750,7 +750,7 @@ impl Tree {
         }
     }
 
-    /// Depth below the root of every folder that's reachable from it (`u32::MAX` for the rest).
+    /// Depth below the root of every folder reachable from it, `u32::MAX` for the rest.
     fn depths(&self) -> Vec<u32> {
         const UNKNOWN: u32 = u32::MAX - 1;
         let mut depths = vec![u32::MAX; self.recs.len()];
@@ -769,7 +769,7 @@ impl Tree {
             }
             chain.clear();
             let mut at = n;
-            // Climb until a folder whose depth is known; anything else leaves the chain unreachable.
+            // Climb to a folder with a known depth. Any other end leaves the chain unreachable.
             let base = loop {
                 match depths.get(at as usize) {
                     Some(&UNKNOWN) if chain.len() < MAX_DEPTH => {

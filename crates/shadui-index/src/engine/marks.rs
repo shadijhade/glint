@@ -21,7 +21,7 @@ pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> 
     for (n, marked) in marks {
         out.extend_from_slice(&n.to_le_bytes());
         for text in [&marked.label, &marked.tags, &marked.comment] {
-            // The three kinds of text are far below 64 KB (a label 256 bytes, tags 64 lines, a comment 4 KB).
+            // Each text is far below 64 KB: a label is 256 bytes, tags 64 lines, a comment 4 KB.
             let text = &text.as_bytes()[..text.len().min(MARKS_FIELD_MAX)];
             out.extend_from_slice(&num::index_u32(text.len()).to_le_bytes());
             out.extend_from_slice(text);
@@ -45,8 +45,8 @@ pub(super) fn write_marks(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::rename(tmp, path)
 }
 
-/// Removes the tags file beside the marks file `path`, which the marks file replaces. One that is already gone is
-/// what's wanted.
+/// Removes the tags file beside the marks file `path`, which the marks file replaces.
+/// A file that is already gone is not an error.
 ///
 /// # Errors
 ///
@@ -69,7 +69,7 @@ pub(super) fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSe
     remove_stale_tags(path)
 }
 
-/// What `save_marks` wrote; no marks at all for a file that is missing or damaged in any way.
+/// Reads back what `write_marks` wrote. A missing or damaged file gives no marks.
 pub(super) fn load_marks(path: &Path) -> (HashMap<u32, Marked>, HashSet<u32>) {
     fs::read(path)
         .ok()
@@ -103,7 +103,7 @@ pub(crate) fn read_marks(bytes: &[u8]) -> Option<(HashMap<u32, Marked>, HashSet<
     if r.take(8)? != b"GLINTMRK" || r.u32()? != 1 {
         return None;
     }
-    // A record takes at least 16 bytes, a far number 4: a count the file can't hold is a damaged file.
+    // A record takes at least 16 bytes and a far number 4, so a count the file can't hold means it is damaged.
     let count = usize::try_from(r.u64()?).ok().filter(|&c| c <= r.0.len() / 16)?;
     let mut marks = HashMap::with_capacity(count);
     for _ in 0..count {
@@ -124,8 +124,8 @@ pub(super) fn load_tags(path: &Path) -> HashMap<u32, Box<str>> {
     fs::read(path).map(|bytes| read_tags(&bytes)).unwrap_or_default()
 }
 
-/// A 0.16 tags file's records ("GLINTTAG", a count, then each record's number, length and text), as far as they
-/// go: a record cut short ends them.
+/// The records of a 0.16 tags file ("GLINTTAG", a count, then each record's number, length and text).
+/// Reading stops at the first record that is cut short.
 pub(crate) fn read_tags(bytes: &[u8]) -> HashMap<u32, Box<str>> {
     let mut tags = HashMap::new();
     if bytes.get(..8) != Some(b"GLINTTAG") {

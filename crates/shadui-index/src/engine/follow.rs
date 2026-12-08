@@ -1,5 +1,5 @@
-//! Building a drive's index, from its snapshot or by reading the disk, and keeping it current from the change
-//! journal: the replay, the snapshots saved now and then, and what a failure restarts.
+//! Builds a drive's index from its snapshot or by reading the disk, and keeps it current from the change
+//! journal. Covers the replay, periodic snapshots, and restarts after a failure.
 
 use super::marks::{encode_marks, load_marks, load_tags, remove_stale_tags, write_marks};
 use super::watch::{Idle, Watch};
@@ -19,33 +19,33 @@ use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// How often a journal is checked where it can't be waited on (its watcher couldn't start, or failed).
+/// How often a journal is polled when it can't be waited on, because its watcher failed or couldn't start.
 const POLL: Duration = Duration::from_millis(250);
 
-/// After the journal says it has something new, and between small batches of a trickle of changes, the index
-/// lets them gather this long before it reads them: a burst is a few batches, not thousands.
+/// How long changes gather before they are read, after the journal reports news and between small batches.
+/// A burst then arrives as a few batches, not thousands.
 const SETTLE: Duration = Duration::from_millis(5);
 
-/// A batch of fewer records than this is a trickle: the next waits for `SETTLE`.
+/// Batches smaller than this wait `SETTLE` for the next one.
 const SMALL_BATCH: usize = 64;
 
-/// The longest an idle drive sleeps, so a day's change, a replaced journal and the like are noticed even if
-/// the journal itself says nothing.
+/// The longest an idle drive sleeps, so a day change or a replaced journal is noticed even when the journal
+/// itself reports nothing.
 const IDLE_CHECK: Duration = Duration::from_mins(5);
 
-/// After a scan, changes younger than this are read again: the disk's copy of the MFT can lag.
+/// Changes this recent are read again after a scan, because the MFT on disk can lag behind the journal.
 const SCAN_REPLAY: Duration = Duration::from_secs(120);
 
 const SAVE_EVERY: Duration = Duration::from_mins(30);
 
 const RECOUNT_EVERY: Duration = Duration::from_hours(1);
 
-/// Maximum time hourly recount/compaction defers while interactive requests are active.
+/// How long the hourly recount and compaction can be deferred while requests are active.
 const MAX_RECOUNT_DEFER: Duration = Duration::from_mins(5);
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
 
-/// A failed step of `Engine::follow` that did not stop it: what to try next.
+/// A failed step of `Engine::follow` that did not stop it.
 fn retry(what: &str, e: &io::Error) -> Restart {
     Restart::Retry(format!("{what}: {e}"))
 }
@@ -53,12 +53,12 @@ fn retry(what: &str, e: &io::Error) -> Restart {
 /// Where the journal replay starts, and where the index came from.
 struct Start {
     cursor: i64,
-    /// Only changes since this time (a Windows FILETIME) are reread: the index was just read from the disk.
+    /// Only changes since this FILETIME are reread, because the index was just read from the disk.
     since: Option<i64>,
     source: &'static str,
 }
 
-/// What `Engine::keep_current` carries from one round to the next.
+/// State `Engine::keep_current` carries between rounds.
 struct Upkeep {
     /// The journal position the index is current to.
     cursor: i64,
@@ -72,7 +72,7 @@ struct Upkeep {
 }
 
 impl Upkeep {
-    /// How long until the snapshot or the recount is due, whichever comes first.
+    /// Time until the snapshot or the recount is due, whichever is first.
     fn next_due(&self) -> Duration {
         let mut due = IDLE_CHECK;
         if self.recount_needed {
@@ -91,11 +91,11 @@ impl Upkeep {
 }
 
 pub(super) enum Restart {
-    /// The journal can't bring the index up to date any more: read the MFT again now.
+    /// The journal can't bring the index up to date. Read the MFT again now.
     Rescan(String),
-    /// Something failed (the drive went away, a read error…): try again in a while.
+    /// Something failed, such as the drive going away or a read error. Try again later.
     Retry(String),
-    /// A panic, which can leave the index damaged: drop it, and try again after a longer wait.
+    /// A panic, which can leave the index damaged. Drop it and try again after a longer wait.
     Panicked,
 }
 
@@ -104,8 +104,8 @@ impl Engine {
         self.keep_following(slot, RETRY_AFTER_PANIC, |rescan| self.follow(slot, rescan));
     }
 
-    /// Calls `follow` until the service stops, and again each time it fails. `follow` is told whether to read the
-    /// drive again instead of loading its snapshot.
+    /// Calls `follow` until the service stops, again after each failure. The argument tells `follow` whether to
+    /// read the drive instead of loading its snapshot.
     pub(super) fn keep_following(
         &self,
         slot: &Slot,
@@ -125,7 +125,7 @@ impl Engine {
                 Err(Restart::Rescan(why)) => {
                     self.log.line(&format!("{}: {why}; reading the MFT again", slot.letter));
                     slot.ready.store(false, Ordering::SeqCst);
-                    // A journal that keeps failing mustn't turn into back-to-back full reads of the disk.
+                    // A journal that keeps failing must not cause back-to-back full reads of the disk.
                     if last_rescan.is_some_and(|at| at.elapsed() < Duration::from_secs(60))
                         && self.stop.sleep(RETRY_AFTER)
                     {
@@ -136,7 +136,7 @@ impl Engine {
                 }
                 Err(Restart::Retry(why)) => (why, RETRY_AFTER),
                 Err(Restart::Panicked) => {
-                    // The snapshot is tried first, because reading the drive again loses the record of what grew.
+                    // Try the snapshot first, because reading the drive again loses the growth record.
                     (rescan, panicked) = (panicked, true);
                     ("the index panicked (see service.log)".to_string(), after_panic)
                 }
@@ -178,7 +178,7 @@ impl Engine {
         };
 
         let mut page = vec![0u8; 1 << 20];
-        // The index stands where the snapshot left off, or (read from the disk) where the journal was.
+        // The index is current to the snapshot's cursor, or, after a disk read, to the journal's end.
         let stands_at = if source == "snapshot" { cursor } else { journal.next_usn };
         self.catch_up_history(&volume, slot, &journal, stands_at, &mut page);
         let Some(replayed) = self.replay_journal(slot, &volume, &journal, &mut cursor, since, &mut page)? else {
@@ -190,7 +190,7 @@ impl Engine {
         if source == "scan" {
             self.save(slot, &volume, &path, Self::meta(&volume, &journal, cursor));
         }
-        // A snapshot the journal had to catch up gets saved again at the next chance.
+        // A snapshot that needed journal catch-up is saved again soon.
         let upkeep = Upkeep {
             cursor,
             dirty: source == "snapshot" && (replayed > 0 || marked),
@@ -202,7 +202,7 @@ impl Engine {
         self.keep_current(slot, &volume, &journal, &path, upkeep, &mut page)
     }
 
-    /// The drive's change journal, turned on if it was off.
+    /// The drive's change journal, created if it was off.
     ///
     /// # Errors
     ///
@@ -219,9 +219,9 @@ impl Engine {
         read()?.ok_or_else(|| Restart::Retry("no change journal".into()))
     }
 
-    /// Where the drive's snapshot lives, moving an older one (named by serial alone) there.
+    /// The drive's snapshot path, moving an older snapshot named by serial alone there.
     fn snapshot_path(&self, volume: &Volume, letter: char) -> PathBuf {
-        // By serial and letter: a cloned disk next to its original has the same serial (and journal).
+        // The name has serial and letter, because a cloned disk next to its original has the same serial and journal.
         let path = self.data.join(format!("{:016X}-{letter}.idx", volume.serial));
         let legacy = self.data.join(format!("{:016X}.idx", volume.serial));
         if !path.exists()
@@ -236,7 +236,7 @@ impl Engine {
         path
     }
 
-    /// What was renamed, moved and deleted: read once, then kept across new reads of the disk.
+    /// Reads the saved history once. It is kept across new reads of the disk.
     fn load_history(&self, slot: &Slot, history_path: &Path) {
         if slot.history_loaded.swap(true, Ordering::SeqCst) {
             return;
@@ -248,8 +248,8 @@ impl Engine {
         }
     }
 
-    /// Puts the drive's index in the slot, from its snapshot or by reading the disk. `None` when
-    /// stopped while reading.
+    /// Puts the drive's index in the slot, from its snapshot or by reading the disk. `None` if stopped
+    /// while reading.
     ///
     /// # Errors
     ///
@@ -263,8 +263,8 @@ impl Engine {
         rescan: bool,
         started: Instant,
     ) -> Result<Option<Start>, Restart> {
-        // What grew carries over a new read of the disk (as far as it can): from the index read last,
-        // or the snapshot the journal no longer reaches.
+        // The growth record carries over a new read of the disk as far as it can, from the last index
+        // or from a snapshot the journal no longer reaches.
         let (saved, mut growth) = if rescan {
             (
                 None,
@@ -301,7 +301,7 @@ impl Engine {
         };
         self.log
             .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));
-        // Records may hold other folders now than the notes say: folders compare from now on.
+        // Records may hold other folders than the old marks say, so comparison restarts from here.
         if growth.tracking() {
             growth.restart(now_ms(), tree.rec(ROOT).map_or(0, Rec::size));
         }
@@ -315,7 +315,7 @@ impl Engine {
         }))
     }
 
-    /// Applies the journal up to its end. Returns how many records it read, or `None` when stopped.
+    /// Applies the journal up to its end. Returns how many records it read, or `None` if stopped.
     ///
     /// # Errors
     ///
@@ -332,9 +332,9 @@ impl Engine {
         let mut replayed = 0;
         loop {
             let read = match self.apply(volume, slot, cursor, journal.id, since, page) {
-                // A busy drive's journal can drop its oldest records while the drive is read. What's
-                // left is enough if it still reaches back to where the journal was when the read
-                // began: every change the read could have missed comes after that.
+                // A busy drive's journal can drop its oldest records during the read. What is left suffices
+                // if it still reaches back to the journal's position when the read began, because every
+                // change the read could have missed comes after that.
                 Err(Restart::Rescan(why)) if since.is_some() => match volume.journal() {
                     Ok(Some(now))
                         if now.id == journal.id && now.first_usn > *cursor && now.first_usn <= journal.next_usn =>
@@ -377,7 +377,7 @@ impl Engine {
         ));
     }
 
-    /// What a snapshot of the index at `cursor` records about it.
+    /// The metadata saved with a snapshot of the index at `cursor`.
     fn meta(volume: &Volume, journal: &Journal, cursor: i64) -> Meta {
         Meta {
             volume_serial: volume.serial,
@@ -387,7 +387,7 @@ impl Engine {
         }
     }
 
-    /// Applies the journal as it grows, saves the snapshot now and then, and recounts folder totals,
+    /// Applies the journal as it grows, saves the snapshot periodically, and recounts folder totals,
     /// until stopped.
     ///
     /// # Errors
@@ -402,7 +402,7 @@ impl Engine {
         mut up: Upkeep,
         page: &mut [u8],
     ) -> Result<(), Restart> {
-        // A thread that waits in the journal for what's new: none (polling instead) if it can't start.
+        // A thread waits in the journal for news. If it can't start, the loop polls instead.
         let mut watch = volume
             .waiter()
             .ok()
@@ -438,7 +438,7 @@ impl Engine {
                 self.stop.sleep(POLL);
                 continue;
             };
-            // Asleep until the journal has something, or until something else is due.
+            // Sleep until the journal has news or another task is due.
             match watching.wait(up.cursor, journal.id, up.next_due().max(Duration::from_secs(1))) {
                 Idle::Changed => {
                     self.stop.sleep(SETTLE);
@@ -449,8 +449,8 @@ impl Engine {
         }
     }
 
-    /// Recounts the folder totals (and compacts the tree if it needs it), unless requests are being
-    /// served and the recount has not waited too long already.
+    /// Recounts folder totals and compacts the tree if needed. Skipped while requests are being served,
+    /// unless the recount has already waited [`MAX_RECOUNT_DEFER`].
     fn recount_if_idle(&self, slot: &Slot, up: &mut Upkeep) {
         let busy = self.active_requests.load(Ordering::Acquire) > 0;
         if busy && up.counted_at.elapsed() <= RECOUNT_EVERY + MAX_RECOUNT_DEFER {
@@ -476,8 +476,7 @@ impl Engine {
         up.counted_at = Instant::now();
     }
 
-    /// The last snapshot, if the journal still reaches back to where it left off; otherwise what grew,
-    /// as it says (a snapshot of this drive's).
+    /// The last snapshot, if the journal still reaches back to its cursor. Otherwise only its growth record.
     fn load(&self, letter: char, path: &Path, volume: &Volume, journal: &Journal) -> (Option<(Tree, Meta)>, Growth) {
         let started = Instant::now();
         let (tree, meta) = match snapshot::load(path) {
@@ -498,15 +497,15 @@ impl Engine {
                 .line(&format!("{letter}: the journal no longer reaches back to the snapshot"));
             return (None, tree.growth);
         }
-        // A ReFS snapshot goes with the record numbers its file ids were given.
+        // A ReFS snapshot needs the record numbers assigned to its file ids.
         if !volume.load_ids(&path.with_extension("ids")) {
             self.log
                 .line(&format!("{letter}: the snapshot's record numbers are missing"));
             return (None, tree.growth);
         }
         let mut tree = tree;
-        // Marks are kept beside the snapshot (a snapshot from before them has none: they come back
-        // as their files change, or at the next read of the disk). 0.16 kept only tags, in `.tags`.
+        // Marks are kept beside the snapshot. An older snapshot has none, so they return as their files
+        // change or at the next disk read. Version 0.16 kept only tags, in `.tags`.
         let marks = path.with_extension("marks");
         (tree.marks, tree.far) = if marks.exists() {
             load_marks(&marks)
@@ -531,7 +530,7 @@ impl Engine {
         (Some((tree, meta)), Growth::default())
     }
 
-    /// Takes the day's mark for what grew, unless one was taken today already. True if it did.
+    /// Takes today's growth mark unless one exists. True if it took one.
     fn mark_day(slot: &Slot) -> bool {
         let now = now_ms();
         let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
@@ -557,8 +556,8 @@ impl Engine {
         }
         slot.saving.store(true, Ordering::Release);
         let saving = ClearSaving(&slot.saving);
-        // Serialize marks and snapshot bytes under the tree's read lock, then flush/rename off-lock so journal
-        // writes and searches queued behind them don't wait on disk I/O.
+        // Serialize marks and snapshot bytes under the tree's read lock, then flush and rename without it,
+        // so journal writes and searches queued behind don't wait on disk I/O.
         let (marks_bytes, written) = {
             let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let marks = encode_marks(&tree.marks, &tree.far);
@@ -595,10 +594,10 @@ impl Engine {
         }
     }
 
-    /// Brings what was renamed, moved and deleted up to where the index stands (`to`), when it's
-    /// behind: none kept yet (or by a service from before it), or kept less often than the index.
-    /// The journal's records from where it left off (its last 256 MB at most) are read twice: first
-    /// for how the folders stood before them, then for what happened.
+    /// Brings the history of renames, moves and deletions up to `to`, the index's position, when it is behind.
+    /// It can be behind because none was kept, an older service kept none, or it was saved less often.
+    /// The journal records from its cursor (the last 256 MB at most) are read twice. The first pass learns
+    /// how the folders stood, and the second records what happened.
     fn catch_up_history(&self, volume: &Volume, slot: &Slot, journal: &Journal, to: i64, page: &mut [u8]) {
         let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
         let kept = if history.journal == journal.id {
@@ -606,8 +605,8 @@ impl Engine {
         } else {
             0
         };
-        // Reads start at a record (where history or the journal starts); a journal made far bigger
-        // than Windows' 32 MB is told for its last 256 MB.
+        // Reads start at a record, either where history ends or where the journal starts. A journal far
+        // larger than the Windows default of 32 MB is read for its last 256 MB only.
         let from = kept.max(journal.first_usn);
         let oldest = to - (256 << 20);
         if from < to {
@@ -649,8 +648,8 @@ impl Engine {
         history.next_usn = history.next_usn.max(to);
     }
 
-    /// Reads the next page of the journal and brings every record it touched up to date. Returns
-    /// how many journal records it read: 0 once caught up.
+    /// Reads the next journal page and updates every record it touched. Returns how many journal records
+    /// it read, 0 once caught up.
     ///
     /// # Errors
     ///
@@ -675,8 +674,7 @@ impl Engine {
             *cursor = next.max(*cursor);
             return Ok(0);
         }
-        // What was renamed, moved or deleted is told before the index takes the changes in, while it
-        // still names folders as they were.
+        // History is fed before the index applies the changes, while folders still have their old names.
         {
             let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
             if history.journal == journal {
@@ -690,8 +688,8 @@ impl Engine {
                 history.next_usn = history.next_usn.max(next);
             }
         }
-        // Read what each record holds now before taking the lock, so searches don't wait on the disk.
-        // A record that can't be read right now is left as it is.
+        // Read each record's current state before taking the lock, so searches don't wait on the disk.
+        // A record that can't be read now is left unchanged.
         let mut unreadable = None;
         let states = tree::parents_first(
             usn::touched(&records, since)

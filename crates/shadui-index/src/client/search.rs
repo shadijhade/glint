@@ -1,4 +1,4 @@
-//! A search, which hands its events to the caller as they arrive and can be ended from another thread.
+//! A search that passes its events to the caller as they arrive and can be ended from another thread.
 
 use super::watched::{STALL_LIMIT, Watched};
 use super::{Error, ask, connect, message, unexpected};
@@ -8,14 +8,14 @@ use std::io;
 use std::sync::PoisonError;
 
 pub enum Event {
-    /// The roots the index answers for, and those it doesn't (to search some other way).
+    /// The roots the index answers for, and those it doesn't, which must be searched another way.
     Plan {
         indexed: Vec<String>,
         skipped: Vec<String>,
     },
     Hits(Vec<Hit>),
     /// `elapsed` is the service's own time, in ms.
-    /// `fuzzy`: nothing matched as typed, and these were close matches.
+    /// `fuzzy` means nothing matched as typed and these are close matches.
     Done {
         count: u64,
         limited: bool,
@@ -24,8 +24,8 @@ pub enum Event {
     },
 }
 
-/// Runs a search, handing each event to `on` as it arrives; `on` returns false to stop listening
-/// (closing the pipe stops the service's work too).
+/// Runs a search and passes each event to `on` as it arrives. `on` returns false to stop listening, which
+/// closes the pipe and so stops the service's work too.
 ///
 /// # Errors
 ///
@@ -36,16 +36,16 @@ pub fn search(request: &SearchRequest, on: impl FnMut(Event) -> bool) -> Result<
     search_on(connect()?, request, on)
 }
 
-/// [`search`], which another thread can end at once with [`Cancel::cancel`] (a newer key press): the read it
-/// waits in is cancelled and the pipe closed, so the service (from 0.12) stops scanning for it. An older service
-/// finds the pipe closed at its next write, as before. Ending it this way is not an error.
+/// [`search`], which another thread can end at once with [`Cancel::cancel`], for example on a newer key press.
+/// The pending read is cancelled and the pipe closed, so the service (from 0.12) stops scanning. An older
+/// service finds the pipe closed at its next write. Ending a search this way is not an error.
 ///
 /// # Errors
 ///
 /// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
 /// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
-/// error (`Service`). Ending the search with `cancel` is not an error; a service that stops answering for
-/// `STALL_LIMIT` is (`Io`, of kind `TimedOut`).
+/// error (`Service`). Ending the search with `cancel` is not an error. A service that stops answering for
+/// `STALL_LIMIT` is one (`Io` of kind `TimedOut`).
 pub fn search_until(request: &SearchRequest, cancel: &Cancel, on: impl FnMut(Event) -> bool) -> Result<(), Error> {
     if cancel.is_cancelled() {
         return Ok(());
@@ -65,8 +65,8 @@ pub(super) struct CancelState {
 }
 
 impl Cancel {
-    /// Marks the search ended, and cancels the read its thread waits in. A read about to begin isn't caught
-    /// (the search then ends at the service's next answer, as `on` would end it).
+    /// Marks the search ended and cancels the read its thread waits in. A read about to begin isn't caught, and
+    /// the search then ends at the service's next answer, as `on` returning false would end it.
     pub fn cancel(&self) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.cancelled = true;
@@ -80,7 +80,7 @@ impl Cancel {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).cancelled
     }
 
-    /// This thread waits for answers until the guard goes; None when the search was ended already.
+    /// Registers this thread as waiting for answers until the guard is dropped. `None` if the search already ended.
     fn reading(&self) -> Option<Reading<'_>> {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if state.cancelled {

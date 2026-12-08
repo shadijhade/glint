@@ -1,6 +1,6 @@
-//! USN change journal records, as `FSCTL_READ_USN_JOURNAL` returns them, and which file records a batch
-//! of them touched. The index doesn't replay what the records say happened: it rereads each touched
-//! record as it is now, which gives the same result however often or late a change is seen.
+//! USN change journal records as `FSCTL_READ_USN_JOURNAL` returns them, and the file records a batch touched.
+//! The index doesn't replay the changes the records describe. It rereads each touched record as it is now,
+//! which gives the same result however often or late a change is seen.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
@@ -80,10 +80,9 @@ pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
     Some((next, records))
 }
 
-/// File records a batch touched, each once, in the order first seen (so a new folder is mostly
-/// indexed before what was created in it; `tree::parents_first` sees to the rest): every changed
-/// file, and every folder that gained or lost a name.
-/// `since`, when given, skips records stamped before it (a FILETIME).
+/// The file records a batch touched, each once, in the order first seen. Every changed file and every folder
+/// that gained or lost a name is included. A new folder is mostly indexed before its contents, and
+/// `tree::parents_first` handles the rest. `since`, when given, skips records stamped before it (a FILETIME).
 #[must_use]
 pub fn touched(records: &[UsnRecord], since: Option<i64>) -> Vec<u32> {
     let mut seen = std::collections::HashSet::new();

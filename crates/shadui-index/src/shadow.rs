@@ -1,7 +1,7 @@
-//! Windows' shadow copies: System Restore's restore points and backups' snapshots, each a whole volume as
-//! it was, readable at its own device path (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\) with every
-//! file's own permissions. VSS lists them only for an administrator, so the service answers
-//! (`Request::Snapshots`); without it, `probe` finds the copies' devices by name (which any user may see),
+//! Windows' shadow copies, which are System Restore's restore points and backups' snapshots. Each is a whole
+//! volume as it was, readable at its own device path (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\) with
+//! every file's own permissions. VSS lists them only for an administrator, so the service answers
+//! (`Request::Snapshots`). Without it, `probe` finds the copies' devices by name, which any user may see,
 //! matches each to its drive by serial number and dates it by the newest entry at its top.
 
 use serde::{Deserialize, Serialize};

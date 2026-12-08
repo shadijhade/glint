@@ -1,12 +1,13 @@
-//! The Microsoft Store's Glint, which can turn instant search on too. Uninstalling a Store app runs
-//! nothing of the app's, so a service the Store's copy installed (which names its package when it does:
-//! `install --package`) looks for that package now and then, and removes itself once it's gone for
-//! every account, as the setup program's uninstaller would remove it. Any other copy that installs it,
-//! or uses it (`Request::Claim`), keeps it.
+//! Support for the Microsoft Store copy of Glint, which can also turn instant search on.
 //!
-//! Gone means Windows has it installed for no account (an app it archived for disuse, its files gone
-//! till it's opened again, still counts) and no folder of it is left in `WindowsApps`, which an uninstall
-//! takes away last; anything it can't tell counts as there.
+//! Uninstalling a Store app runs none of its code. A service installed by the Store copy records its package
+//! (`install --package`), checks periodically that the package exists, and removes itself once the package
+//! is gone for every account, as the setup program's uninstaller would. Any other copy that installs or uses
+//! the service (`Request::Claim`) keeps it.
+//!
+//! The package is gone when Windows has it installed for no account and no folder of it is left in
+//! `WindowsApps`, which an uninstall removes last. An archived app, whose files are gone until it is opened
+//! again, still counts as installed. Anything undecidable counts as present.
 
 #![forbid(unsafe_code)]
 
@@ -15,7 +16,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-/// The service's Parameters value naming the Store package that installed it.
+/// The service's `Parameters` value naming the Store package that installed it.
 pub const VALUE: &str = "StorePackage";
 /// How often the service looks for the package, so an uninstall is seen within the hour: a question to
 /// Windows and a folder's names, only while a Store package is named.

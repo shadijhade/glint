@@ -1,5 +1,5 @@
-//! The app's end of the pipe: whether the service is there (and really is the service), asking it
-//! things, and turning it on or off, which runs the service executable elevated behind the UAC prompt.
+//! The app's end of the pipe. It checks that the service is running and is genuine, sends requests, and turns
+//! the service on or off by running the service executable elevated behind the UAC prompt.
 
 #![cfg_attr(not(test), forbid(unsafe_code))]
 
@@ -31,13 +31,13 @@ const ADMINISTRATORS: &str = "S-1-5-32-544";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// The service isn't running (or isn't installed).
+    /// The service isn't running or isn't installed.
     #[error("The instant search service isn't running")]
     NotRunning,
-    /// It runs, but this user wasn't allowed to use it.
+    /// The service runs, but this user may not use it.
     #[error("Instant search was turned on for another user")]
     NoAccess,
-    /// Something else answers on the pipe's name: never trusted.
+    /// Something else answers on the pipe's name. It is never trusted.
     #[error("The instant search pipe is owned by {0}, not by the system: ignored")]
     Untrusted(String),
     /// The service answered with an error.
@@ -53,8 +53,8 @@ impl From<proto::DecodeError> for Error {
     }
 }
 
-/// Whether a pipe's owner can be the service: SYSTEM or administrators. A process running as a
-/// user could create the pipe's name while the service is stopped, to feed the app made-up results.
+/// Whether a pipe's owner can be the service, meaning SYSTEM or administrators. A process running as a user
+/// could create the pipe's name while the service is stopped and feed the app made-up results.
 pub(crate) fn trusted(owner: &str) -> bool {
     owner == SYSTEM || owner == ADMINISTRATORS
 }
@@ -81,7 +81,7 @@ pub fn connect() -> Result<Handle, Error> {
 /// As `connect`, with `trust` deciding who may own the pipe.
 pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Handle, Error> {
     for _ in 0..4 {
-        // Identification only: the service can see who's asking, never act as them.
+        // Identification level only. The service can see who is asking but can't act as them.
         let opened = OpenOptions::new()
             .read(true)
             .write(true)
@@ -121,7 +121,7 @@ fn ask_ref(pipe: &Handle, request: &Request) -> Result<(), Error> {
     proto::write_request(&mut Watched::new(pipe, STALL_LIMIT), request).map_err(Error::Io)
 }
 
-/// Sends `request`, and hands the pipe back to wait for the answer.
+/// Sends `request` and returns the pipe to wait for the answer on.
 ///
 /// # Errors
 ///
@@ -206,9 +206,9 @@ pub(crate) fn status_on(pipe: Handle) -> Result<Status, Error> {
     answer
 }
 
-/// Says this copy of Glint, not the Microsoft Store's, uses the service, so it stays when the Store's
-/// copy that installed it goes; answers the status, as `status` does. None from a service from before
-/// it, which closes the pipe without a word (where `reply` would say it isn't running).
+/// Declares that this copy of Glint, which isn't the Microsoft Store's, uses the service, so it stays when the
+/// Store copy that installed it is removed. Answers the status, as `status` does. `None` from an older
+/// service, which closes the pipe without a reply, where `reply` would report it as not running.
 ///
 /// # Errors
 ///
@@ -237,8 +237,8 @@ pub fn sizes(path: &str) -> Result<Sizes, Error> {
     call_pooled(|pipe| sizes_ref(pipe, path, false))
 }
 
-/// `sizes`, with how many files and folders are below the folder (`Sizes::files` and `folders`). A service
-/// from before answers without them.
+/// `sizes`, with the number of files and folders below the folder (`Sizes::files` and `folders`). An older
+/// service answers without them.
 ///
 /// # Errors
 ///
@@ -282,9 +282,9 @@ pub(crate) fn sizes_on(pipe: Handle, path: &str, count: bool) -> Result<Sizes, E
     answer
 }
 
-/// A disk-usage map of a folder (see `UsageRequest`). An older service that doesn't know the request
-/// closes the pipe without an answer: an error like any other. One from before growth leaves out
-/// what items held at a mark.
+/// A disk-usage map of a folder (see `UsageRequest`). An older service that doesn't know the request closes
+/// the pipe without an answer, which is an error like any other. A service older than growth tracking omits
+/// the items' sizes at a mark.
 ///
 /// # Errors
 ///
@@ -312,7 +312,7 @@ pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMa
             _ => {
                 return match (message(kind, &payload)?, nodes) {
                     (Message::Usage(summary), Some(nodes)) => {
-                        // Earlier sizes that don't line up with the map are no use.
+                        // Earlier sizes that don't match the map are unusable.
                         let previous = previous.filter(|p: &Vec<u64>| p.len() == nodes.len());
                         Ok(UsageMap {
                             nodes,
@@ -344,8 +344,8 @@ pub(crate) fn usage_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMap,
     answer
 }
 
-/// Everything right inside a folder, for one Windows keeps this user out of. An older service that
-/// doesn't know the request closes the pipe without an answer: an error like any other.
+/// Everything directly inside a folder that Windows keeps this user out of. An older service that doesn't know
+/// the request closes the pipe without an answer, which is an error like any other.
 ///
 /// # Errors
 ///
@@ -395,8 +395,8 @@ pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
     answer
 }
 
-/// What was renamed, moved and deleted on the indexed drives (see `HistoryRequest`). An older service
-/// that doesn't know the request closes the pipe without an answer: an Io error, `UnexpectedEof`.
+/// Renames, moves and deletions on the indexed drives (see `HistoryRequest`). An older service that doesn't
+/// know the request closes the pipe without an answer, giving an `Io` error, `UnexpectedEof`.
 ///
 /// # Errors
 ///
@@ -433,8 +433,8 @@ pub(crate) fn history_on(pipe: Handle, request: &HistoryRequest) -> Result<Histo
     answer
 }
 
-/// Every tag on the indexed drives with how many items have it, most used first. An older service closes
-/// the pipe on it: an Io error.
+/// Every tag on the indexed drives with its item count, most used first. An older service closes the pipe,
+/// giving an `Io` error.
 ///
 /// # Errors
 ///
@@ -448,8 +448,8 @@ pub fn tags() -> Result<Vec<(String, u64)>, Error> {
     })
 }
 
-/// Every label and tag on the indexed drives with how many items have it, most used first, and how many items
-/// have a comment. An older service closes the pipe on it: an Io error.
+/// Every label and tag on the indexed drives with its item count, most used first, and the number of items with
+/// a comment. An older service closes the pipe, giving an `Io` error.
 ///
 /// # Errors
 ///
@@ -460,7 +460,7 @@ pub fn marks() -> Result<proto::MarkCounts, Error> {
     call_pooled(marks_ref)
 }
 
-/// One request, one answer; a pipe closed without one is an `UnexpectedEof`, as the others give.
+/// One request and one answer. A pipe closed without an answer gives `UnexpectedEof`, as for the other requests.
 ///
 /// # Errors
 ///
@@ -500,8 +500,8 @@ pub(crate) fn marks_on(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
     marks_ref(pipe)
 }
 
-/// The marked items right inside the folder `path`: their names, labels and tags, and whether each has a
-/// comment (never its text). An older service closes the pipe on it: an Io error.
+/// The marked items directly inside the folder `path`, with their names, labels and tags, and whether each has
+/// a comment, never its text. An older service closes the pipe, giving an `Io` error.
 ///
 /// # Errors
 ///
@@ -536,8 +536,8 @@ pub(crate) fn marks_in_on(pipe: &Handle, path: &str) -> Result<Vec<proto::Marked
     marks_in_ref(pipe, path)
 }
 
-/// Windows' shadow copies of every volume, newest first, with the times VSS took them (which only an
-/// administrator, the service, may ask). An older service closes the pipe on it: an Io error.
+/// Windows' shadow copies of every volume, newest first, with the times VSS took them. Only an administrator,
+/// meaning the service, may ask VSS. An older service closes the pipe, giving an `Io` error.
 ///
 /// # Errors
 ///

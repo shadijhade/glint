@@ -1,13 +1,13 @@
-//! Name matching with the meaning the app's fd search has, so either engine answers a query the same
-//! way: every term must match the name, case-insensitively; a term with `*` or `?` is a glob over the
-//! whole name, any other term matches anywhere in it; "double quotes" keep spaces inside one term.
+//! Name matching with the same meaning as the app's fd search, so either engine answers a query the same way.
+//! Every term must match the name, ignoring case. A term with `*` or `?` is a glob over the whole name, any other
+//! term matches anywhere in it, and "double quotes" keep spaces inside one term.
 //!
-//! Names are matched as UTF-8 bytes. ASCII names (the vast majority) are compared without folding;
-//! the index keeps a lowercase copy of every other name, so matching never allocates.
+//! Names are matched as UTF-8 bytes. ASCII names, the vast majority, are compared without folding. The index
+//! keeps a lowercase copy of every other name, so matching never allocates.
 //!
-//! The filters that narrow the matches (`ext:`, `size:`, `dm:`, `file:`, `folder:`) are read by `glint_query`,
-//! which this module re-exports so the engine and the app reach them here. The index applies them itself, and the
-//! app turns them into fd's flags.
+//! The filters that narrow matches (`ext:`, `size:`, `dm:`, `file:`, `folder:`) are parsed by `glint_query`,
+//! which this module re-exports for the engine and the app. The index applies them itself, and the app turns
+//! them into fd's flags.
 
 #![forbid(unsafe_code)]
 
@@ -62,9 +62,9 @@ fn char_width(lead: u8) -> usize {
     }
 }
 
-/// Classic wildcard matching over UTF-8 that backtracks to the last star only: linear for one star,
-/// never worse than the product of the lengths. ASCII letters in `text` compare case-insensitively
-/// (the pattern is lowercase), so ASCII names need no folded copy.
+/// Classic wildcard matching over UTF-8 that backtracks only to the last star. It is linear for one star and
+/// never worse than the product of the lengths. ASCII letters in `text` compare case-insensitively, because the
+/// pattern is lowercase, so ASCII names need no folded copy.
 fn glob(pattern: &[Token<char>], text: &[u8]) -> bool {
     // Bytes `c` takes at the start of `rest`, if it's there.
     let literal = |c: char, rest: &[u8]| -> Option<usize> {
@@ -142,7 +142,7 @@ fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     false
 }
 
-/// Names are at most 255 UTF-16 units: no more characters than this.
+/// Names are at most 255 UTF-16 units, so they have no more characters than this.
 const MAX_NAME: usize = 256;
 
 /// A name's lowercase characters, and where its words start: at its start, after anything but a
@@ -196,9 +196,9 @@ impl Words {
     }
 }
 
-/// A word of a search for close matches: found within `k` edits of the start of one of a name's
-/// words (prefix, so "reprot" finds "Reports"). A typo in the first letter isn't looked for, only a
-/// swap of the first two.
+/// A word in a close-match search. It matches within `k` edits of the start of one of a name's words, as a
+/// prefix, so "reprot" finds "Reports". A typo in the first letter isn't searched for, only a swap of the first
+/// two.
 #[derive(Debug, Clone)]
 struct Near {
     word: Vec<char>,

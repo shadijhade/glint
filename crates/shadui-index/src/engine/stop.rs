@@ -1,9 +1,9 @@
-//! The service's stop signal, which sleeping threads wake up for, and the pokes a drive's journal watcher sends it.
+//! The service's stop signal, which wakes sleeping threads, and the pokes a drive's journal watcher sends.
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
-/// What a `Stop` holds: whether it was set, and which drives' watchers have something to say.
+/// The state of a `Stop`: whether it is set, and which drives' watchers have poked.
 #[derive(Default)]
 struct StopState {
     stopped: bool,
@@ -11,7 +11,7 @@ struct StopState {
     pokes: u32,
 }
 
-/// What `Stop` shares with the threads that wake a sleeper (a drive's journal watcher).
+/// The part of `Stop` shared with threads that wake a sleeper, such as a drive's journal watcher.
 #[derive(Default)]
 pub struct StopShared {
     state: Mutex<StopState>,
@@ -26,7 +26,7 @@ pub(super) enum Woken {
     TimedOut,
 }
 
-/// The bit a drive's watcher pokes (0 for what isn't a letter: no watcher then).
+/// The bit a drive's watcher pokes. It is 0 for a non-letter, which has no watcher.
 pub(super) fn poke_bit(letter: char) -> u32 {
     let letter = letter.to_ascii_uppercase();
     if letter.is_ascii_uppercase() {
@@ -46,7 +46,7 @@ impl StopShared {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).stopped
     }
 
-    /// Sleeps up to `time`; true if it was stopped meanwhile.
+    /// Sleeps up to `time`. True if the signal was set meanwhile.
     pub fn sleep(&self, time: Duration) -> bool {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         self.wake
@@ -65,7 +65,7 @@ impl StopShared {
         );
     }
 
-    /// Sets `bit` and wakes whoever waits for it. A poke made before the wait begins is kept for it.
+    /// Sets `bit` and wakes any waiter. A poke made before the wait begins is kept.
     pub(super) fn poke(&self, bit: u32) {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).pokes |= bit;
         self.wake.notify_all();
@@ -75,8 +75,8 @@ impl StopShared {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).pokes &= !bit;
     }
 
-    /// Sleeps until stopped, until `bit` is poked (which it takes), or until `time` has passed. Another
-    /// drive's poke doesn't end it: the wait is only for its own bit.
+    /// Sleeps until the signal is set, `bit` is poked (and cleared), or `time` has passed.
+    /// Another drive's poke doesn't end the wait.
     pub(super) fn wait_poke(&self, bit: u32, time: Duration) -> Woken {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let mut state = self
@@ -102,7 +102,7 @@ pub struct Stop {
 }
 
 impl Stop {
-    /// The signal, for a thread of its own to poke a sleeper with.
+    /// The shared part, for another thread to poke a sleeper.
     pub(super) fn shared(&self) -> Arc<StopShared> {
         self.shared.clone()
     }

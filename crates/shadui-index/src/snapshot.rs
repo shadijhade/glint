@@ -1,10 +1,10 @@
-//! Saves a volume's index to disk and loads it back, so a restart only has to replay the journal
-//! from where the snapshot left off instead of reading the whole MFT again.
+//! Saves a volume's index to disk and loads it back, so a restart replays only the journal since the
+//! snapshot instead of reading the whole MFT again.
 //!
-//! Layout (little-endian): magic, format version, the growth horizon, the volume serial number,
-//! journal id and next USN the index is current to, the save time, the five array lengths, then the
-//! records (28 bytes each), the links (20 bytes each), the name arena, the growth marks (24 bytes
-//! each) and notes (16 bytes each), and a checksum of everything before it.
+//! Layout (little-endian): magic, format version, growth horizon, volume serial number, journal id and
+//! next USN the index is current to, save time, the five array lengths, then the records (28 bytes each),
+//! the links (20 bytes each), the name arena, the growth marks (24 bytes each) and notes (16 bytes each),
+//! and a checksum of everything before it.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
@@ -21,12 +21,15 @@ use std::io::{self, IntoInnerError, Write};
 use std::path::Path;
 
 const MAGIC: &[u8; 8] = b"SHUIIDX\0";
-/// Bumped whenever what the arrays mean changes (2: NTFS-internal attribute bits dropped; 3: what
-/// was made in a folder that took a deleted file's record is no longer lost, and one fresh scan
-/// finds what an older service lost that way; 4: folders' sizes at daily marks; 5: links with the
-/// same name share it in the arena).
+/// Bumped whenever the meaning of the arrays changes.
+///
+/// - 2: NTFS-internal attribute bits dropped.
+/// - 3: files created in a folder that took over a deleted file's record are no longer lost. One fresh scan
+///   recovers what an older service lost that way.
+/// - 4: folder sizes at daily marks.
+/// - 5: links with the same name share it in the arena.
 const FORMAT: u32 = 5;
-/// The format before names were shared, still read: they're shared once it's loaded.
+/// The format before names were shared. It is still read, and names are shared once it is loaded.
 const UNSHARED: u32 = 4;
 pub(crate) const HEADER: usize = 8 + 4 + 4 + 8 * 4 + 8 * 5;
 const REC: usize = 28;
@@ -44,7 +47,7 @@ pub struct Meta {
     pub saved_at: i64,
 }
 
-/// A checksum fast enough not to matter next to the disk (words mixed in order).
+/// A checksum that mixes the words in order, fast enough to be negligible next to the disk.
 #[derive(Default)]
 pub(crate) struct Checksum {
     hash: u64,
@@ -92,7 +95,7 @@ pub fn save(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<()> {
     write(path, tree, meta)?.finish()
 }
 
-/// A snapshot written to its temporary file, not yet on the disk for sure nor in its place.
+/// A snapshot written to its temporary file but not yet flushed to disk or renamed into place.
 pub struct Written {
     file: fs::File,
     temp: std::path::PathBuf,
@@ -100,9 +103,9 @@ pub struct Written {
 }
 
 impl Written {
-    /// Waits for the disk to have it (`FlushFileBuffers`: up to half a second for a big index), then puts it in
-    /// its place. Needs no tree: the engine calls it after letting go of the tree's lock, so a change arriving
-    /// meanwhile (a writer) doesn't hold every search up behind it.
+    /// Flushes the file to disk (`FlushFileBuffers`, up to half a second for a big index), then renames it into
+    /// place. It needs no tree. The engine calls it after releasing the tree lock, so a writer arriving
+    /// meanwhile doesn't block every search behind it.
     ///
     /// # Errors
     ///
@@ -114,7 +117,7 @@ impl Written {
     }
 }
 
-/// Writes the snapshot of `tree` to `path`'s temporary file; [`Written::finish`] completes [`save`].
+/// Writes the snapshot of `tree` to `path`'s temporary file. [`Written::finish`] completes [`save`].
 ///
 /// # Errors
 ///
@@ -205,7 +208,7 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     })
 }
 
-/// Why a file the service saved (a snapshot, a drive's history) can't be used.
+/// Why a file saved by the service, such as a snapshot or a drive's history, can't be used.
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     #[error("it can't be read: {0}")]
@@ -216,7 +219,7 @@ pub enum LoadError {
     Size,
     #[error("its checksum doesn't match")]
     Checksum,
-    /// Its checksum holds, but following what it says would go wrong.
+    /// The checksum is valid, but the contents can't be followed safely.
     #[error("{0}")]
     Damaged(&'static str),
 }
@@ -230,7 +233,7 @@ pub enum LoadError {
 pub fn load(path: &Path) -> Result<(Tree, Meta), LoadError> {
     let file = fs::File::open(path)?;
     let len = file.metadata()?.len();
-    // Decoded as it's read: the file and the index made from it never take memory at once.
+    // Decoded while reading, so the raw file and the index never occupy memory together.
     decode_from(io::BufReader::with_capacity(1 << 20, file), len)
 }
 
@@ -244,7 +247,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), LoadError> {
     decode_from(bytes, bytes.len() as u64)
 }
 
-/// A snapshot's sections, read in turn and summed as they go by.
+/// Reads a snapshot's sections in order, summing them for the checksum.
 struct Input<R> {
     from: R,
     sum: Checksum,
@@ -282,8 +285,8 @@ impl<R: io::Read> Input<R> {
     }
 }
 
-// A field of the header, or of an item, whose bytes the caller has in full (`HEADER` of them, or one item of
-// `chunks_exact`): a field past their end would be a mistake in this file's own layouts, not in a snapshot.
+// The readers below take a header or one `chunks_exact` item that the caller has in full. A field past its
+// end would be a bug in this file's layouts, not damage in a snapshot.
 const WITHIN: &str = "the field lies inside its fixed-size header or item";
 
 /// The 16-bit little-endian number in `bytes` at `at`.
@@ -321,7 +324,7 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
 /// chain of its own links that ends.
 fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &IdMap) -> Result<(), LoadError> {
     const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
-    // Everything the index will follow must stay in bounds, whatever the file says.
+    // Everything the index follows must stay in bounds, whatever the file says.
     let valid_link = |id: u32| id == NONE || (id as usize) < link_list.len();
     if !rec_list.iter().all(|r| valid_link(r.first_link)) {
         return Err(LoadError::Damaged("a record points past its links"));
@@ -343,8 +346,8 @@ fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &
             return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
         }
     }
-    // Each record's names are a chain of its own links in use, with an end: anything else would
-    // send the index off the end of its links, or round in circles.
+    // Each record's names must be a terminated chain of its own links in use. Anything else would run past the
+    // end of the links or loop forever.
     for (n, rec) in rec_list.iter().enumerate() {
         let (mut id, mut steps) = (rec.first_link, 0);
         while id != NONE {
@@ -360,7 +363,7 @@ fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &
     Ok(())
 }
 
-/// What a snapshot's header says.
+/// The decoded header of a snapshot.
 struct Header {
     meta: Meta,
     format: u32,
@@ -401,7 +404,7 @@ impl Header {
                 .checked_add(names)?
                 .checked_add(growth)
         });
-        // (So nothing below makes room for more than the file holds.)
+        // So nothing below allocates more than the file can hold.
         if body.and_then(|b| b.checked_add(HEADER + 8)).map(|n| n as u64) != Some(len) {
             return Err(LoadError::Size);
         }
@@ -490,7 +493,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     if input.sum.finish() != u64::from_le_bytes(stored) {
         return Err(LoadError::Checksum);
     }
-    // Notes that don't hang together only cost what grew: the index itself is fine.
+    // Inconsistent notes only lose the growth history. The index itself is fine.
     let growth = u16::try_from(horizon)
         .ok()
         .and_then(|horizon| Growth::from_parts(horizon, mark_list, note_list))
@@ -578,7 +581,7 @@ mod tests {
         let path = dir.join("C.idx");
         let meta = sample_meta();
         let mut tree = sample();
-        // A mark, then a.txt grows: its folder's size before is noted.
+        // A mark, then a.txt grows. The folder's earlier size is noted.
         tree.growth.mark(1, 42);
         tree.set_record(
             21,
@@ -591,7 +594,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        // And a file with two names, the second kept aside.
+        // And a file with two names, the second in the side table.
         tree.set_record(
             24,
             &RecordState {
@@ -648,7 +651,7 @@ mod tests {
         assert!(matches!(decode(&bytes), Err(LoadError::Checksum)));
         assert!(decode(&bytes[..bytes.len() - 1]).is_err());
         assert!(decode(b"nothing").is_err());
-        // A snapshot whose checksum is right but whose names go round in circles is refused.
+        // A snapshot with a valid checksum but a name chain that loops is refused.
         let mut looped = sample();
         let first = looped.recs[21].first_link;
         looped.next_names.insert(first, first);

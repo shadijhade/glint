@@ -1,7 +1,7 @@
-//! Raw access to an NTFS volume (needs an administrator or SYSTEM): one fast sequential read of the
-//! whole $MFT, single records read through the file system (current, unlike the disk, whose copy of
-//! the MFT can lag a few seconds behind), and the USN change journal. A ReFS volume (a Dev Drive) has
-//! no MFT: refs.rs reads it its own way, behind the same calls.
+//! Raw access to an NTFS volume, which needs an administrator or SYSTEM. It provides one fast sequential read
+//! of the whole $MFT, single-record reads through the file system (current, unlike the disk's copy of the MFT,
+//! which can lag a few seconds), and the USN change journal. A ReFS volume (a Dev Drive) has no MFT, so refs.rs
+//! reads it separately behind the same calls.
 
 #![deny(clippy::indexing_slicing)]
 
@@ -45,7 +45,7 @@ pub struct Journal {
 
 #[derive(Debug)]
 pub enum JournalError {
-    /// The records we needed are gone: the journal wrapped past them, or was deleted or recreated.
+    /// The needed records are gone because the journal wrapped past them or was deleted or recreated.
     Lost,
     Io(io::Error),
 }
@@ -193,8 +193,8 @@ impl Volume {
         u64::from(self.geometry.bytes_per_cluster)
     }
 
-    /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units (a
-    /// cluster, or 4 KB if that is larger) and copies the requested bytes out of them.
+    /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units, a
+    /// cluster or 4 KB if that is larger, and copies the requested bytes out of them.
     ///
     /// # Errors
     ///
@@ -234,9 +234,9 @@ impl Volume {
             }
         }
         let mut extents = record::data_extents(&first);
-        // A very fragmented $MFT continues its run list in extension records named by its
-        // attribute list; those records lie in the part of the $MFT already mapped (or are read
-        // directly through the file system driver).
+        // A very fragmented $MFT continues its run list in extension records named by its attribute list.
+        // Those records lie in the part of the $MFT already mapped, or are read directly through the file
+        // system driver.
         if let Some(parsed) = record::parse(&mut first.clone(), false) {
             let list = match parsed.attribute_list {
                 Some(record::AttributeList::Resident(list)) => Some(list),
@@ -291,7 +291,7 @@ impl Volume {
             .iter()
             .find_map(|e| e.1)
             .ok_or_else(|| io::Error::other("the $MFT has no size"))?;
-        // Every record must be mapped: a hole would leave its records out of the index without a word.
+        // Every record must be mapped. A hole would silently leave its records out of the index.
         let wanted = size.min(if self.mft_valid > 0 { self.mft_valid } else { size });
         let mut mapped = 0;
         for &(at, _, len) in &bytes {
@@ -342,9 +342,8 @@ impl Volume {
         Ok(())
     }
 
-    /// Reads every record of the $MFT in one sequential pass (parsing in parallel while the next
-    /// chunk is read) and builds the index. `progress` gets (records read, records in all) and
-    /// returns false to stop.
+    /// Reads every record of the $MFT in one sequential pass, parsing in parallel while the next chunk is read,
+    /// and builds the index. `progress` receives (records read, total records) and returns false to stop.
     ///
     /// # Errors
     ///
@@ -366,8 +365,8 @@ impl Volume {
             .map(|i| (i * piece, (end - i * piece).min(piece)))
             .collect();
         let mut builder = Builder::new(num::usize_from_u64(total));
-        // Records with the FILE signature that didn't parse (torn mid-write on a busy drive), reread
-        // through the file system once the pass is done.
+        // Records with the FILE signature that didn't parse, torn mid-write on a busy drive, are reread
+        // through the file system after the pass.
         let mut torn = Vec::new();
 
         std::thread::scope(|scope| {
@@ -416,7 +415,8 @@ impl Volume {
             }
             Ok::<(), io::Error>(())
         })?;
-        // Known limit: a damaged $MFT can have many; past 10,000 the rest stay out (each costs a read).
+        // Known limit. A damaged $MFT can have many such records, and past 10,000 the rest are left out because
+        // each costs a read.
         for number in torn.into_iter().take(10_000) {
             if let Some(parsed) = self
                 .file_record(number)
@@ -430,8 +430,8 @@ impl Volume {
         Ok(builder.finish())
     }
 
-    /// A record as the file system has it now (not the possibly older copy on disk). None when it
-    /// isn't in use.
+    /// A record as the file system has it now, not the possibly older copy on disk. `None` when it isn't in
+    /// use.
     ///
     /// # Errors
     ///
@@ -462,7 +462,7 @@ impl Volume {
         }
     }
 
-    /// What record `number` holds now: None for a deleted file (or one the index doesn't keep).
+    /// The current state of record `number`. `None` for a deleted file or one the index doesn't keep.
     ///
     /// # Errors
     ///
@@ -646,16 +646,16 @@ impl Volume {
     }
 }
 
-/// A volume handle that waits for the journal to have something new, and can be told to stop waiting from
-/// another thread.
+/// A volume handle that waits for the journal to have news and can be told from another thread to stop
+/// waiting.
 pub struct Waiter {
     handle: Handle,
 }
 
 impl Waiter {
-    /// Blocks until the journal has a record at or after `start` (at once if it has), then returns the bytes
-    /// read into `buf` (the next USN, and whatever records fit). An error also ends the wait: the journal went
-    /// away, its records at `start` were deleted, the volume left, or `cancel` was called.
+    /// Blocks until the journal has a record at or after `start`, at once if it already has, then returns the
+    /// bytes read into `buf`: the next USN and whatever records fit. An error also ends the wait, when the
+    /// journal went away, its records at `start` were deleted, the volume left, or `cancel` was called.
     ///
     /// # Errors
     ///
@@ -720,8 +720,8 @@ pub(crate) fn byte_extents(cluster: u64, extents: &[(u64, Option<u64>, Vec<Run>)
     out
 }
 
-/// Whether an extension record belongs to the $MFT itself (record 0), so its $DATA runs are the
-/// $MFT's: a damaged attribute list mustn't map in some other file's.
+/// Whether an extension record belongs to the $MFT itself (record 0), so its $DATA runs are the $MFT's. A
+/// damaged attribute list must not map in another file's runs.
 pub(crate) fn extends_mft(record: &[u8]) -> bool {
     record::header(record).is_some_and(|h| split_ref(h.base).0 == 0)
 }

@@ -1,4 +1,4 @@
-//! The pipe with a watchdog: a read or write that waits too long for the service is cancelled.
+//! The pipe with a watchdog that cancels a read or write that waits too long for the service.
 
 use crate::pipe::PipeIo;
 use crate::win::{self, Handle};
@@ -7,28 +7,28 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::ERROR_OPERATION_ABORTED;
 
-/// How long one read from the service, or one write to it (of up to `WRITE_STEP`), may wait before the app gives up
-/// on it (`TimedOut`): a hung service would otherwise keep the asking thread for good, and one more with each status
-/// poll. What it answers takes seconds at most, and a long answer comes a frame at a time. Listing shadow copies can
-/// take longer while VSS starts; given up on, the app asks VSS itself when it runs as an administrator (`shadow::list`,
-/// which waits as long as VSS takes), or else finds them by their devices (`shadow::probe`).
+/// How long one read from the service, or one write to it of up to `WRITE_STEP`, may wait before the app gives
+/// up with `TimedOut`. Without a limit a hung service would hold the asking thread forever, plus one more thread
+/// with each status poll. Answers take seconds at most, and a long answer arrives a frame at a time. Listing
+/// shadow copies can take longer while VSS starts. After the app gives up, an administrator asks VSS directly
+/// (`shadow::list`, which waits as long as VSS takes), and otherwise it finds them by device (`shadow::probe`).
 pub(super) const STALL_LIMIT: Duration = Duration::from_secs(30);
 /// The update hand-off's: before the service answers, it writes the new executable out, flushes it and starts it,
 /// which an antivirus scanning the new file can hold up.
 pub(super) const UPDATE_STALL_LIMIT: Duration = Duration::from_secs(120);
-/// How soon the watchdog cancels a call past its deadline again, in case its thread wasn't in it yet.
+/// How soon the watchdog cancels an overdue call again, in case its thread hadn't entered the call yet.
 const CANCEL_AGAIN: Duration = Duration::from_millis(100);
-/// The most a write sends at once, so a long one (the update's executable) gets a deadline per step.
+/// The most a write sends at once, so a long write, such as the update's executable, gets a deadline per step.
 const WRITE_STEP: usize = 64 << 10;
 
-/// The threads in an exchange with the service, and when the call each one is in gives up. The watchdog (`watch`, a
-/// thread started with the first exchange) cancels a call past its deadline. An entry, and the thread handle it owns,
-/// goes only under the lock, so the watchdog never uses a closed handle; and a deadline is set only while its thread
-/// is in that call, so nothing else the thread does is cancelled.
+/// The threads in an exchange with the service, and the deadline of the call each is in. The watchdog (`watch`,
+/// a thread started with the first exchange) cancels a call past its deadline. An entry and the thread handle it
+/// owns are removed only under the lock, so the watchdog never uses a closed handle. A deadline is set only while
+/// its thread is in that call, so nothing else the thread does is cancelled.
 struct Waits {
     entries: Vec<Wait>,
     last_id: u64,
-    /// When the watchdog wakes next; None while it has no deadline to wait for.
+    /// When the watchdog wakes next. `None` while there is no deadline to wait for.
     wake: Option<Instant>,
     watching: bool,
 }
@@ -60,7 +60,7 @@ fn lock_waits() -> MutexGuard<'static, Waits> {
     WAITS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The watchdog's thread: cancels each call past its deadline, and again until its thread has left it.
+/// The watchdog thread. It cancels each overdue call, repeating until the call's thread has left it.
 fn watch() {
     let mut waits = lock_waits();
     loop {
@@ -93,7 +93,7 @@ fn watch() {
     }
 }
 
-/// Sets the deadline of the entry `id`, or clears it (None); whether its last call expired.
+/// Sets the deadline of the entry `id`, or clears it with `None`. Returns whether its last call expired.
 fn set_deadline(id: u64, deadline: Option<Instant>) -> bool {
     let mut waits = lock_waits();
     let mut expired = false;
@@ -101,7 +101,7 @@ fn set_deadline(id: u64, deadline: Option<Instant>) -> bool {
         expired = std::mem::replace(&mut entry.expired, false);
         entry.deadline = deadline;
     }
-    // The watchdog sleeps until the earliest deadline listed, so it is woken for a sooner one.
+    // The watchdog sleeps until the earliest listed deadline, so a sooner one must wake it.
     if let Some(at) = deadline
         && waits.wake.is_none_or(|wake| at < wake)
     {
@@ -110,14 +110,14 @@ fn set_deadline(id: u64, deadline: Option<Instant>) -> bool {
     expired
 }
 
-/// `PipeIo` that gives up on a service that stops answering: a read or write left waiting for it longer than `limit`
-/// is cancelled by the watchdog, and fails with `TimedOut`. Each call has a deadline of its own, so an answer that
-/// keeps coming is never cut off, however long it takes in all. Used only on the thread that made it, whose calls the
-/// watchdog cancels.
+/// A `PipeIo` that gives up on a service that stops answering. A read or write waiting longer than `limit` is
+/// cancelled by the watchdog and fails with `TimedOut`. Each call has its own deadline, so an answer that keeps
+/// arriving is never cut off however long it takes in all. It is used only on the thread that created it, whose
+/// calls the watchdog cancels.
 pub(super) struct Watched<'a> {
     io: PipeIo<'a>,
     limit: Duration,
-    /// This thread's entry in `WAITS`; None without a watchdog or a handle to the thread (no deadline then).
+    /// This thread's entry in `WAITS`. `None` without a watchdog or a handle to the thread, so there is no deadline.
     id: Option<u64>,
 }
 

@@ -227,7 +227,7 @@ fn fail(message: &str) -> i32 {
 
 static CONSOLE_STOP: OnceLock<Arc<Stop>> = OnceLock::new();
 
-/// Ctrl+C in the console: the service's loops are told to stop.
+/// Console control handler for Ctrl+C. It tells the service's loops to stop.
 ///
 /// # Safety
 /// For Windows to call, as a console control handler.
@@ -238,7 +238,7 @@ unsafe extern "system" fn on_ctrl_c(_kind: u32) -> windows::core::BOOL {
     true.into()
 }
 
-/// The service, in a console: for trying it out and debugging. Ctrl+C stops it (saving snapshots).
+/// Runs the service in a console for trying it out and debugging. Ctrl+C stops it and saves snapshots.
 fn run(args: &[String]) -> i32 {
     if !win::is_elevated() {
         eprintln!("Reading drives directly needs an administrator terminal.");
@@ -270,7 +270,7 @@ fn median_p95(mut times: Vec<f64>) -> (f64, f64) {
     (times[times.len() / 2], times[(times.len() * 95).div_ceil(100) - 1])
 }
 
-/// A search through the running service, timed end to end (connect, ask, receive every result).
+/// A search through the running service, timed end to end from connecting to receiving every result.
 fn search(args: &[String]) -> i32 {
     let mut roots = values(args, "--in");
     if roots.is_empty() {
@@ -369,7 +369,7 @@ fn search(args: &[String]) -> i32 {
     0
 }
 
-/// A disk-usage map through the running service, timed end to end; prints what's biggest at the top.
+/// A disk-usage map through the running service, timed end to end. Prints the biggest items at the top.
 fn usage(args: &[String]) -> i32 {
     let number = |flag: &str, default: u32| {
         values(args, flag)
@@ -440,7 +440,7 @@ fn usage(args: &[String]) -> i32 {
     0
 }
 
-/// What was renamed, moved and deleted, from the running service, newest first.
+/// Renames, moves and deletions from the running service, newest first.
 fn history(args: &[String]) -> i32 {
     let query = args
         .first()

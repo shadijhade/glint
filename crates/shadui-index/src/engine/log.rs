@@ -1,4 +1,4 @@
-//! The service's log: a line for each event, in its data folder.
+//! The service's log, one line per event, in its data folder.
 
 use super::now_ms;
 use std::fs;
@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-/// A line-per-event log in the data folder (and on the console when run there).
+/// A line-per-event log in the data folder, echoed to the console when run there.
 pub struct Log {
     pub(super) file: Mutex<Option<fs::File>>,
     pub(super) echo: bool,
@@ -15,7 +15,7 @@ pub struct Log {
 
 impl Log {
     pub fn open(path: &Path, echo: bool) -> Log {
-        // Start over past 1 MiB, so it never grows unbounded.
+        // Start over past 1 MiB, so the log stays bounded.
         let restarted = if fs::metadata(path).is_ok_and(|m| m.len() > 1 << 20) {
             fs::rename(path, path.with_extension("old.log"))
         } else {

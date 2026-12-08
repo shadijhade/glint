@@ -1,6 +1,6 @@
-//! The named pipe the service answers on. Only SYSTEM, administrators and the users who turned
-//! instant search on may open it, and none of them may create an instance of it, so no other
-//! process can pose as the service.
+//! The named pipe the service answers on. Only SYSTEM, administrators and the users who turned instant
+//! search on may open it, and none of them may create an instance, so no other process can impersonate the
+//! service.
 
 use crate::engine::Engine;
 use crate::proto::{self, Message, Request};
@@ -153,9 +153,8 @@ fn instance(name: &str, sd: &SecurityDescriptor, first: bool) -> io::Result<Hand
     instance_ex(name, sd, first, false)
 }
 
-/// Reads and writes an overlapped server pipe handle with bounded timeouts and instant wakeup on
-/// `stop` (never spinning in `sleep(1ms)` polling loops and never leaving a pending kernel IRP
-/// referencing stack memory).
+/// Reads and writes an overlapped server pipe handle with bounded timeouts, waking at once on `stop`.
+/// It never polls in a sleep loop and never leaves a pending IRP that refers to stack memory.
 struct OverlappedPipe<'a> {
     pipe: &'a Handle,
     event: &'a Handle,
@@ -163,8 +162,8 @@ struct OverlappedPipe<'a> {
     /// When what is being read (a request, or an update's executable) must be in: no read waits past it, and none
     /// starts after it. A client sending a byte at a time gets no longer than one sending it all at once.
     read_deadline: Instant,
-    /// How long each write may wait for a client that stopped reading. An answer as a whole has no limit: one can
-    /// stream for minutes to an app that checks each match as it reads it.
+    /// How long each write may wait for a client that stopped reading. A whole answer has no limit, because
+    /// one can stream for minutes to an app that checks each match as it reads.
     write_timeout: Duration,
 }
 
@@ -305,8 +304,8 @@ impl Write for OverlappedPipe<'_> {
 ///
 /// # Errors
 ///
-/// When the pipe can't be served under the legacy name either: the error of that one, as the failure under the
-/// protected name is logged.
+/// When the pipe can't be served under the legacy name either. That error is returned, and the failure under
+/// the protected name is logged.
 pub fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
     let sddl = sddl(allowed);
     serve_on(crate::PIPE_NAME, engine.clone(), &sddl, updater.clone()).or_else(|e| {
@@ -318,8 +317,8 @@ pub fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Update
     })
 }
 
-/// Connections answered at once. More (a stuck or hostile local program opening many) are told the
-/// service is busy instead of each getting a worker.
+/// Connections answered at once. Further connections, for example from a stuck or hostile local program,
+/// are told the service is busy instead of getting a worker.
 const MAX_CLIENTS: usize = 32;
 /// Above this many active connections, close after each reply instead of keeping idle connections open.
 const KEEPALIVE_SOFT_LIMIT: usize = MAX_CLIENTS / 2;
@@ -514,16 +513,16 @@ pub(crate) fn serve_on(
     })
 }
 
-/// How waiting for a client on the next pipe instance ended.
+/// The outcome of waiting for a client on the next pipe instance.
 enum Connected {
     Client,
-    /// The connect failed; the instance is replaced and nobody is served.
+    /// The connect failed. The instance is replaced and nobody is served.
     Failed,
     Stopped,
 }
 
-/// The listening thread's state: it waits for a client on the next pipe instance, opens another instance for the
-/// client after, and hands the connected one to the worker pool.
+/// State of the listening thread. It waits for a client on the next pipe instance, opens another instance for
+/// the client after that, and hands the connected one to the worker pool.
 struct Listener {
     name: String,
     sd: SecurityDescriptor,
@@ -608,8 +607,8 @@ impl Listener {
         }
     }
 
-    /// Opens the instance the client after this one connects to, and hands back the one that was waiting. Tries
-    /// again every second; None when the service stops meanwhile.
+    /// Opens the instance for the next client and returns the one that was waiting. Retries every second.
+    /// `None` if the service stops meanwhile.
     fn replace_next(&mut self) -> Option<Handle> {
         loop {
             match instance_ex(&self.name, &self.sd, false, true) {
@@ -630,7 +629,7 @@ impl Listener {
 
     /// Tells the client on `pipe` that the service has all the connections it takes, and lets it go.
     fn turn_away(&self, pipe: &Handle) {
-        // Small enough for the pipe's buffer, so this never waits on the client.
+        // Small enough for the pipe's buffer, so the write never waits on the client.
         let mut busy_io = OverlappedPipe {
             pipe,
             event: &self.connect_event,

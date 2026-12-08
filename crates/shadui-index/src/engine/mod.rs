@@ -1,5 +1,5 @@
-//! The running index: a worker per NTFS drive (read the MFT or load the last snapshot, catch up with
-//! the journal, then follow it), and the answers to the app's requests.
+//! The running index: one worker per NTFS drive reads the MFT or loads the last snapshot, catches up
+//! with the journal, then follows it. The engine also answers the app's requests.
 
 #![forbid(unsafe_code)]
 
@@ -34,28 +34,27 @@ pub use stop::Stop;
 pub(crate) use marks::{encode_marks, read_marks, read_tags};
 pub(crate) use queries::collect_hits;
 
-/// What a search for a client that has gone ends with: the error a write to its pipe gets, which the pipe's
-/// server says nothing of.
+/// The error a write gets when the client has gone; the pipe server doesn't log it.
 const ERROR_BROKEN_PIPE: i32 = windows::Win32::Foundation::ERROR_BROKEN_PIPE.0.cast_signed();
 
-/// The wait after a panic. The same data can cause another one, and reading a whole drive takes a while.
+/// The wait after a panic. The same data can cause another one, and reading a whole drive is slow.
 const RETRY_AFTER_PANIC: Duration = Duration::from_mins(10);
 
 /// Results per frame.
 const BATCH: usize = 4096;
 
-/// Even a search with no limit stops here: more than any list can show.
+/// Cap on hits for a search with no limit, more than any list can show.
 pub const MAX_HITS: usize = 500_000;
 
-/// Drives and folders one search scans at most. Each is a pass over every name on its drive, so a request that
-/// named thousands would keep the service busy for as long as they took. The rest are answered as not indexed, as
-/// a drive still being read is, and the app has fd search them.
+/// Drives and folders one search scans at most. Each is a pass over every name on its drive, so a request naming
+/// thousands would keep the service busy. The rest are answered as not indexed, like a drive still being read,
+/// and the app searches them with fd.
 const MAX_TARGETS: usize = 64;
 
-/// Disk-usage maps go at most this deep and hold at most this many items: far more than a screen
-/// can show.
+/// Disk-usage maps go at most this deep, far more than a screen can show.
 const MAX_USAGE_DEPTH: u32 = 32;
 
+/// Disk-usage maps hold at most this many items.
 const MAX_USAGE_ITEMS: usize = 500_000;
 
 /// Events a history request gets at most.
@@ -67,21 +66,22 @@ pub fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// The day `ms` (Unix ms) falls on in this PC's time zone, counted from 1601: marks of what grew
-/// are taken a day apart, as people count days.
+/// The day `ms` (Unix ms) falls on in the local time zone, counted from 1601.
+/// Growth marks are taken one per local day.
 fn local_day(ms: i64) -> i64 {
     let utc = ms * 10_000 + 116_444_736_000_000_000;
     win::local_file_time(utc).unwrap_or(utc) / 864_000_000_000
 }
 
-/// Whether the service reads the marks a record doesn't show (`far.rs`). On: the read opens each item by its file
-/// reference on the drive (`OpenFileById`), never by a path. This service runs as LocalSystem, and an account that
-/// can write a folder could swap part of a path for a link while the service looks, and so send it to open
-/// somewhere else, another computer included; a reference walks no path, and a link is not followed.
+/// Whether the service reads the marks a record doesn't show (`far.rs`).
+///
+/// The read opens each item by its file reference (`OpenFileById`), never by a path. The service runs as
+/// LocalSystem, and an account that can write a folder could swap part of a path for a link and redirect the
+/// open, even to another computer. A reference walks no path, and links are not followed.
 const FAR_READS: bool = true;
 
-/// Counts from several drives as one: names alike in any case are one, shown as first met; most used first, then
-/// by name.
+/// Merges counts from several drives. Names equal in any case are one, shown as first seen.
+/// Sorted by count, descending, then by name.
 fn merged(counts: impl Iterator<Item = (String, u64)>) -> Vec<(String, u64)> {
     let mut all: HashMap<String, (String, u64)> = HashMap::new();
     for (name, count) in counts {
@@ -96,7 +96,7 @@ fn ms(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1000.0
 }
 
-/// A map's frame, what its items held at a mark (when asked), and its summary.
+/// A map's frame, its items as of a mark (when asked), and its summary.
 type MapAnswer = (Vec<u8>, Option<Vec<u8>>, UsageSummary);
 
 /// Why the index can't answer about a folder.
@@ -114,31 +114,31 @@ pub enum FolderError {
     MarksPending,
 }
 
-/// One drive's index and how it's doing.
+/// One drive's index and its status.
 struct Slot {
     letter: char,
     tree: RwLock<Tree>,
     ready: AtomicBool,
     status: Mutex<VolumeStatus>,
-    /// What was renamed, moved and deleted. Taken before the tree when both are.
+    /// Renames, moves and deletions. Lock order: before `tree` when both are held.
     history: Mutex<History>,
-    /// Whether the saved history was read (once: it outlives a new read of the disk).
+    /// Whether the saved history was read. Set once, so it survives a new read of the disk.
     history_loaded: AtomicBool,
-    /// The tree's counts, and when they were worked out.
+    /// The tree's counts and when they were computed.
     counted: Mutex<Option<(Instant, crate::tree::TreeStats)>>,
-    /// True while `Engine::save` holds `tree.read()` so `far_round` skips taking `tree.write()`
-    /// and does not cause `SRWLock` writer-starvation against concurrent queries.
+    /// True while `Engine::save` holds `tree.read()`, so `far_round` doesn't take `tree.write()`
+    /// and starve concurrent queries on the `SRWLock`.
     saving: AtomicBool,
-    /// When a record the journal named couldn't be read and was last logged: one is logged per
-    /// [`UNREADABLE_EVERY`] at most, as one that can't be read may be named again with every change.
+    /// When an unreadable record was last logged. At most one is logged per [`UNREADABLE_EVERY`],
+    /// because an unreadable record can be named again with every change.
     unreadable_logged: Mutex<Option<Instant>>,
 }
 
-/// How often a drive logs a record the journal named that couldn't be read.
+/// How often a drive logs a journal record that couldn't be read.
 const UNREADABLE_EVERY: Duration = Duration::from_secs(3600);
 
-/// How long the tree's counts are given as they were: counting goes over every record under the tree's lock, and
-/// the app asks for the status before searches with filters (and every second or so while a drive is read).
+/// How long cached tree counts are reused. Counting visits every record under the tree lock, and the app asks
+/// for the status before filtered searches and about once a second while a drive is read.
 const COUNTED_FOR: Duration = Duration::from_secs(2);
 
 impl Slot {
@@ -156,7 +156,7 @@ impl Slot {
         }
     }
 
-    /// Whether a record that couldn't be read is logged now: the first is, then one per `every`.
+    /// Whether an unreadable record is logged now. The first is, then one per `every`.
     fn unreadable_due(&self, every: Duration) -> bool {
         let mut last = self.unreadable_logged.lock().unwrap_or_else(PoisonError::into_inner);
         let due = last.is_none_or(|at| at.elapsed() >= every);
@@ -166,7 +166,7 @@ impl Slot {
         due
     }
 
-    /// The tree's counts, worked out again once they're [`COUNTED_FOR`] old.
+    /// The tree's counts, recomputed once they are [`COUNTED_FOR`] old.
     fn counts(&self) -> crate::tree::TreeStats {
         let mut counted = self.counted.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((at, stats)) = *counted
@@ -190,13 +190,13 @@ impl Drop for RequestGuard<'_> {
 
 pub struct Engine {
     data: PathBuf,
-    /// Index only these drives (for testing from a console); all fixed NTFS drives when None.
+    /// Index only these drives (for testing from a console). All fixed NTFS drives when `None`.
     only: Option<Vec<char>>,
     slots: RwLock<Vec<Arc<Slot>>>,
     stop: Stop,
     workers: Mutex<Vec<JoinHandle<()>>>,
-    /// Number of interactive user requests currently running, so hourly recount/compaction defers
-    /// until idle instead of blocking queries under an exclusive tree write lock.
+    /// Interactive requests now running. The hourly recount and compaction wait until it is zero, because they
+    /// hold the tree's write lock.
     active_requests: std::sync::atomic::AtomicUsize,
     pub log: Log,
 }
@@ -238,9 +238,9 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(handle);
-        // The marks a record doesn't show are read through the file system, on a thread no search waits for. It
-        // is not one of `workers`, so `stop` doesn't wait for it either: another program can keep an open of its
-        // own file waiting for as long as it likes (an oplock), and the service must still stop.
+        // Marks a record doesn't show are read through the file system, on a thread no search waits for.
+        // It is not in `workers`, so `stop` doesn't join it. Another program can hold an oplock and keep an
+        // open waiting indefinitely, and the service must still stop.
         if FAR_READS {
             let far = engine.clone();
             thread::spawn(move || {
@@ -259,8 +259,8 @@ impl Engine {
         engine
     }
 
-    /// One round of reading the far records (`far::drain`) of every ready drive: how many it took. No lock of the
-    /// engine's is held while a drive is drained. Run by a thread of its own: see [`FAR_READS`].
+    /// Drains the far records (`far::drain`) of every ready drive once and returns how many it took.
+    /// No engine lock is held while a drive drains. Runs on its own thread, see [`FAR_READS`].
     fn far_round(&self) -> usize {
         let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner).clone();
         slots
@@ -270,7 +270,7 @@ impl Engine {
             .sum()
     }
 
-    /// An engine serving one ready drive from `tree`, with no workers: for tests.
+    /// An engine serving one ready drive from `tree`, with no workers.
     #[cfg(test)]
     pub(crate) fn with_tree(letter: char, tree: Tree) -> Arc<Engine> {
         let status = VolumeStatus {
@@ -294,7 +294,7 @@ impl Engine {
         })
     }
 
-    /// Feeds journal records to the history of the first drive, as following the journal does: for tests.
+    /// Feeds journal records to the first drive's history, as following the journal does.
     ///
     /// # Panics
     ///
@@ -309,7 +309,7 @@ impl Engine {
         history.feed(records, &mut paths);
     }
 
-    /// Stops every worker; each saves its snapshot if anything changed since the last one.
+    /// Stops every worker. Each saves its snapshot if anything changed since the last one.
     pub fn stop(&self) {
         self.stop.set();
         let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(PoisonError::into_inner));
@@ -344,7 +344,7 @@ impl Engine {
                     slots.push(slot);
                     self.workers.lock().unwrap_or_else(PoisonError::into_inner).push(handle);
                 }
-                // Windows wouldn't start a thread: the drive has no slot, so the next look for drives tries again.
+                // No slot was added, so the next discovery pass tries this drive again.
                 Err(e) => self.log.line(&format!("can't start the index of {letter}: {e}")),
             }
         }

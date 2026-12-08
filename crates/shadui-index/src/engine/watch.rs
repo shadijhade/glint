@@ -1,4 +1,4 @@
-//! A thread that waits in a drive's change journal and tells the index's thread when there is something new.
+//! A thread that waits in a drive's change journal and signals the index's thread when it has news.
 
 use super::stop::{StopShared, Woken, poke_bit};
 use crate::volume;
@@ -7,9 +7,9 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-/// What a drive's change journal can be waited on with.
+/// Blocking wait on a drive's change journal.
 pub(super) trait JournalWait: Send + Sync + 'static {
-    /// Blocks until the journal has a record at or after `start` (an error ends the wait too).
+    /// Blocks until the journal has a record at or after `start`, or an error ends the wait.
     ///
     /// # Errors
     ///
@@ -33,11 +33,11 @@ impl JournalWait for volume::Waiter {
 
 #[derive(Default)]
 struct WatchState {
-    /// Where to wait from (the journal's position and id), until the thread takes it up.
+    /// Where to wait from, as the journal position and id, until the thread picks it up.
     arm: Option<(i64, u64)>,
     quit: bool,
     exited: bool,
-    /// The wait ended with an error: the journal, or the drive, has a problem the index's own read will name.
+    /// The wait failed. The index's own read of the journal reports the cause.
     failed: bool,
 }
 
@@ -47,24 +47,24 @@ struct WatchInner {
     cv: Condvar,
 }
 
-/// What `Watch::wait` ended with.
+/// How `Watch::wait` ended.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Idle {
     Stopped,
-    /// The journal has something new (or something's wrong with it: reading it will say).
+    /// The journal has news, or something is wrong with it. Reading it reports which.
     Changed,
     TimedOut,
     /// The watcher can't go on: poll instead.
     Failed,
 }
 
-/// A thread that sits in a blocking read of the drive's change journal and pokes the index's thread when
-/// the journal has something new, so a change shows at once and an idle drive costs no wakeups.
+/// A thread blocked in a read of the drive's change journal that pokes the index's thread when the journal has
+/// news. Changes show at once and an idle drive causes no wakeups.
 pub(super) struct Watch {
     inner: Arc<WatchInner>,
     stop: Arc<StopShared>,
     bit: u32,
-    /// The thread is waiting (or about to) from the position it was given.
+    /// The thread is waiting, or about to, from the position it was given.
     armed: bool,
     thread: Option<JoinHandle<()>>,
 }
@@ -118,7 +118,7 @@ impl Watch {
         })
     }
 
-    /// Waits for the journal to have something past `cursor`, for the stop, or for `time` to pass.
+    /// Waits until the journal has a record past `cursor`, the service stops, or `time` passes.
     pub(super) fn wait(&mut self, cursor: i64, journal: u64, time: Duration) -> Idle {
         if !self.armed {
             self.inner.state.lock().unwrap_or_else(PoisonError::into_inner).arm = Some((cursor, journal));
@@ -140,15 +140,15 @@ impl Watch {
     }
 }
 
-/// How long stopping a drive's watcher keeps cancelling its read before leaving the thread to end with the
-/// process: the service's stop, and so its updates, must never hang on a driver that won't let a read go.
+/// How long stopping a watcher keeps cancelling its read before leaving the thread to end with the process.
+/// Stopping the service, and so updating it, must never hang on a driver that won't release a read.
 const WATCH_STOP_PATIENCE: Duration = Duration::from_secs(2);
 
 impl Drop for Watch {
     fn drop(&mut self) {
         let mut state = self.inner.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.quit = true;
-        // A cancel that comes before the thread has begun its read is lost: repeat it until the thread is gone.
+        // A cancel issued before the thread begins its read is lost, so repeat it until the thread ends.
         let started = Instant::now();
         while !state.exited && started.elapsed() < WATCH_STOP_PATIENCE {
             drop(state);
@@ -167,7 +167,7 @@ impl Drop for Watch {
         let exited = state.exited;
         drop(state);
         if let Some(thread) = self.thread.take() {
-            // A thread still in its read is left behind (it ends with the process) rather than joined forever.
+            // A thread still in its read is left to end with the process rather than joined forever.
             if exited {
                 let _ = thread.join();
             }

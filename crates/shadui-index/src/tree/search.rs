@@ -9,8 +9,8 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 
-/// Windows' own folders and caches, by the folders a match is in (from the drive down, case ignored):
-/// what a search for your files rarely means.
+/// Whether the folders a match is in (from the drive down, case ignored) are Windows' own folders or caches,
+/// which a search for the user's files rarely wants.
 fn in_system_folder(folders: &[&[u8]]) -> bool {
     const WINDOWS: [&[u8]; 9] = [
         b"winsxs",
@@ -37,9 +37,9 @@ fn in_system_folder(folders: &[&[u8]]) -> bool {
     })
 }
 
-/// How well a lowercase name fits the typed `word`: 0 for the word as the whole name (or all of it but the
-/// extension), then 1 starting with it, 2 starting a part of it, 3 anywhere in it, and 4 plus `edits()` for
-/// a name that is close but doesn't hold it.
+/// How well a lowercase name matches the typed `word`. 0 is the word as the whole name or stem, 1 a name
+/// starting with it, 2 a name with a part starting with it, 3 a name containing it, and 4 plus `edits()` a
+/// close match that doesn't contain it.
 fn name_class(lower: &[u8], word: &[u8], edits: impl FnOnce() -> u32) -> u32 {
     let is = |part: &[u8]| part.eq_ignore_ascii_case(word);
     if word.is_empty()
@@ -64,16 +64,16 @@ fn name_class(lower: &[u8], word: &[u8], edits: impl FnOnce() -> u32) -> u32 {
     }
 }
 
-/// What a scan of names keeps from one name to the next, so that siblings share their folder's work: whether
-/// the folder is reachable, and its path.
+/// State a name scan carries from one name to the next, so siblings share their folder's work: whether the
+/// folder is reachable, and its path.
 struct FolderScan {
     has_paths: bool,
     chain: Vec<u32>,
     path_buf: Vec<u8>,
     last_parent: u32,
     last_dir_len: usize,
-    // Whether each folder matches were found in is reachable (`Tree::reachable`: a walk up to the scope,
-    // checking every folder on the way against hidden and the exclusions): siblings ask once.
+    // Whether each folder holding matches is reachable (`Tree::reachable` walks up to the scope and checks
+    // every folder on the way against hidden and the exclusions). Siblings share one lookup.
     reach_parent: u32,
     reach_known: bool,
     reached: HashMap<u32, bool, BuildHasherDefault<RecordHasher>>,
@@ -149,16 +149,16 @@ impl FolderScan {
 }
 
 impl Tree {
-    /// Every name below `search.scope` that matches, in index order; close matches (a matcher with
-    /// typos allowed) the closest first.
+    /// Every matching name below `search.scope`, in index order. With a typo-tolerant matcher, close matches
+    /// come closest first.
     #[must_use]
     pub fn search(&self, search: &Search) -> Vec<u32> {
         self.search_until(search, &|| false)
     }
 
-    /// [`Tree::search`], given up once `gone` says no one waits for the answer any more (the app asked again,
-    /// a newer key press): each chunk of names asks first, so a scan of millions of names ends within a chunk's
-    /// time. What's found then is incomplete and goes unused.
+    /// [`Tree::search`], abandoned once `gone` reports that nobody waits for the answer, for example after a
+    /// newer key press. Each chunk of names checks `gone` first, so a scan of millions of names ends within one
+    /// chunk's time. The partial result is incomplete and must be discarded.
     pub fn search_until(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
         self.search_until_edits(search, gone)
             .into_iter()
@@ -166,10 +166,10 @@ impl Tree {
             .collect()
     }
 
-    /// Like [`Tree::search_until`], returning `(link_id, edits)` so ranked search does not re-run fuzzy distance.
+    /// Like [`Tree::search_until`], returning `(link_id, edits)` so ranking doesn't recompute the edit distance.
     pub fn search_until_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
         const CHUNK: usize = 1 << 14;
-        // Fast path: when a marks filter rejects unmarked records, only records in `self.marks` can match.
+        // Fast path. When a marks filter rejects unmarked records, only records in `self.marks` can match.
         let marks = &search.filters.marks;
         if !marks.is_empty() && !marks.accepts("", "", "") {
             return self.search_marked_edits(search, gone);
@@ -183,7 +183,7 @@ impl Tree {
             .collect();
         let mut found = found.concat();
         if search.matcher.is_near() {
-            // Stable: index order among names as close.
+            // Stable sort, so equally close names stay in index order.
             found.sort_by_key(|&(_, edits)| edits);
         }
         found
@@ -260,8 +260,8 @@ impl Tree {
             return found;
         }
         let has_filters = !search.filters.is_empty();
-        // label:, tag:, comment: and has: are asked of each record's own marks. Most records have none, and
-        // what the filter says of those is the same for all of them: worked out once.
+        // label:, tag:, comment: and has: test each record's own marks. Most records have none, and the filter's
+        // verdict for those is the same for all of them, so it is computed once.
         let marks = &search.filters.marks;
         let has_marks = !marks.is_empty();
         let unmarked = marks.accepts("", "", "");
@@ -434,15 +434,15 @@ impl Tree {
                     let (id, known_edits) = item(i);
                     let link = &self.links[id as usize];
                     let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
-                    // Only names that fold differently have a folded copy: an ASCII name is compared ignoring case.
+                    // Only names that fold differently have a folded copy. An ASCII name is compared ignoring case.
                     let folded = Tree::folded_in(&self.names, link);
                     let lower = folded.unwrap_or(name);
-                    // A close match, not containing what was typed, comes behind every name that does.
+                    // A close match that doesn't contain the typed text ranks behind every name that does.
                     let class = name_class(lower, word, || {
                         known_edits
                             .unwrap_or_else(|| search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3))
                     });
-                    // Cache (dir_path_len, in_system_folder) per parent folder: siblings share the exact same ancestor walk.
+                    // Cache `(dir_path_len, in_system_folder)` per parent folder, because siblings share the ancestor walk.
                     let (dir_len, is_system) = if link.parent == last_parent {
                         last_info
                     } else {

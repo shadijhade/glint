@@ -1,12 +1,12 @@
-//! Where did my file go: what was renamed, moved, deleted, or put in and taken out of the Recycle
-//! Bin, as the change journal tells it, kept 30 days.
+//! Answers where a file went. It records renames, moves, deletions, and moves into and out of the Recycle Bin,
+//! as the change journal reports them, for 30 days.
 //!
-//! The journal names each file as it was then, and its folder by file reference: a path is put
-//! together from the folders the journal itself names (as they stood at each record) and, for the
-//! rest, the index. What programs do with their own files all day is left out: scratch files made
-//! and gone within minutes, a delete that a save puts right back, Windows' folder, `ProgramData`,
-//! `AppData`, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
-//! are counted, so a build or a cleanup doesn't push a month of history out.
+//! The journal names each file as it was then and its folder by file reference. A path is assembled from the
+//! folders the journal itself names, as they stood at each record, and from the index for the rest. Activity
+//! that programs generate on their own files is left out. That covers scratch files created and removed within
+//! minutes, a delete that a save immediately undoes, and Windows' folder, `ProgramData`, `AppData`, caches and
+//! tool folders. Past the first 50 deletes of a burst in one folder, the rest are only counted, so a build or
+//! cleanup doesn't push a month of history out.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -31,12 +31,12 @@ use std::path::Path;
 pub const MAX_EVENTS: usize = 100_000;
 pub const MAX_BYTES: usize = 16 << 20;
 pub const KEEP_MS: i64 = 30 * 86_400_000;
-/// Made and gone (or renamed) this soon after: a program's scratch file.
+/// A file created and then deleted or renamed within this time is a program's scratch file.
 const SCRATCH_MS: i64 = 10 * 60_000;
-/// A delete followed this soon by something new of the same name in the same place was a save.
+/// A delete followed within this time by a new file of the same name in the same place was a save.
 const SAVE_MS: i64 = 5_000;
-/// Deletes in one folder this close together are a burst; past `BURST` of them (`BIN_BURST` in the
-/// Recycle Bin, where what's emptied matters most) they're counted.
+/// Deletes in one folder this close together form a burst. Past `BURST` of them, or `BIN_BURST` in the Recycle
+/// Bin where emptying matters most, they are only counted.
 const BURST_GAP_MS: i64 = 30_000;
 const BURST: u32 = 50;
 const BIN_BURST: u32 = 1_000;
@@ -45,8 +45,8 @@ const FOLD_MS: i64 = 10 * 60_000;
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x100;
 const MAX_DEPTH: usize = 4096;
-/// NTFS's `$Extend` folder, which the index leaves out: what's deleted while something still has it
-/// open is moved into its `$Deleted` folder first, and goes when the last handle closes.
+/// NTFS's `$Extend` folder, which the index leaves out. A file deleted while still open is first moved into its
+/// `$Deleted` folder and removed when the last handle closes.
 const EXTEND: u64 = 11;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,8 +87,8 @@ pub struct Event {
     pub was: Option<String>,
     /// Its file reference, to find where it is now (0 for a burst's count).
     pub file: u64,
-    /// A folder deleted with what was in it: how many items went with it. A burst: how many more
-    /// were deleted in the folder `path`.
+    /// For a folder deleted with its contents, the number of items that went with it. For a burst, the number
+    /// of further deletions in the folder `path`.
     pub items: u32,
     pub burst: bool,
 }
@@ -105,7 +105,7 @@ pub struct Paths<'a> {
     letter: char,
     /// The folders the records name: the folder each is in and its name, by file reference.
     dirs: HashMap<u64, (u64, String)>,
-    /// Memoized resolved folder paths, invalidated whenever a directory changes.
+    /// Cached resolved folder paths, cleared whenever a directory changes.
     resolved: std::cell::RefCell<HashMap<u64, Option<String>>>,
 }
 
@@ -139,7 +139,7 @@ impl<'a> Paths<'a> {
         }
     }
 
-    /// Resolves `folder` using the memoization cache, passing its path slice to `f` without cloning it.
+    /// Resolves `folder` through the cache and passes its path slice to `f` without cloning it.
     fn with_folder<R>(&self, folder: u64, f: impl FnOnce(&str) -> R) -> Option<R> {
         {
             let cache = self.resolved.borrow();
@@ -293,9 +293,9 @@ const NOISE: &[&str] = &[
     ".idea",
 ];
 
-/// Whether `path` is in a folder programs keep for themselves: Windows', `ProgramData`, a user's
-/// `AppData`, NTFS's own, caches, temporary and tool folders. (Only the folders count: a folder of
-/// one's own named Temp is still told.)
+/// Whether `path` is in a folder that programs keep for themselves: Windows', `ProgramData`, a user's
+/// `AppData`, NTFS's own, and cache, temporary and tool folders. Only these locations count, so a user's own
+/// folder named Temp is still reported.
 fn noise(path: &str) -> bool {
     let Some((dir_part, _)) = path.rsplit_once('\\') else {
         return false;
@@ -317,8 +317,8 @@ fn noise(path: &str) -> bool {
     false
 }
 
-/// Names programs give scratch files: Office's `~$…` and `~WRL….tmp`, `.tmp`, a download still
-/// coming in, an editor's swap file.
+/// Names programs give scratch files, such as Office's `~$…` and `~WRL….tmp`, `.tmp`, an unfinished download
+/// and an editor's swap file.
 fn scratch_name(name: &str) -> bool {
     const EXTS: &[&str] = &[
         ".tmp",
@@ -345,7 +345,7 @@ pub struct History {
     /// Oldest first.
     events: VecDeque<Event>,
     bytes: usize,
-    /// Renames waiting for their second half: where the file was, and when.
+    /// Renames waiting for their second record, with where the file was and when.
     renaming: HashMap<u64, (String, i64)>,
     /// What was made lately: when, by file reference, and in order (to forget it).
     made: HashMap<u64, i64>,
@@ -359,7 +359,7 @@ pub struct History {
 }
 
 impl History {
-    /// Takes in journal records, in order. `paths` holds the folders as they stood before the first.
+    /// Takes in journal records in order. `paths` holds the folders as they stood before the first record.
     pub fn feed(&mut self, records: &[UsnRecord], paths: &mut Paths) {
         for r in records {
             self.take(r, paths);
@@ -379,8 +379,8 @@ impl History {
                 self.saved_over(&path, time);
             }
         }
-        // A rename is two records: the old name first, then the new one (and the reason stays on
-        // the file's next records, until it's closed).
+        // A rename is two records, the old name first and then the new one. The reason stays on the file's
+        // next records until it is closed.
         let (old, new) = (
             r.reason & REASON_RENAME_OLD_NAME != 0,
             r.reason & REASON_RENAME_NEW_NAME != 0,
@@ -394,8 +394,7 @@ impl History {
             && let Some(to) = path()
         {
             if set_aside(&to) {
-                // Deleted while something had it open: NTFS moves it aside first, and its
-                // delete there later is NTFS's own.
+                // Deleted while open. NTFS moves it aside first, and the later delete there is NTFS's own.
                 let name = name_of(&from).to_string();
                 self.deleted(r.file, &name, r.attrs, from, time, dir);
             } else {
@@ -661,7 +660,7 @@ impl History {
 const MAGIC: &[u8; 8] = b"SHUIHIS\0";
 const FORMAT: u32 = 1;
 
-/// Serializes `history` into bytes ready to be written to disk without holding the history lock.
+/// Serializes `history` into bytes that can be written to disk without holding the history lock.
 #[must_use]
 pub fn encode(history: &History) -> Vec<u8> {
     let mut out = Vec::with_capacity(40 + history.bytes);
@@ -702,7 +701,7 @@ pub fn encode(history: &History) -> Vec<u8> {
     out
 }
 
-/// Writes already-encoded history bytes atomically (temporary file + fsync + rename).
+/// Writes already-encoded history bytes atomically, through a temporary file, a sync and a rename.
 ///
 /// # Errors
 ///

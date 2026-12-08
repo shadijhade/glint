@@ -1,4 +1,4 @@
-//! Whether the service is installed, and turning it on or off, which runs its executable elevated.
+//! Detects whether the service is installed and turns it on or off by running its executable elevated.
 
 use crate::install::StepError;
 use crate::win;
@@ -11,15 +11,15 @@ pub fn installed() -> bool {
     win::service_exists(crate::SERVICE_NAME)
 }
 
-/// Why the service's executable couldn't be run elevated, or what it couldn't do once it was.
+/// Why the service's executable couldn't be run elevated, or what failed once it ran.
 #[derive(Debug, thiserror::Error)]
 pub enum ElevatedError {
-    /// Windows' prompt was declined.
+    /// The UAC prompt was declined.
     #[error("cancelled")]
     Cancelled,
     #[error(transparent)]
     Io(#[from] io::Error),
-    /// It ran, and this failed.
+    /// The executable ran and this step failed.
     #[error(transparent)]
     Step(#[from] StepError),
 }
@@ -33,7 +33,8 @@ impl From<win::ElevateError> for ElevatedError {
     }
 }
 
-/// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
+/// Runs `exe args` elevated, with the UAC prompt shown over `owner`, waits for it to finish and returns its exit
+/// code.
 ///
 /// # Errors
 ///
@@ -42,8 +43,8 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     Ok(win::run_elevated(exe, args, owner)?)
 }
 
-/// Installs and starts the service for the current user, from the executable bundled with the app:
-/// `package` is the Microsoft Store copy's package family, when it's that one (store.rs).
+/// Installs and starts the service for the current user from the executable bundled with the app. `package` is
+/// the package family when this is the Microsoft Store copy (store.rs).
 ///
 /// # Errors
 ///
