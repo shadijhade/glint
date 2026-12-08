@@ -189,7 +189,7 @@ pub fn finish() {
 pub fn free_space(dir: &Path) -> Option<u64> {
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     use windows::core::PCWSTR;
-    let wide: Vec<u16> = glint_win::text::wide(dir);
+    let wide: Vec<u16> = glint_win::text::wide_path(dir);
     let mut free = 0u64;
     // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&raw mut free), None, None) }.ok()?;
@@ -400,6 +400,15 @@ mod tests {
         assert!(!more.exists());
         remove_tree(&dir);
         assert!(!dir.exists(), "read-only copies are deleted too");
+    }
+
+    #[test]
+    fn the_free_space_of_a_folder_past_max_path_is_known() {
+        let dir = Scratch::new("long");
+        let long = dir.join("a".repeat(120)).join("b".repeat(120)).join("c".repeat(40));
+        fs::create_dir_all(&long).unwrap();
+        assert!(long.as_os_str().len() > 260);
+        assert!(free_space(&long).is_some_and(|free| free > 0));
     }
 
     #[test]
