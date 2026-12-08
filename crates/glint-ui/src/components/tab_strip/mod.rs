@@ -1,27 +1,13 @@
-//! The tabs: a list of the open folders at the top of the side rail, one under the other (they were a strip in the
-//! title bar; a list shows every name whole and leaves the title bar to the address).
+//! The tabs: a list of the open folders at the top of the side rail, one under the other.
 //!
-//! - [`TabStrip`]: one entity drawing a list for each shown pane.
-//! - `TabStrip::tab`: a tab (icon, name, busy pulse, close).
-//! - Dragging a tab: GPUI's `on_drag` with [`DraggedTab`]; `slot_at` says where it would drop.
-//! - [`PaneDropZone`]: the drop zone over a pane's files.
-//! - `TabStrip::released`, `TabStrip::tear_off`: a tab pulled out of the window.
-//! - `tab_menu`: the in-app menu on a right-click.
-//! - `pane_menu`: opened by the pane button.
+//! [`TabStrip`] is one entity drawing a list for each shown pane. It keeps no copy of what the explorer holds: it
+//! acts through the explorer's methods and redraws when the explorer changes. A list grows with its tabs up to
+//! [`MOST_SHOWN`] rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], and [`PaneDropZone`] is
+//! the drop zone over a pane's files.
 //!
-//! The strip keeps no copy of what the explorer holds: it reads the tabs and panes, acts through the
-//! explorer's methods and redraws when the explorer changes. Its own state is the scroll position of each
-//! strip, the slot a dragged tab would drop into, the open pane menu and the keyboard focus of the tabs.
-//!
-//! A tab dragged out of the window opens its folder in a window of its own where it was dropped, and closes, unless
-//! it is the last tab. The drop is "outside" when the pointer is released beyond the window's edge (GPUI keeps the
-//! mouse captured while a button is down, so the release still arrives), or well away (90 px) from where the drag
-//! began, over nothing that took the tab. Nothing takes the tab but the strips and the [`PaneDropZone`]s, which say so
-//! with `drop_taken`.
-//!
-//! Each pane on screen has its list (two in dual-pane view, the first pane's first), under a
-//! small header that names it and holds its `+` and, in dual-pane view, its pane menu. A list grows with its
-//! tabs up to [`MOST_SHOWN`] rows, then scrolls.
+//! A tab dropped on nothing that took it, beyond the window's edge or well away (90 px) from where the drag began,
+//! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
+//! `drop_taken`.
 
 use crate::components::command_bar::keyed;
 use crate::components::menus::{Entry, Node};

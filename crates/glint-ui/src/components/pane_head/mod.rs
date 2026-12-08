@@ -1,16 +1,11 @@
 //! The head of a pane: the folder's picture and name, large; what is in it, in a line; and a chip for every kind of
 //! thing in it, which shows only that kind when pressed. Under them a thin band, the folder's make-up by kind.
 //!
-//! The address field says where you are as a path. This says it as a place: its name in the largest type in the
-//! window, with its own picture (a known folder's is in its color), and it answers "what is here?" before a row is
-//! read. The chips are the breakdown the status bar keeps in its popover, brought to where it is seen: pressing
-//! "Images" puts the kind's filter in the search box (pressing it again takes it out).
+//! The address field says where you are as a path. This says it as a place, and answers "what is here?" before a row
+//! is read. Pressing "Images" puts the kind's filter in the search box (pressing it again takes it out).
 //!
-//! # How the workspace wires it
-//!
-//! One [`PaneHead`] per pane, over the pane's bars, for the views that show a folder's items (the list, the grid,
-//! the columns). It draws nothing for This PC (its own page has its headings) and while a search's results are shown
-//! (the search bar is their head). It emits nothing: it reads the explorer and sets the tab's filter itself.
+//! One [`PaneHead`] per pane, for the views that show a folder's items. It draws nothing for This PC and while a
+//! search's results are shown. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
 use crate::components::row_facts::{self, RowFacts};
 use crate::dialogs::tags::{self, TagsChanged};

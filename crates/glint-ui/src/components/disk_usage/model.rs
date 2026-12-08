@@ -1,18 +1,12 @@
 //! Which tabs show their folder as a map, and the maps they show.
 //!
-//! - [`Usage`] is one model entity in a global ([`shared`]), with a [`Run`] per tab.
-//! - [`Usage::shows`], [`Usage::set`] and [`Usage::toggle`]: whether a tab shows its map.
-//! - [`Usage::map_path`] maps a folder, [`Usage::refresh`] maps it again (F5) and [`Usage::stop`] stops.
-//! - [`Usage::mark_shown`] times a map from the click once it is drawn.
-//! - [`Usage::measured`] keeps the last pdu maps to show again.
-//! - [`Usage::remap_soon`] maps a folder again once the index has a change; `drop_gone` takes deleted items off the
-//!   maps at once.
-//! - [`Shown`] holds the map with its items as file-list entries, made once.
-//! - The subscription in [`Usage::new`] follows the explorer's events.
+//! [`Usage`] is one model entity in a global ([`shared`]), with a [`Run`] per tab. It decides whether a tab shows its
+//! map ([`Usage::shows`], [`Usage::set`], [`Usage::toggle`]) and maps, re-maps and stops a folder
+//! ([`Usage::map_path`], [`Usage::refresh`], [`Usage::stop`]). Its subscription in [`Usage::new`] follows the
+//! explorer's events.
 //!
-//! Nothing here waits on the UI thread. The core call (the index service, pdu, an archive's list) runs on
-//! core's runtime behind a [`Source`]; turning its buffer into a map and its items into entries happens on a
-//! background thread; the answer comes back to the model, which tells the views.
+//! Nothing here waits on the UI thread. The core call runs on core's runtime behind a [`Source`]; turning its buffer
+//! into a map and its items into entries ([`Shown`]) happens on a background thread.
 
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
@@ -185,6 +179,7 @@ impl Source for NoCore {
     }
 }
 
+/// Ids for the maps shown, which only have to differ from each other, so one per process serves every window.
 static NEXT_SHOWN: AtomicU64 = AtomicU64::new(1);
 
 /// A map with its items as file-list entries, made once per map, in node order (the folder mapped first). The

@@ -1,13 +1,9 @@
-//! The one header the 0.16 panels share (Time Machine, Photo map, Color wheel, the basket's drawer, the Copy queue):
-//! a picture, the title, one short line under it that says what the panel holds now, the panel's own tools as icon
-//! buttons, and a close button last.
+//! The one header the panels share (Time Machine, Photo map, Color wheel, the basket's drawer, the Copy queue):
+//! a picture, the title, one short line saying what the panel holds now, the panel's own tools as icon buttons, and
+//! a close button last.
 //!
-//! The panels were built apart and each drew its own: a text "Back to files" here, an icon there, a
-//! subtitle that was a path in one and a count in another. Now closing always looks and reads the same, says its
-//! key ("Close Time Machine (Esc)") and has the accessible name of what it closes, and the header's height does not
-//! change when the subtitle comes or goes while data streams in.
-//!
-//! Esc is each panel's own key handler (a view with a focus handle and an `on_key_down`); this module only draws
+//! The close button always reads the same and names what it closes, and the header's height does not change when
+//! the subtitle comes or goes while data streams in. Esc is each panel's own key handler; this module only draws
 //! what says so.
 
 use crate::kit::prelude::*;

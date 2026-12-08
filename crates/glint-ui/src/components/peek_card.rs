@@ -1,18 +1,13 @@
-//! The peek card: what a folder holds, shown beside a tab or a breadcrumb the pointer rests on, so another tab or
-//! a parent folder can be looked into without leaving the view.
+//! The peek card: what a folder holds, shown beside a tab or a breadcrumb the pointer rests on.
 //!
-//! It is a micro-card (the folder's name and path, then what is in it in the head's words, "6 folders · 15 files ·
-//! 12.6 MB", over the folder's make-up band) and it is only ever said from what is already known: the listing of
-//! a tab that shows the folder, or the listing the explorer read ahead (a folder under a hovering crumb is asked
-//! for as soon as the card opens, and the card fills in when it arrives). Nothing waits for it, and nothing is
-//! drawn for what is not known: no spinner, no dots.
+//! It shows the folder's name and path, what is in it in the head's words, and its make-up band, only from what is
+//! already known: the listing of a tab that shows the folder, or the one the explorer read ahead. Nothing waits for
+//! it and nothing is drawn for what is not known.
 //!
-//! It is quiet. It opens after [`DWELL`] of the pointer resting on its element, arrives in a short fade, never
-//! takes the focus and never catches the pointer, and goes with the pointer leaving, a press, Escape, or a drag
-//! starting. Moving between two elements that ask for the same card (a crumb and its arrow) keeps it.
+//! It opens after [`DWELL`] of the pointer resting on its element, never takes the focus or the pointer, and goes
+//! with the pointer leaving, a press, Escape, or a drag starting.
 //!
-//! A view that wants cards keeps one [`PeekHost`] (an entity, drawn as a child of the view) and draws each element
-//! that has a card through [`hover`].
+//! A view keeps one [`PeekHost`] and draws each element that has a card through [`hover`].
 
 use crate::components::pane_head::{holds, shares};
 use crate::components::status_bar::summary::spectrum_sized;

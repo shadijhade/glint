@@ -1,32 +1,12 @@
 //! The bars over a pane's list that say what it shows: the search bar while a search's results are shown, and the bar
 //! for a folder listed from instant search's index because Windows keeps it closed.
 //!
-//! - [`bar_of`] -> [`Bar`]: which bar a pane shows, and what is in it (plain data, tested without a window).
-//! - [`SearchInfo::scope_name`], [`search_words`]: the words of the search bar.
-//! - [`SearchInfo::saved`], `persistence::AppState::toggle_saved_search`: whether the search is saved, and saving it.
-//! - [`Explorer::stop_find`], [`Explorer::clear_find_in`], [`Explorer::run_find_in`]: Stop, Close and Show all.
-//! - [`Bar::Closed`], [`Explorer::get_access`]: the closed bar and Get access.
+//! [`bar_of`] says which [`Bar`] a pane shows and what is in it (plain data, tested without a window). The search bar
+//! offers Show all when the result limit was hit, Save, Stop and Close. The closed bar offers Get access where that
+//! can help.
 //!
-//! # The two bars
-//!
-//! - The search bar (`find` is set): a spinner while the search runs, else the magnifier; "Results for “query”
-//!   in `<folder>` and its subfolders" ("Close matches" when nothing matched as typed, with a tooltip saying so; "in
-//!   all drives" for This PC); "Stopped at N" with Show all when the result limit was hit; then at the end
-//!   Save (Saved once it is in the sidebar), Stop while it runs, and Close.
-//! - The closed bar (the listing is from the index, and no search shows): "Windows keeps this folder closed to you:
-//!   shown read-only from instant search." (“to itself” when Windows refused even administrators), with Get access
-//!   where that can help (not for a folder on another computer, nor one Windows refused).
-//!
-//! # How it is wired
-//!
-//! One [`PaneBars`] per pane, drawn above the compare bar (the workspace already does). It draws nothing when its
-//! pane has nothing to say, and emits no events: it acts on the explorer and the saved state itself.
-//!
-//! # Details
-//!
-//! - Stop's square isn't filled (`fill-current`): the embedded Lucide icon is an outline.
-//! - "Stopped at" is drawn in amber 700/400 (the palette has no 800).
-//! - The spinner and the bars have accessible names ("Searching", "Search results", "Closed folder").
+//! One [`PaneBars`] per pane, drawn above the compare bar. It draws nothing when its pane has nothing to say, and
+//! emits no events: it acts on the explorer and the saved state itself.
 
 #[cfg(test)]
 mod tests;

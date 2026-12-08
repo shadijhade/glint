@@ -1,27 +1,13 @@
 //! Translated text and reading direction: `t!("English text")`.
 //!
-//! The text is glint-model's catalogs (`glint_model::i18n`, built from `locales/*.po`): English is the key, so
-//! `t!("Delete {name}?", name = file)` finds the translation under that exact English and shows the English
-//! where the catalog lacks it. Every user-visible string in a view goes through `t!`. A table's names go
-//! through [`translate`] where they're drawn, and are marked `english!("…")` where they're written, so
-//! `node scripts/i18n.mjs` finds them for the translators (docs/translating.md).
+//! The text is glint-model's catalogs (`glint_model::i18n`, built from `locales/*.po`). English is the key, and the
+//! English shows where the catalog lacks a translation. Every user-visible string in a view goes through `t!`;
+//! a table's names go through [`translate`] where they're drawn and are marked `english!("…")` where they're
+//! written, so `node scripts/i18n.mjs` finds them.
 //!
-//! The language is the first of Windows' display languages Glint has a catalog for (English counts), else
-//! English; there is no choice in Settings. `GLINT_LANGUAGE` overrides it ([`init`], at start, before the first
-//! frame): `en`, `zh-CN`, `de`, `ar`, `qps-ploc` (the pseudo-language: what skips the catalog stays plain, what
-//! gets cut off loses its closing bracket), or a catalog file, `GLINT_LANGUAGE=D:\work\zh-CN.po`, which its
-//! language reads instead of the built-in one.
-//!
-//! Views lay themselves out with the kit's start/end helpers (`row_start`, `align_start`,
-//! `ps`/`pe`…) and ask [`is_rtl`] where they must. Arabic is written right to left, and the window mirrors
-//! itself for it; the tests turn the mirror on (`set_mirror`) to keep the layouts direction-neutral.
-//!
-//! Usage:
-//! ```ignore
-//! use crate::t;
-//! let title = t!("Settings");                           // SharedString
-//! let ask = t!("Delete {name}?", name = file.name);     // placeholders are filled after the lookup
-//! ```
+//! The language is the first of Windows' display languages Glint has a catalog for, else English. `GLINT_LANGUAGE`
+//! overrides it ([`init`]): a language tag, `qps-ploc`, or the path of a catalog file. Views ask [`is_rtl`] where the
+//! start and end helpers are not enough; the tests turn the mirror on (`set_mirror`) to keep layouts direction-neutral.
 
 use glint_model::i18n::{self as model, Language};
 use gpui_kit::SharedString;

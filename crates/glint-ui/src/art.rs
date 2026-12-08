@@ -1,19 +1,11 @@
 //! Glint's own pictures: a folder, a file's page, a place's chip, and the light behind the window.
 //!
-//! The icon set is strokes in one color. These are what the eye meets first (every row, every tile, every place),
-//! so they are drawn for Glint: a shape filled with a gradient of its own color, its glyph (from the icon set) in
-//! white on it. Each is written as an SVG, rasterized once at the exact number of pixels it covers on this screen,
-//! and kept: after that a frame costs a lookup and one sprite, less than the outlined icon it replaces.
+//! Each is an SVG with a gradient of its own color and a glyph from the icon set, rasterized once at the exact pixel
+//! size it covers and cached, so a frame costs a lookup. Sizes are logical pixels; [`set_scale`] gives the device
+//! pixels per logical one.
 //!
-//! | What                | Function    | Where                                                        |
-//! |---------------------|-------------|--------------------------------------------------------------|
-//! | a folder            | [`folder`]  | rows, tiles, tabs, the tree; a known folder carries its glyph |
-//! | a file              | [`page`]    | rows and tiles: a page in its kind's color, the kind's glyph  |
-//! | a place             | [`chip`]    | the rail, This PC, the palette: a rounded square, its glyph   |
-//! | a kind of file      | [`kind`]    | [`folder`] or [`page`], whichever the kind is                 |
-//! | the window's light  | [`aurora`]  | under everything: soft light in the place's color             |
-//!
-//! Sizes are logical pixels; [`set_scale`] says how many device pixels one is (the window does, each frame).
+//! [`folder`], [`page`], [`chip`] (the rail, This PC, the palette), [`kind`] (a folder or a page by file kind) and
+//! [`aurora`] (the light under the window).
 
 use crate::kit::IconName;
 use crate::theme;

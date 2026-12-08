@@ -2,34 +2,11 @@
 //! breakdown by kind, the search run, and instant search's state.
 //!
 //! The bar follows the active tab and keeps no copy of the explorer's state: [`summary::Summary`] is worked out
-//! from the explorer when it changes, and redrawn with the bar. Instant search is read through [`index`], which asks
-//! glint-core in the background (the explorer doesn't hold the index).
+//! when the explorer changes. Instant search is read through [`index`], which asks glint-core in the background.
 //!
-//! The counts, the selection and its size, Copy paths, the work line (read and shown
-//! times, archives, the index, searches), instant search's progress and its turn-on button, the "What's in this folder"
-//! popover with its breakdown, filter chips and "How long it took". The bar has no view switch and no zoom: those live
-//! in the toolbar.
-//!
-//! The thumbnails' line (`N thumbnails in X`) comes from the file grid's burst for the tab, and shows only while the
-//! tab shows the grid.
-//!
-//! The bar is the dock at the foot of the sheet: its counts at the start edge, its work line at the
-//! end, and the commands' island over its middle. The window says how much room each end has beside the island
-//! ([`StatusBar::beside`]); each end then says what fits there (`Wide::beside`) and is cut at its own room, so
-//! nothing of it runs under the island. What acted on the selection from here (Rename, Zip, Copy paths) is the
-//! island's while the bar is docked. Alone in a window (tests), the bar goes by the window's width as before.
-//!
-//! The breakdown's segments are tab stops: Enter or Space filters to the kind, as a click does.
-//!
-//! Once "Folder sizes" has measured the folder, the work line also says `index sized 1.2 GB in 3 ms` (from the xl
-//! width), and the popover's "How long it took" has a "Folder sizes" stage.
-//!
-//! One selected file (in a folder that can be changed) offers File X-Ray; several
-//! offer Rename (the batch rename dialog, as F2 opens it) and Zip (a zip beside the items, after looking for
-//! secrets, as "Compress to > Zip file" does). X-Ray and Rename show from the medium width, Zip from the large.
-//!
-//! The bar drops the least important words first, by the window's width in rems: GPUI has no
-//! container queries, and the bar spans the window's full width.
+//! The bar is the dock at the foot of the sheet: counts at the start edge, the work line at the end, and the
+//! commands' island over the middle. The window says how much room each end has ([`StatusBar::beside`]), and each end
+//! drops its least important words first. Alone in a window (tests), the bar goes by the window's width.
 
 mod activity;
 pub mod chips;

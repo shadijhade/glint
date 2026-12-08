@@ -1,28 +1,13 @@
 //! Settings.
 //!
-//! A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
-//! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
-//! at a time on the right, under a header that says what the page is for. It opens on the Overview ([`overview`]):
-//! how Glint is set up (instant search, tools, updates, theme). [`open_at`] shows it, or opens the page with a
-//! section (`"settings-about"`, where an update installs). Escape or a click outside closes it. Wire it to
-//! `actions::OpenSettings`.
+//! A dialog of the window's dialog layer: a side list with a search box over its pages in groups, and one page at a
+//! time on the right. It opens on the Overview; [`open_at`] shows it, or opens the page with a section
+//! (`"settings-about"`, where an update installs). Wire it to `actions::OpenSettings`.
 //!
-//! Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
-//! opens its page with the row marked for a moment and scrolled into view. Ctrl+F goes to the box.
-//!
-//! Every control reads `state::settings(cx)` and writes through `state::update`,
-//! so the app reacts (theme, the tray, the explorer) and saves by itself; Settings keeps only what is being typed
-//! and what core said last.
-//!
-//! - [`widgets`]: sections, rows, switches and segmented choices.
-//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`tools::Tools`] and
-//!   [`integration::FileExplorerRows`]: the sections with more to them than settings.
-//! - [`about::About`], [`transfer::Transfer`]: About, with updates and the settings file.
-//! - `general.rs`, methods of [`SettingsView`]: the other sections.
-//! - [`backend::Backend`] (a fake in the tests): the calls to core and Windows' dialogs.
-//!
-//! Which shortcut another app holds is told to the view with [`SettingsView::set_quick_taken`] by whoever
-//! registers the hotkey.
+//! Every control reads `state::settings(cx)` and writes through `state::update`, so the app reacts and saves by
+//! itself. Settings keeps only what is being typed and what core said last. The pieces are in [`widgets`],
+//! [`pattern`], [`instant`], [`tools`], [`integration`], [`about`], [`transfer`], `general.rs` and [`backend`], the
+//! calls to core and Windows' dialogs (a fake in the tests).
 
 pub mod about;
 mod backend;

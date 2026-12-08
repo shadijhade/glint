@@ -1,30 +1,12 @@
 //! The folders used most, above Recent, as File Explorer's Home has them.
 //!
-//! - [`MOST`] and [`frequent`]: how many, and the ranking of the visits (pure, tested).
-//! - [`FrequentFolders`]: the view, one per pane.
-//! - [`FrequentFoldersEvent::ContextMenu`]: a right-click on a tile.
-//! - A click opens the folder through the explorer, in the pane's tab; a middle click opens a new tab.
-//! - Each tile takes dropped files (copy, Shift moves).
+//! [`MOST`] and [`frequent`] rank the visits (pure, tested). [`FrequentFolders`] is the view, one per pane, placed
+//! above the list or grid where [`shown_for`] says so. A click opens the folder in the pane's tab, a middle click in
+//! a new tab, and each tile takes dropped files (copy, Shift moves). A right-click emits
+//! [`FrequentFoldersEvent::ContextMenu`] for the shared place menu.
 //!
-//! # How it is wired
-//!
-//! - Make it once per pane, like the pane's other views: `cx.new(|cx| FrequentFolders::new(pane, window, cx))`.
-//! - Place it above the list or grid: where the pane's tab shows Recent and has no search.
-//!   [`shown_for(&tab)`](shown_for) says exactly that, and `FrequentFolders::is_empty` says there is nothing to draw
-//!   (the view then draws nothing at all, so it may be placed whenever `shown_for` is true). It is a `shrink-0` block;
-//!   the list below takes the rest.
-//! - Subscribe to [`FrequentFoldersEvent::ContextMenu`] `{ path, position }` and open the shared place menu for the
-//!   folder at the window position (the one This PC's tiles use).
-//!
-//! The visits come from the explorer's memory (`Explorer::memory().visits()`); the view rebuilds whenever the explorer
-//! changes (the ranking is cheap and an unchanged list redraws nothing).
-//!
-//! # Details
-//!
-//! - Keyboard: the tiles are tab stops; the arrows (reading direction for left and right), Home and End move between
-//!   them and Enter or Space opens.
-//! - The tiles wrap by their minimum width (11 rem); the tiles of the last row do not stretch as wide as the ones above
-//!   (flex wrapping, not a grid).
+//! The visits come from the explorer's memory, and the view rebuilds whenever the explorer changes. The tiles are tab
+//! stops; the arrows, Home and End move between them and Enter or Space opens.
 
 #[cfg(test)]
 mod tests;

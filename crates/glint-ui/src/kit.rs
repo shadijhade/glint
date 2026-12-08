@@ -1,27 +1,12 @@
 //! The kit: the one place views get their controls and layout helpers from.
 //!
-//! Views import `crate::kit::prelude::*` and nothing from gpui-component. The kit re-exports the
-//! gpui-component pieces Glint uses (Button, Input, Select, tables…) under Glint's names, and adds
-//! Glint's own helpers below. When gpui-component's API changes (it does), only this file changes.
-//! If a view needs a control the kit lacks, add it here, don't reach around it.
+//! Views import `crate::kit::prelude::*` and nothing from gpui-component. The kit re-exports the pieces Glint uses
+//! under Glint's names and adds its own helpers, so a change in gpui-component's API changes only this file.
 //!
-//! The prelude is GPUI itself (`div`, `px`, `Context`, `Render`, `SharedString`…), the kit's controls and
-//! the helpers, so one `use` line is all a view needs:
-//!
-//! ```ignore
-//! use crate::kit::prelude::*;
-//! use crate::{t, theme};
-//! ```
-//!
-//! The Arabic interface is mirrored, so a view never says "left" or
-//! "right". It says [`row_start`] (a row that reverses in right to left), [`Logical::align_start`],
-//! [`Logical::ps`] (padding at the start edge) and so on. Text that GPUI lays out is handled by the
-//! RTL-fixed GPUI itself; [`isolate`] wraps a string whose first letter is right to left so DirectWrite
-//! orders it as its own right-to-left paragraph (file names mixed into English sentences).
-//!
-//! [`space`] turns `n` into `n` × 0.25 rem, Tailwind's unit (`space(3.)` is `gap-3`).
-//! [`icon`] is a Lucide icon at the text size; icons that point (back, forward) mirror with [`back_icon`]
-//! and [`forward_icon`].
+//! The Arabic interface is mirrored, so a view never says "left" or "right". It says [`row_start`],
+//! [`Logical::align_start`], [`Logical::ps`] and so on. [`isolate`] wraps a string whose first letter is right to
+//! left so DirectWrite orders it as its own paragraph. [`space`] turns `n` into `n` × 0.25 rem, Tailwind's unit.
+//! [`icon`] is a Lucide icon at the text size; icons that point mirror with [`back_icon`] and [`forward_icon`].
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;

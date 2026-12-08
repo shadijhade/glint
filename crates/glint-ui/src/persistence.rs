@@ -1,20 +1,12 @@
-//! Loading and saving Glint's settings and session, and the settings file of Settings → About (Export and Import).
+//! Loading and saving Glint's settings and session, and the settings file of Settings → About.
 //!
-//! The state is JSON (`glint_model::store::persisted_json`), kept in one file: `<app data dir>/state.json`. Rules:
+//! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved
+//! state is renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a
+//! worker thread ([`Saver`]). A secondary window (`platform::secondary`) never writes the file and follows the
+//! main window's changes ([`follow_main`], [`apply_reloaded`]).
 //!
-//! - Loading happens once at start. A missing or unreadable file gives the defaults; a file that is not a
-//!   saved state is renamed aside (`state.corrupt-<time>.json`), never deleted, and the defaults are used.
-//! - Saving is debounced (about 500 ms after the last change), atomic (a temp file in the same folder,
-//!   renamed over the old one) and done by a worker thread, never the UI thread. The app quitting flushes.
-//!
-//! A secondary window (a second Glint.exe process, `platform::secondary`) keeps nothing of its own: it loads the
-//! file without moving a bad one aside, never writes it (no [`Saver`]), starts without last time's session or last
-//! folder, and follows the main window's changes: [`follow_main`] watches `state.json` and [`apply_reloaded`] takes a
-//! new copy of it.
-//!
-//! The live settings are held by [`crate::state`]; the rest of the saved state (pinned folders, history, the
-//! session...) lives here, in [`Persistence`]. [`init`] loads and hands the settings to `state`, whose
-//! `update` calls [`sync`] after every change, so changed settings are saved soon.
+//! The live settings are held by [`crate::state`], whose `update` calls [`sync`]. The rest of the saved state lives
+//! in [`Persistence`].
 
 use glint_model::store::AppState;
 use gpui_kit::{App, Global};

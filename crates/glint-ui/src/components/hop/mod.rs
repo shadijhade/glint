@@ -1,26 +1,13 @@
-//! Hop mode (Alt+J): keyboard-first jumping. One chord puts a small badge of one or two letters on everything in sight
-//! that can be jumped to (the rows and tiles of both panes, the places in the rail, the tabs, the breadcrumbs of the
-//! address); typing a badge's letters does what a click on it does, so a person who lives on the keyboard can cross
-//! from one pane to the other, or to a place or a tab, without the mouse and without arrowing through a folder.
+//! Hop mode (Alt+J): keyboard-first jumping. One chord puts a badge of one or two letters on everything in sight
+//! that can be jumped to (rows and tiles of both panes, the places in the rail, the tabs, the address's breadcrumbs);
+//! typing a badge's letters does what a click on it does.
 //!
-//! - A registry ([`mark`]) that the views fill while they are drawn: one call per hit target, which does nothing at
-//!   all (an atomic read) unless hop mode is on, so the lists and grids pay nothing the rest of the time. A mark says
-//!   what the target is called and what a click on it does (a closure the view builds, so the view's own click
-//!   handler stays the one place that knows); the registry records where the target was drawn.
-//! - Turning the mode on makes the window draw once with the registry open, and the frame after that the targets are
-//!   frozen, given their hints ([`hints`]) in an order that doesn't depend on layout details, and the overlay shows
-//!   them. From then on nothing under the overlay can move (it covers the window and takes the pointer), so the
-//!   hints stay put until the mode ends.
-//! - [`HopOverlay`] is the one layer drawn above the workspace. It holds the keyboard while the mode is on, and
-//!   hands it back to where it was before the target's action runs, so an action that moves focus has the last word.
-//!
-//! Letters narrow the badges (the ones that no longer match fade, the letters typed show dimmed on those
-//! that do); a complete hint acts. Backspace takes a letter back. Escape, a click, Alt+J again, or any other key
-//! cancels.
-//!
-//! The targets that are few and structural come first and get the shortest hints (tabs, then
-//! breadcrumbs, then places), then the rows and tiles pane by pane (the pane at the start edge first), each in
-//! reading order, so `a` is the first tab or the first breadcrumb and a file's hint is two letters in a busy window.
+//! - Views fill a registry ([`mark`]) while they are drawn, one call per target. It does nothing (an atomic read)
+//!   unless hop mode is on. A mark says what the target is called and what a click on it does.
+//! - Turning the mode on draws once with the registry open, then freezes the targets and gives them hints
+//!   ([`hints`]); tabs, breadcrumbs and places come first and get the shortest.
+//! - [`HopOverlay`] holds the keyboard while the mode is on and hands it back before the target's action runs.
+//!   Escape, a click, Alt+J again or any other key cancels.
 
 mod hints;
 #[cfg(test)]

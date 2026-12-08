@@ -1,20 +1,12 @@
 //! The copy queue: jobs, progress, pause, cancel, questions.
 //!
-//! - [`CopyQueue`] holds the jobs and whether the panel is open.
-//! - It hears core's "copy-queue" event through [`core_bridge::subscribe`], in [`CopyQueue::new`].
-//! - The explorer adds the jobs, and hears by itself when one ends (`explorer/queue.rs`).
-//! - The panel's buttons (pause, resume, cancel, answer, clear) go through [`Service`].
-//! - `impl Render for CopyQueue` draws the panel and its closed pill.
-//! - [`CopyQueue`] sets the taskbar's progress when the running jobs change.
+//! [`CopyQueue`] holds the jobs and whether the panel is open. It hears core's "copy-queue" event through
+//! [`core_bridge::subscribe`], and the panel's buttons go through [`Service`]. It sets the taskbar's progress when
+//! the running jobs change.
 //!
-//! Over the bottom end corner of the window, above the status bar. The view is that overlay itself
-//! (an absolutely placed strip along the bottom, with the panel or the pill at its end), so the workspace adds the
-//! entity as the *last child of its relative root*. It draws nothing at all while there are no jobs, and only the pill
-//! while it is hidden and jobs run.
-//!
-//! The jobs are core's word, kept as it sent them; the person's choices that are only the view's
-//! (panel open, "for the rest too" ticks, which error lists are open) live here. Core tells the jobs at most
-//! every 150 ms; each event replaces the list, and GPUI draws once a frame however many events came.
+//! The view is an overlay over the bottom end corner above the status bar, so the workspace adds it as the last
+//! child of its relative root. It draws nothing while there are no jobs, and only the pill while hidden and jobs run.
+//! Core tells the jobs at most every 150 ms; each event replaces the list.
 
 mod job;
 #[cfg(test)]

@@ -5,7 +5,6 @@
 //! - pressed and let go without moving, on a folder or an archive it opens it in a new tab, as before;
 //!   anywhere else the scrolling stays on, steered by the pointer alone, until the next click, Esc, a turn of the
 //!   wheel or another window coming to the front. The click that ends it goes no further.
-//! - A mark shows where the button went down, and the pointer wears the up-and-down arrows while it lasts.
 //!
 //! A view keeps an `Option<Autoscroll>` ([`Autoscrolls`]), starts it from its middle-button press ([`press`]) and
 //! draws [`layer`] while it is on.
