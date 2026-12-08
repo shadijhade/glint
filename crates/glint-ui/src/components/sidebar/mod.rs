@@ -143,6 +143,9 @@ struct Seen {
     labels: Vec<MarkLabel>,
 }
 
+/// The path of the folder shown and the entries in it.
+type ShownListing = (String, Arc<[FileEntry]>);
+
 /// The active tab's listing, when it is a folder the tree can hold (not in an archive).
 fn tree_listing(explorer: &Explorer) -> Option<&crate::explorer::Listed> {
     explorer
@@ -342,12 +345,7 @@ impl Sidebar {
     }
 
     /// What the folder shown holds keeps its place in the tree up to date.
-    fn tell_tree_the_listing(
-        &mut self,
-        folder_tree: bool,
-        show_hidden: bool,
-        listing: Option<&(String, Arc<[FileEntry]>)>,
-    ) {
+    fn tell_tree_the_listing(&mut self, folder_tree: bool, show_hidden: bool, listing: Option<&ShownListing>) {
         if folder_tree {
             if let Some((listed, entries)) = listing {
                 let new = self.last_listing.as_ref().is_none_or(|seen| {
@@ -363,10 +361,9 @@ impl Sidebar {
         }
     }
 
-    /// Something the list is made from may have changed: does what follows from it once (opens the tree down to
-    /// the folder shown, tells the tree what a listing holds, asks for cloud space and counts), then rebuilds
-    /// the rows and replaces the part of the list that differs.
-    fn refresh(&mut self, cx: &mut Context<Self>) {
+    /// What the rows are built from now, and the folder shown's listing (which the tree is told about, and `Seen`
+    /// holds only weakly).
+    fn gather(&self, cx: &App) -> (Seen, Option<ShownListing>) {
         let (path, known, drives, listing) = {
             let e = self.explorer.read(cx);
             let listing = tree_listing(e).map(|l| (l.path.clone(), l.entries.clone()));
@@ -377,17 +374,19 @@ impl Sidebar {
                 listing,
             )
         };
-        let (folder_tree, tree_follows, show_hidden, tiles, folded) = {
+        let (switches, tiles, folded, labels) = {
             let s = state::settings(cx);
             (
-                s.sidebar.folder_tree,
-                s.sidebar.tree_follows,
-                s.show_hidden,
+                Switches {
+                    folder_tree: s.sidebar.folder_tree,
+                    tree_follows: s.sidebar.tree_follows,
+                    show_hidden: s.show_hidden,
+                },
                 s.sidebar.sidebar_tiles,
                 s.sidebar_folded.clone(),
+                s.labels.clone(),
             )
         };
-        let labels = state::settings(cx).labels.clone();
         let (pinned, pin_names, saved, remotes) = persistence::app(cx)
             .map(|a| {
                 (
@@ -398,7 +397,32 @@ impl Sidebar {
                 )
             })
             .unwrap_or_default();
+        let seen = Seen {
+            known,
+            drives,
+            listing: listing.as_ref().map(|(_, entries)| Arc::downgrade(entries)),
+            path,
+            switches,
+            tiles,
+            folded,
+            pinned,
+            pin_names,
+            saved,
+            remotes,
+            labels,
+        };
+        (seen, listing)
+    }
 
+    /// Does once what a change since the last refresh calls for: reads the open folders again when hidden ones
+    /// were shown or hidden, opens the tree down to the folder shown, tells it what a listing holds, and counts
+    /// the saved searches again.
+    fn follow_changes(&mut self, now: &Seen, listing: Option<&ShownListing>, cx: &mut Context<Self>) {
+        let Switches {
+            folder_tree,
+            tree_follows,
+            show_hidden,
+        } = now.switches;
         // Hidden folders shown or hidden: what is open is read again.
         if show_hidden != self.last_hidden {
             self.last_hidden = show_hidden;
@@ -409,45 +433,52 @@ impl Sidebar {
 
         // The tree opens down to the folder shown, when asked; only when the folder shown (or the settings)
         // change: places coming and going don't open it again.
-        let reveal = (folder_tree, tree_follows, path.clone());
+        let reveal = (folder_tree, tree_follows, now.path.clone());
         if self.last_reveal.as_ref() != Some(&reveal) {
             self.last_reveal = Some(reveal);
             self.scroll_to_current = false;
             if folder_tree && tree_follows {
-                let roots: Vec<String> = known
+                let roots: Vec<String> = now
+                    .known
                     .iter()
                     .map(|k| k.path.clone())
-                    .chain(pinned.iter().cloned())
-                    .chain(drives.iter().map(|d| d.path.clone()))
+                    .chain(now.pinned.iter().cloned())
+                    .chain(now.drives.iter().map(|d| d.path.clone()))
                     .collect();
-                self.reveal_in_tree(&path, &roots, cx);
+                self.reveal_in_tree(&now.path, &roots, cx);
             }
         }
 
-        self.tell_tree_the_listing(folder_tree, show_hidden, listing.as_ref());
+        self.tell_tree_the_listing(folder_tree, show_hidden, listing);
 
         // Saved searches' counts: when the searches or the drives change.
-        let drives_changed = self.last_drives.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &drives));
-        if saved != self.last_saved || drives_changed {
-            self.last_saved.clone_from(&saved);
-            self.last_drives = Some(drives.clone());
+        let drives_changed = self.last_drives.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &now.drives));
+        if now.saved != self.last_saved || drives_changed {
+            self.last_saved.clone_from(&now.saved);
+            self.last_drives = Some(now.drives.clone());
             self.recount(cx);
         }
+    }
 
-        let (shown, label_rows) = self.tag_and_label_rows(&labels, cx);
+    /// Something the list is made from may have changed: reads it, follows what changed
+    /// ([`Sidebar::follow_changes`]), then rebuilds the rows and replaces the part of the list that differs.
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        let (now, listing) = self.gather(cx);
+        self.follow_changes(&now, listing.as_ref(), cx);
+        let (shown, label_rows) = self.tag_and_label_rows(&now.labels, cx);
         let built = build_rows(&Inputs {
-            path: &path,
-            known: &known,
-            drives: &drives,
-            pinned: &pinned,
-            pin_names: &pin_names,
-            saved: &saved,
-            remotes: &remotes,
+            path: &now.path,
+            known: &now.known,
+            drives: &now.drives,
+            pinned: &now.pinned,
+            pin_names: &now.pin_names,
+            saved: &now.saved,
+            remotes: &now.remotes,
             labels: &label_rows,
             tags: &shown,
-            folder_tree,
-            tiles,
-            folded: &folded,
+            folder_tree: now.switches.folder_tree,
+            tiles: now.tiles,
+            folded: &now.folded,
             tree: &self.tree,
             counts: &self.counts,
         });
@@ -456,24 +487,7 @@ impl Sidebar {
         {
             self.built += 1;
         }
-        self.seen = Some(Seen {
-            known,
-            drives,
-            listing: listing.as_ref().map(|(_, entries)| Arc::downgrade(entries)),
-            path,
-            switches: Switches {
-                folder_tree,
-                tree_follows,
-                show_hidden,
-            },
-            tiles,
-            folded,
-            pinned,
-            pin_names,
-            saved,
-            remotes,
-            labels,
-        });
+        self.seen = Some(now);
     }
 
     /// [`Sidebar::refresh`], unless everything the rows are built from is as the last refresh saw it.
@@ -632,10 +646,10 @@ fn row_name(row: &Row) -> String {
     }
 }
 
-impl Render for Sidebar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _span = crate::perf::span("sidebar");
-        let t = theme::tokens(cx).clone();
+impl Sidebar {
+    /// What a frame needs before it draws: where the keyboard starts, the rows measured at the text size, the
+    /// folder's tone, and whether there are more rows below and room for how much is free on a drive.
+    fn prepare_frame(&mut self, window: &Window, cx: &App) {
         // Tabbing in puts the keyboard on the folder shown, else the first place. (Checked here rather than in a
         // focus listener, which GPUI only calls while the window is active.)
         if self.cursor.is_none() && self.focus.is_focused(window) {
@@ -664,47 +678,57 @@ impl Render for Sidebar {
             });
             Some(theme::kind_tone(kind_of(entry), cx))
         };
-        // More rows below the last in view: a delicate hairline over translucent Mica/aurora, or a soft gradient
-        // fade on opaque chrome.
         self.frame.fade_below = self.more_below();
         // Before the first layout the list has no width: a drive's line starts with its free space said.
         let wide = self.list.viewport_bounds().size.width;
         self.frame.roomy = wide <= px(0.) || wide >= rem * FREE_SHOWN_FROM;
-        let fade = self.frame.fade_below.then(|| {
-            if theme::backdrop_on(cx) {
-                div()
-                    .id("places-fade")
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .h(px(1.))
-                    .bg(t.stroke)
-                    .into_any_element()
+    }
+
+    /// The edge over the last visible row while more rows are below: a delicate hairline over translucent
+    /// Mica/aurora, or a soft gradient fade on opaque chrome.
+    fn fade_below(t: &Tokens, cx: &App) -> AnyElement {
+        if theme::backdrop_on(cx) {
+            div()
+                .id("places-fade")
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .h(px(1.))
+                .bg(t.stroke)
+                .into_any_element()
+        } else {
+            let layer = div()
+                .id("places-fade")
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .h(space(8.))
+                .bg(gpui_kit::linear_gradient(
+                    180.,
+                    gpui_kit::linear_color_stop(t.chrome.opacity(0.), 0.),
+                    gpui_kit::linear_color_stop(t.chrome, 1.),
+                ));
+            if cx.reduce_motion() {
+                layer.into_any_element()
             } else {
-                let layer = div()
-                    .id("places-fade")
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .h(space(8.))
-                    .bg(gpui_kit::linear_gradient(
-                        180.,
-                        gpui_kit::linear_color_stop(t.chrome.opacity(0.), 0.),
-                        gpui_kit::linear_color_stop(t.chrome, 1.),
-                    ));
-                if cx.reduce_motion() {
-                    layer.into_any_element()
-                } else {
-                    layer
-                        .with_animation("places-fade-in", Animation::new(theme::motion::FAST), |layer, delta| {
-                            layer.opacity(delta)
-                        })
-                        .into_any_element()
-                }
+                layer
+                    .with_animation("places-fade-in", Animation::new(theme::motion::FAST), |layer, delta| {
+                        layer.opacity(delta)
+                    })
+                    .into_any_element()
             }
-        });
+        }
+    }
+}
+
+impl Render for Sidebar {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _span = crate::perf::span("sidebar");
+        let t = theme::tokens(cx).clone();
+        self.prepare_frame(window, cx);
+        let fade = self.frame.fade_below.then(|| Self::fade_below(&t, cx));
         div()
             .id("places")
             .role(Role::Navigation)
