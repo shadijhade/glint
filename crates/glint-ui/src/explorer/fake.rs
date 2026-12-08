@@ -14,7 +14,6 @@ use super::nav::same_item;
 use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
-use crate::core_bridge::CallError;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
 use glint_model::cut::Cut;
@@ -229,8 +228,10 @@ struct ArchiveFake {
     mounts_by_default: bool,
     version_copies: Vec<PathBuf>,
     opened: Vec<(PathBuf, OpenHow)>,
-    /// The next archive call fails with this.
-    fail: Option<CallError>,
+    /// The next archive call fails saying this.
+    fail: Option<String>,
+    /// The next staging, compressing or extracting is stopped.
+    stop: bool,
     /// The next open fails with this.
     fail_open: Option<String>,
     /// Items that can't be extracted (lower-case path to reason).
@@ -655,10 +656,14 @@ impl FakeDisk {
         self.state.borrow_mut().arch.progress = steps.to_vec();
     }
 
-    /// The next archive call (staging, compressing, extracting, mounting, a version's copy) fails with this.
-    /// Mounting and a version's copy can't be stopped.
-    pub fn fail_archive_next(&self, error: CallError) {
-        self.state.borrow_mut().arch.fail = Some(error);
+    /// The next archive call (staging, compressing, extracting, mounting, a version's copy) fails saying `message`.
+    pub fn fail_archive_next(&self, message: &str) {
+        self.state.borrow_mut().arch.fail = Some(message.to_string());
+    }
+
+    /// The next staging, compressing or extracting is stopped, as Stop or newer work stops it.
+    pub fn stop_archive_next(&self) {
+        self.state.borrow_mut().arch.stop = true;
     }
 
     /// The next opening of a file fails with this.
@@ -1169,8 +1174,8 @@ async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), Archiv
         state.arch.stopped.remove(at);
         return Err(ArchiveError::Cancelled);
     }
-    if let Some(error) = state.arch.fail.take() {
-        return Err(archive_error(error));
+    if let Some(error) = archive_refusal(&mut state.arch) {
+        return Err(error);
     }
     Ok(())
 }
@@ -1216,12 +1221,12 @@ fn archive_failure(message: String) -> ArchiveError {
     ArchiveError::Archive(glint_core::archive::Error::Fsx(core_error(message)))
 }
 
-/// What an archive call that a test stopped or failed comes back with.
-fn archive_error(error: CallError) -> ArchiveError {
-    match error {
-        CallError::Cancelled => ArchiveError::Cancelled,
-        CallError::Failed(message) => archive_failure(message),
+/// Takes the stop or the failure a test asked for the next archive work.
+fn archive_refusal(arch: &mut ArchiveFake) -> Option<ArchiveError> {
+    if std::mem::take(&mut arch.stop) {
+        return Some(ArchiveError::Cancelled);
     }
+    arch.fail.take().map(archive_failure)
 }
 
 /// A measuring failure that says `message`.
@@ -1229,14 +1234,6 @@ fn sizes_failure(message: String) -> SizesError {
     SizesError::Sizes(glint_core::sizes::Error::Archive(glint_core::archive::Failure::Io(
         message,
     )))
-}
-
-/// The words of a failure a test asked for, for a call that can't be stopped.
-fn failure_words(error: CallError) -> String {
-    match error {
-        CallError::Failed(message) => message,
-        CallError::Cancelled => panic!("only archive work can be stopped"),
-    }
 }
 
 /// Waits while the gate is held; true when the lane was asked to stop meanwhile (the ask is used up).
@@ -1693,8 +1690,8 @@ impl Source for FakeDisk {
         let path = path.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(error) = state.arch.fail.take() {
-                return Err(archive_error(error));
+            if let Some(error) = archive_refusal(&mut state.arch) {
+                return Err(error);
             }
             let entry = entry_of(&state, &path).ok_or(glint_core::archive::Error::NotInArchive)?;
             state.arch.extracted_files.push(path);
@@ -1711,8 +1708,8 @@ impl Source for FakeDisk {
         let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(error) = state.arch.fail.take() {
-                return Err(MountError::Shell(core_error(failure_words(error))));
+            if let Some(message) = state.arch.fail.take() {
+                return Err(MountError::Shell(core_error(message)));
             }
             state.arch.mounted.push(path);
             let drive = state.arch.mount_drive.clone();
@@ -1740,8 +1737,8 @@ impl Source for FakeDisk {
         let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(error) = state.arch.fail.take() {
-                return Err(VersionError::Version(core_error(failure_words(error))));
+            if let Some(message) = state.arch.fail.take() {
+                return Err(VersionError::Version(core_error(message)));
             }
             let copy = Path::new(VERSION_ROOT).join(path.file_name().unwrap_or_default());
             state.arch.version_copies.push(path);

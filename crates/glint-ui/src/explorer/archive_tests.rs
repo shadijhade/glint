@@ -5,7 +5,6 @@
 use super::errors::ArchiveError;
 use super::fake::*;
 use super::*;
-use crate::core_bridge::CallError;
 use crate::testing;
 use glint_model::entries::{RawEntry, attr, with_details};
 use gpui_kit::{Entity, TestAppContext};
@@ -360,8 +359,7 @@ fn a_failed_compression_is_told_with_its_reason_and_a_stopped_one_is_silent(cx: 
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.disk
-        .fail_archive_next(CallError::Failed("There is not enough space on the disk".into()));
+    h.disk.fail_archive_next("There is not enough space on the disk");
     h.task(cx, |e, cx| {
         e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx)
     });
@@ -373,7 +371,7 @@ fn a_failed_compression_is_told_with_its_reason_and_a_stopped_one_is_silent(cx: 
     assert!(h.next_undo(cx).is_none(), "nothing was made, nothing to undo");
 
     let before = h.said().len();
-    h.disk.fail_archive_next(CallError::Cancelled);
+    h.disk.stop_archive_next();
     h.task(cx, |e, cx| {
         e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx)
     });
@@ -512,8 +510,7 @@ fn a_failed_extraction_is_told_and_leaves_nothing_to_undo(cx: &mut TestAppContex
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.disk
-        .fail_archive_next(CallError::Failed("The archive is damaged".into()));
+    h.disk.fail_archive_next("The archive is damaged");
     h.task(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
     assert!(h.said().contains(&ArchiveNotice::Failed {
         what: ArchiveFailure::Extract(Subject::One("أرشيف.zip".into())),
@@ -592,8 +589,7 @@ fn copying_out_of_an_archive_that_cannot_be_extracted_copies_nothing_and_says_wh
     h.two_panes(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     let path = format!("{ARCHIVE_DIR}\\inner.txt");
-    h.disk
-        .fail_archive_next(CallError::Failed("The password doesn't open it.".into()));
+    h.disk.fail_archive_next("The password doesn't open it.");
     h.task(cx, |_, cx| {
         Explorer::run_archive_job(
             ArchiveJob::CopyTo {
@@ -748,7 +744,7 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
-    h.disk.fail_archive_next(CallError::Failed("Not enough memory".into()));
+    h.disk.fail_archive_next("Not enough memory");
     let result = h.task(cx, |e, cx| {
         e.drag_from_archive(vec![format!("{ARCHIVE_DIR}\\inner.txt")], cx)
     });
@@ -772,7 +768,7 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
 
     // Stopped: no word of it.
     let before = h.said().len();
-    h.disk.fail_archive_next(CallError::Cancelled);
+    h.disk.stop_archive_next();
     let result = h.task(cx, |e, cx| {
         e.drag_from_archive(vec![format!("{ARCHIVE_DIR}\\inner.txt")], cx)
     });
@@ -843,8 +839,7 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     let _guard = testing::lock();
     let h = harness(cx);
     let entry = archived(&h, cx, "ملف.txt");
-    h.disk
-        .fail_archive_next(CallError::Failed("The password doesn't open it.".into()));
+    h.disk.fail_archive_next("The password doesn't open it.");
     h.task(cx, |_, cx| Explorer::open_archived(&entry, cx));
     assert_eq!(
         h.notices(),
@@ -866,7 +861,7 @@ fn stopping_the_read_of_an_archive_while_a_file_opens_says_nothing(cx: &mut Test
     let _guard = testing::lock();
     let h = harness(cx);
     let entry = archived(&h, cx, "ملف.txt");
-    h.disk.fail_archive_next(CallError::Cancelled);
+    h.disk.stop_archive_next();
     h.task(cx, |_, cx| Explorer::open_archived(&entry, cx));
     assert!(h.notices().is_empty(), "{:?}", h.notices());
     assert_eq!(h.disk.opened(), []);
@@ -903,8 +898,7 @@ fn mounting_with_no_new_drive_just_says_it_mounted_and_a_failure_says_why(cx: &m
     }));
     assert_eq!(h.read(cx, |e| e.current_path().to_string()), "C:\\a");
 
-    h.disk
-        .fail_archive_next(CallError::Failed("The image is corrupt".into()));
+    h.disk.fail_archive_next("The image is corrupt");
     h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), None, cx));
     assert!(h.said().contains(&ArchiveNotice::Failed {
         what: ArchiveFailure::Mount("disc.iso".into()),
@@ -964,8 +958,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
     );
     assert_eq!(h.notices(), []);
 
-    h.disk
-        .fail_archive_next(CallError::Failed("Couldn't copy it out".into()));
+    h.disk.fail_archive_next("Couldn't copy it out");
     h.task(cx, |_, cx| Explorer::open_version_file(Path::new(version), cx));
     assert_eq!(
         h.notices(),
