@@ -1,0 +1,172 @@
+//! Typed or pasted locations made absolute paths, with %VARS% and ~ expanded, and checked before a tab goes there.
+
+use super::Error;
+use super::win::stat;
+use crate::archive;
+use crate::host::async_runtime::spawn_blocking;
+use std::ffi::{OsStr, OsString};
+use std::io;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug)]
+pub struct Resolved {
+    pub path: String,
+    pub dir: bool,
+}
+
+/// Checks a typed or pasted location; a file resolves too, so the caller can open its folder. An
+/// archive is a folder, as are the folders in it.
+///
+/// # Errors
+///
+/// When `path` can't be resolved, doesn't exist ([`Error::NotFound`]), or is an archive that can't be opened.
+pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
+    spawn_blocking(move || {
+        if crate::recycle::is_place(path.trim()) {
+            return Ok(Resolved {
+                path: crate::recycle::PLACE.into(),
+                dir: true,
+            });
+        }
+        let path = normalize(&path)?;
+        // On a server Glint noted before that doesn't answer now: a folder at once, which says it's asleep and can wake
+        // it (remote/smb.rs), rather than Windows' half-minute wait to say the path isn't there.
+        if crate::remote::smb::asleep(&path).is_some() {
+            return Ok(Resolved { path, dir: true });
+        }
+        let archive_error = |error| match error {
+            archive::Failure::Cancelled => Error::Cancelled,
+            error => Error::Archive {
+                path: path.clone(),
+                error,
+            },
+        };
+        if let Some(found) = crate::archive::resolve(&path) {
+            return found.map_err(archive_error);
+        }
+        match std::fs::metadata(&path) {
+            Ok(meta) => Ok(Resolved {
+                dir: meta.is_dir(),
+                path,
+            }),
+            Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path)
+                .unwrap_or_else(|| Err(archive::Failure::Io(format!("Can't find “{path}”."))))
+                .map_err(archive_error),
+            Err(e) => match stat(Path::new(&path)) {
+                // Seen from its folder, but its own permissions keep this user out (C:\PerfLogs): it
+                // opens, and says so.
+                Some(entry) => Ok(Resolved { dir: entry.dir, path }),
+                // Its folder can't be looked into either: opened as a folder, which says why.
+                None if e.kind() == io::ErrorKind::PermissionDenied => Ok(Resolved { dir: true, path }),
+                None => Err(Error::NotFound(path)),
+            },
+        }
+    })
+    .await?
+}
+
+/// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,
+/// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots.
+///
+/// # Errors
+///
+/// When `input` is empty ([`Error::NoFolder`]) or its absolute path can't be made.
+pub fn normalize(input: &str) -> Result<String, Error> {
+    let trimmed = input.trim().trim_matches('"').trim();
+    if trimmed.is_empty() {
+        return Err(Error::NoFolder);
+    }
+    let mut text = expand_vars(trimmed);
+    if let Some(below) = text.strip_prefix('~')
+        && (below.is_empty() || below.starts_with(['/', '\\']))
+        && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+    {
+        text = format!("{}{below}", home.to_string_lossy());
+    }
+    text = text.replace('/', "\\");
+    // "C:" alone means "the current folder on C:", but people mean the drive.
+    if text.len() == 2 && text.ends_with(':') {
+        text.push('\\');
+    }
+    Ok(glint_model::paths::into_text(normalize_path(Path::new(&text))?))
+}
+
+/// A path made absolute, with no trailing separator except on a drive root and the drive's letter in upper case. Every
+/// unit of its names is kept, so it serves a path from the disk (a link's target) as well as one someone typed.
+///
+/// # Errors
+///
+/// When its absolute path can't be made.
+pub(super) fn normalize_path(path: &Path) -> io::Result<PathBuf> {
+    // A shadow copy's top (versions.rs) is a root like "C:\\", its closing backslash kept.
+    if let Some(text) = path.to_str()
+        && crate::versions::is_shadow_root(text)
+    {
+        return Ok(format!("{}\\", text.trim_end_matches('\\')).into());
+    }
+    let (backslash, slash, colon) = (u16::from(b'\\'), u16::from(b'/'), u16::from(b':'));
+    let mut units: Vec<u16> = std::path::absolute(path)?.as_os_str().encode_wide().collect();
+    let drive_root = |units: &[u16]| units.len() == 3 && units.get(1) == Some(&colon);
+    while units.len() > 1 && units.last().is_some_and(|&unit| unit == backslash || unit == slash) && !drive_root(&units)
+    {
+        units.pop();
+    }
+    if units.get(1) == Some(&colon)
+        && let Some(letter) = units.first_mut()
+        && let Ok(byte) = u8::try_from(*letter)
+    {
+        *letter = u16::from(byte.to_ascii_uppercase());
+    }
+    Ok(OsString::from_wide(&units).into())
+}
+
+/// Expands Windows-style %NAME% variables; unknown names are left as typed.
+pub(crate) fn expand_vars(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('%')
+        && let Some((name, beyond)) = after.split_once('%')
+    {
+        out.push_str(before);
+        match std::env::var(name) {
+            Ok(value) if !name.is_empty() => {
+                out.push_str(&value);
+                rest = beyond;
+            }
+            _ => {
+                out.push('%');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// [`expand_vars`] for a path from the disk (a shortcut's target), with every unit of it kept.
+pub(crate) fn expand_vars_os(path: &OsStr) -> OsString {
+    /// `units` split at their first `%`, which neither part holds.
+    fn split(units: &[u16]) -> Option<(&[u16], &[u16])> {
+        let at = units.iter().position(|&unit| unit == u16::from(b'%'))?;
+        Some((units.get(..at)?, units.get(at + 1..)?))
+    }
+    let units: Vec<u16> = path.encode_wide().collect();
+    let mut out = Vec::with_capacity(units.len());
+    let mut rest = units.as_slice();
+    while let Some((before, after)) = split(rest)
+        && let Some((name, beyond)) = split(after)
+    {
+        out.extend_from_slice(before);
+        let name = String::from_utf16(name).ok().filter(|name| !name.is_empty());
+        if let Some(value) = name.and_then(std::env::var_os) {
+            out.extend(value.encode_wide());
+            rest = beyond;
+        } else {
+            out.push(u16::from(b'%'));
+            rest = after;
+        }
+    }
+    out.extend_from_slice(rest);
+    OsString::from_wide(&out)
+}
