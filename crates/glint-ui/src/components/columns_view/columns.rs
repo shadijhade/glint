@@ -14,100 +14,111 @@ impl ColumnsView {
         let t = theme::tokens(cx).clone();
         let side = self.side(which);
         let has_keyboard = side.focus.is_focused(window);
-        let art_px = (theme::rem_size(cx) * 1.125).round();
-        let rtl = i18n::is_rtl();
         range
             .filter_map(|index| {
                 let entry = side.entry(index)?;
-                let current = which == Which::Parent && same_item(&entry.path, Path::new(&self.tab_path));
                 let under_cursor = has_keyboard && side.cursor == index;
-                let lit = self.drop_over == Some(DropOver::Row(which, index));
-                let name = entry.name.clone();
-                let label = match which {
-                    Which::Parent => t!("{name}, in the folder above", name = name),
-                    Which::Next => t!("{name}, in the focused folder", name = name),
-                };
-                let tip = isolate(name.clone());
-                let id = match which {
-                    Which::Parent => ("columns-parent-row", index),
-                    Which::Next => ("columns-next-row", index),
-                };
-                let glyph = crate::art::kind(glint_model::file_types::kind_of(entry), art_px, cx);
-                let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
-                Some(
-                    row_start()
-                        .id(id)
-                        .role(Role::ListBoxOption)
-                        .aria_selected(current)
-                        .aria_label(label)
-                        .aria_description(SharedString::from(into_text(entry.path.clone())))
-                        .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
-                        .test_support()
-                        .h(space(7.))
-                        .w_full()
-                        .flex_none()
-                        .gap(space(2.))
-                        .px(space(2.))
-                        .rounded(theme::size::RADIUS_SM)
-                        .border_1()
-                        .border_color(if under_cursor {
-                            ring
-                        } else {
-                            gpui_kit::transparent_black()
-                        })
-                        .text_size(theme::size::SM)
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(accent))
-                        .when(current, |row| {
-                            row.bg(primary.opacity(0.15)).font_weight(FontWeight::MEDIUM)
-                        })
-                        .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
-                        .when(!entry.dir, |row| row.text_color(muted))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            let side = this.side_mut(which);
-                            side.cursor = index;
-                            side.focus.focus(window, cx);
-                            this.open_row(which, index, cx);
-                        }))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, event: &MouseDownEvent, _, _| {
-                                this.row_pressed(which, index, event.position);
-                            }),
-                        )
-                        .on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                                this.row_menu(which, index, event.position, window, cx);
-                            }),
-                        )
-                        .on_mouse_down(
-                            MouseButton::Middle,
-                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                                this.middle_down(which, Some(index), event.position, window, cx);
-                            }),
-                        )
-                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                            this.rest_on_row(which, index, *hovered, cx);
-                        }))
-                        .child(glyph)
-                        .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
-                        .when(entry.dir, |row| {
-                            row.child(
-                                icon(if rtl {
-                                    IconName::ChevronLeft
-                                } else {
-                                    IconName::ChevronRight
-                                })
-                                .size(rems(0.875))
-                                .opacity(0.5)
-                                .flex_none(),
-                            )
-                        })
-                        .into_any_element(),
-                )
+                Some(self.row(which, index, entry, under_cursor, &t, cx))
             })
             .collect()
+    }
+
+    /// One row of a side column: the item's picture and name, and what clicking, pressing and hovering it do.
+    fn row(
+        &self,
+        which: Which,
+        index: usize,
+        entry: &FileEntry,
+        under_cursor: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let art_px = (theme::rem_size(cx) * 1.125).round();
+        let rtl = i18n::is_rtl();
+        let current = which == Which::Parent && same_item(&entry.path, Path::new(&self.tab_path));
+        let lit = self.drop_over == Some(DropOver::Row(which, index));
+        let name = entry.name.clone();
+        let label = match which {
+            Which::Parent => t!("{name}, in the folder above", name = name),
+            Which::Next => t!("{name}, in the focused folder", name = name),
+        };
+        let tip = isolate(name.clone());
+        let id = match which {
+            Which::Parent => ("columns-parent-row", index),
+            Which::Next => ("columns-next-row", index),
+        };
+        let glyph = crate::art::kind(glint_model::file_types::kind_of(entry), art_px, cx);
+        let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
+        row_start()
+            .id(id)
+            .role(Role::ListBoxOption)
+            .aria_selected(current)
+            .aria_label(label)
+            .aria_description(SharedString::from(into_text(entry.path.clone())))
+            .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
+            .test_support()
+            .h(space(7.))
+            .w_full()
+            .flex_none()
+            .gap(space(2.))
+            .px(space(2.))
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(if under_cursor {
+                ring
+            } else {
+                gpui_kit::transparent_black()
+            })
+            .text_size(theme::size::SM)
+            .cursor_pointer()
+            .hover(move |style| style.bg(accent))
+            .when(current, |row| {
+                row.bg(primary.opacity(0.15)).font_weight(FontWeight::MEDIUM)
+            })
+            .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
+            .when(!entry.dir, |row| row.text_color(muted))
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                let side = this.side_mut(which);
+                side.cursor = index;
+                side.focus.focus(window, cx);
+                this.open_row(which, index, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, _, _| {
+                    this.row_pressed(which, index, event.position);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.row_menu(which, index, event.position, window, cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.middle_down(which, Some(index), event.position, window, cx);
+                }),
+            )
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                this.rest_on_row(which, index, *hovered, cx);
+            }))
+            .child(glyph)
+            .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
+            .when(entry.dir, |row| {
+                row.child(
+                    icon(if rtl {
+                        IconName::ChevronLeft
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size(rems(0.875))
+                    .opacity(0.5)
+                    .flex_none(),
+                )
+            })
+            .into_any_element()
     }
 
     /// A side column's list: virtualized, with its scrollbar, and the cursor keys.
