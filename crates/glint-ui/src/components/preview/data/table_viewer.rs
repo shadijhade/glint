@@ -5,7 +5,7 @@ use super::*;
 /// What the table shows.
 pub(super) enum TableLoad {
     Waiting,
-    Failed(SharedString),
+    Failed(TableError),
     Ready {
         table: Arc<TablePreview>,
         grid: Entity<TableState<Grid>>,
@@ -71,13 +71,13 @@ impl TableViewer {
         self.started = Instant::now();
         let read = (self.source.table)(self.path.clone());
         self.task.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = on_core::try_run(read).await;
             this.update_in(cx, |this, window, cx| {
                 if this.generation != generation {
                     return;
                 }
                 this.load = match result {
-                    Err(reason) => TableLoad::Failed(reason.into()),
+                    Err(error) => TableLoad::Failed(error),
                     Ok(table) => {
                         let table = Arc::new(table);
                         let rem = theme::rem_size(cx);
@@ -258,7 +258,7 @@ impl Render for TableViewer {
             TableLoad::Waiting => {
                 return root.child(waiting(self.started, Some(t!("Reading the table…")), cx));
             }
-            TableLoad::Failed(reason) => return root.child(big_icon(&self.path, Some(reason.clone()), cx)),
+            TableLoad::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
             TableLoad::Ready { table, grid } => (table.clone(), grid.clone()),
         };
         let shown = grid.read(cx).delegate().order.len();

@@ -33,11 +33,11 @@ fn sample() -> Vec<JsonValue> {
 /// The paths and filters a fake source was asked for, in order.
 type AskedLog = Arc<Mutex<Vec<(String, String)>>>;
 
-/// A source answering queries with `values`, remembering the filters it was asked for and how often it was
-/// stopped.
+/// A source answering queries with `values` (a failure made afresh for each query, and for each table read),
+/// remembering the filters it was asked for and how often it was stopped.
 fn fake(
-    answer: Result<Vec<JsonValue>, CallError>,
-    table: Result<TablePreview, String>,
+    answer: Result<Vec<JsonValue>, fn() -> QueryError>,
+    table: Result<TablePreview, fn() -> glint_core::data_lens::Error>,
 ) -> (DataSource, AskedLog, Arc<AtomicUsize>) {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let stopped = Arc::new(AtomicUsize::new(0));
@@ -47,19 +47,25 @@ fn fake(
             if let Ok(mut log) = log.lock() {
                 log.push((path, filter));
             }
-            let answer = answer.clone().map(|values| JqAnswer {
-                values,
-                truncated: false,
-                error: None,
-                elapsed: 1.25,
-            });
+            let answer = match &answer {
+                Ok(values) => Ok(JqAnswer {
+                    values: values.clone(),
+                    truncated: false,
+                    error: None,
+                    elapsed: 1.25,
+                }),
+                Err(failure) => Err(failure()),
+            };
             Box::pin(async move { answer })
         }),
         stop: Arc::new(move || {
             stops.fetch_add(1, Ordering::SeqCst);
         }),
         table: Arc::new(move |_| {
-            let table = table.clone();
+            let table = match &table {
+                Ok(table) => Ok(table.clone()),
+                Err(failure) => Err(failure()),
+            };
             Box::pin(async move { table })
         }),
         copy: Arc::new(|path| {
@@ -75,8 +81,8 @@ fn fake(
 /// # Errors
 ///
 /// Always: the file isn't a table.
-fn no_table() -> Result<TablePreview, String> {
-    Err("not a table".to_string())
+fn no_table() -> Result<TablePreview, fn() -> glint_core::data_lens::Error> {
+    Err(|| glint_core::data_lens::Error::NoObjects)
 }
 
 fn table_of(columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
@@ -185,10 +191,15 @@ fn an_answers_values_keep_their_numbers_as_written() {
     assert_eq!(with_error.error.as_deref(), Some("cannot index"));
     assert_eq!(with_error.values.len(), 1);
     assert_eq!(
-        parse_answer(queried(false, Some(""), 1.0, b"[]")).map(|a| a.error),
-        Ok(None)
+        parse_answer(queried(false, Some(""), 1.0, b"[]"))
+            .expect("an answer")
+            .error,
+        None
     );
-    assert!(parse_answer(queried(false, None, 1.0, b"not json")).is_err());
+    assert!(matches!(
+        parse_answer(queried(false, None, 1.0, b"not json")),
+        Err(AnswerError::NotJson(_))
+    ));
 }
 
 #[test]
@@ -435,9 +446,12 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
 
     // A file that can't be read: the reason, and no tree.
     let (source, _, _) = fake(
-        Err(CallError::Failed(
-            "This file can't be read as JSON: expected value at line 1 column 2".into(),
-        )),
+        Err(|| {
+            QueryError::Jq(glint_core::jq::Error::Unreadable {
+                format: "JSON".into(),
+                error: "expected value at line 1 column 2".into(),
+            })
+        }),
         no_table(),
     );
     let (view, mut visual) = open_tree(cx, "C:\\data\\bad.json", DataFormat::Json, source);
@@ -449,12 +463,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
     // A file too big for the tree, said the way glint-core says it.
-    let (source, _, _) = fake(
-        Err(CallError::Failed(
-            "This file is over 64 MB, too big for the tree.".into(),
-        )),
-        no_table(),
-    );
+    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::TooBig)), no_table());
     let (view, mut visual) = open_tree(cx, "C:\\data\\huge.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "This file is over 64 MB, too big for the tree."));
@@ -486,7 +495,7 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
     view.update(&mut visual, |v, _| v.stop());
     assert_eq!(stopped.load(Ordering::SeqCst), 1);
     // A stopped query says so.
-    let (source, _, _) = fake(Err(CallError::Cancelled), no_table());
+    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::Stopped)), no_table());
     let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "Stopped."));
@@ -497,7 +506,12 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
     let _guard = testing::lock();
     testing::set_rtl(false);
     cx.update(testing::init);
-    let (mut source, asked, _) = fake(Err(CallError::Failed("jaq isn't installed".into())), no_table());
+    let missing = || {
+        QueryError::Jq(glint_core::jq::Error::Jaq(glint_core::tools::Error::NotInstalled(
+            "jaq",
+        )))
+    };
+    let (mut source, asked, _) = fake(Err(missing), no_table());
     let (backend, made) = (Arc::new(Fake::new()), Arc::new(AtomicUsize::new(0)));
     let (tools, count) = (backend.clone(), made.clone());
     source.tools = Arc::new(move |cx| {

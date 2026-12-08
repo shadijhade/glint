@@ -27,16 +27,17 @@
 mod table_viewer;
 
 use super::hex::{CopySource, core_hex_source};
+use super::on_core::{self, TaskError};
 use super::table::{Grid, filter_rows, page_rows};
 use super::text::{
     TextPreview, big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting,
 };
 use crate::components::settings::tools::{Tools, needed};
-use crate::core_bridge::{self, CallError};
 use crate::dialogs::action_run::tools_model;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
+use glint_core::cancel::Cancellable;
 use glint_core::data_lens::TablePreview;
 use glint_model::cut::Cut;
 use glint_model::file_types::{DataFormat, data_format};
@@ -78,14 +79,59 @@ pub struct JqAnswer {
 
 /// A query: the path, the file's format and the jq filter (`.` for the file as it is).
 pub type QuerySource = Arc<
-    dyn Fn(String, DataFormat, String) -> Pin<Box<dyn Future<Output = Result<JqAnswer, CallError>> + Send>>
+    dyn Fn(String, DataFormat, String) -> Pin<Box<dyn Future<Output = Result<JqAnswer, QueryError>> + Send>>
         + Send
         + Sync,
 >;
 
 /// A delimited file's first rows.
-pub type TableSource =
-    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, String>> + Send>> + Send + Sync>;
+pub type TableSource = Arc<
+    dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, glint_core::data_lens::Error>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// Why jq's values couldn't be read as the tree shows them.
+#[derive(Debug, thiserror::Error)]
+pub enum AnswerError {
+    /// The worker's values aren't UTF-8.
+    #[error(transparent)]
+    NotUtf8(#[from] std::str::Utf8Error),
+    /// The worker's values aren't JSON.
+    #[error(transparent)]
+    NotJson(#[from] glint_model::json_tree::ParseError),
+}
+
+/// Why a jq query gave no values.
+#[derive(Debug, thiserror::Error)]
+pub enum QueryError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    /// A file in an archive couldn't be copied out to be read.
+    #[error(transparent)]
+    Copy(#[from] glint_core::archive::Error),
+    /// glint-core's jq worker failed, or was stopped.
+    #[error(transparent)]
+    Jq(#[from] glint_core::jq::Error),
+    #[error(transparent)]
+    Answer(#[from] AnswerError),
+}
+
+impl QueryError {
+    /// Whether the query was stopped (Stop, or a newer query), which the tree says in its own words.
+    fn stopped(&self) -> bool {
+        matches!(self, QueryError::Jq(error) if error.is_cancelled())
+    }
+}
+
+/// Why a delimited file's rows couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum TableError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Read(#[from] glint_core::data_lens::Error),
+}
 
 /// Makes the tools model (none without core).
 pub type ToolsSource = Arc<dyn Fn(&mut App) -> Option<Entity<Tools>> + Send + Sync>;
@@ -118,11 +164,11 @@ fn format_word(format: DataFormat) -> &'static str {
 ///
 /// # Errors
 ///
-/// When the worker's values aren't UTF-8 or aren't JSON (the message says which).
-pub fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, String> {
-    let text = std::str::from_utf8(&queried.values).map_err(|e| e.to_string())?;
+/// When the worker's values aren't UTF-8 or aren't JSON.
+pub fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, AnswerError> {
+    let text = std::str::from_utf8(&queried.values)?;
     // Numbers stay as written: a big integer or 1.50 isn't turned into a float and back.
-    let values = match parse_json(text).map_err(|e| e.to_string())? {
+    let values = match parse_json(text)? {
         JsonValue::Array(items) => items,
         _ => Vec::new(),
     };
@@ -139,24 +185,16 @@ pub fn core_data_source() -> DataSource {
     DataSource {
         query: Arc::new(|path, format, filter| {
             Box::pin(async move {
-                let answer = glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter)
-                    .await
-                    .map_err(CallError::new)?;
+                let answer = glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter).await?;
                 // The values can be many megabytes of JSON: read off the thread that runs core's tasks.
-                glint_core::host::async_runtime::spawn_blocking(move || parse_answer(answer))
+                let parsed = glint_core::host::async_runtime::spawn_blocking(move || parse_answer(answer))
                     .await
-                    .map_err(|e| CallError::Failed(e.to_string()))?
-                    .map_err(CallError::Failed)
+                    .map_err(TaskError::from)?;
+                Ok(parsed?)
             })
         }),
         stop: Arc::new(glint_core::jq::jq_stop),
-        table: Arc::new(|path| {
-            Box::pin(async {
-                glint_core::data_lens::inspect_tabular(path.into(), TABLE_BYTES)
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-        }),
+        table: Arc::new(|path| Box::pin(glint_core::data_lens::inspect_tabular(path.into(), TABLE_BYTES))),
         copy: core_hex_source().copy,
         tools: Arc::new(tools_model),
     }
@@ -415,7 +453,7 @@ enum Answer {
         elapsed: f64,
     },
     /// The query failed outright (the file is too big or can't be read, the filter wouldn't start, it was stopped).
-    Failed(String),
+    Failed(QueryError),
 }
 
 /// A JSON, YAML or TOML file as a tree of its values, with a jq filter over it, run by jaq (installed on demand).
@@ -560,13 +598,11 @@ impl DataTree {
         let source = self.source.clone();
         let archived = is_archived_path(&self.path);
         self.task.hold(cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(async move {
+            let result = on_core::try_run(async move {
                 let path = if archived { (source.copy)(path).await? } else { path };
                 (source.query)(path, format, filter).await
             })
-            .await
-            .map_err(CallError::from)
-            .and_then(|inner| inner);
+            .await;
             this.update(cx, |this, cx| {
                 if this.generation != generation {
                     return;
@@ -582,8 +618,7 @@ impl DataTree {
                             elapsed: answer.elapsed,
                         };
                     }
-                    Err(CallError::Cancelled) => this.answer = Answer::Failed(t!("Stopped.").to_string()),
-                    Err(CallError::Failed(reason)) => this.answer = Answer::Failed(reason),
+                    Err(error) => this.answer = Answer::Failed(error),
                 }
                 this.running = false;
                 this.rebuild();
@@ -1146,7 +1181,8 @@ impl Render for DataTree {
                 values,
                 ..
             } => Some((error.clone(), !values.is_empty())),
-            Answer::Failed(error) => Some((error.clone(), false)),
+            Answer::Failed(error) if error.stopped() => Some((t!("Stopped.").to_string(), false)),
+            Answer::Failed(error) => Some((error.to_string(), false)),
             _ => None,
         };
         let error = error.map(|(text, with_values)| {

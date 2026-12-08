@@ -16,9 +16,10 @@
 //! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long: GPUI places rows with 32-bit pixels, which are exact
 //! only up to 16 million of them, so a page can't be a million rows.
 
+use super::on_core::{self, TaskError};
 use super::text::{big_icon, is_archived_path, note_centered, page_list, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
-use crate::{actions, core_bridge, t, theme};
+use crate::{actions, t, theme};
 use glint_model::format::{format_count, format_size};
 use glint_model::hex::{ByteClass, byte_char, byte_class, hex, parse_offset};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, TextLayout, UniformListScrollHandle};
@@ -43,11 +44,32 @@ const LINE: Rems = rems(1.25);
 const WIDE: f32 = 540.;
 
 /// A read of `len` bytes of a file from `offset`: the file's size, and the bytes.
-pub type BytesSource =
-    Arc<dyn Fn(String, u64, u32) -> Pin<Box<dyn Future<Output = Result<(u64, Vec<u8>), String>> + Send>> + Send + Sync>;
+pub type BytesSource = Arc<
+    dyn Fn(
+            String,
+            u64,
+            u32,
+        ) -> Pin<Box<dyn Future<Output = Result<(u64, Vec<u8>), glint_core::filediff::Error>> + Send>>
+        + Send
+        + Sync,
+>;
 
 /// A copy on disk of a file in an archive or on a remote, to read the bytes of.
-pub type CopySource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>> + Send + Sync>;
+pub type CopySource = Arc<
+    dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<String, glint_core::archive::Error>> + Send>> + Send + Sync,
+>;
+
+/// Why a file's bytes couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum BytesError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    /// A file in an archive couldn't be copied out to be read.
+    #[error(transparent)]
+    Copy(#[from] glint_core::archive::Error),
+    #[error(transparent)]
+    Read(#[from] glint_core::filediff::Error),
+}
 
 /// What the hex view reads from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
@@ -61,20 +83,8 @@ pub struct HexSource {
 /// glint-core's `file_bytes` (at most 1 MB a read) and `archive_extract`.
 pub fn core_hex_source() -> HexSource {
     HexSource {
-        bytes: Arc::new(|path, offset, len| {
-            Box::pin(async move {
-                glint_core::filediff::file_bytes(path.into(), offset, len)
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-        }),
-        copy: Arc::new(|path| {
-            Box::pin(async move {
-                glint_core::archive::archive_extract(path, "preview".to_string())
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-        }),
+        bytes: Arc::new(|path, offset, len| Box::pin(glint_core::filediff::file_bytes(path.into(), offset, len))),
+        copy: Arc::new(|path| Box::pin(glint_core::archive::archive_extract(path, "preview".to_string()))),
     }
 }
 
@@ -181,7 +191,7 @@ enum Readable {
     /// This path.
     Ready(String),
     /// It couldn't be made or read, with why.
-    Failed(SharedString),
+    Failed(BytesError),
 }
 
 /// A file's bytes as hex and text, virtualized.
@@ -280,7 +290,7 @@ impl HexPreview {
             self.readable = Readable::Pending;
             let copy = (self.source.copy)(self.path.clone());
             let task = cx.spawn(async move |this, cx| {
-                let result = core_bridge::run(copy).await.and_then(|inner| inner);
+                let result = on_core::try_run(copy).await;
                 this.update(cx, |this, cx| {
                     if this.generation != generation {
                         return;
@@ -290,7 +300,7 @@ impl HexPreview {
                             this.readable = Readable::Ready(copy);
                             this.load(0, cx);
                         }
-                        Err(reason) => this.readable = Readable::Failed(reason.into()),
+                        Err(error) => this.readable = Readable::Failed(error),
                     }
                     cx.notify();
                 })
@@ -316,7 +326,7 @@ impl HexPreview {
         let generation = self.generation;
         let read = (self.source.bytes)(path.clone(), n * WINDOW, u32::try_from(WINDOW).unwrap_or(u32::MAX));
         let task = cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = on_core::try_run(read).await;
             this.update(cx, |this, cx| {
                 if this.generation != generation {
                     return;
@@ -327,7 +337,7 @@ impl HexPreview {
                         this.chunks.insert(n, Chunk::Loaded(Arc::new(bytes)));
                         this.forget_far(n);
                     }
-                    Err(reason) => this.readable = Readable::Failed(reason.into()),
+                    Err(error) => this.readable = Readable::Failed(error),
                 }
                 cx.notify();
             })
@@ -761,7 +771,7 @@ impl Render for HexPreview {
             Readable::Pending => {
                 return root.child(waiting(self.started, Some(t!("Extracting from the archive…")), cx));
             }
-            Readable::Failed(reason) => return root.child(big_icon(&self.path, Some(reason.clone()), cx)),
+            Readable::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
             Readable::Ready(_) => {}
         }
         let Some(size) = self.size else {
@@ -1169,7 +1179,11 @@ mod tests {
         assert!(has(&mut visual, "This file is empty."));
 
         let failing = HexSource {
-            bytes: Arc::new(|_, _, _| Box::pin(async { Err("Access is denied. (os error 5)".to_string()) })),
+            bytes: Arc::new(|_, _, _| {
+                let denied =
+                    std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (os error 5)");
+                Box::pin(async { Err(denied.into()) })
+            }),
             copy: Arc::new(|path| Box::pin(async move { Ok(path) })),
         };
         let (view, mut visual) = open(cx, "C:\\data\\locked.bin", failing);
