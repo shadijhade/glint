@@ -17,6 +17,7 @@ use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::paths::THIS_PC;
+use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -389,14 +390,8 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
             quick_search::close(cx);
             return true;
         }
-        let raw = hwnd.0 as isize;
-        core_bridge::post_to_ui(move || {
-            use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
-            // SAFETY: hides our own window; a stale handle makes the call fail, nothing else.
-            unsafe {
-                let _ = ShowWindow(HWND(raw as *mut _), SW_HIDE);
-            }
-        });
+        let main = Hwnd::from(hwnd);
+        core_bridge::post_to_ui(move || main.show(Show::Hidden));
         false
     });
 }
