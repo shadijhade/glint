@@ -16,6 +16,7 @@
 use crate::growth::{Growth, Mark, Note};
 use crate::le;
 use crate::tree::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Rec, Tree};
+use crate::wtf8;
 use std::fs;
 use std::io::{self, IntoInnerError, Write};
 use std::path::Path;
@@ -28,9 +29,15 @@ const MAGIC: &[u8; 8] = b"SHUIIDX\0";
 ///   recovers what an older service lost that way.
 /// - 4: folder sizes at daily marks.
 /// - 5: links with the same name share it in the arena.
-const FORMAT: u32 = 5;
+/// - 6: names are kept in WTF-8, unpaired surrogates included. An older snapshot with a name that holds U+FFFD
+///   loads with `lossy_names` set, and one fresh scan brings back what the disk has there.
+const FORMAT: u32 = 6;
+/// The format before names were kept in WTF-8. It is still read.
+const LOSSY: u32 = 5;
 /// The format before names were shared. It is still read, and names are shared once it is loaded.
 const UNSHARED: u32 = 4;
+/// What a format before 6 wrote for each unpaired surrogate in a name.
+const REPLACEMENT: &[u8] = "\u{FFFD}".as_bytes();
 pub(crate) const HEADER: usize = 8 + 4 + 4 + 8 * 4 + 8 * 5;
 const REC: usize = 28;
 const LINK: usize = 20;
@@ -45,6 +52,9 @@ pub struct Meta {
     pub next_usn: i64,
     /// Unix milliseconds.
     pub saved_at: i64,
+    /// Whether the snapshot is of a format from before names were kept in WTF-8 and one of its names holds U+FFFD,
+    /// which may stand for an unpaired surrogate on the disk. Saving ignores it.
+    pub lossy_names: bool,
 }
 
 /// A checksum that mixes the words in order, fast enough to be negligible next to the disk.
@@ -320,8 +330,8 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
 ///
 /// # Errors
 ///
-/// `Damaged` when a record or link points outside the links, records or names, or when a record's names don't form a
-/// chain of its own links that ends.
+/// `Damaged` when a record or link points outside the links, records or names, when a name isn't WTF-8, or when a
+/// record's names don't form a chain of its own links that ends.
 fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &IdMap) -> Result<(), LoadError> {
     const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     // Everything the index follows must stay in bounds, whatever the file says.
@@ -338,9 +348,7 @@ fn check_links(rec_list: &[Rec], link_list: &[Link], arena: &[u8], next_names: &
             || le::u16_at(arena, name_end).is_some_and(|len| name_end + 2 + usize::from(len) <= arena.len());
         let ok = (link.rec as usize) < rec_list.len()
             && (link.parent == NONE || (link.parent as usize) < rec_list.len())
-            && arena
-                .get(link.name as usize..name_end)
-                .is_some_and(|name| std::str::from_utf8(name).is_ok())
+            && arena.get(link.name as usize..name_end).is_some_and(wtf8::is_wtf8)
             && folded_ok;
         if !ok {
             return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
@@ -384,7 +392,7 @@ impl Header {
     /// `Format` when `h` isn't a snapshot header of this format, and `Size` when its counts can't add up to `len`.
     fn parse(h: &[u8], len: u64) -> Result<Header, LoadError> {
         let format = u32_in(h, 8);
-        if !h.starts_with(MAGIC) || ![FORMAT, UNSHARED].contains(&format) {
+        if !h.starts_with(MAGIC) || ![FORMAT, LOSSY, UNSHARED].contains(&format) {
             return Err(LoadError::Format);
         }
         let meta = Meta {
@@ -392,6 +400,7 @@ impl Header {
             journal_id: u64_in(h, 24),
             next_usn: u64_in(h, 32).cast_signed(),
             saved_at: u64_in(h, 40).cast_signed(),
+            lossy_names: false,
         };
         let count = |at| usize::try_from(u64_in(h, at)).map_err(|_| LoadError::Size);
         let (recs, links, names) = (count(48)?, count(56)?, count(64)?);
@@ -437,7 +446,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     let mut header = [0u8; HEADER];
     input.fill(&mut header)?;
     let Header {
-        meta,
+        mut meta,
         format,
         horizon,
         recs,
@@ -477,6 +486,8 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     })?;
     let mut arena = vec![0u8; names];
     input.fill(&mut arena)?;
+    // Only a name with U+FFFD can differ from the disk, so an older snapshot without one needs no fresh scan.
+    meta.lossy_names = format != FORMAT && arena.windows(REPLACEMENT.len()).any(|bytes| bytes == REPLACEMENT);
     let mark_list = input.items(marks, MARK, |_, b| Mark {
         epoch: u16_in(b, 0),
         at: u64_in(b, 8).cast_signed(),
@@ -513,6 +524,7 @@ mod tests {
     use super::*;
     use crate::query::{Excludes, NameMatcher};
     use crate::tree::{ROOT, RecordState, Search, make_ref};
+    use crate::wtf8::Wtf8Buf;
     use glint_query::Filters;
     use std::collections::HashMap;
     use std::path::PathBuf;
@@ -566,6 +578,7 @@ mod tests {
             journal_id: 7,
             next_usn: 123_456,
             saved_at: 1,
+            lossy_names: false,
         }
     }
 
@@ -574,6 +587,18 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("shadui-index-snapshot-{}-{test}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// The snapshot in `bytes` marked as of `format`, with its checksum put right.
+    fn with_format(bytes: &[u8], format: u32) -> Vec<u8> {
+        let mut bytes = bytes.to_vec();
+        bytes[8..12].copy_from_slice(&format.to_le_bytes());
+        let end = bytes.len() - 8;
+        let mut sum = Checksum::default();
+        sum.update(&bytes[..end]);
+        let sum = sum.finish();
+        bytes[end..].copy_from_slice(&sum.to_le_bytes());
+        bytes
     }
 
     #[test]
@@ -678,13 +703,7 @@ mod tests {
             },
         );
         save(&path, &twice, &meta).unwrap();
-        let mut bytes = fs::read(&path).unwrap();
-        bytes[8..12].copy_from_slice(&UNSHARED.to_le_bytes());
-        let end = bytes.len() - 8;
-        let mut sum = Checksum::default();
-        sum.update(&bytes[..end]);
-        let sum = sum.finish();
-        bytes[end..].copy_from_slice(&sum.to_le_bytes());
+        let bytes = with_format(&fs::read(&path).unwrap(), UNSHARED);
         let (old, _) = decode(&bytes).unwrap();
         // "gone.txt" (gone) and the second "a.txt" aren't kept.
         assert_eq!(old.names.len(), twice.names.len() - "gone.txt".len() - "a.txt".len());
@@ -702,6 +721,80 @@ mod tests {
             .collect();
         paths.sort();
         assert_eq!(paths, ["a.txt", r"Üsers\a.txt"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A snapshot from before names were kept in WTF-8 wrote U+FFFD for an unpaired surrogate, so it loads marked
+    /// only when one of its names holds U+FFFD.
+    #[test]
+    fn an_older_snapshot_is_marked_lossy_only_when_a_name_holds_u_fffd() {
+        let dir = scratch_dir("lossy");
+        let path = dir.join("C.idx");
+        save(&path, &sample(), &sample_meta()).unwrap();
+        let plain = fs::read(&path).unwrap();
+        let mut odd = sample();
+        odd.set_record(
+            23,
+            &RecordState {
+                seq: 1,
+                names: vec![(make_ref(20, 1), "b\u{FFFD}.txt".into())],
+                ..Default::default()
+            },
+        );
+        save(&path, &odd, &sample_meta()).unwrap();
+        let replaced = fs::read(&path).unwrap();
+        assert!(!decode(&plain).unwrap().1.lossy_names);
+        assert!(
+            !decode(&replaced).unwrap().1.lossy_names,
+            "U+FFFD is a name's own in format 6"
+        );
+        for format in [UNSHARED, LOSSY] {
+            let (tree, meta) = decode(&with_format(&plain, format)).unwrap();
+            assert!(!meta.lossy_names, "format {format}");
+            assert_eq!(tree.resolve("üsers"), Some(20));
+            let (tree, meta) = decode(&with_format(&replaced, format)).unwrap();
+            assert!(meta.lossy_names, "format {format} with U+FFFD");
+            assert_eq!(tree.resolve("üsers"), Some(20));
+        }
+        for format in [UNSHARED - 1, FORMAT + 1] {
+            assert!(matches!(decode(&with_format(&plain, format)), Err(LoadError::Format)));
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A name that isn't valid Unicode is saved with its unpaired surrogate and loads as it was, found by its text.
+    #[test]
+    fn a_name_that_isnt_valid_unicode_is_saved_as_it_is() {
+        let dir = scratch_dir("wtf8");
+        let path = dir.join("C.idx");
+        let mut tree = sample();
+        let name = Wtf8Buf::from_wide(&[u16::from(b'b'), 0xDC00, u16::from(b'.'), u16::from(b't')]);
+        tree.set_record(
+            23,
+            &RecordState {
+                seq: 1,
+                size: 3,
+                names: vec![(make_ref(20, 1), name.clone())],
+                ..Default::default()
+            },
+        );
+        save(&path, &tree, &sample_meta()).unwrap();
+        let (loaded, _) = load(&path).unwrap();
+        let link = loaded.links_of(23).next().unwrap();
+        assert_eq!(loaded.name_bytes(link), name.as_bytes());
+        let mut path_bytes = r"Üsers\".as_bytes().to_vec();
+        path_bytes.extend_from_slice(name.as_bytes());
+        assert_eq!(loaded.path(link, &mut HashMap::new()), Some(path_bytes));
+        let excludes = Excludes::default();
+        let found = loaded.search(&Search {
+            matcher: &NameMatcher::new("b\u{FFFD}.t").unwrap(),
+            filters: &Filters::default(),
+            now: 0,
+            scope: ROOT,
+            hidden: true,
+            excludes: &excludes,
+        });
+        assert_eq!(found, [link]);
         fs::remove_dir_all(&dir).unwrap();
     }
 

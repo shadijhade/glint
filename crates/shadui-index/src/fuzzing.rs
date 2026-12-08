@@ -639,11 +639,22 @@ mod tests {
         );
         tree.set_record(43, &file(21, "gone.txt", 8));
         tree.remove_record(43);
+        // A name that isn't valid Unicode, kept with its unpaired surrogate.
+        tree.set_record(
+            44,
+            &RecordState {
+                seq: 1,
+                size: 1,
+                names: vec![(make_ref(21, 1), wtf8::Wtf8Buf::from_wide(&[u16::from(b'x'), 0xD800]))],
+                ..Default::default()
+            },
+        );
         let meta = snapshot::Meta {
             volume_serial: 0xABCD,
             journal_id: 7,
             next_usn: 123_456,
             saved_at: 1,
+            lossy_names: false,
         };
         snapshot::save(&path, &tree, &meta).unwrap();
         let full = std::fs::read(&path).unwrap();

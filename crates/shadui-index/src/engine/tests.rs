@@ -1,5 +1,6 @@
 //! Tests of the engine module.
 
+use super::follow::set_aside;
 use super::marks::{load_marks, load_tags, remove_stale_tags, save_marks, write_marks};
 use super::queries::split_drive;
 use super::stop::{Woken, poke_bit};
@@ -8,7 +9,9 @@ use super::*;
 use crate::proto::{
     self, FRAME_HITS, GrowthSummary, Message, NEW, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, WRITTEN,
 };
+use crate::snapshot::Meta;
 use crate::tree::{Marked, ROOT};
+use crate::volume::Journal;
 use std::collections::HashSet;
 use std::io;
 use std::sync::{Condvar, PoisonError};
@@ -782,6 +785,35 @@ fn a_tag_typed_wrong_finds_the_nearest_tag_only_when_fuzzy_and_says_so() {
     request.query = "tag:netplan".into();
     let (hits, done) = ask(&engine, &request);
     assert_eq!((hits.len(), done), (2, (2, false, false)));
+}
+
+/// A snapshot whose names an older service saved with U+FFFD is set aside, so the drive is read again, but its
+/// growth record is kept, as it is for a snapshot the journal no longer reaches.
+#[test]
+fn a_snapshot_with_lossy_names_is_set_aside_and_its_growth_kept() {
+    let journal = Journal {
+        id: 7,
+        first_usn: 100,
+        next_usn: 200,
+    };
+    let meta = Meta {
+        volume_serial: 1,
+        journal_id: 7,
+        next_usn: 150,
+        saved_at: 0,
+        lossy_names: false,
+    };
+    let growth_kept = |meta: &Meta, serial| set_aside(meta, serial, &journal).map(|(_, kept)| kept);
+    assert_eq!(growth_kept(&meta, 1), None);
+    assert_eq!(growth_kept(&meta, 2), Some(false), "another drive");
+    let lossy = Meta {
+        lossy_names: true,
+        ..meta
+    };
+    assert_eq!(growth_kept(&lossy, 1), Some(true));
+    assert_eq!(growth_kept(&lossy, 2), Some(false), "another drive");
+    let behind = Meta { next_usn: 50, ..meta };
+    assert_eq!(growth_kept(&behind, 1), Some(true), "a journal that moved on");
 }
 
 #[test]

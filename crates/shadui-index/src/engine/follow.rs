@@ -50,6 +50,22 @@ fn retry(what: &str, e: &io::Error) -> Restart {
     Restart::Retry(format!("{what}: {e}"))
 }
 
+/// Why a snapshot that `meta` describes can't be used on the drive with serial number `serial` and `journal`, and
+/// whether its growth record still can. None when the snapshot can be used.
+pub(super) fn set_aside(meta: &Meta, serial: u64, journal: &Journal) -> Option<(&'static str, bool)> {
+    if meta.volume_serial != serial {
+        return Some(("the snapshot is of another drive", false));
+    }
+    // Read again, the disk gives back each name an older service saved with U+FFFD.
+    if meta.lossy_names {
+        return Some(("the snapshot is from before names were kept as they are", true));
+    }
+    if meta.journal_id != journal.id || meta.next_usn < journal.first_usn || meta.next_usn > journal.next_usn {
+        return Some(("the journal no longer reaches back to the snapshot", true));
+    }
+    None
+}
+
 /// Where the journal replay starts, and where the index came from.
 struct Start {
     cursor: i64,
@@ -384,6 +400,7 @@ impl Engine {
             journal_id: journal.id,
             next_usn: cursor,
             saved_at: now_ms(),
+            lossy_names: false,
         }
     }
 
@@ -476,7 +493,8 @@ impl Engine {
         up.counted_at = Instant::now();
     }
 
-    /// The last snapshot, if the journal still reaches back to its cursor. Otherwise only its growth record.
+    /// The last snapshot, if the journal still reaches back to its cursor and its names are as they are on the disk.
+    /// Otherwise only its growth record.
     fn load(&self, letter: char, path: &Path, volume: &Volume, journal: &Journal) -> (Option<(Tree, Meta)>, Growth) {
         let started = Instant::now();
         let (tree, meta) = match snapshot::load(path) {
@@ -488,14 +506,9 @@ impl Engine {
                 return (None, Growth::default());
             }
         };
-        if meta.volume_serial != volume.serial {
-            self.log.line(&format!("{letter}: the snapshot is of another drive"));
-            return (None, Growth::default());
-        }
-        if meta.journal_id != journal.id || meta.next_usn < journal.first_usn || meta.next_usn > journal.next_usn {
-            self.log
-                .line(&format!("{letter}: the journal no longer reaches back to the snapshot"));
-            return (None, tree.growth);
+        if let Some((why, growth_kept)) = set_aside(&meta, volume.serial, journal) {
+            self.log.line(&format!("{letter}: {why}"));
+            return (None, if growth_kept { tree.growth } else { Growth::default() });
         }
         // A ReFS snapshot needs the record numbers assigned to its file ids.
         if !volume.load_ids(&path.with_extension("ids")) {
