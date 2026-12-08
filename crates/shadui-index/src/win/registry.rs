@@ -1,0 +1,236 @@
+//! The registry, and the values the service reads there.
+
+use super::{os_error, wide};
+use std::io;
+use std::path::PathBuf;
+use windows::Win32::Foundation::ERROR_SUCCESS;
+use windows::Win32::System::Registry::{
+    HKEY, REG_ROUTINE_FLAGS, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegGetValueW,
+};
+use windows::core::PCWSTR;
+use windows_registry::LOCAL_MACHINE;
+
+/// An open HKLM key, closed when dropped.
+pub struct Key(windows_registry::Key);
+
+/// A registry status as a result.
+///
+/// # Errors
+///
+/// A `WIN32_ERROR` other than success, as its OS error.
+fn reg(result: windows::Win32::Foundation::WIN32_ERROR) -> io::Result<()> {
+    if result == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(io::Error::from_raw_os_error(result.0.cast_signed()))
+    }
+}
+
+impl Key {
+    /// Opens (creating if needed) `HKLM\{path}`.
+    ///
+    /// # Errors
+    ///
+    /// Any error from Windows for creating or opening the key.
+    pub fn create(path: &str, write: bool) -> io::Result<Key> {
+        let mut options = LOCAL_MACHINE.options();
+        options.read().create();
+        if write {
+            options.write();
+        }
+        options.open(path).map(Key).map_err(os_error)
+    }
+
+    /// Reads a value of one of the types in `types`.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` when the key has no such value, and any other error from reading it.
+    fn get(&self, name: &str, types: REG_ROUTINE_FLAGS) -> io::Result<Vec<u16>> {
+        let name = wide(name);
+        let read = |buf: Option<&mut [u16]>| {
+            let mut len = buf
+                .as_deref()
+                .map_or(0, |buf| u32::try_from(size_of_val(buf)).unwrap_or(u32::MAX));
+            let buf = buf.map(|buf| buf.as_mut_ptr().cast());
+            // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call. `len` is the
+            // buffer's size in bytes. Without a buffer, the call only writes the value's size to `len`.
+            reg(unsafe {
+                RegGetValueW(
+                    HKEY(self.0.as_raw()),
+                    None,
+                    PCWSTR(name.as_ptr()),
+                    types,
+                    None,
+                    buf,
+                    Some(&raw mut len),
+                )
+            })
+            .map(|()| len as usize)
+        };
+        let mut buf = vec![0u16; read(None)?.div_ceil(2)];
+        let len = read(Some(&mut buf))?;
+        buf.truncate(len / 2);
+        Ok(buf)
+    }
+
+    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded).
+    ///
+    /// # Errors
+    ///
+    /// As `get`: `NotFound` when the key has no such value, and any other error from reading it.
+    pub fn string(&self, name: &str) -> io::Result<String> {
+        let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
+        // Windows expands a value in place, which can leave characters of the original after the NUL.
+        let text = buf.split(|&unit| unit == 0).next().unwrap_or_default();
+        Ok(String::from_utf16_lossy(text))
+    }
+
+    /// A `REG_MULTI_SZ` value's strings.
+    ///
+    /// # Errors
+    ///
+    /// As `string`.
+    pub fn strings(&self, name: &str) -> io::Result<Vec<String>> {
+        let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
+        Ok(buf
+            .split(|&u| u == 0)
+            .filter(|s| !s.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect())
+    }
+
+    /// Sets a `REG_SZ` value.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the value.
+    pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
+        self.0.set_string(name, value).map_err(os_error)
+    }
+
+    /// Deletes a value; one that isn't there is fine. True if there was one.
+    ///
+    /// # Errors
+    ///
+    /// Any error from deleting the value other than that there is none.
+    pub fn delete(&self, name: &str) -> io::Result<bool> {
+        match self.0.remove_value(name).map_err(os_error) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Sets a `REG_MULTI_SZ` value.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the value.
+    pub fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
+        self.0.set_multi_string(name.to_owned(), values).map_err(os_error)
+    }
+}
+
+/// Where the service keeps its snapshots and log, in LocalSystem's local app data. Only SYSTEM and administrators
+/// can open it, because the snapshots list every file name on the drives.
+///
+/// # Errors
+///
+/// When LocalSystem's profile list can't be read.
+pub fn data_dir() -> io::Result<PathBuf> {
+    let profiles = Key::create(
+        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
+        false,
+    )?;
+    Ok(PathBuf::from(profiles.string("ProfileImagePath")?)
+        .join("AppData")
+        .join("Local")
+        .join("ShadUI Ripgrep")
+        .join("Index"))
+}
+
+/// Read from the registry, because `GetVersionEx` answers for compatibility and `ProductName` still says
+/// "Windows 10" on Windows 11.
+pub fn windows_version() -> String {
+    let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else {
+        return "Windows".into();
+    };
+    let get = |name: &str| key.string(name).unwrap_or_default();
+    let build = get("CurrentBuild");
+    let release = if build.parse::<u32>().is_ok_and(|b| b >= 22000) {
+        "11"
+    } else {
+        "10"
+    };
+    let product = get("ProductName");
+    let edition = product
+        .trim_start_matches("Windows 10 ")
+        .trim_start_matches("Windows 11 ");
+    format!("Windows {release} {edition} {} (build {build})", get("DisplayVersion"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Registry::{KEY_READ, KEY_WRITE, REG_PROCESS_APPKEY, RegLoadAppKeyW};
+
+    #[test]
+    fn writes_and_reads_registry_values() {
+        // A hive loaded from a file, so nothing is written to this PC's registry.
+        let dir = std::env::temp_dir().join(format!("shadui-index-registry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = wide(dir.join("hive"));
+        let mut hive = HKEY::default();
+        // SAFETY: `file` ends in a NUL and outlives the call, and `hive` is a local.
+        reg(unsafe {
+            RegLoadAppKeyW(
+                PCWSTR(file.as_ptr()),
+                &raw mut hive,
+                (KEY_READ | KEY_WRITE).0,
+                REG_PROCESS_APPKEY,
+                None,
+            )
+        })
+        .unwrap();
+        // SAFETY: `RegLoadAppKeyW` just opened `hive`; nothing else owns or closes it.
+        let key = Key(unsafe { windows_registry::Key::from_raw(hive.0) });
+        assert_eq!(key.string("Package").unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!key.delete("Package").unwrap());
+        for text in ["Glint.Tést_4cqh9yg7jc6m4", ""] {
+            key.set_string("Package", text).unwrap();
+            assert_eq!(key.string("Package").unwrap(), text);
+        }
+        for users in [
+            vec![],
+            vec!["S-1-5-18".to_string()],
+            vec!["S-1-5-18".into(), "S-1-5-19".into()],
+        ] {
+            key.set_strings("Users", &users).unwrap();
+            assert_eq!(key.strings("Users").unwrap(), users);
+        }
+        assert!(
+            key.string("Users").is_err() && key.strings("Package").is_err(),
+            "the wrong type"
+        );
+        key.0.set_expand_string("Profile", r"%SystemRoot%\config").unwrap();
+        let expanded = format!(r"{}\config", std::env::var("SystemRoot").unwrap());
+        assert_eq!(key.string("Profile").unwrap(), expanded);
+        assert!(key.delete("Package").unwrap());
+        assert!(key.string("Package").is_err());
+        drop(key);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn finds_the_system_profile() {
+        let dir = data_dir().unwrap();
+        assert!(
+            dir.to_string_lossy()
+                .to_lowercase()
+                .contains(r"system32\config\systemprofile"),
+            "{}",
+            dir.display()
+        );
+    }
+}
