@@ -14,6 +14,7 @@ pub(super) struct PooledPipe {
     last_used: Instant,
 }
 
+/// Process-wide: every thread's requests take their connection from here and give it back.
 pub(super) static POOL: Mutex<Vec<PooledPipe>> = Mutex::new(Vec::new());
 
 fn pool_take() -> Option<Handle> {

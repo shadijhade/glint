@@ -1,15 +1,12 @@
-//! Instant name search, folder sizes and disk-usage maps for whole NTFS drives, the way Everything
-//! and WizTree do it: an elevated service reads each volume's Master File Table once, keeps every
-//! name, size, date and attribute in memory, follows the USN change journal to stay current, and
-//! answers the app over a named pipe that only the users who turned it on (and administrators) can
-//! open.
+//! Instant name search, folder sizes and disk-usage maps for whole NTFS drives, the way Everything and WizTree do it:
+//! an elevated service reads each volume's Master File Table once, keeps every name, size, date and attribute in
+//! memory, follows the USN change journal to stay current, and answers the app over a named pipe that only the users
+//! who turned it on (and administrators) can open.
 //!
-//! The pure parts (record parsing, the index, queries, snapshots, the wire format) build and test on
-//! any OS; reading volumes, the service and the pipe are Windows-only.
-//!
-//! The modules that parse data from a drive or a saved index (`record`, `usn`, `refs`, `volume`, `far` and
-//! `snapshot`) deny `clippy::indexing_slicing`. They read that data with `get` and the helpers in `le`, which
-//! return `None` when an offset or length is out of bounds.
+//! The pure parts (record parsing, the index, queries, snapshots, the wire format) build and test on any OS; reading
+//! volumes, the service and the pipe are Windows-only. The modules that parse data from a drive or a saved index
+//! deny `clippy::indexing_slicing` and read it with `get` and the helpers in `le`. Unsafe code is only in the
+//! modules that call Windows, and the others forbid it.
 
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.

@@ -41,6 +41,7 @@ struct Wait {
     expired: bool,
 }
 
+/// Process-wide: one watchdog thread serves every thread's exchanges.
 static WAITS: Mutex<Waits> = Mutex::new(Waits {
     entries: Vec::new(),
     last_id: 0,
@@ -100,7 +101,7 @@ fn set_deadline(id: u64, deadline: Option<Instant>) -> bool {
         expired = std::mem::replace(&mut entry.expired, false);
         entry.deadline = deadline;
     }
-    // The watchdog sleeps until the earliest deadline it knows of.
+    // The watchdog sleeps until the earliest deadline listed, so it is woken for a sooner one.
     if let Some(at) = deadline
         && waits.wake.is_none_or(|wake| at < wake)
     {

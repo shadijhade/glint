@@ -359,7 +359,7 @@ pub struct History {
 }
 
 impl History {
-    /// Takes in journal records, in order. `paths` knows the folders as they stood before the first.
+    /// Takes in journal records, in order. `paths` holds the folders as they stood before the first.
     pub fn feed(&mut self, records: &[UsnRecord], paths: &mut Paths) {
         for r in records {
             self.take(r, paths);
@@ -1055,7 +1055,7 @@ mod tests {
         let mut later = History::default();
         feed(&mut later, &tree, &records);
         assert_eq!(told(&later), expected);
-        // A folder neither knows: nothing to say where it was.
+        // A folder in neither: nothing to say where it was.
         let mut unknown = History::default();
         feed(&mut unknown, &tree, &[r(1_000, 180, 999, DELETE, FILE, "lost.txt")]);
         assert!(unknown.is_empty());

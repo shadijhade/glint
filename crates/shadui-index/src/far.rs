@@ -1,19 +1,12 @@
-//! Marks the record itself doesn't show: a `glint.*`
-//! stream that left the record, or a record whose attribute list did. `Tree::far` lists them; they are read here
-//! **through the file system**, never from the volume's clusters (a stream just written may still be in Windows'
-//! cache).
+//! Marks the record itself doesn't show: a `glint.*` stream that left the record, or a record whose attribute list
+//! did. `Tree::far` lists them, and they are read here through the file system, never from the volume's clusters.
 //!
-//! The service runs as LocalSystem, so **no path is ever walked**: an account that can write a folder could swap
-//! part of a path for a link while the service looks, and send it to open somewhere else. An item is opened by its
-//! file reference on the drive (`NtCreateFile` with `FILE_OPEN_BY_FILE_ID`, relative to the drive's root: the
-//! reference is the 8-byte name), a link is not followed, and:
-//! 0. the open never waits for another program. Asked with `FILE_COMPLETE_IF_OPLOCKED`, it comes back at once when
-//!    a program holds the file with an oplock (status `STATUS_OPLOCK_BREAK_IN_PROGRESS`: the handle is closed
-//!    unused). That file is **skipped this round**: it stays far and is read on the next one;
-//! 1. its stream listing is asked on a handle that wants attributes alone (no sharing is needed, so nothing another
-//!    program holds is tripped over). Nearly every far record has no `glint.*` stream and ends there;
-//! 2. only an item that has one is opened again, for reading, and walked with `BackupRead`: only the three
-//!    `glint.*` streams are read, each to its cap, everything else (the file's own data first) is sought over.
+//! The service runs as LocalSystem, so no path is ever walked: an account that can write a folder could swap part of
+//! a path for a link while the service looks. An item is opened by its file reference on the drive (`NtCreateFile`
+//! with `FILE_OPEN_BY_FILE_ID`), a link is not followed, and the open never waits for another program: a file held
+//! with an oplock is skipped this round and read on the next. Its stream listing is asked on a handle that wants
+//! attributes alone, and only an item that has a `glint.*` stream is opened again and walked with `BackupRead`,
+//! which reads only those streams, each to its cap.
 
 #![deny(clippy::indexing_slicing)]
 
