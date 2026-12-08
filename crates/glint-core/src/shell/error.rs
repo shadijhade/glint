@@ -3,6 +3,7 @@
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
 use crate::{fsx, host};
+use glint_win::CallError;
 use std::io;
 use windows::core::HRESULT;
 
@@ -18,6 +19,15 @@ pub struct WindowsError {
 
 impl From<windows::core::Error> for WindowsError {
     fn from(e: windows::core::Error) -> Self {
+        Self {
+            code: e.code(),
+            message: e.message(),
+        }
+    }
+}
+
+impl From<CallError> for WindowsError {
+    fn from(e: CallError) -> Self {
         Self {
             code: e.code(),
             message: e.message(),
@@ -92,6 +102,12 @@ pub enum Error {
 
 impl From<windows::core::Error> for Error {
     fn from(e: windows::core::Error) -> Self {
+        Self::Windows(e.into())
+    }
+}
+
+impl From<CallError> for Error {
+    fn from(e: CallError) -> Self {
         Self::Windows(e.into())
     }
 }

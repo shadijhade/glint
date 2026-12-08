@@ -16,13 +16,12 @@ pub use copy_engine::file_op;
 pub use drag::start_drag;
 pub use drives::{eject_drive, mount_disk_image, mounts_by_default};
 use glint_model::num::size_u32;
+use glint_win::com::Sta;
 pub use open::{open_item, open_terminal, open_with, run_as_admin, show_properties, windows_share};
 pub use pictures::{rotate_image, set_desktop_wallpaper};
 use std::path::PathBuf;
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize, IBindCtx,
-};
+use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, SEE_MASK_NOASYNC, SHCreateShellItemArrayFromIDLists};
 use windows::core::HSTRING;
@@ -37,13 +36,9 @@ fn hwnd(owner: isize) -> HWND {
 ///
 /// When COM can't be initialized on the thread, or `f` panics.
 pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
-    // SAFETY: COM is initialized on this new thread and, once that has succeeded, uninitialized on it after `f`,
-    // which is all else the thread does.
-    crate::named_thread("shell-sta", move || unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
-        let result = f();
-        CoUninitialize();
-        Ok(result)
+    crate::named_thread("shell-sta", move || {
+        let _apartment = Sta::enter()?;
+        Ok(f())
     })
     .join()
     .map_err(|_| Error::Panicked)?

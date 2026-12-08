@@ -69,7 +69,8 @@ impl CallCanceller {
 ///
 /// Entering the apartment a thread is already in only counts it again. Every COM object made in the apartment must be
 /// released before this is dropped, so declare it before them.
-pub(crate) struct Sta(PhantomData<*const ()>);
+#[derive(Debug)]
+pub struct Sta(PhantomData<*const ()>);
 
 impl Sta {
     /// Puts the calling thread in a single-threaded apartment, or counts it again in the one it is in.
@@ -77,7 +78,7 @@ impl Sta {
     /// # Errors
     ///
     /// When the thread is in the multithreaded apartment, or COM can't start.
-    pub(crate) fn enter() -> Result<Self, CallError> {
+    pub fn enter() -> Result<Self, CallError> {
         // SAFETY: no pointers. A success is balanced by `CoUninitialize` when the value is dropped, which happens on
         // this thread because the value isn't `Send`.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
