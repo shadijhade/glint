@@ -15,6 +15,7 @@ pub mod file_list;
 pub mod frequent_folders;
 pub mod gallery_months;
 pub mod hop;
+pub mod marked;
 pub mod menus;
 pub mod palette;
 pub mod pane_bars;

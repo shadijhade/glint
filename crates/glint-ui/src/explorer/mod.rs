@@ -108,7 +108,6 @@ mod freeze;
 mod history;
 mod in_comments;
 mod inside;
-pub mod marked;
 mod memory;
 mod model;
 mod nav;
@@ -178,7 +177,7 @@ pub(crate) use nav::same_item;
 pub use open::is_disk_image;
 pub(crate) use ops::{droppable, is_bin};
 pub use ops_types::*;
-pub use rows::{HitLine, Line, Rows};
+pub use rows::{HitLine, Line, RowFileMarks, RowFileMedia, Rows};
 #[cfg(test)]
 pub use rows::{RowSpec, build_rows};
 pub use source::{Fut, Source};

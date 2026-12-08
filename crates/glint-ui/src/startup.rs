@@ -115,7 +115,7 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     // secondary window's stays idle; see `Updater::start`.)
     start_updater(cx, started_in_tray);
     // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
-    explorer::marked::init(cx);
+    crate::components::marked::init(cx);
     // XYplorer's tag.dat, followed once it was brought in and the setting says so.
     crate::marks_follow::init(cx);
     // The PC's labels, so a write settles a 0.16 color tag into its label; and, once after the update, the files

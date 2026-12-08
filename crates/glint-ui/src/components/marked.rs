@@ -7,11 +7,8 @@
 //! listing or its view changed, when the rows' facts say something landed (a read, a mark changed, a folder listed
 //! again) and when the settings change (the labels), and every run only reads what is in memory.
 
-use super::rows::{RowFileMarks, RowFileMedia};
-use super::tab::Tab;
-use super::types::{ExplorerEvent, TabId};
-use super::{Explorer, try_explorer};
 use crate::components::row_facts::{self, RowFacts};
+use crate::explorer::{Explorer, ExplorerEvent, RowFileMarks, RowFileMedia, Tab, TabId, try_explorer};
 use crate::state::{self, UiState};
 use glint_model::entries::FileEntry;
 use glint_model::marks::Label;
@@ -256,12 +253,11 @@ fn sync(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::ExplorerHandle;
-    use super::super::fake::{FakeDisk, file, folder, tab_names};
-    use super::super::types::{NavOptions, ViewMode};
     use super::*;
     use crate::components::row_facts::{fake, init_with};
     use crate::dialogs::tags::{self, TagsChanged};
+    use crate::explorer::fake::{FakeDisk, file, folder, tab_names};
+    use crate::explorer::{ExplorerHandle, NavOptions, ViewMode};
     use crate::testing;
     use glint_model::entries::{MediaFacts, Sort, SortKey};
     use glint_model::marks::Marks;
