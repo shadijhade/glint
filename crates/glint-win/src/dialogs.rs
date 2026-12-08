@@ -1,7 +1,8 @@
 //! Windows' file pickers.
 
-use crate::com::{CoTaskString, Sta};
+use crate::com::Sta;
 use crate::error::{CallError, Named};
+use crate::shell::{ShellItem, display_name};
 use crate::window::Hwnd;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FILEOPENDIALOGOPTIONS, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
     FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IShellItem,
-    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+    SIGDN_FILESYSPATH,
 };
 use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
 
@@ -193,12 +194,10 @@ impl Prepared {
 
     /// Opens the picker in `folder`, when Windows can find it.
     fn start_in(&self, folder: &Path) {
-        // SAFETY: the path lives until the call returns, and no bind context is passed.
-        let item = unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None) };
-        if let Ok(item) = item {
+        if let Ok(item) = ShellItem::from_path(folder) {
             // SAFETY: a method of the picker this holds, given an item made above. A refused folder leaves the
             // picker where Windows would open it.
-            let _ = unsafe { self.dialog.SetFolder(&item) };
+            let _ = unsafe { self.dialog.SetFolder(item.get()) };
         }
     }
 
@@ -239,16 +238,13 @@ impl Prepared {
 
 /// An item's file system path. `None` for an item that has none.
 fn path_of(item: &IShellItem) -> Option<PathBuf> {
-    // SAFETY: a method of a live item.
-    let name = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }.ok()?;
-    // SAFETY: GetDisplayName allocates the name with CoTaskMemAlloc and hands it over.
-    let name = unsafe { CoTaskString::new(name) };
-    Some(name.to_os_string().into())
+    display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::com::CoTaskString;
     use std::os::windows::ffi::OsStringExt;
 
     fn options(prepared: &Prepared) -> FILEOPENDIALOGOPTIONS {
@@ -319,10 +315,8 @@ mod tests {
         let name = std::ffi::OsString::from_wide(&[0x0061, 0xD800, 0x0062]);
         let path = folder.join(&name);
         std::fs::create_dir_all(&path).expect("a folder with an unpaired surrogate in its name");
-        // SAFETY: the path lives until the call returns, and no bind context is passed.
-        let item = unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(path.as_os_str()), None) }
-            .expect("a shell item for the folder");
-        assert_eq!(path_of(&item), Some(path));
+        let item = ShellItem::from_path(&path).expect("a shell item for the folder");
+        assert_eq!(path_of(item.get()), Some(path));
         let _ = std::fs::remove_dir_all(&folder);
     }
 }
