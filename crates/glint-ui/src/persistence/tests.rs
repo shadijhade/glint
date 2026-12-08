@@ -884,3 +884,34 @@ fn recent_tags_are_saved_and_loaded(cx: &mut gpui_kit::TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A state file as this release writes it, with the settings trimmed to one option so the rest take their defaults.
+const TODAY: &str = include_str!("today.json");
+
+#[test]
+fn a_state_file_written_by_this_release_still_loads() {
+    let dir = temp_dir("today");
+    let path = dir.join(STATE_FILE);
+    std::fs::write(&path, TODAY).expect("writes");
+    let loaded = load_from(&path);
+    assert!(loaded.set_aside.is_none() && !loaded.keep_file);
+    assert_eq!(loaded.state, with_session());
+    // And what is saved now is the same shape.
+    let saved = dir.join("again.json");
+    save_to(&saved, &loaded.state).expect("saves");
+    let again: Value = serde_json::from_slice(&std::fs::read(&saved).expect("reads")).expect("json");
+    let today: Value = serde_json::from_str(TODAY).expect("json");
+    for key in [
+        "history",
+        "pinned",
+        "savedSearches",
+        "remotes",
+        "lastFolder",
+        "session",
+        "visits",
+        "folderViews",
+    ] {
+        assert_eq!(again["state"][key], today["state"][key], "{key}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
