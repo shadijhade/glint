@@ -53,8 +53,10 @@ fn in_folder(folder: &str, item: &str) -> String {
 mod imp {
     use super::{Heard, in_folder};
     use crate::platform::on_thread::OnThread;
+    use glint_model::paths::into_text;
     use std::cell::{Cell, RefCell};
-    use std::ffi::c_void;
+    use std::ffi::{OsString, c_void};
+    use std::os::windows::ffi::OsStringExt;
     use std::rc::Rc;
     use std::time::Duration;
     use windows::Win32::Foundation::{
@@ -417,15 +419,15 @@ mod imp {
             unsafe { ILIsEqual(self.0, other.0) }.as_bool()
         }
 
-        /// Its path on disk.
+        /// Its path on disk, named as Glint names files ([`into_text`]).
         fn path(&self) -> Option<String> {
             // SAFETY: a valid ID list; the string it returns is ours to free, once.
             let name = unsafe { SHGetNameFromIDList(self.0, SIGDN_FILESYSPATH) }.ok()?;
             // SAFETY: the NUL-terminated string the call above returned.
-            let text = unsafe { name.to_string() }.ok();
+            let text = into_text(OsString::from_wide(unsafe { name.as_wide() }));
             // SAFETY: allocated by SHGetNameFromIDList for us; not used after this.
             unsafe { CoTaskMemFree(Some(name.0 as *const c_void)) };
-            text
+            Some(text)
         }
     }
 
