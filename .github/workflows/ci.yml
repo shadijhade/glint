@@ -3,7 +3,7 @@ name: CI
 # Runs on every push to master and on every pull request.
 #
 #   fmt      cargo fmt --check
-#   check     clippy with warnings denied, and the tests of glint-model, glint-query, glint-core and shadui-index
+#   check     clippy with warnings denied, and the tests of glint-model, glint-query, glint-win, glint-core and shadui-index
 #   ui-tests  the tests of glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
@@ -79,8 +79,8 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Tests (glint-model, glint-query, glint-core, shadui-index)
-        run: cargo test -p glint-model -p glint-query -p glint-core -p shadui-index --locked --no-fail-fast
+      - name: Tests (glint-model, glint-query, glint-win, glint-core, shadui-index)
+        run: cargo test -p glint-model -p glint-query -p glint-win -p glint-core -p shadui-index --locked --no-fail-fast
 
   ui-tests:
     name: glint-ui tests

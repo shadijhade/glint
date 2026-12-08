@@ -20,6 +20,7 @@ glint-model = { path = "../glint-model" }
 # A big folder's rows are made on several threads (already in the build: glint-core sorts with it).
 rayon = "1.12"
 glint-core = { path = "../glint-core" }
+glint-win = { path = "../glint-win" }
 async-channel = "2"
 # The `implement` macro (dragdrop.rs) names this crate.
 windows-core = "0.101"

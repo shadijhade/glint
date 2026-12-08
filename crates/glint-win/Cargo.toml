@@ -1,0 +1,15 @@
+[package]
+name = "glint-win"
+description = "Glint's calls into Windows, behind safe types"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+windows = { workspace = true, features = ["Win32_System_Time"] }

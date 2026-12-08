@@ -2695,6 +2695,7 @@ dependencies = [
  "async-channel",
  "glint-core",
  "glint-model",
+ "glint-win",
  "gpui-kit",
  "image",
  "minisign-verify",
@@ -2708,6 +2709,14 @@ dependencies = [
  "windows 0.101.0",
  "windows-core 0.101.0",
  "windows-registry 0.101.0",
+]
+
+[[package]]
+name = "glint-win"
+version = "0.21.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "windows 0.101.0",
 ]
 
 [[package]]
