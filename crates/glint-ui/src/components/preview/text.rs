@@ -264,7 +264,7 @@ pub(super) fn big_icon(path: &str, note: Option<SharedString>, cx: &App) -> AnyE
 }
 
 /// A read of a file's start as text: the path and the encoding to read it as (None: as detected). `E` is why a read
-/// failed: glint-core's error, or words (the README card's sources).
+/// failed, glint-core's error or the words of the README card's sources.
 pub type TextSource<E = String> =
     Arc<dyn Fn(String, Option<String>) -> Pin<Box<dyn Future<Output = Result<TextRead, E>> + Send>> + Send + Sync>;
 

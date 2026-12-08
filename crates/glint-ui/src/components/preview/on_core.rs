@@ -4,7 +4,7 @@ use crate::core_bridge;
 use glint_core::host::async_runtime::JoinError;
 use std::future::Future;
 
-/// A task on glint-core's runtime that gave no answer: it panicked or was stopped.
+/// A task on glint-core's runtime that panicked or was stopped before it answered.
 ///
 /// `core_bridge::run` hands the reason over as text, and glint-core's own [`JoinError`] holds nothing more.
 #[derive(Debug, thiserror::Error)]
