@@ -425,7 +425,6 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
 mod tests {
     use super::*;
     use std::sync::PoisonError;
-    use std::sync::atomic::Ordering;
     use std::time::Duration;
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -701,46 +700,5 @@ mod tests {
         assert_eq!(lock(&spawned).len(), 1);
         assert!(!started.get());
         assert_eq!(window.update(|window, cx| window.notifications(cx).len()), 1);
-    }
-
-    #[gpui_kit::test]
-    fn settings_from_a_secondary_window_are_asked_of_the_main_one_and_a_silent_main_is_told(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let (mut window, _) = rig(cx, Ok(()));
-        let asked = Arc::new(Mutex::new(Vec::new()));
-        let answer = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        {
-            let (asked, answer) = (asked.clone(), answer.clone());
-            window.update(|_, cx| {
-                use_main_ask(
-                    cx,
-                    Arc::new(move |section: Option<String>| {
-                        lock(&asked).push(section);
-                        answer.load(Ordering::SeqCst)
-                    }),
-                );
-            });
-        }
-        // The main window opens its own Settings; only a secondary window asks.
-        assert!(!window.update(|window, cx| crate::components::settings::handed_to_main(window, cx, None)));
-        settle(&mut window);
-        assert!(lock(&asked).is_empty());
-        {
-            let _secondary = as_secondary(window_on("C:\\Work"));
-            assert!(window.update(|window, cx| crate::components::settings::handed_to_main(
-                window,
-                cx,
-                Some("settings-about")
-            )));
-            settle(&mut window);
-            assert_eq!(lock(&asked).as_slice(), [Some("settings-about".to_string())]);
-            assert_eq!(window.update(|window, cx| window.notifications(cx).len()), 0);
-            assert!(!window.update(WindowExt::has_active_dialog), "no Settings of its own");
-            // The main window doesn't answer: the person is told.
-            answer.store(false, Ordering::SeqCst);
-            assert!(window.update(|window, cx| crate::components::settings::handed_to_main(window, cx, None)));
-            settle(&mut window);
-            assert_eq!(window.update(|window, cx| window.notifications(cx).len()), 1);
-        }
     }
 }

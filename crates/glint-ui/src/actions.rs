@@ -476,16 +476,6 @@ mod tests {
     }
 
     #[test]
-    fn no_key_of_the_window_is_one_quick_search_takes_from_every_app() {
-        // Quick search's shortcut is Windows-wide, so the same chord bound in the window never arrives there
-        // (Freeze order was on Ctrl+Alt+F, the default one, and did nothing).
-        for preset in crate::components::settings::QUICK_SHORTCUT_PRESETS {
-            let keys = preset.to_lowercase().replace('+', "-");
-            assert!(BINDINGS.iter().all(|b| b.keys != keys), "{preset} is Quick search's");
-        }
-    }
-
-    #[test]
     fn bindings_make_their_actions_and_every_context_is_a_known_one() {
         for binding in BINDINGS {
             let action = (binding.action)();

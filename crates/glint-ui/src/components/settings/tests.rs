@@ -554,3 +554,57 @@ fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut Te
     click(&mut visual, "settings-choice-font-size-2");
     assert_eq!(settings(&mut visual).font_size, glint_model::store::FontSize::Large);
 }
+
+#[test]
+fn no_key_of_the_window_is_one_quick_search_takes_from_every_app() {
+    // Quick search's shortcut is Windows-wide, so the same chord bound in the window never arrives there
+    // (Freeze order was on Ctrl+Alt+F, the default one, and did nothing).
+    for preset in QUICK_SHORTCUT_PRESETS {
+        let keys = preset.to_lowercase().replace('+', "-");
+        assert!(
+            crate::actions::BINDINGS.iter().all(|b| b.keys != keys),
+            "{preset} is Quick search's"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn settings_from_a_secondary_window_are_asked_of_the_main_one_and_a_silent_main_is_told(cx: &mut TestAppContext) {
+    use crate::platform::secondary::{as_secondary, use_main_ask, window_on};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let (mut window, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let answer = Arc::new(AtomicBool::new(true));
+    {
+        let (asked, answer) = (asked.clone(), answer.clone());
+        window.update(|_, cx| {
+            use_main_ask(
+                cx,
+                Arc::new(move |section: Option<String>| {
+                    lock(&asked).push(section);
+                    answer.load(Ordering::SeqCst)
+                }),
+            );
+        });
+    }
+    // The main window opens its own Settings; only a secondary window asks.
+    assert!(!window.update(|window, cx| handed_to_main(window, cx, None)));
+    window.run_until_parked();
+    assert!(lock(&asked).is_empty());
+    {
+        let _secondary = as_secondary(window_on("C:\\Work"));
+        assert!(window.update(|window, cx| handed_to_main(window, cx, Some("settings-about"))));
+        settle(&mut window, |_| !lock(&asked).is_empty());
+        assert_eq!(lock(&asked).as_slice(), [Some("settings-about".to_string())]);
+        assert_eq!(window.update(|window, cx| window.notifications(cx).len()), 0);
+        assert!(!window.update(WindowExt::has_active_dialog), "no Settings of its own");
+        // The main window doesn't answer: the person is told.
+        answer.store(false, Ordering::SeqCst);
+        assert!(window.update(|window, cx| handed_to_main(window, cx, None)));
+        settle(&mut window, |window| {
+            window.update(|window, cx| window.notifications(cx).len()) == 1
+        });
+    }
+}
