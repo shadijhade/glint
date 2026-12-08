@@ -16,6 +16,7 @@
 //! reads them, nothing here is ever saved (the saver isn't there), and when the main window changes them
 //! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow.
 
+use crate::theme::{self, Looks};
 use glint_model::store::Settings;
 use gpui_kit::{App, Global};
 
@@ -40,6 +41,8 @@ pub fn init(cx: &mut App) {
             _ => {}
         }
     }
+    // Shown when the theme is first applied (`theme::init`).
+    theme::set_looks(cx, Looks::from(&settings));
     cx.set_global(UiState { settings });
 }
 
@@ -56,11 +59,10 @@ pub fn try_settings(cx: &App) -> Option<&Settings> {
 /// Changes the settings, then re-applies what depends on them and redraws every window. The theme is applied
 /// again only when a setting it reads changed: most changes (a sort, a zoom notch, a column's width) don't.
 pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
-    let looks = |s: &Settings| (s.theme, s.accent, s.backdrop, s.font_size);
-    let before = looks(settings(cx));
     change(&mut cx.global_mut::<UiState>().settings);
-    if looks(settings(cx)) != before {
-        crate::theme::apply(cx);
+    let looks = Looks::from(settings(cx));
+    if theme::set_looks(cx, looks) {
+        theme::apply(cx);
     }
     // Saved soon (nothing before `persistence::init`, which loads the saved settings through here).
     crate::persistence::sync(cx);
@@ -70,8 +72,8 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::store::Theme;
-    use gpui_kit::TestAppContext;
+    use glint_model::store::{Accent, Backdrop, FontSize, Theme};
+    use gpui_kit::{TestAppContext, px};
 
     #[gpui_kit::test]
     fn update_changes_the_settings_everyone_reads(cx: &mut TestAppContext) {
@@ -107,6 +109,22 @@ mod tests {
                 start + 1,
                 "the same theme again changes nothing"
             );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_accent_the_backdrop_and_the_text_size_each_apply_the_theme_again(cx: &mut TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            let start = crate::theme::times_applied(cx);
+            update(cx, |s| s.accent = Accent::Windows);
+            assert_eq!(crate::theme::times_applied(cx), start + 1, "the accent");
+            update(cx, |s| s.backdrop = Backdrop::Mica);
+            assert_eq!(crate::theme::times_applied(cx), start + 2, "the backdrop");
+            update(cx, |s| s.font_size = FontSize::Large);
+            assert_eq!(crate::theme::times_applied(cx), start + 3, "the text size");
+            assert_eq!(crate::theme::rem_size(cx), px(18.), "the larger text shows");
         });
     }
 }

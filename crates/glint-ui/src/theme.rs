@@ -9,7 +9,7 @@
 //! [`apply`] recomputes everything. It runs at start, when the settings change, when Windows switches between light
 //! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]).
 
-use glint_model::store::{Accent, Backdrop, FontSize, Theme as ThemeSetting};
+use glint_model::store::{Accent, Backdrop, FontSize, Settings, Theme as ThemeSetting};
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
 
@@ -312,8 +312,29 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
     });
 }
 
+/// The settings the theme reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Looks {
+    pub theme: ThemeSetting,
+    pub accent: Accent,
+    pub backdrop: Backdrop,
+    pub font_size: FontSize,
+}
+
+impl From<&Settings> for Looks {
+    fn from(settings: &Settings) -> Self {
+        Self {
+            theme: settings.theme,
+            accent: settings.accent,
+            backdrop: settings.backdrop,
+            font_size: settings.font_size,
+        }
+    }
+}
+
 /// What the theme is now: the tokens in use, and the facts they were made from.
 pub struct GlintTheme {
+    looks: Looks,
     tokens: Tokens,
     backdrop: Option<WindowBackgroundAppearance>,
     windows_accent: Option<WindowsAccent>,
@@ -321,7 +342,33 @@ pub struct GlintTheme {
     rem: Pixels,
 }
 
+impl GlintTheme {
+    /// The theme until [`apply`] first runs: `looks`, with light tokens and no material.
+    fn unapplied(looks: Looks) -> Self {
+        Self {
+            looks,
+            tokens: Tokens::new(false, None),
+            backdrop: None,
+            windows_accent: None,
+            rem: pixels_of(looks.font_size),
+        }
+    }
+}
+
 impl Global for GlintTheme {}
+
+/// Stores the settings the theme reads, and returns whether they changed. [`apply`] shows them.
+pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
+    let Some(theme) = cx.try_global::<GlintTheme>() else {
+        cx.set_global(GlintTheme::unapplied(looks));
+        return true;
+    };
+    if theme.looks == looks {
+        return false;
+    }
+    cx.global_mut::<GlintTheme>().looks = looks;
+    true
+}
 
 /// Glint's tokens now. Cheap: a global lookup.
 pub fn tokens(cx: &App) -> &Tokens {
@@ -495,7 +542,7 @@ pub fn times_applied(cx: &App) -> usize {
 }
 
 /// Start-up step 2: builds the theme, then reads Windows' accent color (off the UI thread) and watches for
-/// changes to it and to light/dark. Needs `gpui_kit::init` and `state::init` to have run.
+/// changes to it and to light/dark. Needs `gpui_kit::init` and [`set_looks`] to have run.
 pub fn init(cx: &mut App) {
     motion::init(cx);
     sync_scrollbars_with_windows(cx);
@@ -530,7 +577,7 @@ pub fn on_appearance_changed(cx: &mut App) {
     // Windows tells of its "Animation effects" and "Always show scrollbars" switches the same way.
     motion::sync_with_windows(cx);
     sync_scrollbars_with_windows(cx);
-    if crate::state::settings(cx).theme == ThemeSetting::System {
+    if cx.global::<GlintTheme>().looks.theme == ThemeSetting::System {
         apply(cx);
     }
 }
@@ -555,16 +602,16 @@ pub fn sync_scrollbars_with_windows(cx: &mut App) {
     }
 }
 
-/// Recomputes the tokens from the settings and Windows' state, and maps them onto gpui-component's theme.
-/// Call after anything the theme depends on changed ([`crate::state::update`] does).
+/// Recomputes the tokens from the looks [`set_looks`] stored and Windows' state, and maps them onto
+/// gpui-component's theme. Call after anything the theme depends on changed.
 pub fn apply(cx: &mut App) {
     #[cfg(test)]
     cx.set_global(Applied(times_applied(cx) + 1));
-    let (choice, accent_choice, backdrop_choice, font_size) = {
-        let s = crate::state::settings(cx);
-        (s.theme, s.accent, s.backdrop, s.font_size)
+    let (looks, windows_accent) = {
+        let theme = cx.global::<GlintTheme>();
+        (theme.looks, theme.windows_accent.clone())
     };
-    let dark = match choice {
+    let dark = match looks.theme {
         ThemeSetting::Dark => true,
         ThemeSetting::Light => false,
         ThemeSetting::System => matches!(
@@ -572,26 +619,24 @@ pub fn apply(cx: &mut App) {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ),
     };
-    let windows_accent = cx
-        .try_global::<GlintTheme>()
-        .and_then(|theme| theme.windows_accent.clone());
-    let accent = (accent_choice == Accent::Windows)
+    let accent = (looks.accent == Accent::Windows)
         .then_some(windows_accent.as_ref())
         .flatten();
     let tokens = Tokens::new(dark, accent);
-    let backdrop = if backdrop_choice == Backdrop::Mica {
+    let backdrop = if looks.backdrop == Backdrop::Mica {
         supported_material()
     } else {
         None
     };
     let (sans, mono) = families(cx);
-    let font_size = pixels_of(font_size);
+    let font_size = pixels_of(looks.font_size);
     let chrome = if backdrop.is_some() {
         hsla(0., 0., 0., 0.)
     } else {
         tokens.chrome
     };
     cx.set_global(GlintTheme {
+        looks,
         tokens: tokens.clone(),
         backdrop,
         windows_accent,
@@ -1005,5 +1050,35 @@ mod tests {
             sum(accent.light[2]) >= sum(accent.accent) && sum(accent.dark[2]) <= sum(accent.accent),
             "{accent:?}"
         );
+    }
+
+    #[gpui_kit::test]
+    fn the_stored_looks_decide_what_applying_shows(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let dark = Looks {
+                theme: ThemeSetting::Dark,
+                backdrop: Backdrop::Solid,
+                ..Looks::from(&Settings::default())
+            };
+            assert!(set_looks(cx, dark), "the first looks");
+            assert!(!set_looks(cx, dark), "the same looks again");
+            apply(cx);
+            assert!(tokens(cx).dark);
+            // Windows switching between light and dark is followed by the System theme only.
+            let applied = times_applied(cx);
+            on_appearance_changed(cx);
+            assert_eq!(times_applied(cx), applied);
+            assert!(set_looks(
+                cx,
+                Looks {
+                    theme: ThemeSetting::System,
+                    ..dark
+                }
+            ));
+            on_appearance_changed(cx);
+            assert_eq!(times_applied(cx), applied + 1);
+        });
     }
 }
