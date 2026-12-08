@@ -28,8 +28,11 @@ use crate::platform::shell_window;
 use glint_core::{archive, fsx};
 use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
+use glint_win::com::Sta;
+use glint_win::shell_windows::{self, KnownFolder};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -254,12 +257,6 @@ fn file_url_to_path(url: &str) -> Option<String> {
 
 /// Resolves Windows virtual shell locations (`This PC`, `Recycle Bin`, and `shell:<KnownFolder>`) directly into Glint targets.
 fn resolve_virtual_location(arg: &str) -> Option<Target> {
-    use windows::Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Music,
-        FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent, FOLDERID_RoamingAppData,
-        FOLDERID_Startup, FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
-    };
-    use windows::core::GUID;
     let lower = arg.trim().to_ascii_lowercase();
     match lower.as_str() {
         "::{20d04fe0-3aea-1069-a2d8-08002b30309d}"
@@ -283,29 +280,29 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
     }
     let shell_name = lower.strip_prefix("shell:")?;
     // Windows' own names have spaces ("My Pictures", "Local AppData").
-    let id: GUID = match shell_name.replace(' ', "").as_str() {
-        "downloads" => FOLDERID_Downloads,
-        "desktop" => FOLDERID_Desktop,
-        "personal" | "documents" => FOLDERID_Documents,
-        "mypictures" | "pictures" => FOLDERID_Pictures,
-        "mymusic" | "music" => FOLDERID_Music,
-        "myvideo" | "videos" => FOLDERID_Videos,
-        "profile" | "usersfilesfolder" => FOLDERID_Profile,
-        "recent" => FOLDERID_Recent,
-        "appdata" => FOLDERID_RoamingAppData,
-        "localappdata" => FOLDERID_LocalAppData,
-        "startup" => FOLDERID_Startup,
-        "programfiles" => FOLDERID_ProgramFiles,
-        "windows" => FOLDERID_Windows,
+    let known = match shell_name.replace(' ', "").as_str() {
+        "downloads" => KnownFolder::Downloads,
+        "desktop" => KnownFolder::Desktop,
+        "personal" | "documents" => KnownFolder::Documents,
+        "mypictures" | "pictures" => KnownFolder::Pictures,
+        "mymusic" | "music" => KnownFolder::Music,
+        "myvideo" | "videos" => KnownFolder::Videos,
+        "profile" | "usersfilesfolder" => KnownFolder::Profile,
+        "recent" => KnownFolder::Recent,
+        "appdata" => KnownFolder::RoamingAppData,
+        "localappdata" => KnownFolder::LocalAppData,
+        "startup" => KnownFolder::Startup,
+        "programfiles" => KnownFolder::ProgramFiles,
+        "windows" => KnownFolder::Windows,
         _ => return None,
     };
-    // SAFETY: `id` is a valid known-folder GUID; the returned buffer is read once and freed with CoTaskMemFree.
-    let pwstr = unsafe { SHGetKnownFolderPath(&raw const id, KF_FLAG_DEFAULT, None) }.ok()?;
-    // SAFETY: `pwstr` is the NUL-terminated string Windows just returned.
-    let text = unsafe { pwstr.to_string() }.ok();
-    // SAFETY: the buffer came from SHGetKnownFolderPath, which documents CoTaskMemFree for it; not used again.
-    unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(pwstr.0.cast_const().cast())) };
-    let folder = text.and_then(|t| fsx::normalize(&t).ok())?;
+    // A path that isn't valid Unicode is left to File Explorer.
+    let text = shell_windows::known_folder(known)
+        .ok()?
+        .into_os_string()
+        .into_string()
+        .ok()?;
+    let folder = fsx::normalize(&text).ok()?;
     Some(Target {
         path: folder,
         select: None,
@@ -336,33 +333,11 @@ fn is_shell_location(arg: &str) -> bool {
 /// Opens what the app can't in File Explorer, with its own "open" (which stays File Explorer's even
 /// when folders open here by default, so this can't come back here).
 pub fn hand_to_explorer(items: &[String]) {
-    use windows::Win32::System::Com::{
-        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
-    };
-    use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
-    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    use windows::core::{HSTRING, PCWSTR, w};
-
-    // File Explorer's "open" is a COM verb.
-    // SAFETY: plain COM initialisation for this thread; balanced by CoUninitialize below when it succeeded.
-    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    // File Explorer's "open" is a COM verb. A thread already in the multithreaded apartment stays in it.
+    let _apartment = Sta::enter().ok();
     for item in items {
-        let file = HSTRING::from(item.as_str());
-        let mut info = SHELLEXECUTEINFOW {
-            cbSize: glint_model::num::size_u32::<SHELLEXECUTEINFOW>(),
-            // Finished before it returns, since this process may end right after.
-            fMask: SEE_MASK_NOASYNC,
-            lpVerb: w!("open"),
-            lpFile: PCWSTR(file.as_ptr()),
-            nShow: SW_SHOWNORMAL.0,
-            ..Default::default()
-        };
-        // SAFETY: `info` is fully initialised and `file` (the string `lpFile` points to) outlives the call.
-        let _ = unsafe { ShellExecuteExW(&raw mut info) };
-    }
-    if com.is_ok() {
-        // SAFETY: CoInitializeEx succeeded on this thread above.
-        unsafe { CoUninitialize() };
+        // Windows tells the user itself what it can't open.
+        let _ = shell_windows::open(OsStr::new(item));
     }
 }
 

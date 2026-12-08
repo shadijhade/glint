@@ -1,14 +1,16 @@
-//! The shell's windows (`IShellWindows`): opening a folder in File Explorer with items selected, and a stand-in for a
-//! folder among them, which hears the items apps ask it to select.
+//! The shell's windows (`IShellWindows`): opening places in File Explorer, where the known folders its `shell:` names
+//! stand for are, and a stand-in for a folder among its windows, which hears the items apps ask it to select.
 //!
 //! `SHOpenFolderAndSelectItems` asks a shell window showing a folder to select an item in it, and with none opens the
 //! folder and waits about 20 s for such a window. The stand-in is a hidden window with just enough of a shell window's
 //! interfaces, registered under every ID list an app may ask for the folder by (`IdList::names`).
 
 mod explorer;
+mod known;
 mod stand;
 
-pub use explorer::{SelectError, open_and_select};
+pub use explorer::{SelectError, open, open_and_select};
+pub use known::{KnownFolder, known_folder};
 
 use crate::abi::size_u32;
 use crate::com::{OnThread, Sta, this_thread};
