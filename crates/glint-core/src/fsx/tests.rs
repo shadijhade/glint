@@ -484,6 +484,19 @@ fn lists_and_stats_a_folder() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// `describe` and `file_error` read the kind and code of a failed call, so an error from Windows keeps its code, even
+/// one that isn't a Win32 error.
+#[test]
+fn a_failed_call_keeps_the_code_windows_gave() {
+    use windows::Win32::Foundation::{E_FAIL, ERROR_PATH_NOT_FOUND};
+    let missing = std::env::temp_dir().join("glint-no-such-folder").join("deeper");
+    let error = read_dir(&missing).expect_err("a missing folder can't be listed");
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    assert_eq!(error.raw_os_error(), Some(ERROR_PATH_NOT_FOUND.0.cast_signed()));
+    let other = io::Error::from(windows::core::Error::from(E_FAIL));
+    assert_eq!(other.raw_os_error(), Some(E_FAIL.0));
+}
+
 #[test]
 fn a_folder_is_handed_over_as_it_was_read() {
     let dir = std::env::temp_dir().join(format!("glint-listing-test-{}", std::process::id()));

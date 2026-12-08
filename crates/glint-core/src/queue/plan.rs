@@ -146,6 +146,5 @@ fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let (a, b) = (glint_win::text::wide_path(from), glint_win::text::wide_path(to));
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
     // SAFETY: `a` and `b` are NUL-terminated (`wide_path`) and outlive the call.
-    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }
-        .map_err(|e| crate::fsx::io_error(&e))
+    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(io::Error::from)
 }

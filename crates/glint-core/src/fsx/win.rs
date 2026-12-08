@@ -12,15 +12,6 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-pub fn io_error(e: &windows::core::Error) -> io::Error {
-    let code = e.code().0.cast_unsigned();
-    if code & 0xFFFF_0000 == 0x8007_0000 {
-        io::Error::from_raw_os_error((code & 0xFFFF).cast_signed())
-    } else {
-        io::Error::other(e.message())
-    }
-}
-
 fn unix_ms(time: FILETIME) -> i64 {
     let ticks = (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
     if ticks == 0 {
@@ -205,7 +196,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
         Ok(handle) => FindHandle(handle),
         // Drive roots have no "." and ".." entries, so an empty one finds nothing at all.
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-        Err(e) => return Err(io_error(&e)),
+        Err(e) => return Err(e.into()),
     };
     let mut entries = Vec::new();
     let result = loop {
@@ -229,7 +220,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
-                Err(io_error(&e))
+                Err(e.into())
             };
         }
     };
@@ -264,7 +255,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => {
             return Ok(super::DirCounts::default());
         }
-        Err(e) => return Err(io_error(&e)),
+        Err(e) => return Err(e.into()),
     };
     let mut counts = super::DirCounts::default();
     let result = loop {
@@ -285,7 +276,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
-                Err(io_error(&e))
+                Err(e.into())
             };
         }
     };
@@ -317,7 +308,7 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
     let handle = match found {
         Ok(handle) => FindHandle(handle),
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-        Err(e) => return Err(io_error(&e)),
+        Err(e) => return Err(e.into()),
     };
     let mut entries = Vec::new();
     let result = loop {
@@ -341,7 +332,7 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
             break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 Ok(())
             } else {
-                Err(io_error(&e))
+                Err(e.into())
             };
         }
     };
@@ -425,7 +416,7 @@ pub fn probe(dir: &Path) -> io::Result<()> {
             Ok(())
         }
         Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => Ok(()),
-        Err(e) => Err(io_error(&e)),
+        Err(e) => Err(e.into()),
     }
 }
 

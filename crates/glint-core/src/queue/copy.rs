@@ -47,7 +47,7 @@ pub(super) fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
             )
         };
     }
-    res.map_err(|e| crate::fsx::io_error(&e))
+    res.map_err(io::Error::from)
 }
 
 /// What a copy's progress routine is given: the job, and the bytes done before this file.
@@ -143,6 +143,6 @@ pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, bas
     match result {
         Ok(()) => Ok(()),
         Err(_) if job.stop() => Err(FileError::Cancelled),
-        Err(e) => Err(FileError::Copy(crate::fsx::io_error(&e))),
+        Err(e) => Err(FileError::Copy(e.into())),
     }
 }
