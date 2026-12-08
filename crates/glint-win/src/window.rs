@@ -7,10 +7,12 @@ use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, GetWindowRect, IsWindowVisible, MONITORINFOF_PRIMARY, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW,
-    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPlacement, SetWindowPos,
-    ShowWindow, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
+    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, MONITORINFOF_PRIMARY,
+    SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::BOOL;
 
@@ -38,6 +40,21 @@ impl Hwnd {
     pub fn is_visible(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// The window's dots per inch, 96 at a scale of 100 %. Zero for a handle with no window.
+    #[must_use]
+    pub fn dpi(self) -> u32 {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { GetDpiForWindow(self.get()) }
+    }
+
+    /// Whether the calling thread made the window. False for a handle with no window.
+    pub(crate) fn is_on_this_thread(self) -> bool {
+        // SAFETY: Windows checks the handle, and the process id isn't asked for.
+        let thread = unsafe { GetWindowThreadProcessId(self.get(), None) };
+        // SAFETY: no arguments.
+        thread != 0 && thread == unsafe { GetCurrentThreadId() }
     }
 
     /// The window's rectangle on the screen, its frame included.
@@ -362,9 +379,23 @@ mod tests {
     }
 
     #[test]
+    fn a_window_belongs_to_the_thread_that_made_it_and_has_a_scale() {
+        let window = Hidden::new();
+        assert!(window.0.is_on_this_thread());
+        let handle = window.0;
+        let elsewhere = std::thread::spawn(move || handle.is_on_this_thread())
+            .join()
+            .expect("the other thread");
+        assert!(!elsewhere);
+        assert!(window.0.dpi() >= 96);
+    }
+
+    #[test]
     fn a_handle_without_a_window_fails_each_call() {
         let nothing = Hwnd::from_raw(0x7FFF_0000);
         assert!(!nothing.is_visible());
+        assert!(!nothing.is_on_this_thread());
+        assert_eq!(nothing.dpi(), 0);
         assert!(nothing.rect().is_err());
         assert!(nothing.placement().is_err());
         assert!(nothing.move_to(Rect::default()).is_err());

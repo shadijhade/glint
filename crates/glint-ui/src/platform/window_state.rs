@@ -424,31 +424,14 @@ pub fn folder_links(
     added
 }
 
-/// The state the taskbar progress bar can be in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ProgressState {
-    /// No bar.
-    None,
-    /// A marquee, no value.
-    Indeterminate,
-    /// Green, with a value.
-    Normal,
-    /// Yellow.
-    Paused,
-}
-
-impl ProgressState {
-    /// Whether a completed/total value is shown in this state.
-    fn shows_value(self) -> bool {
-        !matches!(self, Self::None | Self::Indeterminate)
-    }
-}
+pub use glint_win::taskbar::ProgressState;
 
 /// The progress value to set: `(completed, total)` with completed capped at total, or None when the state
 /// shows no value or total is zero.
 pub fn progress_value(state: ProgressState, completed: Option<u64>, total: Option<u64>) -> Option<(u64, u64)> {
+    let shows_value = !matches!(state, ProgressState::None | ProgressState::Indeterminate);
     match (completed, total) {
-        (Some(c), Some(t)) if t > 0 && state.shows_value() => Some((c.min(t), t)),
+        (Some(c), Some(t)) if t > 0 && shows_value => Some((c.min(t), t)),
         _ => None,
     }
 }
@@ -550,29 +533,23 @@ mod imp {
         BUTTONS, FIRST_ID, LinkSpec, ProgressState, clicked_button, folder_links, progress_value, system32, task_links,
         thumb_channel,
     };
+    use glint_win::icon::Icon;
+    use glint_win::message::AppMessage;
+    use glint_win::subclass::{self, Message, Next, Subclass};
+    use glint_win::taskbar::{Taskbar, ThumbBarButton};
+    use glint_win::window::Hwnd;
     use std::path::Path;
-    use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, PROPERTYKEY, RECT, WPARAM};
-    use windows::Win32::Graphics::Gdi::{
-        ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
-        CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER,
-        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, FW_NORMAL, GdiFlush, GetTextFaceW, HDC, HGDIOBJ,
-        OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
-    };
+    use std::rc::Rc;
+    use windows::Win32::Foundation::{HWND, PROPERTYKEY};
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
-    use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
-        DefSubclassProc, DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW,
-        ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, ShellLink, TBPF_INDETERMINATE, TBPF_NOPROGRESS,
-        TBPF_NORMAL, TBPF_PAUSED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED, THUMBBUTTON,
-        TaskbarList,
+        DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconIndirect, HICON, ICONINFO, RegisterWindowMessageW, WM_COMMAND, WM_NCDESTROY, WM_SETTINGCHANGE,
-    };
-    use windows::core::{GUID, HSTRING, Interface, Owned, PCWSTR, create_instance, w};
+    use windows::Win32::UI::WindowsAndMessaging::{WM_COMMAND, WM_SETTINGCHANGE};
+    use windows::core::{GUID, HSTRING, Interface, PCWSTR, create_instance, w};
     use windows_registry::{CURRENT_USER, Type};
 
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
@@ -594,21 +571,12 @@ mod imp {
     thread_local! {
         /// Cached Windows taskbar theme (invalidated on `WM_SETTINGCHANGE` `ImmersiveColorSet`).
         static TASKBAR_LIGHT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
-        /// Cached `ITaskbarList3` COM object for the UI thread, initialized once with `HrInit`.
-        static TASKBAR_LIST: std::cell::OnceCell<Option<ITaskbarList3>> = const { std::cell::OnceCell::new() };
+        /// The taskbar, connected once for the UI thread, whose apartment GPUI set up.
+        static TASKBAR: std::cell::OnceCell<Option<Taskbar>> = const { std::cell::OnceCell::new() };
     }
 
-    fn taskbar_list() -> Option<ITaskbarList3> {
-        TASKBAR_LIST.with(|cell| {
-            // SAFETY: COM is initialized on this thread, the UI's, which is the one that asks; the taskbar list is made
-            // and kept here, one for the thread.
-            cell.get_or_init(|| unsafe {
-                let bar: ITaskbarList3 = create_instance(&TaskbarList).ok()?;
-                bar.HrInit().ok()?;
-                Some(bar)
-            })
-            .clone()
-        })
+    fn taskbar() -> Option<Taskbar> {
+        TASKBAR.with(|cell| cell.get_or_init(|| Taskbar::new().ok()).clone())
     }
 
     /// Windows' own parts (the taskbar, its previews) are light: Settings, Personalization, Colors.
@@ -743,21 +711,14 @@ mod imp {
     }
 
     pub fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
-        let Some(bar) = taskbar_list() else {
+        let Some(bar) = taskbar() else {
             return;
         };
-        // SAFETY: COM calls on the UI thread (OLE is initialized by GPUI) with a window handle.
-        unsafe {
-            let flag = match state {
-                ProgressState::Indeterminate => TBPF_INDETERMINATE,
-                ProgressState::Normal => TBPF_NORMAL,
-                ProgressState::Paused => TBPF_PAUSED,
-                ProgressState::None => TBPF_NOPROGRESS,
-            };
-            let _ = bar.SetProgressState(hwnd, flag);
-            if let Some((c, t)) = progress_value(state, completed, total) {
-                let _ = bar.SetProgressValue(hwnd, c, t);
-            }
+        let window = Hwnd::from(hwnd);
+        // A window without a taskbar button has no bar to show, which is no failure of what the user is doing.
+        let _ = bar.set_progress_state(window, state);
+        if let Some((done, all)) = progress_value(state, completed, total) {
+            let _ = bar.set_progress_value(window, done, all);
         }
     }
 
@@ -768,9 +729,9 @@ mod imp {
         /// They're on the taskbar button there is now (Explorer restarting, or the window coming back from the
         /// tray, makes a new one).
         added: bool,
-        /// Icons drawn for a taskbar this light or dark, at this size.
-        icons: Vec<Owned<HICON>>,
-        drawn: Option<(bool, i32)>,
+        /// Icons drawn for a taskbar this light or dark, at this size. One that failed to draw is missing.
+        icons: Vec<Option<Rc<Icon>>>,
+        drawn: Option<(bool, u16)>,
         /// The window the subclass is on.
         subclassed: bool,
     }
@@ -779,25 +740,26 @@ mod imp {
         static THUMBS: std::cell::RefCell<Thumbs> = std::cell::RefCell::new(Thumbs::default());
     }
 
-    /// This module's subclass of the window.
-    const SUBCLASS: usize = 0x676C_7462;
-
+    /// The message the taskbar sends when it has made a window's button, registered once.
     static BUTTON_CREATED: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
+    /// The fonts the glyphs come from, Windows 11's icon font and then Windows 10's.
+    pub(super) const ICON_FONTS: [&str; 2] = ["Segoe Fluent Icons", "Segoe MDL2 Assets"];
+
     pub fn thumb_buttons(hwnd: HWND, enabled: [bool; 3]) {
+        let window = Hwnd::from(hwnd);
         let first = THUMBS.with_borrow_mut(|t| {
             t.enabled = enabled;
             !std::mem::replace(&mut t.subclassed, true)
         });
         if first {
-            // SAFETY: registering a message name and subclassing a window of this thread; `thumb_messages` has
-            // the required signature and stays valid for the process.
-            unsafe {
-                let _ = BUTTON_CREATED.set(RegisterWindowMessageW(w!("TaskbarButtonCreated")));
-                let _ = SetWindowSubclass(hwnd, Some(thumb_messages), SUBCLASS, 0);
+            if let Ok(message) = AppMessage::registered("TaskbarButtonCreated") {
+                let _ = BUTTON_CREATED.set(message.id());
             }
+            // Without the subclass the buttons still show, and only their clicks are lost.
+            let _ = subclass::add::<ThumbMessages>(window);
         }
-        show_thumbs(hwnd);
+        show_thumbs(window);
     }
 
     fn forget_thumbs() {
@@ -806,259 +768,90 @@ mod imp {
         });
     }
 
+    /// The buttons' icon size in pixels for a window at `dpi`, which is 16 at 100 %.
+    fn icon_size(dpi: u32) -> u16 {
+        if dpi == 0 {
+            16
+        } else {
+            u16::try_from((16 * u64::from(dpi) + 48) / 96).unwrap_or(16)
+        }
+    }
+
+    /// A glyph of Windows' icon font, `size` pixels square in `color` (0xRRGGBB), as an icon.
+    pub(super) fn glyph_icon(glyph: u16, size: u16, color: u32) -> Option<Icon> {
+        let coverage = glint_win::gdi::glyph(glyph, size, &ICON_FONTS).ok()??;
+        Icon::tinted(&coverage, color).ok()
+    }
+
     /// Puts the buttons on the taskbar button, or brings them up to date there.
-    fn show_thumbs(hwnd: HWND) {
-        let Some(bar) = taskbar_list() else {
+    fn show_thumbs(window: Hwnd) {
+        let Some(bar) = taskbar() else {
             return;
         };
-        // SAFETY: COM calls on the UI thread with a window handle; each icon `glyph_icon` makes is new, and `THUMBS` owns
-        // it until it is replaced.
-        unsafe {
-            // Built under the borrow, handed to the taskbar after it ends: Windows can send this window messages
-            // during the calls, and `thumb_messages` borrows THUMBS again for them.
-            let (buttons, added) = THUMBS.with_borrow_mut(|t| {
-                let light = taskbar_is_light();
-                let dpi = GetDpiForWindow(hwnd);
-                let size = if dpi == 0 {
-                    16
-                } else {
-                    i32::try_from((16 * u64::from(dpi) + 48) / 96).unwrap_or(16)
-                };
-                if t.drawn != Some((light, size)) {
-                    let color = if light { 0x001F_1F1F } else { 0x00FF_FFFF };
-                    // A glyph that failed to draw leaves an empty handle, which frees nothing.
-                    t.icons = BUTTONS
-                        .iter()
-                        .map(|&(_, glyph, _)| Owned::new(glyph_icon(glyph, size, color).unwrap_or_default()))
-                        .collect();
-                    t.drawn = Some((light, size));
-                }
-                let buttons: Vec<THUMBBUTTON> = BUTTONS
+        // Read under the borrow and handed to the taskbar after it ends, as Windows can send this window messages
+        // during the calls, and `ThumbMessages` borrows THUMBS again for them.
+        let (icons, enabled, added) = THUMBS.with_borrow_mut(|t| {
+            let light = taskbar_is_light();
+            let size = icon_size(window.dpi());
+            if t.drawn != Some((light, size)) {
+                let color = if light { 0x001F_1F1F } else { 0x00FF_FFFF };
+                t.icons = BUTTONS
                     .iter()
-                    .enumerate()
-                    .zip(FIRST_ID..)
-                    .map(|((i, &(_, _, tip)), id)| {
-                        let mut button = THUMBBUTTON {
-                            dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
-                            iId: id,
-                            hIcon: t.icons.get(i).map_or_else(HICON::default, |icon| **icon),
-                            dwFlags: if t.enabled[i] { THBF_ENABLED } else { THBF_DISABLED },
-                            ..Default::default()
-                        };
-                        for (to, from) in button.szTip.iter_mut().zip(tip.encode_utf16()) {
-                            *to = from;
-                        }
-                        button
-                    })
+                    .map(|&(_, glyph, _)| glyph_icon(glyph, size, color).map(Rc::new))
                     .collect();
-                (buttons, t.added)
-            });
-            if added {
-                let _ = bar.ThumbBarUpdateButtons(hwnd, &buttons);
-            } else {
-                // Before the taskbar button is made this fails: TaskbarButtonCreated brings them then.
-                let ok = bar.ThumbBarAddButtons(hwnd, &buttons).is_ok();
-                THUMBS.with_borrow_mut(|t| t.added = ok);
+                t.drawn = Some((light, size));
             }
+            (t.icons.clone(), t.enabled, t.added)
+        });
+        let buttons: Vec<ThumbBarButton<'_>> = BUTTONS
+            .iter()
+            .zip(FIRST_ID..)
+            .zip(enabled)
+            .enumerate()
+            .map(|(i, ((&(_, _, tip), id), enabled))| ThumbBarButton {
+                id,
+                icon: icons.get(i).and_then(Option::as_deref),
+                tip,
+                enabled,
+            })
+            .collect();
+        if added {
+            let _ = bar.update_buttons(window, &buttons);
+        } else {
+            // Before the taskbar button is made this fails: TaskbarButtonCreated brings them then.
+            let ok = bar.add_buttons(window, &buttons).is_ok();
+            THUMBS.with_borrow_mut(|t| t.added = ok);
         }
     }
 
     /// The window's messages: a button's click, a new taskbar button, and a change of colors. It runs inside the
     /// window procedure, so a click is only queued ([`super::thumb_button_events`]), never acted on here.
-    ///
-    /// # Safety
-    /// For Windows to call, as the subclass procedure `show_thumbs` puts on the window, on the UI thread.
-    unsafe extern "system" fn thumb_messages(
-        hwnd: HWND,
-        msg: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-        _: usize,
-        _: usize,
-    ) -> LRESULT {
-        if msg == WM_COMMAND {
-            if let Some(button) = clicked_button(wparam.0) {
-                let _ = thumb_channel().0.try_send(button);
-                return LRESULT(0);
-            }
-        } else if BUTTON_CREATED.get() == Some(&msg) {
-            THUMBS.with_borrow_mut(|t| t.added = false);
-            show_thumbs(hwnd);
-        } else if msg == WM_SETTINGCHANGE && lparam.0 != 0 {
-            // SAFETY: for WM_SETTINGCHANGE, a non-zero LPARAM is a NUL-terminated string from the sender.
-            let area = unsafe { PCWSTR(lparam.0 as *const u16).to_string() };
-            if area.is_ok_and(|s| s == "ImmersiveColorSet") {
+    struct ThumbMessages;
+
+    impl Subclass for ThumbMessages {
+        fn message(window: Hwnd, message: &Message, next: Next<'_>) -> isize {
+            let id = message.id();
+            if id == WM_COMMAND {
+                if let Some(button) = clicked_button(message.wparam()) {
+                    let _ = thumb_channel().0.try_send(button);
+                    return 0;
+                }
+            } else if BUTTON_CREATED.get() == Some(&id) {
+                THUMBS.with_borrow_mut(|t| t.added = false);
+                show_thumbs(window);
+            } else if id == WM_SETTINGCHANGE && message.setting_area().as_deref() == Some("ImmersiveColorSet") {
                 TASKBAR_LIGHT.with(|cell| cell.set(None));
                 if THUMBS.with_borrow(|t| t.added) {
                     // Light or dark: drawn again in the taskbar's colors.
-                    show_thumbs(hwnd);
+                    show_thumbs(window);
                 }
             }
-        } else if msg == WM_NCDESTROY {
-            // SAFETY: removing this module's own subclass while it runs, as the documentation advises.
-            unsafe {
-                let _ = RemoveWindowSubclass(hwnd, Some(thumb_messages), SUBCLASS);
-            }
+            next.pass()
+        }
+
+        fn destroyed(_: Hwnd) {
             forget_thumbs();
         }
-        // SAFETY: forwarding to the next procedure in the chain with the arguments we were given.
-        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
-    }
-
-    /// A memory DC, deleted when it goes out of scope.
-    struct MemDc(HDC);
-
-    impl Drop for MemDc {
-        fn drop(&mut self) {
-            // SAFETY: the DC came from `CreateCompatibleDC` and is deleted once, here.
-            let _ = unsafe { DeleteDC(self.0) };
-        }
-    }
-
-    /// A GDI object selected into a memory DC, taken out again when it goes out of scope. Declare it after the
-    /// object, so that the object is deleted only once it is out of the DC.
-    struct Selected<'a> {
-        dc: &'a MemDc,
-        previous: HGDIOBJ,
-    }
-
-    impl<'a> Selected<'a> {
-        /// Selects `object` into `dc`.
-        ///
-        /// # Safety
-        /// `object` must be a live GDI object that outlives the guard.
-        unsafe fn new(dc: &'a MemDc, object: HGDIOBJ) -> Self {
-            // SAFETY: the DC is alive while it is borrowed, and the caller vouches for `object`.
-            let previous = unsafe { SelectObject(dc.0, object) };
-            Self { dc, previous }
-        }
-    }
-
-    impl Drop for Selected<'_> {
-        fn drop(&mut self) {
-            // SAFETY: puts back what the DC held before, and the DC is alive while it is borrowed.
-            unsafe { SelectObject(self.dc.0, self.previous) };
-        }
-    }
-
-    /// A glyph of Windows' icon font, `size` pixels square in `color` (0xRRGGBB), as top-down BGRA pixels:
-    /// drawn white on black without ClearType, so each pixel's brightness is how much of it the glyph covers,
-    /// which becomes its alpha.
-    pub(super) fn glyph_pixels(glyph: u16, size: i32, color: u32) -> Option<Vec<u8>> {
-        if size <= 0 {
-            return None;
-        }
-        // SAFETY: GDI calls on a memory DC made here; every object selected into it is taken out and deleted
-        // before returning, and `bits` (the DIB's pixels) is read only while the bitmap is alive.
-        unsafe {
-            let dc = MemDc(CreateCompatibleDC(None));
-            let mut bits = std::ptr::null_mut();
-            let Ok(bitmap) = CreateDIBSection(Some(dc.0), &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0)
-            else {
-                return None;
-            };
-            let bitmap = Owned::new(bitmap);
-            let _bitmap_in = Selected::new(&dc, HGDIOBJ(bitmap.0));
-            let mut drawn = false;
-            for face in [w!("Segoe Fluent Icons"), w!("Segoe MDL2 Assets")] {
-                let font = Owned::new(CreateFontW(
-                    -(size * 4 / 5),
-                    0,
-                    0,
-                    0,
-                    FW_NORMAL.0.cast_signed(),
-                    0,
-                    0,
-                    0,
-                    DEFAULT_CHARSET,
-                    OUT_DEFAULT_PRECIS,
-                    CLIP_DEFAULT_PRECIS,
-                    ANTIALIASED_QUALITY,
-                    u32::from(DEFAULT_PITCH.0),
-                    face,
-                ));
-                let _font_in = Selected::new(&dc, HGDIOBJ(font.0));
-                let mut chosen = [0u16; 64];
-                let len =
-                    (usize::try_from(GetTextFaceW(dc.0, Some(&mut chosen)).max(1)).unwrap_or(1) - 1).min(chosen.len());
-                // GDI picks another font for one that isn't there: only the icon font itself will do.
-                if face.as_wide() == &chosen[..len] {
-                    SetTextColor(dc.0, COLORREF(0x00FF_FFFF));
-                    SetBkMode(dc.0, TRANSPARENT);
-                    let mut rect = RECT {
-                        left: 0,
-                        top: 0,
-                        right: size,
-                        bottom: size,
-                    };
-                    DrawTextW(
-                        dc.0,
-                        &mut [glyph],
-                        &raw mut rect,
-                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
-                    );
-                    drawn = true;
-                }
-                if drawn {
-                    break;
-                }
-            }
-            let _ = GdiFlush();
-            drawn.then(|| {
-                let [b, g, r, _] = color.to_le_bytes();
-                let edge = usize::try_from(size).unwrap_or_default();
-                let count = edge * edge * 4;
-                let drawn = std::slice::from_raw_parts(bits as *const u8, count);
-                drawn
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .flat_map(|p| [b, g, r, p[0].max(p[1]).max(p[2])])
-                    .collect()
-            })
-        }
-    }
-
-    /// A 32-bit top-down DIB's header, `size` pixels square.
-    fn top_down(size: i32) -> BITMAPINFO {
-        BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: glint_model::num::size_u32::<BITMAPINFOHEADER>(),
-                biWidth: size,
-                biHeight: -size,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        }
-    }
-
-    /// `glyph_pixels` as an icon.
-    pub(super) fn glyph_icon(glyph: u16, size: i32, color: u32) -> Option<HICON> {
-        let pixels = glyph_pixels(glyph, size, color)?;
-        // SAFETY: the DIB is `size` x `size` x 4 bytes and `pixels` is exactly that long; both bitmaps are
-        // deleted after the icon has copied them.
-        unsafe {
-            let mut bits = std::ptr::null_mut();
-            let color =
-                Owned::new(CreateDIBSection(None, &top_down(size), DIB_RGB_COLORS, &raw mut bits, None, 0).ok()?);
-            std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u8>(), pixels.len());
-            let mask = Owned::new(CreateBitmap(size, size, 1, 1, None));
-            CreateIconIndirect(&ICONINFO {
-                fIcon: true.into(),
-                hbmMask: *mask,
-                hbmColor: *color,
-                ..Default::default()
-            })
-            .ok()
-        }
-    }
-
-    #[cfg(test)]
-    pub(super) fn first_glyph() -> u16 {
-        BUTTONS[0].1
     }
 }
 
@@ -1356,15 +1149,15 @@ mod tests {
     #[test]
     #[ignore = "draws on this PC's fonts"]
     fn draws_the_preview_buttons() {
-        for color in [0x00FF_FFFFu32, 0x001F_1F1F] {
-            for &(_, glyph, _) in &BUTTONS {
-                let pixels = imp::glyph_pixels(glyph, 40, color);
-                assert!(
-                    pixels.is_some_and(|p| p.chunks(4).any(|px| px[3] > 200)),
-                    "each glyph shows"
-                );
+        for &(_, glyph, _) in &BUTTONS {
+            let coverage = glint_win::gdi::glyph(glyph, 40, &imp::ICON_FONTS).ok().flatten();
+            assert!(
+                coverage.is_some_and(|c| c.alpha().iter().any(|&alpha| alpha > 200)),
+                "each glyph shows"
+            );
+            for color in [0x00FF_FFFFu32, 0x001F_1F1F] {
+                assert!(imp::glyph_icon(glyph, 20, color).is_some());
             }
-            assert!(imp::glyph_icon(imp::first_glyph(), 20, color).is_some());
         }
     }
 }
