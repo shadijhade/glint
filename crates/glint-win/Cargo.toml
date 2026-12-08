@@ -58,8 +58,12 @@ windows = { workspace = true, features = [
     "Win32_System_IO",
     # A folder unregistered as a cloud provider's sync root (files/placeholders.rs), which glint-core called before.
     "Win32_Storage_CloudFilters",
-    # MD5 and SHA-1 by CNG (security/cryptography.rs). glint-core builds it already, for sign.rs.
+    # MD5 and SHA-1 by CNG (security/cryptography.rs), and Authenticode signatures checked in a file or in one of
+    # Windows' catalogs (security/trust.rs), which glint-core checked before.
     "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     # Connections' passwords in Credential Manager (security/credentials.rs), which glint-core kept there before.
     "Win32_Security_Credentials",
     # A NAS's network card, for waking it (network.rs: SendARP), which glint-core asked before.

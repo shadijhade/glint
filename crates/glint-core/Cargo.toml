@@ -133,10 +133,6 @@ windows = { version = "0.101", features = [
     "Win32_Media_MediaFoundation",
     "Win32_Graphics_Gdi",
     "Win32_System_CorrelationVector",
-    "Win32_Security_Cryptography",
-    "Win32_Security_Cryptography_Catalog",
-    "Win32_Security_Cryptography_Sip",
-    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     # Whether this copy runs from an MSIX package, the Microsoft Store's (lib.rs).
     "Win32_Storage_Packaging_Appx",
