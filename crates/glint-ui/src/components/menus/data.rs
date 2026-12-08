@@ -5,6 +5,7 @@
 //! a menu opens, so a menu never waits: it shows what was last read. Tests give [`Sources`] fakes.
 
 use crate::components::row_facts;
+use crate::dialogs::action_run::CoreError;
 use glint_core::newmenu::NewKind;
 use glint_core::openers::Opener;
 use glint_model::marks::{Label, Marks};
@@ -71,7 +72,7 @@ impl MenuData {
 }
 
 /// A boxed async read.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 
 /// Where the two lists come from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
@@ -86,9 +87,15 @@ impl Sources {
     /// glint-core.
     pub fn core() -> Sources {
         Sources {
-            openers: Arc::new(|| Box::pin(async { glint_core::openers::openers().await.map_err(|e| e.to_string()) })),
+            openers: Arc::new(|| {
+                Box::pin(async {
+                    glint_core::openers::openers()
+                        .await
+                        .map_err(|e| CoreError::Lost(e.to_string()))
+                })
+            }),
             new_kinds: Arc::new(|| {
-                Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(|e| e.to_string()) })
+                Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(CoreError::failed) })
             }),
         }
     }

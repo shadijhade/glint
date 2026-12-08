@@ -444,15 +444,17 @@ impl MenuHost {
         self.read_at = Some(Instant::now());
         let (openers, kinds) = ((self.sources.openers)(), (self.sources.new_kinds)());
         cx.spawn(async move |this, cx| {
-            let openers = core_bridge::run(openers).await.and_then(|r| r);
-            let kinds = core_bridge::run(kinds).await.and_then(|r| r);
+            let openers = core_bridge::call(openers).await;
+            let kinds = core_bridge::call(kinds).await;
             let _ = this.update(cx, |this, _| {
                 // A read that failed leaves the list as it was.
-                if let Ok(list) = openers {
-                    this.data.openers = list;
+                match openers {
+                    Ok(list) => this.data.openers = list,
+                    Err(error) => glint_core::crash::note(format_args!("couldn't read the apps for Open in: {error}")),
                 }
-                if let Ok(list) = kinds {
-                    this.data.new_kinds = list;
+                match kinds {
+                    Ok(list) => this.data.new_kinds = list,
+                    Err(error) => glint_core::crash::note(format_args!("couldn't read the kinds of New: {error}")),
                 }
             });
         })

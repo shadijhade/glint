@@ -72,6 +72,7 @@ use crate::components::disk_usage;
 use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
 use crate::components::preview;
 use crate::components::viz;
+use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
@@ -125,7 +126,7 @@ pub enum CommandBarEvent {
     },
 }
 
-type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 
 /// What the bar reads and starts that isn't the explorer: glint-core in the app, fakes in tests.
 #[derive(Clone)]
@@ -142,7 +143,7 @@ impl Sources {
                 Box::pin(async move {
                     glint_core::shell::open_terminal(folder.into())
                         .await
-                        .map_err(|e| e.to_string())
+                        .map_err(CoreError::failed)
                 })
             }),
         }
