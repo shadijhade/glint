@@ -16,7 +16,7 @@ mod tests;
 #[cfg(test)]
 mod tests_paste;
 
-pub use facts::{Facts, Folding, MOST, Pair};
+pub use facts::{Facts, Folding, Pair};
 pub use menus::{Pick, keyed, keyed_with, keys_of};
 
 use crate::actions;
@@ -24,7 +24,6 @@ use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
 use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
 use crate::components::preview;
-use crate::components::viz;
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
@@ -32,12 +31,11 @@ use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::{self, Tokens};
 use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
-use glint_model::format::{now_ms, plural};
+use glint_model::format::now_ms;
 use glint_model::grid::{TileSize, zoom_tiles};
 use glint_model::num::saturating_u32;
 use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
-use gpui_kit::{Anchor, Stateful, anchored, deferred};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;

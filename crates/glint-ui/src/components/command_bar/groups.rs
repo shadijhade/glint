@@ -1,6 +1,19 @@
 //! The bar's groups of buttons, and the menu and the drawer that open from it.
 
-use super::*;
+use super::facts::MOST;
+use super::menus::{self, Pick, keyed, keyed_with, keys_of};
+use super::{
+    CommandBar, CommandBarEvent, Width, Word, anchor_probe, arrow, divider, fade, menu_word, paste, tool, width_probe,
+    word,
+};
+use crate::components::menus::MenuEvent;
+use crate::components::viz;
+use crate::kit::prelude::*;
+use crate::theme::{self, Tokens};
+use crate::{actions, i18n, t};
+use glint_model::format::plural;
+use glint_model::store::ViewMode;
+use gpui_kit::{Anchor, Stateful, anchored, deferred};
 
 impl CommandBar {
     /// The open menu, outside the island: it must not be cut at its edge.
