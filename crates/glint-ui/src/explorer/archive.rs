@@ -484,8 +484,13 @@ impl Explorer {
                 if let Ok(copying) = copying {
                     copying.await;
                 }
-                // The copies are done with, whether or not they went.
-                let _ = source.unstage(Path::new(&staged.folder)).await;
+                // The copies are done with, whether or not they went. A folder that stays is only disk space.
+                if let Err(error) = source.unstage(Path::new(&staged.folder)).await {
+                    glint_core::crash::note(format_args!(
+                        "couldn't remove the staging folder {}: {error}",
+                        staged.folder
+                    ));
+                }
             }
             ArchiveJob::ToClipboard { paths } => {
                 if paths.is_empty() {
