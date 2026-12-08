@@ -1,0 +1,247 @@
+//! One pass of a search: an archive's list, or the index then fd, with the threads that check what they find.
+
+use super::fd::{fd_side, search_fd};
+use super::index::search_index;
+use super::marks::MarkedBy;
+use super::{Engine, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
+use crate::fsx::Entry;
+use crate::host::ipc::Channel;
+use crate::proc::Slot;
+use glint_model::paths::path_key;
+use glint_query::Prop;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError, mpsc};
+use std::thread;
+
+/// What the threads that read properties and marks share while a search runs.
+#[derive(Clone, Copy)]
+pub(super) struct Checker<'a> {
+    pub(super) checks: &'a Mutex<mpsc::Receiver<(Entry, bool)>>,
+    pub(super) held: &'a AtomicUsize,
+    pub(super) props: &'a [Prop],
+    pub(super) marked: &'a Option<MarkedBy>,
+    pub(super) seen: &'a Mutex<HashSet<String>>,
+    pub(super) stop: &'a AtomicBool,
+    pub(super) slot: &'a Slot,
+    pub(super) index_cancel: &'a IndexCancel,
+    pub(super) wanted: Option<usize>,
+    pub(super) marks_only: bool,
+}
+
+impl Checker<'_> {
+    /// The next entry to check; None once what finds them is done.
+    fn next(&self) -> Option<(Entry, bool)> {
+        self.checks.lock().unwrap_or_else(PoisonError::into_inner).recv().ok()
+    }
+
+    /// Stops the index and fd.
+    fn halt(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.index_cancel.cancel();
+        self.slot.kill();
+    }
+
+    /// `check`, and when it panics: the search stops, and this thread goes on taking what is left. What finds it
+    /// would otherwise wait for good once the queue is full and the last thread reading it is gone. The panic then
+    /// goes on to the search's thread, which says the search failed.
+    pub(super) fn run(&self, channel: &Channel<FindEvent>) {
+        if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.check(channel))) {
+            self.halt();
+            while self.next().is_some() {}
+            std::panic::resume_unwind(panic);
+        }
+    }
+
+    /// Reads what the index and fd found, until they are done or the search stops.
+    fn check(&self, channel: &Channel<FindEvent>) {
+        let mut out = Out::new(channel, None);
+        out.started = true;
+        while let Some((entry, marks_too)) = self.next() {
+            // Stopped: what's left is passed over, so what finds it never waits.
+            if self.stop.load(Ordering::SeqCst) {
+                continue;
+            }
+            let text = entry.path.as_ref().map(|path| path.to_string_lossy());
+            let path = text.as_deref();
+            if !self.props.is_empty()
+                && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
+            {
+                continue;
+            }
+            if let Some(marked) = self.marked {
+                if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
+                    continue;
+                }
+                if self.marks_only
+                    && let Some(path) = path
+                {
+                    self.seen
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .insert(path_key(path));
+                }
+            }
+            if self
+                .wanted
+                .is_some_and(|w| self.held.fetch_add(1, Ordering::SeqCst) >= w)
+            {
+                // The limit: the index and fd stop too.
+                self.halt();
+                continue;
+            }
+            if self.wanted.is_none() {
+                self.held.fetch_add(1, Ordering::SeqCst);
+            }
+            out.push(entry);
+        }
+        out.flush();
+    }
+}
+
+/// What one search looks through and sends its results to.
+pub(super) struct Pass<'a> {
+    pub(super) roots: &'a [String],
+    pub(super) query: &'a str,
+    pub(super) terms: &'a [String],
+    pub(super) props: &'a [Prop],
+    pub(super) wanted: Option<usize>,
+    pub(super) run: &'a Run,
+    pub(super) on_event: &'a Channel<FindEvent>,
+}
+
+impl Pass<'_> {
+    /// Searches the archive's list, or the index then fd, with four threads reading what is found when `checkers`
+    /// is given: the count, whether the limit was hit, and whether the index looked again with typos allowed.
+    pub(super) fn find(
+        &self,
+        options: FindOptions,
+        index_reads: bool,
+        marks: bool,
+        checkers: Option<(Checker<'_>, mpsc::SyncSender<(Entry, bool)>)>,
+    ) -> (usize, bool, bool) {
+        let checking = !self.props.is_empty();
+        thread::scope(|scope| {
+            let to_check = checkers.map(|(checker, to_check)| {
+                for _ in 0..4 {
+                    let channel = self.on_event.clone();
+                    scope.spawn(move || checker.run(&channel));
+                }
+                to_check
+            });
+            let mut out = Out::new(self.on_event, to_check);
+            // A folder in an archive: searched in the archive's own list of entries.
+            if let [root] = self.roots
+                && let Some(limited) = self.archive(root, &options, checking, &mut out)
+            {
+                return (out.count, limited, false);
+            }
+            let (limited, fuzzy) = self.index_then_fd(options, index_reads, marks, &mut out);
+            out.flush();
+            (out.count, limited, fuzzy)
+        })
+    }
+
+    /// Searches a folder in an archive. Whether it hit the limit; None when `root` isn't in an archive.
+    fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out<'_>) -> Option<bool> {
+        let on_event = self.on_event;
+        let searched = crate::archive::search(
+            root,
+            self.query,
+            options.hidden,
+            &options.exclude,
+            options.max_results,
+            &self.run.stop,
+            &mut |entry| {
+                if !checking {
+                    out.push(entry);
+                }
+            },
+        )?;
+        let mut limited = false;
+        match searched {
+            Ok(_) if checking => tell(
+                on_event,
+                FindEvent::Error {
+                    message: "Photo, video and music filters don't look inside archives: they read files on disk."
+                        .into(),
+                },
+            ),
+            Ok((engine, hit_limit)) => {
+                out.started(Engine::Archive(engine));
+                limited = hit_limit;
+            }
+            Err(e) => {
+                out.flush();
+                tell(on_event, FindEvent::Error { message: e.to_string() });
+            }
+        }
+        out.flush();
+        Some(limited)
+    }
+
+    /// Asks the index, then fd for what it left. Whether it hit the limit, and whether the index looked again
+    /// with typos allowed.
+    fn index_then_fd(&self, options: FindOptions, index_reads: bool, marks: bool, out: &mut Out<'_>) -> (bool, bool) {
+        let (stop, slot) = (&self.run.stop, &self.run.fd);
+        let mut fd_roots = self.roots.to_vec();
+        let (mut limited, mut fuzzy) = (false, false);
+        // .gitignore rules are fd's alone; anything else goes to the index first.
+        if !options.respect_ignore
+            && index_reads
+            && let Some(answered) = search_index(self.roots, self.query, &options, stop, &self.run.index, out)
+        {
+            (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
+        }
+        let left = options
+            .max_results
+            .filter(|&m| m > 0)
+            .map(|m| m.saturating_sub(out.count));
+        if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
+            out.started(Engine::Fd);
+            // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
+            let (fd_query, _) = fd_side(self.query);
+            out.marks = marks;
+            let options = FindOptions {
+                max_results: left,
+                ..options
+            };
+            match search_fd(slot, &fd_roots, &fd_query, &options, out) {
+                Ok(hit_limit) => limited |= hit_limit,
+                Err(e) => {
+                    out.flush();
+                    tell(self.on_event, FindEvent::Error { message: e.to_string() });
+                }
+            }
+        } else if !fd_roots.is_empty() {
+            limited = true;
+        }
+        (limited, fuzzy)
+    }
+
+    /// Adds what the ledger knows of to the count; the count and whether the limit was hit, after it.
+    pub(super) fn join_ledger(
+        &self,
+        marked: &MarkedBy,
+        seen: Mutex<HashSet<String>>,
+        mut count: usize,
+        mut limited: bool,
+    ) -> (usize, bool) {
+        let seen = seen.into_inner().unwrap_or_else(PoisonError::into_inner);
+        let mut more: Vec<Entry> = marked.ledger_adds(self.roots, self.terms, &seen);
+        more.retain(|e| {
+            self.props.is_empty()
+                || e.path
+                    .as_ref()
+                    .is_some_and(|p| crate::media::matches(&p.to_string_lossy(), e.size, e.modified, self.props))
+        });
+        let room = self.wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
+        limited |= more.len() > room;
+        more.truncate(room);
+        count += more.len();
+        if !more.is_empty() {
+            tell(self.on_event, FindEvent::Found(more));
+        }
+        (count, limited)
+    }
+}
