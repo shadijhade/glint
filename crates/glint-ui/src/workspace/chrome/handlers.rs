@@ -1,0 +1,195 @@
+//! The actions the window answers itself, in groups, and Properties.
+
+use super::{
+    AddressBar, App, Context, Div, Explorer, InteractiveElement, MouseButton, NavigationDirection, Notification,
+    Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, into_text, palette,
+    preview, state, t,
+};
+
+/// The notice that an archived item has no Properties.
+struct ArchivePropertiesToast;
+
+impl Workspace {
+    /// The actions of the window itself: dialogs, the palette and new windows.
+    pub(super) fn window_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|_, _: &actions::ShowShortcuts, window, cx| dialogs::shortcuts::open(window, cx)))
+            .on_action(cx.listener(|_, action: &actions::ShowHistory, window, cx| {
+                dialogs::history::open(window, cx, &action.query);
+            }))
+            .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
+            // Ctrl+N: another window on the folder shown.
+            .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
+                Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::CommandPalette, window, cx| palette::toggle(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::HopMode, window, cx| hop::toggle(&this.hop, window, cx)))
+    }
+
+    /// The mouse's side buttons, and the actions on tabs and panes.
+    pub(super) fn tab_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
+            // The mouse's side buttons anywhere outside a pane (the panes answer for themselves).
+            .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), |_, _, cx| {
+                Self::side_button(None, true, cx);
+            })
+            .on_mouse_up(MouseButton::Navigate(NavigationDirection::Forward), |_, _, cx| {
+                Self::side_button(None, false, cx);
+            })
+            // Tabs and panes.
+            .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
+            .on_action(cx.listener(|_, _: &actions::CloseTab, _, cx| Self::explorer(cx, |e, cx| e.close_tab(None, cx))))
+            .on_action(
+                cx.listener(|_, _: &actions::ReopenClosedTab, _, cx| Self::explorer(cx, Explorer::reopen_closed_tab)),
+            )
+            .on_action(cx.listener(|_, _: &actions::NextTab, _, cx| Self::explorer(cx, |e, cx| e.cycle_tab(1, cx))))
+            .on_action(
+                cx.listener(|_, _: &actions::PreviousTab, _, cx| Self::explorer(cx, |e, cx| e.cycle_tab(-1, cx))),
+            )
+            .on_action(cx.listener(|_, action: &actions::GoToTab, _, cx| {
+                let index = action.index;
+                Self::explorer(cx, |e, cx| e.select_tab(index + 1, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
+            .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
+            .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
+    }
+
+    /// The actions that move around: back, forward, up, the address and the search box.
+    pub(super) fn moving_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
+            // Moving around.
+            .on_action(cx.listener(|_, _: &actions::Back, _, cx| Self::explorer(cx, |e, cx| e.go_back(cx).detach())))
+            .on_action(
+                cx.listener(|_, _: &actions::BackOrUp, _, cx| Self::explorer(cx, |e, cx| e.go_back_or_up(cx).detach())),
+            )
+            .on_action(
+                cx.listener(|_, _: &actions::Forward, _, cx| Self::explorer(cx, |e, cx| e.go_forward(cx).detach())),
+            )
+            .on_action(cx.listener(|_, _: &actions::Up, _, cx| Self::explorer(cx, |e, cx| e.go_up(cx).detach())))
+            .on_action(cx.listener(|this, _: &actions::Refresh, _, cx| this.address.update(cx, AddressBar::refresh)))
+            .on_action(cx.listener(|this, _: &actions::FocusAddress, window, cx| {
+                this.address.update(cx, |bar, cx| bar.focus(window, cx));
+            }))
+            .on_action(cx.listener(|this, _: &actions::SearchHere, window, cx| {
+                this.address.update(cx, |bar, cx| bar.focus_search(window, cx));
+            }))
+    }
+
+    /// The actions that change the view: its kind, the grid's size, hidden items and the tools.
+    pub(super) fn view_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
+            // The view.
+            .on_action(cx.listener(|_, _: &actions::ListView, _, cx| Self::choose_view(ViewMode::List, cx)))
+            .on_action(cx.listener(|_, _: &actions::GridView, _, cx| Self::choose_view(ViewMode::Grid, cx)))
+            .on_action(cx.listener(|_, _: &actions::ColumnsView, _, cx| Self::choose_view(ViewMode::Columns, cx)))
+            .on_action(cx.listener(|_, _: &actions::FlatView, _, cx| {
+                Self::explorer(cx, |e, cx| e.toggle_flat_view(cx).detach());
+            }))
+            .on_action(
+                cx.listener(|_, _: &actions::GridLarger, _, cx| Self::explorer(cx, |_, cx| Explorer::zoom_grid(1, cx))),
+            )
+            .on_action(cx.listener(|_, _: &actions::GridSmaller, _, cx| {
+                Self::explorer(cx, |_, cx| Explorer::zoom_grid(-1, cx));
+            }))
+            .on_action(
+                cx.listener(|_, _: &actions::GridReset, _, cx| Self::explorer(cx, |_, cx| Explorer::zoom_grid(0, cx))),
+            )
+            .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
+                state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
+            }))
+            .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
+            .on_action(
+                cx.listener(|_, _: &actions::ComparePanes, _, cx| Self::explorer(cx, Explorer::toggle_compare_panes)),
+            )
+            .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
+            .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
+            .on_action(
+                cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
+            )
+    }
+
+    /// File operations, on the active tab's selection.
+    pub(super) fn file_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
+            // File operations, on the active tab's selection.
+            .on_action(cx.listener(|_, _: &actions::Copy, _, cx| {
+                let paths = Self::selection(cx);
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, false, cx).detach());
+            }))
+            .on_action(cx.listener(|_, _: &actions::Cut, _, cx| {
+                let paths = Self::selection(cx);
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, true, cx).detach());
+            }))
+            .on_action(
+                cx.listener(|_, _: &actions::Paste, _, cx| Self::explorer(cx, |e, cx| e.paste(None, cx).detach())),
+            )
+            .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
+                this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
+                // The basket keeps paths as text.
+                let paths = Self::selection(cx).into_iter().map(into_text).collect();
+                Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(false, cx)))
+            .on_action(cx.listener(|_, _: &actions::DeletePermanently, _, cx| Self::delete_selection(true, cx)))
+            .on_action(
+                cx.listener(|_, _: &actions::Rename, _, cx| Self::explorer(cx, |e, cx| e.begin_rename(None, cx))),
+            )
+            .on_action(cx.listener(|_, _: &actions::BatchRename, _, cx| Self::explorer(cx, Explorer::batch_rename)))
+            .on_action(cx.listener(|_, _: &actions::Undo, _, cx| Self::explorer(cx, |e, cx| e.undo(None, cx).detach())))
+            .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
+                Self::explorer(cx, |e, cx| e.new_item(true, cx).detach());
+            }))
+            .on_action(cx.listener(|_, _: &actions::Properties, window, cx| {
+                Self::properties_of_selection(window, cx);
+            }))
+            .on_action(cx.listener(|_, _: &actions::QuickLook, window, cx| preview::quick_look::toggle(window, cx)))
+    }
+
+    /// Marks: the keys act on the selection of the pane the keyboard is in.
+    pub(super) fn mark_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root
+            // Marks: the keys act on the selection of the pane the keyboard is in.
+            .on_action(cx.listener(|_, label: &actions::LabelSelection, window, cx| {
+                crate::marking::label_selection(label.index, window, cx);
+            }))
+            .on_action(cx.listener(|_, _: &actions::ClearLabel, window, cx| crate::marking::clear_label(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::EditTags, window, cx| crate::marking::edit_tags(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::EditComment, window, cx| crate::marking::edit_comment(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::TogglePreview, _, cx| preview::toggle_pane(cx)))
+    }
+
+    /// Properties of the first selected item, or of the folder shown.
+    pub(super) fn properties_of_selection(window: &mut Window, cx: &mut App) {
+        // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
+        // pane, and the Recycle Bin says what its items can do.
+        let (archived, in_bin) = {
+            let explorer = explorer::explorer(cx).read(cx);
+            (
+                explorer.archive_of(None).is_some(),
+                explorer.active_tab().is_some_and(Tab::is_recycle_bin),
+            )
+        };
+        if archived {
+            window.push_notification(
+                Notification::info(t!(
+                    "For something inside an archive, the preview pane (Alt+P) shows its details."
+                ))
+                .title(t!("Properties are for files on disk"))
+                .id::<ArchivePropertiesToast>(),
+                cx,
+            );
+        } else if in_bin {
+            Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
+        } else {
+            // Windows' Properties is asked for by the path as text.
+            let path = Self::selection(cx)
+                .into_iter()
+                .next()
+                .map_or_else(|| explorer::explorer(cx).read(cx).current_path().to_string(), into_text);
+            Self::show_properties(path, cx);
+        }
+    }
+}

@@ -1,0 +1,364 @@
+//! The window's parts below the bar: a pane, the sheet, the rail, the dock and the sidebar's handle.
+
+use super::*;
+
+impl Workspace {
+    /// Pane `pane`: the view its tab asks for, and the zone a dragged tab can be dropped on.
+    fn pane(&self, pane: usize, cx: &App) -> AnyElement {
+        let Some(views) = &self.panes[pane] else {
+            return div().size_full().into_any_element();
+        };
+        let view: AnyElement = match Self::shown_in(pane, cx) {
+            Some(Shown::ThisPc) => views.this_pc.clone().into_any_element(),
+            Some(Shown::DiskUsage) => views.usage.clone().into_any_element(),
+            Some(Shown::TimeMachine) => views.time_machine.clone().into_any_element(),
+            Some(Shown::Columns) => views.columns.clone().into_any_element(),
+            Some(Shown::Grid) => views.grid.clone().into_any_element(),
+            Some(Shown::List) | None => views.list.clone().into_any_element(),
+        };
+        let (recent, gallery) = {
+            let explorer = explorer::explorer(cx);
+            let explorer = explorer.read(cx);
+            let tab = explorer.pane_tab(pane);
+            (
+                tab.is_some_and(frequent_folders::shown_for),
+                tab.is_some_and(|tab| glint_model::paths::is_gallery(&tab.path)),
+            )
+        };
+        let shows_rows = matches!(Self::shown_in(pane, cx), Some(Shown::List | Shown::Grid) | None);
+        // The Gallery's months at the end edge (they draw nothing when narrow or with one month).
+        let view = if gallery && shows_rows {
+            row_start()
+                .size_full()
+                .child(div().flex_1().min_w_0().h_full().child(view))
+                .child(div().h_full().flex_none().child(views.months.clone()))
+                .into_any_element()
+        } else {
+            view
+        };
+        // The README above the folder's files (it draws nothing for an empty or binary one).
+        let view = match (&self.readmes[pane], shows_rows) {
+            (Some((_, card)), true) => col()
+                .size_full()
+                .child(div().flex_none().child(card.clone()))
+                .child(div().flex_1().min_h_0().child(view))
+                .into_any_element(),
+            _ => view,
+        };
+        // The folders used most above Recent's list (nothing drawn when there are none).
+        let view = if recent && shows_rows {
+            col()
+                .size_full()
+                .child(div().flex_none().child(views.frequent.clone()))
+                .child(div().flex_1().min_h_0().child(view))
+                .into_any_element()
+        } else {
+            view
+        };
+        // The search and closed-folder bars, then the compare bar, on top of everything else in the pane (each draws
+        // nothing when it has nothing to say).
+        // Over them all, the head: the folder's name and what is in it (nothing for This PC, the map, or a search).
+        let headed = shows_rows || matches!(Self::shown_in(pane, cx), Some(Shown::Columns));
+        let view = col()
+            .size_full()
+            .when(headed, |view| view.child(div().flex_none().child(views.head.clone())))
+            .child(div().flex_none().child(views.bars.clone()))
+            .child(div().flex_none().child(views.compare.clone()))
+            .child(div().flex_1().min_h_0().child(view));
+        // On its stage: going into a folder, out of one, or anywhere else flies there.
+        let view = stage::stage(&self.stages[pane].hand, self.stages[pane].cue.clone(), view);
+        let explorer = explorer::explorer(cx).read(cx);
+        let active_rail = explorer.is_dual() && explorer.active_pane() == pane;
+        div()
+            .id(("pane", pane))
+            .test_support()
+            .relative()
+            .size_full()
+            .min_w_0()
+            .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), move |_, _, cx| {
+                cx.stop_propagation();
+                Self::side_button(Some(pane), true, cx);
+            })
+            .on_mouse_up(MouseButton::Navigate(NavigationDirection::Forward), move |_, _, cx| {
+                cx.stop_propagation();
+                Self::side_button(Some(pane), false, cx);
+            })
+            .child(view)
+            .when(active_rail, |pane_el| {
+                pane_el.child(
+                    div()
+                        .id(("pane-active-rail", pane))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .mx(space(4.))
+                        .h(px(2.))
+                        .rounded_full()
+                        .bg(theme::tokens(cx).primary),
+                )
+            })
+            .child(PaneDropZone::new(pane))
+            .into_any_element()
+    }
+
+    pub(super) fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rtl = crate::i18n::is_rtl();
+        let rem = f32::from(theme::rem_size(cx));
+        let preview_w = if self.preview.is_some() {
+            let preview_container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
+            preview::pane_width(state::settings(cx).preview_width, preview_container, rem, false)
+        } else {
+            0.
+        };
+        let files = self.panes(window, preview_w, rtl, cx);
+        let files = self.with_preview(files, window, rtl, cx);
+        let sheet = Self::sheet(t, rtl, files, self.dock(cx));
+        row_start()
+            .relative()
+            .size_full()
+            .child(self.rail())
+            .child(sheet)
+            .child(self.sidebar_handle(t, rtl, cx))
+            // While the edge is held, a layer over the window takes the pointer.
+            .when(self.sidebar_drag.is_some(), |body| {
+                body.child(Self::sidebar_drag_layer(rtl, cx))
+            })
+    }
+
+    /// The pane or the two panes side by side, which the sheet shows.
+    fn panes(&self, window: &Window, preview_w: f32, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
+        let dual = explorer::explorer(cx).read(cx).is_dual();
+        if dual {
+            // The first pane at the start edge, the second beside it, the divider between them draggable.
+            let container = (f32::from(window.viewport_size().width)
+                - f32::from(self.sidebar_width)
+                - f32::from(SHEET_EDGE)
+                - preview_w)
+                .max(0.);
+            let share = state::settings(cx).dual_split.map(|s| s.clamp(0.2, 0.8));
+            let (first, second) = match share.filter(|_| container > 0.) {
+                Some(share) => (
+                    resizable_panel()
+                        .size(px(container * glint_model::num::nearest_f32(share)))
+                        .child(self.pane(0, cx)),
+                    resizable_panel()
+                        .size(px(container * glint_model::num::nearest_f32(1. - share)))
+                        .child(self.pane(1, cx)),
+                ),
+                None => (
+                    resizable_panel().child(self.pane(0, cx)),
+                    resizable_panel().child(self.pane(1, cx)),
+                ),
+            };
+            let first_idx = usize::from(rtl);
+            let second_idx = 1 - first_idx;
+            let seen = self.dual_split_seen.clone();
+            let group = h_resizable(("panes", self.dual_split_gen)).on_resize(move |sizes, _, cx| {
+                let sizes = sizes.read(cx).sizes();
+                if let (Some(w_first), Some(w_second)) = (sizes.get(first_idx), sizes.get(second_idx)) {
+                    let first = f64::from(f32::from(*w_first));
+                    let total = first + f64::from(f32::from(*w_second));
+                    if total > 0. {
+                        let share = (first / total).clamp(0.2, 0.8);
+                        seen.set(Some(share));
+                        state::update(cx, |s| s.dual_split = Some(share));
+                    }
+                }
+            });
+            let group = if rtl {
+                group.child(second).child(first)
+            } else {
+                group.child(first).child(second)
+            };
+            div().size_full().child(group).into_any_element()
+        } else {
+            self.pane(0, cx)
+        }
+    }
+
+    /// `files` with the preview pane at the end edge, its width kept in the settings.
+    fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
+        match &self.preview {
+            None => files,
+            Some(pane) => {
+                // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
+                // `preview_width`.
+                let rem = f32::from(theme::rem_size(cx));
+                let container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
+                let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
+                let shown = resizable_panel().child(files);
+                let side = resizable_panel()
+                    .size(px(width))
+                    .child(div().id("preview-pane").size_full().child(pane.clone()));
+                // The preview is the last panel from the start, or the first when the window is mirrored.
+                let side_index = usize::from(!rtl);
+                let group = h_resizable("files-preview").on_resize(move |sizes, _, cx| {
+                    if let Some(width) = sizes.read(cx).sizes().get(side_index) {
+                        let saved = dragged_preview_width(f32::from(*width));
+                        state::update(cx, |settings| settings.preview_width = Some(saved));
+                    }
+                });
+                let group = if rtl {
+                    group.child(side).child(shown)
+                } else {
+                    group.child(shown).child(side)
+                };
+                div().size_full().child(group).into_any_element()
+            }
+        }
+    }
+
+    /// The rail on the chrome, at the start edge (left in English, right in Arabic): the open tabs, then the
+    /// places under them.
+    fn rail(&self) -> impl IntoElement {
+        col()
+            .id("sidebar")
+            .test_support()
+            .flex_none()
+            .h_full()
+            .w(self.sidebar_width)
+            .pb(RAIL_FOOT)
+            .child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
+            .child(div().flex_1().min_h_0().child(self.sidebar.clone()))
+    }
+
+    /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
+    /// over its middle. Each end is told the room it has beside the island (as last drawn), so it says what
+    /// fits there and nothing of it runs under the island.
+    ///
+    /// The dock's empty room is the window's caption, as the bar's is (#15): it moves the window, snaps it and a
+    /// double-click maximizes it. What the status bar says and the island take the pointer themselves (they occlude
+    /// the dock), so pressing them never moves the window.
+    fn dock(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let rem = f32::from(theme::rem_size(cx));
+        let (dock_width, island) = self.command_bar.read(cx).widths(rem);
+        let beside = if dock_width > 0. && island > 0. {
+            ((dock_width - island) / 2. - rem * 1.5).max(1.)
+        } else {
+            0.
+        };
+        self.status.read(cx).beside().set(beside);
+        div()
+            .id("dock")
+            .test_support()
+            .window_control_area(WindowControlArea::Drag)
+            .relative()
+            .flex_none()
+            .w_full()
+            .h(DOCK_HEIGHT)
+            .child(self.status.clone())
+            .child(div().absolute().inset_0().child(self.command_bar.clone()))
+    }
+
+    /// The sheet: the files and the dock, a step forward of the chrome and part of the window: it runs to
+    /// the window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one
+    /// rounded corner. No shadow and no gap round it: it is the window's own floor, not a card lying on it.
+    fn sheet(t: &theme::Tokens, rtl: bool, files: AnyElement, dock: impl IntoElement) -> impl IntoElement {
+        let sheet = div()
+            .id("content")
+            .role(Role::Main)
+            .test_support()
+            .relative()
+            .size_full()
+            // A veil, so the window's light runs on under it unbroken.
+            .bg(t.sheet)
+            .border_color(t.stroke)
+            .border_t_1()
+            .map(|sheet| {
+                if rtl {
+                    sheet.border_r_1().rounded_tr(theme::size::RADIUS_SHEET)
+                } else {
+                    sheet.border_l_1().rounded_tl(theme::size::RADIUS_SHEET)
+                }
+            })
+            .overflow_hidden()
+            .child(
+                col()
+                    .size_full()
+                    .child(div().flex_1().min_h_0().child(files))
+                    .child(dock),
+            );
+        div().flex_1().min_w_0().h_full().child(sheet)
+    }
+
+    /// The sidebar's edge: a strip over the seam that drags its width (a double-click puts it back).
+    fn sidebar_handle(&self, t: &theme::Tokens, rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let grip = px(8.);
+        let at = self.sidebar_width - grip / 2.;
+        let dragging_sidebar = self.sidebar_drag.is_some();
+        let pill = div()
+            .w(px(2.))
+            .h(px(40.))
+            .rounded_full()
+            .when(dragging_sidebar, |p| p.bg(t.primary))
+            .when(!dragging_sidebar, |p| {
+                p.bg(t.muted_foreground.opacity(0.))
+                    .group_hover("sidebar-grip", |p| p.bg(t.muted_foreground.opacity(0.35)))
+            });
+        div()
+            .id("sidebar-resize")
+            .group("sidebar-grip")
+            .role(Role::Splitter)
+            .aria_label(t!("Resize sidebar"))
+            .tooltip(|w, cx| tooltip_under(t!("Drag to resize · Double-click to reset"), w, cx))
+            .absolute()
+            .top(theme::size::RADIUS_SHEET)
+            .bottom_0()
+            .w(grip)
+            .flex()
+            .items_center()
+            .justify_center()
+            .map(|handle| if rtl { handle.right(at) } else { handle.left(at) })
+            .cursor_col_resize()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    window.prevent_default();
+                    if event.click_count >= 2 {
+                        this.sidebar_width = SIDEBAR_START;
+                        this.sidebar_drag = None;
+                    } else {
+                        this.sidebar_drag = Some((event.position.x, this.sidebar_width));
+                    }
+                    cx.notify();
+                }),
+            )
+            .child(pill)
+    }
+
+    /// While the edge is held, a layer over the window takes the pointer: the drag follows it wherever it
+    /// goes and ends when the button is let go.
+    fn sidebar_drag_layer(rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("sidebar-resizing")
+            .absolute()
+            .inset_0()
+            .cursor_col_resize()
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+                if let Some((from, width)) = this.sidebar_drag {
+                    let moved = event.position.x - from;
+                    let wanted = if rtl { width - moved } else { width + moved };
+                    let next = wanted.clamp(SIDEBAR.start, SIDEBAR.end);
+                    if next != this.sidebar_width {
+                        this.sidebar_width = next;
+                        cx.notify();
+                    }
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.sidebar_drag = None;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                    this.sidebar_drag = None;
+                    cx.notify();
+                }),
+            )
+    }
+}

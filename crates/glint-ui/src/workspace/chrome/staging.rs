@@ -1,0 +1,189 @@
+//! What each pane shows, and the cue its stage is given when that changes.
+
+use super::*;
+
+impl Workspace {
+    /// What pane `pane` shows, as its stage tells one view from the next.
+    fn showing(pane: usize, cx: &App) -> Option<Showing> {
+        let shown = Self::shown_in(pane, cx)?;
+        let tab = explorer::explorer(cx).read(cx).pane_tab(pane)?;
+        Some(Showing {
+            tab: tab.id,
+            key: tab.view_key(),
+            path: tab.path.clone(),
+            find: tab.find.is_some(),
+            shown: Some(shown),
+            ready: tab.ready,
+        })
+    }
+
+    /// Each pane that shows something else than at the last frame gets its stage's cue: into a folder, out of
+    /// one, the list for the grid, or over to somewhere else. Called at the start of a frame, before the views
+    /// have drawn the new place: they still know where they drew the old one's rows.
+    pub(super) fn cue_stages(&mut self, window: &Window, cx: &mut Context<Self>) {
+        for pane in 0..2 {
+            let now = Self::showing(pane, cx);
+            let before = std::mem::replace(&mut self.stages[pane].showing, now.clone());
+            // Where the zoom asked the next view to be: for the view this frame brings, or nobody.
+            let anchor = self.anchors[pane].take();
+            let (Some(before), Some(now)) = (before, now) else {
+                continue;
+            };
+            // Nothing flies from a tab that had nothing to show yet (the window's first folder simply appears).
+            if before == now || !before.ready {
+                continue;
+            }
+            if let Some(plan) = self.plan(pane, &before, &now, window, cx) {
+                if matches!(plan, stage::Plan::Morph) {
+                    self.morph(pane, now.shown == Some(Shown::Grid), anchor, window, cx);
+                }
+                self.cue(pane, plan);
+            }
+        }
+    }
+
+    /// Pane `pane`'s list has given way to its grid (`to_grid`) or its grid to its list, in the same folder: the
+    /// view that arrives shows the same items (`anchor`: the one the zoom was over and how far down the view it
+    /// was; else the first one the old view showed), and flies each from where the old view drew it.
+    fn morph(
+        &mut self,
+        pane: usize,
+        to_grid: bool,
+        anchor: Option<stage::Anchor>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(views) = &self.panes[pane] else {
+            return;
+        };
+        let (list, grid) = (views.list.clone(), views.grid.clone());
+        // Under reduced motion the place is kept and nothing flies.
+        let flies = !cx.reduce_motion();
+        let now = cx.background_executor().now();
+        if to_grid {
+            let anchor = anchor.or_else(|| list.read(cx).anchor_at(None, window));
+            let (from, rem) = (list.clone(), window.rem_size());
+            let morph = flies.then(|| stage::Morph::new(move |path, cx| from.read(cx).picture_of(path, rem), now));
+            grid.update(cx, |grid, cx| grid.arrive(anchor, morph, cx));
+        } else {
+            let anchor = anchor.or_else(|| grid.read(cx).anchor_at(None));
+            let from = grid.clone();
+            let morph = flies.then(|| stage::Morph::new(move |path, cx| from.read(cx).picture_of(path), now));
+            list.update(cx, |list, cx| list.arrive(anchor, morph, cx));
+        }
+    }
+
+    /// The zoom in pane `pane` goes from the list to the grid's smallest tiles (`to_grid`) or from those back to
+    /// the list: the tab's view changes, and the view that comes is asked to show `anchor` where it was.
+    pub(in crate::workspace) fn zoom_view(
+        &mut self,
+        pane: usize,
+        to_grid: bool,
+        anchor: Option<stage::Anchor>,
+        cx: &mut Context<Self>,
+    ) {
+        haptics::trigger(
+            HapticCue::ZoomDetent,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
+        let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
+        self.anchors[pane] = anchor;
+        if to_grid {
+            // The grid begins where the list leaves off: a notch back is the list again.
+            if let Some(smallest) = glint_model::grid::TILE_SIZES.first().map(|spec| spec.size)
+                && state::settings(cx).tile_size != smallest
+            {
+                state::update(cx, |settings| settings.tile_size = smallest);
+            }
+        }
+        let view = if to_grid { ViewMode::Grid } else { ViewMode::List };
+        Self::explorer(cx, |e, cx| e.set_view(view, Some(tab), cx));
+    }
+
+    /// Pane `pane`'s stage flies `plan`.
+    fn cue(&mut self, pane: usize, plan: stage::Plan) {
+        crate::perf::say(|| format!("cue pane={pane} plan={}", plan.name()));
+        let staged = &mut self.stages[pane];
+        staged.cues += 1;
+        staged.cue = Some(stage::Cue {
+            serial: staged.cues,
+            plan,
+        });
+    }
+
+    /// [`Self::bump`], for the self-test's tour of how panes move.
+    pub(crate) fn nudge(&mut self, pane: usize, inward: bool, window: &Window, cx: &mut Context<Self>) {
+        self.bump(pane, inward, window, cx);
+    }
+
+    /// The zoom has nowhere to go in pane `pane`: its view gives a little about the pointer and comes back.
+    pub(in crate::workspace) fn bump(&mut self, pane: usize, inward: bool, window: &Window, cx: &mut Context<Self>) {
+        haptics::trigger(
+            HapticCue::BumpLimit,
+            state::try_settings(cx).is_none_or(|s| s.app.haptics),
+        );
+        self.cue(
+            pane,
+            stage::Plan::Bump {
+                inward,
+                pivot: Some(window.mouse_position()),
+            },
+        );
+        cx.notify();
+    }
+
+    /// How pane `pane`'s view gives way, going from what it showed to what it shows now.
+    fn plan(&self, pane: usize, before: &Showing, now: &Showing, window: &Window, cx: &App) -> Option<stage::Plan> {
+        use stage::Plan;
+        let views = self.panes[pane].as_ref()?;
+        if before.tab != now.tab {
+            return Some(Plan::Swap);
+        }
+        if before.key != now.key {
+            if before.find || now.find {
+                return Some(Plan::Swap);
+            }
+            // Into a folder the old view showed (or one inside it): from its row or tile.
+            if let Some(step) = stage::step_toward(&before.path, &now.path) {
+                let step = Path::new(&step);
+                let spot = match before.shown {
+                    Some(Shown::List | Shown::Columns) => views.list.read(cx).spot_of(step, window),
+                    Some(Shown::Grid) => views.grid.read(cx).spot_of(step),
+                    // This PC has a tile for the folder itself (Documents) or for its drive.
+                    Some(Shown::ThisPc) => {
+                        let this_pc = views.this_pc.read(cx);
+                        this_pc.spot_of(Path::new(&now.path)).or_else(|| this_pc.spot_of(step))
+                    }
+                    _ => None,
+                };
+                return Some(Plan::Dive(spot));
+            }
+            // Out to a folder above: onto the row or tile of the one left, once the new view has placed it.
+            if let Some(step) = stage::step_toward(&now.path, &before.path) {
+                let (list, grid, this_pc) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
+                let (shown, left) = (now.shown, before.path.clone());
+                let spot: stage::Spot = Rc::new(move |window, cx| match shown {
+                    Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(Path::new(&step), window),
+                    Some(Shown::Grid) => grid.read(cx).spot_of(Path::new(&step)),
+                    Some(Shown::ThisPc) => {
+                        let this_pc = this_pc.read(cx);
+                        this_pc
+                            .spot_of(Path::new(&left))
+                            .or_else(|| this_pc.spot_of(Path::new(&step)))
+                    }
+                    _ => None,
+                });
+                return Some(Plan::Rise(Some(spot)));
+            }
+            return Some(Plan::Swap);
+        }
+        // The same place seen another way. Between the list and the grid its items fly from the one's places to
+        // the other's; the map and the columns give way where they are. The tiles' sizes are the grid's own to
+        // zoom between.
+        match (before.shown, now.shown) {
+            (before, now) if before == now => None,
+            (Some(Shown::List), Some(Shown::Grid)) | (Some(Shown::Grid), Some(Shown::List)) => Some(Plan::Morph),
+            _ => Some(Plan::Swap),
+        }
+    }
+}
