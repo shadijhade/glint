@@ -6,6 +6,9 @@
 //! temporary names on the same volume, the entire batch succeeds or rolls back cleanly.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+// Not std's rename, which replaces what is at `to`: if something appeared there after the checks, the batch rolls back
+// instead of overwriting it.
+use glint_win::files::move_no_replace;
 use std::collections::HashSet;
 use std::fmt;
 use std::io;
@@ -141,22 +144,6 @@ pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Err
         execute_batch_rename(ops)
     })
     .await?
-}
-
-/// Renames without replacing anything at `to` (std's rename would): if something appeared there after
-/// the checks, the batch rolls back instead of overwriting it.
-///
-/// # Errors
-///
-/// When Windows can't move `from` to `to`, such as when something is already at `to`.
-pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    use glint_win::text::wide_path;
-    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
-    use windows::core::PCWSTR;
-    let (from, to) = (wide_path(from), wide_path(to));
-    // As a Win32 error, so a name that's taken is AlreadyExists.
-    // SAFETY: `from` and `to` are NUL-terminated (`wide_path`) and outlive the call.
-    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(io::Error::from)
 }
 
 fn is_reserved_dos_name(stem: &str) -> bool {

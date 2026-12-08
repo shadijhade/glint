@@ -295,9 +295,6 @@ pub(super) mod inner {
     /// can't be asked the answer is no: the folders are read, which costs a walk and loses nothing.
     pub fn same_volume(a: &Path, b: &Path) -> bool {
         use std::os::windows::fs::OpenOptionsExt;
-        use std::os::windows::io::AsRawHandle;
-        use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
         const FILE_READ_ATTRIBUTES: u32 = 0x80;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
         let serial = |path: &Path| -> Option<u32> {
@@ -309,10 +306,9 @@ pub(super) mod inner {
                     .ok()
             };
             let file = path.ancestors().take(2).find_map(open)?;
-            let mut info = BY_HANDLE_FILE_INFORMATION::default();
-            // SAFETY: the handle is open for the call and `info` is a live local.
-            unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &raw mut info) }.ok()?;
-            Some(info.dwVolumeSerialNumber)
+            glint_win::files::identity(&file)
+                .ok()
+                .map(|identity| identity.volume_serial)
         };
         matches!((serial(a), serial(b)), (Some(x), Some(y)) if x == y)
     }

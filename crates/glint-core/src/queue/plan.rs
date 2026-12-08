@@ -3,7 +3,6 @@
 
 use super::{Failure, Job, Made, Step};
 use glint_model::format::format_size;
-use std::io;
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
@@ -81,7 +80,8 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
             left.push(source);
             continue;
         }
-        match rename(Path::new(&source), &to) {
+        // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
+        match glint_win::files::move_no_replace(Path::new(&source), &to) {
             Ok(()) => {
                 crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
                 job.set(|v| {
@@ -133,18 +133,4 @@ pub(super) fn clones_blocks(sources: &[String], dest: &Path) -> bool {
 /// Where an item goes in `dest`: its own name.
 pub(super) fn item_root(dest: &Path, source: &str) -> PathBuf {
     dest.join(Path::new(source).file_name().unwrap_or_default())
-}
-
-/// Renames `from` to `to`.
-///
-/// # Errors
-///
-/// When Windows can't move it.
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
-    use windows::core::PCWSTR;
-    let (a, b) = (glint_win::text::wide_path(from), glint_win::text::wide_path(to));
-    // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
-    // SAFETY: `a` and `b` are NUL-terminated (`wide_path`) and outlive the call.
-    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(io::Error::from)
 }

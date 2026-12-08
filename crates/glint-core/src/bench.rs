@@ -408,21 +408,7 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
 }
 
 fn copy_file(from: &Path, to: &Path) -> bool {
-    use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
-    use windows::core::HSTRING;
-    // SAFETY: both paths are NUL-terminated `HSTRING`s that live until the call returns; no progress routine and no
-    // cancel flag are passed.
-    unsafe {
-        CopyFileExW(
-            &HSTRING::from(from.as_os_str()),
-            &HSTRING::from(to.as_os_str()),
-            None,
-            None,
-            None,
-            COPY_FILE_COPY_SYMLINK,
-        )
-    }
-    .is_ok()
+    glint_win::files::copy(from, to).is_ok()
 }
 
 #[cfg(test)]

@@ -1,9 +1,16 @@
-//! What Windows knows of a file or folder without opening it, so that asking never downloads a cloud file.
+//! A file's or folder's attributes, size and dates, read and set by path without opening it so that asking never
+//! downloads a cloud file, and the identity of an open one.
 
 use crate::text::wide_path;
 use std::io;
+use std::os::windows::io::{AsHandle, AsRawHandle};
 use std::path::Path;
-use windows::Win32::Storage::FileSystem::{GetFileAttributesExW, GetFileExInfoStandard, WIN32_FILE_ATTRIBUTE_DATA};
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{
+    BY_HANDLE_FILE_INFORMATION, FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesExW, GetFileAttributesW,
+    GetFileExInfoStandard, GetFileInformationByHandle, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
+    WIN32_FILE_ATTRIBUTE_DATA,
+};
 use windows::core::PCWSTR;
 
 /// A file's or folder's attributes, size and last write, as `GetFileAttributesExW` gives them.
@@ -36,6 +43,60 @@ pub fn metadata(path: &Path) -> io::Result<Metadata> {
     })
 }
 
+/// The `FILE_ATTRIBUTE_*` bits of the file or folder at `path`.
+///
+/// # Errors
+///
+/// When there is nothing at `path`, or Windows can't read it.
+pub fn attributes(path: &Path) -> io::Result<u32> {
+    let wide = wide_path(path);
+    // SAFETY: `wide` ends in a zero and outlives the call.
+    let attributes = unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) };
+    if attributes == INVALID_FILE_ATTRIBUTES {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(attributes)
+    }
+}
+
+/// Sets every `FILE_ATTRIBUTE_*` bit of the file or folder at `path` to the one in `attributes`.
+///
+/// # Errors
+///
+/// When there is nothing at `path`, or Windows won't change it.
+pub fn set_attributes(path: &Path, attributes: u32) -> io::Result<()> {
+    let wide = wide_path(path);
+    // SAFETY: `wide` ends in a zero and outlives the call.
+    unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(attributes)) }?;
+    Ok(())
+}
+
+/// The serial number of a file's volume and the file's index there, which tell it from every other file. Two hard links
+/// to one file have one identity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Identity {
+    /// The serial number of the volume the file is on.
+    pub volume_serial: u32,
+    /// The file's index on its volume, which is 0 where the file system has none.
+    pub file_index: u64,
+}
+
+/// The identity of the open file or folder `file`.
+///
+/// # Errors
+///
+/// When Windows can't read it, as when the handle wasn't opened with the right to read attributes.
+pub fn identity(file: &impl AsHandle) -> io::Result<Identity> {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is open while `file` is borrowed, which lasts through the call; `info` is a local the call
+    // fills.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_handle().as_raw_handle()), &raw mut info) }?;
+    Ok(Identity {
+        volume_serial: info.dwVolumeSerialNumber,
+        file_index: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +117,36 @@ mod tests {
             metadata(&dir.join("missing")).map_err(|e| e.kind()),
             Err(io::ErrorKind::NotFound)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn attributes_are_set_and_read_and_a_hard_link_has_its_files_identity() {
+        use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_READONLY};
+        let dir = std::env::temp_dir().join(format!("glint-win-attributes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a test folder");
+        let file = dir.join("file.txt");
+        std::fs::write(&file, b"kept").expect("a file");
+        let both = FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_READONLY.0;
+        set_attributes(&file, both).expect("attributes set");
+        assert_eq!(attributes(&file).expect("the attributes") & both, both);
+        set_attributes(&file, FILE_ATTRIBUTE_HIDDEN.0).expect("read-only cleared");
+        assert_eq!(
+            attributes(&file).expect("the attributes") & both,
+            FILE_ATTRIBUTE_HIDDEN.0
+        );
+        assert_eq!(
+            attributes(&dir.join("missing")).map_err(|e| e.kind()),
+            Err(io::ErrorKind::NotFound)
+        );
+        let (link, other) = (dir.join("link.txt"), dir.join("other.txt"));
+        std::fs::hard_link(&file, &link).expect("a hard link");
+        std::fs::write(&other, b"other").expect("another file");
+        let identity_of =
+            |path: &Path| identity(&std::fs::File::open(path).expect("an open file")).expect("an identity");
+        assert_eq!(identity_of(&file), identity_of(&link));
+        assert_ne!(identity_of(&file), identity_of(&other));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -109,27 +109,12 @@ impl std::fmt::Debug for AppState {
 /// When the temp file can't be made, or swapped in after five tries, or `path` isn't a file; a folder that refuses a
 /// new file gets a plain write, whose error is returned.
 pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
-    use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
-    use windows::core::PCWSTR;
     through_temp(path, content, |temp| {
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
         if !path.exists() {
             return fs::rename(temp, path);
         }
-        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
-        let (old, new) = (glint_win::text::wide_path(path), glint_win::text::wide_path(temp));
-        // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
-        unsafe {
-            ReplaceFileW(
-                PCWSTR(old.as_ptr()),
-                PCWSTR(new.as_ptr()),
-                PCWSTR::null(),
-                REPLACEFILE_IGNORE_MERGE_ERRORS,
-                None,
-                None,
-            )
-        }
-        .map_err(std::io::Error::from)
+        glint_win::files::replace(path, temp)
     })
 }
 

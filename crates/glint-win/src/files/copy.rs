@@ -1,0 +1,173 @@
+//! Files copied, moved and replaced by Windows' own calls, which keep what a file has besides its bytes.
+
+use crate::text::wide_path;
+use std::ffi::c_void;
+use std::io;
+use std::ops::ControlFlow;
+use std::path::Path;
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{
+    COPY_FILE_COPY_SYMLINK, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW, LPPROGRESS_ROUTINE_CALLBACK_REASON,
+    MOVE_FILE_FLAGS, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
+};
+use windows::core::PCWSTR;
+
+/// Copies the file `from` to `to`, over a file there, as `CopyFileExW` does: its streams, attributes and dates go too,
+/// and a link is copied as the link.
+///
+/// # Errors
+///
+/// When Windows can't copy the file, as when the folder of `to` isn't there.
+pub fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    let (from, to) = (wide_path(from), wide_path(to));
+    // SAFETY: both paths end in a zero and outlive the call; no progress routine and no cancel flag are passed.
+    unsafe {
+        CopyFileExW(
+            PCWSTR(from.as_ptr()),
+            PCWSTR(to.as_ptr()),
+            None,
+            None,
+            None,
+            COPY_FILE_COPY_SYMLINK,
+        )
+    }?;
+    Ok(())
+}
+
+/// [`copy`], which calls `progress` with the bytes copied so far as it goes, and stops when `progress` breaks.
+///
+/// # Errors
+///
+/// As [`copy`]. A copy that `progress` stopped fails with `ERROR_REQUEST_ABORTED`.
+pub fn copy_reporting(from: &Path, to: &Path, progress: &dyn Fn(u64) -> ControlFlow<()>) -> io::Result<()> {
+    let (from, to) = (wide_path(from), wide_path(to));
+    // SAFETY: both paths end in a zero and outlive the call. `CopyFileExW` calls `report` only during the call, on this
+    // thread, with the pointer to `progress`, which outlives the call too.
+    unsafe {
+        CopyFileExW(
+            PCWSTR(from.as_ptr()),
+            PCWSTR(to.as_ptr()),
+            Some(report),
+            Some((&raw const progress).cast()),
+            None,
+            COPY_FILE_COPY_SYMLINK,
+        )
+    }?;
+    Ok(())
+}
+
+/// What `CopyFileExW` calls as a copy goes.
+///
+/// # Safety
+///
+/// `data` points to the `&dyn Fn(u64) -> ControlFlow<()>` that [`copy_reporting`] passed, which lives until the copy
+/// returns.
+unsafe extern "system" fn report(
+    _total: i64,
+    transferred: i64,
+    _stream_size: i64,
+    _stream_transferred: i64,
+    _stream: u32,
+    _reason: LPPROGRESS_ROUTINE_CALLBACK_REASON,
+    _source: HANDLE,
+    _dest: HANDLE,
+    data: *const c_void,
+) -> COPYPROGRESSROUTINE_PROGRESS {
+    // SAFETY: as this function's contract says, `data` points to a live `&dyn Fn(u64) -> ControlFlow<()>`.
+    let progress = unsafe { *data.cast::<&dyn Fn(u64) -> ControlFlow<()>>() };
+    match progress(transferred.max(0).cast_unsigned()) {
+        ControlFlow::Continue(()) => PROGRESS_CONTINUE,
+        ControlFlow::Break(()) => PROGRESS_CANCEL,
+    }
+}
+
+/// Moves `from` to `to` on one volume, as `MoveFileExW` with no flags does: never over an item at `to`, and never by a
+/// copy to another volume.
+///
+/// # Errors
+///
+/// When Windows can't move it, as when `to` is taken, which is an `AlreadyExists` error, or on another volume.
+pub fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+    let (from, to) = (wide_path(from), wide_path(to));
+    // SAFETY: both paths end in a zero and outlive the call.
+    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }?;
+    Ok(())
+}
+
+/// Puts the file `replacement` in the place of the file `replaced`, as `ReplaceFileW` does. It takes the name of
+/// `replaced`, and what `replaced` had besides its bytes: its attributes, permissions, creation date and streams. No
+/// backup is kept.
+///
+/// # Errors
+///
+/// When Windows can't replace the file. After `ERROR_UNABLE_TO_MOVE_REPLACEMENT`, `replaced` is gone and
+/// `replacement` keeps its own name.
+pub fn replace(replaced: &Path, replacement: &Path) -> io::Result<()> {
+    let (replaced, replacement) = (wide_path(replaced), wide_path(replacement));
+    // SAFETY: both paths end in a zero and outlive the call; no backup name is given.
+    unsafe {
+        ReplaceFileW(
+            PCWSTR(replaced.as_ptr()),
+            PCWSTR(replacement.as_ptr()),
+            PCWSTR::null(),
+            REPLACEFILE_IGNORE_MERGE_ERRORS,
+            None,
+            None,
+        )
+    }?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::path::PathBuf;
+
+    /// A new folder for one test, under the temp folder.
+    fn folder(test: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("glint-win-copy-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a test folder");
+        folder
+    }
+
+    #[test]
+    fn a_copy_reports_its_bytes_and_stops_when_asked() {
+        let dir = folder("reports");
+        let (from, to) = (dir.join("from.bin"), dir.join("to.bin"));
+        std::fs::write(&from, vec![7u8; 100_000]).expect("a file");
+        copy(&from, &to).expect("a copy");
+        assert_eq!(std::fs::read(&to).expect("the copy").len(), 100_000);
+        let last = Cell::new(0);
+        let copied = copy_reporting(&from, &dir.join("reported.bin"), &|bytes| {
+            last.set(bytes);
+            ControlFlow::Continue(())
+        });
+        assert!(copied.is_ok());
+        assert_eq!(last.get(), 100_000);
+        let stopped = copy_reporting(&from, &dir.join("stopped.bin"), &|_| ControlFlow::Break(()));
+        // ERROR_REQUEST_ABORTED.
+        assert_eq!(stopped.map_err(|e| e.raw_os_error()), Err(Some(1235)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_move_never_replaces_and_a_replacement_takes_the_name() {
+        let dir = folder("moves");
+        let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
+        std::fs::write(&a, b"a").expect("a file");
+        std::fs::write(&b, b"b").expect("a file");
+        assert_eq!(
+            move_no_replace(&a, &b).map_err(|e| e.kind()),
+            Err(io::ErrorKind::AlreadyExists)
+        );
+        let c = dir.join("c.txt");
+        move_no_replace(&a, &c).expect("a move to a free name");
+        assert!(!a.exists());
+        replace(&b, &c).expect("a replacement");
+        assert_eq!(std::fs::read(&b).expect("the replaced file"), b"a");
+        assert!(!c.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

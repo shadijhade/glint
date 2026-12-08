@@ -546,12 +546,7 @@ pub fn run_tool(
 
 /// Hides a work folder, which only lasts as long as its action, or a folder's sidecar before it takes its name.
 pub fn hide(folder: &Path) {
-    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
-    use windows::core::PCWSTR;
-    // With the \\?\ prefix a path past MAX_PATH needs.
-    let path = glint_win::text::wide_path(folder);
-    // SAFETY: the path is NUL-terminated and lives until the call returns, and nothing else is passed by pointer.
-    let _ = unsafe { SetFileAttributesW(PCWSTR(path.as_ptr()), FILE_ATTRIBUTE_HIDDEN) };
+    let _ = glint_win::files::set_attributes(folder, glint_model::entries::attr::HIDDEN);
 }
 
 #[cfg(test)]

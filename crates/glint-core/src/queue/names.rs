@@ -19,21 +19,12 @@ pub(crate) fn free_name(path: &Path) -> PathBuf {
 
 /// Clears the read-only attribute of `path`, leaving the others.
 pub(crate) fn clear_read_only(path: &Path) {
+    use glint_model::entries::attr::READONLY;
     use std::os::windows::fs::MetadataExt;
-    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_READONLY, FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
-    use windows::core::PCWSTR;
     let Ok(meta) = std::fs::metadata(path) else { return };
     let attributes = meta.file_attributes();
-    if attributes & FILE_ATTRIBUTE_READONLY.0 != 0 {
-        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
-        let wide = glint_win::text::wide_path(path);
-        // SAFETY: `wide` ends in a zero and lives through the call.
-        let _ = unsafe {
-            SetFileAttributesW(
-                PCWSTR(wide.as_ptr()),
-                FILE_FLAGS_AND_ATTRIBUTES(attributes & !FILE_ATTRIBUTE_READONLY.0),
-            )
-        };
+    if attributes & READONLY != 0 {
+        let _ = glint_win::files::set_attributes(path, attributes & !READONLY);
     }
 }
 
