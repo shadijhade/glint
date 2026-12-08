@@ -3,6 +3,7 @@
 
 use crate::checksums::hex;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::paths::into_text;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -126,58 +127,29 @@ fn delete_ads(path: &Path, stream_name: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
-    use windows::Win32::Storage::FileSystem::{
-        FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA,
-    };
-    use windows::core::PCWSTR;
-
-    let wide: Vec<u16> = glint_win::text::wide(path);
     let mut streams = Vec::new();
-    let mut stream_data = WIN32_FIND_STREAM_DATA::default();
-    // SAFETY: `wide` ends in a NUL and outlives the call; `stream_data` is a `WIN32_FIND_STREAM_DATA`, the structure
-    // `FindStreamInfoStandard` fills.
-    if let Ok(handle) = unsafe {
-        FindFirstStreamW(
-            PCWSTR(wide.as_ptr()),
-            FindStreamInfoStandard,
-            (&raw mut stream_data).cast(),
-            None,
-        )
-    } {
-        loop {
-            let len = stream_data
-                .cStreamName
-                .iter()
-                .position(|&c| c == 0)
-                .unwrap_or(stream_data.cStreamName.len());
-            let name = String::from_utf16_lossy(&stream_data.cStreamName[..len]);
-            // The unnamed stream is the file's own contents, not an extra stream.
-            if !name.eq_ignore_ascii_case("::$DATA") && !name.is_empty() {
-                let clean_name = clean_stream_name(&name).to_string();
-                let size = stream_data.StreamSize.max(0).cast_unsigned();
-                let preview = if size > 0 && size <= 4096 && !clean_name.is_empty() {
-                    fs::read_to_string(stream_path(path, &clean_name))
-                        .ok()
-                        .map(|s| s.trim().to_string())
-                } else {
-                    None
-                };
-                streams.push(NtfsStream {
-                    name,
-                    clean_name,
-                    size,
-                    preview,
-                });
-            }
-            stream_data = WIN32_FIND_STREAM_DATA::default();
-            // SAFETY: `handle` came from `FindFirstStreamW` and isn't closed yet; `stream_data` is a live local of the
-            // type the call fills.
-            if unsafe { FindNextStreamW(handle, (&raw mut stream_data).cast()) }.is_err() {
-                break;
-            }
+    for stream in glint_win::files::streams(path).unwrap_or_default() {
+        // An `NtfsStream` holds its name as text.
+        let name = into_text(stream.name);
+        // The unnamed stream is the file's own contents, not an extra stream.
+        if name.eq_ignore_ascii_case("::$DATA") || name.is_empty() {
+            continue;
         }
-        // SAFETY: `handle` came from `FindFirstStreamW` and is closed once, here, after the last `FindNextStreamW`.
-        let _ = unsafe { FindClose(handle) };
+        let clean_name = clean_stream_name(&name).to_string();
+        let size = stream.size;
+        let preview = if size > 0 && size <= 4096 && !clean_name.is_empty() {
+            fs::read_to_string(stream_path(path, &clean_name))
+                .ok()
+                .map(|s| s.trim().to_string())
+        } else {
+            None
+        };
+        streams.push(NtfsStream {
+            name,
+            clean_name,
+            size,
+            preview,
+        });
     }
     streams
 }

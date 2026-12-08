@@ -1,6 +1,6 @@
-//! Files and folders: a folder's entries, what Windows knows of a file without opening it, cloud files' placeholders,
-//! copies, moves and replacements by Windows' own calls, many small reads at once through an I/O ring, and Windows'
-//! notice that a folder's files changed.
+//! Files and folders: a folder's entries, what Windows knows of a file without opening it, its NTFS streams, cloud
+//! files' placeholders, copies, moves and replacements by Windows' own calls, many small reads at once through an I/O
+//! ring, and Windows' notice that a folder's files changed.
 //!
 //! A call on a file fails with an `io::Error`, as std's own do, so callers match its kind and Windows' code.
 
@@ -9,11 +9,13 @@ mod copy;
 mod placeholders;
 pub mod ring;
 mod scan;
+mod streams;
 
 pub use attributes::{Identity, Metadata, attributes, identity, metadata, set_attributes};
 pub use copy::{copy, copy_reporting, move_no_replace, replace};
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
+pub use streams::{Stream, streams};
 
 use crate::error::{CallError, Named};
 use crate::sync::wait;
