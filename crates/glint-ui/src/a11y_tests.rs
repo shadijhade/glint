@@ -444,14 +444,6 @@ fn the_main_window_in_arabic_has_every_control_named(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
-/// Palette sources that answer from nothing, so no tool of this PC is asked.
-fn quiet_palette() -> crate::components::palette::Sources {
-    use crate::components::palette::{Sources, Tools};
-    Sources {
-        tools: std::sync::Arc::new(|_| Box::pin(async { Tools::default() })),
-    }
-}
-
 #[gpui_kit::test]
 fn the_command_palette_has_every_control_and_result_named(cx: &mut TestAppContext) {
     use crate::components::palette;
@@ -460,7 +452,7 @@ fn the_command_palette_has_every_control_and_result_named(cx: &mut TestAppContex
         let files = Files::new("palette");
         let (mut visual, _) = open_workspace(cx, &files, rtl);
         select(&mut visual, &files, &["notes.txt"]);
-        visual.update(|window, cx| palette::open_with(window, cx, quiet_palette()));
+        visual.update(|window, cx| palette::open_with(window, cx, palette::Sources::none()));
         settle(&mut visual);
         let options = visual.update(|window, cx| {
             window.render_frame(cx);
