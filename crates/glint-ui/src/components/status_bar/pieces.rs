@@ -465,76 +465,8 @@ impl StatusBar {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (title, pieces): (Option<SharedString>, AnyElement) = match work {
-            Work::Archive { lead, shown, title } => (
-                Some(title.clone()),
-                row_start()
-                    .items_center()
-                    .gap(space(1.))
-                    .child(icon(IconName::FileArchive).size_3().text_color(t.warning).flex_none())
-                    .children(
-                        wide.reaches(Room::Large)
-                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
-                    )
-                    .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
-                    .into_any_element(),
-            ),
-            Work::Index { lead, shown, title } => (
-                Some(title.clone()),
-                row_start()
-                    .items_center()
-                    .gap(space(1.))
-                    .child(icon(IconName::FolderLock).size_3().text_color(t.warning).flex_none())
-                    .children(
-                        wide.reaches(Room::Large)
-                            .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
-                    )
-                    .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
-                    .into_any_element(),
-            ),
-            Work::Disk {
-                lead,
-                shown,
-                sized,
-                title,
-            } => {
-                // From the xl width on: how the folder sizes were measured.
-                let sized = sized
-                    .as_ref()
-                    .filter(|_| wide.reaches(Room::ExtraLarge))
-                    .map(Self::sized_piece);
-                (
-                    Some(title.clone()),
-                    row_start()
-                        .items_center()
-                        .gap(space(1.))
-                        .child(icon(IconName::Zap).size_3().flex_none())
-                        // "عُرض خلال 77 ms" as its own right-to-left line, or its time lands first.
-                        .children(
-                            wide.reaches(Room::Large)
-                                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
-                        )
-                        .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
-                        .children(sized)
-                        .into_any_element(),
-                )
-            }
-            // Nothing to say about the folder yet: the button still opens the popover, with its breakdown.
-            Work::Nothing | Work::Search { .. } => (None, div().into_any_element()),
-        };
-        // How the folder was read fades in after each navigation and then rests.
-        let pieces = if cx.reduce_motion() {
-            pieces
-        } else {
-            div()
-                .child(pieces)
-                .with_animation(
-                    ("status-work", glint_model::num::usize_from_u64(self.arrived)),
-                    Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
-                    Styled::opacity,
-                )
-                .into_any_element()
-        };
+        let (title, pieces) = Self::work_pieces(work, wide, t);
+        let pieces = self.fade_in(pieces, cx);
         let trigger = Button::new("status-bar-details")
             .custom(
                 ButtonCustomVariant::new(cx)
@@ -570,6 +502,60 @@ impl StatusBar {
             None => trigger,
         };
         trigger.into_any_element()
+    }
+
+    /// What the work line says, with the tooltip that spells it out.
+    fn work_pieces(work: &Work, wide: Wide, t: &theme::Tokens) -> (Option<SharedString>, AnyElement) {
+        match work {
+            Work::Archive { lead, shown, title } => {
+                let glyph = icon(IconName::FileArchive).size_3().text_color(t.warning).flex_none();
+                (
+                    Some(title.clone()),
+                    work_row(glyph, lead, shown, wide).into_any_element(),
+                )
+            }
+            Work::Index { lead, shown, title } => {
+                let glyph = icon(IconName::FolderLock).size_3().text_color(t.warning).flex_none();
+                (
+                    Some(title.clone()),
+                    work_row(glyph, lead, shown, wide).into_any_element(),
+                )
+            }
+            Work::Disk {
+                lead,
+                shown,
+                sized,
+                title,
+            } => {
+                // From the xl width on: how the folder sizes were measured.
+                let sized = sized
+                    .as_ref()
+                    .filter(|_| wide.reaches(Room::ExtraLarge))
+                    .map(Self::sized_piece);
+                let glyph = icon(IconName::Zap).size_3().flex_none();
+                (
+                    Some(title.clone()),
+                    work_row(glyph, lead, shown, wide).children(sized).into_any_element(),
+                )
+            }
+            // Nothing to say about the folder yet: the button still opens the popover, with its breakdown.
+            Work::Nothing | Work::Search { .. } => (None, div().into_any_element()),
+        }
+    }
+
+    /// How the folder was read fades in after each navigation and then rests.
+    fn fade_in(&self, pieces: AnyElement, cx: &App) -> AnyElement {
+        if cx.reduce_motion() {
+            return pieces;
+        }
+        div()
+            .child(pieces)
+            .with_animation(
+                ("status-work", glint_model::num::usize_from_u64(self.arrived)),
+                Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
+                Styled::opacity,
+            )
+            .into_any_element()
     }
 
     /// "· index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
@@ -862,6 +848,20 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
             .child(div().child(line))
     };
     Some(row.into_any_element())
+}
+
+/// The work line's row: a picture, how the folder was read (from the large width on) and what was shown. The
+/// time is its own right-to-left line in Arabic, or it would land first.
+fn work_row(glyph: impl IntoElement, lead: &SharedString, shown: &SharedString, wide: Wide) -> Div {
+    row_start()
+        .items_center()
+        .gap(space(1.))
+        .child(glyph)
+        .children(
+            wide.reaches(Room::Large)
+                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
+        )
+        .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
 }
 
 /// "Indexing C: 45%…" with a spinner, while the service reads a drive.
