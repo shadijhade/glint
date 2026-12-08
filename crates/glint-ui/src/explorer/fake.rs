@@ -3,7 +3,7 @@
 
 use super::actions_types::*;
 use super::archive_types::*;
-use super::errors::{CreateError, FileOpError, NewMenuError, QueueError};
+use super::errors::{ClipboardError, CreateError, FileOpError, NewMenuError, QueueError};
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
 use super::nav::same_item;
@@ -1346,30 +1346,30 @@ impl Source for FakeDisk {
         })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.clipboard_fail.take() {
-                return Err(message);
+                return Err(ClipboardError::Shell(core_error(message)));
             }
             state.clipboard = Some(ClipboardFiles { paths, cut });
             Ok(())
         })
     }
 
-    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>> {
+    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, ClipboardError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.clipboard_fail.take() {
-                return Err(message);
+                return Err(ClipboardError::Shell(core_error(message)));
             }
             Ok(state.clipboard.clone())
         })
     }
 
-    fn clipboard_clear(&self) -> Fut<Result<(), String>> {
+    fn clipboard_clear(&self) -> Fut<Result<(), ClipboardError>> {
         let state = self.state.clone();
         Box::pin(async move {
             state.borrow_mut().clipboard = None;
@@ -1377,7 +1377,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>> {
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, ClipboardError>> {
         let state = self.state.clone();
         let folder = folder.to_path_buf();
         Box::pin(async move {
@@ -1385,7 +1385,9 @@ impl Source for FakeDisk {
             let Some(name) = state.paste_file.take() else {
                 return Ok(None);
             };
-            make_numbered(&mut state, &folder, &name, false).map(Some)
+            make_numbered(&mut state, &folder, &name, false)
+                .map(Some)
+                .map_err(|why| ClipboardError::Shell(core_error(why)))
         })
     }
 

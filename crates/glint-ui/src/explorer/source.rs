@@ -6,7 +6,7 @@
 
 use super::actions_types::{Measured, PinState};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
-use super::errors::{CreateError, FileOpError, NewMenuError, QueueError};
+use super::errors::{ClipboardError, CreateError, FileOpError, NewMenuError, QueueError};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
@@ -91,13 +91,13 @@ pub trait Source {
         verify: bool,
     ) -> Fut<Result<u64, QueueError>>;
     /// Puts files on the clipboard the way File Explorer does.
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>>;
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
-    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>>;
+    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, ClipboardError>>;
     /// Empties the clipboard.
-    fn clipboard_clear(&self) -> Fut<Result<(), String>>;
+    fn clipboard_clear(&self) -> Fut<Result<(), ClipboardError>>;
     /// Paste with no files on the clipboard: its picture or text as a new file in `folder`; the file made.
-    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>>;
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, ClipboardError>>;
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
     /// couldn't be (`glint_core::links::paste_as_links`). It fails only when core's task gave no answer.
     fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>>;
@@ -395,21 +395,21 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_set_files(window, paths, cut));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        let running = async_runtime::spawn(glint_core::shell::clipboard_set_files(window, paths, cut));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>> {
+    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, ClipboardError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_get_files(window));
+        let running = async_runtime::spawn(glint_core::shell::clipboard_get_files(window));
         Box::pin(async move {
-            let files = running.await?.map_err(|e| e.to_string())?;
+            let files = running.await??;
             Ok(files.map(|files| ClipboardFiles {
                 paths: files.paths,
                 cut: files.cut,
@@ -417,26 +417,21 @@ impl Source for CoreSource {
         })
     }
 
-    fn clipboard_clear(&self) -> Fut<Result<(), String>> {
+    fn clipboard_clear(&self) -> Fut<Result<(), ClipboardError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_clear(window));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        let running = async_runtime::spawn(glint_core::shell::clipboard_clear(window));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>> {
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, ClipboardError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
         // glint-core makes the pasted file in a folder given as text, and names it as text.
-        let running = core_bridge::run(glint_core::shell::clipboard_paste_file(window, into_text(folder)));
-        Box::pin(async move {
-            running
-                .await?
-                .map(|made| made.map(PathBuf::from))
-                .map_err(|e| e.to_string())
-        })
+        let running = async_runtime::spawn(glint_core::shell::clipboard_paste_file(window, into_text(folder)));
+        Box::pin(async move { Ok(running.await??.map(PathBuf::from)) })
     }
 
     fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>> {

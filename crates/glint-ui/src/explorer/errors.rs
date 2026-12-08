@@ -17,6 +17,19 @@ pub enum FileOpError {
     Task(#[from] JoinError),
 }
 
+/// Why the clipboard wasn't read, written or emptied, or what it holds wasn't pasted as a file.
+#[derive(Debug, thiserror::Error)]
+pub enum ClipboardError {
+    /// Windows opens the clipboard for a window, and Glint had none yet.
+    #[error("Glint has no window to reach the clipboard from")]
+    NoWindow,
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Why the copy queue didn't take a job.
 #[derive(Debug, thiserror::Error)]
 pub enum QueueError {

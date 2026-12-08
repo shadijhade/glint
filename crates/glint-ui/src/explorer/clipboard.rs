@@ -76,9 +76,9 @@ impl Explorer {
                         cut,
                     }));
                 }
-                Err(message) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
+                Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                     what: Failing::Clipboard,
-                    message,
+                    message: error.to_string(),
                 })),
             })
             .ok();
@@ -98,9 +98,9 @@ impl Explorer {
                     this.set_cut(Vec::new(), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard { count, cut: false }));
                 }
-                Err(message) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
+                Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                     what: Failing::Clipboard,
-                    message,
+                    message: error.to_string(),
                 })),
             })
             .ok();
@@ -119,7 +119,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files,
-                Err(message) => return notify_failed(&this, cx, Failing::ReadClipboard, message),
+                Err(error) => return notify_failed(&this, cx, Failing::ReadClipboard, error),
             };
             let Some(files) = files.filter(|f| !f.paths.is_empty()) else {
                 return paste_as_file(&this, cx, dest, tab).await;
@@ -198,7 +198,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files,
-                Err(message) => return notify_failed(&this, cx, Failing::ReadClipboard, message),
+                Err(error) => return notify_failed(&this, cx, Failing::ReadClipboard, error),
             };
             let Some(files) = files.filter(|f| !f.paths.is_empty()) else {
                 this.update(cx, |_, cx| {
@@ -230,7 +230,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files.filter(|f| !f.paths.is_empty()),
-                Err(message) => return notify_failed(&this, cx, Failing::ReadClipboard, message),
+                Err(error) => return notify_failed(&this, cx, Failing::ReadClipboard, error),
             };
             let Some(files) = files else {
                 this.update(cx, |_, cx| {
@@ -329,7 +329,7 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Pat
                 .ok();
             return;
         }
-        Err(message) => return notify_failed(this, cx, Failing::Paste, message),
+        Err(error) => return notify_failed(this, cx, Failing::Paste, error),
     };
     let navigation = this
         .update(cx, |this, cx| {
