@@ -1,10 +1,5 @@
 //! One item's preview with its name, actions and details; Quick Look shows it large, with a close button.
 //!
-//! The header has the name, the "Show" group (the file as it reads, as written, its bytes: `choose::views`), and
-//! the actions: Compare (two files ready to compare), File X-Ray, Show in File Explorer, Open, Restore (in the
-//! Recycle Bin), and in Quick Look Maximize and Close. Under it the previewer `choose::choose` picks, and under
-//! that the details.
-//!
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
 //! something makes the body be built again.
 //!

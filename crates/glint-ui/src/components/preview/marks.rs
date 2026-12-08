@@ -1,19 +1,12 @@
 //! The Marks block at the head of the preview pane's details and Quick Look's: the
 //! labels' dots, the tags as chips with a box to add one, the comment in a box that grows.
 //!
-//! A [`MarksBlock`] is made with the paths it is about (one item in an [`EntryView`](super::frame::EntryView), the
-//! selection in the pane's deck). What it draws comes from memory: the marks the rows already hold
-//! (`RowFacts::marks_among`), and for the paths they don't, one read through the tags hub's backend on core's
-//! runtime. Until every path is known it draws nothing. It reads again when the hub says [`TagsChanged`] for
-//! one of its paths, and leaves a box the person is typing in alone.
-//!
 //! Every change goes through [`set_marks`], so it is one Undo step with its notice. Where the marks are kept
 //! comes from a source the block takes (`init_home`; core's [`home_of`](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!
-//! The block's context is [`BOX_CONTEXT`]; Space is switched off in its inputs (Quick Look closes on
-//! Space, and a space typed in a comment is a space). Escape and Ctrl+Enter are taken in the capture phase, so
-//! neither reaches Quick Look.
+//! Space is switched off in its inputs (Quick Look closes on Space, and a space typed in a comment is a space).
+//! Escape and Ctrl+Enter are taken in the capture phase, so neither reaches Quick Look.
 
 use super::on_core::{self, TaskError};
 use crate::components::row_facts;

@@ -1,24 +1,10 @@
 //! Workbooks as tables.
 //!
-//! - [`SheetPreview`]: the sheet read by glint-core, the sheets as tabs.
-//! - [`SheetSource`] (glint-core's `inspect_sheet`, in the background).
-//! - The header, the filter and the grid below; [`Grid`] is its table.
-//! - The "Sheets" tab list in the header picks the sheet.
-//!
-//! glint-core reads one sheet at a time: its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is
+//! glint-core reads one sheet at a time, its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is
 //! streamed, so a big one isn't read whole). The header counts the rows the sheet has, not the ones read, and a
 //! note under the grid says how many were read.
-//! The grid is the kit's `DataTable`, which draws only the rows on screen; the filter box matches any cell, and a
-//! click on a column's name sorts it (numbers by value in a number column, anything else by the user's language
-//! with digits read as numbers).
 //!
 //! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over.
-//!
-//! Notes:
-//! - A cell's full text has no hover tooltip: a cell that doesn't fit ends in an ellipsis and the whole row is read by
-//!   screen readers.
-//! - The Previewer view of a workbook (Excel's own, with Office) is the frame's: it is `Body::Shell` in choose.rs.
-//! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
 use super::on_core::{self, TaskError};
 use super::table::{Grid, filter_rows, page_rows};
@@ -75,8 +61,6 @@ pub fn counts_text(columns: usize, shown: usize, total: usize, filtered: bool) -
         )
     }
 }
-
-// ---- The previewer -----------------------------------------------------------------------------------------------
 
 /// What the previewer shows.
 enum Load {

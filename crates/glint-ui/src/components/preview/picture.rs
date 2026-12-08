@@ -4,11 +4,8 @@
 //! The file is read and decoded on a background thread (GPUI's own decoders: PNG, JPEG with its EXIF turn, GIF and WebP
 //! with their frames, BMP, TIFF, ICO, Netpbm and SVG). A picture those can't read (HEIC, AVIF, RAW, PSD…) is shown from
 //! Windows' own thumbnail of it, large. A picture in an archive is copied out to a temp file first. Only
-//! the picture on screen is held: when the view goes, its image is let go of the GPU's atlas by the next frame
+//! the picture on screen is held. When the view goes, its image is let go of the GPU's atlas by the next frame
 //! ([`release_retired`]).
-//!
-//! Zoom is the wheel (up zooms in, 1× to 8×), double-click toggles 1× and 2×, and a zoomed picture is dragged to
-//! pan. The frame is the size of the fitted picture and clips what is zoomed past it.
 
 mod decode;
 mod draw;

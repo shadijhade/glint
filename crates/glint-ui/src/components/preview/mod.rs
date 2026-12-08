@@ -1,40 +1,5 @@
 //! The preview pane and Quick Look: which previewer a file gets, the pane beside the files, the Quick Look overlay
 //! (Space), pictures, and Windows' own preview handlers.
-//!
-//! - [`PreviewPane`] (`pane.rs`): the selection as an item, a deck, or the folder's card.
-//! - [`EntryView`] (`frame.rs`): header, previewer, details; [`choose`] says which previewer.
-//! - [`frame::chosen`]: the view kept from file to file.
-//! - [`picture::PictureView`] (`picture.rs`): pictures, also from archives.
-//! - [`shell::ShellHost`] over `platform::preview_host`: Windows' own preview handlers.
-//! - [`probe::TextProbe`] around the text previewers' views.
-//! - `cards.rs`: a folder's, an archive's and a locked file's cards.
-//! - `states.rs`: the centred messages, the big icon and the waiting state.
-//! - [`quick_look`], with [`quick_look::toggle`].
-//!
-//! # Wiring (for the workspace)
-//!
-//! - Make one with `cx.new(|cx| PreviewPane::new(window, cx))` and place it at the end edge of the
-//!   files while [`should_show`] is true (the setting is on, and the tab isn't a bare This PC). Drop it while it
-//!   isn't: Windows' previewers are windows of their own, kept over the box the pane draws, and let go only when
-//!   the pane's view is dropped. Its width is
-//!   [`pane_width`] (the saved `preview_width`, else 28% up to 28 rem, kept inside its limits); the handle that
-//!   resizes it saves `max(MIN_WIDTH, width)` to `settings.preview_width`, and a double-click resets it to `None`.
-//!   The `TogglePreview` action calls [`toggle_pane`].
-//! - The `QuickLook` action (Space in the list) calls [`quick_look::toggle`]. The keys inside it
-//!   are the actions already bound in context "QuickLook" and are handled here. After explorer events the
-//!   workspace calls [`quick_look::sync`] so a Recycle Bin item the model set `quick_look` for gets looked at.
-//! - `MenuEvent::Shown` calls [`cover`], `MenuEvent::Closed` calls [`uncover`]: Windows' previewers
-//!   draw above GPUI, so they are hidden while a menu is open. Dialogs (the palette, questions, Quick Look
-//!   itself) are noticed on their own. `MenuEvent::Unblock` calls [`unblocked`] once it has taken the mark off,
-//!   so a preview refused for it is asked for again; the preview's own Unblock button runs that event.
-//! - Start-up. Nothing: [`sources::sources`] makes glint-core's on first use, and the preview host's own
-//!   `init` is called by `platform::preview_host::show`.
-//!
-//! # Files without a previewer of their own
-//!
-//! A file without a previewer of its own gets Windows' previewer over the file's icon, or shows as text: books, Word
-//! documents and programs go to Windows' previewer, and mail, Graphviz, recordings, notebooks, contacts and
-//! calendars are text.
 
 pub mod data;
 pub mod hex;

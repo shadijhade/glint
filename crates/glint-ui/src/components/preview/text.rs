@@ -1,21 +1,7 @@
 //! Text and code, highlighted with the kit's Editor (read-only).
 //!
-//! - [`TextPreview::read`], through a [`TextSource`]: the file's text, in an encoding.
-//! - [`TEXT_BYTES`], [`TEXT_LINES`], the note under the text: how much is read and shown.
-//! - The kit's Editor, read-only, highlighted by syntect.
-//! - [`language_for`]: the language by the file's extension.
-//! - The toolbar at the top corner: the wrap, encoding and copy buttons.
-//! - [`ENCODINGS`], [`encoding_name`], the encoding menu.
-//! - A binary file gets a [`HexPreview`] in its place (Windows' own previewer is the frame's).
-//! - [`waiting`], [`note_centered`], [`big_icon`]: the states (the other previewers use them).
-//!
 //! The file is read in the background (the first 256 KB, in its own encoding or the one chosen), and only
 //! the first 2,000 lines are shown, with the note that says so.
-//!
-//! Convert to UTF-8: above the encoding list, for a file on this PC that isn't UTF-8. [`convert_to_utf8`] runs
-//! glint-core's `text_to_utf8` (the file rewritten in its place, the original recycled) and offers Undo for 8 s as well
-//! as Ctrl+Z, through the same step the other file actions leave (`action_run::offer_undo`); the palette's "Convert the
-//! selected text files to UTF-8" calls it too. The action's progress is not shown.
 
 use super::hex::HexPreview;
 use super::more::{self, OpenMore};

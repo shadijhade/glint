@@ -2,19 +2,8 @@
 //! documents, fonts… (with `platform::preview_host` behind it).
 //!
 //! The handler draws into an owned pop-up window kept over this box (GPUI's own window is a DirectComposition
-//! window, where child windows are invisible). So this view measures its box while drawing, tells the host the
-//! rectangle on every frame (a call that does nothing unless the rectangle changed), and
-//!
-//! - hides the pop-up while something covers it: a dialog (the palette, a question), or a menu (the workspace
-//!   calls [`cover`] and [`uncover`] for those, from `MenuEvent::Shown` and `Closed`);
-//! - gives way to Quick Look: the host shows one preview at a time, and Quick Look's wins over the pane's. The
-//!   pane's is shown again once Quick Look has let the host go (`taken` says it was taken meanwhile);
-//! - unloads the handler when the view goes (the item changed, the pane closed).
-//!
-//! Until the handler is up, and where there is none (or it is blocked: files from the internet, Glint running
-//! as administrator), `fallback` stays: the file's icon. Underneath the pop-up it is just covered.
-//! The host's reason for not previewing is shown under it unless `quiet`. A file refused as downloaded from the
-//! internet gets an Unblock button there, and is asked for again after [`unblocked`].
+//! window, where child windows are invisible). The host shows one preview at a time, and Quick Look's wins over the
+//! pane's.
 
 use super::sources::{Native, UnblockFn, sources};
 use crate::keep::Keep;

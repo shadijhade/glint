@@ -5,10 +5,7 @@
 //! [`frames_of`] makes each a picture, on a background thread. The frames of the last few videos are kept
 //! ([`BUDGET`] bytes of them) so running the pointer over a tile again is at once.
 //!
-//! A tile that shows a video puts a [`Scrub`] over itself (`cx.new(|cx| Scrub::new(path, width,
-//! cx))`, with `width` from [`Scrub::width_for`]): it fills the tile, draws nothing until the pointer is on it
-//! and the frames are in, and takes the pointer's moves itself (the tile's own clicks and drags still reach the
-//! tile). Frames it drew are let go of the GPU's atlas when the pointer leaves, and by [`super::release_retired`]
+//! Frames a [`Scrub`] drew are let go of the GPU's atlas when the pointer leaves, and by [`super::release_retired`]
 //! if the tile goes away first.
 
 use super::engine::clock;

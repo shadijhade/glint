@@ -1,20 +1,12 @@
 //! A file's bytes as hex and text, virtualized.
 //!
-//! - [`HexPreview`]: the view.
-//! - [`HexSource`], [`WINDOW`]: 64 KB read as the rows scroll.
-//! - [`PAGE_ROWS`], the two buttons in the header: the part before and after.
-//! - [`row_text`] and the theme's token colors: a byte's color by its class.
-//! - "Go to 0x1F00 or 8192": the box in the header, [`HexPreview::go`].
-//! - A click on a byte, arrows, Page, Home, End: [`HexPreview::select_at`], [`HexPreview::on_key_down`].
-//! - The status line (`0x…`, `u16`, `u32`): [`HexPreview::status_line`].
-//!
 //! A row is three pieces of text (offset, hex, characters) drawn in the monospace font, so the columns line up
 //! by themselves; each byte's color is a text run, and a click is turned into a byte by asking the text where
-//! it was hit. The rows stay left to right in the Arabic interface: bytes are not Arabic.
+//! it was hit. The rows stay left to right in the Arabic interface, because bytes are not Arabic.
 //!
 //! A big file is read 64 KB at a time, a window as soon as a row of it is drawn, and only the 256 windows nearest the
-//! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long: GPUI places rows with 32-bit pixels, which are exact
-//! only up to 16 million of them, so a page can't be a million rows.
+//! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long, because GPUI places rows with 32-bit pixels, which
+//! are exact only up to 16 million of them, so a page can't be a million rows.
 
 use super::on_core::{self, TaskError};
 use super::text::{big_icon, is_archived_path, note_centered, page_list, redraw_after_delay, waiting};

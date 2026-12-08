@@ -1,40 +1,11 @@
 //! Video and audio played with Media Foundation, with the waveform and scrubbing.
 //!
-//! - [`PlayerView`]: the picture, play, seek bar, time, volume, speed.
-//! - A file that can't play: the engine's [`Event::Failed`] and `media_tools::cant_play`.
-//! - [`wave`]: the waveform (Media Foundation decodes, [`PlayerView`] draws).
-//! - [`scrub::Scrub`]: scrubbing over a grid tile.
-//!
-//! The engine is Media Foundation's `IMFMediaEngine` in frame-server mode, on a thread of its
-//! own ([`mf`]): it plays the sound itself and hands over frames, scaled on the GPU to the size they are drawn at,
-//! which the view draws as an image. A recording uses the same engine as audio only. The engine is behind the
-//! [`Engine`] trait ([`sources::PlayerSources::open`]) so the tests use a fake. Letting go of the view lets go of
-//! the engine, which pauses and shuts down: a closed preview makes no sound.
+//! Letting go of the view lets go of the engine, which pauses and shuts down.
 //!
 //! A codec Windows lacks (HEVC, AV1, VP9 without their Store extension…) makes the
 //! engine say [`Event::Failed`]; a local video then shows `media_tools::cant_play`'s card, which has FFmpeg make a copy
 //! that plays, and the player plays the copy. The engine's own error decides, not ffprobe's guess (`media_probe`'s
 //! `playable` goes by a list of codecs of its own, not by what Windows has).
-//!
-//! Keys (when the picture, the seek bar or the waveform has the focus): Space or K play and pause; the Left and
-//! Right arrows seek 5 seconds (the way the bar points: they swap in Arabic), J and L 10; Up and Down the volume; M
-//! mutes; Home and End go to the start and the end. On the volume slider the arrows change the volume. Click the
-//! picture to play and pause. The keys are bound by [`bind_keys`] (the first view made does it) in the contexts
-//! `"Player"` and `"PlayerVolume"`, deeper than Quick Look's, so they win there. (The transcript of what speech search
-//! heard went with speech search in 0.12.) There is no fullscreen button: Quick Look's Maximize is the way to a bigger
-//! player.
-//!
-//! # Wiring (for the preview pane)
-//!
-//! - `choose.rs`'s `Some(PreviewKind::Video)` and `Some(PreviewKind::Audio)` arms give
-//!   `Body::Player(Kind)`; the frame builds it with
-//!   `cx.new(|cx| PlayerView::new(entry.clone(), Kind::Video, window, cx))` (or `Kind::Audio`). It does what
-//!   `PictureView` does for a file in an archive (extracts it first, with the same spinner), so archived media
-//!   take this arm too (the fallback for them is `Body::Icon` today).
-//! - The frame builds a new body for a new file and drops the old one, which stops
-//!   it; nothing is called. (A body kept for the same file needs nothing either.)
-//! - A frame no longer shown goes to `picture::retire`, which lets it go of the GPU.
-//! - A tile that shows a video lays a [`scrub::Scrub`] over itself (see its notes).
 
 mod draw;
 pub mod engine;

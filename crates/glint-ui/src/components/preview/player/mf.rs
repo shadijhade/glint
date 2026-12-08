@@ -7,16 +7,7 @@
 //! a slot. Dropping the handle tells the thread to stop, and it pauses and shuts the engine down first, so a
 //! closed preview never goes on playing.
 //!
-//! The engine decodes with the GPU's video hardware where Windows has it. Each time it says a new
-//! frame is ready (`OnVideoStreamTick`), the frame is scaled by `TransferVideoFrame` into a Direct3D 11 texture
-//! the size it is drawn at, copied to a staging texture, read back and wrapped in a `RenderImage`: what is read
-//! back grows with the preview, not with the video. Only the newest picture is kept; the view takes it when it
-//! has drawn the last.
-//!
-//! Sound alone (a recording) creates the engine as audio-only: no Direct3D device, no frames.
-//!
-//! The events the engine raises are turned into this module's [`Event`]s, and the time is read about twenty
-//! times a second while it plays. Nothing here is called from a GPUI callback with a GPUI window in hand.
+//! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, error_text, file_url, frame_size};
 use glint_model::paths::into_text;

@@ -1,56 +1,10 @@
 //! PDF pages drawn natively with Windows.Data.Pdf.
 //!
-//! Windows' PDF renderer (Windows.Data.Pdf, the one Edge uses) draws each page to a bitmap that GPUI shows.
-//!
-//! - [`PdfView`], [`MAX_BYTES`]: "Too big to preview here: open it to read it."
-//! - [`WindowsPdf`] looks for `%PDF-` in the first kilobyte: "This file isn't a PDF inside, so it isn't shown."
-//! - Pages in one scrolling column ([`Layout`]): the wheel, the scroll bar, dragging, Page Up/Down, Home/End.
-//! - Zoom: the buttons, `+`, `-`, `0` and Ctrl+wheel; [`ZOOM_STEPS`]; fit width is the start.
-//! - "Go to page" and the Previous and Next page buttons.
-//! - An inline form for a password-protected PDF (Windows' loader takes it).
-//! - Copy text and Find in the toolbar, below.
-//! - "This PDF is damaged, so it can't be shown."
-//! - A PDF in an archive is shown from the archive's copy, made by `Sources::extract`, as the picture preview does.
-//!
-//! # How a page gets on screen
-//!
-//! - Windows' PDF objects live on a thread of their own ([`work`]): the multithreaded apartment, where their
-//!   async calls are waited for, as glint-core's thumbs.rs and ocr.rs read PDFs. The view talks to it through two
-//!   channels and never waits: `Request::Want` (the pages it wants drawn, nearest first, replacing the last list)
-//!   and `Reply`s (the document opened, the pages' sizes as they are read, a page drawn).
-//! - The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake; [`WindowsPdf`] is the real one.
-//! - Pages are virtualized. [`Layout`] knows every page's slot (the sizes are read in the background in
-//!   batches, the first page's size standing in until then), the view draws the pages that intersect the box, asks
-//!   for those within one box-height of it, and lets go of those more than two and a half box-heights away or
-//!   past the [`CACHE_BUDGET`] (the farthest first). A page stays drawn at its old resolution, stretched, until
-//!   the one for the new zoom arrives.
 //! - A page is drawn at its size on screen times the window's scale (sharp at 125% and 150%), kept
-//!   under [`MAX_PAGE_PIXELS`]. NOTE: zoomed far past that (a poster at 400%) it is drawn softer than the screen
-//!   is; Windows can draw a part of a page, and tiling the visible part is the way to fix it.
+//!   under [`MAX_PAGE_PIXELS`]. A page stays drawn at its old resolution, stretched, until the one for the new
+//!   zoom arrives.
 //! - The scroll is the view's own (the `Scroll` handle, also the scroll bar's), because the pages' places are
 //!   known exactly and a zoom has to keep the page at the top of the box where it was.
-//!
-//! # Wiring (for the preview pane)
-//!
-//! - Where it is chosen: the `Some(PreviewKind::Pdf)` arm of `choose.rs` is `Body::Pdf`, for a PDF on disk and
-//!   for one in an archive (the view extracts the copy itself). The frame's body wrapper scrolls vertically; this
-//!   view fills it (`size_full`) and scrolls itself, as the notebook does.
-//! - Where it is made: `cx.new(|cx| PdfView::new(entry.clone(), window, cx))` in `frame.rs`. A PDF is a view
-//!   per file: the pane builds a body per entry.
-//! - Quick Look: `page(down, cx)` scrolls a page (0.85 of the box) and returns whether it moved
-//!   (`EntryView::page_body`). It takes the keyboard (`window.focus(&view.focus_handle(cx), cx)`) for the zoom keys.
-//! - Icons: `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X`; the test
-//!   here, `the_icons_the_toolbar_draws_are_embedded`, checks that each is embedded.
-//!
-//! # Not here
-//!
-//! - Text selection and search inside a page. A page is a bitmap, so there is nothing to select and nothing to
-//!   highlight. What stands in: Copy text (the current page's text, read by glint-core's document reader, the one
-//!   Documents search uses) and Find (which pages have the words, with Previous and Next to jump between them). A
-//!   scanned page has no text to copy (core's OCR reads whole PDFs, not a page); that is said, not hidden.
-//! - Print, Save, Rotate, page thumbnails and outline, form filling, annotations and links: Open (in the header) hands
-//!   the PDF to the app Windows has for it.
-//! - Tiles for very high zooms (see above) and a zoom about the pointer: the zoom keeps the top of the box.
 
 mod draw;
 mod layout;

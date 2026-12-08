@@ -7,8 +7,7 @@
 //! a folder of a million files with everything selected doesn't stop the UI.
 //!
 //! Between two items the old preview stays up until the new one is ready (its picture decoded, its text read,
-//! its details in), at most [`HOLD`]: the pane never shows the empty frame of a preview still being read. The
-//! new one is built at once, kept behind the old one, and put in its place the moment it is ready.
+//! its details in), at most [`HOLD`]. The pane never shows the empty frame of a preview still being read.
 
 use super::cards::items;
 use super::choose::Body;
@@ -220,6 +219,9 @@ impl Fingerprint {
 }
 
 /// The preview pane: an entity the workspace places at the end edge of the files.
+///
+/// The workspace drops it while [`should_show`] is false, because Windows' previewers are windows of their own and
+/// are let go only when the pane's view is dropped.
 pub struct PreviewPane {
     explorer: Entity<Explorer>,
     thumbs: Entity<Thumbnails>,

@@ -1,28 +1,8 @@
 //! JSON, YAML and TOML as a tree; CSV and TSV as a table.
 //!
-//! - [`DataTree`]: the values of a JSON, YAML or TOML file as a tree.
-//! - [`QuerySource`] (glint-core's `jq_query` in its own process), [`parse_answer`]: the jq filter.
-//! - `glint_model::json_tree` makes the rows, cached as [`Row`]s.
-//! - [`DataTree::open_all`], [`DataTree::more`], [`DataTree::toggle`], [`DataTree::on_key_down`]: opening, paging and
-//!   the keys.
-//! - [`TableViewer`]: a virtualized table with a filter, sorting, and the raw text.
-//! - [`TableSource`] (glint-core's `inspect_tabular`, the first 256 KB): a table's sample.
-//! - [`DataPreview`], by [`data_kind`]: which preview a file gets.
-//!
-//! Tree: the file is read in a process of its own (so a file or filter that never ends or eats memory is stopped
-//! there, not here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and Alt+click
-//! opens everything under one. The jq filter is run by jaq, an optional tool: when it isn't installed, the error
-//! says so and a card offers to install it. Once jaq is installed, the filter runs again.
-//!
-//! Table: the first 256 KB of the file, sampled by glint-core. The kit's `DataTable` draws only the rows on screen.
-//!
-//! Notes:
-//! - The tree has no horizontal scroll: a row longer than the pane is cut at its end (strings are cut at 400
-//!   characters anyway), and its full value is what Copy gives.
-//! - The jaq card shows under the error while a filter other than `.` is in force and jaq isn't installed. The
-//!   tools are first looked for when such a filter runs, not for every file: the first look can run some of
-//!   them to ask their versions.
-//! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
+//! For the tree, the file is read in a process of its own (so a file or filter that never ends or eats memory is
+//! stopped there, not here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and
+//! Alt+click opens everything under one.
 
 mod draw;
 mod rows;
