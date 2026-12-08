@@ -5,6 +5,14 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
 use std::time::Duration;
 
+/// A refusal that says `why` in words.
+fn refused(why: &str) -> NotMarked {
+    NotMarked::Streams {
+        kind: std::io::ErrorKind::Other,
+        message: why.to_string(),
+    }
+}
+
 /// What the fake was asked to set.
 type SetCall = (Vec<String>, Vec<String>, Vec<String>);
 
@@ -12,7 +20,7 @@ type SetCall = (Vec<String>, Vec<String>, Vec<String>);
 struct Fake {
     tags: Vec<(String, Vec<String>)>,
     read_fails: bool,
-    failed: Vec<(String, String)>,
+    failed: Vec<(String, NotMarked)>,
     set_calls: Mutex<Vec<SetCall>>,
 }
 
@@ -51,7 +59,7 @@ impl Backend for Fake {
         })
     }
 
-    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>> {
+    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
         if let Ok(mut calls) = self.set_calls.lock() {
             calls.push((paths, add, remove));
         }
@@ -293,7 +301,7 @@ fn enter_saves_escape_closes_and_a_failure_is_said(cx: &mut TestAppContext) {
     if let Some(inner) = Arc::get_mut(&mut fake_value) {
         inner.failed = vec![(
             "C:\\a\\one.txt".into(),
-            "This drive keeps no tags (FAT or exFAT)".into(),
+            refused("This drive keeps no tags (FAT or exFAT)"),
         )];
     }
     let fake = fake_value;
@@ -614,7 +622,7 @@ fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
 #[derive(Default)]
 struct MarksFake {
     marks: Mutex<HashMap<String, Marks>>,
-    failing: Mutex<Vec<(String, String)>>,
+    failing: Mutex<Vec<(String, NotMarked)>>,
     call_fails: Mutex<Option<String>>,
     sets: Mutex<Vec<(Vec<String>, Change)>>,
     /// How many times the tags-only `set` was asked: never, for a backend that knows marks.
@@ -634,7 +642,7 @@ impl MarksFake {
 
     fn fail_path(&self, path: &str, why: &str) {
         if let Ok(mut failing) = self.failing.lock() {
-            failing.push((path.to_string(), why.to_string()));
+            failing.push((path.to_string(), refused(why)));
         }
     }
 
@@ -654,7 +662,7 @@ impl Backend for MarksFake {
         })
     }
 
-    fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+    fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
         if let Ok(mut n) = self.tag_sets.lock() {
             *n += 1;
         }
@@ -863,7 +871,7 @@ fn outcome(path: &str, after: Result<(), &str>) -> Outcome {
     Outcome {
         path: path.to_string(),
         before: Marks::default(),
-        after: after.map(|()| (Marks::default(), Home::Stream)).map_err(String::from),
+        after: after.map(|()| (Marks::default(), Home::Stream)).map_err(refused),
     }
 }
 

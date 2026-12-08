@@ -175,7 +175,7 @@ mod tests {
     use crate::explorer::NavOptions;
     use crate::explorer::fake::{FakeDisk, file, folder};
     use crate::testing::{self, Host};
-    use glint_model::marks::{Home, Outcome, default_labels};
+    use glint_model::marks::{Home, NotMarked, Outcome, default_labels};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -232,7 +232,7 @@ mod tests {
             })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 

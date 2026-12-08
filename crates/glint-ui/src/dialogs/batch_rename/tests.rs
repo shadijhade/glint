@@ -1082,7 +1082,12 @@ impl crate::dialogs::tags::Backend for FakeMarks {
         Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
     }
 
-    fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> crate::dialogs::tags::Fut<Vec<(String, String)>> {
+    fn set(
+        &self,
+        _: Vec<String>,
+        _: Vec<String>,
+        _: Vec<String>,
+    ) -> crate::dialogs::tags::Fut<Vec<(String, glint_model::marks::NotMarked)>> {
         Box::pin(async { Ok(Vec::new()) })
     }
 

@@ -21,6 +21,21 @@ pub enum Error {
     Io(#[from] std::io::Error),
 }
 
+impl From<Error> for glint_model::marks::NotMarked {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::LongLabel => Self::LongLabel,
+            Error::TooManyTags => Self::TooManyTags,
+            Error::LongComment => Self::LongComment,
+            Error::Drive => Self::Drive,
+            Error::Io(e) => Self::Streams {
+                kind: e.kind(),
+                message: e.to_string(),
+            },
+        }
+    }
+}
+
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
 #[must_use]
 pub fn read(path: &Path) -> Option<Marks> {

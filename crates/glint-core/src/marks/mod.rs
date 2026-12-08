@@ -27,7 +27,7 @@ pub use import::{
 };
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use glint_model::marks::{COMMENT_CAP, Label, Line, TAGS_CAP, Why, default_labels, settled, tidy};
+use glint_model::marks::{COMMENT_CAP, Label, Line, NotMarked, TAGS_CAP, Why, default_labels, settled, tidy};
 use ledger::Ledger;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -229,7 +229,10 @@ fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize]
         // A take that couldn't be written is no loss: the home before it wins when read.
         if let Err(e) = ledger.save() {
             for &i in ledger_put {
-                out[i].after = Err(format!("Couldn't keep the marks on this PC: {e}"));
+                out[i].after = Err(NotMarked::Ledger {
+                    kind: e.kind(),
+                    message: e.to_string(),
+                });
             }
         }
     }
@@ -255,30 +258,6 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
         };
         let after = settled(labels, &change.apply(&base));
         let i = out.len();
-        out.push(Outcome {
-            path: path.clone(),
-            before: before.clone(),
-            after: Err(String::new()),
-        });
-
-        let Some((folder, name)) = split(&path) else {
-            out[i].after = Err(streams::Error::Drive.to_string());
-            continue;
-        };
-        if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
-            out[i].after = Err(streams::Error::TooManyTags.to_string());
-            continue;
-        }
-        if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
-            out[i].after = Err(streams::Error::LongComment.to_string());
-            continue;
-        }
-        if after == before {
-            let home = here.unwrap_or_else(|| home_in(&path, w.streams));
-            out[i].after = Ok((after, home));
-            continue;
-        }
-
         let mut group_of = |folder: &Path, groups: &mut Vec<Group>| {
             let key = folder.to_string_lossy().to_lowercase();
             *by_folder.entry(key).or_insert_with(|| {
@@ -290,42 +269,57 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
                 groups.len() - 1
             })
         };
-        if (w.streams)(Path::new(&path)) {
-            match streams::write(Path::new(&path), &after) {
-                Ok(()) => {
-                    // The stream has it now: no line beside it or on this PC may say otherwise.
-                    let side = sidecar(&sidecars, &folder);
-                    if side
-                        .get()
-                        .and_then(Option::as_ref)
-                        .and_then(|b| b.line(&name))
-                        .is_some()
-                    {
-                        let g = group_of(&folder, &mut groups);
-                        groups[g].changes.push((name, Marks::default()));
-                    }
-                    ledger_take.push(path);
-                    out[i].after = Ok((after, Home::Stream));
-                    continue;
-                }
-                // A later home would be hidden behind the marks the streams hold.
-                Err(e) if streams::read(Path::new(&path)).is_some() => {
-                    out[i].after = Err(e.to_string());
-                    continue;
-                }
-                Err(_) => {}
+        let result = 'home: {
+            let Some((folder, name)) = split(&path) else {
+                break 'home Err(NotMarked::Drive);
+            };
+            if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
+                break 'home Err(NotMarked::TooManyTags);
             }
-        }
-        if std::fs::symlink_metadata(&path).is_err() {
-            // Nothing to write beside: the item isn't there.
-            ledger_put.push(i);
-            out[i].after = Ok((after, Home::Ledger));
-            continue;
-        }
-        let g = group_of(&folder, &mut groups);
-        groups[g].changes.push((name, after.clone()));
-        groups[g].waiting.push(i);
-        out[i].after = Ok((after, Home::Beside));
+            if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
+                break 'home Err(NotMarked::LongComment);
+            }
+            if after == before {
+                let home = here.unwrap_or_else(|| home_in(&path, w.streams));
+                break 'home Ok((after, home));
+            }
+            if (w.streams)(Path::new(&path)) {
+                match streams::write(Path::new(&path), &after) {
+                    Ok(()) => {
+                        // The stream has it now: no line beside it or on this PC may say otherwise.
+                        let side = sidecar(&sidecars, &folder);
+                        if side
+                            .get()
+                            .and_then(Option::as_ref)
+                            .and_then(|b| b.line(&name))
+                            .is_some()
+                        {
+                            let g = group_of(&folder, &mut groups);
+                            groups[g].changes.push((name, Marks::default()));
+                        }
+                        ledger_take.push(path.clone());
+                        break 'home Ok((after, Home::Stream));
+                    }
+                    // A later home would be hidden behind the marks the streams hold.
+                    Err(e) if streams::read(Path::new(&path)).is_some() => break 'home Err(e.into()),
+                    Err(_) => {}
+                }
+            }
+            if std::fs::symlink_metadata(&path).is_err() {
+                // Nothing to write beside: the item isn't there.
+                ledger_put.push(i);
+                break 'home Ok((after, Home::Ledger));
+            }
+            let g = group_of(&folder, &mut groups);
+            groups[g].changes.push((name, after.clone()));
+            groups[g].waiting.push(i);
+            Ok((after, Home::Beside))
+        };
+        out.push(Outcome {
+            path,
+            before,
+            after: result,
+        });
     }
 
     write_beside(groups, &mut out, &mut ledger_take, &mut ledger_put, w);
@@ -1023,7 +1017,7 @@ mod tests {
             vec![],
         ))
         .unwrap();
-        assert_eq!(failed, Vec::<(String, String)>::new());
+        assert_eq!(failed, Vec::<(String, NotMarked)>::new());
         // A color tag is a label from 0.17: it leaves `glint.tags` for `glint.label`.
         assert_eq!(crate::tags::read(Path::new(&a)), ["Work"]);
         assert_eq!(read(&a).label.as_deref(), Some("Red"));
@@ -1047,11 +1041,7 @@ mod tests {
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
         let out = set(&[&a], &Change::Comment(Some("x".repeat(COMMENT_CAP + 1))), &w);
-        assert!(
-            out[0].after.as_ref().is_err_and(|e| e.contains("64 KB")),
-            "{:?}",
-            out[0].after
-        );
+        assert!(out[0].after == Err(NotMarked::LongComment), "{:?}", out[0].after);
         assert_eq!(read_all(&[a], &w), vec![Marks::default()]);
         assert!(!dir.join(".glint-marks").exists() && l.lock().unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1062,12 +1052,7 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let out = set(&[&"C:\\".to_string()], &label("Red"), &world(&l, &none));
-        assert!(
-            out[0]
-                .after
-                .as_ref()
-                .is_err_and(|e| e.contains("A drive itself can't be marked"))
-        );
+        assert_eq!(out[0].after, Err(NotMarked::Drive));
         assert!(read("C:\\").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }

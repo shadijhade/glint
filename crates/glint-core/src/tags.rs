@@ -6,6 +6,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::marks::streams::stream_of;
+use glint_model::marks::NotMarked;
 use shadui_index::client;
 use std::fs;
 use std::io::Read;
@@ -133,7 +134,7 @@ pub async fn tags_set(
     paths: Vec<String>,
     add: Vec<String>,
     remove: Vec<String>,
-) -> Result<Vec<(String, String)>, JoinError> {
+) -> Result<Vec<(String, NotMarked)>, JoinError> {
     let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove }).await?;
     Ok(outcomes
         .into_iter()

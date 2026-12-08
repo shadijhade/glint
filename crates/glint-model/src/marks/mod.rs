@@ -175,8 +175,43 @@ pub enum Home {
 pub struct Outcome {
     pub path: String,
     pub before: Marks,
-    pub after: Result<(Marks, Home), String>,
+    pub after: Result<(Marks, Home), NotMarked>,
 }
+
+/// Why an item's marks weren't changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotMarked {
+    /// A drive's root has no marks.
+    Drive,
+    LongLabel,
+    TooManyTags,
+    LongComment,
+    /// Windows refused the write to the item's own streams.
+    Streams {
+        kind: std::io::ErrorKind,
+        message: String,
+    },
+    /// The ledger on this PC couldn't be saved.
+    Ledger {
+        kind: std::io::ErrorKind,
+        message: String,
+    },
+}
+
+impl std::fmt::Display for NotMarked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NotMarked::Drive => f.write_str("A drive itself can't be marked"),
+            NotMarked::LongLabel => write!(f, "A label's name can be {LABEL_CAP} bytes at most"),
+            NotMarked::TooManyTags => f.write_str("These are more tags than a file can hold (4 KB)"),
+            NotMarked::LongComment => f.write_str("A comment can be 64 KB at most"),
+            NotMarked::Streams { message, .. } => f.write_str(message),
+            NotMarked::Ledger { message, .. } => write!(f, "Couldn't keep the marks on this PC: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for NotMarked {}
 
 /// How an import meets the marks an item already has in Glint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -217,6 +252,23 @@ pub fn meet(has: &Marks, incoming: &Marks, how: Meet) -> (Marks, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_says_why_in_words() {
+        let ledger = NotMarked::Ledger {
+            kind: std::io::ErrorKind::PermissionDenied,
+            message: "Access is denied.".into(),
+        };
+        assert_eq!(
+            ledger.to_string(),
+            "Couldn't keep the marks on this PC: Access is denied."
+        );
+        assert_eq!(NotMarked::Drive.to_string(), "A drive itself can't be marked");
+        assert_eq!(
+            NotMarked::LongLabel.to_string(),
+            "A label's name can be 256 bytes at most"
+        );
+    }
 
     fn m(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
         Marks {

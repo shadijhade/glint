@@ -18,7 +18,7 @@ use crate::explorer::{self, Tab, UndoAction, UndoId};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::format::plural;
-use glint_model::marks::{Change, Home, Marks, Outcome};
+use glint_model::marks::{Change, Home, Marks, NotMarked, Outcome};
 use glint_model::paths::base_name;
 use std::future::Future;
 use std::pin::Pin;
@@ -165,7 +165,7 @@ pub trait Backend: Send + Sync {
     /// Each path's tags, in order (`tags_read`).
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>>;
     /// Adds `add` and takes `remove` off every path; the paths that couldn't be tagged, each with why (`tags_set`).
-    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>>;
+    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>>;
     /// Each path's marks, in order (`marks_read`). A backend that only knows tags answers each path's tags as
     /// marks.
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
@@ -223,7 +223,7 @@ impl Backend for CoreBackend {
         Box::pin(async { glint_core::tags::tags_read(paths).await.map_err(|e| e.to_string()) })
     }
 
-    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>> {
+    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
         Box::pin(async {
             glint_core::tags::tags_set(paths, add, remove)
                 .await
@@ -397,9 +397,9 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, String>) -> Option<(S
             return Some((title, reason.clone()));
         }
     };
-    let failed: Vec<(&str, &str)> = outcomes
+    let failed: Vec<(&str, &NotMarked)> = outcomes
         .iter()
-        .filter_map(|o| o.after.as_ref().err().map(|why| (o.path.as_str(), why.as_str())))
+        .filter_map(|o| o.after.as_ref().err().map(|why| (o.path.as_str(), why)))
         .collect();
     let (first_path, why) = *failed.first()?;
     let title = match (tags, failed.len() == 1) {

@@ -842,7 +842,7 @@ mod in_comments {
     use super::*;
     use crate::dialogs::tags::{Backend, Fut};
     use glint_model::groups::GroupBy;
-    use glint_model::marks::Marks;
+    use glint_model::marks::{Marks, NotMarked};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
@@ -893,7 +893,7 @@ mod in_comments {
             Box::pin(async move { Ok(vec![Vec::new(); paths.len()]) })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 

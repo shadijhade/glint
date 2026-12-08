@@ -54,7 +54,7 @@ impl UndoRunner for CoreRunner {
             {
                 Some((path, why)) => Err(UndoError::Marks {
                     name: base_name(path).to_string(),
-                    reason: why.clone(),
+                    reason: why.to_string(),
                 }),
                 None => Ok(()),
             }

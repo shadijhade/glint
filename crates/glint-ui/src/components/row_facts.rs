@@ -1003,6 +1003,7 @@ pub fn media_cells(entry: &FileEntry, read: MediaState<'_>) -> MediaCells {
 #[cfg(test)]
 pub(crate) mod fake {
     use super::*;
+    use glint_model::marks::NotMarked;
     use std::sync::Mutex;
 
     /// A tags backend over a map (by path in lower case), logging each `read`'s paths.
@@ -1058,7 +1059,7 @@ pub(crate) mod fake {
             })
         }
 
-        fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             if let Ok(mut map) = self.by_path.lock() {
                 for path in &paths {
                     let tags = map.entry(path.to_lowercase()).or_default();
@@ -1132,7 +1133,7 @@ pub(crate) mod fake {
             Box::pin(async { Ok(Vec::new()) })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 

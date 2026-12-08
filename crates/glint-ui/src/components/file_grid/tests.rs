@@ -1703,7 +1703,12 @@ mod marked_tiles {
             fn read(&self, _: Vec<String>) -> tags::Fut<Vec<Vec<String>>> {
                 Box::pin(std::future::pending())
             }
-            fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> tags::Fut<Vec<(String, String)>> {
+            fn set(
+                &self,
+                _: Vec<String>,
+                _: Vec<String>,
+                _: Vec<String>,
+            ) -> tags::Fut<Vec<(String, glint_model::marks::NotMarked)>> {
                 Box::pin(std::future::pending())
             }
         }

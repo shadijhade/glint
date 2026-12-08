@@ -311,7 +311,7 @@ mod tests {
     use super::*;
     use crate::dialogs::tags::{Backend, Fut};
     use crate::testing::{self, Host, has, press};
-    use glint_model::marks::{Marks, Outcome};
+    use glint_model::marks::{Marks, NotMarked, Outcome};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::{Arc, Mutex};
@@ -346,7 +346,7 @@ mod tests {
             Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 

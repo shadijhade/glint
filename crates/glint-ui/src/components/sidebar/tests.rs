@@ -68,7 +68,12 @@ impl tags::Backend for NoTags {
         Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
     }
 
-    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> tags::Fut<Vec<(String, String)>> {
+    fn set(
+        &self,
+        paths: Vec<String>,
+        add: Vec<String>,
+        remove: Vec<String>,
+    ) -> tags::Fut<Vec<(String, glint_model::marks::NotMarked)>> {
         self.0.sets.lock().unwrap().push((paths, add, remove));
         Box::pin(async { Ok(Vec::new()) })
     }

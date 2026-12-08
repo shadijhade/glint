@@ -6,7 +6,7 @@ use crate::components::row_facts::{self, MediaCells, fake};
 use crate::dialogs::tags;
 use crate::testing::marks;
 use crate::{state, theme};
-use glint_model::marks::Marks;
+use glint_model::marks::{Marks, NotMarked};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,7 +21,7 @@ impl tags::Backend for Gate {
         self.inner.read(paths)
     }
 
-    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> tags::Fut<Vec<(String, String)>> {
+    fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> tags::Fut<Vec<(String, NotMarked)>> {
         self.inner.set(paths, add, remove)
     }
 

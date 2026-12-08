@@ -569,7 +569,7 @@ mod tests {
     use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
     use crate::dialogs::tags::{Backend, Fut};
     use crate::testing::{self, marks as marked};
-    use glint_model::marks::Outcome;
+    use glint_model::marks::{NotMarked, Outcome};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::{Arc, Mutex};
@@ -619,7 +619,7 @@ mod tests {
             Box::pin(async { Ok(Vec::new()) })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
+        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 
