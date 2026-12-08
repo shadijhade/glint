@@ -16,7 +16,7 @@ pub use files::{
 #[cfg(test)]
 pub use pipes::TestPipe;
 pub use pipes::wait_for_pipe;
-pub use process::{cancel_synchronous_io, high_qos, open_current_thread};
+pub use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread};
 pub use registry::{Key, data_dir, windows_version};
 pub use security::{
     SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, is_elevated, is_sid, owner_of,

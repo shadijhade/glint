@@ -9,9 +9,8 @@ use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use glint_query::Filters;
 use std::fmt::Write as _;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Instant;
-use windows::Win32::System::Console::SetConsoleCtrlHandler;
 
 const USAGE: &str = "\
 shadui-index: instant file name search and folder sizes for Glint
@@ -226,19 +225,6 @@ fn fail(message: &str) -> i32 {
     1
 }
 
-static CONSOLE_STOP: OnceLock<Arc<Stop>> = OnceLock::new();
-
-/// Console control handler for Ctrl+C. It tells the service's loops to stop.
-///
-/// # Safety
-/// For Windows to call, as a console control handler.
-unsafe extern "system" fn on_ctrl_c(_kind: u32) -> windows::core::BOOL {
-    if let Some(stop) = CONSOLE_STOP.get() {
-        stop.set();
-    }
-    true.into()
-}
-
 /// Runs the service in a console for trying it out and debugging. Ctrl+C stops it and saves snapshots.
 fn run(args: &[String]) -> i32 {
     if !win::is_elevated() {
@@ -250,10 +236,10 @@ fn run(args: &[String]) -> i32 {
         allowed.push(me);
     }
     let only = Some(letters(values(args, "--volume"))).filter(|v| !v.is_empty());
-    let stop = CONSOLE_STOP.get_or_init(|| Arc::new(Stop::default())).clone();
-    // SAFETY: `on_ctrl_c` only reads `CONSOLE_STOP`, which was set just above and lives as long as the process.
-    unsafe {
-        let _ = SetConsoleCtrlHandler(Some(on_ctrl_c), true);
+    let stop = Arc::new(Stop::default());
+    let stopping = stop.clone();
+    if let Err(e) = win::on_console_control(move || stopping.set()) {
+        eprintln!("Ctrl+C would end the service without saving its snapshots: {e}");
     }
     match service::run(&stop, &allowed, only, true, false, || {
         eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME);

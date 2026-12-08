@@ -1,13 +1,44 @@
-//! The calling process and its threads.
+//! The calling process, its threads and its console.
 
 use super::{Handle, os_error};
 use crate::num;
 use std::io;
+use std::sync::OnceLock;
+use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Threading::{
     GetCurrentThread, GetCurrentThreadId, OpenThread, SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION,
     THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE, THREAD_TERMINATE, ThreadPowerThrottling,
 };
+use windows::core::BOOL;
+
+/// What `on_console_control` was given. Process-wide, because a console belongs to the whole process and Windows
+/// calls its control handlers on a thread of its own, with nothing to say which state they are for.
+static CONSOLE_CONTROL: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Runs `handle` when the console sends Ctrl+C or Ctrl+Break or is closed, instead of ending the process. Only the
+/// first function given is kept.
+///
+/// # Errors
+///
+/// Any error from Windows for adding the console control handler.
+pub fn on_console_control(handle: impl Fn() + Send + Sync + 'static) -> io::Result<()> {
+    if CONSOLE_CONTROL.set(Box::new(handle)).is_err() {
+        return Ok(());
+    }
+    // SAFETY: `console_control` is a plain function, valid for the life of the process as the handler list needs, and
+    // what it reads is `Sync`, for the thread Windows calls it on.
+    unsafe { SetConsoleCtrlHandler(Some(console_control), true) }.map_err(os_error)
+}
+
+/// The console control handler: every kind of control runs what `on_console_control` was given, and counts as
+/// handled.
+extern "system" fn console_control(_kind: u32) -> BOOL {
+    if let Some(handle) = CONSOLE_CONTROL.get() {
+        handle();
+    }
+    true.into()
+}
 
 /// Asks Windows to run the calling thread at high quality of service, as it does for a focused app.
 ///
