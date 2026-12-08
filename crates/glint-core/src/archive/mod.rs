@@ -305,6 +305,7 @@ struct State {
     passwords: HashMap<String, String>,
 }
 
+/// Shared by listings, previews, thumbnails and searches, which reach an archive by its path alone.
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State::default()));
 
 fn state() -> MutexGuard<'static, State> {

@@ -182,7 +182,7 @@ fn stat_file(path: &str) -> Option<(u64, i64, u32)> {
     Some((meta.len(), ms_of(&meta), attrs))
 }
 
-/// Cleanups in flight, one per tab, so another scan there or Stop ends one.
+/// A cleanup in flight, which a newer scan in its tab or Stop ends.
 #[derive(Clone, Default)]
 struct Run {
     stop: Arc<AtomicBool>,
@@ -204,6 +204,7 @@ impl Run {
     }
 }
 
+/// Each tab's cleanup in flight, by lane, since [`cancel_cleanup`] is given the lane alone.
 static RUNS: LazyLock<Mutex<HashMap<String, Run>>> = LazyLock::new(Default::default);
 
 fn start(lane: &str) -> Run {

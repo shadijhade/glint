@@ -44,6 +44,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Shared by every copy being made, since [`media_cancel`] is given no handle to the one it stops.
 static STOP: AtomicBool = AtomicBool::new(false);
 
 pub fn media_cancel() {
@@ -178,6 +179,7 @@ fn rate(text: &str) -> Option<f64> {
     (d > 0.0 && n > 0.0).then(|| n / d)
 }
 
+/// What [`h264_encoder`] found, kept because the PC's encoders don't change while the app runs.
 static H264: Mutex<Option<String>> = Mutex::new(None);
 
 /// The H.264 encoder to convert with on this PC: the first hardware one that works, else x264.

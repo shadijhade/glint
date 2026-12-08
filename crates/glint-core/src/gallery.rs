@@ -47,6 +47,7 @@ struct State {
     records: Option<Records>,
 }
 
+/// One Gallery for the whole app, shared by every tab that shows it.
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 /// Files being read for when they were taken, in the background.
 static DATING: AtomicBool = AtomicBool::new(false);

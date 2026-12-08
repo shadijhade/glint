@@ -13,6 +13,7 @@ use std::cell::Cell;
 use std::num::NonZero;
 use std::sync::OnceLock;
 
+// One pool for each lane in the whole app, so that probes from every tab share the lane's threads.
 static QUIET: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
 static NOW: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
 

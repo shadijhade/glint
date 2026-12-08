@@ -334,13 +334,15 @@ unsafe fn read(bitmap: HBITMAP, opaque: bool) -> Option<Pixels> {
         impl Drop for MemDc {
             fn drop(&mut self) {
                 if !self.0.is_invalid() {
-                    // SAFETY: the DC is the one made for this read, not invalid (checked), and deleted once, here.
+                    // SAFETY: the DC is this thread's own from `CreateCompatibleDC`, not invalid (checked), and
+                    // deleted once, here.
                     unsafe {
                         let _ = DeleteDC(self.0);
                     }
                 }
             }
         }
+        // Made once for each thread and kept, rather than made and deleted for every bitmap read.
         thread_local! {
             static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
         }

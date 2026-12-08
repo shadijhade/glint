@@ -71,6 +71,7 @@ pub enum WorkerError {
 /// When the worker can't be started ([`WorkerError::Start`]), ends before answering ([`WorkerError::Ended`]), or
 /// can't read the document ([`WorkerError::Unread`]).
 pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
+    // One worker kept between calls, so that every read after the first skips starting a process.
     static READER: Mutex<Option<Reader>> = Mutex::new(None);
     let mut slot = READER.lock().unwrap_or_else(PoisonError::into_inner);
     for _ in 0..2 {

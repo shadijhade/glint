@@ -40,6 +40,7 @@ pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
 
 pub(crate) fn drives() -> Vec<Drive> {
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
+    // Static because a drive's thread can outlive the call that started it (see `ask_each`).
     static ASKED: AtomicU32 = AtomicU32::new(0);
 
     // SAFETY: the call takes nothing and returns a bit mask.

@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 /// Past this, the log moves to panics.old.log and starts again.
 const MAX_LOG: u64 = 256 << 10;
 
+/// Set once by [`install`], since the panic hook and [`note`] run on any thread and are given no folder.
 static LOG: OnceLock<PathBuf> = OnceLock::new();
 
 /// From now on, each panic is also written to `panics.log` in `data` (Glint's data folder), after

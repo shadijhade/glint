@@ -212,6 +212,7 @@ const NOT_FOUND_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 type Located = HashMap<String, (Option<(PathBuf, Origin)>, std::time::Instant)>;
 
 fn located() -> MutexGuard<'static, Located> {
+    // Shared by every caller, so that running a program again doesn't look for it again.
     static LOCATED: std::sync::LazyLock<Mutex<Located>> = std::sync::LazyLock::new(Mutex::default);
     LOCATED.lock().unwrap_or_else(PoisonError::into_inner)
 }

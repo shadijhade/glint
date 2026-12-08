@@ -215,6 +215,7 @@ fn json_safe(line: &str) -> std::borrow::Cow<'_, str> {
 
 /// The query running, which a newer one (or Stop) ends by dropping its job.
 static RUNNING: Mutex<Option<(u64, Job)>> = Mutex::new(None);
+/// Numbers the queries, so that a query can tell whether `RUNNING` still holds its job.
 static QUERIES: AtomicU64 = AtomicU64::new(0);
 
 fn running() -> std::sync::MutexGuard<'static, Option<(u64, Job)>> {

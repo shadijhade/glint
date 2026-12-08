@@ -198,7 +198,9 @@ struct Queue {
     worker: bool,
 }
 
+/// One queue for the whole app, so that copies started from any tab take their turns one at a time.
 static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Default::default);
+/// When the jobs were last told, apart from `QUEUE` so that a throttled call never waits for the queue's lock.
 static TOLD: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn queue() -> MutexGuard<'static, Queue> {

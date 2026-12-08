@@ -17,6 +17,7 @@ struct Cache {
     clock: u64,
 }
 
+/// Shared by every Documents search in the session, whichever tab starts it.
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 
 pub(super) fn key_of(path: &Path) -> Option<Key> {

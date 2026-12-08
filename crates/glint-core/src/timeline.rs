@@ -89,6 +89,7 @@ pub struct TimelineReport {
     pub elapsed_ms: f64,
 }
 
+/// The changes that every folder watcher in the app saw, newest first, kept for Recent changes to show.
 static FLIGHT_RECORDER: LazyLock<Mutex<VecDeque<LiveFsEvent>>> =
     LazyLock::new(|| Mutex::new(VecDeque::with_capacity(MAX_LIVE_EVENTS)));
 
@@ -145,6 +146,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Shared by every Recent changes scan, since [`cancel_timeline`] is given no handle to the one it stops.
 static CANCEL: AtomicBool = AtomicBool::new(false);
 /// Cancels the index search under way at once. That closes its pipe, so the service stops the search too.
 static INDEX_CANCEL: Mutex<Option<Arc<Cancel>>> = Mutex::new(None);

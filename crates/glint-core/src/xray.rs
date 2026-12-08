@@ -60,6 +60,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+/// Shared by every X-Ray analysis, since [`cancel_xray`] is given no handle to the one it stops.
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
 /// Closing X-Ray stops a full hash of a big file.

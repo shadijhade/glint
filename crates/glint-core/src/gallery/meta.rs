@@ -269,7 +269,9 @@ pub fn load(dir: &Path) -> (Records, bool) {
 /// How long after a change the cache is written (more changes in that time go into the same write).
 const DEBOUNCE: Duration = Duration::from_secs(8);
 
+/// Set by each change, so that the saver writes again for a change made while it was writing.
 static SAVE_WANTED: AtomicBool = AtomicBool::new(false);
+/// Whether a saver thread is out, so that a burst of changes from anywhere in the app starts only one.
 static SAVER_RUNNING: AtomicBool = AtomicBool::new(false);
 /// What the saver takes its records from.
 type Snapshot = Box<dyn Fn() -> Option<Records> + Send>;

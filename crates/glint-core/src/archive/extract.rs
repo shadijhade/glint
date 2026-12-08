@@ -40,7 +40,9 @@ struct Session {
     _lock: File,
 }
 
+/// This run's folder, made once so that its lock file stays held until the process ends.
 static SESSION: OnceLock<io::Result<Session>> = OnceLock::new();
+/// Numbers the folders that [`new_folder`] makes, so that no two in this run get the same name.
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// This run's folder for extractions, made on first use.
