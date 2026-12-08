@@ -1,0 +1,148 @@
+//! Files programs leave behind (`*.tmp`, Office's `~$` owner files, Thumbs.db…), less what a program still has
+//! open.
+
+use super::search::{fd_paths, index_search};
+use super::{Engines, Error, Found, Report, Run, off_limits, report, stat_file};
+use std::collections::HashMap;
+use std::time::Instant;
+
+/// A name programs give what they leave behind.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Name {
+    /// Any with this extension: `*.tmp`.
+    Ext(&'static str),
+    /// Any starting so: `~$*`.
+    Prefix(&'static str),
+    Exact(&'static str),
+    /// Any starting and ending so: `.~lock.*#`.
+    Around(&'static str, &'static str),
+}
+
+impl Name {
+    /// As the index and fd read it: a whole-name glob.
+    pub(super) fn glob(self) -> String {
+        match self {
+            Name::Ext(ext) => format!("*.{ext}"),
+            Name::Prefix(start) => format!("{start}*"),
+            Name::Exact(name) => name.to_string(),
+            Name::Around(start, end) => format!("{start}*{end}"),
+        }
+    }
+
+    /// Whether a lowercase name is one.
+    fn fits(self, name: &str) -> bool {
+        match self {
+            Name::Ext(ext) => {
+                name.len() > ext.len() + 1 && name.ends_with(ext) && name.as_bytes()[name.len() - ext.len() - 1] == b'.'
+            }
+            Name::Prefix(start) => name.len() > start.len() && name.starts_with(start),
+            Name::Exact(exact) => name == exact,
+            Name::Around(start, end) => {
+                name.len() > start.len() + end.len() && name.starts_with(start) && name.ends_with(end)
+            }
+        }
+    }
+}
+
+/// What programs leave behind, and what to call it.
+pub(super) const LEFTOVERS: &[(Name, &str)] = &[
+    (Name::Ext("tmp"), "Temporary files"),
+    (Name::Ext("temp"), "Temporary files"),
+    // Word, Excel and PowerPoint's ~$report.docx, there while the document is open.
+    (Name::Prefix("~$"), "Office owner files"),
+    (Name::Around(".~lock.", "#"), "LibreOffice lock files"),
+    (Name::Exact("thumbs.db"), "Thumbnail caches"),
+    (Name::Exact("ehthumbs.db"), "Thumbnail caches"),
+    (Name::Exact("ehthumbs_vista.db"), "Thumbnail caches"),
+    (Name::Exact(".ds_store"), "macOS folder settings"),
+    // AppleDouble files: a Mac's resource forks, on a drive it wrote to.
+    (Name::Prefix("._"), "macOS resource forks"),
+];
+
+/// What a file a program left behind is, by its name.
+pub(super) fn leftover(name: &str) -> Option<&'static str> {
+    let name = name.to_lowercase();
+    LEFTOVERS.iter().find(|(n, _)| n.fits(&name)).map(|(_, what)| *what)
+}
+
+/// Whether a file can't go now: a program has it open without letting it be deleted (as Office has
+/// its ~$ owner files), or this account may not delete it. Asked as deleting asks, for DELETE
+/// access, so nothing is read (an online-only OneDrive file isn't downloaded).
+pub(super) fn held(path: &str) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    const SHARE_ALL: u32 = 0x7;
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    std::fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .share_mode(SHARE_ALL)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .is_err()
+}
+
+/// What programs left behind below `root`, biggest first, less what a program still has open.
+///
+/// # Errors
+///
+/// When the run is stopped.
+pub(super) fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
+    let started = Instant::now();
+    let mut engines = Engines::default();
+    let mut found: HashMap<String, Found> = HashMap::new();
+    let mut keep = |path: String, size: u64, date: i64| {
+        let name = path.rsplit('\\').next().unwrap_or_default();
+        if let Some(kind) = leftover(name).filter(|_| !off_limits(&path)) {
+            found.insert(path.to_lowercase(), Found::new(path, size, date, kind));
+        }
+    };
+    let queries: Vec<String> = LEFTOVERS
+        .iter()
+        .map(|(name, _)| format!("file: \"{}\"", name.glob()))
+        .collect();
+    let indexed = if use_index {
+        index_search(root, &queries, true, &[], &run.stop, |hit| {
+            if !hit.dir {
+                keep(hit.path, hit.size, hit.modified);
+            }
+        })
+    } else {
+        None
+    };
+    run.stopped()?;
+    engines.index = indexed.is_some();
+    let rest = indexed.unwrap_or_else(|| vec![root.to_string()]);
+    if !rest.is_empty() {
+        engines.fd = true;
+        let pattern = format!(
+            "{{{}}}",
+            LEFTOVERS
+                .iter()
+                .map(|(name, _)| name.glob())
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        for path in fd_paths(
+            &["--hidden", "--ignore-case", "--type=file", "--glob"],
+            Some(&pattern),
+            &rest,
+            &[],
+            run,
+        )? {
+            if let Some((size, date, _)) = stat_file(&path) {
+                keep(path, size, date);
+            }
+        }
+    }
+    let mut items = Vec::with_capacity(found.len());
+    let mut kept_back = 0;
+    for item in found.into_values() {
+        run.stopped()?;
+        if held(&item.path) {
+            kept_back += 1;
+        } else {
+            items.push(item);
+        }
+    }
+    Ok(report(items, false, &engines, kept_back, started))
+}
