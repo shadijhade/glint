@@ -1,0 +1,280 @@
+use super::formats::unescape_url;
+use super::search::text_match;
+use super::walk::{glob, is_document, walk};
+use super::*;
+use glint_model::cut::Cut;
+use glint_model::store::MatchOptions;
+use std::io::Write;
+use std::sync::mpsc;
+
+fn zip(path: &Path, files: &[(&str, &str)]) {
+    let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, body) in files {
+        z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(body.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+}
+
+fn pairs(lines: &[(&str, &str)]) -> Lines {
+    lines.iter().map(|(l, t)| (l.to_string(), t.to_string())).collect()
+}
+
+#[test]
+fn reads_word_powerpoint_opendocument_and_epub() {
+    let dir = std::env::temp_dir().join(format!("glint-doctext-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let read = |name: &str| read(&dir.join(name));
+
+    zip(
+        &dir.join("a.docx"),
+        &[(
+            "word/document.xml",
+            r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve"> brave &amp; </w:t></w:r><w:r><w:t>new world</w:t></w:r></w:p><w:p/><w:tbl><w:tr><w:tc><w:p><w:r><w:t>In a table</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#,
+        )],
+    );
+    assert_eq!(
+        read("a.docx").unwrap(),
+        pairs(&[("¶ 1", "Hello brave & new world"), ("¶ 2", "In a table")])
+    );
+
+    zip(
+        &dir.join("b.pptx"),
+        &[
+            (
+                "ppt/slides/slide10.xml",
+                r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Tenth</a:t></a:r></a:p></p:sld>"#,
+            ),
+            (
+                "ppt/slides/slide2.xml",
+                r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Second </a:t></a:r><a:r><a:t>slide</a:t></a:r></a:p></p:sld>"#,
+            ),
+        ],
+    );
+    assert_eq!(
+        read("b.pptx").unwrap(),
+        pairs(&[("slide 2", "Second slide"), ("slide 10", "Tenth")]),
+        "in the slides' order, not the zip's"
+    );
+
+    zip(
+        &dir.join("c.odt"),
+        &[(
+            "content.xml",
+            r#"<office:document-content xmlns:text="t" xmlns:office="o"><office:body><text:h>Title</text:h><text:p>Some <text:span>styled</text:span><text:s/>text</text:p></office:body></office:document-content>"#,
+        )],
+    );
+    assert_eq!(
+        read("c.odt").unwrap(),
+        pairs(&[("¶ 1", "Title"), ("¶ 2", "Some styled text")])
+    );
+
+    zip(
+        &dir.join("d.odp"),
+        &[(
+            "content.xml",
+            r#"<office:document-content xmlns:draw="d" xmlns:text="t"><draw:page><text:p>One</text:p></draw:page><draw:page><text:p>Two</text:p></draw:page></office:document-content>"#,
+        )],
+    );
+    assert_eq!(read("d.odp").unwrap(), pairs(&[("slide 1", "One"), ("slide 2", "Two")]));
+
+    zip(
+        &dir.join("e.epub"),
+        &[
+            (
+                "META-INF/container.xml",
+                r#"<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>"#,
+            ),
+            (
+                "OEBPS/book.opf",
+                r#"<package><manifest><item id="c1" href="one.xhtml"/><item id="c2" href="Chapter%20two.xhtml#top"/></manifest><spine><itemref idref="c2"/><itemref idref="c1"/></spine></package>"#,
+            ),
+            (
+                "OEBPS/one.xhtml",
+                "<html><body><p>Chapter one&#8217;s text</p></body></html>",
+            ),
+            (
+                "OEBPS/Chapter two.xhtml",
+                "<html><body><h1>Prologue</h1><p>It&nbsp;begins.<br/>Again.</p></body></html>",
+            ),
+        ],
+    );
+    assert_eq!(
+        read("e.epub").unwrap(),
+        pairs(&[
+            ("chapter 1", "Prologue"),
+            ("chapter 1", "It begins. Again."),
+            ("chapter 2", "Chapter one’s text")
+        ])
+    );
+
+    assert!(matches!(read("missing.pdf"), Err(Error::Io(_))));
+    std::fs::write(dir.join("broken.docx"), b"not a zip").unwrap();
+    assert!(matches!(read("broken.docx"), Err(Error::Zip(_))));
+    std::fs::write(dir.join("blank.docx"), b"").unwrap();
+    assert_eq!(
+        read("blank.docx").unwrap(),
+        pairs(&[]),
+        "Office's New menu makes empty files: no text, not unreadable"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn matches_as_ripgrep_would() {
+    let search = |query: &str, case_sensitive, whole_word, regex| DocSearch {
+        query: query.into(),
+        path: String::new(),
+        matching: MatchOptions {
+            case_sensitive,
+            whole_word,
+            regex,
+        },
+        exclusions: vec![],
+        everything: false,
+        ocr: false,
+    };
+    assert!(
+        pattern(&search("glint", false, false, false))
+            .unwrap()
+            .is_match("GLINT rocks"),
+        "smart case: lowercase ignores case"
+    );
+    assert!(
+        !pattern(&search("Glint", false, false, false))
+            .unwrap()
+            .is_match("glint"),
+        "an uppercase letter matches exactly"
+    );
+    assert!(!pattern(&search("glint", true, false, false)).unwrap().is_match("Glint"));
+    let dot = pattern(&search("a.b", false, false, false)).unwrap();
+    assert!(
+        dot.is_match("a.b") && !dot.is_match("axb"),
+        "a literal unless a regular expression"
+    );
+    assert!(!pattern(&search("cat", false, true, false)).unwrap().is_match("concat"));
+    assert!(
+        pattern(&search("c.t|dog", false, true, true))
+            .unwrap()
+            .is_match("the dog")
+    );
+    assert!(pattern(&search("[", false, false, true)).is_err());
+
+    let found = text_match(Path::new(r"C:\d\a.pdf"), 7, "p. 2", "find é here", &[(5, 7)]);
+    assert_eq!(
+        found,
+        crate::TextMatch {
+            path: r"C:\d\a.pdf".into(),
+            text: Some("find é here\n".into()),
+            line_number: Some(7),
+            hits: vec![(5, 7)],
+            label: Some("p. 2".into())
+        }
+    );
+    assert_eq!(found.text.as_deref().unwrap().cut(5..7), "é");
+    // A text file's line has no label: the window shows its number.
+    let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
+    assert_eq!((plain.label, plain.line_number), (None, Some(3)));
+}
+
+#[test]
+fn long_lines_are_cut_and_exclusions_match_names() {
+    let parts = cut("p. 1".into(), "word ".repeat(1000).trim().to_string());
+    assert!(
+        parts.len() >= 3
+            && parts
+                .iter()
+                .all(|(l, t)| l == "p. 1" && t.len() <= MAX_LINE && !t.ends_with(' '))
+    );
+    let wide = cut("¶ 1".into(), "é".repeat(1500));
+    assert!(
+        wide.len() == 2 && wide.iter().all(|(_, t)| t.len() <= MAX_LINE),
+        "cut between characters"
+    );
+
+    let plain = DocSearch {
+        query: String::new(),
+        path: String::new(),
+        matching: MatchOptions::default(),
+        exclusions: vec![],
+        everything: false,
+        ocr: false,
+    };
+    let ocr = DocSearch {
+        ocr: true,
+        ..plain.clone()
+    };
+    assert!(
+        is_document("Report.PDF", &plain)
+            && is_document("a.b.xlsx", &plain)
+            && !is_document("~$Report.docx", &plain)
+            && !is_document("pdf", &plain)
+            && !is_document("notes.txt", &plain)
+    );
+    assert!(
+        !is_document("scan.png", &plain) && is_document("scan.PNG", &ocr) && !is_document("notes.txt", &ocr),
+        "pictures with OCR only"
+    );
+    assert!(glob("node_modules", "Node_Modules"));
+    assert!(glob("*.pdf", "Report.PDF") && !glob("*.pdf", "report.pdf.bak"));
+    assert!(glob("img_????.jpg", "IMG_0042.jpg") && !glob("img_????.jpg", "IMG_42.jpg"));
+    assert!(glob("*a*b*c*", "xxAyyBzzC") && !glob("*a*b*c*", "xxCyyBzzA"));
+    assert!(glob("*", "") && !glob("a", ""));
+    assert_eq!(unescape_url("Chapter%201%2Fend.xhtml"), "Chapter 1/end.xhtml");
+    assert_eq!(unescape_url("100%.xhtml"), "100%.xhtml");
+}
+
+#[test]
+fn walks_to_documents_only() {
+    let dir = std::env::temp_dir().join(format!("glint-docwalk-{}", std::process::id()));
+    for folder in ["sub", "node_modules", ".hidden"] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+    }
+    for file in [
+        "a.pdf",
+        "sub/b.DOCX",
+        "sub/notes.txt",
+        "sub/~$b.docx",
+        "node_modules/c.pdf",
+        ".hidden/d.pdf",
+        "skip.xlsx",
+    ] {
+        std::fs::write(dir.join(file), b"x").unwrap();
+    }
+    let request = |everything| DocSearch {
+        query: String::new(),
+        path: String::new(),
+        matching: MatchOptions::default(),
+        exclusions: vec!["node_modules".into(), "*.pdf".into(), "skip.xlsx".into()],
+        everything,
+        ocr: false,
+    };
+    let found = |everything| {
+        let run = begin();
+        let (tx, rx) = mpsc::sync_channel(64);
+        walk(&dir, &request(everything), run, &tx);
+        drop(tx);
+        let mut names: Vec<String> = rx
+            .iter()
+            .map(|p| p.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/"))
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        found(false),
+        ["a.pdf", "sub/b.DOCX"],
+        "*.pdf doesn't hide documents; the folder, the exact name and Office's owner file do"
+    );
+    assert_eq!(
+        found(true),
+        [
+            ".hidden/d.pdf",
+            "a.pdf",
+            "node_modules/c.pdf",
+            "skip.xlsx",
+            "sub/b.DOCX"
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

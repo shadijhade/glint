@@ -1,0 +1,358 @@
+//! Each kind of document read as lines, each labelled with its place: PDF pages, Word and OpenDocument paragraphs,
+//! PowerPoint and OpenDocument slides, workbook rows and EPUB chapters.
+
+use super::{Error, Lines};
+use glint_model::num::usize_from_u64;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
+
+/// A part of a document (an XML file in its zip) bigger than this isn't read.
+const MAX_PART: u64 = 64 << 20;
+/// A sheet's rows past this are left out.
+const MAX_SHEET_ROWS: usize = 100_000;
+
+/// Reads a PDF's pages as lines.
+///
+/// # Errors
+///
+/// When the file can't be read or the PDF's text can't be extracted.
+pub(super) fn pdf(path: &Path) -> Result<Lines, Error> {
+    let bytes = std::fs::read(path)?;
+    let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)?;
+    Ok(pages
+        .iter()
+        .enumerate()
+        .flat_map(|(i, page)| {
+            page.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(move |l| (format!("p. {}", i + 1), l.to_string()))
+        })
+        .collect())
+}
+
+/// A zip-based document, opened once for the parts read from it.
+type Zip = zip::ZipArchive<std::fs::File>;
+
+/// Opens a zip-based document.
+///
+/// # Errors
+///
+/// When `path` can't be opened or isn't a zip.
+fn open_zip(path: &Path) -> Result<Zip, Error> {
+    Ok(zip::ZipArchive::new(std::fs::File::open(path)?)?)
+}
+
+/// A file inside a zip-based document, as text.
+///
+/// # Errors
+///
+/// When the zip can't be opened or has no `member`.
+pub(super) fn part(path: &Path, member: &str) -> Result<String, Error> {
+    part_in(&mut open_zip(path)?, member)
+}
+
+/// A file inside an open zip-based document, as text: a deck's slides and a book's chapters are read from the one
+/// opening (each opening reads the zip's whole directory again).
+///
+/// # Errors
+///
+/// When the zip has no `member` or it can't be read.
+fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
+    let mut entry = archive.by_name(member).map_err(|error| Error::Part {
+        member: member.to_string(),
+        error,
+    })?;
+    let mut text = String::new();
+    (&mut entry).take(MAX_PART).read_to_string(&mut text)?;
+    Ok(text)
+}
+
+/// The text an entity reference stands for: a character's, XML's own five, or a space for HTML's
+/// no-break space (EPUBs use it).
+fn entity(name: &str) -> Option<String> {
+    if let Ok(Some(c)) = quick_xml::events::BytesRef::new(name).resolve_char_ref() {
+        return Some(c.to_string());
+    }
+    let text = match name {
+        "amp" => "&",
+        "lt" => "<",
+        "gt" => ">",
+        "quot" => "\"",
+        "apos" => "'",
+        "nbsp" => " ",
+        _ => return None,
+    };
+    Some(text.to_string())
+}
+
+/// The text of each paragraph (`paras`, by local name) in XML, the text taken from inside `texts`
+/// elements (Word's w:t, PowerPoint's a:t) or, without them, all of it (OpenDocument's, XHTML's); tabs
+/// and line breaks as spaces.
+pub(super) fn paragraphs(xml: &str, paras: &[&str], texts: Option<&[&str]>) -> Vec<String> {
+    use quick_xml::events::Event;
+    let mut reader = quick_xml::Reader::from_str(xml);
+    reader.config_mut().check_end_names = false;
+    let mut out = Vec::new();
+    // The paragraph being read, and how deep in paragraphs (a table cell's inside another's).
+    let mut current = String::new();
+    let mut depth = 0usize;
+    let mut inside_text = 0usize;
+    let taken = |inside: usize| texts.is_none() || inside > 0;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                let name = e.local_name().into_inner();
+                if paras.contains(&name) {
+                    depth += 1;
+                } else if texts.is_some_and(|t| t.contains(&name)) {
+                    inside_text += 1;
+                }
+            }
+            Ok(Event::Empty(e)) => {
+                // Word's w:tab and w:br, OpenDocument's text:s, text:tab and text:line-break, XHTML's br.
+                if depth > 0 && matches!(e.local_name().into_inner(), "tab" | "br" | "s" | "line-break") {
+                    current.push(' ');
+                }
+            }
+            Ok(Event::End(e)) => {
+                let name = e.local_name().into_inner();
+                if paras.contains(&name) && depth > 0 {
+                    depth -= 1;
+                    let text = current.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !text.is_empty() {
+                        out.push(text);
+                    }
+                    current.clear();
+                } else if texts.is_some_and(|t| t.contains(&name)) {
+                    inside_text = inside_text.saturating_sub(1);
+                }
+            }
+            Ok(Event::Text(t)) if depth > 0 && taken(inside_text) => current.push_str(&t.into_inner()),
+            Ok(Event::CData(t)) if depth > 0 && taken(inside_text) => current.push_str(&t.into_inner()),
+            Ok(Event::GeneralRef(r)) if depth > 0 && taken(inside_text) => {
+                if let Some(s) = entity(&r.into_inner()) {
+                    current.push_str(&s);
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Paragraphs labelled by their number ("¶ 12").
+pub(super) fn numbered(paragraphs: Vec<String>) -> Lines {
+    paragraphs
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| (format!("¶ {}", i + 1), p))
+        .collect()
+}
+
+/// Reads a deck's slides in order.
+///
+/// # Errors
+///
+/// When the file isn't a readable zip or a slide can't be read.
+pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
+    let mut archive = open_zip(path)?;
+    let mut numbers: Vec<u32> = archive
+        .file_names()
+        .filter_map(|name| {
+            let name = name.ok()?;
+            name.strip_prefix("ppt/slides/slide")?
+                .strip_suffix(".xml")?
+                .parse()
+                .ok()
+        })
+        .collect();
+    numbers.sort_unstable();
+    let mut lines = Vec::new();
+    for n in numbers {
+        let xml = part_in(&mut archive, &format!("ppt/slides/slide{n}.xml"))?;
+        lines.extend(
+            paragraphs(&xml, &["p"], Some(&["t"]))
+                .into_iter()
+                .map(|p| (format!("slide {n}"), p)),
+        );
+    }
+    Ok(lines)
+}
+
+/// An OpenDocument presentation's paragraphs, by the page (slide) they're on.
+pub(super) fn odf_slides(xml: &str) -> Lines {
+    use quick_xml::events::Event;
+    // Each page's own XML, so `paragraphs` reads one at a time.
+    let mut lines = Vec::new();
+    let mut reader = quick_xml::Reader::from_str(xml);
+    reader.config_mut().check_end_names = false;
+    let (mut page, mut start) = (0, None);
+    loop {
+        let before = usize_from_u64(reader.buffer_position());
+        match reader.read_event() {
+            Ok(Event::Start(e)) if e.local_name().into_inner() == "page" => {
+                page += 1;
+                start = Some(before);
+            }
+            Ok(Event::End(e)) if e.local_name().into_inner() == "page" => {
+                if let Some(from) = start.take() {
+                    let slice = xml.get(from..usize_from_u64(reader.buffer_position())).unwrap_or("");
+                    lines.extend(
+                        paragraphs(slice, &["p", "h"], None)
+                            .into_iter()
+                            .map(|p| (format!("slide {page}"), p)),
+                    );
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    lines
+}
+
+/// A workbook's rows, a line each: its cells with two spaces between, labelled "Sheet, row 7".
+///
+/// # Errors
+///
+/// When the workbook can't be opened or read.
+pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
+    let mut lines = Vec::new();
+    for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
+        let label = |row: u32| format!("{}, row {row}", table.name);
+        if table.header {
+            lines.push((label(table.first - 1), table.columns.join("  ")));
+        }
+        for (row, number) in table.rows.iter().zip(table.first..) {
+            let text = row
+                .iter()
+                .map(crate::sheet::Cell::display)
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join("  ");
+            if !text.is_empty() {
+                lines.push((label(number), text));
+            }
+        }
+    }
+    Ok(lines)
+}
+
+/// An attribute's value, by its local name.
+fn attribute(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.local_name().into_inner() == name)
+        .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
+        .map(Cow::into_owned)
+}
+
+/// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
+/// (id → file) and spine (the order).
+///
+/// # Errors
+///
+/// When the file isn't a readable zip, or holds no package file ([`Error::NoPackage`]) or a part that can't be read.
+pub(super) fn epub(path: &Path) -> Result<Lines, Error> {
+    use quick_xml::events::Event;
+    // A div's own text too (some books have no paragraphs); the paragraphs in it are their own.
+    const BLOCKS: &[&str] = &[
+        "p",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "dt",
+        "dd",
+        "pre",
+        "td",
+        "th",
+        "figcaption",
+        "caption",
+    ];
+    let mut archive = open_zip(path)?;
+    let container = part_in(&mut archive, "META-INF/container.xml")?;
+    let mut reader = quick_xml::Reader::from_str(&container);
+    let mut package = None;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e) | Event::Empty(e)) if e.local_name().into_inner() == "rootfile" => {
+                package = attribute(&e, "full-path");
+                break;
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    let package = package.ok_or(Error::NoPackage)?;
+    let base = package
+        .rsplit_once('/')
+        .map(|(dir, _)| format!("{dir}/"))
+        .unwrap_or_default();
+    let opf = part_in(&mut archive, &package)?;
+    let (mut manifest, mut spine) = (HashMap::new(), Vec::new());
+    let mut reader = quick_xml::Reader::from_str(&opf);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e) | Event::Empty(e)) => match e.local_name().into_inner() {
+                "item" => {
+                    if let (Some(id), Some(href)) = (attribute(&e, "id"), attribute(&e, "href")) {
+                        manifest.insert(id, href);
+                    }
+                }
+                "itemref" => spine.extend(attribute(&e, "idref")),
+                _ => {}
+            },
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    let mut lines = Vec::new();
+    for (n, id) in spine.iter().enumerate() {
+        let Some(href) = manifest.get(id) else { continue };
+        let href = href.split('#').next().unwrap_or(href);
+        // Hrefs are URLs: "Chapter%201.xhtml" is "Chapter 1.xhtml" in the zip.
+        let Ok(xhtml) = part_in(&mut archive, &format!("{base}{}", unescape_url(href))) else {
+            continue;
+        };
+        lines.extend(
+            paragraphs(&xhtml, BLOCKS, None)
+                .into_iter()
+                .map(|p| (format!("chapter {}", n + 1), p)),
+        );
+    }
+    Ok(lines)
+}
+
+/// %XX escapes in a URL path, decoded.
+pub(super) fn unescape_url(href: &str) -> String {
+    let bytes = href.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| (b as char).to_digit(16);
+        match (
+            bytes[i],
+            bytes.get(i + 1).copied().and_then(hex),
+            bytes.get(i + 2).copied().and_then(hex),
+        ) {
+            (b'%', Some(hi), Some(lo)) => {
+                out.push((hi * 16 + lo).to_le_bytes()[0]);
+                i += 3;
+            }
+            (b, _, _) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}

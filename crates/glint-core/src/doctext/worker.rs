@@ -1,0 +1,180 @@
+//! The worker processes that read documents. Each is Glint started with --doc-worker, which reads a path a line on
+//! its standard input and answers each with a line of JSON.
+
+use super::search::current;
+use super::{Lines, read};
+use crate::proc::Job;
+use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+const WORKER_ARG: &str = "--doc-worker";
+const FILE_TIMEOUT: Duration = Duration::from_secs(30);
+const MEMORY: usize = 1 << 30;
+
+#[derive(Serialize, Deserialize, Default)]
+struct Answer {
+    #[serde(default)]
+    lines: Lines,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+/// Glint started as a document reader: answers each path on its standard input with the document's
+/// lines, until its input ends; before anything of the app starts (main.rs).
+pub fn worker() -> Option<i32> {
+    if std::env::args_os().nth(1).as_deref() != Some(OsStr::new(WORKER_ARG)) {
+        return None;
+    }
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for path in stdin.lock().lines().map_while(Result::ok) {
+        let answer = match read(Path::new(path.trim())) {
+            Ok(lines) => Answer { lines, error: None },
+            Err(e) => Answer {
+                lines: Vec::new(),
+                error: Some(e.to_string()),
+            },
+        };
+        let mut json = serde_json::to_vec(&answer).unwrap_or_else(|_| b"{}".to_vec());
+        json.push(b'\n');
+        if out.write_all(&json).and_then(|()| out.flush()).is_err() {
+            break;
+        }
+    }
+    Some(0)
+}
+
+/// Why a worker process gave no lines for a document.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkerError {
+    #[error(transparent)]
+    Start(io::Error),
+    /// The worker couldn't read the document. It sends its [`Error`] as text.
+    #[error("{0}")]
+    Unread(String),
+    /// The worker ended, took too long, or its search stopped.
+    #[error("The document reader couldn't read it")]
+    Ended,
+}
+
+/// A document's lines, read by a worker process of its own (kept for the next one), as Documents search
+/// reads them: the way to read a document without risking the app on a hostile one (the PDF preview's too).
+///
+/// # Errors
+///
+/// When the worker can't be started ([`WorkerError::Start`]), ends before answering ([`WorkerError::Ended`]), or
+/// can't read the document ([`WorkerError::Unread`]).
+pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
+    static READER: Mutex<Option<Reader>> = Mutex::new(None);
+    let mut slot = READER.lock().unwrap_or_else(PoisonError::into_inner);
+    for _ in 0..2 {
+        if slot.is_none() {
+            *slot = Some(Reader::start().map_err(WorkerError::Start)?);
+        }
+        match slot.as_mut().map(|r| r.read(path, None)) {
+            // It died on that one, or took too long: a new one for the next.
+            None | Some(Err(WorkerError::Ended)) => *slot = None,
+            Some(read) => return read,
+        }
+    }
+    Err(WorkerError::Ended)
+}
+
+/// A worker process and its pipes; dropping it (its job) ends it.
+pub(super) struct Reader {
+    _job: Job,
+    child: Child,
+    stdin: ChildStdin,
+    answers: mpsc::Receiver<String>,
+}
+
+impl Reader {
+    /// Starts a worker process for reading documents.
+    ///
+    /// # Errors
+    ///
+    /// When this program can't be found or started, or the worker can't be talked to.
+    pub(super) fn start() -> io::Result<Self> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+        let mut child = Command::new(std::env::current_exe()?)
+            .arg(WORKER_ARG)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+            .spawn()?;
+        // In its job before it's given a document (it reads nothing until then).
+        let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
+            Ok(job) => job,
+            Err(e) => {
+                let _ = child.kill();
+                return Err(io::Error::other(e));
+            }
+        };
+        let (Some(stdout), Some(stdin)) = (child.stdout.take(), child.stdin.take()) else {
+            let _ = child.kill();
+            return Err(io::Error::other("Couldn't talk to the document reader."));
+        };
+        let (tx, answers) = mpsc::channel();
+        crate::named_thread("doc-reader", move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok(Reader {
+            _job: job,
+            child,
+            stdin,
+            answers,
+        })
+    }
+
+    /// A document's lines, or why not; `Ended` when the worker died on it, took too long or `run`
+    /// stopped (then it's ended, and a new one reads the next).
+    ///
+    /// # Errors
+    ///
+    /// [`WorkerError::Ended`] when the worker died, took too long or `run` stopped; [`WorkerError::Unread`] when it
+    /// can't read the document.
+    pub(super) fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, WorkerError> {
+        let mut line = path.to_string_lossy().into_owned();
+        line.push('\n');
+        self.stdin
+            .write_all(line.as_bytes())
+            .and_then(|()| self.stdin.flush())
+            .map_err(|_| WorkerError::Ended)?;
+        let started = Instant::now();
+        loop {
+            match self.answers.recv_timeout(Duration::from_millis(100)) {
+                // Only the worker's answers are lines of JSON.
+                Ok(answer) => {
+                    let Ok(answer) = serde_json::from_str::<Answer>(&answer) else {
+                        continue;
+                    };
+                    return match answer.error {
+                        Some(e) => Err(WorkerError::Unread(e)),
+                        None => Ok(answer.lines),
+                    };
+                }
+                Err(RecvTimeoutError::Timeout) if started.elapsed() < FILE_TIMEOUT && run.is_none_or(current) => {}
+                Err(_) => return Err(WorkerError::Ended),
+            }
+        }
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
