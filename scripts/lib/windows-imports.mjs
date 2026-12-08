@@ -7,7 +7,7 @@
 // known troublemaker is named with what to do instead; anything else not listed yet fails until someone has
 // checked it (its Microsoft Learn page's "Minimum supported client") and added it with
 // `npm run check-imports -- --update`. A Windows 11 function then gets looked up at run time instead
-// (GetProcAddress), as glint-core's ioring.rs and mfapi.rs do.
+// (GetProcAddress), as glint-win's files/ring.rs and glint-core's mfapi.rs do.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -20,7 +20,7 @@ export const BASELINE = join(root, "scripts", "windows10-imports.json");
 const MISSING_SOMEWHERE = [
     {
         test: (dll) => /^api-ms-win-core-ioring-/.test(dll),
-        why: "the I/O ring's DLL is Windows 11's: Windows 10 refuses to start the program (issue #6). Look its functions up at run time, as glint-core's ioring.rs does.",
+        why: "the I/O ring's DLL is Windows 11's: Windows 10 refuses to start the program (issue #6). Look its functions up at run time, as glint-win's files/ring.rs does.",
     },
     {
         // vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll, msvcp140_atomic_wait.dll… and the debug ones.
@@ -71,7 +71,7 @@ export function checkWindows10(files) {
         problems.push(
             "Windows refuses to start a program when one of its imports is missing (issue #6). Check that Windows 10 1809 has each one above " +
                 "(its Microsoft Learn page, Requirements, Minimum supported client). If one is newer, look it up at run time instead (GetProcAddress, as " +
-                "glint-core's ioring.rs does); if they're all there, add them with `npm run check-imports -- --update`.",
+                "glint-win's files/ring.rs does); if they're all there, add them with `npm run check-imports -- --update`.",
         );
     }
     return { problems, unknown };

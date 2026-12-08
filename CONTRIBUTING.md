@@ -138,7 +138,7 @@ In `crates/glint/binaries/pinned.json`, set the tool's `version`, the `url` of t
 
 ## Calling a Windows function
 
-Windows refuses to start a program that imports a DLL or function it doesn't have, so `Glint.exe` imports only what Windows 10 1809 has in every edition, and the installer and MSIX scripts check it ([why and how](docs/releasing.md#windows-10-can-start-it)). Before using a function from the `windows` crate, check its Microsoft Learn page's Minimum supported client. One from Windows 11 (or later than Windows 10 1809) is looked up at run time with `GetProcAddress`, as `crates/glint-core/src/ioring.rs` does, and Media Foundation's functions go through `crates/glint-core/src/mfapi.rs` (Windows' N editions have none). A new import that Windows 10 does have goes into `scripts/windows10-imports.json` with `npm run check-imports -- --update`.
+Windows refuses to start a program that imports a DLL or function it doesn't have, so `Glint.exe` imports only what Windows 10 1809 has in every edition, and the installer and MSIX scripts check it ([why and how](docs/releasing.md#windows-10-can-start-it)). Before using a function from the `windows` crate, check its Microsoft Learn page's Minimum supported client. One from Windows 11 (or later than Windows 10 1809) is looked up at run time with `GetProcAddress`, as `crates/glint-win/src/files/ring.rs` does, and Media Foundation's functions go through `crates/glint-core/src/mfapi.rs` (Windows' N editions have none). A new import that Windows 10 does have goes into `scripts/windows10-imports.json` with `npm run check-imports -- --update`.
 
 ## Licensing
 

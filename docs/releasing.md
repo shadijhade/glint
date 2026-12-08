@@ -36,7 +36,7 @@ Code signing happens to the service first, and its update signature is made over
 
 Windows loads every DLL a program imports, and every function it takes from them, before any of the program's code runs, and refuses to start it when one is missing. Glint 0.10 to 0.12 imported Windows 11's I/O ring (`api-ms-win-core-ioring-l1-1-0.dll`) and didn't start on Windows 10 at all ([issue #6](https://github.com/shadijhade/glint/issues/6)). So `scripts/gpui-installer.mjs` and `scripts/msix.mjs` read the import tables of what they pack ([`scripts/lib/windows-imports.mjs`](../scripts/lib/windows-imports.mjs)), and stop when `Glint.exe` or the service imports anything that isn't in [`scripts/windows10-imports.json`](../scripts/windows10-imports.json): the imports checked to exist on Windows 10 1809 (10.0.17763, the MSIX's MinVersion) in every edition. Three kinds are named with what to do instead:
 
--   **Windows 11's DLLs**, like the I/O ring's: glint-core's `ioring.rs` looks its functions up at run time (`GetProcAddress`) and reads files the usual way where there's none.
+-   **Windows 11's DLLs**, like the I/O ring's: glint-win's `files/ring.rs` looks its functions up at run time (`GetProcAddress`) and reads files the usual way where there's none.
 -   **The Visual C++ runtime** (`VCRUNTIME140.dll`, `MSVCP140.dll`), which Windows doesn't come with: [`.cargo/config.toml`](../.cargo/config.toml) builds the C runtime into both programs (`+crt-static`).
 -   **Media Foundation** (`mfplat.dll`, `mfreadwrite.dll`), which Windows' N editions don't have until the Media Feature Pack is added: glint-core's `mfapi.rs` looks it up at run time, so there the player, video frames and waveforms say Windows can't play the file. Call any Media Foundation function through it.
 
