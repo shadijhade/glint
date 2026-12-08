@@ -198,7 +198,7 @@ pub async fn restore_version(
         let mut target = PathBuf::from(&to);
         if std::fs::symlink_metadata(&target).is_ok() {
             if replace {
-                shell::recycle(owner, vec![to.clone()])?;
+                shell::recycle(owner, vec![target.clone()])?;
             } else {
                 target = crate::queue::free_name(&target);
             }
@@ -275,8 +275,8 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
             error,
         })?;
         items.push(shell::Done {
-            from: source.to_string_lossy().into_owned(),
-            to: Some(target.to_string_lossy().into_owned()),
+            from: source.clone(),
+            to: Some(target),
         });
     }
     Ok(shell::Performed { completed: true, items })
@@ -291,18 +291,18 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
 pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error> {
     let mut done = Vec::new();
     for item in items {
-        let target = Path::new(&item.folder).join(&item.name);
+        let target = item.folder.join(&item.name);
         if std::fs::symlink_metadata(&target).is_ok() {
-            shell::recycle(0, vec![target.to_string_lossy().into_owned()])?;
+            shell::recycle(0, vec![target.clone()])?;
         }
         std::fs::create_dir_all(&item.folder)?;
-        copy_tree(Path::new(&item.path), &target).map_err(|error| shell::Error::CopyOut {
-            name: item.name.clone(),
+        copy_tree(&item.path, &target).map_err(|error| shell::Error::CopyOut {
+            name: item.name.display().to_string(),
             error,
         })?;
         done.push(shell::Done {
             from: item.path.clone(),
-            to: Some(target.to_string_lossy().into_owned()),
+            to: Some(target),
         });
     }
     Ok(shell::Performed {

@@ -362,8 +362,8 @@ impl Source for CoreSource {
                     .items
                     .into_iter()
                     .map(|item| ItemResult {
-                        from: item.from,
-                        to: item.to,
+                        from: glint_model::paths::into_text(item.from),
+                        to: item.to.map(glint_model::paths::into_text),
                     })
                     .collect(),
             })
@@ -881,28 +881,38 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
         items
             .into_iter()
             .map(|item| Back {
-                path: item.path,
-                folder: item.folder,
-                name: item.name,
+                path: item.path.into(),
+                folder: item.folder.into(),
+                name: item.name.into(),
             })
             .collect()
     };
+    let paths = |paths: Vec<String>| -> Vec<PathBuf> { paths.into_iter().map(PathBuf::from).collect() };
     match op {
-        FileOp::Copy { sources, dest } => Core::Copy { sources, dest },
-        FileOp::Move { sources, dest } => Core::Move { sources, dest },
+        FileOp::Copy { sources, dest } => Core::Copy {
+            sources: paths(sources),
+            dest: dest.into(),
+        },
+        FileOp::Move { sources, dest } => Core::Move {
+            sources: paths(sources),
+            dest: dest.into(),
+        },
         FileOp::Delete {
-            paths,
+            paths: items,
             permanent,
             confirm,
         } => Core::Delete {
-            paths,
+            paths: paths(items),
             permanent,
             confirm,
         },
-        FileOp::Rename { path, name } => Core::Rename { path, name },
+        FileOp::Rename { path, name } => Core::Rename {
+            path: path.into(),
+            name: name.into(),
+        },
         FileOp::MoveBack { items } => Core::MoveBack { items: back(items) },
         FileOp::Restore { items } => Core::Restore { items: back(items) },
-        FileOp::Purge { paths } => Core::Purge { paths },
+        FileOp::Purge { paths: items } => Core::Purge { paths: paths(items) },
         FileOp::CopyInto { items } => Core::CopyInto { items: back(items) },
     }
 }

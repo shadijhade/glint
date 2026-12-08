@@ -10,8 +10,10 @@ use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
 use glint_core::recycle;
 use glint_core::shell::{Back, Error, FileOp, Performed, file_op};
+use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
+use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -33,31 +35,43 @@ fn run(op: FileOp) -> Result<Performed, Error> {
 }
 
 /// An item's old path and new path, as an operation reports them.
+type Kept = (PathBuf, Option<PathBuf>);
+
+/// An item's old path and new path as text, for the tests whose names are all Unicode.
 type Item = (String, Option<String>);
 
 /// Runs an operation that has to succeed. Returns the items it reports, sorted by their old paths.
-fn done(op: FileOp) -> Vec<Item> {
+fn kept(op: FileOp) -> Vec<Kept> {
     let performed = run(op).expect("the operation has to succeed");
     assert!(performed.completed);
-    let mut items: Vec<Item> = performed.items.into_iter().map(|item| (item.from, item.to)).collect();
+    let mut items: Vec<Kept> = performed.items.into_iter().map(|item| (item.from, item.to)).collect();
     items.sort();
     items
 }
 
-fn strings(paths: &[&str]) -> Vec<String> {
-    paths.iter().map(ToString::to_string).collect()
+/// [`kept`], as text.
+fn done(op: FileOp) -> Vec<Item> {
+    let text = |path: PathBuf| path.into_os_string().into_string().expect("the path is Unicode");
+    kept(op)
+        .into_iter()
+        .map(|(from, to)| (text(from), to.map(text)))
+        .collect()
+}
+
+fn paths(paths: &[&str]) -> Vec<PathBuf> {
+    paths.iter().map(PathBuf::from).collect()
 }
 
 fn copy(sources: &[&str], dest: &str) -> FileOp {
     FileOp::Copy {
-        sources: strings(sources),
+        sources: paths(sources),
         dest: dest.into(),
     }
 }
 
 fn move_to(sources: &[&str], dest: &str) -> FileOp {
     FileOp::Move {
-        sources: strings(sources),
+        sources: paths(sources),
         dest: dest.into(),
     }
 }
@@ -70,26 +84,26 @@ fn rename(path: &str, name: &str) -> FileOp {
 }
 
 /// Moves items to the Recycle Bin without asking.
-fn delete(paths: &[&str]) -> FileOp {
+fn delete(items: &[&str]) -> FileOp {
     FileOp::Delete {
-        paths: strings(paths),
+        paths: paths(items),
         permanent: false,
         confirm: false,
     }
 }
 
 /// The item at `path`, to be moved or copied to `to`.
-fn back(path: &str, to: &str) -> Back {
-    let (folder, name) = to.rsplit_once('\\').expect("a path has a folder");
+fn back(path: impl AsRef<Path>, to: impl AsRef<Path>) -> Back {
+    let to = to.as_ref();
     Back {
-        path: path.into(),
-        folder: folder.into(),
-        name: name.into(),
+        path: path.as_ref().into(),
+        folder: to.parent().expect("a path has a folder").into(),
+        name: to.file_name().expect("a path has a name").into(),
     }
 }
 
 /// What undoes a move or a deletion: each item goes back to its old folder and gets its old name back.
-fn undo(items: &[Item]) -> Vec<Back> {
+fn undo<P: AsRef<Path>>(items: &[(P, Option<P>)]) -> Vec<Back> {
     items
         .iter()
         .map(|(from, to)| back(to.as_ref().expect("an item that moved has a new path"), from))
@@ -150,6 +164,22 @@ impl Folder {
         fs::create_dir_all(Path::new(&path).parent().expect("the file has a folder")).expect("the folder can be made");
         fs::write(&path, text).expect("the file can be written");
         path
+    }
+
+    /// Makes a file `a\u{D800}b.txt` holding "kept" and a folder `dir\u{DC00}x` holding `inside.txt`, and returns their
+    /// paths. Windows allows an unpaired surrogate in a name, and a `String` can't hold one.
+    fn surrogates(&self) -> (PathBuf, PathBuf) {
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let file = self.0.join(OsString::from_wide(
+            &[units("a"), vec![0xD800], units("b.txt")].concat(),
+        ));
+        let folder = self
+            .0
+            .join(OsString::from_wide(&[units("dir"), vec![0xDC00], units("x")].concat()));
+        fs::write(&file, "kept").expect("the file can be written");
+        fs::create_dir(&folder).expect("the folder can be made");
+        fs::write(folder.join("inside.txt"), "inside").expect("the file can be written");
+        (file, folder)
     }
 
     /// The Recycle Bin's records of items that were in this folder. A record is a `$I` file that contains the item's
@@ -339,10 +369,12 @@ fn deletes_recycled_items_for_good() {
     let mut listed: Vec<Item> = entries
         .into_iter()
         .zip(origins)
-        .filter(|(_, origin)| Path::new(origin) == folder.0)
+        .filter(|(_, origin)| *origin == folder.0)
         .map(|(entry, origin)| {
-            let path = entry.path.map(|path| path.display().to_string());
-            (origin.join(&entry.name).display().to_string(), path)
+            (
+                origin.join(&entry.name).display().to_string(),
+                entry.path.map(|path| path.display().to_string()),
+            )
         })
         .collect();
     listed.sort();
@@ -351,8 +383,117 @@ fn deletes_recycled_items_for_good() {
     let paths: Vec<String> = listed.into_iter().filter_map(|(_, path)| path).collect();
     let mut deleted: Vec<Item> = paths.iter().map(|path| (path.clone(), None)).collect();
     deleted.sort();
-    assert_eq!(done(FileOp::Purge { paths: paths.clone() }), deleted);
+    let purge = FileOp::Purge {
+        paths: paths.iter().map(PathBuf::from).collect(),
+    };
+    assert_eq!(done(purge), deleted);
     assert!(paths.iter().all(|path| !Path::new(path).exists()));
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn copies_moves_and_renames_names_that_are_not_unicode() {
+    let folder = Folder::new("surrogates-copy");
+    let (file, dir) = folder.surrogates();
+    let name = |path: &Path| path.file_name().expect("the item has a name").to_os_string();
+    let to = PathBuf::from(folder.folder("to"));
+    let (file_copy, dir_copy) = (to.join(name(&file)), to.join(name(&dir)));
+    let sources = vec![file.clone(), dir.clone()];
+    let items = kept(FileOp::Copy {
+        sources: sources.clone(),
+        dest: to.clone(),
+    });
+    assert_eq!(
+        items,
+        [
+            (file.clone(), Some(file_copy.clone())),
+            (dir.clone(), Some(dir_copy.clone()))
+        ]
+    );
+    assert_eq!(fs::read_to_string(&file_copy).unwrap(), "kept");
+    assert_eq!(fs::read_to_string(dir_copy.join("inside.txt")).unwrap(), "inside");
+
+    // To a plain name, and back to the old one, as undoing that rename does.
+    let renamed = to.join("renamed.txt");
+    let items = kept(FileOp::Rename {
+        path: file_copy.clone(),
+        name: "renamed.txt".into(),
+    });
+    assert_eq!(items, [(file_copy.clone(), Some(renamed.clone()))]);
+    let items = kept(FileOp::Rename {
+        path: renamed.clone(),
+        name: name(&file),
+    });
+    assert_eq!(items, [(renamed, Some(file_copy.clone()))]);
+    assert_eq!(fs::read_to_string(&file_copy).unwrap(), "kept");
+
+    let moved = PathBuf::from(folder.folder("moved"));
+    let (file_moved, dir_moved) = (moved.join(name(&file)), moved.join(name(&dir)));
+    let items = kept(FileOp::Move { sources, dest: moved });
+    assert_eq!(
+        items,
+        [
+            (file.clone(), Some(file_moved.clone())),
+            (dir.clone(), Some(dir_moved.clone()))
+        ]
+    );
+    assert!(!file.exists() && !dir.exists());
+    let items = kept(FileOp::MoveBack { items: undo(&items) });
+    assert_eq!(
+        items,
+        [(file_moved, Some(file.clone())), (dir_moved, Some(dir.clone()))]
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "kept");
+    assert_eq!(fs::read_to_string(dir.join("inside.txt")).unwrap(), "inside");
+}
+
+#[test]
+fn recycles_restores_and_deletes_names_that_are_not_unicode() {
+    let folder = Folder::new("surrogates-recycle");
+    let (file, dir) = folder.surrogates();
+    let recycle = || FileOp::Delete {
+        paths: vec![file.clone(), dir.clone()],
+        permanent: false,
+        confirm: false,
+    };
+    let items = kept(recycle());
+    let [(from_file, Some(bin_file)), (from_dir, Some(bin_dir))] = &items[..] else {
+        panic!("{items:?}")
+    };
+    assert_eq!((from_file, from_dir), (&file, &dir));
+    assert!(!file.exists() && !dir.exists());
+    assert_eq!(fs::read_to_string(bin_file).unwrap(), "kept");
+    assert_eq!(fs::read_to_string(bin_dir.join("inside.txt")).unwrap(), "inside");
+    assert_eq!(folder.records().len(), 2);
+
+    let mut restored = vec![
+        (bin_file.clone(), Some(file.clone())),
+        (bin_dir.clone(), Some(dir.clone())),
+    ];
+    restored.sort();
+    assert_eq!(kept(FileOp::Restore { items: undo(&items) }), restored);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "kept");
+    assert_eq!(fs::read_to_string(dir.join("inside.txt")).unwrap(), "inside");
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
+
+    // Glint's Recycle Bin lists each with the name and the folder it had, and deletes it for good by its path there.
+    let items = kept(recycle());
+    let Ok(Listing::Items { entries, origins, .. }) = recycle::listing(Instant::now()) else {
+        panic!("the Recycle Bin is a list of items")
+    };
+    let mut listed: Vec<Kept> = entries
+        .into_iter()
+        .zip(origins)
+        .filter(|(_, origin)| *origin == folder.0)
+        .map(|(entry, origin)| (origin.join(&entry.name), entry.path))
+        .collect();
+    listed.sort();
+    assert_eq!(listed, items);
+    let paths: Vec<PathBuf> = listed.into_iter().filter_map(|(_, path)| path).collect();
+    let mut deleted: Vec<Kept> = paths.iter().map(|path| (path.clone(), None)).collect();
+    deleted.sort();
+    assert_eq!(kept(FileOp::Purge { paths: paths.clone() }), deleted);
+    assert!(paths.iter().all(|path| !path.exists()));
     assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
@@ -362,7 +503,7 @@ fn a_missing_item_stops_the_whole_operation() {
     let (note, missing) = (folder.file("note.txt", "a note"), folder.path("missing"));
     let to = folder.folder("to");
     let both = [note.as_str(), missing.as_str()];
-    let items = || both.map(|path| back(path, &path.replace(&folder.path(""), &folder.path(r"to\"))));
+    let items = || both.map(|path| back(path, path.replace(&folder.path(""), &folder.path(r"to\"))));
     for (name, op) in [
         ("copy", copy(&both, &to)),
         ("copy to a missing folder", copy(&[&note], &missing)),
@@ -373,7 +514,7 @@ fn a_missing_item_stops_the_whole_operation() {
         ("rename", rename(&missing, "new.txt")),
         ("delete", delete(&both)),
         ("restore", FileOp::Restore { items: items().into() }),
-        ("delete for good", FileOp::Purge { paths: strings(&both) }),
+        ("delete for good", FileOp::Purge { paths: paths(&both) }),
     ] {
         let error = run(op).unwrap_err();
         assert!(
@@ -391,8 +532,8 @@ fn a_missing_item_stops_the_whole_operation() {
 /// `to` are a normal file and folder.
 fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
     let (folder, _) = item.rsplit_once('\\').expect("a path has a folder");
-    let into = || vec![back(file, &format!(r"{folder}\new.txt"))];
-    let out = || vec![back(item, &format!(r"{to}\new.txt"))];
+    let into = || vec![back(file, format!(r"{folder}\new.txt"))];
+    let out = || vec![back(item, format!(r"{to}\new.txt"))];
     vec![
         ("copy in", copy(&[file], folder)),
         ("copy in under a new name", FileOp::CopyInto { items: into() }),
@@ -404,12 +545,7 @@ fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
         ("delete", delete(&[item])),
         ("restore in", FileOp::Restore { items: into() }),
         ("restore out", FileOp::Restore { items: out() }),
-        (
-            "delete for good",
-            FileOp::Purge {
-                paths: strings(&[item]),
-            },
-        ),
+        ("delete for good", FileOp::Purge { paths: paths(&[item]) }),
     ]
 }
 
@@ -428,7 +564,7 @@ fn archives_cannot_be_changed() {
     let item = format!(r"{archive}\item.txt");
     let mut refused = changes(&item, &note, &to);
     // Glint extracts an item before copying it out, so Windows' copy engine never reads an archive.
-    let items = vec![back(&item, &folder.path(r"to\new.txt"))];
+    let items = vec![back(&item, folder.path(r"to\new.txt"))];
     refused.push(("copy out", copy(&[&item], &to)));
     refused.push(("copy out under a new name", FileOp::CopyInto { items }));
     for (name, op) in refused {

@@ -9,6 +9,7 @@
 //! it ends), stopped at once when the action is, their output read a line at a time for progress.
 
 use crate::fsx;
+use glint_model::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fmt::Display;
@@ -358,10 +359,10 @@ fn recycle_originals<E>(
     report: &mut Report,
 ) -> Vec<(usize, glint_model::marks::Marks)> {
     let mut kept = Vec::new();
-    let originals: Vec<String> = results
+    let originals: Vec<PathBuf> = results
         .iter()
         .filter(|(_, made)| made.is_ok())
-        .flat_map(|(i, _)| jobs[*i].inputs.iter().map(|p| p.to_string_lossy().into_owned()))
+        .flat_map(|(i, _)| jobs[*i].inputs.iter().cloned())
         .collect();
     if originals.is_empty() {
         return kept;
@@ -374,15 +375,21 @@ fn recycle_originals<E>(
             }
         }
     }
-    crate::host::previews::release(&originals);
+    // The window's previews and its report know a path as text.
+    crate::host::previews::release(
+        &originals
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect::<Vec<_>>(),
+    );
     if let Ok(performed) = crate::shell::recycle(owner, originals) {
         report.recycled = performed
             .items
             .into_iter()
             .filter_map(|item| {
                 Some(Recycled {
-                    path: item.from,
-                    bin: item.to?,
+                    path: into_text(item.from),
+                    bin: into_text(item.to?),
                 })
             })
             .collect();

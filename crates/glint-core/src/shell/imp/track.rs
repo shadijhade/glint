@@ -7,6 +7,9 @@
 )]
 
 use super::super::Done;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
@@ -141,13 +144,14 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
     }
 }
 
-fn display(item: &IShellItem, name: SIGDN) -> Option<String> {
+/// The item's path, with every unit of its name, even an unpaired surrogate.
+fn display(item: &IShellItem, name: SIGDN) -> Option<PathBuf> {
     // SAFETY: `item` is a live interface; the name it returns is a NUL-terminated string Windows allocated, copied
     // and then freed once with `CoTaskMemFree`.
     unsafe {
         let text = item.GetDisplayName(name).ok()?;
-        let owned = text.to_string().ok();
+        let owned = PathBuf::from(OsString::from_wide(text.as_wide()));
         CoTaskMemFree(Some(text.0 as *const _));
-        owned
+        Some(owned)
     }
 }

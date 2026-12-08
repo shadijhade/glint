@@ -3,27 +3,30 @@
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
 use crate::{archive, fsx};
-use serde::Serialize;
+use std::borrow::Cow;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+/// Paths and names as Windows has them: they may hold an unpaired surrogate, which a String can't.
 #[derive(Debug)]
 pub enum FileOp {
     Copy {
-        sources: Vec<String>,
-        dest: String,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
     },
     Move {
-        sources: Vec<String>,
-        dest: String,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
     },
     Delete {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         permanent: bool,
         confirm: bool,
     },
+    /// The new name may come from the disk too: undoing a rename gives the old one back.
     Rename {
-        path: String,
-        name: String,
+        path: PathBuf,
+        name: OsString,
     },
     /// Undoing a move: each item back into `folder` as `name`.
     MoveBack {
@@ -37,7 +40,7 @@ pub enum FileOp {
     /// Delete for good in the Recycle Bin: its items, by their `$R` paths, with their `$I` records
     /// (the app has asked first, naming them as they were).
     Purge {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
     },
     /// Sync in compare panes: each item copied into `folder` as `name`, each to a folder of its own.
     CopyInto {
@@ -47,17 +50,23 @@ pub enum FileOp {
 
 #[derive(Debug)]
 pub struct Back {
-    pub path: String,
-    pub folder: String,
-    pub name: String,
+    pub path: PathBuf,
+    pub folder: PathBuf,
+    pub name: OsString,
 }
 
 /// What became of one of the items asked for: where it is now (the copy, the item moved or renamed,
 /// or its Recycle Bin entry); None when it's gone for good or was skipped.
-#[derive(Serialize, Debug)]
+#[derive(Debug)]
 pub struct Done {
-    pub from: String,
-    pub to: Option<String>,
+    pub from: PathBuf,
+    pub to: Option<PathBuf>,
+}
+
+/// A path as the checks before an operation read it: a share, an archive or a shadow copy is told by where it is in
+/// the path, which never needs what a String can't hold.
+fn text(path: &Path) -> Cow<'_, str> {
+    path.to_string_lossy()
 }
 
 #[derive(Debug)]
@@ -79,34 +88,35 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
         // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
-        let touched: Vec<&str> = match &op {
+        let touched: Vec<Cow<'_, str>> = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
-                sources.iter().map(String::as_str).chain([dest.as_str()]).collect()
+                sources.iter().chain([dest]).map(|path| text(path)).collect()
             }
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(String::as_str).collect(),
-            FileOp::Rename { path, .. } => vec![path.as_str()],
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
-                .iter()
-                .flat_map(|b| [b.path.as_str(), b.folder.as_str()])
-                .collect(),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(|path| text(path)).collect(),
+            FileOp::Rename { path, .. } => vec![text(path)],
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+                items.iter().flat_map(|b| [text(&b.path), text(&b.folder)]).collect()
+            }
         };
-        crate::remote::smb::ensure_all(touched)?;
+        crate::remote::smb::ensure_all(touched.iter().map(AsRef::as_ref))?;
+        let inside = |path: &Path| archive::is_inside(&text(path));
+        let read_only = |path: &Path| archive::is_read_only(&text(path));
         let touches_archive = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
-                archive::is_read_only(dest) || sources.iter().any(|s| archive::is_inside(s))
+                read_only(dest) || sources.iter().any(|s| inside(s))
             }
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| archive::is_inside(p)),
-            FileOp::Rename { path, .. } => archive::is_inside(path),
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
-                .iter()
-                .any(|b| archive::is_inside(&b.path) || archive::is_read_only(&b.folder)),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| inside(p)),
+            FileOp::Rename { path, .. } => inside(path),
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+                items.iter().any(|b| inside(&b.path) || read_only(&b.folder))
+            }
         };
         if touches_archive {
             return Err(fsx::Error::ReadOnlyArchive.into());
         }
         // A shadow copy (previous versions: versions.rs) can't change, and Windows' file engine can't
         // read from one: what's copied out of it is copied here.
-        let shadow = crate::versions::is_shadow;
+        let shadow = |path: &Path| crate::versions::is_shadow(&text(path));
         let changes_shadow = match &op {
             FileOp::Copy { dest, .. } => shadow(dest),
             FileOp::Move { sources, dest } => shadow(dest) || sources.iter().any(|s| shadow(s)),
@@ -122,8 +132,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
         if let FileOp::Copy { sources, dest } = &op
             && sources.iter().any(|s| shadow(s))
         {
-            let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
-            return crate::versions::copy_out(&sources, Path::new(dest));
+            return crate::versions::copy_out(sources, dest);
         }
         if let FileOp::CopyInto { items } = &op
             && items.iter().any(|b| shadow(&b.path))
@@ -131,14 +140,16 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             return crate::versions::copy_into(items);
         }
         // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
-        let leaving: Vec<String> = match &op {
-            FileOp::Move { sources, .. } => sources.clone(),
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
-            FileOp::Rename { path, .. } => vec![path.clone()],
-            FileOp::MoveBack { items } => items.iter().map(|b| b.path.clone()).collect(),
+        // The window's previews know a path as text.
+        let leaving: Vec<&PathBuf> = match &op {
+            FileOp::Move { sources, .. } => sources.iter().collect(),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().collect(),
+            FileOp::Rename { path, .. } => vec![path],
+            FileOp::MoveBack { items } => items.iter().map(|b| &b.path).collect(),
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
         if !leaving.is_empty() {
+            let leaving: Vec<String> = leaving.into_iter().map(|path| text(path).into_owned()).collect();
             crate::host::previews::release(&leaving);
         }
         imp::file_op(owner, op)
@@ -151,7 +162,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
 /// # Errors
 ///
 /// Any error from the operation.
-pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, Error> {
+pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Error> {
     imp::file_op(
         owner,
         FileOp::Delete {
@@ -241,14 +252,14 @@ pub(super) mod inner {
     /// A move's reading, before the engine runs: only the `(source, destination folder)` pairs on different
     /// volumes (on one a move is a rename and nothing is lost: it costs nothing there).
     pub fn read_before_move(
-        moves: &[(&str, &str)],
-        same_volume: &dyn Fn(&str, &str) -> bool,
+        moves: &[(&Path, &Path)],
+        same_volume: &dyn Fn(&Path, &Path) -> bool,
         read: &dyn Fn(&str) -> Marks,
     ) -> Inside {
         let far: Vec<&Path> = moves
             .iter()
             .filter(|(from, to)| !same_volume(from, to))
-            .map(|(from, _)| Path::new(*from))
+            .map(|(from, _)| *from)
             .collect();
         read_inside(&far, read)
     }
@@ -282,15 +293,14 @@ pub(super) mod inner {
     /// it isn't there yet). A handle is on the volume the path really leads to, so a mounted folder is on the
     /// volume mounted there; two shares are told apart by their serials (one share is one volume). When either
     /// can't be asked the answer is no: the folders are read, which costs a walk and loses nothing.
-    pub fn same_volume(a: &str, b: &str) -> bool {
+    pub fn same_volume(a: &Path, b: &Path) -> bool {
         use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
         use windows::Win32::Foundation::HANDLE;
         use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
         const FILE_READ_ATTRIBUTES: u32 = 0x80;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-        let serial = |path: &str| -> Option<u32> {
-            let path = Path::new(path);
+        let serial = |path: &Path| -> Option<u32> {
             let open = |p: &Path| {
                 std::fs::OpenOptions::new()
                     .access_mode(FILE_READ_ATTRIBUTES)
@@ -393,10 +403,8 @@ pub(super) mod inner {
             let fake = Fake::default();
             let (src, dst) = (tree(&fake), folder());
             let (from, to) = (src.join("a"), dst.join("a"));
-            let far = |_: &str, _: &str| false;
-            let inside = read_before_move(&[(&from.to_string_lossy(), &dst.to_string_lossy())], &far, &|p| {
-                fake.read(p)
-            });
+            let far = |_: &Path, _: &Path| false;
+            let inside = read_before_move(&[(&from, &dst)], &far, &|p| fake.read(p));
             std::fs::rename(&from, &to).unwrap();
             fake.0.borrow_mut().clear();
             give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
@@ -413,10 +421,7 @@ pub(super) mod inner {
         fn two_paths_on_one_volume_are_told_so_and_for_them_a_move_reads_nothing() {
             let fake = Fake::default();
             let (src, dst) = (tree(&fake), folder());
-            let (from, there) = (
-                src.join("a").to_string_lossy().into_owned(),
-                dst.join("not-yet").to_string_lossy().into_owned(),
-            );
+            let (from, there) = (src.join("a"), dst.join("not-yet"));
             if !same_volume(&from, &there) {
                 // Not an answer this run can give (the volume can't be asked): nothing to assert.
                 return;
@@ -426,7 +431,7 @@ pub(super) mod inner {
                 *reads.borrow_mut() += 1;
                 fake.read(p)
             };
-            let inside = read_before_move(&[(&from, &dst.to_string_lossy())], &same_volume, &counted);
+            let inside = read_before_move(&[(&from, &dst)], &same_volume, &counted);
             assert_eq!(inside, Vec::<(String, Vec<(PathBuf, Marks)>)>::new());
             assert_eq!(*reads.borrow(), 0);
             let _ = std::fs::remove_dir_all(&src);

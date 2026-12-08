@@ -138,22 +138,29 @@ pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Resu
 /// # Errors
 ///
 /// `Error::Item` when Windows can't make an item of `path` (it isn't there, say).
-unsafe fn item(path: &str) -> Result<IShellItem, Error> {
+unsafe fn item(path: &Path) -> Result<IShellItem, Error> {
     // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
     unsafe {
         SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>).map_err(|e| Error::Item {
-            path: path.into(),
+            path: path.display().to_string(),
             error: e.into(),
         })
     }
 }
 
-fn parent_is(path: &str, dir: &str) -> bool {
-    Path::new(path).parent().is_some_and(|p| {
-        p.to_string_lossy()
-            .trim_end_matches('\\')
-            .eq_ignore_ascii_case(dir.trim_end_matches('\\'))
-    })
+/// A path's bytes without its trailing backslashes, to compare paths in memory.
+fn trimmed(path: &Path) -> &[u8] {
+    let mut bytes = path.as_os_str().as_encoded_bytes();
+    while let Some(rest) = bytes.strip_suffix(b"\\") {
+        bytes = rest;
+    }
+    bytes
+}
+
+/// Whether `path` is in `dir`, with the folder's name in any ASCII case.
+fn parent_is(path: &Path, dir: &Path) -> bool {
+    path.parent()
+        .is_some_and(|parent| trimmed(parent).eq_ignore_ascii_case(trimmed(dir)))
 }
 
 /// Does the operation `op` with Windows' copy engine on a thread of its own, and carries the marks kept apart from the
@@ -172,24 +179,30 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     };
     // A folder's own marks are in its own streams, and a move to another drive leaves those behind (Windows
     // makes the folder anew there): read before it goes, given to it where it went.
-    let leaving: Vec<&str> = match &op {
-        FileOp::Move { sources, .. } => sources.iter().map(String::as_str).collect(),
-        FileOp::MoveBack { items } => items.iter().map(|back| back.path.as_str()).collect(),
+    // Marks know a path as text.
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let leaving: Vec<&Path> = match &op {
+        FileOp::Move { sources, .. } => sources.iter().map(PathBuf::as_path).collect(),
+        FileOp::MoveBack { items } => items.iter().map(|back| back.path.as_path()).collect(),
         _ => Vec::new(),
     };
     let own: Vec<(String, glint_model::marks::Marks)> = leaving
         .into_iter()
-        .filter(|path| Path::new(path).is_dir())
-        .map(|path| (path.to_string(), crate::marks::carry::taken(path)))
+        .filter(|path| path.is_dir())
+        .map(|path| {
+            let path = text(path);
+            let marks = crate::marks::carry::taken(&path);
+            (path, marks)
+        })
         .filter(|(_, marks)| !marks.is_empty())
         .collect();
     // The folders inside a moved folder lose theirs the same way, but only when the move leaves the volume (on one
     // it is a rename and costs nothing here): read now, for afterwards the source is gone.
-    let going: Vec<(&str, &str)> = match &op {
-        FileOp::Move { sources, dest } => sources.iter().map(|s| (s.as_str(), dest.as_str())).collect(),
+    let going: Vec<(&Path, &Path)> = match &op {
+        FileOp::Move { sources, dest } => sources.iter().map(|s| (s.as_path(), dest.as_path())).collect(),
         FileOp::MoveBack { items } => items
             .iter()
-            .map(|back| (back.path.as_str(), back.folder.as_str()))
+            .map(|back| (back.path.as_path(), back.folder.as_path()))
             .collect(),
         _ => Vec::new(),
     };
@@ -201,7 +214,7 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let pairs: Vec<(String, String)> = performed
             .items
             .iter()
-            .filter_map(|done| Some((done.from.clone(), done.to.clone()?)))
+            .filter_map(|done| Some((text(&done.from), text(done.to.as_deref()?))))
             .collect();
         crate::marks::carry::carry(&pairs, moved);
         for (from, marks) in &own {
@@ -218,7 +231,12 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let inside = if moved {
             inside
         } else {
-            let roots: Vec<&Path> = pairs.iter().map(|(from, _)| Path::new(from)).collect();
+            let roots: Vec<&Path> = performed
+                .items
+                .iter()
+                .filter(|done| done.to.is_some())
+                .map(|done| done.from.as_path())
+                .collect();
             super::inner::read_inside(&roots, &crate::marks::carry::taken)
         };
         super::inner::give_inside(
@@ -233,16 +251,12 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
 
 /// A recycled item is `$R…` in the Recycle Bin's folder, with its original path and deletion time
 /// in `$I…` next to it: once the `$R` file is back, that record goes too, as Restore does.
-fn forget_recycled(recycled: &str) {
-    let path = Path::new(recycled);
-    let in_bin = recycled.to_ascii_lowercase().contains("\\$recycle.bin\\");
-    if let (true, Some(name)) = (
-        in_bin,
-        path.file_name()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.strip_prefix("$R")),
-    ) {
-        let _ = std::fs::remove_file(path.with_file_name(format!("$I{name}")));
+fn forget_recycled(recycled: &Path) {
+    let in_bin = recycled
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("$recycle.bin"));
+    if let Some(record) = crate::recycle::record_of(recycled).filter(|_| in_bin) {
+        let _ = std::fs::remove_file(record);
     }
 }
 
@@ -266,16 +280,16 @@ unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
                 fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
                 for back in &items {
                     // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
-                    if restoring && !Path::new(&back.folder).exists() {
+                    if restoring && !back.folder.exists() {
                         std::fs::create_dir_all(&back.folder).map_err(|error| Error::Folder {
-                            path: back.folder.clone(),
+                            path: back.folder.display().to_string(),
                             error,
                         })?;
                     }
                     fo.MoveItem(
                         &item(&back.path)?,
                         &item(&back.folder)?,
-                        &HSTRING::from(back.name.as_str()),
+                        &HSTRING::from(&back.name),
                         sink,
                     )?;
                 }
@@ -292,7 +306,7 @@ unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
                     fo.CopyItem(
                         &item(&each.path)?,
                         &item(&each.folder)?,
-                        &HSTRING::from(each.name.as_str()),
+                        &HSTRING::from(&each.name),
                         sink,
                     )?;
                 }
@@ -308,7 +322,7 @@ unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
                 }
             }
             FileOp::Move { sources, dest } => {
-                let sources: Vec<String> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
+                let sources: Vec<PathBuf> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
                 if sources.is_empty() {
                     return Ok(false);
                 }
@@ -367,7 +381,7 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let track = ComObject::new(Track::default());
         let cookie = fo.Advise(&*track.as_interface::<IFileOperationProgressSink>())?;
         // The items asked for: the engine reports what's inside folders too.
-        let asked: Vec<String> = match &op {
+        let asked: Vec<PathBuf> = match &op {
             FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
             FileOp::Rename { path, .. } => vec![path.clone()],
@@ -396,8 +410,8 @@ unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         };
         // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
         // engine reports every item inside the folders too, and a big delete compared each with every one asked.
-        let key = |p: &str| p.trim_end_matches('\\').to_ascii_lowercase();
-        let wanted: std::collections::HashSet<String> = asked.iter().map(|a| key(a)).collect();
+        let key = |path: &Path| trimmed(path).to_ascii_lowercase();
+        let wanted: std::collections::HashSet<Vec<u8>> = asked.iter().map(|a| key(a)).collect();
         let items: Vec<Done> = std::mem::take(&mut *track.done.lock().unwrap_or_else(PoisonError::into_inner))
             .into_iter()
             .filter(|d| wanted.contains(&key(&d.from)))
