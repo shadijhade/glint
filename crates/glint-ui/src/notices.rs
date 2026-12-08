@@ -322,6 +322,7 @@ pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
         let _ = handle.update(cx, |_, window, cx| {
             let note = match result {
                 Ok(()) => Notification::success(t!("Instant search is on")),
+                Err(IndexError::Cancelled) => return,
                 Err(error) => Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
             };
             window.push_notification(note, cx);
@@ -1049,6 +1050,32 @@ mod service_tests {
         assert!(!rig.has("Update"), "once per version");
         assert_eq!(rig.notifications(), 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[gpui_kit::test]
+    fn a_declined_approval_prompt_says_nothing_when_turning_on_instant_search(cx: &mut TestAppContext) {
+        use crate::components::status_bar::index::{Fut, Source, init_with};
+
+        let _guard = testing::lock();
+        let mut rig = rig(
+            cx,
+            Ok(info(IndexState::Off, "0.10.0", "0.10.0")),
+            Err(IndexError::Failed("never asked".into())),
+            Err(IndexError::Failed("never asked".into())),
+        );
+        let declined = || -> Fut { Box::pin(async { Err(IndexError::Cancelled) }) };
+        rig.window.update(|window, cx| {
+            init_with(
+                cx,
+                Source {
+                    status: Arc::new(declined),
+                    enable: Arc::new(declined),
+                },
+            );
+            turn_on_instant_search(window, cx);
+        });
+        rig.settle();
+        assert_eq!(rig.notifications(), 0);
     }
 
     #[gpui_kit::test]
