@@ -164,8 +164,6 @@ fn parse_reads_marks_keys_and_leaves_other_bangs_alone() {
         let e = parse(bad).unwrap_err().to_string();
         assert!(e.contains(bad.trim_start_matches('!')), "{e}");
     }
-    assert_eq!(parse("tag:work").unwrap().1.tags, vec![vec!["work".to_string()]]);
-    assert_eq!(parse("!tag:work").unwrap().1.tags, Vec::<Vec<String>>::new());
     assert!(!parse("has:comment").unwrap().1.is_empty());
 }
 
@@ -285,4 +283,42 @@ fn path_terms_are_cleaned_and_a_path_filter_is_kept() {
 fn splits_terms_with_quotes() {
     assert_eq!(terms(r#"  report "q3 final"  pdf "#), ["report", "q3 final", "pdf"]);
     assert_eq!(terms("   "), Vec::<String>::new());
+}
+
+#[test]
+fn a_term_is_added_to_the_filter_only_when_it_is_about_marks() {
+    let mut filter = MarksFilter::default();
+    assert_eq!(filter.add_term("report"), Ok(false));
+    assert_eq!(filter.add_term("ext:pdf"), Ok(false));
+    assert_eq!(filter.add_term("!size:>1mb"), Ok(false));
+    assert!(filter.is_empty());
+    assert_eq!(filter.add_term("!LBL:Red;Blue"), Ok(true));
+    assert_eq!(filter.no.labels, [["red", "blue"]]);
+    assert_eq!(filter.add_term("tag:"), Err(QueryError::NoTag));
+    assert_eq!(filter.add_term("has:size"), Err(QueryError::Has("has:size".into())));
+    assert_eq!(
+        filter.yes,
+        MarkTerms::default(),
+        "a term that doesn't read right adds nothing"
+    );
+}
+
+#[test]
+fn tags_given_one_by_one_are_asked_as_the_lines_of_a_text_are() {
+    let filter = marks("tag:work !tag:old label:red");
+    for (label, tags) in [
+        ("Red", "work"),
+        ("red", "a\nwork"),
+        ("Red", "old\nwork"),
+        ("", "work"),
+        ("Red", ""),
+    ] {
+        assert_eq!(
+            filter.accepts_tags(label, tags.lines(), ""),
+            filter.accepts(label, tags, ""),
+            "{label:?} {tags:?}"
+        );
+    }
+    assert!(filter.accepts_tags("Red", ["a", "work"].into_iter(), ""));
+    assert!(!filter.accepts_tags("Red", ["old", "work"].into_iter(), ""));
 }

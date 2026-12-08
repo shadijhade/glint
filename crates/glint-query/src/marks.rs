@@ -1,6 +1,5 @@
 //! The marks filter: `label:`, `tag:`, `comment:` and `has:`, and the same after `!`.
 
-use crate::filters::Filters;
 use crate::parse::QueryError;
 use crate::terms::fold;
 use crate::typos::{MAX_NEAR, edits};
@@ -15,7 +14,7 @@ pub enum Has {
 }
 
 /// One side of a marks filter: every term of it must hold.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarkTerms {
     /// `label:`: groups of names, any one of which will do.
     pub labels: Vec<Vec<String>>,
@@ -34,7 +33,7 @@ impl MarkTerms {
 
 /// `label:`, `tag:`, `comment:` and `has:` (`yes`), and the same after `!` (`no`). Every name, word and phrase is
 /// kept folded, so `accepts` folds only the item's side.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarksFilter {
     pub yes: MarkTerms,
     pub no: MarkTerms,
@@ -47,14 +46,21 @@ impl MarksFilter {
     }
 
     /// Whether an item with these marks is wanted: `label` and `comment` are "" for none, `tags` one a line.
+    #[must_use]
     pub fn accepts(&self, label: &str, tags: &str, comment: &str) -> bool {
+        self.accepts_tags(label, tags.lines(), comment)
+    }
+
+    /// `accepts` with the tags as they are kept, one item each.
+    #[must_use]
+    pub fn accepts_tags<'a>(&self, label: &str, tags: impl Iterator<Item = &'a str> + Clone, comment: &str) -> bool {
         if self.is_empty() {
             return true;
         }
         let (yes, no) = (&self.yes, &self.no);
         let raw_label = label.trim();
         let has_label = !raw_label.is_empty();
-        let has_tag = tags.lines().any(|t| !t.trim().is_empty());
+        let has_tag = tags.clone().any(|t| !t.trim().is_empty());
         let has_comment = !comment.is_empty();
         let has = |h: &Has| match h {
             Has::Label => has_label,
@@ -76,12 +82,7 @@ impl MarksFilter {
             return false;
         }
         if !yes.tags.is_empty() || !no.tags.is_empty() {
-            let folded_tags: Vec<String> = tags
-                .lines()
-                .map(str::trim)
-                .filter(|t| !t.is_empty())
-                .map(fold)
-                .collect();
+            let folded_tags: Vec<String> = tags.map(str::trim).filter(|t| !t.is_empty()).map(fold).collect();
             let tag_in = |group: &Vec<String>| label_in(group) || folded_tags.iter().any(|t| group.contains(t));
             if !yes.tags.iter().all(tag_in) || no.tags.iter().any(tag_in) {
                 return false;
@@ -186,76 +187,84 @@ fn name_distance(a: &[char], b: &[char]) -> Option<usize> {
 }
 
 /// The keys of the marks filter (each also after `!`).
-pub(crate) const MARK_KEYS: &[&str] = &["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
+pub const MARK_KEYS: [&str; 7] = ["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
 
-/// Adds one `label:`, `tag:`, `comment:` or `has:` term (`not`: after a `!`) to the marks filter.
-///
-/// # Errors
-///
-/// The `QueryError` for a term that is empty or doesn't read right, as `parse` gives it.
-pub(crate) fn add_mark_filter(
-    filters: &mut Filters,
-    mark_key: &str,
-    not: bool,
-    value: &str,
-    term: &str,
-) -> Result<(), QueryError> {
-    let side = if not {
-        &mut filters.marks.no
-    } else {
-        &mut filters.marks.yes
-    };
-    match mark_key {
-        "label" | "lbl" => {
-            let any: Vec<String> = value
-                .split(';')
-                .map(|l| fold(l.trim().trim_matches('"').trim()))
-                .filter(|l| !l.is_empty())
-                .collect();
-            if any.is_empty() {
-                return Err(QueryError::NoLabel);
-            }
-            side.labels.push(any);
+impl MarksFilter {
+    /// Reads `term` into the filter when it is a marks term (`label:`, `tag:`, `comment:` or `has:`, each also
+    /// after `!`), and says whether it was one. Any other term leaves the filter as it was.
+    ///
+    /// # Errors
+    ///
+    /// The `QueryError` for a marks term that is empty or doesn't read right.
+    pub fn add_term(&mut self, term: &str) -> Result<bool, QueryError> {
+        let Some((key, value)) = term.split_once(':') else {
+            return Ok(false);
+        };
+        let (not, key) = match key.strip_prefix('!') {
+            Some(key) => (true, key),
+            None => (false, key),
+        };
+        let key = key.to_ascii_lowercase();
+        if !MARK_KEYS.contains(&key.as_str()) {
+            return Ok(false);
         }
-        "tag" | "tags" => {
-            let any: Vec<String> = value
-                .split([';', ','])
-                .map(|t| fold(t.trim().trim_matches('"')))
-                .filter(|t| !t.is_empty())
-                .collect();
-            if any.is_empty() {
-                return Err(QueryError::NoTag);
-            }
-            if !not {
-                filters.tags.push(
-                    value
-                        .split([';', ','])
-                        .map(|t| t.trim().trim_matches('"').to_string())
-                        .filter(|t| !t.is_empty())
-                        .collect(),
-                );
-            }
-            let side = if not {
-                &mut filters.marks.no
-            } else {
-                &mut filters.marks.yes
-            };
-            side.tags.push(any);
-        }
-        "comment" | "cmt" => {
-            let word = fold(value.trim());
-            if word.is_empty() {
-                return Err(QueryError::NoComment);
-            }
-            side.words.push(word);
-        }
-        _ => side.has.push(match fold(value.trim()).as_str() {
-            "label" => Has::Label,
-            "tag" | "tags" => Has::Tag,
-            "comment" => Has::Comment,
-            "mark" | "marks" => Has::Mark,
-            _ => return Err(QueryError::Has(term.to_string())),
-        }),
+        let side = if not { &mut self.no } else { &mut self.yes };
+        side.add(&key, value, term)?;
+        Ok(true)
     }
-    Ok(())
+}
+
+impl MarkTerms {
+    /// Adds the term `key:value` (`key` in lowercase and in `MARK_KEYS`); `term` is the whole of it, for the error.
+    ///
+    /// # Errors
+    ///
+    /// The `QueryError` for a term that is empty or doesn't read right.
+    fn add(&mut self, key: &str, value: &str, term: &str) -> Result<(), QueryError> {
+        match key {
+            "label" | "lbl" => {
+                let any = names(value, &[';']);
+                if any.is_empty() {
+                    return Err(QueryError::NoLabel);
+                }
+                self.labels.push(any);
+            }
+            "tag" | "tags" => {
+                let any = names(value, &[';', ',']);
+                if any.is_empty() {
+                    return Err(QueryError::NoTag);
+                }
+                self.tags.push(any);
+            }
+            "comment" | "cmt" => {
+                let word = fold(value.trim());
+                if word.is_empty() {
+                    return Err(QueryError::NoComment);
+                }
+                self.words.push(word);
+            }
+            _ => self.has.push(match fold(value.trim()).as_str() {
+                "label" => Has::Label,
+                "tag" | "tags" => Has::Tag,
+                "comment" => Has::Comment,
+                "mark" | "marks" => Has::Mark,
+                _ => return Err(QueryError::Has(term.to_string())),
+            }),
+        }
+        Ok(())
+    }
+}
+
+/// The folded names of `value`, split at `separators`, with the empty ones dropped.
+fn names(value: &str, separators: &[char]) -> Vec<String> {
+    value
+        .split(separators)
+        .map(fold_name)
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// A name as written in a filter: without spaces or quotes around it, folded.
+fn fold_name(name: &str) -> String {
+    fold(name.trim().trim_matches('"').trim())
 }

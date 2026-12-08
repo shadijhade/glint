@@ -22,7 +22,7 @@ mod typos;
 mod values;
 
 pub use filters::{Day, Filters, Kind, Prop, Range, Taken};
-pub use marks::{Has, MarkTerms, MarksFilter};
+pub use marks::{Has, MARK_KEYS, MarkTerms, MarksFilter};
 pub use parse::{QueryError, parse, without_marks, without_props};
 pub use terms::{clean_term, fold, is_path_term, split_drive_term, terms};
 pub use typos::{MAX_NEAR, edits};

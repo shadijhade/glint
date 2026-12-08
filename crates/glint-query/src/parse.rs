@@ -1,7 +1,7 @@
 //! Reading a whole query into name terms and filters.
 
 use crate::filters::{Filters, Kind, PROPS, Prop};
-use crate::marks::{MARK_KEYS, add_mark_filter};
+use crate::marks::MARK_KEYS;
 use crate::terms::terms;
 use crate::values::{duration, range, seconds, size, split_op, taken, whole};
 
@@ -46,13 +46,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             names.push(term);
             continue;
         };
-        let (not, mark_key) = match key.strip_prefix('!') {
-            Some(k) => (true, k),
-            None => (false, key),
-        };
-        let mark_key = mark_key.to_ascii_lowercase();
-        if MARK_KEYS.contains(&mark_key.as_str()) {
-            add_mark_filter(&mut filters, &mark_key, not, value, &term)?;
+        if filters.marks.add_term(&term)? {
             continue;
         }
         match key.to_ascii_lowercase().as_str() {
@@ -81,17 +75,6 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
                 } else {
                     filters.newer_than = Some(secs);
                 }
-            }
-            "tag" | "tags" => {
-                let any: Vec<String> = value
-                    .split([';', ','])
-                    .map(|t| t.trim().trim_matches('"').to_string())
-                    .filter(|t| !t.is_empty())
-                    .collect();
-                if any.is_empty() {
-                    return Err(QueryError::NoTag);
-                }
-                filters.tags.push(any);
             }
             "file" | "files" if value.is_empty() => filters.kind = Some(Kind::Files),
             "folder" | "folders" if value.is_empty() => filters.kind = Some(Kind::Folders),

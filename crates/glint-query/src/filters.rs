@@ -19,8 +19,6 @@ pub struct Filters {
     /// What photos, videos and songs say of themselves (`Prop`), which the app reads: the index and fd
     /// are given the query `without_props`.
     pub props: Vec<Prop>,
-    /// Glint's tags (`tag:work`, `tag:red;blue`): each group needs one of its tags (any case).
-    pub tags: Vec<Vec<String>>,
     /// `label:`, `tag:`, `comment:` and `has:`, and their `!` forms: asked of the record's marks.
     pub marks: MarksFilter,
 }
@@ -85,7 +83,6 @@ impl Filters {
             && self.older_than.is_none()
             && self.kind.is_none()
             && self.props.is_empty()
-            && self.tags.is_empty()
             && self.marks.is_empty()
     }
 

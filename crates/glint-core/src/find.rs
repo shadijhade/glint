@@ -923,7 +923,6 @@ pub fn find_files(
     // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
     let marks_only = Filters {
         marks: MarksFilter::default(),
-        tags: Vec::new(),
         props: Vec::new(),
         ..filters.clone()
     } == Filters::default();
