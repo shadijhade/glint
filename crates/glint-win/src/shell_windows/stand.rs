@@ -111,11 +111,10 @@ impl IShellView_Impl for Stand_Impl {
         if pidlitem.is_null() || !said(uflags, kept.told.get()) {
             return Ok(());
         }
-        // SAFETY: two valid ID lists (ours, and the child the caller passes for the call); the result is ours.
-        let item = IdList(unsafe { ILCombine(Some(kept.id_list.0), Some(pidlitem)) });
-        if item.0.is_null() {
+        // SAFETY: two valid ID lists (ours, and the child the caller passes for the call); the result is null or ours.
+        let Some(item) = (unsafe { IdList::from_raw(ILCombine(Some(kept.id_list.as_ptr()), Some(pidlitem))) }) else {
             return Err(E_OUTOFMEMORY.into());
-        }
+        };
         if let Some(path) = item.path() {
             kept.told.set(true);
             tell(Heard::Selected(path));

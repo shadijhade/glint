@@ -1,0 +1,197 @@
+//! ID lists, the shell's names for the items in its namespace.
+
+use crate::com::CoTaskString;
+use crate::error::{CallError, Named};
+use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::{E_POINTER, HWND};
+use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+use windows::Win32::UI::Shell::{
+    ILIsEqual, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
+};
+use windows::core::HSTRING;
+
+/// An ID list the shell allocated, freed when dropped.
+pub(crate) struct IdList(*mut ITEMIDLIST);
+
+impl IdList {
+    /// Takes an ID list a call allocated. `None` when it is null.
+    ///
+    /// # Safety
+    ///
+    /// `pidl` must be null, or an ID list allocated with `CoTaskMemAlloc` that nothing else frees.
+    pub(crate) unsafe fn from_raw(pidl: *mut ITEMIDLIST) -> Option<IdList> {
+        (!pidl.is_null()).then_some(IdList(pidl))
+    }
+
+    /// The ID list, for a call that reads it while `self` lives.
+    pub(crate) fn as_ptr(&self) -> *const ITEMIDLIST {
+        self.0.cast_const()
+    }
+
+    /// Every ID list an app may ask the shell's windows for `path` by. The shell has two for a folder in the user's
+    /// profile: one under the known folder it is in (Documents, Downloads, the profile itself), and one down from
+    /// its drive. Its window list holds them for different folders (`ILIsEqual`), so a stand-in under one isn't
+    /// found by an app that asks with the other, and which one an app asks with is up to how it parsed the path:
+    /// `SHParseDisplayName` and shell items give the first, `ILCreateFromPath` and the desktop folder's
+    /// `ParseDisplayName` (Chromium and Electron, so Obsidian and VS Code) the second. Elsewhere the two are one.
+    ///
+    /// # Errors
+    ///
+    /// When the shell can't parse `path` either way.
+    pub(crate) fn names(path: &Path) -> Result<Vec<IdList>, CallError> {
+        match (IdList::parse(path), IdList::parse_plain(path)) {
+            (Ok(known), Ok(plain)) if known.same(&plain) => Ok(vec![known]),
+            (Ok(known), Ok(plain)) => Ok(vec![known, plain]),
+            (Ok(one), Err(_)) | (Err(_), Ok(one)) => Ok(vec![one]),
+            (Err(e), Err(_)) => Err(e),
+        }
+    }
+
+    /// The ID list of `path` as the shell names it: under the known folder it is in, when it is in one.
+    ///
+    /// # Errors
+    ///
+    /// When the shell can't parse `path`.
+    fn parse(path: &Path) -> Result<IdList, CallError> {
+        let name = HSTRING::from(path.as_os_str());
+        let mut pidl = std::ptr::null_mut();
+        // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
+        // an ID list that `IdList` frees.
+        unsafe { SHParseDisplayName(&name, None::<&IBindCtx>, &raw mut pidl, 0, None) }
+            .and_then(|()| IdList::filled(pidl))
+            .named("SHParseDisplayName")
+    }
+
+    /// The ID list of `path` down from its drive: the desktop folder parses it, which names no known folder unless
+    /// asked to (`STR_PARSE_TRANSLATE_ALIASES`).
+    ///
+    /// # Errors
+    ///
+    /// When the desktop folder can't parse `path`.
+    fn parse_plain(path: &Path) -> Result<IdList, CallError> {
+        // SAFETY: no arguments.
+        let desktop = unsafe { SHGetDesktopFolder() }.named("SHGetDesktopFolder")?;
+        let name = HSTRING::from(path.as_os_str());
+        let mut pidl = std::ptr::null_mut();
+        // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
+        // an ID list that `IdList` frees; no window, bind context, count of parsed characters or attributes.
+        unsafe {
+            desktop.ParseDisplayName(
+                HWND::default(),
+                None::<&IBindCtx>,
+                &name,
+                None,
+                &raw mut pidl,
+                std::ptr::null_mut(),
+            )
+        }
+        .and_then(|()| IdList::filled(pidl))
+        .named("IShellFolder::ParseDisplayName")
+    }
+
+    /// Takes the ID list a call filled in, or fails with `E_POINTER` when the call left it null.
+    ///
+    /// # Errors
+    ///
+    /// When `pidl` is null.
+    fn filled(pidl: *mut ITEMIDLIST) -> windows::core::Result<IdList> {
+        if pidl.is_null() {
+            Err(E_POINTER.into())
+        } else {
+            Ok(IdList(pidl))
+        }
+    }
+
+    /// Whether the shell holds the two for one item, as its window list compares the folders it is asked for.
+    fn same(&self, other: &IdList) -> bool {
+        // SAFETY: two valid ID lists.
+        unsafe { ILIsEqual(self.0, other.0) }.as_bool()
+    }
+
+    /// Its path on disk.
+    pub(crate) fn path(&self) -> Option<PathBuf> {
+        // SAFETY: a valid ID list.
+        let name = unsafe { SHGetNameFromIDList(self.0, SIGDN_FILESYSPATH) }.ok()?;
+        // SAFETY: SHGetNameFromIDList allocates the string with CoTaskMemAlloc, for the caller to free.
+        let name = unsafe { CoTaskString::new(name) };
+        Some(name.to_os_string().into())
+    }
+}
+
+impl Drop for IdList {
+    fn drop(&mut self) {
+        // SAFETY: allocated by the shell with CoTaskMemAlloc (or null), freed once.
+        unsafe { CoTaskMemFree(Some(self.0.cast_const().cast())) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::com::Sta;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::UI::Shell::ILCreateFromPathW;
+
+    /// The names a folder is registered under are the folder's own, each once, and every way an app parses the
+    /// folder's path gives one of them, which is how the shell's windows are found. Windows' own folder has one;
+    /// a folder in the user's profile has two wherever the shell names it under a known folder.
+    #[test]
+    fn a_folder_is_named_once_by_each_of_its_id_lists() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        assert_eq!(IdList::names(&windows).expect("Windows' folder parses").len(), 1);
+
+        let profile = PathBuf::from(std::env::var_os("USERPROFILE").expect("USERPROFILE is set"));
+        for folder in [windows, profile] {
+            let shown = folder.display();
+            let names = IdList::names(&folder).expect("the folder parses");
+            assert!((1..=2).contains(&names.len()), "{shown}");
+            let paths: Vec<PathBuf> = names.iter().map(|name| name.path().expect("a path on disk")).collect();
+            assert!(
+                paths.iter().all(|path| path.as_os_str().eq_ignore_ascii_case(&folder)),
+                "{shown}: {paths:?}"
+            );
+            if let [known, plain] = names.as_slice() {
+                assert!(!known.same(plain), "{shown}");
+            }
+            // As apps come by the ID list they ask with: `SHParseDisplayName`, the desktop folder's
+            // `ParseDisplayName` (Chromium, Electron), `ILCreateFromPath` (most others).
+            // SAFETY: a NUL-terminated path; the ID list it returns is freed by `IdList`.
+            let created = IdList(unsafe { ILCreateFromPathW(&HSTRING::from(folder.as_os_str())) });
+            assert!(!created.0.is_null(), "{shown}");
+            let asked = [
+                (
+                    "SHParseDisplayName",
+                    IdList::parse(&folder).expect("the shell parses it"),
+                ),
+                (
+                    "ParseDisplayName",
+                    IdList::parse_plain(&folder).expect("the desktop folder parses it"),
+                ),
+                ("ILCreateFromPath", created),
+            ];
+            for (how, with) in &asked {
+                assert!(names.iter().any(|name| name.same(with)), "{shown} by {how}");
+            }
+        }
+
+        assert!(IdList::names(Path::new(r"C:\no-such-folder-here\at-all")).is_err());
+    }
+
+    /// Windows allows an unpaired surrogate in a name, which a path keeps.
+    #[test]
+    fn a_name_that_isnt_valid_unicode_comes_back_whole() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let dir = std::env::temp_dir().join(format!("glint-win-id-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a scratch folder");
+        let name = OsString::from_wide(&[u16::from(b'a'), 0xD800, u16::from(b'b')]);
+        let file = dir.join(&name);
+        std::fs::write(&file, "hi").expect("a file with the name");
+        let path = IdList::parse_plain(&file).map(|id_list| id_list.path());
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = path.expect("the desktop folder parses the path");
+        assert_eq!(path.as_deref().and_then(Path::file_name), Some(name.as_os_str()));
+    }
+}
