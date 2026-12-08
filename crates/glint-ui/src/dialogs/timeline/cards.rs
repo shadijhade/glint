@@ -97,12 +97,6 @@ impl TimelineDialog {
             .folder_filter
             .as_ref()
             .is_some_and(|f| f.to_lowercase() == folder.path.to_lowercase());
-        let pct = bar_percent(folder.bytes_changed, busiest);
-        let path = folder.path.clone();
-        let open_path = folder.path.clone();
-        let name = folder.name.clone();
-        let size = format_size(folder.bytes_changed);
-        let count = format_count(folder.files_changed);
         div()
             .relative()
             .overflow_hidden()
@@ -113,82 +107,97 @@ impl TimelineDialog {
             .border_1()
             .border_color(if active { t.primary } else { t.border })
             .when(active, |this| this.bg(t.primary.opacity(0.05)))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .when(i18n::is_rtl(), Styled::right_0)
-                    .when(!i18n::is_rtl(), Styled::left_0)
-                    .w(relative(pct / 100.))
-                    .bg(t.warning.opacity(0.12)),
-            )
+            .child(Self::hot_bar(bar_percent(folder.bytes_changed, busiest), t))
             .child(
                 row_start()
                     .relative()
                     .items_center()
                     .gap(space(1.))
+                    .child(Self::hot_filter(ix, folder, active, t, cx))
+                    .child(Self::hot_open(ix, folder, cx)),
+            )
+    }
+
+    /// The bar behind a card: the folder's share of the busiest folder's changed bytes, from the reading side.
+    fn hot_bar(pct: f32, t: &theme::Tokens) -> Div {
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .when(i18n::is_rtl(), Styled::right_0)
+            .when(!i18n::is_rtl(), Styled::left_0)
+            .w(relative(pct / 100.))
+            .bg(t.warning.opacity(0.12))
+    }
+
+    /// The button with the folder's name and size: it filters the list to the folder, or lifts the filter when
+    /// it is on (`active`).
+    fn hot_filter(ix: usize, folder: &HotSubfolder, active: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> Button {
+        let path = folder.path.clone();
+        let name = folder.name.clone();
+        let size = format_size(folder.bytes_changed);
+        let count = format_count(folder.files_changed);
+        Button::new(("timeline-hot", ix))
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(t.accent.opacity(0.))
+                    .foreground(t.foreground)
+                    .hover(t.accent.opacity(0.5))
+                    .active(t.accent),
+            )
+            .accessibility_label(t!("Only changes in {name}", name = name.clone()))
+            .tooltip(path.clone())
+            .toggled(active)
+            .xsmall()
+            .flex_1()
+            .min_w_0()
+            .justify_start()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let next = if active { None } else { Some(path.clone()) };
+                this.set_folder_filter(next, cx);
+            }))
+            .child(
+                align_row(2.)
+                    .min_w_0()
                     .child(
-                        Button::new(("timeline-hot", ix))
-                            .custom(
-                                ButtonCustomVariant::new(cx)
-                                    .color(t.accent.opacity(0.))
-                                    .foreground(t.foreground)
-                                    .hover(t.accent.opacity(0.5))
-                                    .active(t.accent),
-                            )
-                            .accessibility_label(t!("Only changes in {name}", name = name.clone()))
-                            .tooltip(path.clone())
-                            .toggled(active)
-                            .xsmall()
-                            .flex_1()
+                        div()
                             .min_w_0()
-                            .justify_start()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let next = if active { None } else { Some(path.clone()) };
-                                this.set_folder_filter(next, cx);
-                            }))
-                            .child(
-                                align_row(2.)
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .min_w_0()
-                                            .flex_1()
-                                            .truncate()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(isolate(name)),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex_none()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(t.warning)
-                                            .child(size),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex_none()
-                                            .text_size(theme::size::XXS)
-                                            .text_color(t.muted_foreground)
-                                            .child(format!("({count})")),
-                                    ),
-                            ),
+                            .flex_1()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(isolate(name)),
                     )
                     .child(
-                        Button::new(("timeline-hot-open", ix))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::FolderOpen)
-                            .tooltip(t!("Open folder in Glint"))
-                            .accessibility_label(t!("Open folder in Glint: {name}", name = folder.name.clone()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                // The dialog closes first, then the folder opens.
-                                window.close_dialog(cx);
-                                let navigate = this.effects.navigate.clone();
-                                navigate(&open_path, cx);
-                            })),
+                        div()
+                            .flex_none()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.warning)
+                            .child(size),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(theme::size::XXS)
+                            .text_color(t.muted_foreground)
+                            .child(format!("({count})")),
                     ),
             )
+    }
+
+    /// The button that opens the folder in Glint.
+    fn hot_open(ix: usize, folder: &HotSubfolder, cx: &mut Context<Self>) -> Button {
+        let open_path = folder.path.clone();
+        Button::new(("timeline-hot-open", ix))
+            .ghost()
+            .xsmall()
+            .icon(IconName::FolderOpen)
+            .tooltip(t!("Open folder in Glint"))
+            .accessibility_label(t!("Open folder in Glint: {name}", name = folder.name.clone()))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                // The dialog closes first, then the folder opens.
+                window.close_dialog(cx);
+                let navigate = this.effects.navigate.clone();
+                navigate(&open_path, cx);
+            }))
     }
 }

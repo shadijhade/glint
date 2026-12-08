@@ -14,10 +14,7 @@ impl TimelineDialog {
         let mono = theme::mono_font(cx);
         let folder = relative_folder(root, &item.folder);
         let when = format_date(item.modified, None, i18n::language());
-        let full = format_full_date(item.modified);
         let size = format_size(item.size);
-        let (reveal_path, show_path) = (item.path.clone(), item.path.clone());
-        let tip = full;
         row_start()
             .id(("timeline-entry", slot))
             .role(Role::Group)
@@ -31,80 +28,91 @@ impl TimelineDialog {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .hover(|style| style.bg(t.accent))
+            .child(Self::entry_name(item, size, folder, &mono, t))
+            .child(Self::entry_date(slot, item.modified, when, mono, t))
+            .child(Self::entry_buttons(slot, item, cx))
+            .into_any_element()
+    }
+
+    /// A changed file's name and size, and the folder it is in under them.
+    fn entry_name(item: &TimelineEntry, size: String, folder: String, mono: &SharedString, t: &theme::Tokens) -> Div {
+        col()
+            .flex_1()
+            .min_w_0()
+            .align_start()
             .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .align_start()
+                align_row(2.)
+                    .max_w_full()
                     .child(
-                        align_row(2.)
-                            .max_w_full()
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(isolate(item.name.clone())),
-                            )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .font_family(mono.clone())
-                                    .text_size(theme::size::XXS)
-                                    .text_color(t.muted_foreground)
-                                    .child(size),
-                            ),
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(isolate(item.name.clone())),
                     )
                     .child(
                         div()
-                            .max_w_full()
-                            .truncate()
+                            .flex_none()
                             .font_family(mono.clone())
                             .text_size(theme::size::XXS)
                             .text_color(t.muted_foreground)
-                            .child(isolate(folder)),
+                            .child(size),
                     ),
             )
             .child(
                 div()
-                    .id(("timeline-entry-date", slot))
-                    .flex_none()
-                    .font_family(mono)
+                    .max_w_full()
+                    .truncate()
+                    .font_family(mono.clone())
                     .text_size(theme::size::XXS)
                     .text_color(t.muted_foreground)
-                    .tooltip(move |window, cx| tooltip(tip.clone().into(), window, cx))
-                    .child(when),
+                    .child(isolate(folder)),
+            )
+    }
+
+    /// When the file changed, with the full date in a tooltip.
+    fn entry_date(slot: usize, modified: i64, when: String, mono: SharedString, t: &theme::Tokens) -> impl IntoElement {
+        let tip = format_full_date(modified);
+        div()
+            .id(("timeline-entry-date", slot))
+            .flex_none()
+            .font_family(mono)
+            .text_size(theme::size::XXS)
+            .text_color(t.muted_foreground)
+            .tooltip(move |window, cx| tooltip(tip.clone().into(), window, cx))
+            .child(when)
+    }
+
+    /// The buttons that open the file's location, in Glint and in File Explorer.
+    fn entry_buttons(slot: usize, item: &TimelineEntry, cx: &mut Context<Self>) -> impl IntoElement {
+        let (reveal_path, show_path) = (item.path.clone(), item.path.clone());
+        align_row(0.5)
+            .flex_none()
+            .child(
+                Button::new(("timeline-entry-reveal", slot))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::FolderInput)
+                    .tooltip(t!("Open file location"))
+                    .accessibility_label(t!("Open file location of {name}", name = item.name.clone()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        window.close_dialog(cx);
+                        let reveal = this.effects.reveal.clone();
+                        reveal(&reveal_path, cx);
+                    })),
             )
             .child(
-                align_row(0.5)
-                    .flex_none()
-                    .child(
-                        Button::new(("timeline-entry-reveal", slot))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::FolderInput)
-                            .tooltip(t!("Open file location"))
-                            .accessibility_label(t!("Open file location of {name}", name = item.name.clone()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                window.close_dialog(cx);
-                                let reveal = this.effects.reveal.clone();
-                                reveal(&reveal_path, cx);
-                            })),
-                    )
-                    .child(
-                        Button::new(("timeline-entry-explorer", slot))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::FolderOpen)
-                            .tooltip(t!("Show in File Explorer"))
-                            .accessibility_label(t!("Show in File Explorer: {name}", name = item.name.clone()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let show = this.effects.show_in_file_explorer.clone();
-                                show(&show_path, cx);
-                            })),
-                    ),
+                Button::new(("timeline-entry-explorer", slot))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::FolderOpen)
+                    .tooltip(t!("Show in File Explorer"))
+                    .accessibility_label(t!("Show in File Explorer: {name}", name = item.name.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let show = this.effects.show_in_file_explorer.clone();
+                        show(&show_path, cx);
+                    })),
             )
-            .into_any_element()
     }
 
     /// A live event's row.
