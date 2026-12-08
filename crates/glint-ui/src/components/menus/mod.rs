@@ -160,6 +160,25 @@ pub fn host(cx: &App) -> Option<Entity<MenuHost>> {
     cx.try_global::<SharedHost>().and_then(|shared| shared.0.upgrade())
 }
 
+/// The tooltip of something a menu opens over (a row of the list, a tile): [`tooltip`], and nothing while a menu
+/// is on screen or about to be. GPUI asks for a tooltip half a second after the pointer came to rest, and the
+/// pointer rests where the right-click was: without this the row's name opens over the menu's rows.
+pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_kit::AnyView {
+    if showing(cx) || crate::components::tab_strip::menu::is_open(cx) {
+        return cx.new(|_| NoTooltip).into();
+    }
+    tooltip(text, window, cx)
+}
+
+/// A tooltip that draws nothing.
+struct NoTooltip;
+
+impl gpui_kit::Render for NoTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl gpui_kit::IntoElement {
+        gpui_kit::div()
+    }
+}
+
 /// The menu with its head first, and `extra` (Import marks… for a marks file) after the rows it leads with. The menu's
 /// own rows are never moved or changed.
 fn with_head(nodes: Vec<Node>, head: Head, extra: Vec<Node>) -> Vec<Node> {

@@ -895,7 +895,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     assert!(!rig.ui.is_open(), "it waits a breath for what is being found out");
     // What is under it opens no tooltip from now until the menu closes: the pointer rests where the press was.
     let plain = |window: &mut gpui_kit::Window, cx: &mut gpui_kit::App| {
-        let under = crate::kit::tooltip_under("setup.exe".into(), window, cx).entity_type();
+        let under = super::tooltip_under("setup.exe".into(), window, cx).entity_type();
         under == crate::kit::tooltip("setup.exe".into(), window, cx).entity_type()
     };
     assert!(rig.ui.visual.update(|_, cx| super::showing(cx)), "as good as open");

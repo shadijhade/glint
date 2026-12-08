@@ -8,6 +8,7 @@ use super::{
     base_name, calm, col, div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t,
     theme, uniform_list,
 };
+use crate::components::menus::tooltip_under;
 
 impl ColumnsView {
     /// The rows `range` of a side column.
@@ -62,7 +63,7 @@ impl ColumnsView {
             .aria_selected(current)
             .aria_label(label)
             .aria_description(SharedString::from(into_text(entry.path.clone())))
-            .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
             .test_support()
             .h(space(7.))
             .w_full()
@@ -228,7 +229,7 @@ impl ColumnsView {
             .id(id)
             .role(Role::Heading)
             .aria_label(label)
-            .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
             .flex_none()
             .border_b_1()
             .border_color(t.border)

@@ -23,7 +23,7 @@ pub mod prelude {
     pub use super::{
         Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon, forward_icon, free_of,
         icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start, space,
-        tooltip, tooltip_under,
+        tooltip,
     };
     pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
@@ -49,25 +49,6 @@ pub const Z_PEEK: usize = 15;
 pub const Z_FLYOUT: usize = 20;
 pub const Z_POPUP: usize = gpui_kit::base::POPUP_PRIORITY;
 pub const Z_HOP: usize = Z_POPUP + 20;
-
-/// The tooltip of something a menu opens over (a row of the list, a tile): [`tooltip`], and nothing while a menu
-/// is on screen or about to be. GPUI asks for a tooltip half a second after the pointer came to rest, and the
-/// pointer rests where the right-click was: without this the row's name opens over the menu's rows.
-pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_kit::AnyView {
-    if crate::components::menus::showing(cx) || crate::components::tab_strip::menu::is_open(cx) {
-        return cx.new(|_| NoTooltip).into();
-    }
-    tooltip(text, window, cx)
-}
-
-/// A tooltip that draws nothing.
-struct NoTooltip;
-
-impl gpui_kit::Render for NoTooltip {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl gpui_kit::IntoElement {
-        gpui_kit::div()
-    }
-}
 
 /// The tallest a menu, dropdown or popover may be, so no menu takes the whole window (what doesn't fit scrolls
 /// inside it): three quarters of the window's height, never more than 600 px; in a small window up to 80 % of it,

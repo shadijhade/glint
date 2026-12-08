@@ -3,7 +3,7 @@
 
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
-use crate::components::menus::on_disk;
+use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};

@@ -5,6 +5,7 @@ use super::{
     Role, StatefulInteractiveElement, Styled, THUMB, TestSupportExt, Tone, Window, aware, col, div, head_of, icon,
     isolate, kind_of, px, row_start, space, t, theme, thumbnail,
 };
+use crate::components::menus::tooltip_under;
 
 impl ColumnsView {
     /// The last column for a file: its thumbnail, what is known about it (the menu's head says it: type, size, size
@@ -45,7 +46,7 @@ impl ColumnsView {
                 .child(icon(badge.icon).size(px(11.)).flex_none())
                 .child(div().whitespace_nowrap().child(isolate(badge.label.clone())));
             match badge.tip.clone() {
-                Some(tip) => pill.tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx)),
+                Some(tip) => pill.tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx)),
                 None => pill,
             }
         });

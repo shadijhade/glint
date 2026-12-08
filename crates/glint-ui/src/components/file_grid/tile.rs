@@ -3,6 +3,7 @@
 
 use super::thumbnail::{Thumbnails, Want, thumbnail_square};
 use crate::components::file_list::diff;
+use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::Comparison;
@@ -731,7 +732,7 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
                 .get(i)
                 .map(|entry| tooltip_text(&tip_frame, entry))
                 .unwrap_or_default();
-            crate::kit::tooltip_under(text, window, cx)
+            tooltip_under(text, window, cx)
         })
     })
 }

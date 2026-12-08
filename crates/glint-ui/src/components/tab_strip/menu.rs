@@ -9,7 +9,7 @@
 //! The same module keeps count of the menus it has open, so that the rows the menus open over (a tab, a place, a
 //! breadcrumb) show no tooltip while one is up: [`tip`] is the tooltip builder those rows use.
 
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task};
+use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, tooltip_under};
 use crate::kit::prelude::*;
 use gpui_kit::AnyView;
 
@@ -162,6 +162,6 @@ pub(crate) fn tip(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyVi
         if is_open(cx) {
             return cx.new(|_| Quiet).into();
         }
-        crate::kit::tooltip_under(text.clone(), window, cx)
+        tooltip_under(text.clone(), window, cx)
     }
 }
