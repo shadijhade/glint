@@ -491,110 +491,162 @@ pub(crate) fn serve_on(
     updater: Option<Arc<Updater>>,
 ) -> io::Result<Server> {
     let sd = SecurityDescriptor::from_sddl(sddl)?;
-    let mut next = instance_ex(name, &sd, true, true)?;
+    let next = instance_ex(name, &sd, true, true)?;
     let stop_event = Arc::new(manual_event()?);
     let connect_event = manual_event()?;
-    let pipe_name = name.to_string();
     let stopping = Arc::new(AtomicBool::new(false));
-    let stop = stopping.clone();
-    let stop_ev = stop_event.clone();
     let active = Arc::new(AtomicUsize::new(0));
-    let pool = WorkerPool::new(
-        engine.clone(),
-        updater,
-        stopping.clone(),
-        stop_event.clone(),
-        active.clone(),
-    );
-    // The listener and each worker run at high quality of service, as the pool that searches: in a service,
-    // Windows would otherwise keep them to the efficient cores, where a connection could wait its turn.
-    let thread = thread::spawn(move || {
+    let pool = WorkerPool::new(engine, updater, stopping.clone(), stop_event.clone(), active.clone());
+    let listener = Listener {
+        name: name.to_string(),
+        sd,
+        next,
+        connect_event,
+        stop_event: stop_event.clone(),
+        stopping: stopping.clone(),
+        active,
+        pool,
+    };
+    Ok(Server {
+        stopping,
+        stop_event,
+        thread: Some(thread::spawn(move || listener.run())),
+    })
+}
+
+/// How waiting for a client on the next pipe instance ended.
+enum Connected {
+    Client,
+    /// The connect failed; the instance is replaced and nobody is served.
+    Failed,
+    Stopped,
+}
+
+/// The listening thread's state: it waits for a client on the next pipe instance, opens another instance for the
+/// client after, and hands the connected one to the worker pool.
+struct Listener {
+    name: String,
+    sd: SecurityDescriptor,
+    next: Handle,
+    connect_event: Handle,
+    stop_event: Arc<Handle>,
+    stopping: Arc<AtomicBool>,
+    active: Arc<AtomicUsize>,
+    pool: Arc<WorkerPool>,
+}
+
+impl Listener {
+    fn run(mut self) {
+        // The listener and each worker run at high quality of service, as the pool that searches: in a service,
+        // Windows would otherwise keep them to the efficient cores, where a connection could wait its turn.
         win::high_qos();
-        loop {
-            if stop.load(Ordering::SeqCst) {
+        while !self.stopping.load(Ordering::SeqCst) {
+            let client = match self.wait_for_client() {
+                Connected::Client => true,
+                Connected::Failed => false,
+                Connected::Stopped => break,
+            };
+            if self.stopping.load(Ordering::SeqCst) {
                 break;
             }
-            let mut ov = OVERLAPPED {
-                hEvent: connect_event.0,
-                ..Default::default()
-            };
-            // SAFETY: the event is open as long as `connect_event`.
-            let _ = unsafe { ResetEvent(connect_event.0) };
-            // SAFETY: `next` is the open pipe instance, and `ov` outlives the connect: when it is left pending, both
-            // paths below wait for it to finish (the second cancels it first) before `ov` goes.
-            let client = match unsafe { ConnectNamedPipe(next.0, Some(&raw mut ov)) } {
-                Ok(()) => true,
-                Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => true,
-                Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
-                    let handles = [connect_event.0, stop_ev.0];
-                    // SAFETY: both handles are open events, passed as a slice.
-                    let wait = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
-                    if wait == WAIT_OBJECT_0 {
-                        let mut transferred = 0u32;
-                        // SAFETY: `ov` is the structure this connect was started with, and with `true` the call returns
-                        // only once it is over; `transferred` is a local.
-                        unsafe { GetOverlappedResult(next.0, &raw const ov, &raw mut transferred, true) }.is_ok()
-                    } else {
-                        // SAFETY: the connect is cancelled by its own `ov`, and with `true` `GetOverlappedResult`
-                        // returns only once it is over: after this nothing can write to `ov`.
-                        unsafe {
-                            let _ = CancelIoEx(next.0, Some(&raw const ov));
-                            let mut transferred = 0u32;
-                            let _ = GetOverlappedResult(next.0, &raw const ov, &raw mut transferred, true);
-                        }
-                        break;
-                    }
-                }
-                Err(_) => false,
-            };
-            if stop.load(Ordering::SeqCst) {
+            let Some(pipe) = self.replace_next() else {
                 break;
-            }
-            let pipe = loop {
-                match instance_ex(&pipe_name, &sd, false, true) {
-                    Ok(fresh) => break std::mem::replace(&mut next, fresh),
-                    Err(e) => {
-                        engine.log.line(&format!("can't open another pipe instance: {e}"));
-                        if stop.load(Ordering::SeqCst) {
-                            pool.shutdown();
-                            return;
-                        }
-                        thread::sleep(Duration::from_secs(1));
-                    }
-                }
             };
             if !client {
                 continue;
             }
-            if active.load(Ordering::SeqCst) >= MAX_CLIENTS {
-                // Small enough for the pipe's buffer, so this never waits on the client.
-                let mut busy_io = OverlappedPipe {
-                    pipe: &pipe,
-                    event: &connect_event,
-                    stop: &stop_ev,
-                    read_deadline: Instant::now(),
-                    write_timeout: Duration::from_secs(2),
-                };
-                // No FlushFileBuffers: it waits until the client reads, and a client that never does would
-                // stop the listener. Closing (never DisconnectNamedPipe) leaves the message to be read.
-                let _ = proto::write_message(
-                    &mut busy_io,
-                    &Message::Error {
-                        message: "The instant search service is busy; try again".into(),
-                    },
-                );
+            if self.active.load(Ordering::SeqCst) >= MAX_CLIENTS {
+                self.turn_away(&pipe);
                 continue;
             }
-            active.fetch_add(1, Ordering::SeqCst);
-            pool.dispatch(pipe);
+            self.active.fetch_add(1, Ordering::SeqCst);
+            self.pool.dispatch(pipe);
         }
-        pool.shutdown();
-    });
-    Ok(Server {
-        stopping,
-        stop_event,
-        thread: Some(thread),
-    })
+        self.pool.shutdown();
+    }
+
+    /// Waits until a client connects to the next instance, or the service stops.
+    fn wait_for_client(&self) -> Connected {
+        let mut ov = OVERLAPPED {
+            hEvent: self.connect_event.0,
+            ..Default::default()
+        };
+        // SAFETY: the event is open as long as `connect_event`.
+        let _ = unsafe { ResetEvent(self.connect_event.0) };
+        // SAFETY: `next` is the open pipe instance, and `ov` outlives the connect: when it is left pending, both
+        // paths below wait for it to finish (the second cancels it first) before `ov` goes.
+        match unsafe { ConnectNamedPipe(self.next.0, Some(&raw mut ov)) } {
+            Ok(()) => Connected::Client,
+            Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => Connected::Client,
+            Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
+                let handles = [self.connect_event.0, self.stop_event.0];
+                // SAFETY: both handles are open events, passed as a slice.
+                let wait = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
+                if wait == WAIT_OBJECT_0 {
+                    let mut transferred = 0u32;
+                    // SAFETY: `ov` is the structure this connect was started with, and with `true` the call returns
+                    // only once it is over; `transferred` is a local.
+                    let finished =
+                        unsafe { GetOverlappedResult(self.next.0, &raw const ov, &raw mut transferred, true) };
+                    if finished.is_ok() {
+                        Connected::Client
+                    } else {
+                        Connected::Failed
+                    }
+                } else {
+                    // SAFETY: the connect is cancelled by its own `ov`, and with `true` `GetOverlappedResult`
+                    // returns only once it is over: after this nothing can write to `ov`.
+                    unsafe {
+                        let _ = CancelIoEx(self.next.0, Some(&raw const ov));
+                        let mut transferred = 0u32;
+                        let _ = GetOverlappedResult(self.next.0, &raw const ov, &raw mut transferred, true);
+                    }
+                    Connected::Stopped
+                }
+            }
+            Err(_) => Connected::Failed,
+        }
+    }
+
+    /// Opens the instance the client after this one connects to, and hands back the one that was waiting. Tries
+    /// again every second; None when the service stops meanwhile.
+    fn replace_next(&mut self) -> Option<Handle> {
+        loop {
+            match instance_ex(&self.name, &self.sd, false, true) {
+                Ok(fresh) => return Some(std::mem::replace(&mut self.next, fresh)),
+                Err(e) => {
+                    self.pool
+                        .engine
+                        .log
+                        .line(&format!("can't open another pipe instance: {e}"));
+                    if self.stopping.load(Ordering::SeqCst) {
+                        return None;
+                    }
+                    thread::sleep(Duration::from_secs(1));
+                }
+            }
+        }
+    }
+
+    /// Tells the client on `pipe` that the service has all the connections it takes, and lets it go.
+    fn turn_away(&self, pipe: &Handle) {
+        // Small enough for the pipe's buffer, so this never waits on the client.
+        let mut busy_io = OverlappedPipe {
+            pipe,
+            event: &self.connect_event,
+            stop: &self.stop_event,
+            read_deadline: Instant::now(),
+            write_timeout: Duration::from_secs(2),
+        };
+        // No FlushFileBuffers: it waits until the client reads, and a client that never does would
+        // stop the listener. Closing (never DisconnectNamedPipe) leaves the message to be read.
+        let _ = proto::write_message(
+            &mut busy_io,
+            &Message::Error {
+                message: "The instant search service is busy; try again".into(),
+            },
+        );
+    }
 }
 
 impl Server {
