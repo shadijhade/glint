@@ -11,34 +11,22 @@
 
 #![deny(clippy::indexing_slicing)]
 
-use crate::num;
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Rec, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle};
 use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
 use std::sync::{PoisonError, RwLock};
-use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
-use windows::Wdk::Storage::FileSystem::{
-    FILE_COMPLETE_IF_OPLOCKED, FILE_OPEN, FILE_OPEN_BY_FILE_ID, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_NO_RECALL,
-    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
-};
-use windows::Win32::Foundation::{
-    ERROR_HANDLE_EOF, ERROR_MORE_DATA, HANDLE, OBJECT_ATTRIBUTE_FLAGS, STATUS_OPLOCK_BREAK_IN_PROGRESS, UNICODE_STRING,
-};
+use windows::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA};
 use windows::Win32::Storage::FileSystem::{
-    BackupRead, BackupSeek, FILE_ACCESS_RIGHTS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileStreamInfo,
+    BackupRead, BackupSeek, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FileStreamInfo,
 };
-use windows::Win32::System::IO::IO_STATUS_BLOCK;
-use windows::core::PWSTR;
 
 /// The most records one pass of [`drain`] takes.
 pub const BATCH: usize = 256;
 
 const FILE_READ_ATTRIBUTES: u32 = 0x80;
 const GENERIC_READ: u32 = 0x8000_0000;
-const SYNCHRONIZE: u32 = 0x10_0000;
 /// How much of a label and of the tags is read (a comment's is [`COMMENT_KEPT`]).
 const LABEL_READ: u64 = 256;
 const TAGS_READ: u64 = 4096;
@@ -84,52 +72,12 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
     }
     #[cfg(test)]
     OPENS.with(|o| o.borrow_mut().push(access));
-    // The reference's 8 bytes are the name, as `FILE_OPEN_BY_FILE_ID` wants.
-    let mut id = reference;
-    let name = UNICODE_STRING {
-        Length: 8,
-        MaximumLength: 8,
-        Buffer: PWSTR((&raw mut id).cast()),
-    };
-    let attributes = OBJECT_ATTRIBUTES {
-        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
-        RootDirectory: root.0,
-        ObjectName: &raw const name,
-        Attributes: OBJECT_ATTRIBUTE_FLAGS(0),
-        ..Default::default()
-    };
-    let mut handle = HANDLE::default();
-    let mut status_block = IO_STATUS_BLOCK::default();
-    // SAFETY: `id`, `name` and `attributes` live through the call, `root` is an open handle, and the two outputs are ours.
-    let status = unsafe {
-        NtCreateFile(
-            &raw mut handle,
-            FILE_ACCESS_RIGHTS(access | SYNCHRONIZE),
-            &raw const attributes,
-            &raw mut status_block,
-            None,
-            FILE_FLAGS_AND_ATTRIBUTES(0),
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            FILE_OPEN,
-            FILE_OPEN_BY_FILE_ID
-                | FILE_COMPLETE_IF_OPLOCKED
-                | FILE_OPEN_REPARSE_POINT
-                | FILE_OPEN_NO_RECALL
-                | FILE_OPEN_FOR_BACKUP_INTENT
-                | FILE_SYNCHRONOUS_IO_NONALERT,
-            None,
-            0,
-        )
-    };
-    if status.0 < 0 {
-        return Opened::Gone;
+    match win::open_by_reference(root, reference, access) {
+        Ok(win::ByReference::File(handle)) => Opened::File(handle),
+        // Opened, but a program's oplock is being broken: the file isn't ours to look at yet.
+        Ok(win::ByReference::OplockBreaking) => Opened::Busy,
+        Err(_) => Opened::Gone,
     }
-    // Opened, but a program's oplock is being broken: the file isn't ours to look at yet. The handle is closed.
-    let handle = Handle(handle);
-    if status == STATUS_OPLOCK_BREAK_IN_PROGRESS {
-        return Opened::Busy;
-    }
-    Opened::File(handle)
 }
 
 /// Which of [label, tags, comment] an item has a stream for, from its stream listing; `None` when the file
@@ -456,15 +404,17 @@ fn drain_busy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::num;
     use crate::tree::{ROOT, RecordState, marks_of};
     use std::os::windows::io::AsRawHandle;
     use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Instant;
-    use windows::Win32::Foundation::ERROR_IO_PENDING;
+    use windows::Win32::Foundation::{ERROR_IO_PENDING, HANDLE};
     use windows::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED, GetFileInformationByHandle,
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        GetFileInformationByHandle,
     };
     use windows::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
     use windows::Win32::System::Ioctl::{

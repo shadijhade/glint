@@ -10,17 +10,20 @@ use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{
-    FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
+    FILE_COMPLETE_IF_OPLOCKED, FILE_OPEN, FILE_OPEN_BY_FILE_ID, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_NO_RECALL,
+    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
 };
 use windows::Win32::Foundation::{
-    FILETIME, HANDLE, MAX_PATH, OBJ_CASE_INSENSITIVE, STATUS_NAME_TOO_LONG, UNICODE_STRING,
+    FILETIME, HANDLE, MAX_PATH, OBJ_CASE_INSENSITIVE, OBJECT_ATTRIBUTE_FLAGS, STATUS_NAME_TOO_LONG,
+    STATUS_OPLOCK_BREAK_IN_PROGRESS, UNICODE_STRING,
 };
 use windows::Win32::Storage::FileSystem::{
-    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_INFO_BY_HANDLE_CLASS, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime, FindFirstVolumeW, FindNextVolumeW,
-    FindVolumeClose, GetDriveTypeW, GetFileAttributesW, GetFileInformationByHandleEx, GetLogicalDrives,
-    GetVolumeInformationW, GetVolumePathNamesForVolumeNameW, INVALID_FILE_ATTRIBUTES, OpenFileById, SYNCHRONIZE,
+    ExtendedFileIdType, FILE_ACCESS_RIGHTS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_FLAGS_AND_ATTRIBUTES, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_INFO_BY_HANDLE_CLASS,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime,
+    FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetFileAttributesW,
+    GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, GetVolumePathNamesForVolumeNameW,
+    INVALID_FILE_ATTRIBUTES, OpenFileById, SYNCHRONIZE,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::core::{PCWSTR, PWSTR};
@@ -120,6 +123,68 @@ pub fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Handle> {
     };
     status.ok()?;
     Ok(Handle(handle))
+}
+
+/// What `open_by_reference` gives back when the open itself works.
+pub enum ByReference {
+    File(Handle),
+    /// Another program holds the file with an oplock, which Windows has started to break. The handle is closed
+    /// rather than wait for the program to let go.
+    OplockBreaking,
+}
+
+/// Opens the file or folder with the NTFS file reference `reference` on the volume that `root` is open on, with
+/// `access`: no path, a link opened as itself, every share mode, nothing fetched for a file whose data is kept
+/// somewhere else (a cloud folder's), and no waiting for a program that holds it with an oplock.
+///
+/// # Errors
+///
+/// Any error from `NtCreateFile`, such as that no file has the reference or that the caller may not open it.
+pub fn open_by_reference(root: &Handle, reference: u64, access: u32) -> windows::core::Result<ByReference> {
+    // The reference's 8 bytes are the name, as `FILE_OPEN_BY_FILE_ID` wants.
+    let mut id = reference;
+    let name = UNICODE_STRING {
+        Length: 8,
+        MaximumLength: 8,
+        Buffer: PWSTR((&raw mut id).cast()),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
+        RootDirectory: root.0,
+        ObjectName: &raw const name,
+        Attributes: OBJECT_ATTRIBUTE_FLAGS(0),
+        ..Default::default()
+    };
+    let mut handle = HANDLE::default();
+    let mut status_block = IO_STATUS_BLOCK::default();
+    // SAFETY: `id`, `name` and `attributes` live through the call, `root` is an open handle, and the two outputs are
+    // ours.
+    let status = unsafe {
+        NtCreateFile(
+            &raw mut handle,
+            FILE_ACCESS_RIGHTS(access) | SYNCHRONIZE,
+            &raw const attributes,
+            &raw mut status_block,
+            None,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_OPEN,
+            FILE_OPEN_BY_FILE_ID
+                | FILE_COMPLETE_IF_OPLOCKED
+                | FILE_OPEN_REPARSE_POINT
+                | FILE_OPEN_NO_RECALL
+                | FILE_OPEN_FOR_BACKUP_INTENT
+                | FILE_SYNCHRONOUS_IO_NONALERT,
+            None,
+            0,
+        )
+    };
+    status.ok()?;
+    let handle = Handle(handle);
+    if status == STATUS_OPLOCK_BREAK_IN_PROGRESS {
+        return Ok(ByReference::OplockBreaking);
+    }
+    Ok(ByReference::File(handle))
 }
 
 /// What `GetDriveTypeW` returns for a fixed drive and for a network drive.
