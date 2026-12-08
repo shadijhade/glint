@@ -1,26 +1,13 @@
-//! The preview pane's view of files Glint can't show itself (Word, Excel and PowerPoint documents,
-//! fonts, Visio drawings…): the preview handler Windows has for the type draws the file, as in File
-//! Explorer. Handlers run out of process (prevhost.exe).
+//! The preview pane's view of files Glint can't show itself, such as Office documents and fonts, which the preview
+//! handler Windows has for the type draws in its own process, as in File Explorer.
 //!
-//! A handler's window can't be a child of GPUI's: GPUI's window is a DirectComposition window
-//! (`WS_EX_NOREDIRECTIONBITMAP`), and GDI-drawn handlers (Windows' text previewer, Office's) are invisible as its child
-//! windows. So every handler is hosted in an owned, never-activated pop-up kept over the pane's rectangle in screen
-//! coordinates. The pop-up follows the GPUI window (a window subclass sees it move, resize, minimize, restore, change
-//! DPI) and is hidden while something covers the pane (menus, dialogs, the palette: [`hide`] and [`reveal`]).
+//! GDI-drawn handlers are invisible as children of GPUI's DirectComposition window, so each one draws in an owned
+//! pop-up kept over the pane. The pop-up follows the window, and hides while something covers the pane ([`hide`]).
+//! Like File Explorer, it keeps away from files downloaded from the internet, as previewing one can leak credentials,
+//! and from everything when Glint runs as administrator.
 //!
-//! Like File Explorer, it keeps away from files downloaded from the internet (previewing one can leak
-//! credentials), and from everything when Glint runs as administrator.
-//!
-//! Everything here is for the UI thread. The COM calls into a handler pump messages while they wait, so
-//! they never run inside a GPUI callback: [`show`] and friends record what is wanted and post a job
-//! (`core_bridge::post_to_ui`), which does the work from the message pump. A call into a handler that hangs is
-//! cancelled by a watchdog thread after 15 seconds, and that handler isn't used again this session: the watchdog is
-//! what keeps a hung handler from freezing input for good.
-//!
-//! Call [`init`] once at start-up on the UI thread (it registers core's release hook, so a
-//! file a handler holds is let go before core renames, moves or recycles it). A view then calls
-//! [`show`] with the `Window`, the pane's bounds in logical pixels and the path, keeps the pane's bounds
-//! current with [`set_rect`], covers it with [`hide`] and [`reveal`], and ends with [`unload`].
+//! Calls into a handler pump messages, so they run from jobs posted to the UI thread, never inside a GPUI callback. A
+//! watchdog cancels a call that hangs for 15 seconds, and that handler isn't used again this session.
 
 use crate::core_bridge;
 use crate::t;

@@ -1,26 +1,12 @@
-//! The tray icon, the global hotkey and Start with Windows.
+//! The tray icon, the global hotkey and Start with Windows, as Settings → Quick search turns them on.
 //!
-//! What Settings → Quick search turned on, without the Quick Search window itself (that is a view of
-//! its own; this module only says when to show it):
+//! [`init`] makes a hidden window on the UI thread, whose procedure handles the tray's messages and shows its menu, so
+//! that modal loop runs from the message pump, never inside a GPUI callback. The hotkey's thread only posts to that
+//! window, so every callback runs on the UI thread. On `TaskbarCreated`, which Explorer sends when it restarts, the
+//! icon is added again.
 //!
-//! - [`set_tray`]: the tray icon and its menu (`Shell_NotifyIconW` + a hidden window).
-//! - [`parse`], [`set_hotkey`]: the global shortcut (`RegisterHotKey`).
-//! - `configure`: both, as Settings → Quick search has them.
-//! - [`keep_running`] / [`set_keep_running`]: whether closing the main window hides it in the tray.
-//! - [`set_start_with_windows`] (Run key or `StartupTask`).
-//!
-//! [`init`] makes a hidden window on the calling (UI) thread. Its own `WndProc` handles the tray's
-//! callback message and shows the menu with `TrackPopupMenu`, so that modal loop runs from the message pump and
-//! never inside a GPUI callback. The hotkey lives on a thread of its own (Windows sends `WM_HOTKEY` to the
-//! thread that registered it); that thread only posts a message to the hidden window, so every callback
-//! wired here runs on the UI thread, from the pump. When Explorer restarts, the window hears
-//! `TaskbarCreated` and adds the icon again.
-//!
-//! A secondary window has none of this (`platform::secondary`): [`init`] makes no window, [`set_tray`],
-//! [`set_hotkey`] and [`set_start_with_windows`] do nothing, and [`keep_running`] is false, so closing the
-//! window closes it. The main process owns the icon, the shortcut and what starts with Windows.
-//!
-//! The icon is Glint.exe's resource id 1, falling back to a stock icon.
+//! A secondary window (`platform::secondary`) has none of this, and isn't kept running in the tray when closed. The
+//! icon is Glint.exe's resource 1, or a stock icon in a build without it.
 
 use crate::t;
 use glint_win::hotkey::{Hotkey, Stopper};

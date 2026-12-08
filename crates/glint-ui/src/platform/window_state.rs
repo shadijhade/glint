@@ -1,32 +1,11 @@
-//! Window placement restore, the taskbar's Jump List and thumbnail toolbar.
+//! The main window's place, and the taskbar's Jump List, progress bar and thumbnail buttons.
 //!
-//! - The main window comes back where it was: size, place and whether it was maximized are kept in
-//!   `window.json` in Glint's local data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`; versions before 0.10 wrote
-//!   the same file, so a saved place carries over) when the window closes or goes to the tray, and put back before it
-//!   first shows. The first time, a window too big for its screen is made to fit. [`on_screen`] checks the place
-//!   against the monitors that are there and moves it onto one.
-//! - Jump List. The taskbar button's tasks (This PC, Quick search, the Recycle Bin) and its Folders category
-//!   (pinned, then most used); the taskbar progress bar; and Back, Forward and
-//!   Up under the button's preview.
-//! - Snap layouts. A GPUI window answers `WM_NCHITTEST` itself: any element marked
-//!   `window_control_area(WindowControlArea::Max)` (the kit's title bar buttons are) returns HTMAXBUTTON, so Windows
-//!   offers the layouts, and GPUI draws the hover and press states and maximizes.
+//! The place is kept in `window.json` in Glint's local data folder, where versions before 0.10 kept it too, and is put
+//! back before the window first shows. [`on_screen`] moves a place that no monitor shows onto one.
 //!
-//! - Secondary windows (`platform::secondary`) keep none of this: [`restore_hwnd`], [`save_hwnd`], the Jump
-//!   List and the thumbnail buttons do nothing in one, and [`place_secondary`] puts the window where its command
-//!   line says (or centres it) instead of where the main window was.
-//!
-//! What start-up and the workspace call (all on the UI thread unless said):
-//!
-//! | When | Call |
-//! |---|---|
-//! | the main window opened (hidden if starting in the tray) | `restore_window` |
-//! | first shown from the tray | `show_window` |
-//! | the main window closes, hides to the tray, or the app quits | `save_window` |
-//! | recent / pinned folders changed, and once at start | [`sync_jump_list_in_background`] |
-//! | the folder shown or its history changed | `set_thumb_buttons` |
-//! | long work starts, advances, ends | [`taskbar_progress`] |
-//! | the window closes | `remove_thumb_buttons` |
+//! Secondary windows (`platform::secondary`) keep none of this, and [`place_secondary`] puts one where its command line
+//! says. Snap layouts need nothing here, as GPUI answers `WM_NCHITTEST` with `HTMAXBUTTON` over the kit's maximize
+//! button.
 
 use glint_win::window::{Hwnd, Show};
 use serde::{Deserialize, Serialize};

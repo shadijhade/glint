@@ -1,31 +1,9 @@
 //! Windows' open and save pickers, with file-type filters, for every view.
 //!
-//! # Using it
-//!
-//! ```ignore
-//! use crate::platform::pickers::{self, Filter, Options};
-//!
-//! let owner = pickers::owner_of(window);                  // while you still have the Window
-//! let options = Options::new()
-//!     .title(t!("Export results"))
-//!     .start(folder)                                      // optional: the folder the picker opens in
-//!     .filter(Filter::new(t!("CSV"), &["csv"]))           // each filter is a named kind of file
-//!     .filter(Filter::new(t!("JSON"), &["json"]))
-//!     .owner(owner);
-//! cx.spawn(async move |this, cx| {
-//!     if let Ok(Some(path)) = pickers::save_file(options, "search-results.csv").await { /* ... */ }
-//! }).detach();
-//! ```
-//!
-//! - [`open_file`] and `open_files` pick existing files (one, or several); [`open_folder`] and `open_folders`
-//!   pick folders; [`save_file`] picks where to write, asking before it replaces a file.
-//! - Each returns a future of the choice: `Ok(None)` (or an empty list) when the person cancels, `Err` with
-//!   Windows' reason when the picker couldn't be shown. Paths are file system paths.
-//! - The picker is modal and pumps messages, so it never runs inside a GPUI callback: the work is posted to the UI
-//!   thread's message pump ([`core_bridge::post_to_ui`]) and the answer comes back through a channel the future
-//!   waits on. The UI thread never waits.
-//! - With several filters the first is selected when the picker opens; a save adds the first filter's extension
-//!   to a name typed without one. No filter means every file. `Filter::all_files` adds "All files" to a list.
+//! Each picker returns a future of the choice, `Ok(None)` or an empty list when the person cancels. A picker is modal
+//! and pumps messages, so it runs from the UI thread's message pump ([`core_bridge::post_to_ui`]), never inside a GPUI
+//! callback, and its answer comes back through a channel. With several filters the first is selected, and a save adds
+//! its extension to a name typed without one.
 
 use crate::core_bridge;
 use glint_win::dialogs::{FileType, Pick, Picker};

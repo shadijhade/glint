@@ -1,35 +1,12 @@
 //! More windows: "Open in new window" and a tab dragged out of its strip.
 //!
-//! A second window is a second `Glint.exe` process. The explorer is one global entity per process (the
-//! views look it up everywhere), so a window that has folders and tabs of its own is a process of its own, in
-//! *secondary mode*, started with
+//! The explorer is one global entity per process, so a window with folders and tabs of its own is another `Glint.exe`
+//! process, in secondary mode, started with `--window <folder>` and the other options [`parse`] reads.
 //!
-//! ```text
-//! Glint.exe --window <folder> [--at <x>,<y>] [--size <w>x<h>] [--main <pid>]
-//! ```
-//!
-//! - `--window <folder>`: the folder it opens on, in its one tab. Starts secondary mode.
-//! - `--at <x>,<y>`: where its top-left corner goes, in screen pixels (where a tab was dropped). Without it the
-//!   window is centred. A place no monitor shows is moved onto one.
-//! - `--size <w>x<h>`: its size in pixels (the opener's 85%). Without it the window keeps the size it opens with.
-//! - `--main <pid>`: the main Glint process. When it exits (Quit, not a hidden window) this window closes too.
-//!
-//! Anything else on such a command line is refused ([`parse`]), and so is `--at`, `--size` or `--main` without
-//! `--window`.
-//!
-//! What a secondary window keeps to itself: nothing. The main window keeps what is saved. A secondary:
-//!
-//! - doesn't take the single-instance name or hear later launches (File Explorer's opens still go to the main
-//!   instance), and has no tray, no hotkey, no Start with Windows, no updater and no service-update notice;
-//! - doesn't restore or save the session, the window's place, the Jump List, the taskbar's buttons, history,
-//!   visits or any other memory, and never writes `state.json`;
-//! - reads the settings (and the pinned folders, saved searches… in the same file) at start and follows the
-//!   main window's changes: [`watch_file`] tells when `state.json` changes and `persistence` reloads it;
-//! - sends Settings to the main window: [`open_main_settings`] asks it over the single-instance listener
-//!   (`launch::ask_main_for_settings`), and the main window comes forward with Settings open.
-//!
-//! The gates are small checks of [`is_secondary`] in the places that write or start something. The tests set
-//! secondary mode for their own thread (`as_secondary`), so the process-wide switch is never touched.
+//! A secondary window keeps nothing to itself. It takes no single-instance name, tray, hotkey or updater, never saves
+//! the session or writes `state.json`, follows the main window's settings ([`watch_file`]), and asks the main window to
+//! open Settings ([`open_main_settings`]). The gates are checks of [`is_secondary`] where something is written or
+//! started, and tests set secondary mode for their own thread only (`as_secondary`).
 
 use crate::kit::prelude::*;
 use crate::t;

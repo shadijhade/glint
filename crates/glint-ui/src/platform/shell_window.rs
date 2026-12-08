@@ -1,22 +1,10 @@
 //! A folder handed to Glint, findable among the shell's windows for a while ([#13]).
 //!
-//! "Show in folder" in a browser, Obsidian's "Show in system explorer", VS Code's "Reveal in File Explorer" and most
-//! other apps call Windows' `SHOpenFolderAndSelectItems`. It looks among the shell's windows (`IShellWindows`) for one
-//! showing the folder and asks it to select the item. When there is none, it opens the folder as a double-click
-//! would, which starts Glint once folders open here, and then looks for a window of that folder to appear, to ask it.
-//! Glint's window isn't a shell window: the item wasn't selected, and the app kept looking until it gave up.
-//!
-//! So for a while after Glint is handed a folder, a stand-in for it waits among the shell's windows: a hidden window
-//! with just enough of one (`IWebBrowserApp`, `IServiceProvider` and `IShellView`, as `SHOpenFolderAndSelectItems`
-//! asks for them) to be found by its folder and told which item to select. What it hears goes to Glint's tab of the
-//! folder ([`Heard`]) as it hears it. The Files app does the same (files-community/Files#18784).
-//!
-//! The shell's windows are found by the ID list of their folder, and a folder in the user's profile has two: one
-//! under the known folder it is in, one down from its drive. Which of them an app asks with is up to how it parsed
-//! the path, so the stand-in waits under both (`Pidl::names`).
-//!
-//! A stand-in that isn't found costs more than that one app's wait (about 20 s): Electron apps such as Obsidian make
-//! their shell calls one at a time on a single thread, so every "Show in folder" and "Open" after it waits too.
+//! Apps reveal a file with `SHOpenFolderAndSelectItems`, which asks a shell window (`IShellWindows`) showing the folder
+//! to select the file. With none, it opens the folder, which starts Glint, and waits for such a window. So after Glint
+//! is handed a folder, a hidden stand-in with just enough of a shell window waits among them, under both ID lists that
+//! a folder in the user's profile has (`Pidl::names`), and reports each call as a [`Heard`]. An app waits about 20 s
+//! for a stand-in that isn't found, and Electron apps make their later shell calls wait behind that one.
 //!
 //! [#13]: https://github.com/shadijhade/glint/issues/13
 
