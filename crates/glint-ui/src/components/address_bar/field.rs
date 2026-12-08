@@ -617,6 +617,45 @@ impl AddressBar {
             .child(icon(if copied { IconName::Check } else { IconName::Copy }).size_3p5())
     }
 
+    /// A crumb pressed and pulled away drags its folder out to File Explorer, the desktop…
+    fn drag_crumb_out<E: InteractiveElement>(button: E, path: &str, cx: &mut Context<Self>) -> E {
+        let (press_path, move_path) = (path.to_string(), path.to_string());
+        button
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, _, _| {
+                    this.crumb_press = Some((press_path.clone(), event.position));
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.crumb_press = None),
+            )
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+                let Some((path, from)) = this.crumb_press.clone() else {
+                    return;
+                };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    this.crumb_press = None;
+                    return;
+                }
+                let (dx, dy) = (event.position.x - from.x, event.position.y - from.y);
+                if f32::from(dx).hypot(f32::from(dy)) < DRAG_THRESHOLD || path != move_path {
+                    return;
+                }
+                this.crumb_press = None;
+                // A crumb is a tab's folder, named by text.
+                let path = std::path::PathBuf::from(path);
+                let drag = crate::platform::dragdrop::drag_out(cx, crate::workspace::MAIN, vec![path], false);
+                cx.spawn(async move |_, _| {
+                    if let Err(error) = drag.await {
+                        glint_core::crash::note(format_args!("couldn't drag the folder: {error}"));
+                    }
+                })
+                .detach();
+            }))
+    }
+
     /// The button of one crumb: its name, its tooltip or peek card, and what pressing, dragging and dropping on it do.
     fn crumb_button(
         &self,
@@ -640,7 +679,6 @@ impl AddressBar {
         // A folder on disk takes files, and can be dragged out: not an archive, This PC, the Recycle Bin, Recent or
         // the Gallery.
         let writable = crumb_takes_files(crumb);
-        let (press_path, move_path) = (crumb.path.clone(), crumb.path.clone());
         div()
             .id(("address-crumb", i))
             .role(Role::Button)
@@ -671,42 +709,7 @@ impl AddressBar {
                     .border_1()
                     .border_color(t.primary)
             })
-            .when(writable, |b| {
-                // Pressed and pulled away, the crumb drags its folder out to File Explorer, the desktop…
-                b.on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, _, _| {
-                        this.crumb_press = Some((press_path.clone(), event.position));
-                    }),
-                )
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener(|this, _: &MouseUpEvent, _, _| this.crumb_press = None),
-                )
-                .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-                    let Some((path, from)) = this.crumb_press.clone() else {
-                        return;
-                    };
-                    if event.pressed_button != Some(MouseButton::Left) {
-                        this.crumb_press = None;
-                        return;
-                    }
-                    let (dx, dy) = (event.position.x - from.x, event.position.y - from.y);
-                    if f32::from(dx).hypot(f32::from(dy)) < DRAG_THRESHOLD || path != move_path {
-                        return;
-                    }
-                    this.crumb_press = None;
-                    // A crumb is a tab's folder, named by text.
-                    let path = std::path::PathBuf::from(path);
-                    let drag = crate::platform::dragdrop::drag_out(cx, crate::workspace::MAIN, vec![path], false);
-                    cx.spawn(async move |_, _| {
-                        if let Err(error) = drag.await {
-                            glint_core::crash::note(format_args!("couldn't drag the folder: {error}"));
-                        }
-                    })
-                    .detach();
-                }))
-            })
+            .when(writable, |b| Self::drag_crumb_out(b, &crumb.path, cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.peek.update(cx, PeekHost::hide);
                 this.open(path.clone(), window, cx);
