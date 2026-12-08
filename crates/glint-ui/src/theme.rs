@@ -519,14 +519,9 @@ pub struct WindowsAccent {
 /// # Errors
 ///
 /// Any error from reading one of Windows' accent colors.
-fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Result<WindowsAccent, String> {
+fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> windows::core::Result<WindowsAccent> {
     use windows::UI::ViewManagement::UIColorType;
-    let color = |kind: UIColorType| {
-        settings
-            .GetColorValue(kind)
-            .map(|c| [c.R, c.G, c.B])
-            .map_err(|e| e.to_string())
-    };
+    let color = |kind: UIColorType| settings.GetColorValue(kind).map(|c| [c.R, c.G, c.B]);
     Ok(WindowsAccent {
         accent: color(UIColorType::Accent)?,
         light: [
@@ -548,13 +543,12 @@ fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Resul
 /// # Errors
 ///
 /// Any error from creating the UI settings or from reading one of its colors.
-pub fn read_windows_accent() -> Result<WindowsAccent, String> {
+pub fn read_windows_accent() -> windows::core::Result<WindowsAccent> {
     use windows::UI::ViewManagement::UISettings;
     // WinRT on a thread of the pool: in the process's multithreaded apartment. A thread already in another
     // apartment stays in it; either way WinRT works.
     glint_core::com::mta();
-    let settings = UISettings::new().map_err(|e| e.to_string())?;
-    read_accent_from(&settings)
+    read_accent_from(&UISettings::new()?)
 }
 
 /// Tells `changed` the initial Windows accent color and whenever the user picks another one. Runs one thread
@@ -571,11 +565,9 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
         }
         let _ = settings.ColorValuesChanged(&TypedEventHandler::<UISettings, windows::core::IInspectable>::new(
             move |sender, _| {
-                let accent = sender
-                    .as_ref()
-                    .ok_or_else(String::new)
-                    .and_then(read_accent_from)
-                    .or_else(|_| read_windows_accent());
+                let accent = sender.as_ref().map_or_else(read_windows_accent, |s| {
+                    read_accent_from(s).or_else(|_| read_windows_accent())
+                });
                 if let Ok(accent) = accent {
                     let _ = changed.try_send(accent);
                 }
