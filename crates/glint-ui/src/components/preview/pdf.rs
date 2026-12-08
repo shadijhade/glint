@@ -54,7 +54,7 @@
 
 mod draw;
 
-use super::sources::{Ask, sources};
+use super::sources::{ArchiveError, Ask, sources};
 use super::states::{Waiting, big_icon, centered, sentence};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -768,7 +768,7 @@ pub struct PdfView {
     entry: FileEntry,
     engine: Arc<dyn PdfEngine>,
     text: Arc<dyn PdfText>,
-    extract: Option<Ask<Result<PathBuf, String>>>,
+    extract: Option<Ask<Result<PathBuf, ArchiveError>>>,
     state: State,
     waiting: Entity<Waiting>,
     session: Option<Session>,
@@ -811,7 +811,7 @@ impl PdfView {
         entry: FileEntry,
         engine: Arc<dyn PdfEngine>,
         text: Arc<dyn PdfText>,
-        extract: Option<Ask<Result<PathBuf, String>>>,
+        extract: Option<Ask<Result<PathBuf, ArchiveError>>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -959,7 +959,7 @@ impl PdfView {
                             this.path = path;
                             this.open(None, window, cx);
                         }
-                        Err(reason) => this.fail(reason.into(), cx),
+                        Err(error) => this.fail(error.to_string().into(), cx),
                     })
                     .ok();
                 }));

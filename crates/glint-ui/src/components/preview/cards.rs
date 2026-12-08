@@ -1,7 +1,7 @@
 //! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file that
 //! can't be read, a file that is only online, a folder Windows keeps closed.
 
-use super::sources::{ArchiveFacts, Counts, sources};
+use super::sources::{ArchiveError, ArchiveFacts, CountError, Counts, sources};
 use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
 use crate::dialogs::password::PasswordForm;
 use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions};
@@ -79,7 +79,7 @@ pub fn items(n: usize) -> String {
 /// A folder: what is directly inside it, and how big it is once measured.
 pub struct FolderCard {
     entry: FileEntry,
-    counts: Option<Result<Counts, String>>,
+    counts: Option<Result<Counts, CountError>>,
     _task: Task<()>,
     /// Folder sizes arriving (the explorer measures them) redraw the card.
     _sizes: Option<Subscription>,
@@ -154,7 +154,7 @@ impl Render for FolderCard {
             );
         match &self.counts {
             None => {}
-            Some(Err(error)) => card = card.child(sentence(error.clone())),
+            Some(Err(error)) => card = card.child(sentence(error.to_string())),
             Some(Ok(counts)) => {
                 let what = if counts.folders + counts.files == 0 {
                     t!("Empty").to_string()
@@ -216,7 +216,7 @@ impl Render for FolderCard {
 /// An archive: what's in it, from its list of entries.
 pub struct ArchiveCard {
     entry: FileEntry,
-    facts: Option<Result<ArchiveFacts, String>>,
+    facts: Option<Result<ArchiveFacts, ArchiveError>>,
     _task: Task<()>,
 }
 
@@ -246,7 +246,7 @@ impl Render for ArchiveCard {
         let path = into_text(self.entry.path.clone());
         let summary = match &self.facts {
             None => None,
-            Some(Err(error)) => Some(sentence(error.clone()).into_any_element()),
+            Some(Err(error)) => Some(sentence(error.to_string()).into_any_element()),
             Some(Ok(facts)) => Some(match (facts.entries, facts.unpacked) {
                 // A big compressed tar keeps no list of what's in it: it's read when opened, not on selection.
                 (None, _) | (_, None) => col()
@@ -362,8 +362,10 @@ impl LockedCard {
             cx.spawn(async move |this, cx| {
                 let reason = running.await;
                 this.update(cx, |this, cx| {
-                    this.reason =
-                        Some(reason.map_or_else(|| t!("Glint can't read this file from the archive."), Into::into));
+                    this.reason = Some(reason.map_or_else(
+                        || t!("Glint can't read this file from the archive."),
+                        |error| error.to_string().into(),
+                    ));
                     cx.notify();
                 })
                 .ok();

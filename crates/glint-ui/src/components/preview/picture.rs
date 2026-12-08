@@ -305,8 +305,8 @@ impl PictureView {
             let path = if is_archived(&entry) {
                 match (sources.extract)(&entry.path).await {
                     Ok(path) => path,
-                    Err(reason) => {
-                        this.update(cx, |this, cx| this.failed(SharedString::from(reason), cx))
+                    Err(error) => {
+                        this.update(cx, |this, cx| this.failed(error.to_string().into(), cx))
                             .ok();
                         return;
                     }
@@ -513,8 +513,11 @@ impl PictureView {
                             cx,
                         );
                     }
-                    Err(reason) => {
-                        window.push_notification(Notification::error(reason).title(t!("Couldn't read the text")), cx);
+                    Err(error) => {
+                        window.push_notification(
+                            Notification::error(error.to_string()).title(t!("Couldn't read the text")),
+                            cx,
+                        );
                     }
                 }
                 cx.notify();
@@ -544,8 +547,8 @@ impl PictureView {
                             explorer.update(cx, |explorer, cx| explorer.reload(None, cx).detach());
                         }
                     }
-                    Err(reason) => window.push_notification(
-                        Notification::error(reason).title(t!("Couldn't rotate “{name}”", name = name)),
+                    Err(error) => window.push_notification(
+                        Notification::error(error.to_string()).title(t!("Couldn't rotate “{name}”", name = name)),
                         cx,
                     ),
                 }
@@ -567,8 +570,8 @@ impl PictureView {
                     Notification::success(t!("“{name}” is now your desktop background", name = name)),
                     cx,
                 ),
-                Err(reason) => window.push_notification(
-                    Notification::error(reason).title(t!("Couldn't set the desktop background")),
+                Err(error) => window.push_notification(
+                    Notification::error(error.to_string()).title(t!("Couldn't set the desktop background")),
                     cx,
                 ),
             })

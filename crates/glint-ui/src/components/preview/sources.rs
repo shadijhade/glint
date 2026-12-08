@@ -1,11 +1,12 @@
 //! Where the preview gets what takes work: glint-core in the app, fakes in tests.
 //!
 //! Every method returns a future the view awaits in a GPUI task (as the explorer's `Source` does), so the UI
-//! thread never waits. [`Sources::core`] runs them on core's runtime through `core_bridge::run`. The last field,
+//! thread never waits. [`Sources::core`] runs them on core's runtime through [`on_core`]. The last field,
 //! [`Native`], is the preview host (Windows' own preview handlers, `platform::preview_host`), behind the same
 //! seam so a test can see what the pane asked of it. Where glint-core or the preview host takes a path as text,
 //! the path is turned into text here.
 
+use super::on_core::{self, TaskError};
 use crate::components::menus::MenuEvent;
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
@@ -23,7 +24,7 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 pub type Ask<T> = Rc<dyn Fn(&Path) -> Fut<T>>;
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
-pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, String>>>;
+pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
 
 /// `preview_host::show`: the window, the claimant, the pane's bounds, the file, whether the theme is dark.
 pub type ShowFn = Rc<
@@ -49,6 +50,55 @@ impl From<String> for Unread {
             password: false,
         }
     }
+}
+
+/// Why what is inside a folder wasn't counted.
+#[derive(Debug, thiserror::Error)]
+pub enum CountError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    /// The folder couldn't be listed.
+    #[error("{}", .0.message)]
+    List(glint_core::fsx::ListError),
+}
+
+/// Why an archive's list of entries wasn't read, or a file in it wasn't copied out.
+#[derive(Debug, thiserror::Error)]
+pub enum ArchiveError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Archive(#[from] glint_core::archive::Error),
+}
+
+/// Why Windows gave no thumbnail of a picture.
+#[derive(Debug, thiserror::Error)]
+pub enum ThumbnailError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    /// Glint's engine, which keeps the thumbnails, isn't started.
+    #[error("Glint's engine isn't up")]
+    NoEngine,
+    #[error(transparent)]
+    Thumbs(#[from] glint_core::thumbs::Error),
+}
+
+/// Why a picture wasn't turned, or made the desktop background.
+#[derive(Debug, thiserror::Error)]
+pub enum PictureError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Shell(#[from] glint_core::shell::Error),
+}
+
+/// Why Windows' OCR gave no lines.
+#[derive(Debug, thiserror::Error)]
+pub enum OcrError {
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Ocr(#[from] glint_core::ocr::Error),
 }
 
 /// What the start of a file says about it.
@@ -125,40 +175,30 @@ pub struct Sources {
     /// The start of a file, to tell text from bytes.
     pub probe: Ask<Result<Probe, Unread>>,
     /// What is directly inside a folder.
-    pub counts: Ask<Result<Counts, String>>,
+    pub counts: Ask<Result<Counts, CountError>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
-    pub extract: Ask<Result<PathBuf, String>>,
+    pub extract: Ask<Result<PathBuf, ArchiveError>>,
     /// What an archive holds.
-    pub archive: Ask<Result<ArchiveFacts, String>>,
+    pub archive: Ask<Result<ArchiveFacts, ArchiveError>>,
     /// A photo's, video's or song's details; `None` for other files or when it says nothing.
     pub media: Ask<Option<Media>>,
     /// Windows' own thumbnail of a picture the preview can't decode itself, large: core's answer (the 8-byte
     /// header, then a BMP). Arguments: the path, its date and size.
     pub thumbnail: ThumbFn,
     /// Why a file in an archive can't be read, as the archive says (a missing volume, a method Glint lacks…).
-    pub why_locked: Ask<Option<String>>,
+    pub why_locked: Ask<Option<glint_core::fsx::Error>>,
     /// Turns a picture a quarter clockwise, in place.
-    pub rotate: Ask<Result<(), String>>,
+    pub rotate: Ask<Result<(), PictureError>>,
     /// Sets a picture as the desktop background.
-    pub wallpaper: Ask<Result<(), String>>,
+    pub wallpaper: Ask<Result<(), PictureError>>,
     /// The text in a picture, read by Windows' OCR, a line each.
-    pub ocr: Ask<Result<Vec<String>, String>>,
+    pub ocr: Ask<Result<Vec<String>, OcrError>>,
     /// Shows a file in File Explorer, selected.
     pub reveal: Rc<dyn Fn(&Path)>,
     /// Unblocks a file Windows' previewers refused as downloaded from the internet.
     pub unblock: UnblockFn,
     /// Windows' preview handlers.
     pub native: Native,
-}
-
-/// A core future's answer when it is itself a `Result`: both layers' errors as one.
-///
-/// # Errors
-///
-/// When core's runtime couldn't run the future (its message), or when the future's own `Result` is an error (that
-/// error's text).
-fn flat<T, E: ToString>(answer: Result<Result<T, E>, String>) -> Result<T, String> {
-    answer?.map_err(|error| error.to_string())
 }
 
 impl Sources {
@@ -169,20 +209,20 @@ impl Sources {
             probe: Rc::new(probe_file),
             counts: Rc::new(count_folder),
             extract: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::archive::archive_extract(
+                let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_extract(
                     into_text(path),
                     "preview".to_string(),
                 ));
-                Box::pin(async move { flat(running.await).map(PathBuf::from) })
+                Box::pin(async move { running.await.map(PathBuf::from) })
             }),
             archive: Rc::new(peek_archive),
             media: Rc::new(read_media),
             thumbnail: Rc::new(move |path, modified, bytes| {
                 let path = into_text(path);
                 let app = app.clone();
-                let running = core_bridge::run(async move {
+                Box::pin(on_core::try_run(async move {
                     use glint_core::host::Manager as _;
-                    let core = app.ok_or("Glint's engine isn't up")?;
+                    let core = app.ok_or(ThumbnailError::NoEngine)?;
                     let state = core.state::<glint_core::thumbs::Thumbs>();
                     let ask = glint_core::thumbs::Ask {
                         path,
@@ -193,33 +233,30 @@ impl Sources {
                         lane: "preview".to_string(),
                         seq: 0,
                     };
-                    glint_core::thumbs::thumbnail(state, ask)
-                        .await
-                        .map_err(|e| e.to_string())
-                });
-                Box::pin(async move { flat(running.await) })
+                    Ok::<_, ThumbnailError>(glint_core::thumbs::thumbnail(state, ask).await?)
+                }))
             }),
             why_locked: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::fsx::read_text_preview(into_text(path), 1, None));
+                let running = on_core::run(glint_core::fsx::read_text_preview(into_text(path), 1, None));
                 Box::pin(async move {
                     match running.await {
-                        Ok(Err(reason)) => Some(reason.to_string()),
+                        Ok(Err(error)) => Some(error),
                         _ => None,
                     }
                 })
             }),
             rotate: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::rotate_image(path.to_path_buf(), true));
-                Box::pin(async move { flat(running.await) })
+                Box::pin(on_core::try_run(glint_core::shell::rotate_image(
+                    path.to_path_buf(),
+                    true,
+                )))
             }),
             wallpaper: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
-                Box::pin(async move { flat(running.await) })
+                Box::pin(on_core::try_run(glint_core::shell::set_desktop_wallpaper(
+                    path.to_path_buf(),
+                )))
             }),
-            ocr: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::ocr::ocr_text(path.to_path_buf()));
-                Box::pin(async move { flat(running.await) })
-            }),
+            ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
             reveal: Rc::new(reveal_in_file_explorer),
             unblock: Rc::new(|path, window, cx| {
                 let paths = vec![into_text(path)];
@@ -248,13 +285,13 @@ fn probe_file(path: &Path) -> Fut<Result<Probe, Unread>> {
 }
 
 /// What is directly inside a folder.
-fn count_folder(path: &Path) -> Fut<Result<Counts, String>> {
+fn count_folder(path: &Path) -> Fut<Result<Counts, CountError>> {
     let path = into_text(path);
-    let running = core_bridge::run(async move {
+    Box::pin(on_core::try_run(async move {
         // A folder on disk is counted as it's read; anything else is listed, then counted.
         let counted = match glint_core::fsx::count_dir(path.clone())
             .await
-            .map_err(|e| e.to_string())?
+            .map_err(TaskError::from)?
         {
             Some(counted) => counted,
             None => glint_core::fsx::list_folder(path, |listing| {
@@ -267,22 +304,21 @@ fn count_folder(path: &Path) -> Fut<Result<Counts, String>> {
                 counts
             })
             .await
-            .map_err(|e| e.message)?,
+            .map_err(CountError::List)?,
         };
-        Ok::<_, String>(Counts {
+        Ok::<_, CountError>(Counts {
             folders: counted.folders,
             files: counted.files,
             bytes: counted.bytes,
         })
-    });
-    Box::pin(async move { flat(running.await) })
+    }))
 }
 
 /// What an archive holds, from its list of entries.
-fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, String>> {
-    let running = core_bridge::run(glint_core::archive::archive_peek(into_text(path)));
+fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, ArchiveError>> {
+    let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_peek(into_text(path)));
     Box::pin(async move {
-        let peek = flat(running.await)?;
+        let peek = running.await?;
         Ok(ArchiveFacts {
             format: peek.format.to_string(),
             packed: peek.packed,
@@ -294,9 +330,9 @@ fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, String>> {
 
 /// A photo's, video's or song's details.
 fn read_media(path: &Path) -> Fut<Option<Media>> {
-    let running = core_bridge::run(glint_core::media::media_details(path.to_path_buf()));
+    let running = on_core::run(glint_core::media::media_details(path.to_path_buf()));
     Box::pin(async move {
-        let details = flat(running.await).ok().flatten()?;
+        let details = running.await.ok()?.ok()??;
         Some(Media {
             rows: details.rows,
             place: details.place,

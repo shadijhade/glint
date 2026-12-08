@@ -11,7 +11,10 @@ use super::probe::{Probed, TextProbe};
 use super::quick_look;
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
-use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources, UnblockFn, Unread};
+use super::sources::{
+    self, ArchiveError, ArchiveFacts, CountError, Counts, Media, Native, Probe, Sources, ThumbnailError, UnblockFn,
+    Unread,
+};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
@@ -67,12 +70,15 @@ pub(crate) fn thumbnail_answer(width: u32, height: u32, rgb: [u8; 3]) -> glint_c
     }
 }
 
+/// A fake's answer, when one is set. A failure is made afresh for each ask, since errors aren't `Clone`.
+type Set<T, E> = Option<Result<T, fn() -> E>>;
+
 /// What the fake sources answer, and what they were asked.
 #[derive(Default)]
 pub(crate) struct Fake {
     pub probes: RefCell<HashMap<String, Result<Probe, Unread>>>,
-    pub counts: RefCell<Option<Result<Counts, String>>>,
-    pub archive: RefCell<Option<Result<ArchiveFacts, String>>>,
+    pub counts: RefCell<Set<Counts, CountError>>,
+    pub archive: RefCell<Set<ArchiveFacts, ArchiveError>>,
     pub media: RefCell<Option<Media>>,
     /// The next read of a photo's details waits for a message on this (None: answers at once).
     pub media_gate: RefCell<Option<async_channel::Receiver<()>>>,
@@ -131,6 +137,7 @@ impl Fake {
                         files: 2,
                         bytes: 3000,
                     }));
+                    let answer = answer.map_err(|failure| failure());
                     Box::pin(async move { answer })
                 })
             },
@@ -142,7 +149,7 @@ impl Fake {
                         .borrow()
                         .get(path.to_str().unwrap())
                         .map(PathBuf::from)
-                        .ok_or_else(|| "It isn't in the archive".to_string());
+                        .ok_or(ArchiveError::Archive(glint_core::archive::Error::NotInArchive));
                     Box::pin(async move { answer })
                 })
             },
@@ -150,6 +157,7 @@ impl Fake {
                 let fake = fake.clone();
                 Rc::new(move |_| {
                     let answer = fake.archive.borrow().clone().unwrap_or_else(|| Ok(zip_facts()));
+                    let answer = answer.map_err(|failure| failure());
                     Box::pin(async move { answer })
                 })
             },
@@ -170,11 +178,14 @@ impl Fake {
                 let fake = fake.clone();
                 Rc::new(move |path, _, _| {
                     fake.note(format!("thumbnail {}", path.display()));
-                    let answer = fake.thumbnail.borrow().clone().ok_or_else(|| "none".to_string());
+                    let answer = fake.thumbnail.borrow().clone().ok_or(ThumbnailError::NoEngine);
                     Box::pin(async move { answer })
                 })
             },
-            why_locked: Rc::new(|_| Box::pin(async { Some("This archive needs its other volume.".to_string()) })),
+            why_locked: Rc::new(|_| {
+                let missing = std::io::Error::other("This archive needs its other volume.");
+                Box::pin(async { Some(missing.into()) })
+            }),
             rotate: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
@@ -542,7 +553,9 @@ fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
     assert!(env.has("1 folder, 2 files"));
     assert!(env.has("2.9 KB in files directly inside"));
     // A folder that can't be listed says why.
-    *env.fake.counts.borrow_mut() = Some(Err("Access is denied.".into()));
+    *env.fake.counts.borrow_mut() = Some(Err(|| {
+        CountError::List(glint_core::fsx::ListError::other("C:\\sub", "Access is denied."))
+    }));
     env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
     env.select("sub");
     // (The same folder shown again keeps its card.)
