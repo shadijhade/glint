@@ -41,6 +41,7 @@ pub mod workspaces;
 
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
+use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::kit::prelude::*;
@@ -114,26 +115,31 @@ pub enum SidebarRequest {
 /// How many items a saved search finds now, as text ("1,000+"), from instant search: the query and the folders
 /// searched. `None` where the index cannot say.
 pub type SavedCountSource = Arc<
-    dyn Fn(String, Vec<String>) -> Pin<Box<dyn Future<Output = Result<Option<String>, String>> + Send>> + Send + Sync,
+    dyn Fn(String, Vec<String>) -> Pin<Box<dyn Future<Output = Result<Option<String>, CoreError>> + Send>>
+        + Send
+        + Sync,
 >;
 
 /// Every tag on the drives instant search covers, with how many items have it, most used first (`tags_all`); an
 /// error where instant search is off or from before tags.
 pub type TagsSource =
-    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<(String, u64)>, String>> + Send>> + Send + Sync>;
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<(String, u64)>, CoreError>> + Send>> + Send + Sync>;
 
 /// Every label and every tag in use, each with how many items have it (glint-core's `marks_all`: the index's counts
 /// with the ledger's), most used first: `(labels, tags)`. An error where marks can't be counted; the tags are asked
 /// of [`TagsSource`] then.
 pub type MarksSource = Arc<
-    dyn Fn() -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), String>> + Send>>
+    dyn Fn() -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), CoreError>> + Send>>
         + Send
         + Sync,
 >;
 
 /// The paths that have a tag, on every drive that can be searched (at most [`MOST_TAGGED`]).
 pub type TaggedSource =
-    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, String>> + Send>> + Send + Sync>;
+    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, CoreError>> + Send>> + Send + Sync>;
+
+/// What a tag's menu says when core's search state isn't made yet.
+const SEARCH_NOT_READY: &str = "Glint's search isn't ready yet";
 
 /// The most paths a tag's menu works on.
 pub const MOST_TAGGED: usize = 100_000;
@@ -162,24 +168,24 @@ impl Sources {
                 Box::pin(async move {
                     let found = glint_core::index::index_count(query, roots, 1000)
                         .await
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|e| CoreError::Lost(e.to_string()))?;
                     Ok(found.map(|(n, more)| {
                         let n = glint_model::format::format_count(usize::try_from(n).unwrap_or(usize::MAX));
                         if more { format!("{n}+") } else { n }
                     }))
                 })
             }),
-            tags: Arc::new(|| Box::pin(async { glint_core::tags::tags_all().await.map_err(|e| e.to_string()) })),
+            tags: Arc::new(|| Box::pin(async { glint_core::tags::tags_all().await.map_err(CoreError::failed) })),
             marks: Arc::new(|| {
                 Box::pin(async {
                     glint_core::marks::marks_all()
                         .await
                         .map(|counts| (counts.labels, counts.tags))
-                        .map_err(|e| e.to_string())
+                        .map_err(|e| CoreError::Lost(e.to_string()))
                 })
             }),
             // Needs the app handle, which `Sidebar::new` gives it ([`Sources::core_tagged`]).
-            tagged: Arc::new(|_| Box::pin(async { Err("Glint's search isn't ready yet".to_string()) })),
+            tagged: Arc::new(|_| Box::pin(async { Err(CoreError::failed(SEARCH_NOT_READY)) })),
         }
     }
 
@@ -196,14 +202,14 @@ impl Sources {
                     .try_send(event)
                     .map_err(|_| glint_core::host::Error::from("the search was left"))
             });
-            let running = core_bridge::run(async move {
+            let running = core_bridge::call(async move {
                 use glint_core::host::Manager as _;
                 let state = app
                     .try_state::<glint_core::AppState>()
-                    .ok_or_else(|| "Glint's search isn't ready yet".to_string())?;
+                    .ok_or_else(|| CoreError::failed(SEARCH_NOT_READY))?;
                 let roots: Vec<String> = glint_core::fsx::list_drives()
                     .await
-                    .map_err(|e| e.to_string())?
+                    .map_err(|e| CoreError::Lost(e.to_string()))?
                     .into_iter()
                     .filter(|d| {
                         matches!(
@@ -221,10 +227,10 @@ impl Sources {
                     index: IndexOptions::default(),
                 };
                 let query = tag_search(&tag).query;
-                find_files(&state, roots, query, options, channel, "sidebar-tag".to_string()).map_err(|e| e.to_string())
+                find_files(&state, roots, query, options, channel, "sidebar-tag".to_string()).map_err(CoreError::failed)
             });
             Box::pin(async move {
-                running.await.and_then(|started| started)?;
+                running.await?;
                 let mut paths = Vec::new();
                 while let Ok(event) = receiver.recv().await {
                     match event {
@@ -233,7 +239,7 @@ impl Sources {
                                 .into_iter()
                                 .filter_map(|e| e.path.map(glint_model::paths::into_text)),
                         ),
-                        FindEvent::Error { message } => return Err(message),
+                        FindEvent::Error { message } => return Err(CoreError::Failed(message)),
                         FindEvent::Finished { .. } => break,
                         FindEvent::Started { .. } | FindEvent::Marked(_) => {}
                     }
@@ -749,8 +755,7 @@ impl Sidebar {
         let hidden = state::settings(cx).show_hidden;
         let reading = (self.sources.subfolders)(path.clone(), hidden);
         cx.spawn(async move |this, cx| {
-            // Two layers: the core task may panic (outer Err), the folder may not list (inner Err).
-            let found = core_bridge::run(reading).await.and_then(|inner| inner);
+            let found = core_bridge::call(reading).await;
             let _ = this.update(cx, |this, cx| {
                 if this.tree.finish_read(&path, read, found) {
                     this.refresh(cx);
@@ -782,7 +787,7 @@ impl Sidebar {
             let key = count_key(&search);
             let reading = (self.sources.saved_count)(search.query.clone(), roots);
             cx.spawn(async move |this, cx| {
-                let found = core_bridge::run(reading).await.and_then(|inner| inner);
+                let found = core_bridge::call(reading).await;
                 let _ = this.update(cx, |this, cx| {
                     let changed = match found {
                         Ok(Some(text)) => this.counts.insert(key, text.clone()).as_ref() != Some(&text),
@@ -806,12 +811,9 @@ impl Sidebar {
         let marks = (self.sources.marks)();
         let tags = (self.sources.tags)();
         cx.spawn(async move |this, cx| {
-            let found = match core_bridge::run(marks).await.and_then(|inner| inner) {
+            let found = match core_bridge::call(marks).await {
                 Ok(counted) => counted,
-                Err(_) => (
-                    Vec::new(),
-                    core_bridge::run(tags).await.and_then(|inner| inner).unwrap_or_default(),
-                ),
+                Err(_) => (Vec::new(), core_bridge::call(tags).await.unwrap_or_default()),
             };
             let _ = this.update(cx, |this, cx| {
                 if this.tags_asked != asked {
@@ -989,7 +991,7 @@ impl Sidebar {
             (None, Some(open_take_off_tag(tag.clone(), window, cx).downgrade()))
         };
         cx.spawn_in(window, async move |this, cx| {
-            let found = core_bridge::run(finding).await.and_then(|inner| inner);
+            let found = core_bridge::call(finding).await;
             let _ = this.update_in(cx, |_, window, cx| {
                 let found = found.ok().filter(|paths| !paths.is_empty());
                 // A dialog the person already closed is left alone, and so is whatever opened since.

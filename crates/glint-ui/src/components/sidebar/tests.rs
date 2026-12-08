@@ -31,11 +31,11 @@ struct Fakes {
     asked: Mutex<Vec<(String, bool)>>,
     count: Mutex<Option<String>>,
     /// The tags instant search lists (an error where it is off), and how many times it was asked.
-    tags: Mutex<Result<Vec<(String, u64)>, String>>,
+    tags: Mutex<Result<Vec<(String, u64)>, CoreError>>,
     tags_asked: Mutex<usize>,
     /// The labels and tags the index and the ledger count (an error where marks can't be counted), and what has a tag.
-    marks: Mutex<Result<(Counted, Counted), String>>,
-    tagged: Mutex<Result<Vec<String>, String>>,
+    marks: Mutex<Result<(Counted, Counted), CoreError>>,
+    tagged: Mutex<Result<Vec<String>, CoreError>>,
     /// The tags asked of the `tagged` source, and the tags changes the backend was asked for: (paths, add, remove).
     tagged_asked: Mutex<Vec<String>>,
     /// While set, the `tagged` source waits until this channel is closed or sent to (a drive the index doesn't cover).
@@ -49,10 +49,10 @@ impl Default for Fakes {
             folders: Mutex::default(),
             asked: Mutex::default(),
             count: Mutex::default(),
-            tags: Mutex::new(Err("Instant search is off".to_string())),
+            tags: Mutex::new(Err(CoreError::failed("Instant search is off"))),
             tags_asked: Mutex::default(),
-            marks: Mutex::new(Err("Marks can't be counted".to_string())),
-            tagged: Mutex::new(Err("Nothing can be searched".to_string())),
+            marks: Mutex::new(Err(CoreError::failed("Marks can't be counted"))),
+            tagged: Mutex::new(Err(CoreError::failed("Nothing can be searched"))),
             tagged_asked: Mutex::default(),
             tagged_hold: Mutex::default(),
             sets: Mutex::default(),
@@ -85,7 +85,7 @@ impl Fakes {
                     folders.asked.lock().unwrap().push((path.clone(), hidden));
                     match folders.folders.lock().unwrap().get(&key_of(&path)) {
                         Some(list) => Ok(list.clone()),
-                        None => Err("The system cannot find the path specified".to_string()),
+                        None => Err(CoreError::failed("The system cannot find the path specified")),
                     }
                 })
             }),
@@ -1247,7 +1247,7 @@ fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppConte
         w.frame();
         w.cx.update(|window, cx| window.notifications(cx).len())
     };
-    for found in [Ok(Vec::new()), Err("The index is off".to_string())] {
+    for found in [Ok(Vec::new()), Err(CoreError::failed("The index is off"))] {
         *w.fakes.tagged.lock().unwrap() = found.clone();
         for row in ["Rename everywhere…", "Take off every file…"] {
             let before = notices(&mut w);

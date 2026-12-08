@@ -726,7 +726,7 @@ fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
         None | Some(Kids::Loading) => {}
         Some(Kids::Failed(reason)) => rows.push(Row::Note {
             depth,
-            reason: reason.clone(),
+            reason: reason.to_string(),
         }),
         Some(Kids::Listed(list)) => {
             for kid in list {
@@ -752,6 +752,7 @@ fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
 mod tests {
     use super::*;
     use crate::components::sidebar::tree::Subfolder;
+    use crate::dialogs::action_run::CoreError;
     use crate::testing::share;
 
     fn known(id: KnownId, path: &str) -> KnownFolder {
@@ -1257,7 +1258,9 @@ mod tests {
         let mut world = World::new();
         world.tree.set_open("C:\\", true);
         let read = world.tree.begin_read("C:\\");
-        world.tree.finish_read("C:\\", read, Err("Access is denied".into()));
+        world
+            .tree
+            .finish_read("C:\\", read, Err(CoreError::failed("Access is denied")));
         let text = describe(&world.rows("", true));
         let c = text.iter().position(|t| t == "Local Disk (C:)").unwrap();
         assert_eq!(text[c + 1], "! Access is denied");

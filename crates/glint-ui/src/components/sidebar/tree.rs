@@ -4,6 +4,7 @@
 //! core's runtime. A folder is keyed by its path in lower case ([`key_of`]), so `C:\Users` and `c:\users\`
 //! are one folder, as Windows sees them.
 
+use crate::dialogs::action_run::CoreError;
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::paths::parent_path;
 use std::collections::HashMap;
@@ -24,7 +25,7 @@ pub enum Kids {
     /// Being read for the first time.
     Loading,
     /// Reading failed, with the reason (shown as "Can't look inside", the reason in its tooltip).
-    Failed(String),
+    Failed(CoreError),
     /// The folders in it, in the list's order.
     Listed(Vec<Subfolder>),
 }
@@ -32,7 +33,7 @@ pub enum Kids {
 /// Where the subfolders come from: glint-core in the app, a fake in tests. Takes the folder and whether hidden
 /// folders are wanted.
 pub type SubfolderSource =
-    Arc<dyn Fn(String, bool) -> Pin<Box<dyn Future<Output = Result<Vec<Subfolder>, String>> + Send>> + Send + Sync>;
+    Arc<dyn Fn(String, bool) -> Pin<Box<dyn Future<Output = Result<Vec<Subfolder>, CoreError>> + Send>> + Send + Sync>;
 
 /// glint-core's `list_subfolders`, as a [`SubfolderSource`].
 pub fn core_subfolders() -> SubfolderSource {
@@ -40,7 +41,7 @@ pub fn core_subfolders() -> SubfolderSource {
         Box::pin(async move {
             let found = glint_core::fsx::list_subfolders(path, hidden)
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(CoreError::failed)?;
             Ok(found
                 .into_iter()
                 .map(|f| Subfolder {
@@ -174,7 +175,7 @@ impl Tree {
     }
 
     /// A read finished. False (and nothing changes) when a newer read of the same folder has begun since.
-    pub fn finish_read(&mut self, path: &str, read: u64, found: Result<Vec<Subfolder>, String>) -> bool {
+    pub fn finish_read(&mut self, path: &str, read: u64, found: Result<Vec<Subfolder>, CoreError>) -> bool {
         let key = key_of(path);
         if self.reads.get(&key) != Some(&read) {
             return false;
@@ -317,8 +318,8 @@ mod tests {
         // Reading again keeps what is shown until the answer comes.
         let third = tree.begin_read("C:\\a");
         assert!(!tree.is_loading("C:\\a"));
-        assert!(tree.finish_read("C:\\a", third, Err("denied".into())));
-        assert_eq!(tree.kids("C:\\a"), Some(&Kids::Failed("denied".into())));
+        assert!(tree.finish_read("C:\\a", third, Err(CoreError::failed("denied"))));
+        assert_eq!(tree.kids("C:\\a"), Some(&Kids::Failed(CoreError::failed("denied"))));
     }
 
     #[test]
